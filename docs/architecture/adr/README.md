@@ -1,0 +1,55 @@
+# CMS Architecture Decision Records
+
+This directory contains the proposed ADR set for the CMS project.
+
+All numbered ADRs are **Proposed** drafts based on the initial
+architecture discussion. They are not yet accepted decisions. Review
+each document, resolve its open questions, and update its status when
+the decision is approved.
+
+Use `000_template.md` for future ADRs. Create a new ADR rather than
+silently rewriting an accepted decision; mark the old ADR as superseded
+and link to its replacement.
+
+## ADR index
+
+-   [001_application_architecture.md](./001_application_architecture.md)
+    --- Application Architecture
+-   [002_frontend_technology_stack.md](./002_frontend_technology_stack.md)
+    --- Frontend Technology Stack
+-   [003_backend_technology_stack.md](./003_backend_technology_stack.md)
+    --- Backend Technology Stack
+-   [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md)
+    --- API and Backend for Frontend
+-   [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md)
+    --- Shared Hosting Deployment Architecture
+-   [006_database_abstraction_and_orm.md](./006_database_abstraction_and_orm.md)
+    --- Database Abstraction and ORM
+-   [007_database_schema_and_migrations.md](./007_database_schema_and_migrations.md)
+    --- Database Schema and Migrations
+-   [008_plugin_database_ownership.md](./008_plugin_database_ownership.md)
+    --- Plugin Database Ownership
+-   [009_plugin_architecture.md](./009_plugin_architecture.md) ---
+    Plugin Architecture
+-   [010_plugin_package_structure.md](./010_plugin_package_structure.md)
+    --- Plugin Package Structure
+-   [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md)
+    --- Plugin Backend Extension API
+-   [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md)
+    --- Plugin Frontend Extension API
+-   [013_plugin_lifecycle_and_dependencies.md](./013_plugin_lifecycle_and_dependencies.md)
+    --- Plugin Lifecycle and Dependencies
+-   [014_package_management_architecture.md](./014_package_management_architecture.md)
+    --- Package Management Architecture
+-   [015_update_repository_architecture.md](./015_update_repository_architecture.md)
+    --- Update Repository Architecture
+-   [016_package_integrity_and_signature_verification.md](./016_package_integrity_and_signature_verification.md)
+    --- Package Integrity and Signature Verification
+-   [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md)
+    --- Application Update and Rollback Strategy
+-   [018_automated_update_and_plugin_migrations.md](./018_automated_update_and_plugin_migrations.md)
+    --- Automated Update and Plugin Migrations
+-   [019_persistent_installation_storage.md](./019_persistent_installation_storage.md)
+    --- Persistent Installation Storage
+-   [020_backup_and_restore_strategy.md](./020_backup_and_restore_strategy.md)
+    --- Backup and Restore Strategy
