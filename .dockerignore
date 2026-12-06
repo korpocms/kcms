@@ -1,6 +1,10 @@
 .git
 .env
 .env.*
-**/node_modules
-**/vendor
-public/app
+**/node_modules/
+**/vendor/
+**/var/
+**/test-results/
+**/playwright-report/
+**/storybook-static/
+public/app/

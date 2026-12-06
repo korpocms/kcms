@@ -33,6 +33,27 @@ npm run build-storybook
 
 `npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
+## End-to-end browser tests
+
+The E2E environment is a separate Docker Compose project from the manual development stack. It serves the production frontend build through Apache and PHP-FPM, backed by an isolated database. Playwright and its browser run in a pinned Linux container to keep screenshot comparisons on the same OS and browser version locally and in CI.
+
+From `frontend/`, build the app and start the E2E stack:
+
+```sh
+npm ci
+npm run build
+cd ..
+docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
+```
+
+The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, verifies the live API/database health, and compares screenshots for the public and application pages. To remove the isolated containers and database volume after a local run:
+
+```sh
+docker compose -f compose.e2e.yaml down --volumes --remove-orphans
+```
+
+After reviewing an intentional visual change, regenerate the screenshot baselines from the repository root with `docker compose -f compose.e2e.yaml run --build --rm e2e npm run test:e2e -- --update-snapshots`.
+
 ## PHP quality checks
 
 The PHP project requires PHP 8.5, so run Composer and PHPStan through the PHP container when the host PHP version is older:

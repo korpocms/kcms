@@ -4,8 +4,10 @@
     "ignoreUnknown": true,
     "includes": [
       "src/**",
+      "e2e/**",
       ".storybook/**",
       "vitest.shims.d.ts",
+      "playwright.config.ts",
       "index.html",
       "vite.config.ts",
       "tsconfig*.json",

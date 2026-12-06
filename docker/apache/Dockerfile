@@ -9,4 +9,5 @@ RUN sed -i \
     /usr/local/apache2/conf/httpd.conf \
     && printf '\nInclude conf/extra/kcms-vhost.conf\n' >> /usr/local/apache2/conf/httpd.conf
 
-COPY kcms-vhost.conf /usr/local/apache2/conf/extra/kcms-vhost.conf
+ARG VHOST_CONFIG=kcms-vhost.conf
+COPY ${VHOST_CONFIG} /usr/local/apache2/conf/extra/kcms-vhost.conf
