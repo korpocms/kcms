@@ -12,9 +12,10 @@
 ## Context
 
 An installation contains a database, configuration, uploaded content,
-public-page assets, event photos, and plugin-owned files. Application
-code is distributed through core and plugin packages and can be
-reconstructed, while installation data must be preserved.
+public-page revisions, public-page assets, event photos, and
+plugin-owned files. Application code is distributed through core and
+plugin packages and can be reconstructed, while installation data must
+be preserved.
 
 ## Decision Drivers
 
@@ -126,8 +127,12 @@ installation state while keeping backups compact and recoverable.
 Provide a backup manifest containing installation version, enabled
 plugin IDs and versions, database platform/version, and backup
 timestamp. Include database dump, protected configuration, and all
-persistent storage. Document restore order and test restoration
-regularly. Protect backups from public web access.
+persistent storage. This includes page identities, revisions, published
+revision references, redirect records, navigation configuration, and
+media assets. Document restore order and test restoration regularly.
+Protect backup archives from public access. Per-page deletion exports
+are a separate feature and should include the page's revisions, SEO
+data, and referenced media.
 
 ## Security Considerations
 
@@ -149,6 +154,7 @@ backup archives as sensitive data.
 -   019_persistent_installation_storage.md
 -   014_package_management_architecture.md
 -   007_database_schema_and_migrations.md
+-   022_page_content_and_revision_lifecycle.md
 
 ## Revision History
 

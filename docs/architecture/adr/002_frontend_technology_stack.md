@@ -9,10 +9,11 @@
 
 ## Context
 
-The CMS requires a modern, interactive administrative interface and
-public-facing pages. Plugin packages must be able to contribute frontend
-pages without requiring a JavaScript build tool on the production
-shared-hosting server.
+The CMS requires a modern, interactive application for logged-in users
+and SEO-sensitive public-facing pages. Plugin packages must contribute
+frontend functionality without requiring a JavaScript build tool on the
+production shared-hosting server. Public page rendering is addressed
+separately in ADR 021.
 
 ## Decision Drivers
 
@@ -100,16 +101,18 @@ Use another component-based frontend framework.
 
 ## Decision
 
-Use React with TypeScript for the SPA and Vite as the frontend build
-tool. Build artifacts are generated before deployment and served as
-static files. Production installations must not require Node.js or npm
-to be installed.
+Use React with TypeScript for the logged-in application at `/app/` and
+Vite as the frontend build tool. Build artifacts are generated before
+deployment and served as static files. Production installations must
+not require Node.js or npm to be installed. Public authored pages are
+rendered by PHP according to ADR 021; they do not depend on the React
+application to create their initial page content.
 
 ## Rationale
 
 This matches the desired modern UI and permits static hosting of the
-core frontend. A separately defined plugin frontend contract can allow
-installed plugins to provide prebuilt JavaScript and CSS bundles.
+core application frontend. Separate contracts allow installed plugins
+to provide prebuilt application bundles and public-page block types.
 
 ## Consequences
 
@@ -133,10 +136,11 @@ installed plugins to provide prebuilt JavaScript and CSS bundles.
 
 ## Implementation Notes
 
-Use Vite to produce versioned static assets. Use client-side routing and
-configure the web server to return the SPA entry point for application
-routes that are not real files or API endpoints. Plugin frontend code
-must be distributed as built assets.
+Use Vite to produce versioned static assets. Configure the web server to
+return the SPA entry point for `/app/` routes, route `/api/` requests to
+PHP, and send other requests through the public page resolver. Plugin
+application code must be distributed as built assets. Public page blocks
+follow the separate contract in ADR 023.
 
 ## Security Considerations
 
@@ -155,6 +159,8 @@ evaluation.
 
 -   012_plugin_frontend_extension_api.md
 -   005_shared_hosting_deployment_architecture.md
+-   021_public_page_rendering_and_seo.md
+-   023_block_type_and_plugin_extension_contract.md
 
 ## Revision History
 

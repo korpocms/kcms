@@ -53,3 +53,9 @@ and link to its replacement.
     --- Persistent Installation Storage
 -   [020_backup_and_restore_strategy.md](./020_backup_and_restore_strategy.md)
     --- Backup and Restore Strategy
+-   [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md)
+    --- Public Page Rendering and SEO
+-   [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md)
+    --- Page Content and Revision Lifecycle
+-   [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
+    --- Block Type and Plugin Extension Contract

@@ -11,8 +11,11 @@
 ## Context
 
 Plugins must be able to add sub-pages and navigation entries to the
-React SPA. Since production installations may run on shared hosting
-without Node.js, plugin frontend code must be built before installation.
+logged-in React application at `/app/`. This extension API covers
+application UI; it does not let plugins own public pages or public page
+routes. Public-page blocks are covered by ADR 023. Since production
+installations may run on shared hosting without Node.js, plugin
+frontend code must be built before installation.
 
 ## Decision Drivers
 
@@ -94,9 +97,11 @@ Render plugin interfaces in isolated frames.
 
 ## Decision
 
-Use prebuilt frontend bundles that the core SPA can discover and load
-dynamically. The production installation must not need Node.js to
-install or activate a plugin. The precise module format and shared React
+Use prebuilt frontend bundles that the core React application at `/app/`
+can discover and load dynamically. The production installation must
+not need Node.js to install or activate a plugin. These bundles
+contribute application UI only; plugin public-page blocks use the
+separate contract in ADR 023. The precise module format and shared React
 dependency strategy will be specified before the plugin API is
 finalized.
 
@@ -128,8 +133,10 @@ releases.
 ## Implementation Notes
 
 The backend should expose metadata for enabled plugins, including
-frontend entry points and compatibility information. The core SPA should
-register plugin routes and navigation through a constrained contract.
+frontend entry points and compatibility information. The `/app/`
+application should register plugin routes and navigation through a
+constrained contract. These are authenticated application routes, not
+public page URLs.
 Version the frontend extension API independently or as part of the core
 compatibility policy.
 
@@ -153,6 +160,7 @@ storage or global application state.
 -   002_frontend_technology_stack.md
 -   009_plugin_architecture.md
 -   010_plugin_package_structure.md
+-   023_block_type_and_plugin_extension_contract.md
 
 ## Revision History
 

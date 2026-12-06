@@ -145,6 +145,7 @@ credentials have only the permissions required by the application.
 
 -   006_database_abstraction_and_orm.md
 -   008_plugin_database_ownership.md
+-   022_page_content_and_revision_lifecycle.md
 -   014_package_management_architecture.md
 
 ## Revision History

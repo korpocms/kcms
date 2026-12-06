@@ -1,0 +1,133 @@
+# Block-Based Public Page Editor
+
+## Problem to Solve
+
+Every instance needs public pages that are easy for its community to
+create and maintain, and those pages need to be discoverable by search
+engines. The inherited implementation already had configurable content
+blocks, but page authors could not arrange them into flexible layouts.
+The product needs a straightforward editing experience that lets
+instance administrators assemble pages from reusable blocks, while
+ensuring page content and metadata are available in the initial response
+for visitors and search engines.
+
+## Success
+
+## Proposed Solution
+
+## Solution Details
+
+### Admins build pages from movable, nestable blocks
+
+Page authors can add, configure, reorder, and move blocks into layout
+containers. Blocks define which child blocks are allowed, so layouts
+remain valid. The editor provides page-level settings when no block is
+selected.
+
+### Every instance has an editable homepage
+
+Each instance has exactly one selected homepage at `/`. Installation
+provides a basic published homepage that administrators can edit and
+replace with another published page.
+
+### Administrators control page URLs and navigation
+
+Administrators create pages with unique, flat URLs. When a page URL
+changes, the previous URL can remain as an explicit redirect alias;
+administrators can review and remove aliases. A primary navigation can
+link to CMS pages or external URLs, with ordering and nesting. Visitors
+only see links to pages they can access.
+
+### Authors can review and publish named revisions
+
+Saving creates an attributable page revision. Authors can add an
+optional title or comment; the revision history also shows its author,
+date, and a concise generated summary of the changes. Administrators
+can compare a revision with the published page, restore an older
+revision as a new revision, and publish any saved revision. Publishing
+records who published it, when, and which revision was replaced.
+
+Revisions are retained by default. An administrator with the required
+permission can permanently delete individual revisions, except the
+currently published revision. Page removal starts by unpublishing it;
+permanent deletion is a separate action that offers a downloadable
+backup of the page's revisions, SEO data, and referenced media.
+
+### Page editing is exclusive while an editor is active
+
+Only one person edits a page at a time. Other users can view it but
+cannot edit while the page is locked. The active editor renews the lock;
+an abandoned lock expires after one hour without renewal.
+
+### Page access and unpublished previews follow instance permissions
+
+Administrators can make a page public, available to signed-in users, or
+available to selected user groups. Page access changes take effect
+immediately and are recorded. Separate permissions control editing,
+publishing, deletion, and previewing unpublished revisions. Preview
+access always requires an account; administrators choose which users or
+groups may preview.
+
+### Plugins contribute reusable blocks
+
+Plugins can provide blocks for administrators to use when composing CMS
+pages. Plugins do not create public pages or claim public URLs. If a
+plugin is disabled or unavailable, administrators see which pages are
+affected in the plugin overview and a warning during disablement. Saved
+page content is retained; unavailable blocks are identified in the
+editor and omitted from public output.
+
+### SEO settings are defined per page
+
+The editor provides a defined set of page SEO settings: search title,
+description, social title, social description, social image, and an
+indexing choice. The canonical URL follows the page's current URL.
+There are no user-defined SEO fields or arbitrary HTML head tags.
+Instance identity and business contact information are configured at
+the instance level.
+
+The instance provides an XML sitemap containing published, indexable
+pages. Unpublished, restricted, and `noindex` pages are excluded.
+
+### Recoverable block failures leave the rest of the page available
+
+If an individual block fails to render, the system records the error,
+omits that block from the public page, and reports the failure in the
+editor preview. A recoverable block error does not make the entire page
+unavailable.
+
+## Alternative Solutions Considered
+
+### Include the full Gutenberg editor
+
+The product will provide a smaller, purpose-built block editor rather
+than include the complete Gutenberg editing experience. The required
+capability is a focused editor for this product's page model, layout
+rules, permissions, and revisions. The existing block implementation
+also offers a useful starting point for the initial block set.
+
+## Scope
+
+This PRD covers authoring and managing instance-owned public pages with
+reusable core and plugin blocks, flexible layouts, SEO settings,
+revisions, access controls, and previews.
+
+Plugins do not own public pages or routes. The product does not include
+the full Gutenberg editor or arbitrary SEO metadata fields.
+
+## Deferred to TDD
+
+The technical architecture and implementation contracts are documented
+in the related ADRs:
+
+- [ADR 021 — Public Page Rendering and SEO](../architecture/adr/021_public_page_rendering_and_seo.md)
+- [ADR 022 — Page Content and Revision Lifecycle](../architecture/adr/022_page_content_and_revision_lifecycle.md)
+- [ADR 023 — Block Type and Plugin Extension Contract](../architecture/adr/023_block_type_and_plugin_extension_contract.md)
+
+Technical design still needs to settle the block manifest and registry
+interfaces, the initial core block set, the editor's detailed
+interaction design, renderer and asset integration, change-summary
+generation, and per-page deletion archive format. The ADRs also record
+open questions about restricted-page HTTP behavior, navigation
+publication/history, and redirect aliases when a page is permanently
+deleted.

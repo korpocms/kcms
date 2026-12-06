@@ -105,10 +105,12 @@ compatible with package installation and updates.
 
 ## Implementation Notes
 
-Potential registries include routes/controllers, services, event
-listeners, navigation metadata, permissions, and migrations. Plugin
-routes must be namespaced and pass through the same authentication,
-validation, and authorization pipeline as core routes.
+Potential registries include API routes/controllers, services, event
+listeners, navigation metadata, permissions, and migrations. Plugin API
+routes must be namespaced under `/api/` and pass through the same
+authentication, validation, and authorization pipeline as core routes.
+Plugins do not register public page routes. Public-page block renderers
+are registered through the separate contract in ADR 023.
 
 ## Security Considerations
 
@@ -126,6 +128,7 @@ sources.
 
 -   009_plugin_architecture.md
 -   013_plugin_lifecycle_and_dependencies.md
+-   023_block_type_and_plugin_extension_contract.md
 
 ## Revision History
 

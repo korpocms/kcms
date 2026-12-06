@@ -11,11 +11,11 @@
 
 ## Context
 
-Each installation accumulates files and configuration that belong to
-that installation: uploaded documents, public-page configuration and
-images, event photos, and plugin-specific files. These assets must
-survive core and plugin code updates and be easy to back up. Ownership
-should be clear.
+Each installation accumulates durable data and files: uploaded
+documents, page media, event photos, and plugin-specific files. Page
+records and revisions are relational application data and are stored in
+the database as described in ADR 022. Files must survive core and
+plugin code updates and be easy to back up. Ownership should be clear.
 
 ## Decision Drivers
 
@@ -133,7 +133,9 @@ logical namespace. Store file metadata, ownership, MIME type, size,
 checksum, and references in the database where appropriate. Do not let
 plugins choose arbitrary filesystem paths. Keep private files outside
 the document root; serve public files through controlled URLs or a
-deliberate public storage area.
+deliberate public storage area. Store page trees and page revisions in
+the database; store uploaded media referenced by those pages in
+persistent storage.
 
 ## Security Considerations
 
@@ -154,6 +156,7 @@ private downloads.
 -   017_application_update_and_rollback_strategy.md
 -   020_backup_and_restore_strategy.md
 -   008_plugin_database_ownership.md
+-   022_page_content_and_revision_lifecycle.md
 
 ## Revision History
 

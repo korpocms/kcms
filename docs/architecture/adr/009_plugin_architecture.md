@@ -13,8 +13,10 @@
 ## Context
 
 The CMS must be extensible. Plugins may add database tables, backend
-endpoints and services, navigation entries, SPA sub-pages, permissions,
-and feature-specific storage.
+API endpoints and services, application navigation and sub-pages,
+permissions, feature-specific storage, and public-page block types.
+Public pages and their routes remain owned by the CMS; plugins do not
+register public pages or public page routes.
 
 ## Decision Drivers
 
@@ -88,9 +90,11 @@ Allow UI extensions but no backend or schema contribution.
 
 Provide a first-class plugin system. Plugins are separately packaged
 modules that can declare compatibility, dependencies, backend
-integration, frontend bundles, migrations, permissions, navigation, and
-plugin-owned storage. Plugins must use documented extension APIs and
-must not require modifications to core files.
+integration, application frontend bundles, block types, migrations,
+permissions, navigation, and plugin-owned storage. Plugins must use
+documented extension APIs and must not require modifications to core
+files. Plugins may add blocks to CMS-authored public pages, but they do
+not own public pages or public page routes.
 
 ## Rationale
 
@@ -120,8 +124,10 @@ long-term compatibility manageable.
 
 Define a plugin manifest and lifecycle states such as discovered,
 installed, enabled, disabled, and failed. Provide explicit registration
-mechanisms for routes, services, navigation, permissions, migrations,
-and frontend assets. Document supported extension APIs.
+mechanisms for API routes, services, navigation, permissions,
+migrations, frontend assets, and block types. Public-page blocks use the
+dedicated contract in ADR 023. Backend plugin routes are API endpoints
+and must not claim public page paths.
 
 ## Security Considerations
 
@@ -141,6 +147,7 @@ plugin endpoints.
 -   011_plugin_backend_extension_api.md
 -   012_plugin_frontend_extension_api.md
 -   013_plugin_lifecycle_and_dependencies.md
+-   023_block_type_and_plugin_extension_contract.md
 
 ## Revision History
 

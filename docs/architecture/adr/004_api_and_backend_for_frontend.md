@@ -11,10 +11,12 @@
 
 ## Context
 
-The React SPA needs a stable server-side interface for member
-management, addresses, files, public-page configuration, event photos,
-and reservations. Sensitive operations and business rules must not be
-implemented exclusively in the browser.
+The React application at `/app/` needs a stable server-side interface
+for member management, addresses, files, public-page configuration,
+event photos, and reservations. Sensitive operations and business rules
+must not be implemented exclusively in the browser. Public page HTML is
+rendered through the PHP page renderer described in ADR 021; the BFF
+serves application data and editing workflows.
 
 ## Decision Drivers
 
@@ -144,6 +146,8 @@ administrative operations.
 
 -   003_backend_technology_stack.md
 -   011_plugin_backend_extension_api.md
+-   021_public_page_rendering_and_seo.md
+-   022_page_content_and_revision_lifecycle.md
 
 ## Revision History
 

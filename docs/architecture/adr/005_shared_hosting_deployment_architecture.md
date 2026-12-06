@@ -24,10 +24,11 @@ persistent services.
 
 ## Considered Options
 
-### Option 1: Static SPA plus PHP FastCGI API
+### Option 1: Static app, PHP API, and PHP public-page rendering
 
-Serve built frontend assets from the web server and forward PHP requests
-to the PHP runtime.
+Serve built application assets from the web server, forward API and
+public-page requests to PHP, and render public pages through the PHP
+runtime.
 
 **Advantages:** - F - i - t - s -\
 - s - h - a - r - e - d -\
@@ -67,9 +68,9 @@ Run the frontend and API through a Node process.
 - s - h - a - r - e - d -\
 - h - o - s - t - i - n - g - .
 
-### Option 3: PHP-rendered frontend
+### Option 3: Fully PHP-rendered application
 
-Render all pages through PHP.
+Render the authenticated application and all public pages through PHP.
 
 **Advantages:** - F - i - t - s -\
 - P - H - P -\
@@ -88,10 +89,12 @@ Render all pages through PHP.
 ## Decision
 
 Target a deployment model in which Apache or the hosting provider's web
-server serves the built React assets and dispatches PHP API requests
-through the provider's supported PHP integration, commonly FastCGI. The
-application must not require Node.js or a persistent custom server
-process in production.
+server serves the built React application assets under `/app/`, routes
+`/api/` requests through the provider's supported PHP integration
+(commonly FastCGI), and dispatches other requests to the PHP public page
+resolver. Public pages are rendered into HTML by PHP as defined in ADR
+021. The application must not require Node.js or a persistent custom
+server process in production.
 
 ## Rationale
 
@@ -122,9 +125,11 @@ separates static asset delivery from server-side application execution.
 ## Implementation Notes
 
 Package the frontend build and PHP application before upload. Provide
-Apache rewrite rules or equivalent configuration so client-side routes
-resolve to the SPA entry point while API routes reach PHP. Document
-minimum hosting capabilities and writable directories.
+Apache rewrite rules or equivalent configuration that reserve `/app/`
+for the React application and `/api/` for the PHP API, while public
+page paths reach the PHP page resolver. Static assets must continue to
+be served directly where possible. Document minimum hosting
+capabilities and writable directories.
 
 ## Security Considerations
 
@@ -145,6 +150,7 @@ executed as PHP.
 -   002_frontend_technology_stack.md
 -   003_backend_technology_stack.md
 -   019_persistent_installation_storage.md
+-   021_public_page_rendering_and_seo.md
 
 ## Revision History
 

@@ -113,6 +113,13 @@ filesystem storage. Core capabilities and plugins are organized into
 modules with explicit contracts. Microservices are out of scope unless a
 concrete future requirement justifies extracting a component.
 
+The React application serves logged-in users. Public authored pages are
+rendered by PHP as defined in ADR 021. Across the application, recoverable
+failures should be handled at the narrowest safe boundary so an isolated
+failure does not fail an otherwise recoverable request. Failures should
+be logged and surfaced to administrators without exposing internal
+details to visitors.
+
 ## Rationale
 
 A modular monolith provides the required separation of concerns while
@@ -144,7 +151,9 @@ distributed services.
 Organize code into core/domain, application, and infrastructure
 concerns. Keep HTTP controllers thin and route application behavior
 through services. Plugins integrate through documented extension APIs
-rather than modifying core internals.
+rather than modifying core internals. Keep graceful degradation as a
+cross-cutting request-handling rule: isolate recoverable errors, use a
+safe fallback, and continue the request when possible.
 
 ## Security Considerations
 
@@ -161,6 +170,7 @@ to module interfaces.
 -   004_api_and_backend_for_frontend.md
 -   009_plugin_architecture.md
 -   005_shared_hosting_deployment_architecture.md
+-   021_public_page_rendering_and_seo.md
 
 ## Revision History
 
