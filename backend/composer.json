@@ -1,0 +1,15 @@
+{
+  "name": "kcms/application",
+  "description": "KC Management System backend",
+  "type": "project",
+  "require": {
+    "php": ">=8.5",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Kcms\\": "src/"
+    }
+  }
+}
