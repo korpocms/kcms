@@ -6,10 +6,15 @@ The Docker Compose setup is for long-lived manual use. Its database and installa
 
 1. Copy `.env.example` to `.env`.
 2. Run `docker compose up --build`.
-3. Open the Vite app at [http://localhost:5173/app/](http://localhost:5173/app/). It proxies `/api` calls through Apache to PHP-FPM.
-4. Open the built-asset version at [http://localhost:8080/app/](http://localhost:8080/app/) after running `docker compose exec frontend npm run build`.
-5. The API and database connection check is available at [http://localhost:8080/api/health](http://localhost:8080/api/health).
+3. Open the public site at [http://localhost:5173/](http://localhost:5173/). Apache serves its PHP front controller at `/` and does not redirect to the application.
+4. Open the logged-in React app at [http://localhost:5173/app/](http://localhost:5173/app/). Apache proxies that path to Vite during manual development, including hot reload; `/api/` remains on PHP.
+5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`.
+6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
 
 By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=mysql` and `DB_IMAGE=mysql:8.0` in `.env`, then run `docker compose up --build`. The two engines use separate named database volumes. `docker compose down -v` removes the selected engine's database and the persistent installation storage, so use it only when you want to delete that local data.
 
-Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.
+Only the web server is published to the host, on port 5173. PHP and the database communicate over Docker's private network; use `docker compose exec database` for database CLI access.
+
+The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
+
+Return to Vite development mode with `docker compose up --build`. Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.

@@ -1,0 +1,10 @@
+RewriteEngine On
+
+# Keep the API and React application on their own entry points.
+RewriteRule ^(?:api|app)(?:/|$) - [L]
+
+# Existing files and directories are served directly. Other public routes
+# are handled by the public-site front controller.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

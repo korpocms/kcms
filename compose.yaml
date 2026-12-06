@@ -8,8 +8,6 @@ services:
       MYSQL_USER: ${DB_USER:-kcms}
       MYSQL_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-root-password}
-    ports:
-      - "127.0.0.1:${DB_PORT:-3307}:3306"
     volumes:
       - database-data:/var/lib/mysql
     healthcheck:
@@ -35,6 +33,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
     volumes:
       - ./backend:/var/www/html/backend
+      - ./public:/var/www/html/public:ro
       - installation-storage:/var/www/html/storage
     depends_on:
       database:
@@ -44,24 +43,21 @@ services:
     build:
       context: docker/apache
     ports:
-      - "8080:80"
+      - "5173:80"
     volumes:
-      - ./backend/public:/var/www/html/backend/public:ro
-      - ./frontend/dist:/var/www/html/frontend/dist:ro
+      - ./public:/var/www/html/public:ro
     depends_on:
       - php
+      - frontend
 
   frontend:
     image: node:${NODE_VERSION:-26}-alpine
     working_dir: /workspace
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
-    ports:
-      - "5173:5173"
     volumes:
       - ./frontend:/workspace
       - frontend-node-modules:/workspace/node_modules
-    depends_on:
-      - web
+      - ./public:/public
 
 volumes:
   database-data:

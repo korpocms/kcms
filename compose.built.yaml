@@ -1,0 +1,4 @@
+services:
+  web:
+    volumes:
+      - ./docker/apache/kcms-vhost-built.conf:/usr/local/apache2/conf/extra/kcms-vhost.conf:ro

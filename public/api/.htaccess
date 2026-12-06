@@ -1,0 +1,5 @@
+RewriteEngine On
+
+# Resolve API paths such as /api/health through this directory's front controller.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
