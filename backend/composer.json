@@ -8,14 +8,21 @@
     "ext-pdo_mysql": "*"
   },
   "require-dev": {
-    "phpstan/phpstan": "^2.4"
+    "phpstan/phpstan": "^2.4",
+    "phpunit/phpunit": "^13.5"
   },
   "autoload": {
     "psr-4": {
       "Kcms\\": "src/"
     }
   },
+  "autoload-dev": {
+    "psr-4": {
+      "Kcms\\Tests\\": "tests/"
+    }
+  },
   "scripts": {
-    "analyse": "phpstan analyse --no-progress"
+    "analyse": "phpstan analyse --no-progress",
+    "test": "phpunit --no-coverage --do-not-fail-on-empty-test-suite"
   }
 }

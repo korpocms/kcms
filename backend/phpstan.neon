@@ -3,4 +3,5 @@ parameters:
     phpVersion: 80500
     paths:
         - ../public
+        - tests
     tmpDir: var/phpstan
