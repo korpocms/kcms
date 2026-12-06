@@ -10,7 +10,8 @@
   "require-dev": {
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
-    "phpstan/phpstan-phpunit": "^2.0"
+    "phpstan/phpstan-phpunit": "^2.0",
+    "friendsofphp/php-cs-fixer": "^3.95"
   },
   "autoload": {
     "psr-4": {
@@ -24,6 +25,8 @@
   },
   "scripts": {
     "analyse": "phpstan analyse --no-progress",
-    "test": "phpunit --no-coverage --do-not-fail-on-empty-test-suite"
+    "test": "phpunit --no-coverage --do-not-fail-on-empty-test-suite",
+    "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
+    "format:check": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff"
   }
 }

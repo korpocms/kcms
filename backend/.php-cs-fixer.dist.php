@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+use PhpCsFixer\Config;
+use PhpCsFixer\Finder;
+
+$finder = Finder::create()
+    ->files()
+    ->name('*.php')
+    ->in(__DIR__ . '/../public')
+    ->in(__DIR__ . '/tests');
+
+return (new Config())
+    ->setRiskyAllowed(false)
+    ->setRules([
+        '@PhpCsFixer' => true,
+    ])
+    ->setFinder($finder)
+    ->setCacheFile(__DIR__ . '/var/php-cs-fixer.cache');

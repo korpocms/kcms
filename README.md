@@ -36,11 +36,13 @@ The PHP project requires PHP 8.5, so run Composer and PHPStan through the PHP co
 
 ```sh
 docker compose run --rm --no-deps php composer install
+docker compose run --rm --no-deps php composer format
+docker compose run --rm --no-deps php composer format:check
 docker compose run --rm --no-deps php composer analyse
 docker compose run --rm --no-deps php composer test
 ```
 
-The PHPUnit suite is intentionally empty until the first PHP tests are added. The current command allows an empty suite temporarily; tighten it to fail on an empty suite once real tests exist. The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, and runs PHPStan and PHPUnit on pull requests.
+`composer format` applies the PHP-CS-Fixer `@PhpCsFixer` style; `composer format:check` checks formatting without changing files. The PHPUnit suite is intentionally empty until the first PHP tests are added. The current command allows an empty suite temporarily; tighten it to fail on an empty suite once real tests exist. The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, checks formatting, runs PHPStan, and runs PHPUnit on pull requests.
 
 The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
 

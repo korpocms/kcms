@@ -10,10 +10,11 @@ if (!is_string($requestUri)) {
 
 $path = parse_url($requestUri, PHP_URL_PATH);
 
-if ($path !== '/api/health') {
+if ('/api/health' !== $path) {
     http_response_code(404);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['error' => 'Not found'], JSON_THROW_ON_ERROR);
+
     return;
 }
 
