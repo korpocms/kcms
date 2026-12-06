@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+
+if (!is_string($requestUri)) {
+    $requestUri = '/';
+}
+
+$path = parse_url($requestUri, PHP_URL_PATH);
 
 if ($path !== '/api/health') {
     http_response_code(404);

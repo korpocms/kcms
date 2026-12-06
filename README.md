@@ -30,6 +30,17 @@ npm run build
 
 `npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. The GitHub Actions workflow runs that combined check and the production build on pull requests.
 
+## PHP quality checks
+
+The PHP project requires PHP 8.5, so run Composer and PHPStan through the PHP container when the host PHP version is older:
+
+```sh
+docker compose run --rm --no-deps php composer install
+docker compose run --rm --no-deps php composer analyse
+```
+
+The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, and runs PHPStan on pull requests.
+
 The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
 
 Return to Vite development mode with `docker compose up --build`. Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.

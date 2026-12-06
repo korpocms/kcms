@@ -7,9 +7,15 @@
     "ext-pdo": "*",
     "ext-pdo_mysql": "*"
   },
+  "require-dev": {
+    "phpstan/phpstan": "^2.4"
+  },
   "autoload": {
     "psr-4": {
       "Kcms\\": "src/"
     }
+  },
+  "scripts": {
+    "analyse": "phpstan analyse --no-progress"
   }
 }
