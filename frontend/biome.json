@@ -4,6 +4,8 @@
     "ignoreUnknown": true,
     "includes": [
       "src/**",
+      ".storybook/**",
+      "vitest.shims.d.ts",
       "index.html",
       "vite.config.ts",
       "tsconfig*.json",

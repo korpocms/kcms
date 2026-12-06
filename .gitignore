@@ -6,3 +6,6 @@
 **/vendor/
 public/app/
 backend/var/
+
+*storybook.log
+storybook-static
