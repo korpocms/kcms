@@ -15,6 +15,21 @@ By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=m
 
 Only the web server is published to the host, on port 5173. PHP and the database communicate over Docker's private network; use `docker compose exec database` for database CLI access.
 
+## Frontend quality checks
+
+The frontend toolchain uses Biome for linting and formatting. Run the following from `frontend/`:
+
+```sh
+npm ci
+npm run lint
+npm run format
+npm run format:check
+npm run check
+npm run build
+```
+
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. The GitHub Actions workflow runs that combined check and the production build on pull requests.
+
 The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
 
 Return to Vite development mode with `docker compose up --build`. Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.

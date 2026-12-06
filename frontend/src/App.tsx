@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 type Health = {
   status: string;
@@ -10,14 +10,16 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/health')
+    fetch("/api/health")
       .then(async (response) => {
         if (!response.ok) throw new Error(`API returned ${response.status}`);
         return (await response.json()) as Health;
       })
       .then(setHealth)
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : 'Could not reach the API');
+        setError(
+          cause instanceof Error ? cause.message : "Could not reach the API",
+        );
       });
   }, []);
 
@@ -26,7 +28,10 @@ export default function App() {
       <section className="card" aria-labelledby="page-title">
         <p className="eyebrow">KC Management System</p>
         <h1 id="page-title">Development setup</h1>
-        <p className="intro">React is running. This page checks the PHP API and database connection.</p>
+        <p className="intro">
+          React is running. This page checks the PHP API and database
+          connection.
+        </p>
         <div className="status" role="status" aria-live="polite">
           {health ? (
             <>
