@@ -106,8 +106,9 @@ tables.
 
 Use a consistent JSON response and error format. Define
 authentication/session behavior, pagination, filtering, validation
-errors, and API compatibility conventions. Keep HTTP controllers thin
-and delegate to application services.
+errors, and API compatibility conventions. Keep API presentation adapters
+thin, map feature external models to API models, and delegate behavior
+through feature facades as defined in ADR 001.
 
 ## Security Considerations
 

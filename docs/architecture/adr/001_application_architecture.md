@@ -4,7 +4,10 @@
 -   **Status:** Proposed
 -   **Date:** 2026-11-22
 -   **Decision makers:** Project stakeholders
--   **Related ADRs:** None
+-   **Related ADRs:**
+    [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
+    [006_database_abstraction_and_orm.md](./006_database_abstraction_and_orm.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md)
 
 ## Context
 
@@ -82,6 +85,56 @@ failure does not fail an otherwise recoverable request. Failures should
 be logged and surfaced to administrators without exposing internal
 details to visitors.
 
+The PHP backend and React frontend have separate module graphs. Each graph
+contains technical `core` modules, feature modules, and an `app` module that
+coordinates them. The `app` module may know the public business contracts of
+all features and core modules. It adapts feature contracts when coordinating
+a cross-feature workflow. Feature modules do not depend on one another. Core
+modules contain reusable technical capabilities, not business abstractions,
+and do not depend on feature modules.
+
+Each feature module has exactly three layers:
+
+-   **L2 Presentation:** UI, HTML rendering, or exposed API adapters.
+-   **L1 Domain:** the feature's business capabilities and rules.
+-   **L0 Data Access:** persistence and technical services used by the
+    feature, such as logging and networking.
+
+Every source unit in a feature or core module belongs to exactly one layer.
+Core modules are assigned to a layer according to their technical role.
+Each feature root contains only the three layer directories. Their names do
+not include the L0/L1/L2 identifiers. PHP uses `Presentation`, `Domain`, and
+`DataAccess` directories to match its namespace/path convention; the
+TypeScript directory casing remains to be decided.
+
+Runtime calls flow down from L2 to L1 to L0. L2 does not access L0 directly,
+and L1 does not depend on L2. Source imports follow the same direction, with
+one explicit exception: an L0 adapter may import an L1-owned port and the
+types required to implement that port. It must not import L1 implementation
+details. The app composition root is outside this feature-layer dependency
+ordering.
+
+Each feature exposes one facade as its public business behavior seam and an
+external model as its public business data contract. The internal domain
+model and other implementation details remain private to the feature. The
+`app` module may additionally use explicitly designated L2 presentation
+entrypoints to mount UI and register HTML/API delivery handlers; feature
+modules cannot use another feature's presentation entrypoints. Model state is
+read-only and follows data-class-style contracts. HTTP API and UI presentation
+models are separate types. The internal domain model has a clearly defined
+mutation API for use within its feature. Detailed mutation semantics are
+deferred.
+
+Each feature facade receives only the core abstractions it needs. It assembles
+the feature's internal dependency graph through a module-private DI mechanism;
+the app does not construct feature internals. The mechanism and any library
+choice remain to be defined.
+
+PHP has separate L2 presentation paths for rendered HTML and the JSON API
+inside feature modules. Shared app routing and the root/API front controllers
+select and dispatch to those paths. Both paths use the same feature facades
+and underlying business logic.
+
 ## Rationale
 
 A modular monolith provides the required separation of concerns while
@@ -110,12 +163,17 @@ distributed services.
 
 ## Implementation Notes
 
-Organize code into core/domain, application, and infrastructure
-concerns. Keep HTTP controllers thin and route application behavior
-through services. Plugins integrate through documented extension APIs
-rather than modifying core internals. Keep graceful degradation as a
-cross-cutting request-handling rule: isolate recoverable errors, use a
-safe fallback, and continue the request when possible.
+Pass core abstractions to feature facades through constructor injection; each
+facade assembles its own internals through a module-private DI mechanism.
+Keep the mechanism hidden from callers and feature-to-feature dependencies.
+The exact DI implementation and library choice are deferred. Keep HTTP
+controllers and other presentation adapters thin, and route business
+behavior through feature facades. Enforce layer and module dependencies with
+architecture checks, including dependency-cycle checks, once the project
+structure is implemented. Plugins integrate through
+documented extension APIs rather than modifying core internals. Keep graceful
+degradation as a cross-cutting request-handling rule: isolate recoverable
+errors, use a safe fallback, and continue the request when possible.
 
 ## Security Considerations
 
@@ -126,9 +184,13 @@ to module interfaces.
 ## Open Questions
 
 -   [ ] Which domain modules belong in the initial core release?
+-   [ ] Which directory casing convention should the TypeScript graph use?
+-   [ ] How will module-private DI assembly interact with layer and cycle
+    checks?
 
 ## References
 
+-   [architecture-enforcement.md](./architecture-enforcement.md)
 -   004_api_and_backend_for_frontend.md
 -   009_plugin_architecture.md
 -   005_shared_hosting_deployment_architecture.md
@@ -139,6 +201,17 @@ to module interfaces.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-07              Make dependency-cycle  Project stakeholders
+                          checks mandatory
+  2026-12-07              Define feature-owned   Project stakeholders
+                          module assembly and
+                          app access to L2
+                          presentation entrypoints
+  2026-12-06              Record the agreed       Project stakeholders
+                          frontend/backend module
+                          boundaries, three-layer
+                          feature structure, and
+                          PHP presentation paths
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
