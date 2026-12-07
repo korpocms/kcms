@@ -160,6 +160,20 @@ other ADRs.
 
 ## Revision History
 
-  Date         Change             Author
-  ------------ ------------------ -------------------
-  YYYY-MM-DD   Initial proposal   `<Author>`{=html}
+Record every change to this ADR after its initial proposal. Add the newest
+entry at the top. Describe the change in terms of the decision, not the
+edited text, for example "Define plugin discovery" rather than "Update
+Decision section". Record status changes such as acceptance or
+supersession as their own entries.
+
+Once an ADR is accepted, do not change its decision in place. Write a new
+ADR, mark this one as superseded, and link to the replacement. Accepted
+ADRs only receive clarifications, link fixes, and status changes here.
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  YYYY-MM-DD              `<Change>`{=html}       `<Author>`{=html}
+  YYYY-MM-DD              Initial proposal        `<Author>`{=html}
+
+  -----------------------------------------------------------------------
