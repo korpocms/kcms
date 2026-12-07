@@ -93,6 +93,11 @@ a cross-feature workflow. Feature modules do not depend on one another. Core
 modules contain reusable technical capabilities, not business abstractions,
 and do not depend on feature modules.
 
+Plugins are not part of either module graph. They are discovered at runtime
+from the installation's plugin directory and integrate only through the
+extension API defined in ADRs 009, 011, and 012. First-party source never
+references plugin code statically.
+
 Each feature module has exactly three layers:
 
 -   **L2 Presentation:** UI, HTML rendering, or exposed API adapters.
@@ -125,10 +130,14 @@ models are separate types. The internal domain model has a clearly defined
 mutation API for use within its feature. Detailed mutation semantics are
 deferred.
 
-Each feature facade receives only the core abstractions it needs. It assembles
-the feature's internal dependency graph through a module-private DI mechanism;
-the app does not construct feature internals. The mechanism and any library
-choice remain to be defined.
+Each feature facade receives only the core abstractions it needs and the
+registered implementations of its own extension ports. An extension port is
+an interface in the feature's domain layer that code outside the feature
+implements, such as a plugin block type. The app collects these
+implementations and passes them to the facade; it never implements a port
+inside the feature or constructs feature internals. The facade assembles the
+feature's internal dependency graph through a module-private DI mechanism.
+The mechanism and any library choice remain to be defined.
 
 PHP has separate L2 presentation paths for rendered HTML and the JSON API
 inside feature modules. Shared app routing and the root/API front controllers
@@ -163,17 +172,22 @@ distributed services.
 
 ## Implementation Notes
 
-Pass core abstractions to feature facades through constructor injection; each
-facade assembles its own internals through a module-private DI mechanism.
+Pass core abstractions and extension-port implementations to feature facades
+through constructor injection; each facade assembles its own internals
+through a module-private DI mechanism.
 Keep the mechanism hidden from callers and feature-to-feature dependencies.
 The exact DI implementation and library choice are deferred. Keep HTTP
 controllers and other presentation adapters thin, and route business
 behavior through feature facades. Enforce layer and module dependencies with
 architecture checks, including dependency-cycle checks, once the project
-structure is implemented. Plugins integrate through
-documented extension APIs rather than modifying core internals. Keep graceful
+structure is implemented. Plugins integrate through the versioned extension
+API and never reference feature facades or extension ports directly; plugins
+implement versioned contracts, which the app adapts to feature ports
+(ADR 011). Keep graceful
 degradation as a cross-cutting request-handling rule: isolate recoverable
 errors, use a safe fallback, and continue the request when possible.
+Server-side code never sends HTTP requests to its own instance; use facades
+instead (ADR 024).
 
 ## Security Considerations
 
@@ -190,17 +204,26 @@ to module interfaces.
 
 ## References
 
--   [architecture-enforcement.md](./architecture-enforcement.md)
+-   [architecture-enforcement.md](../architecture-enforcement.md)
 -   004_api_and_backend_for_frontend.md
 -   009_plugin_architecture.md
+-   011_plugin_backend_extension_api.md
 -   005_shared_hosting_deployment_architecture.md
 -   021_public_page_rendering_and_seo.md
+-   024_no_loopback_requests.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-07              Reference the loopback  Project stakeholders
+                          rule in ADR 024
+  2026-12-07              Allow facades to        Project stakeholders
+                          receive extension-port
+                          implementations; place
+                          plugins outside the
+                          module graph
   2026-12-07              Make dependency-cycle  Project stakeholders
                           checks mandatory
   2026-12-07              Define feature-owned   Project stakeholders

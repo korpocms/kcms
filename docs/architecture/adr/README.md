@@ -59,3 +59,5 @@ and link to its replacement.
     --- Page Content and Revision Lifecycle
 -   [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
     --- Block Type and Plugin Extension Contract
+-   [024_no_loopback_requests.md](./024_no_loopback_requests.md)
+    --- No Loopback Requests

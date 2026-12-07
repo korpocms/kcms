@@ -1,0 +1,229 @@
+# ADR 024: No Loopback Requests
+
+-   **Number:** 024
+-   **Status:** Proposed
+-   **Date:** 2026-12-07
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [001_application_architecture.md](./001_application_architecture.md);
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
+    [015_update_repository_architecture.md](./015_update_repository_architecture.md);
+    [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md)
+
+## Context
+
+Server-side code sometimes reaches functionality of its own application
+by sending an HTTP request back to the same instance, for example to
+call its own API, trigger deferred work, or test that the site
+responds. These are loopback requests.
+
+On the shared hosting targeted by ADR 005, loopback requests are
+harmful:
+
+-   Hosts often limit the number of PHP workers. A request that waits
+    for its own loopback request holds one worker while needing
+    another. Under load, all workers can end up waiting on each other.
+-   PHP's default file-based sessions lock per session. A loopback
+    request that carries the caller's session cookie waits for the lock
+    its caller holds.
+-   A loopback request must either carry credentials or bypass
+    authentication, which creates a second authentication path.
+-   Each loopback adds HTTP handling, a full application bootstrap, and
+    serialization for data that is already available in memory.
+
+The modular architecture in ADR 001 makes all business behavior
+available in-process through feature facades. The plugin context in
+ADR 011 does the same for plugins.
+
+## Decision Drivers
+
+-   Avoid deadlocks under the worker and session limits of shared
+    hosting.
+-   Keep one authentication and authorization path per request.
+-   Make every capability usable without HTTP from server-side code.
+-   Detect violations automatically, including in plugin integrations.
+
+## Considered Options
+
+### Option 1: Allow loopback requests
+
+Server-side code may call any instance endpoint over HTTP.
+
+**Advantages:**
+
+-   Reuses existing endpoints without additional in-process APIs.
+
+**Disadvantages:**
+
+-   Exposes the instance to worker and session deadlocks.
+-   Requires credentials or an authentication bypass for internal calls.
+
+### Option 2: Allow loopback requests only for deferred work
+
+Loopback requests may only start asynchronous work, such as scheduled
+tasks, without waiting for a response.
+
+**Advantages:**
+
+-   Provides a background-work trigger on hosts without cron.
+
+**Disadvantages:**
+
+-   Still consumes workers and still needs an internal authentication
+    path.
+-   Depends on host networking and DNS resolving the instance to
+    itself, which varies between providers.
+
+### Option 3: Prohibit loopback requests
+
+Everything the instance exposes over HTTP is also available through an
+in-process API. Server-side code never sends a request to its own
+instance.
+
+**Advantages:**
+
+-   Removes the deadlock and second-authentication risks.
+-   Can be enforced with a single network client and a runtime guard.
+
+**Disadvantages:**
+
+-   Deferred work and health checks need triggers that do not use HTTP.
+-   In-process APIs must cover everything the HTTP API offers.
+
+## Decision
+
+Server-side code never sends an HTTP request to its own instance. This
+applies to core modules, feature modules, `app`, and plugins, during
+request handling as well as in scheduled and command-line work.
+
+A loopback request is any request whose target is one of the instance's
+own origins, or a loopback or private address that reaches the
+instance.
+
+Everything the instance exposes over HTTP is also available in-process:
+
+-   First-party code uses feature facades as defined in ADR 001.
+-   Plugins use the plugin context and curated contracts defined in
+    ADR 011.
+
+Outgoing HTTP requests to other hosts remain allowed. They go only
+through the core networking module, which refuses loopback targets.
+
+The rule covers server-side code only. Requests that a browser makes
+to the instance, including requests the SPA makes in response to
+earlier responses, are not loopback requests.
+
+### Enforcement
+
+The rule is checked at three levels:
+
+-   **Static rule:** HTTP client libraries and socket functions, such as
+    `curl_*`, `fsockopen`, `stream_socket_client`, URL-opening
+    filesystem functions, and PSR-18 or Guzzle clients, may be used only
+    inside the core networking module.
+-   **Client guard:** the core networking module rejects targets that
+    resolve to the instance's own origins or to loopback or private
+    addresses. Unit tests cover these cases.
+-   **Runtime marker:** the core networking module adds a marker header
+    to every outgoing request. The front controller rejects incoming
+    requests that carry the instance's marker with `508 Loop Detected`
+    and logs the event. Integration and end-to-end suites fail on any
+    `508` response or logged loopback event.
+
+The static rule is added to the architecture enforcement matrix. The
+client guard and runtime marker are active in production as well as in
+tests, so a loopback fails fast instead of waiting for a deadlock.
+
+## Rationale
+
+Prohibiting loopback requests removes a class of failures that is hard
+to reproduce in development and common on constrained hosting. The
+modular monolith already exposes its behavior in-process, so the rule
+mainly requires that new capabilities are reachable through facades or
+plugin contracts before they get an HTTP endpoint.
+
+Combining a static rule with a runtime guard covers both first-party
+code, where every source reference can be checked, and plugin code,
+which is outside the first-party module graph (ADR 009) but uses the
+same network client through the plugin context.
+
+## Consequences
+
+### Positive Consequences
+
+-   No worker or session deadlocks caused by the application calling
+    itself.
+-   One authentication and authorization path per request.
+-   Server-side workflows avoid HTTP and bootstrap overhead.
+-   The networking guard also provides the server-side request forgery
+    protection required by ADR 015.
+
+### Negative Consequences / Trade-offs
+
+-   Scheduled work, such as update checks (ADR 018 and PRD 003), cannot
+    be triggered through a loopback request. It needs real cron where
+    available, or must run in-process at the end of an ordinary
+    request after the response has been sent.
+-   Post-update health checks (ADR 017) cannot request the site over
+    HTTP from the server. They must run in-process, or be performed by
+    the administrator's browser.
+-   Every HTTP capability needs a matching in-process API.
+
+### Neutral Consequences
+
+-   A plugin that calls a network function directly bypasses the client
+    guard and the runtime marker. As with the trust model in ADR 009,
+    this is detected by plugin-side tooling, not prevented by the core.
+
+## Implementation Notes
+
+-   Derive the instance's own origins from installation configuration
+    and the current request, and resolve target host names before
+    comparing addresses.
+-   Use an opaque, per-installation value for the marker header so that
+    it does not identify the software or installation to external
+    hosts.
+-   Log rejected loopback attempts with the calling module or plugin
+    where it can be determined, and surface them to administrators.
+-   Add test fixtures that prove a loopback through the core client is
+    rejected and that a direct network call outside the networking
+    module fails the static rule.
+
+## Security Considerations
+
+The networking guard must resolve host names and check the resolved
+addresses, not only the URL text, to prevent DNS-based bypasses. Treat
+redirects as new targets and check them again. An external client that
+sends a forged marker header only causes its own request to be
+rejected.
+
+## Open Questions
+
+-   [ ] Which trigger for scheduled work should be supported on hosts
+    without cron, and is finishing work after the response
+    (`fastcgi_finish_request`) available on the target hosts?
+-   [ ] Should post-update health checks run in-process, in the
+    administrator's browser, or both?
+-   [ ] Which rule ID does the static rule get in the architecture
+    enforcement matrix?
+
+## References
+
+-   [architecture-enforcement.md](../architecture-enforcement.md)
+-   001_application_architecture.md
+-   005_shared_hosting_deployment_architecture.md
+-   009_plugin_architecture.md
+-   011_plugin_backend_extension_api.md
+-   015_update_repository_architecture.md
+-   017_application_update_and_rollback_strategy.md
+-   018_automated_update_and_plugin_migrations.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-07              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

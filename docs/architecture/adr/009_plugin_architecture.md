@@ -75,6 +75,21 @@ documented extension APIs and must not require modifications to core
 files. Plugins may add blocks to CMS-authored public pages, but they do
 not own public pages or public page routes.
 
+Installed plugins live in a dedicated plugin directory of the
+installation. The core discovers them there and registers enabled
+plugins for the current execution cycle through the extension API
+defined in ADR 011. Plugin code is not part of the first-party module
+graph defined in ADR 001: the first-party architecture rules do not
+apply to it. Instead, plugins conform to the plugin contract formed by
+the package structure (ADR 010) and the backend and frontend extension
+APIs (ADRs 011 and 012).
+
+PHP plugin code runs in the application process with full application
+privileges. The extension API is a support and compatibility boundary,
+not a security boundary. Trust is established through package
+provenance: trusted repositories, mandatory signature verification, and
+the ability to revoke a released plugin version.
+
 ## Rationale
 
 The required feature set spans both frontend and backend. A formal
@@ -115,6 +130,68 @@ trusted package provenance and signatures for distribution. Validate
 plugin identifiers and paths, and enforce backend authorization for
 plugin endpoints.
 
+### Trust Model
+
+Nothing prevents in-process PHP code from calling internal core classes
+or accessing the database, filesystem, or network directly. The project
+supports only behavior that goes through the extension API; it does not
+claim to contain plugins that bypass it. Isolation would require running
+plugin code out of process or in a sandboxed runtime, which conflicts
+with the shared-hosting constraints in ADR 005.
+
+The following controls follow from this trust model:
+
+-   **Provenance:** install plugins only from trusted repository sources
+    and verify package signatures before extraction (ADRs 015 and 016).
+    A signing framework with built-in key rotation, revocation, and
+    rollback protection, such as The Update Framework (TUF), should be
+    evaluated for ADR 016.
+-   **Revocation:** repository metadata can mark a released plugin
+    version as revoked. An instance disables a revoked plugin on its
+    next update check and informs administrators.
+-   **Declared capabilities:** the manifest declares what a plugin uses,
+    such as storage, outgoing network access, API routes, and blocks.
+    Administrators see these declarations before installation. The
+    plugin context may refuse to provide undeclared services. This
+    makes plugin behavior transparent and catches mistakes; it does not
+    stop malicious code.
+-   **Publisher account security:** repository operators must protect
+    publishing accounts and signing keys. Compromised publisher accounts,
+    not broken cryptography, are the common cause of malicious plugin
+    updates.
+-   **Plugin-side conformance:** checks that a plugin uses only the
+    extension API belong in plugin development tooling and package
+    validation, not in the first-party architecture tests.
+
+### Prior Art
+
+Established PHP CMSs use the same in-process trust model and focus their
+controls on provenance and response:
+
+-   **WordPress:** plugins are fully trusted PHP with unrestricted hook
+    access. Protection is ecosystem-level: an initial manual review of
+    directory submissions, the plugins team's ability to close plugins
+    and push forced security updates, and signature checks for core
+    updates but not for plugins. Malicious updates have been published
+    through compromised developer accounts.
+-   **Drupal:** modules are fully trusted. A security team publishes
+    advisories for covered contributed modules. Automatic updates use
+    TUF through a PHP implementation (PHP-TUF) and a signing service.
+-   **Joomla:** extensions are fully trusted; update metadata has moved
+    to TUF.
+-   **Nextcloud:** apps are trusted PHP, but app-store apps must be
+    signed with certificates issued by Nextcloud, and instances run
+    integrity checks that report modified files.
+
+Platforms that isolate extension code run it outside the host process
+(for example Shopify apps over APIs and webhooks, or Grafana backend
+plugins as separate processes) or in a sandboxed runtime (for example
+Figma plugins or browser extensions with permission manifests). Neither
+approach is available on ordinary PHP shared hosting.
+
+These prior-art notes were compiled from memory on 2026-12-07. Verify
+them against current sources before accepting this ADR.
+
 ## Open Questions
 
 -   [ ] Which extension points are required for the first release?
@@ -122,10 +199,13 @@ plugin endpoints.
 
 ## References
 
+-   005_shared_hosting_deployment_architecture.md
 -   010_plugin_package_structure.md
 -   011_plugin_backend_extension_api.md
 -   012_plugin_frontend_extension_api.md
 -   013_plugin_lifecycle_and_dependencies.md
+-   015_update_repository_architecture.md
+-   016_package_integrity_and_signature_verification.md
 -   023_block_type_and_plugin_extension_contract.md
 
 ## Revision History
@@ -133,6 +213,10 @@ plugin endpoints.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-07              Place plugins outside   Project stakeholders
+                          the first-party module
+                          graph; record trust
+                          model and prior art
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

@@ -5,8 +5,11 @@
 -   **Date:** 2026-11-22
 -   **Decision makers:** Project stakeholders
 -   **Related ADRs:**
+    [001_application_architecture.md](./001_application_architecture.md);
     [002_frontend_technology_stack.md](./002_frontend_technology_stack.md);
-    [009_plugin_architecture.md](./009_plugin_architecture.md)
+    [009_plugin_architecture.md](./009_plugin_architecture.md);
+    [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
+    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
 
 ## Context
 
@@ -76,11 +79,61 @@ separate contract in ADR 023. The precise module format and shared React
 dependency strategy will be specified before the plugin API is
 finalized.
 
+**Discovery.** The SPA learns about plugins only from backend metadata
+for enabled plugins (ADR 011). A single core loader module imports
+plugin bundles dynamically. No other first-party code references plugin
+code.
+
+**Entry point.** Each bundle exports one registration function. The
+loader calls it with a registrar and a host API.
+
+**Host API.** The host API provides services scoped to the plugin:
+
+-   An API client bound to `/api/plugins/<plugin-id>/`.
+-   Route and navigation registration.
+-   Browser storage scoped to the plugin and the signed-in user, with a
+    session store that is cleared when the tab closes and a local store
+    that persists until logout.
+-   The current user's permissions, for UI visibility only.
+
+Plugins receive no access to the application's global state.
+
+**Browser storage.** The core stores plugin data under a namespace for
+the plugin and user. It deletes all plugin data on logout and a
+plugin's data when the plugin is uninstalled. If browser storage is
+unavailable or fails, reads return no value and writes are ignored.
+Browser storage holds only UI state, such as filters, collapsed panels,
+and unsent drafts. Business and personal data, such as member or
+address data, is never stored in the browser; data that must persist
+goes through the plugin's backend.
+
+**Business data.** Plugins get business data from their own API routes
+or from the curated contracts defined in ADR 011, never from feature
+modules.
+
+**Feature extension ports.** A frontend feature may own an extension
+port that plugins implement, such as the block editor component in ADR
+023. `app` wires the registered implementations into the feature, as
+defined in ADR 001.
+
+**Contract package.** The host API and its types ship in the versioned
+npm contract package defined in ADR 011.
+
+**Failure isolation.** A bundle that fails to load or register marks
+the plugin as failed. Its routes render an error boundary, and the rest
+of the application keeps working.
+
 ## Rationale
 
 Runtime loading meets the shared-hosting constraint while allowing
 plugins to contribute pages and navigation independently of core
 releases.
+
+The host API follows the plugin context in ADR 011: plugins receive
+services already scoped to them instead of reaching into the core
+application. Scoped browser storage prevents key collisions and lets
+the core remove plugin data on logout and uninstall, which matters on
+shared computers where member data must not outlive a session.
 
 ## Consequences
 
@@ -89,34 +142,50 @@ releases.
 -   Plugins can add UI without rebuilding the core SPA.
 -   Frontend assets can be shipped in plugin archives.
 -   Plugin UI remains integrated with the CMS navigation.
+-   A failing plugin bundle does not take down the application.
+-   Plugin browser data is removed on logout and uninstall.
 
 ### Negative Consequences / Trade-offs
 
 -   Runtime compatibility and shared dependency management are
     non-trivial.
--   A faulty plugin bundle can affect the SPA runtime.
+-   A faulty plugin bundle can still affect the SPA runtime in ways an
+    error boundary does not catch, such as global side effects.
+-   The host API is another versioned surface to maintain.
 
 ### Neutral Consequences
 
 -   Plugins should use documented public UI APIs rather than importing
     private core modules.
+-   Requests the SPA makes after loading plugin metadata are browser
+    requests, not loopback requests as defined in ADR 024.
 
 ## Implementation Notes
 
-The backend should expose metadata for enabled plugins, including
-frontend entry points and compatibility information. The `/app/`
-application should register plugin routes and navigation through a
-constrained contract. These are authenticated application routes, not
-public page URLs.
-Version the frontend extension API independently or as part of the core
-compatibility policy.
+-   The backend exposes metadata for enabled plugins, including
+    frontend entry points, the contract version, and compatibility
+    information.
+-   The `/app/` application registers plugin routes and navigation
+    through the registrar. These are authenticated application routes,
+    not public page URLs.
+-   The frontend extension API is versioned through the npm contract
+    package; plugin manifests declare the supported version (ADR 011).
+-   Render each plugin route inside its own error boundary.
+-   First-party code accesses browser storage only through the same core
+    storage module.
 
 ## Security Considerations
 
 Only load bundles from installed and trusted plugin packages. Enforce
-backend authorization independently of frontend route visibility.
-Consider CSP and avoid granting plugins unnecessary access to browser
-storage or global application state.
+backend authorization independently of frontend route visibility;
+permissions in the host API control visibility only. Consider CSP and
+do not grant plugins access to global application state.
+
+Plugin bundles run on the same origin as the application. A plugin can
+still access browser storage directly, so the scoped storage service is
+a convention and cleanup mechanism, not a security boundary (ADR 009).
+Checks that plugins use only the host API belong in plugin-side
+tooling.
 
 ## Open Questions
 
@@ -124,20 +193,31 @@ storage or global application state.
     approach?
 -   [ ] How will React and shared UI dependencies be versioned and
     deduplicated?
--   [ ] What happens when a plugin bundle fails to load?
+-   [x] What happens when a plugin bundle fails to load? The plugin is
+    marked failed and its routes show an error boundary.
+-   [ ] Which shared UI components does the host API expose to plugins?
 
 ## References
 
+-   001_application_architecture.md
 -   002_frontend_technology_stack.md
 -   009_plugin_architecture.md
 -   010_plugin_package_structure.md
+-   011_plugin_backend_extension_api.md
 -   023_block_type_and_plugin_extension_contract.md
+-   024_no_loopback_requests.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-07              Define discovery, host  Project stakeholders
+                          API, scoped browser
+                          storage, extension
+                          ports, contract
+                          package, and failure
+                          isolation
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

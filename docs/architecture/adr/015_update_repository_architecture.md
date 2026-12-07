@@ -106,7 +106,9 @@ installation and allow administrators to enable or disable them.
 Use HTTPS, but do not treat transport security as package authenticity.
 Verify package signatures independently. Validate repository URLs and
 avoid server-side request forgery when fetching administrator-configured
-sources.
+sources. Repository requests go through the core networking module,
+whose loopback and private-address guard (ADR 024) provides this
+protection.
 
 ## Open Questions
 
@@ -119,12 +121,16 @@ sources.
 
 -   014_package_management_architecture.md
 -   016_package_integrity_and_signature_verification.md
+-   024_no_loopback_requests.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-07              Use the networking      Project stakeholders
+                          guard from ADR 024 for
+                          SSRF protection
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
