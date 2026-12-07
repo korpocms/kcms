@@ -113,8 +113,13 @@ before then, and never add exceptions to make a change pass.
 ## Change Conventions
 
 - Match the style, naming, and comment density of the surrounding code.
-- Commit messages use an imperative subject line and a body that explains
-  what changed and why.
+- Commit messages are a single subject line with no body:
+  - **Start with a [gitmoji](https://gitmoji.dev/)**, followed by a short
+    message in imperative mood ("Add …", not "Added …").
+  - **Keep the subject short:** aim for about 50 characters, concise but
+    descriptive.
+  - **Never use "and".** If you need it, raise the level of abstraction or
+    split the work into separate commits: one concept per commit.
 - Regenerate Playwright screenshot baselines only for a reviewed,
   intentional visual change.
 - Do not weaken checks to make a change pass: no lowered PHPStan level, no
