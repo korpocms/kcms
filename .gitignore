@@ -10,3 +10,7 @@ backend/var/
 *storybook.log
 storybook-static
 frontend/test-results/
+
+# Agent working files; installed skills in .agents/skills/ are tracked
+.agents/*
+!.agents/skills/

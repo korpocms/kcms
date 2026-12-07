@@ -1,0 +1,128 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. Keep this file short;
+link to the detailed documents instead of repeating them.
+
+## Project
+
+KCMS (Korporations-CMS) is a self-hosted content management system for German
+student associations. See the [README](README.md) for its purpose.
+
+It is a modular monolith: a PHP 8.5 backend serves the JSON API and renders
+public pages, a React/TypeScript app built with Vite serves logged-in users at
+`/app/`, and data lives in MariaDB or MySQL plus persistent file storage.
+
+## Hard Constraints
+
+These come from the agreed design decisions, even where their ADRs are still
+marked as proposed. Do not work around them; propose an ADR change instead.
+
+- **Shared hosting:** production runs on ordinary PHP hosting. It must not
+  need Node.js, a long-running process, or server configuration beyond
+  `.htaccess` ([ADR 005](docs/architecture/adr/005_shared_hosting_deployment_architecture.md)).
+- **Route ownership:** `/app/` is the React app, `/api/` is the PHP API, and
+  every other path is a public page rendered by PHP. Plugins never own public
+  routes ([ADR 021](docs/architecture/adr/021_public_page_rendering_and_seo.md)).
+- **No loopback requests:** server-side code never sends HTTP requests to its
+  own instance; use in-process APIs ([ADR 024](docs/architecture/adr/024_no_loopback_requests.md)).
+- **Explicit migrations:** schema changes happen only through versioned
+  migrations, never on normal application startup
+  ([ADR 007](docs/architecture/adr/007_database_schema_and_migrations.md)).
+- **Durable data stays outside code:** configuration and uploaded files live
+  in persistent storage, separate from replaceable release files
+  ([ADR 019](docs/architecture/adr/019_persistent_installation_storage.md)).
+- **Server-side authorization:** enforce every permission in PHP; hiding UI
+  is never access control.
+
+## Repository Map
+
+```text
+backend/          PHP application code, tests, and Composer/PHPStan config
+frontend/         React app, Storybook stories, and Playwright e2e tests
+public/           Web root: public and API front controllers, .htaccess rules
+docker/           Images for Apache, PHP-FPM, and the e2e runner
+compose*.yaml     Local development, built-app, and e2e environments
+docs/architecture ADRs and the architecture enforcement matrix
+docs/product      Product requirements documents (PRDs)
+```
+
+## Commands
+
+Start the development environment with `cp .env.example .env` (first run
+only) and `docker compose up --build`. The app is served at
+<http://localhost:5173/>.
+
+Run the checks for the part you changed before considering work done.
+
+Frontend, from `frontend/`:
+
+```sh
+npm ci
+npm run check            # Biome lint and format check
+npm run build            # type check and production build
+npm run test:storybook   # component tests in Chromium
+```
+
+PHP, through the PHP container from the repository root:
+
+```sh
+docker compose run --rm --no-deps php composer format:check
+docker compose run --rm --no-deps php composer analyse   # PHPStan level 10
+docker compose run --rm --no-deps php composer test      # PHPUnit
+```
+
+End-to-end tests and all other details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Architecture Rules
+
+The PHP backend and the React frontend each have their own module graph:
+
+- **`core` modules** hold reusable technical capabilities and never depend on
+  features.
+- **Feature modules** hold one business capability each and never depend on
+  other features. Each has exactly three layers: `Presentation` (L2),
+  `Domain` (L1), and `DataAccess` (L0). Dependencies point downward only;
+  `Presentation` never uses `DataAccess` directly.
+- **`app`** composes features and coordinates workflows that span them.
+- **Facades:** a feature's facade and external model are its only public
+  surface for other modules.
+- **Plugins** are outside the module graph. First-party code never imports
+  plugin code; plugins integrate through versioned contracts.
+- **Restricted modules:** outgoing HTTP goes only through the core networking
+  module, and browser storage only through the core storage module.
+
+The [architecture enforcement matrix](docs/architecture/architecture-enforcement.md)
+is the authoritative list of rules and how they are checked. The automated
+architecture tests are added once the source layout exists; follow the rules
+before then, and never add exceptions to make a change pass.
+
+## Documentation Workflow
+
+- **PRDs** in `docs/product/` describe user problems and product behavior.
+  Follow the guidelines in [docs/product/README.md](docs/product/README.md).
+- **ADRs** in `docs/architecture/adr/` record technical decisions. Start new
+  ADRs from `000_template.md`, number them sequentially, and add them to the
+  [ADR index](docs/architecture/adr/README.md).
+- Update the affected ADR or PRD in the same change as the behavior it
+  describes. Add a revision history entry for every ADR change.
+- Do not change the decision of an accepted ADR. Write a new ADR that
+  supersedes it.
+- Keep Markdown lists on separate lines, one item per line. Inline lists
+  (`text: - a - b`) break when the documents are converted.
+
+## Change Conventions
+
+- Match the style, naming, and comment density of the surrounding code.
+- Commit messages use an imperative subject line and a body that explains
+  what changed and why.
+- Regenerate Playwright screenshot baselines only for a reviewed,
+  intentional visual change.
+- Do not weaken checks to make a change pass: no lowered PHPStan level, no
+  disabled Biome rules, no skipped tests. Fix the cause instead.
+
+## Do Not Touch
+
+- `.env` and other secrets. Change `.env.example` for new settings.
+- Generated or installed files: `vendor/`, `node_modules/`, `frontend/dist/`,
+  `storybook-static/`, `public/app/`, `backend/var/`, `frontend/test-results/`.
+- Lock files, except through `npm` or `composer` commands.
