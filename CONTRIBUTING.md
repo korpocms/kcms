@@ -1,0 +1,91 @@
+# Contributing to KCMS
+
+## Contribution Guidelines
+
+These guidelines are a first draft and will grow with the project.
+
+- Report bugs and propose features in the [issue tracker](../../issues).
+  Open an issue before starting larger changes so the approach can be
+  agreed first.
+- Product behavior is described in the [product requirements](docs/product/README.md),
+  and technical decisions in the [architecture decision records](docs/architecture/adr/README.md).
+  Changes that affect a recorded decision update the relevant document or
+  add a new one.
+- Architecture rules are enforced by automated checks described in the
+  [architecture enforcement matrix](docs/architecture/architecture-enforcement.md).
+- All quality checks and tests described below must pass before a change
+  is merged. The GitHub Actions workflow runs them on pull requests.
+- By contributing, you agree that your contributions are licensed under
+  the [GNU Affero General Public License v3.0](LICENSE).
+
+## Local Manual Environment
+
+The Docker Compose setup is for long-lived manual use. Its database and installation storage persist between sessions. Automated tests should use a separate disposable environment so they cannot affect manual work.
+
+1. Copy `.env.example` to `.env`.
+2. Run `docker compose up --build`.
+3. Open the public site at [http://localhost:5173/](http://localhost:5173/). Apache serves its PHP front controller at `/` and does not redirect to the application.
+4. Open the logged-in React app at [http://localhost:5173/app/](http://localhost:5173/app/). Apache proxies that path to Vite during manual development, including hot reload; `/api/` remains on PHP.
+5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`.
+6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
+
+By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=mysql` and `DB_IMAGE=mysql:8.0` in `.env`, then run `docker compose up --build`. The two engines use separate named database volumes. `docker compose down -v` removes the selected engine's database and the persistent installation storage, so use it only when you want to delete that local data.
+
+Only the web server is published to the host, on port 5173. PHP and the database communicate over Docker's private network; use `docker compose exec database` for database CLI access.
+
+## Frontend Quality Checks
+
+The frontend toolchain uses Biome for linting and formatting. Run the following from `frontend/`:
+
+```sh
+npm ci
+npm run lint
+npm run format
+npm run format:check
+npm run check
+npm run build
+npm run storybook
+npm run test:storybook
+npm run build-storybook
+```
+
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
+
+## End-to-End Browser Tests
+
+The E2E environment is a separate Docker Compose project from the manual development stack. It serves the production frontend build through Apache and PHP-FPM, backed by an isolated database. Playwright and its browser run in a pinned Linux container to keep screenshot comparisons on the same OS and browser version locally and in CI.
+
+From `frontend/`, build the app and start the E2E stack:
+
+```sh
+npm ci
+npm run build
+cd ..
+docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
+```
+
+The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, verifies the live API/database health, and compares screenshots for the public and application pages. To remove the isolated containers and database volume after a local run:
+
+```sh
+docker compose -f compose.e2e.yaml down --volumes --remove-orphans
+```
+
+After reviewing an intentional visual change, regenerate the screenshot baselines from the repository root with `docker compose -f compose.e2e.yaml run --build --rm e2e npm run test:e2e -- --update-snapshots`.
+
+## PHP Quality Checks
+
+The PHP project requires PHP 8.5, so run Composer and PHPStan through the PHP container when the host PHP version is older:
+
+```sh
+docker compose run --rm --no-deps php composer install
+docker compose run --rm --no-deps php composer format
+docker compose run --rm --no-deps php composer format:check
+docker compose run --rm --no-deps php composer analyse
+docker compose run --rm --no-deps php composer test
+```
+
+`composer format` applies the PHP-CS-Fixer `@PhpCsFixer` style; `composer format:check` checks formatting without changing files. The PHPUnit suite is intentionally empty until the first PHP tests are added. The current command allows an empty suite temporarily; tighten it to fail on an empty suite once real tests exist. The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, checks formatting, runs PHPStan, and runs PHPUnit on pull requests.
+
+The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
+
+Return to Vite development mode with `docker compose up --build`. Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.
