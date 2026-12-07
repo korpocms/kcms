@@ -32,59 +32,38 @@ register public pages or public page routes.
 Define manifests, lifecycle, backend/frontend contracts, migrations, and
 storage ownership.
 
-**Advantages:** - S - u - p - p - o - r - t - s -\
-- t - h - e -\
-- r - e - q - u - i - r - e - d -\
-- e - x - t - e - n - s - i - b - i - l - i - t - y -\
-- c - o - h - e - r - e - n - t - l - y - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- c - a - r - e - f - u - l -\
-- A - P - I -\
-- d - e - s - i - g - n -\
-- a - n - d -\
-- c - o - m - p - a - t - i - b - i - l - i - t - y -\
-- p - o - l - i - c - y - .
+-   Supports the required extensibility coherently.
+
+**Disadvantages:**
+
+-   Requires careful API design and compatibility policy.
 
 ### Option 2: Copy modifications into core
 
 Customize installations by editing core files.
 
-**Advantages:** - S - i - m - p - l - e -\
-- f - o - r -\
-- o - n - e - - - o - f - f -\
-- c - h - a - n - g - e - s - .
+**Advantages:**
 
-**Disadvantages:** - U - p - d - a - t - e - s -\
-- b - e - c - o - m - e -\
-- d - i - f - f - i - c - u - l - t -\
-- a - n - d -\
-- c - h - a - n - g - e - s -\
-- a - r - e -\
-- n - o - t -\
-- i - n - d - e - p - e - n - d - e - n - t - l - y -\
-- p - a - c - k - a - g - e - a - b - l - e - .
+-   Simple for one-off changes.
+
+**Disadvantages:**
+
+-   Updates become difficult and changes are not independently
+    packageable.
 
 ### Option 3: Frontend-only plugins
 
 Allow UI extensions but no backend or schema contribution.
 
-**Advantages:** - S - i - m - p - l - e - r -\
-- s - e - c - u - r - i - t - y -\
-- a - n - d -\
-- r - u - n - t - i - m - e -\
-- m - o - d - e - l - .
+**Advantages:**
 
-**Disadvantages:** - I - n - s - u - f - f - i - c - i - e - n - t -\
-- f - o - r -\
-- p - l - u - g - i - n - s -\
-- t - h - a - t -\
-- n - e - e - d -\
-- t - a - b - l - e - s - , -\
-- A - P - I - s - , -\
-- a - n - d -\
-- b - u - s - i - n - e - s - s -\
-- l - o - g - i - c - .
+-   Simpler security and runtime model.
+
+**Disadvantages:**
+
+-   Insufficient for plugins that need tables, APIs, and business logic.
 
 ## Decision
 

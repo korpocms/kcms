@@ -28,70 +28,40 @@ and integrated with entity mapping and schema evolution.
 
 Use DBAL for database abstraction and ORM for entity persistence.
 
-**Advantages:** - M - a - t - u - r - e -\
-- P - H - P -\
-- e - c - o - s - y - s - t - e - m - ; -\
-- r - e - p - o - s - i - t - o - r - y - / - e - n - t - i - t - y -\
-- p - a - t - t - e - r - n - s - ; -\
-- i - n - t - e - g - r - a - t - i - o - n -\
-- w - i - t - h -\
-- D - o - c - t - r - i - n - e -\
-- M - i - g - r - a - t - i - o - n - s - .
+**Advantages:**
 
-**Disadvantages:** - L - e - a - r - n - i - n - g -\
-- c - u - r - v - e -\
-- a - n - d -\
-- O - R - M -\
-- c - o - n - f - i - g - u - r - a - t - i - o - n -\
-- c - o - m - p - l - e - x - i - t - y - ; -\
-- s - o - m - e -\
-- q - u - e - r - i - e - s -\
-- m - a - y -\
-- s - t - i - l - l -\
-- n - e - e - d -\
-- p - l - a - t - f - o - r - m - - - s - p - e - c - i - f - i - c -\
-- S - Q - L - .
+-   Mature PHP ecosystem.
+-   Repository/entity patterns.
+-   Integration with Doctrine Migrations.
+
+**Disadvantages:**
+
+-   Learning curve and ORM configuration complexity.
+-   Some queries may still need platform-specific SQL.
 
 ### Option 2: PDO directly
 
 Use PHP's built-in database abstraction with hand-written queries.
 
-**Advantages:** - S - m - a - l - l -\
-- d - e - p - e - n - d - e - n - c - y -\
-- f - o - o - t - p - r - i - n - t -\
-- a - n - d -\
-- d - i - r - e - c - t -\
-- c - o - n - t - r - o - l - .
+**Advantages:**
 
-**Disadvantages:** - A - p - p - l - i - c - a - t - i - o - n -\
-- c - o - d - e -\
-- o - w - n - s -\
-- S - Q - L - , -\
-- m - a - p - p - i - n - g - , -\
-- a - n - d -\
-- m - i - g - r - a - t - i - o - n -\
-- c - o - o - r - d - i - n - a - t - i - o - n - .
+-   Small dependency footprint and direct control.
+
+**Disadvantages:**
+
+-   Application code owns SQL, mapping, and migration coordination.
 
 ### Option 3: Laravel Eloquent
 
 Use Laravel's ORM and schema migration ecosystem.
 
-**Advantages:** - D - e - v - e - l - o - p - e - r - - - f - r - i -
-e - n - d - l - y -\
-- c - o - n - v - e - n - t - i - o - n - s -\
-- a - n - d -\
-- i - n - t - e - g - r - a - t - e - d -\
-- t - o - o - l - i - n - g - .
+**Advantages:**
 
-**Disadvantages:** - M - a - y -\
-- p - u - l - l -\
-- t - h - e -\
-- p - r - o - j - e - c - t -\
-- t - o - w - a - r - d -\
-- b - r - o - a - d - e - r -\
-- L - a - r - a - v - e - l -\
-- f - r - a - m - e - w - o - r - k -\
-- c - o - n - v - e - n - t - i - o - n - s - .
+-   Developer-friendly conventions and integrated tooling.
+
+**Disadvantages:**
+
+-   May pull the project toward broader Laravel framework conventions.
 
 ## Decision
 

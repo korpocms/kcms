@@ -29,62 +29,38 @@ Administrators should be able to add additional sources.
 
 Serve a machine-readable index and package archives over HTTPS.
 
-**Advantages:** - E - a - s - y -\
-- t - o -\
-- h - o - s - t -\
-- o - n -\
-- s - t - a - t - i - c -\
-- w - e - b -\
-- i - n - f - r - a - s - t - r - u - c - t - u - r - e - ; -\
-- s - i - m - p - l - e -\
-- c - l - i - e - n - t -\
-- i - m - p - l - e - m - e - n - t - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- a -\
-- d - e - f - i - n - e - d -\
-- m - e - t - a - d - a - t - a -\
-- s - c - h - e - m - a -\
-- a - n - d -\
-- c - a - c - h - i - n - g - / - v - e - r - s - i - o - n -\
-- p - o - l - i - c - y - .
+-   Easy to host on static web infrastructure.
+-   Simple client implementation.
+
+**Disadvantages:**
+
+-   Requires a defined metadata schema and caching/version policy.
 
 ### Option 2: Repository-specific API service
 
 Run a dedicated service for package discovery and delivery.
 
-**Advantages:** - C - a - n -\
-- s - u - p - p - o - r - t -\
-- r - i - c - h - e - r -\
-- s - e - a - r - c - h -\
-- a - n - d -\
-- a - c - c - e - s - s -\
-- c - o - n - t - r - o - l - .
+**Advantages:**
 
-**Disadvantages:** - M - o - r - e -\
-- o - p - e - r - a - t - i - o - n - a - l -\
-- c - o - m - p - l - e - x - i - t - y -\
-- t - h - a - n -\
-- r - e - q - u - i - r - e - d -\
-- i - n - i - t - i - a - l - l - y - .
+-   Can support richer search and access control.
+
+**Disadvantages:**
+
+-   More operational complexity than required initially.
 
 ### Option 3: HTML page scraping
 
 Parse a human-facing downloads page.
 
-**Advantages:** - E - a - s - y -\
-- t - o -\
-- p - u - b - l - i - s - h -\
-- m - a - n - u - a - l - l - y - .
+**Advantages:**
 
-**Disadvantages:** - F - r - a - g - i - l - e - , -\
-- a - m - b - i - g - u - o - u - s - , -\
-- a - n - d -\
-- u - n - s - u - i - t - a - b - l - e -\
-- a - s -\
-- a -\
-- m - a - c - h - i - n - e -\
-- i - n - t - e - r - f - a - c - e - .
+-   Easy to publish manually.
+
+**Disadvantages:**
+
+-   Fragile, ambiguous, and unsuitable as a machine interface.
 
 ## Decision
 

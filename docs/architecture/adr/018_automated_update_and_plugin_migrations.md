@@ -29,60 +29,39 @@ execution and activation, including cases where a migration fails.
 The package manager invokes the migration subsystem at defined points
 during install/update.
 
-**Advantages:** - C - o - n - s - i - s - t - e - n - t -\
-- w - o - r - k - f - l - o - w - ; -\
-- m - i - g - r - a - t - i - o - n - s -\
-- a - r - e -\
-- p - a - r - t -\
-- o - f -\
-- r - e - l - e - a - s - e -\
-- l - i - f - e - c - y - c - l - e - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- e - x - p - l - i - c - i - t -\
-- o - r - d - e - r - i - n - g -\
-- a - n - d -\
-- f - a - i - l - u - r - e - - - s - t - a - t - e -\
-- h - a - n - d - l - i - n - g - .
+-   Consistent workflow.
+-   Migrations are part of release lifecycle.
+
+**Disadvantages:**
+
+-   Requires explicit ordering and failure-state handling.
 
 ### Option 2: Plugins run migrations at application startup
 
 Each plugin checks and applies schema changes when loaded.
 
-**Advantages:** - C - a - n -\
-- a - p - p - e - a - r -\
-- c - o - n - v - e - n - i - e - n - t -\
-- f - o - r -\
-- p - l - u - g - i - n -\
-- a - u - t - h - o - r - s - .
+**Advantages:**
 
-**Disadvantages:** - U - n - e - x - p - e - c - t - e - d -\
-- r - u - n - t - i - m - e -\
-- s - c - h - e - m - a -\
-- c - h - a - n - g - e - s - ; -\
-- d - i - f - f - i - c - u - l - t -\
-- t - o -\
-- c - o - o - r - d - i - n - a - t - e -\
-- a - n - d -\
-- d - i - a - g - n - o - s - e - .
+-   Can appear convenient for plugin authors.
+
+**Disadvantages:**
+
+-   Unexpected runtime schema changes.
+-   Difficult to coordinate and diagnose.
 
 ### Option 3: Manual migrations
 
 Require administrators to run database scripts separately.
 
-**Advantages:** - S - i - m - p - l - e -\
-- u - p - d - a - t - e - r -\
-- i - m - p - l - e - m - e - n - t - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - P - o - o - r -\
-- u - s - e - r -\
-- e - x - p - e - r - i - e - n - c - e -\
-- a - n - d -\
-- h - i - g - h -\
-- r - i - s - k -\
-- o - f -\
-- m - i - s - s - e - d -\
-- s - t - e - p - s - .
+-   Simple updater implementation.
+
+**Disadvantages:**
+
+-   Poor user experience and high risk of missed steps.
 
 ## Decision
 

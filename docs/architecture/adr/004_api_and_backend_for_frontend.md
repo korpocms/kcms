@@ -33,63 +33,42 @@ serves application data and editing workflows.
 
 Expose application-specific endpoints consumed by the SPA.
 
-**Advantages:** - C - l - e - a - r -\
-- t - r - u - s - t -\
-- b - o - u - n - d - a - r - y - ; -\
-- t - a - i - l - o - r - e - d -\
-- r - e - s - p - o - n - s - e - s - ; -\
-- c - e - n - t - r - a - l - i - z - e - d -\
-- b - u - s - i - n - e - s - s -\
-- w - o - r - k - f - l - o - w - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- A - P - I -\
-- c - o - n - t - r - a - c - t - s -\
-- a - n - d -\
-- v - e - r - s - i - o - n - i - n - g -\
-- d - i - s - c - i - p - l - i - n - e - .
+-   Clear trust boundary.
+-   Tailored responses.
+-   Centralized business workflows.
+
+**Disadvantages:**
+
+-   Requires API contracts and versioning discipline.
 
 ### Option 2: Direct browser-to-database access
 
 Allow the frontend to communicate directly with the database or database
 gateway.
 
-**Advantages:** - P - o - t - e - n - t - i - a - l - l - y -\
-- f - e - w - e - r -\
-- b - a - c - k - e - n - d -\
-- e - n - d - p - o - i - n - t - s - .
+**Advantages:**
 
-**Disadvantages:** - E - x - p - o - s - e - s -\
-- s - e - n - s - i - t - i - v - e -\
-- i - n - f - r - a - s - t - r - u - c - t - u - r - e -\
-- a - n - d -\
-- m - a - k - e - s -\
-- a - u - t - h - o - r - i - z - a - t - i - o - n - / - b - u - s -
-i - n - e - s - s -\
-- l - o - g - i - c -\
-- d - i - f - f - i - c - u - l - t -\
-- t - o -\
-- s - e - c - u - r - e - .
+-   Potentially fewer backend endpoints.
+
+**Disadvantages:**
+
+-   Exposes sensitive infrastructure and makes authorization/business
+    logic difficult to secure.
 
 ### Option 3: Generic CRUD-only API
 
 Expose database tables through generic endpoints.
 
-**Advantages:** - F - a - s - t -\
-- t - o -\
-- s - c - a - f - f - o - l - d - .
+**Advantages:**
 
-**Disadvantages:** - L - e - a - k - s -\
-- p - e - r - s - i - s - t - e - n - c - e -\
-- s - t - r - u - c - t - u - r - e -\
-- a - n - d -\
-- c - a - n - n - o - t -\
-- a - d - e - q - u - a - t - e - l - y -\
-- r - e - p - r - e - s - e - n - t -\
-- d - o - m - a - i - n -\
-- w - o - r - k - f - l - o - w - s -\
-- o - r -\
-- p - e - r - m - i - s - s - i - o - n - s - .
+-   Fast to scaffold.
+
+**Disadvantages:**
+
+-   Leaks persistence structure and cannot adequately represent domain
+    workflows or permissions.
 
 ## Decision
 

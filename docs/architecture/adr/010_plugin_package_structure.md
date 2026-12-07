@@ -28,63 +28,40 @@ installation.
 
 Use a ZIP package with a manifest and conventional directories.
 
-**Advantages:** - E - a - s - y -\
-- t - o -\
-- d - i - s - t - r - i - b - u - t - e -\
-- a - n - d -\
-- i - n - s - p - e - c - t - ; -\
-- s - u - i - t - a - b - l - e -\
-- f - o - r -\
-- s - h - a - r - e - d -\
-- h - o - s - t - i - n - g - ; -\
-- s - u - p - p - o - r - t - s -\
-- p - r - e - b - u - i - l - t -\
-- f - r - o - n - t - e - n - d -\
-- b - u - n - d - l - e - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- a -\
-- s - t - a - b - l - e -\
-- p - a - c - k - a - g - e -\
-- s - p - e - c - i - f - i - c - a - t - i - o - n -\
-- a - n - d -\
-- v - a - l - i - d - a - t - i - o - n -\
-- r - u - l - e - s - .
+-   Easy to distribute and inspect.
+-   Suitable for shared hosting.
+-   Supports prebuilt frontend bundles.
+
+**Disadvantages:**
+
+-   Requires a stable package specification and validation rules.
 
 ### Option 2: Unstructured ZIP
 
 Allow arbitrary files to be copied into installation directories.
 
-**Advantages:** - M - i - n - i - m - a - l -\
-- p - a - c - k - a - g - i - n - g -\
-- r - u - l - e - s - .
+**Advantages:**
 
-**Disadvantages:** - D - i - f - f - i - c - u - l - t -\
-- t - o -\
-- v - a - l - i - d - a - t - e - , -\
-- u - p - d - a - t - e - , -\
-- a - n - d -\
-- s - a - f - e - l - y -\
-- u - n - i - n - s - t - a - l - l - .
+-   Minimal packaging rules.
+
+**Disadvantages:**
+
+-   Difficult to validate, update, and safely uninstall.
 
 ### Option 3: Install from source repository
 
 Fetch source and build on the target installation.
 
-**Advantages:** - F - l - e - x - i - b - l - e -\
-- f - o - r -\
-- d - e - v - e - l - o - p - e - r - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- b - u - i - l - d -\
-- t - o - o - l - s -\
-- a - n - d -\
-- n - e - t - w - o - r - k - / - d - e - p - e - n - d - e - n - c - y
--\
-- a - c - c - e - s - s -\
-- o - n -\
-- s - h - a - r - e - d -\
-- h - o - s - t - i - n - g - .
+-   Flexible for developers.
+
+**Disadvantages:**
+
+-   Requires build tools and network/dependency access on shared
+    hosting.
 
 ## Decision
 

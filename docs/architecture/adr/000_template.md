@@ -41,17 +41,27 @@ Describe the viable alternatives considered.
 
 Describe the proposed approach.
 
-**Advantages:** - `<Advantage>`{=html} - `<Advantage>`{=html}
+**Advantages:**
 
-**Disadvantages:** - `<Disadvantage>`{=html} - `<Disadvantage>`{=html}
+-   `<Advantage>`{=html}
+-   `<Advantage>`{=html}
+
+**Disadvantages:**
+
+-   `<Disadvantage>`{=html}
+-   `<Disadvantage>`{=html}
 
 ### Option 2: `<Name>`{=html}
 
 Describe the alternative approach.
 
-**Advantages:** - `<Advantage>`{=html}
+**Advantages:**
 
-**Disadvantages:** - `<Disadvantage>`{=html}
+-   `<Advantage>`{=html}
+
+**Disadvantages:**
+
+-   `<Disadvantage>`{=html}
 
 ### Option 3: `<Name>`{=html} (Optional)
 
@@ -66,8 +76,11 @@ This section is the authoritative statement of what has been decided.
 Include relevant architectural rules, constraints, and implementation
 principles.
 
-Where appropriate, distinguish between: - Mandatory requirements -
-Recommended practices - Explicitly out-of-scope concerns
+Where appropriate, distinguish between:
+
+-   Mandatory requirements
+-   Recommended practices
+-   Explicitly out-of-scope concerns
 
 ## Rationale
 

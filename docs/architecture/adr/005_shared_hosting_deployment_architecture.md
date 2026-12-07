@@ -30,61 +30,39 @@ Serve built application assets from the web server, forward API and
 public-page requests to PHP, and render public pages through the PHP
 runtime.
 
-**Advantages:** - F - i - t - s -\
-- s - h - a - r - e - d -\
-- h - o - s - t - i - n - g - ; -\
-- s - i - m - p - l - e -\
-- r - u - n - t - i - m - e - ; -\
-- s - t - a - t - i - c -\
-- a - s - s - e - t - s -\
-- a - r - e -\
-- e - f - f - i - c - i - e - n - t - .
+**Advantages:**
 
-**Disadvantages:** - R - e - w - r - i - t - e -\
-- r - u - l - e - s -\
-- a - n - d -\
-- h - o - s - t - i - n - g - - - s - p - e - c - i - f - i - c -\
-- P - H - P -\
-- c - o - n - f - i - g - u - r - a - t - i - o - n -\
-- m - a - y -\
-- v - a - r - y - .
+-   Fits shared hosting.
+-   Simple runtime.
+-   Static assets are efficient.
+
+**Disadvantages:**
+
+-   Rewrite rules and hosting-specific PHP configuration may vary.
 
 ### Option 2: Node.js application server
 
 Run the frontend and API through a Node process.
 
-**Advantages:** - U - n - i - f - i - e - d -\
-- s - e - r - v - e - r -\
-- r - u - n - t - i - m - e -\
-- a - n - d -\
-- f - l - e - x - i - b - l - e -\
-- r - e - q - u - e - s - t -\
-- h - a - n - d - l - i - n - g - .
+**Advantages:**
 
-**Disadvantages:** - O - f - t - e - n -\
-- u - n - a - v - a - i - l - a - b - l - e -\
-- o - n -\
-- b - a - s - i - c -\
-- s - h - a - r - e - d -\
-- h - o - s - t - i - n - g - .
+-   Unified server runtime and flexible request handling.
+
+**Disadvantages:**
+
+-   Often unavailable on basic shared hosting.
 
 ### Option 3: Fully PHP-rendered application
 
 Render the authenticated application and all public pages through PHP.
 
-**Advantages:** - F - i - t - s -\
-- P - H - P -\
-- h - o - s - t - i - n - g -\
-- n - a - t - u - r - a - l - l - y - .
+**Advantages:**
 
-**Disadvantages:** - D - o - e - s -\
-- n - o - t -\
-- m - a - t - c - h -\
-- t - h - e -\
-- s - e - l - e - c - t - e - d -\
-- R - e - a - c - t -\
-- S - P - A -\
-- a - p - p - r - o - a - c - h - .
+-   Fits PHP hosting naturally.
+
+**Disadvantages:**
+
+-   Does not match the selected React SPA approach.
 
 ## Decision
 

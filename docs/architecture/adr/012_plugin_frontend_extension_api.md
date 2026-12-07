@@ -32,68 +32,39 @@ frontend code must be built before installation.
 The SPA discovers enabled plugins and loads their built frontend modules
 at runtime.
 
-**Advantages:** - N - o -\
-- p - r - o - d - u - c - t - i - o - n -\
-- b - u - i - l - d -\
-- s - t - e - p - ; -\
-- i - n - d - e - p - e - n - d - e - n - t - l - y -\
-- i - n - s - t - a - l - l - a - b - l - e -\
-- p - l - u - g - i - n -\
-- U - I - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- m - o - d - u - l - e -\
-- f - o - r - m - a - t - , -\
-- s - h - a - r - e - d -\
-- d - e - p - e - n - d - e - n - c - y - , -\
-- a - n - d -\
-- c - o - m - p - a - t - i - b - i - l - i - t - y -\
-- r - u - l - e - s - .
+-   No production build step.
+-   Independently installable plugin UI.
+
+**Disadvantages:**
+
+-   Requires module format, shared dependency, and compatibility rules.
 
 ### Option 2: Compile plugins into core SPA
 
 Rebuild the SPA whenever a plugin is installed or updated.
 
-**Advantages:** - S - i - m - p - l - e - r -\
-- s - t - a - t - i - c -\
-- m - o - d - u - l - e -\
-- g - r - a - p - h -\
-- a - n - d -\
-- t - y - p - e -\
-- c - h - e - c - k - i - n - g - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- N - o - d - e - / - b - u - i - l - d -\
-- t - o - o - l - i - n - g -\
-- o - n -\
-- t - h - e -\
-- i - n - s - t - a - l - l - a - t - i - o - n -\
-- o - r -\
-- a -\
-- c - e - n - t - r - a - l - i - z - e - d -\
-- p - e - r - - - i - n - s - t - a - l - l -\
-- b - u - i - l - d -\
-- p - i - p - e - l - i - n - e - .
+-   Simpler static module graph and type checking.
+
+**Disadvantages:**
+
+-   Requires Node/build tooling on the installation or a centralized
+    per-install build pipeline.
 
 ### Option 3: Use iframe-based plugin pages
 
 Render plugin interfaces in isolated frames.
 
-**Advantages:** - S - t - r - o - n - g - e - r -\
-- U - I -\
-- i - s - o - l - a - t - i - o - n -\
-- i - n -\
-- s - o - m - e -\
-- c - a - s - e - s - .
+**Advantages:**
 
-**Disadvantages:** - P - o - o - r -\
-- i - n - t - e - g - r - a - t - i - o - n -\
-- a - n - d -\
-- m - o - r - e -\
-- c - o - m - p - l - i - c - a - t - e - d -\
-- a - u - t - h - e - n - t - i - c - a - t - i - o - n -\
-- a - n - d -\
-- n - a - v - i - g - a - t - i - o - n - .
+-   Stronger UI isolation in some cases.
+
+**Disadvantages:**
+
+-   Poor integration and more complicated authentication and navigation.
 
 ## Decision
 

@@ -31,70 +31,40 @@ installation.
 Download and verify into a staging/release directory, validate, then
 switch the active release.
 
-**Advantages:** - M - i - n - i - m - i - z - e - s -\
-- d - o - w - n - t - i - m - e -\
-- a - n - d -\
-- s - u - p - p - o - r - t - s -\
-- r - o - l - l - b - a - c - k -\
-- w - h - e - n -\
-- f - i - l - e - s - y - s - t - e - m -\
-- l - a - y - o - u - t -\
-- p - e - r - m - i - t - s - .
+**Advantages:**
 
-**Disadvantages:** - S - y - m - l - i - n - k -\
-- o - r -\
-- a - t - o - m - i - c -\
-- r - e - n - a - m - e -\
-- s - u - p - p - o - r - t -\
-- m - a - y -\
-- n - o - t -\
-- b - e -\
-- a - v - a - i - l - a - b - l - e -\
-- o - n -\
-- a - l - l -\
-- h - o - s - t - i - n - g - .
+-   Minimizes downtime and supports rollback when filesystem layout
+    permits.
+
+**Disadvantages:**
+
+-   Symlink or atomic rename support may not be available on all
+    hosting.
 
 ### Option 2: In-place file replacement
 
 Overwrite the current application files after downloading the archive.
 
-**Advantages:** - S - i - m - p - l - e -\
-- a - n - d -\
-- c - o - m - p - a - t - i - b - l - e -\
-- w - i - t - h -\
-- m - a - n - y -\
-- h - o - s - t - i - n - g -\
-- l - a - y - o - u - t - s - .
+**Advantages:**
 
-**Disadvantages:** - I - n - t - e - r - r - u - p - t - i - o - n -\
-- c - a - n -\
-- l - e - a - v - e -\
-- a -\
-- m - i - x - e - d -\
-- o - r -\
-- b - r - o - k - e - n -\
-- r - e - l - e - a - s - e - ; -\
-- r - o - l - l - b - a - c - k -\
-- i - s -\
-- h - a - r - d - e - r - .
+-   Simple and compatible with many hosting layouts.
+
+**Disadvantages:**
+
+-   Interruption can leave a mixed or broken release.
+-   Rollback is harder.
 
 ### Option 3: Manual administrator deployment
 
 Require the operator to upload and replace files.
 
-**Advantages:** - A - v - o - i - d - s -\
-- i - m - p - l - e - m - e - n - t - i - n - g -\
-- a -\
-- s - e - l - f - - - u - p - d - a - t - e - r - .
+**Advantages:**
 
-**Disadvantages:** - D - o - e - s -\
-- n - o - t -\
-- m - e - e - t -\
-- t - h - e -\
-- d - e - s - i - r - e - d -\
-- W - o - r - d - P - r - e - s - s - - - l - i - k - e -\
-- u - p - d - a - t - e -\
-- e - x - p - e - r - i - e - n - c - e - .
+-   Avoids implementing a self-updater.
+
+**Disadvantages:**
+
+-   Does not meet the desired WordPress-like update experience.
 
 ## Decision
 

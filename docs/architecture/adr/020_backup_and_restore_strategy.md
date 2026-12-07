@@ -31,63 +31,39 @@ be preserved.
 Back up the database, protected configuration, and persistent storage;
 reconstruct code from trusted packages.
 
-**Advantages:** - C - l - e - a - r -\
-- d - a - t - a -\
-- b - o - u - n - d - a - r - y - ; -\
-- a - v - o - i - d - s -\
-- r - e - d - u - n - d - a - n - t -\
-- a - p - p - l - i - c - a - t - i - o - n - - - c - o - d - e -\
-- b - a - c - k - u - p - s - ; -\
-- s - u - p - p - o - r - t - s -\
-- p - a - c - k - a - g - e - - - b - a - s - e - d -\
-- r - e - c - o - v - e - r - y - .
+**Advantages:**
 
-**Disadvantages:** - R - e - s - t - o - r - e -\
-- r - e - q - u - i - r - e - s -\
-- c - o - m - p - a - t - i - b - l - e -\
-- c - o - r - e -\
-- a - n - d -\
-- p - l - u - g - i - n -\
-- p - a - c - k - a - g - e -\
-- v - e - r - s - i - o - n - s - .
+-   Clear data boundary.
+-   Avoids redundant application-code backups.
+-   Supports package-based recovery.
+
+**Disadvantages:**
+
+-   Restore requires compatible core and plugin package versions.
 
 ### Option 2: Full filesystem image backup
 
 Back up all application files and data together.
 
-**Advantages:** - S - t - r - a - i - g - h - t - f - o - r - w - a -
-r - d -\
-- p - o - i - n - t - - - i - n - - - t - i - m - e -\
-- c - o - p - y - .
+**Advantages:**
 
-**Disadvantages:** - L - a - r - g - e - r -\
-- b - a - c - k - u - p - s -\
-- a - n - d -\
-- l - e - s - s -\
-- e - x - p - l - i - c - i - t -\
-- s - e - p - a - r - a - t - i - o - n -\
-- o - f -\
-- c - o - d - e -\
-- a - n - d -\
-- d - a - t - a - .
+-   Straightforward point-in-time copy.
+
+**Disadvantages:**
+
+-   Larger backups and less explicit separation of code and data.
 
 ### Option 3: Database-only backup
 
 Back up relational data and rely on filesystem copies separately.
 
-**Advantages:** - S - i - m - p - l - e -\
-- d - a - t - a - b - a - s - e -\
-- o - p - e - r - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - D - o - e - s -\
-- n - o - t -\
-- p - r - o - t - e - c - t -\
-- u - p - l - o - a - d - e - d -\
-- f - i - l - e - s - , -\
-- c - o - n - f - i - g - u - r - a - t - i - o - n - , -\
-- o - r -\
-- p - l - u - g - i - n -\
-- a - s - s - e - t - s - .
+-   Simple database operation.
+
+**Disadvantages:**
+
+-   Does not protect uploaded files, configuration, or plugin assets.
 
 ## Decision
 

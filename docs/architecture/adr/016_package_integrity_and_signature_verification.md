@@ -29,57 +29,37 @@ hosting or transport credentials are compromised.
 Sign package metadata or package digests with publisher-controlled
 private keys; installations verify with trusted public keys.
 
-**Advantages:** - A - u - t - h - e - n - t - i - c - a - t - e - s -\
-- p - u - b - l - i - s - h - e - r -\
-- a - n - d -\
-- d - e - t - e - c - t - s -\
-- t - a - m - p - e - r - i - n - g - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- k - e - y -\
-- m - a - n - a - g - e - m - e - n - t - , -\
-- r - o - t - a - t - i - o - n - , -\
-- a - n - d -\
-- r - e - v - o - c - a - t - i - o - n -\
-- p - r - o - c - e - d - u - r - e - s - .
+-   Authenticates publisher and detects tampering.
+
+**Disadvantages:**
+
+-   Requires key management, rotation, and revocation procedures.
 
 ### Option 2: HTTPS and hashes only
 
 Use TLS and an unsigned checksum from the repository.
 
-**Advantages:** - E - a - s - y -\
-- t - o -\
-- i - m - p - l - e - m - e - n - t -\
-- a - n - d -\
-- d - e - t - e - c - t - s -\
-- a - c - c - i - d - e - n - t - a - l -\
-- c - o - r - r - u - p - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - A -\
-- c - o - m - p - r - o - m - i - s - e - d -\
-- r - e - p - o - s - i - t - o - r - y -\
-- c - a - n -\
-- r - e - p - l - a - c - e -\
-- b - o - t - h -\
-- p - a - c - k - a - g - e -\
-- a - n - d -\
-- c - h - e - c - k - s - u - m - .
+-   Easy to implement and detects accidental corruption.
+
+**Disadvantages:**
+
+-   A compromised repository can replace both package and checksum.
 
 ### Option 3: Unsigned packages
 
 Trust repository contents implicitly.
 
-**Advantages:** - L - o - w - e - s - t -\
-- i - m - p - l - e - m - e - n - t - a - t - i - o - n -\
-- e - f - f - o - r - t - .
+**Advantages:**
 
-**Disadvantages:** - I - n - s - u - f - f - i - c - i - e - n - t -\
-- a - s - s - u - r - a - n - c - e -\
-- f - o - r -\
-- e - x - e - c - u - t - a - b - l - e -\
-- u - p - d - a - t - e - s -\
-- a - n - d -\
-- p - l - u - g - i - n - s - .
+-   Lowest implementation effort.
+
+**Disadvantages:**
+
+-   Insufficient assurance for executable updates and plugins.
 
 ## Decision
 

@@ -30,51 +30,37 @@ registration.
 Track plugin state and validate compatibility and dependencies at each
 lifecycle transition.
 
-**Advantages:** - P - r - e - d - i - c - t - a - b - l - e -\
-- o - p - e - r - a - t - i - o - n - s -\
-- a - n - d -\
-- c - l - e - a - r -\
-- d - i - a - g - n - o - s - t - i - c - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- d - e - p - e - n - d - e - n - c - y -\
-- r - e - s - o - l - u - t - i - o - n -\
-- a - n - d -\
-- l - i - f - e - c - y - c - l - e -\
-- o - r - c - h - e - s - t - r - a - t - i - o - n - .
+-   Predictable operations and clear diagnostics.
+
+**Disadvantages:**
+
+-   Requires dependency resolution and lifecycle orchestration.
 
 ### Option 2: Manual file-copy lifecycle
 
 Treat plugin installation as copying files and enabling a flag.
 
-**Advantages:** - S - i - m - p - l - e -\
-- i - n - i - t - i - a - l -\
-- i - m - p - l - e - m - e - n - t - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - D - o - e - s -\
-- n - o - t -\
-- a - d - e - q - u - a - t - e - l - y -\
-- m - a - n - a - g - e -\
-- m - i - g - r - a - t - i - o - n - s - , -\
-- d - e - p - e - n - d - e - n - c - i - e - s - , -\
-- o - r -\
-- c - l - e - a - n - u - p - .
+-   Simple initial implementation.
+
+**Disadvantages:**
+
+-   Does not adequately manage migrations, dependencies, or cleanup.
 
 ### Option 3: No dependency model
 
 Allow plugins to assume other plugins are present.
 
-**Advantages:** - L - o - w -\
-- i - n - i - t - i - a - l -\
-- c - o - m - p - l - e - x - i - t - y - .
+**Advantages:**
 
-**Disadvantages:** - C - r - e - a - t - e - s -\
-- f - r - a - g - i - l - e -\
-- i - n - s - t - a - l - l - a - t - i - o - n - s -\
-- a - n - d -\
-- d - i - f - f - i - c - u - l - t -\
-- s - u - p - p - o - r - t -\
-- c - a - s - e - s - .
+-   Low initial complexity.
+
+**Disadvantages:**
+
+-   Creates fragile installations and difficult support cases.
 
 ## Decision
 

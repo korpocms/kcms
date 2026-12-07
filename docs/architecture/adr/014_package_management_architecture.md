@@ -30,62 +30,39 @@ verification, installation, migrations, and activation.
 Define common package metadata, repository discovery, verification,
 download, staging, and installation workflows.
 
-**Advantages:** - C - o - n - s - i - s - t - e - n - t -\
-- h - a - n - d - l - i - n - g -\
-- o - f -\
-- c - o - r - e -\
-- a - n - d -\
-- p - l - u - g - i - n - s - ; -\
-- e - x - t - e - n - s - i - b - l - e -\
-- t - o -\
-- f - u - t - u - r - e -\
-- p - a - c - k - a - g - e -\
-- t - y - p - e - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- a -\
-- p - a - c - k - a - g - e -\
-- m - o - d - e - l -\
-- a - n - d -\
-- c - l - e - a - r -\
-- l - i - f - e - c - y - c - l - e -\
-- c - o - n - t - r - a - c - t - s - .
+-   Consistent handling of core and plugins.
+-   Extensible to future package types.
+
+**Disadvantages:**
+
+-   Requires a package model and clear lifecycle contracts.
 
 ### Option 2: Separate core updater and plugin installer
 
 Implement independent mechanisms for each.
 
-**Advantages:** - C - a - n -\
-- b - e -\
-- s - i - m - p - l - e - r -\
-- f - o - r -\
-- t - h - e -\
-- f - i - r - s - t -\
-- i - n - d - i - v - i - d - u - a - l -\
-- f - e - a - t - u - r - e - .
+**Advantages:**
 
-**Disadvantages:** - D - u - p - l - i - c - a - t - e - s -\
-- s - e - c - u - r - i - t - y - - - s - e - n - s - i - t - i - v - e
--\
-- l - o - g - i - c -\
-- a - n - d -\
-- c - r - e - a - t - e - s -\
-- i - n - c - o - n - s - i - s - t - e - n - t -\
-- b - e - h - a - v - i - o - r - .
+-   Can be simpler for the first individual feature.
+
+**Disadvantages:**
+
+-   Duplicates security-sensitive logic and creates inconsistent
+    behavior.
 
 ### Option 3: Manual archive installation
 
 Administrators upload and extract archives themselves.
 
-**Advantages:** - M - i - n - i - m - a - l -\
-- a - u - t - o - m - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - E - r - r - o - r - - - p - r - o - n - e -\
-- a - n - d -\
-- u - n - s - u - i - t - a - b - l - e -\
-- f - o - r -\
-- r - e - l - i - a - b - l - e -\
-- s - e - l - f - - - u - p - d - a - t - e - s - .
+-   Minimal automation.
+
+**Disadvantages:**
+
+-   Error-prone and unsuitable for reliable self-updates.
 
 ## Decision
 

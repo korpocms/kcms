@@ -30,74 +30,42 @@ separately in ADR 021.
 Build the SPA and plugin bundles during development or release
 packaging.
 
-**Advantages:** - M - a - t - u - r - e -\
-- e - c - o - s - y - s - t - e - m - ; -\
-- t - y - p - e - d -\
-- a - p - p - l - i - c - a - t - i - o - n -\
-- c - o - d - e - ; -\
-- s - t - a - t - i - c -\
-- p - r - o - d - u - c - t - i - o - n -\
-- o - u - t - p - u - t - ; -\
-- V - i - t - e -\
-- p - r - o - v - i - d - e - s -\
-- a -\
-- s - t - r - a - i - g - h - t - f - o - r - w - a - r - d -\
-- b - u - i - l - d -\
-- w - o - r - k - f - l - o - w - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- a -\
-- d - e - f - i - n - e - d -\
-- r - u - n - t - i - m - e -\
-- c - o - n - t - r - a - c - t -\
-- f - o - r -\
-- d - y - n - a - m - i - c - a - l - l - y -\
-- l - o - a - d - e - d -\
-- p - l - u - g - i - n -\
-- b - u - n - d - l - e - s - .
+-   Mature ecosystem.
+-   Typed application code.
+-   Static production output.
+-   Vite provides a straightforward build workflow.
+
+**Disadvantages:**
+
+-   Requires a defined runtime contract for dynamically loaded plugin
+    bundles.
 
 ### Option 2: Server-rendered PHP templates
 
 Render pages on the server with limited client-side JavaScript.
 
-**Advantages:** - S - i - m - p - l - e -\
-- h - o - s - t - i - n - g -\
-- a - n - d -\
-- n - o -\
-- S - P - A -\
-- r - u - n - t - i - m - e - .
+**Advantages:**
 
-**Disadvantages:** - L - e - s - s -\
-- s - u - i - t - a - b - l - e -\
-- f - o - r -\
-- t - h - e -\
-- d - e - s - i - r - e - d -\
-- r - i - c - h -\
-- a - p - p - l - i - c - a - t - i - o - n -\
-- U - I -\
-- a - n - d -\
-- p - l - u - g - i - n - - - c - o - n - t - r - i - b - u - t - e - d
--\
-- i - n - t - e - r - a - c - t - i - v - e -\
-- p - a - g - e - s - .
+-   Simple hosting and no SPA runtime.
+
+**Disadvantages:**
+
+-   Less suitable for the desired rich application UI and
+    plugin-contributed interactive pages.
 
 ### Option 3: Other SPA framework
 
 Use another component-based frontend framework.
 
-**Advantages:** - C - o - u - l - d -\
-- p - r - o - v - i - d - e -\
-- s - i - m - i - l - a - r -\
-- c - a - p - a - b - i - l - i - t - i - e - s - .
+**Advantages:**
 
-**Disadvantages:** - N - o -\
-- s - p - e - c - i - f - i - c -\
-- a - d - v - a - n - t - a - g - e -\
-- i - d - e - n - t - i - f - i - e - d -\
-- i - n -\
-- t - h - i - s -\
-- p - r - o - j - e - c - t - ' - s -\
-- r - e - q - u - i - r - e - m - e - n - t - s - .
+-   Could provide similar capabilities.
+
+**Disadvantages:**
+
+-   No specific advantage identified in this project's requirements.
 
 ## Decision
 

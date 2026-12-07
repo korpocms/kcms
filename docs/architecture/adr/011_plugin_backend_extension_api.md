@@ -28,51 +28,38 @@ editing core files.
 Plugins register routes, services, listeners, permissions, and other
 contributions through documented interfaces.
 
-**Advantages:** - C - l - e - a - r -\
-- c - o - n - t - r - a - c - t - s -\
-- a - n - d -\
-- l - i - f - e - c - y - c - l - e -\
-- c - o - n - t - r - o - l - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- A - P - I -\
-- d - e - s - i - g - n -\
-- a - n - d -\
-- c - o - m - p - a - t - i - b - i - l - i - t - y -\
-- m - a - n - a - g - e - m - e - n - t - .
+-   Clear contracts and lifecycle control.
+
+**Disadvantages:**
+
+-   Requires API design and compatibility management.
 
 ### Option 2: Filesystem convention scanning
 
 Automatically include files found in plugin directories.
 
-**Advantages:** - L - o - w -\
-- b - o - i - l - e - r - p - l - a - t - e - .
+**Advantages:**
 
-**Disadvantages:** - I - m - p - l - i - c - i - t -\
-- b - e - h - a - v - i - o - r -\
-- a - n - d -\
-- d - i - f - f - i - c - u - l - t -\
-- v - a - l - i - d - a - t - i - o - n - ; -\
-- c - a - n -\
-- e - x - p - o - s - e -\
-- u - n - i - n - t - e - n - d - e - d -\
-- f - i - l - e - s - .
+-   Low boilerplate.
+
+**Disadvantages:**
+
+-   Implicit behavior and difficult validation.
+-   Can expose unintended files.
 
 ### Option 3: Core file modification
 
 Plugins patch or extend core source files.
 
-**Advantages:** - F - l - e - x - i - b - l - e -\
-- f - o - r -\
-- i - n - d - i - v - i - d - u - a - l -\
-- i - n - s - t - a - l - l - a - t - i - o - n - s - .
+**Advantages:**
 
-**Disadvantages:** - B - r - e - a - k - s -\
-- u - p - d - a - t - e - a - b - i - l - i - t - y -\
-- a - n - d -\
-- c - r - e - a - t - e - s -\
-- m - e - r - g - e -\
-- c - o - n - f - l - i - c - t - s - .
+-   Flexible for individual installations.
+
+**Disadvantages:**
+
+-   Breaks updateability and creates merge conflicts.
 
 ## Decision
 

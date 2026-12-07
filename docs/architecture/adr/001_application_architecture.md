@@ -30,80 +30,42 @@ support a modern React user interface.
 A single deployable application with explicit internal modules and
 extension points.
 
-**Advantages:** - S - i - m - p - l - e -\
-- d - e - p - l - o - y - m - e - n - t -\
-- a - n - d -\
-- l - o - c - a - l -\
-- d - e - v - e - l - o - p - m - e - n - t - ; -\
-- s - t - r - a - i - g - h - t - f - o - r - w - a - r - d -\
-- t - r - a - n - s - a - c - t - i - o - n - s -\
-- a - n - d -\
-- s - h - a - r - e - d -\
-- d - o - m - a - i - n -\
-- c - o - n - c - e - p - t - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- d - i - s - c - i - p - l - i - n - e -\
-- t - o -\
-- p - r - e - s - e - r - v - e -\
-- m - o - d - u - l - e -\
-- b - o - u - n - d - a - r - i - e - s - ; -\
-- a -\
-- f - a - i - l - u - r - e -\
-- i - n -\
-- t - h - e -\
-- a - p - p - l - i - c - a - t - i - o - n -\
-- c - a - n -\
-- a - f - f - e - c - t -\
-- t - h - e -\
-- w - h - o - l - e -\
-- i - n - s - t - a - l - l - a - t - i - o - n - .
+-   Simple deployment and local development.
+-   Straightforward transactions and shared domain concepts.
+
+**Disadvantages:**
+
+-   Requires discipline to preserve module boundaries.
+-   A failure in the application can affect the whole installation.
 
 ### Option 2: Microservices
 
 Split capabilities into independently deployed services.
 
-**Advantages:** - I - n - d - e - p - e - n - d - e - n - t -\
-- s - c - a - l - i - n - g -\
-- a - n - d -\
-- d - e - p - l - o - y - m - e - n - t - ; -\
-- s - t - r - o - n - g -\
-- s - e - r - v - i - c - e -\
-- b - o - u - n - d - a - r - i - e - s - .
+**Advantages:**
 
-**Disadvantages:** - O - p - e - r - a - t - i - o - n - a - l - l - y
--\
-- e - x - p - e - n - s - i - v - e -\
-- a - n - d -\
-- d - i - s - p - r - o - p - o - r - t - i - o - n - a - t - e -\
-- t - o -\
-- t - h - e -\
-- e - x - p - e - c - t - e - d -\
-- s - c - a - l - e - ; -\
-- d - i - f - f - i - c - u - l - t -\
-- f - i - t -\
-- f - o - r -\
-- s - h - a - r - e - d -\
-- h - o - s - t - i - n - g - .
+-   Independent scaling and deployment.
+-   Strong service boundaries.
+
+**Disadvantages:**
+
+-   Operationally expensive and disproportionate to the expected scale.
+-   Difficult fit for shared hosting.
 
 ### Option 3: Unstructured PHP application
 
 Implement features as standalone scripts and pages.
 
-**Advantages:** - L - o - w -\
-- i - n - i - t - i - a - l -\
-- s - e - t - u - p -\
-- c - o - s - t - .
+**Advantages:**
 
-**Disadvantages:** - P - o - o - r -\
-- l - o - n - g - - - t - e - r - m -\
-- m - a - i - n - t - a - i - n - a - b - i - l - i - t - y - , -\
-- w - e - a - k -\
-- b - o - u - n - d - a - r - i - e - s - , -\
-- a - n - d -\
-- d - i - f - f - i - c - u - l - t -\
-- p - l - u - g - i - n -\
-- i - n - t - e - g - r - a - t - i - o - n - .
+-   Low initial setup cost.
+
+**Disadvantages:**
+
+-   Poor long-term maintainability, weak boundaries, and difficult
+    plugin integration.
 
 ## Decision
 

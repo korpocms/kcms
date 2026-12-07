@@ -33,63 +33,40 @@ plugin code updates and be easy to back up. Ownership should be clear.
 Keep installation data in a protected storage directory, divided into
 core and plugin-owned namespaces.
 
-**Advantages:** - C - l - e - a - r -\
-- o - w - n - e - r - s - h - i - p - ; -\
-- e - a - s - y -\
-- t - o -\
-- b - a - c - k -\
-- u - p - ; -\
-- i - n - d - e - p - e - n - d - e - n - t -\
-- o - f -\
-- r - e - l - e - a - s - e -\
-- p - a - c - k - a - g - e - s - .
+**Advantages:**
 
-**Disadvantages:** - R - e - q - u - i - r - e - s -\
-- a -\
-- s - t - o - r - a - g - e -\
-- A - P - I -\
-- a - n - d -\
-- p - a - t - h -\
-- p - o - l - i - c - y - .
+-   Clear ownership.
+-   Easy to back up.
+-   Independent of release packages.
+
+**Disadvantages:**
+
+-   Requires a storage API and path policy.
 
 ### Option 2: Uploads inside plugin code directories
 
 Let each plugin store files alongside its executable code.
 
-**Advantages:** - S - i - m - p - l - e -\
-- l - o - c - a - l -\
-- p - a - t - h - s - .
+**Advantages:**
 
-**Disadvantages:** - P - l - u - g - i - n -\
-- u - p - d - a - t - e - s -\
-- m - a - y -\
-- o - v - e - r - w - r - i - t - e -\
-- o - r -\
-- d - e - l - e - t - e -\
-- d - a - t - a - ; -\
-- b - a - c - k - u - p - s -\
-- a - r - e -\
-- h - a - r - d - e - r -\
-- t - o -\
-- s - c - o - p - e - .
+-   Simple local paths.
+
+**Disadvantages:**
+
+-   Plugin updates may overwrite or delete data.
+-   Backups are harder to scope.
 
 ### Option 3: All files in one flat uploads directory
 
 Store all user files together with metadata in the database.
 
-**Advantages:** - S - i - m - p - l - e -\
-- i - n - i - t - i - a - l -\
-- i - m - p - l - e - m - e - n - t - a - t - i - o - n - .
+**Advantages:**
 
-**Disadvantages:** - W - e - a - k -\
-- o - w - n - e - r - s - h - i - p -\
-- b - o - u - n - d - a - r - i - e - s -\
-- a - n - d -\
-- d - i - f - f - i - c - u - l - t -\
-- c - l - e - a - n - u - p -\
-- o - r -\
-- b - a - c - k - u - p -\
-- s - e - l - e - c - t - i - o - n - .
+-   Simple initial implementation.
+
+**Disadvantages:**
+
+-   Weak ownership boundaries and difficult cleanup or backup selection.
 
 ## Decision
 
