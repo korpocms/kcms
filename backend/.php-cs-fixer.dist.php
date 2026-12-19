@@ -9,7 +9,8 @@ $finder = Finder::create()
     ->files()
     ->name('*.php')
     ->in(__DIR__ . '/../public')
-    ->in(__DIR__ . '/tests');
+    ->in(__DIR__ . '/tests')
+    ->in(__DIR__ . '/../tools');
 
 return (new Config())
     ->setRiskyAllowed(false)

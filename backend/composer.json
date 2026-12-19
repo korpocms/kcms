@@ -8,6 +8,8 @@
     "ext-pdo_mysql": "*"
   },
   "require-dev": {
+    "ext-sodium": "*",
+    "ext-zip": "*",
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
     "phpstan/phpstan-phpunit": "^2.0",
@@ -20,7 +22,8 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "Kcms\\Tests\\": "tests/"
+      "Kcms\\Tests\\": "tests/",
+      "Kcms\\Tools\\Release\\": "../tools/release/src/"
     }
   },
   "scripts": {

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3038033c2e887338378dd6caded354c6",
+    "content-hash": "15e9af9fde579284e7e098e8a6737a76",
     "packages": [],
     "packages-dev": [
         {
@@ -4902,6 +4902,9 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*"
     },
-    "platform-dev": {},
+    "platform-dev": {
+        "ext-sodium": "*",
+        "ext-zip": "*"
+    },
     "plugin-api-version": "2.11.0"
 }

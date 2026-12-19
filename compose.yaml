@@ -34,6 +34,7 @@ services:
     volumes:
       - ./backend:/var/www/html/backend
       - ./public:/var/www/html/public
+      - ./tools:/var/www/html/tools
       - installation-storage:/var/www/html/storage
     depends_on:
       database:

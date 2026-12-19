@@ -29,6 +29,11 @@ defined in [ADR 009](./adr/009_plugin_architecture.md),
 checked by plugin development tooling and package validation, not by these
 rules. The rules below protect the boundary from the first-party side.
 
+Publisher tooling in `tools/` is out of scope as well. It builds, indexes,
+and signs release packages, runs only on the publisher's machine or in CI,
+and is outside both module graphs. ARCH-14 protects that boundary from the
+application side.
+
 ## Rule Matrix
 
 | ID | Rule | Scope | Enforcement |
@@ -46,6 +51,7 @@ rules. The rules below protect the boundary from the first-party side.
 | ARCH-11 | The plugin contract packages (Composer and npm, ADR 011) are referenced only by `app` and the core plugin discovery and loader modules. Features and other core modules do not depend on them; `app` adapts plugin contract implementations to feature extension ports. | PHP and React/TypeScript | Per-module dependency rules on the contract package namespaces. |
 | ARCH-12 | Outgoing network access is used only in the core networking module. Server-side code never sends HTTP requests to its own instance ([ADR 024](./adr/024_no_loopback_requests.md)). | PHP | Static: restrict HTTP client classes and network functions to the networking module. Runtime: client-guard unit tests and the loopback marker check in integration and end-to-end suites (see [Runtime Checks](#runtime-checks)). |
 | ARCH-13 | Browser storage (`localStorage`, `sessionStorage`, IndexedDB) is accessed only in the core browser storage module ([ADR 012](./adr/012_plugin_frontend_extension_api.md)). It holds UI state only, never business or personal data. | React/TypeScript | Lint rule restricting the storage globals, with an exception for the storage module. The data policy is a review rule. |
+| ARCH-14 | Application code in `backend/src`, `frontend/src`, and `public` never references code in `tools/`; only the release tooling tests in `backend/tests` load it. `tools/` is outside both module graphs and never part of a release package ([ADR 014](./adr/014_package_management_architecture.md)). | PHP, React/TypeScript, and release packages | Not automated yet; a review rule until then. Planned: forbid the `Kcms\Tools` namespace and `tools/` paths in the application rule sets, and let the package build fail if a package contains `tools/`. |
 
 ## Tool Fit
 
