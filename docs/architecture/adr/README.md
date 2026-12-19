@@ -61,3 +61,5 @@ and link to its replacement.
     --- Block Type and Plugin Extension Contract
 -   [024_no_loopback_requests.md](./024_no_loopback_requests.md)
     --- No Loopback Requests
+-   [025_installation_process.md](./025_installation_process.md) ---
+    Installation Process

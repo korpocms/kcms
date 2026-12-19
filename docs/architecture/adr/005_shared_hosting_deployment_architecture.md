@@ -6,7 +6,8 @@
 -   **Decision makers:** Project stakeholders
 -   **Related ADRs:**
     [002_frontend_technology_stack.md](./002_frontend_technology_stack.md);
-    [003_backend_technology_stack.md](./003_backend_technology_stack.md)
+    [003_backend_technology_stack.md](./003_backend_technology_stack.md);
+    [025_installation_process.md](./025_installation_process.md)
 
 ## Context
 
@@ -109,6 +110,11 @@ page paths reach the PHP page resolver. Static assets must continue to
 be served directly where possible. Document minimum hosting
 capabilities and writable directories.
 
+Target hosts are assumed to provide the PHP extensions `zip` and
+`phar` in addition to the bundled `sodium` extension. This is confirmed
+for Strato and Hetzner shared hosting. Package handling (ADR 014,
+ADR 016) and the installer (ADR 025) rely on these extensions.
+
 ## Security Considerations
 
 Keep configuration, storage, backups, and non-public application files
@@ -119,9 +125,10 @@ executed as PHP.
 ## Open Questions
 
 -   [ ] What minimum filesystem permissions and PHP extensions are
-    required?
--   [ ] Will the installer support hosting layouts where the document
-    root cannot be configured?
+    required? Assumed so far: `zip`, `phar`, and `sodium`.
+-   [x] Will the installer support hosting layouts where the document
+    root cannot be configured? Yes, it places code outside the
+    document root or behind a deny rule (ADR 025).
 
 ## References
 
@@ -135,6 +142,10 @@ executed as PHP.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-19              Assume zip and phar     Project stakeholders
+                          extensions; link the
+                          installation process
+
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
