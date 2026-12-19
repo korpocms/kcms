@@ -6,6 +6,7 @@
 -   **Decision makers:** Project stakeholders
 -   **Related ADRs:**
     [014_package_management_architecture.md](./014_package_management_architecture.md);
+    [016_package_integrity_and_signature_verification.md](./016_package_integrity_and_signature_verification.md);
     [018_automated_update_and_plugin_migrations.md](./018_automated_update_and_plugin_migrations.md);
     [019_persistent_installation_storage.md](./019_persistent_installation_storage.md)
 
@@ -76,6 +77,13 @@ symlink or atomic directory-switch support. Persistent storage and
 installation configuration are never part of replaceable release
 contents.
 
+The updater never installs a package version from a repository that is
+lower than or equal to the installed version. This blocks attacks that
+offer an older, validly signed package with known vulnerabilities.
+Restoring the previous release that the installation kept locally
+during an update is a rollback, not a downgrade, and is not affected
+by this rule.
+
 ## Rationale
 
 Staging reduces the chance that a failed download or extraction destroys
@@ -136,6 +144,9 @@ secrets.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-19              Refuse to install older Project stakeholders
+                          package versions
+
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

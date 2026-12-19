@@ -6,7 +6,8 @@
 -   **Decision makers:** Project stakeholders
 -   **Related ADRs:**
     [014_package_management_architecture.md](./014_package_management_architecture.md);
-    [015_update_repository_architecture.md](./015_update_repository_architecture.md)
+    [015_update_repository_architecture.md](./015_update_repository_architecture.md);
+    [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md)
 
 ## Context
 
@@ -15,12 +16,22 @@ JavaScript from repositories. HTTPS alone does not prove that a package
 was published by the expected publisher, especially if repository
 hosting or transport credentials are compromised.
 
+Each repository is one publisher's channel for its own packages, not a
+store for unrelated publishers. Administrators trust a repository as a
+source, including its signing identity
+([PRD 002](../../product/002_plugin_management_for_instance_administrators.md)).
+Repositories should remain hostable as plain static files, for example
+on ordinary webspace or a static pages service.
+
 ## Decision Drivers
 
 -   Verify package integrity and publisher authenticity.
 -   Protect against tampered archives and metadata.
 -   Keep trust decisions explicit and auditable.
 -   Support independent publishers and repositories.
+-   Keep repositories hostable as static files without server-side
+    logic.
+-   Use cryptography that is available on ordinary PHP shared hosting.
 
 ## Considered Options
 
@@ -63,17 +74,77 @@ Trust repository contents implicitly.
 
 ## Decision
 
-Require cryptographic signature verification for official executable
-packages and support trusted publisher keys for additional repositories.
-Include a cryptographic digest such as SHA-256 for package integrity.
-HTTPS remains required for transport but is not considered a substitute
-for package signatures.
+Use Option 1. Every package from every repository source is verified
+by signature. HTTPS remains required for transport but is not
+considered a substitute for signatures.
+
+The following rules are mandatory:
+
+-   **Scheme:** Signatures use Ed25519 through PHP's bundled `sodium`
+    extension.
+-   **One key per repository:** Each repository source has exactly one
+    signing key, held by its publisher. Administrators trust that key
+    when they add the source.
+-   **Signed object:** The publisher signs the repository index, not
+    each archive. The signature is a detached Ed25519 signature over the
+    raw bytes of the index file.
+-   **Digests in the index:** The index lists a SHA-256 digest for every
+    package archive. The signature therefore covers the archives as well
+    as all package metadata.
+-   **Sequence:** The index carries a sequence value that increases with
+    every publication, such as the UTC publication time. Installations
+    store the highest value they have accepted per source and reject
+    any index with a lower value.
+-   **Untrusted host:** Repository hosting is untrusted. The publisher
+    keeps the authoritative copy of the index together with the signing
+    key, and generates and signs every new index from that copy. The
+    publisher only writes to the host and never derives a new index
+    from content read back from it.
+
+Out of scope for this ADR:
+
+-   The index format beyond the fields above, defined in ADR 015.
+-   Refusing to install versions older than the installed one, defined
+    in ADR 017.
 
 ## Rationale
 
 The package manager installs executable code with the privileges of the
 CMS. Publisher authentication and tamper detection are therefore
 essential security controls.
+
+**Ed25519 through `sodium`:** The `sodium` extension is bundled with PHP
+since version 7.2, so verification needs no additional extension or
+Composer package on shared hosting. OpenSSL support varies between
+hosts, and GnuPG is not available there. Publishers sign with the same
+library, so only one signature format exists.
+
+**Signing the index:** Three objects could carry the signature:
+
+-   **Each archive:** simplest, but version and compatibility metadata
+    stay unsigned, so an old package could be presented as new.
+-   **A manifest per package:** signs metadata and archive, and lets a
+    package be verified on its own. This matters only for packages that
+    travel without their repository, such as direct uploads, which are
+    out of scope.
+-   **The repository index:** signs all metadata of a repository in one
+    step, matches the trust model of one key per source, and allows a
+    sequence value for the whole repository.
+
+Because a repository belongs to exactly one publisher, signing the
+index gives the strongest protection with the fewest signed files.
+
+**Raw bytes:** Verifying the exact bytes before parsing avoids
+canonicalization rules and keeps unverified input away from the
+parser.
+
+**Untrusted host:** If the publisher derived a new index from the one on
+the host, an attacker with write access to the host could put back an
+older, validly signed index. The publisher would add the new entry,
+sign it with a fresh sequence value, and so launder a rollback that
+installations would otherwise reject. Keeping the authoritative index
+with the key closes this path; anyone who can change that copy can
+usually reach the key as well.
 
 ## Consequences
 
@@ -82,23 +153,43 @@ essential security controls.
 -   Detects package tampering and unauthorized publication.
 -   Supports trust relationships with multiple publishers.
 -   Creates an auditable basis for package acceptance.
+-   Protects all repository metadata, not only archives, with one
+    signature per publication.
+-   Rejects replayed older indexes.
+-   Repositories stay static files; all logic lives in the publisher
+    tooling and the updater.
 
 ### Negative Consequences / Trade-offs
 
 -   Key lifecycle and recovery procedures add operational work.
 -   A compromised signing key remains a serious risk.
+-   Publishers must keep the authoritative index safe. Losing it means
+    rebuilding the index from their own release records.
+-   An archive cannot be verified without its index.
+-   The index grows with every release unless publishers prune it.
 
 ### Neutral Consequences
 
--   The signature format, metadata canonicalization, and key-rotation
-    protocol must be selected and documented.
+-   The key-rotation and revocation protocol must still be selected and
+    documented.
 
 ## Implementation Notes
 
-Choose a well-reviewed signature scheme and library available in the
-supported PHP environment. Define trusted-key provisioning, rotation,
-revocation, and repository publisher identity. Verify signatures before
-extracting or executing package contents.
+-   Store the signature next to the index, for example as
+    `index.json.sig`, encoded in Base64.
+-   Verify in this order: index signature, then sequence value, then
+    parse the index, then compare the archive digest after download.
+    Extract nothing before all checks pass.
+-   Publish in this order: archives first, then signature and index.
+    Upload the index and signature under temporary names and rename
+    them once both are present where the host supports it. An
+    installation that reads a mismatched pair rejects it and retries
+    later.
+-   Publishers may prune versions that are no longer worth installing
+    from the index to keep its size bounded. Pruned archives can remain
+    on the host.
+-   Store each source's trusted public key and highest accepted
+    sequence value in installation configuration.
 
 ## Security Considerations
 
@@ -107,23 +198,41 @@ private signing keys outside repository hosting. Fail closed when
 signature validation fails or required cryptographic support is
 unavailable.
 
+A host attacker who cannot sign can still withhold updates by serving a
+current but stale state; the sequence value does not detect this. See
+the open questions.
+
 ## Open Questions
 
--   [ ] Which signature scheme and PHP library should be used?
+-   [x] Which signature scheme and PHP library should be used? Ed25519
+    through the bundled `sodium` extension.
 -   [ ] How will installations receive key rotations and emergency
     revocations?
--   [ ] Can administrators explicitly trust third-party publisher keys?
+-   [x] Can administrators explicitly trust third-party publisher keys?
+    Yes, as the key of a repository source they add (PRD 002).
+-   [ ] Should the index carry an expiry so installations can detect
+    withheld updates, at the cost of regular re-signing by the
+    publisher?
+-   [ ] Should official signing keys be kept offline, away from the
+    machines that build packages?
 
 ## References
 
 -   014_package_management_architecture.md
 -   015_update_repository_architecture.md
+-   017_application_update_and_rollback_strategy.md
+-   ../../product/002_plugin_management_for_instance_administrators.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-19              Choose Ed25519 index    Project stakeholders
+                          signatures; treat
+                          repository hosts as
+                          untrusted
+
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

@@ -69,6 +69,21 @@ downloadable package archives. An installation can configure multiple
 repository sources. The repository may initially be a static website;
 HTML scraping is not part of the protocol.
 
+A repository consists only of static files. All logic for building the
+index lives in the publisher's tooling and all logic for reading it in
+the updater, so any static file host can serve a repository. Each
+repository belongs to one publisher.
+
+The repository index is a single file that lists every package version
+the publisher offers. It contains at least:
+
+-   A sequence value that increases with every publication.
+-   For each package version: package identity, type, version,
+    compatibility requirements, archive location, archive size, and the
+    SHA-256 digest of the archive.
+
+The index is signed as defined in ADR 016.
+
 ## Rationale
 
 A static repository is inexpensive and sufficient for version discovery
@@ -91,8 +106,9 @@ without changing the package manager.
 
 ### Neutral Consequences
 
--   The exact manifest schema, pagination, and caching rules remain to
-    be specified.
+-   The exact index schema and caching rules remain to be specified.
+-   Publishers generate the index from their own authoritative copy,
+    never from the content of the host (ADR 016).
 
 ## Implementation Notes
 
@@ -100,6 +116,12 @@ Define a repository index containing repository identity and
 package/version metadata, including download location, compatibility
 requirements, and integrity information. Store configured sources per
 installation and allow administrators to enable or disable them.
+
+Archive locations may be relative to the index, so a repository can move
+between hosts without regenerating it. Publishers may prune versions that
+are no longer worth installing to keep the index small. Static hosts
+cannot list directories, so the index is also the only way to discover
+the packages a repository offers.
 
 ## Security Considerations
 
@@ -128,6 +150,10 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-19              Define the repository   Project stakeholders
+                          as static files with
+                          one signed index
+
   2026-12-07              Use the networking      Project stakeholders
                           guard from ADR 024 for
                           SSRF protection
