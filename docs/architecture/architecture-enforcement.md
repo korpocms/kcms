@@ -1,15 +1,16 @@
 # Architecture Enforcement Matrix
 
 **Status:** Working draft. The architecture baseline, tool choices, module
-assembly boundary, mandatory cycle checks, plugin boundary, and exclusive
-resource modules are agreed. TypeScript directory casing and the exact source
-layout remain open.
+assembly boundary, mandatory cycle checks, plugin boundary, exclusive
+resource modules, and the source layout
+([ADR 026](./adr/026_source_layout.md)) are agreed.
 
 This document translates the agreed rules from
 [ADR 001](./adr/001_application_architecture.md) and the ADRs that build on it
-into checks that can run locally and in CI. It does not choose folder names or
-namespaces. Those must make the public feature surface and layer assignment
-unambiguous when the source layout is designed.
+into checks that can run locally and in CI. ADR 026 defines the source layout.
+[`dependencies.json`](./dependencies.json) lists every allowed dependency
+between its units and is the single source for the generated dependency
+rules of both runtimes.
 
 Static dependency checks inspect source references and imports. They provide
 an enforceable proxy for the intended dependency structure, but do not prove
@@ -40,18 +41,20 @@ application side.
 | --- | --- | --- | --- |
 | ARCH-01 | Every production source file in a feature or core module belongs to exactly one layer. A feature root contains only `Presentation`, `Domain`, and `DataAccess` layer directories (case adapted to its platform). | PHP and React/TypeScript | Make layer assignment explicit in the source layout; check that first-party source files are covered once and only once by the architecture rules. |
 | ARCH-02 | Layer source dependencies follow L2 → L1 → L0. L2 cannot reference L0, and L1 cannot reference L2. | Each feature, both runtimes | Static dependency rules over imports, names, and type references. |
-| ARCH-03 | An L0 adapter may reference only the L1-owned port and types required to implement it. It cannot reference L1 implementation details. | Each feature, both runtimes | Explicit allowlist for port contracts and their signature types; broad L0 → L1 imports are forbidden. |
+| ARCH-03 | An L0 adapter may reference only the L1-owned port and types required to implement it. It cannot reference L1 implementation details. | Each feature, both runtimes | `DataAccess` may use only its feature's `Ports` and `Model` units (allow-list, ARCH-15). |
 | ARCH-04 | A feature may depend on its own code and technical core modules, but not another feature. Core modules cannot depend on feature modules. | PHP and React/TypeScript | Per-module dependency rules. |
 | ARCH-05 | A feature facade is its only public business behavior seam; its external model is its public business data contract. Only `app` uses them; features never import another feature, not even its facade or model (ARCH-04). `app` may additionally import designated L2 entrypoints for presentation mounting and routing, and designated extension ports for wiring their implementations. | PHP and React/TypeScript | Give facade/model, L2 entrypoints, and extension ports explicit paths; allow only app the designated paths; forbid all feature-to-feature imports. |
-| ARCH-06 | Each facade receives only the core abstractions it needs and the registered implementations of its own extension ports. It assembles its internal dependency graph through a module-private DI mechanism. `app` does not construct feature internals or implement extension ports inside a feature; no service locator is exposed to feature code. | PHP and React/TypeScript | Allow app to construct facades from core abstractions and port implementations; keep internal assembly private and constrain its dependencies explicitly. |
+| ARCH-06 | Each facade receives only the core abstractions it needs and the registered implementations of its own extension ports. It assembles its internal dependency graph through a module-private DI mechanism in its `Assembly` unit. `app` does not construct feature internals or implement extension ports inside a feature; no service locator is exposed to feature code. | PHP and React/TypeScript | Allow-list (ARCH-15): app reaches only `PublicApi`, `Extensions`, and presentation entrypoints; only `PublicApi` and `Assembly` may reference `DataAccess` or core data access types inside the domain layer. That the facade only passes these types on is a review rule. |
 | ARCH-07 | PHP HTML and API presentation paths remain separate L2 adapters inside features. Shared app routing may import these L2 entrypoints. Both reach business behavior through feature facades and do not access L0 directly. | PHP | Static L2 dependency rules; later, route-level integration tests cover HTML and JSON responses independently. |
 | ARCH-08 | Internal domain models and external module models are separate, read-only data-class-style models. Only the external model crosses the feature seam; API and UI models remain presentation types. | PHP and React/TypeScript | Static checks for model placement, read-only state, and cross-module references. Exact checks depend on the chosen model implementation. |
-| ARCH-09 | There must be no dependency cycles within or between feature/core modules. | PHP and React/TypeScript | Dependency-graph cycle checks; mandatory in local QA and CI. |
+| ARCH-09 | There must be no dependency cycles between modules or between the units of a module. | PHP and React/TypeScript | A test fails if the declared edges in `dependencies.json` contain a cycle; ARCH-15 keeps the code within those edges. Mandatory in local QA and CI. Cycles between classes or files inside one unit are not checked ([ADR 026](./adr/026_source_layout.md)). |
 | ARCH-10 | First-party source never references plugin code. Only the core plugin discovery module (PHP) and plugin loader module (TypeScript) may load code from the plugin directory, and only dynamically. | PHP and React/TypeScript | Forbid references to the plugin namespace and plugin directory paths; allow dynamic includes or `import()` of plugin entry points only in the discovery and loader modules. |
 | ARCH-11 | The plugin contract packages (Composer and npm, ADR 011) are referenced only by `app` and the core plugin discovery and loader modules. Features and other core modules do not depend on them; `app` adapts plugin contract implementations to feature extension ports. | PHP and React/TypeScript | Per-module dependency rules on the contract package namespaces. |
 | ARCH-12 | Outgoing network access is used only in the core networking module. Server-side code never sends HTTP requests to its own instance ([ADR 024](./adr/024_no_loopback_requests.md)). | PHP | Static: restrict HTTP client classes and network functions to the networking module. Runtime: client-guard unit tests and the loopback marker check in integration and end-to-end suites (see [Runtime Checks](#runtime-checks)). |
 | ARCH-13 | Browser storage (`localStorage`, `sessionStorage`, IndexedDB) is accessed only in the core browser storage module ([ADR 012](./adr/012_plugin_frontend_extension_api.md)). It holds UI state only, never business or personal data. | React/TypeScript | Lint rule restricting the storage globals, with an exception for the storage module. The data policy is a review rule. |
 | ARCH-14 | Application code in `backend/src`, `frontend/src`, and `public` never references code in `tools/`; only the release tooling tests in `backend/tests` load it. `tools/` is outside both module graphs and never part of a release package ([ADR 014](./adr/014_package_management_architecture.md)). | PHP, React/TypeScript, and release packages | Not automated yet; a review rule until then. Planned: forbid the `Kcms\Tools` namespace and `tools/` paths in the application rule sets, and let the package build fail if a package contains `tools/`. |
+| ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. |
+| ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | Package dependency rules; the `@kcms/ui` restriction follows from ARCH-15. |
 
 ## Tool Fit
 
@@ -65,8 +68,14 @@ application side.
   repeated module policies. It can run with the existing PHPStan command.
   See the [PHPat rules](https://www.phpat.dev/documentation/rules/) and
   [project guidance](https://www.phpat.dev/project-guidelines/).
-- PHPat is not installed yet. Adding it and defining the concrete namespaces
-  should happen after the source layout is agreed.
+- PHPat is not installed yet. Its rules are generated from
+  `dependencies.json` and live in `backend/tests/Architecture/`, together
+  with the PHPUnit test that checks the allow-list for cycles.
+- PHPat checks individual dependency rules, not cycles. No maintained PHP
+  tool was found that checks cycles and fits the PHPStan setup, so cycle
+  freedom follows from the acyclic allow-list (ARCH-09). A custom PHPStan
+  rule based on [collectors](https://phpstan.org/developing-extensions/collectors)
+  can add class-level cycle checks later.
 - PHPat checks class-level dependencies, not calls to global functions.
   ARCH-12 restricts functions such as `curl_*`, `fsockopen`, and
   `stream_socket_client`, so it needs a call-restriction rule as well. A
@@ -122,20 +131,18 @@ in the existing test suites rather than in the static architecture suites:
 - Keep both architecture suites in the normal local/CI QA commands, with
   no separate dependency container or production runtime requirement.
 
-Tool integration is deferred until the source layout gives the rules
-concrete feature, layer, and public-surface paths to inspect.
+ArchUnitTS rules live in `frontend/tests/architecture/` and run as a
+separate Vitest project.
 
 ## Deferred Details
 
-- TypeScript directory casing; PHP layer directories use PascalCase matching
-  namespace/path segments.
-- Exact source paths beneath the three feature layer directories.
-- The internal DI assembly mechanism and how its allowed dependency edges fit
-  the cycle rule.
+- The internal DI assembly mechanism or library; its place is the
+  `Assembly` unit.
 - The exact internal domain-model mutation API and how its read-only state is
   represented in each language.
-- The plugin directory path, the plugin namespace convention, and the names
-  of the plugin discovery, loader, networking, and browser storage modules.
+- The plugin directory path and the plugin namespace convention.
 - The call-restriction tool for ARCH-12.
 - Architecture test fixtures that prove forbidden imports fail and allowed
   port imports pass.
+- A script in `tools/architecture/` that generates the summary tables of
+  ADR 026 from `dependencies.json`, with a CI check that they are current.

@@ -7,7 +7,8 @@
 -   **Related ADRs:**
     [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
     [006_database_abstraction_and_orm.md](./006_database_abstraction_and_orm.md);
-    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md)
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [026_source_layout.md](./026_source_layout.md)
 
 ## Context
 
@@ -110,7 +111,7 @@ Core modules are assigned to a layer according to their technical role.
 Each feature root contains only the three layer directories. Their names do
 not include the L0/L1/L2 identifiers. PHP uses `Presentation`, `Domain`, and
 `DataAccess` directories to match its namespace/path convention; the
-TypeScript directory casing remains to be decided.
+TypeScript graph uses kebab-case. ADR 026 defines the source layout.
 
 Runtime calls flow down from L2 to L1 to L0. L2 does not access L0 directly,
 and L1 does not depend on L2. Source imports follow the same direction, with
@@ -137,7 +138,8 @@ implements, such as a plugin block type. The app collects these
 implementations and passes them to the facade; it never implements a port
 inside the feature or constructs feature internals. The facade assembles the
 feature's internal dependency graph through a module-private DI mechanism.
-The mechanism and any library choice remain to be defined.
+ADR 026 places it in a dedicated assembly unit; any library choice remains
+to be defined.
 
 PHP has separate L2 presentation paths for rendered HTML and the JSON API
 inside feature modules. Shared app routing and the root/API front controllers
@@ -198,9 +200,10 @@ to module interfaces.
 ## Open Questions
 
 -   [ ] Which domain modules belong in the initial core release?
--   [ ] Which directory casing convention should the TypeScript graph use?
--   [ ] How will module-private DI assembly interact with layer and cycle
-    checks?
+-   [x] Which directory casing convention should the TypeScript graph use?
+    Kebab-case (ADR 026).
+-   [x] How will module-private DI assembly interact with layer and cycle
+    checks? Through a dedicated assembly unit in the allow-list (ADR 026).
 
 ## References
 
@@ -211,12 +214,16 @@ to module interfaces.
 -   005_shared_hosting_deployment_architecture.md
 -   021_public_page_rendering_and_seo.md
 -   024_no_loopback_requests.md
+-   026_source_layout.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Settle TypeScript       Project stakeholders
+                          casing and DI assembly
+                          placement in ADR 026
   2026-12-07              Reference the loopback  Project stakeholders
                           rule in ADR 024
   2026-12-07              Allow facades to        Project stakeholders

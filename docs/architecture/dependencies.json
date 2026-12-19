@@ -1,0 +1,238 @@
+{
+  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle.",
+  "version": 1,
+  "graphs": {
+    "php": {
+      "root": "backend/src",
+      "namespace": "Kcms",
+      "units": {
+        "feature:presentation.api": "Features/{feature}/Presentation/Api",
+        "feature:presentation.html": "Features/{feature}/Presentation/Html",
+        "feature:domain.public-api": "Features/{feature}/Domain/PublicApi",
+        "feature:domain.assembly": "Features/{feature}/Domain/Internal/Assembly",
+        "feature:domain.internal": "Features/{feature}/Domain/Internal",
+        "feature:domain.ports": "Features/{feature}/Domain/Ports",
+        "feature:domain.extensions": "Features/{feature}/Domain/Extensions",
+        "feature:domain.model": "Features/{feature}/Domain/Model",
+        "feature:data-access": "Features/{feature}/DataAccess",
+        "core:public-api": "Core/{core}/PublicApi",
+        "core:internal": "Core/{core}/Internal",
+        "app:composition": "App/Composition",
+        "app:presentation": "App/Presentation",
+        "app:workflows": "App/Workflows",
+        "app:plugins": "App/Plugins"
+      },
+      "packages": {
+        "package:plugin-api": {
+          "path": "packages/plugin-api-php",
+          "namespace": "Kcms\\PluginApi"
+        }
+      },
+      "core": {
+        "Clock": { "layer": "cross-cutting", "uses": [] },
+        "Configuration": { "layer": "data-access", "uses": [] },
+        "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration"] },
+        "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
+        "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
+        "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
+        "PluginDiscovery": {
+          "layer": "data-access",
+          "restricted": true,
+          "uses": ["Configuration", "Storage", "Logging"],
+          "packages": ["package:plugin-api"]
+        },
+        "Http": { "layer": "presentation", "uses": ["Configuration", "Logging", "Clock"] },
+        "Rendering": { "layer": "presentation", "uses": ["Logging"] }
+      },
+      "allow": {
+        "feature:presentation.api": [
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting"
+        ],
+        "feature:presentation.html": [
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.public-api": [
+          "feature:domain.assembly",
+          "feature:domain.internal",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.assembly": [
+          "feature:domain.internal",
+          "feature:domain.ports",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "feature:data-access",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.internal": [
+          "feature:domain.ports",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.ports": ["feature:domain.model"],
+        "feature:domain.extensions": [],
+        "feature:domain.model": [],
+        "feature:data-access": [
+          "feature:domain.ports",
+          "feature:domain.model",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "app:composition": [
+          "app:presentation",
+          "app:workflows",
+          "app:plugins",
+          "feature:domain.public-api",
+          "feature:domain.extensions",
+          "feature:presentation.api",
+          "feature:presentation.html",
+          "core:layer:presentation",
+          "core:layer:data-access",
+          "core:layer:cross-cutting",
+          "package:plugin-api"
+        ],
+        "app:presentation": [
+          "app:workflows",
+          "feature:presentation.api",
+          "feature:presentation.html",
+          "core:layer:presentation",
+          "core:layer:cross-cutting"
+        ],
+        "app:workflows": [
+          "feature:domain.public-api",
+          "core:layer:cross-cutting"
+        ],
+        "app:plugins": [
+          "feature:domain.public-api",
+          "feature:domain.extensions",
+          "core:PluginDiscovery",
+          "core:layer:cross-cutting",
+          "package:plugin-api"
+        ]
+      }
+    },
+    "typescript": {
+      "root": "frontend/src",
+      "units": {
+        "feature:presentation.entry": "features/{feature}/presentation/entry",
+        "feature:presentation.view-models": "features/{feature}/presentation/view-models",
+        "feature:presentation.views": "features/{feature}/presentation/views",
+        "feature:domain.public-api": "features/{feature}/domain/public-api",
+        "feature:domain.assembly": "features/{feature}/domain/internal/assembly",
+        "feature:domain.internal": "features/{feature}/domain/internal",
+        "feature:domain.ports": "features/{feature}/domain/ports",
+        "feature:domain.extensions": "features/{feature}/domain/extensions",
+        "feature:domain.model": "features/{feature}/domain/model",
+        "feature:data-access": "features/{feature}/data-access",
+        "core:public-api": "core/{core}/public-api",
+        "core:internal": "core/{core}/internal",
+        "app:composition": "app/composition",
+        "app:presentation": "app/presentation",
+        "app:workflows": "app/workflows",
+        "app:plugins": "app/plugins"
+      },
+      "packages": {
+        "package:ui": { "path": "packages/ui", "module": "@kcms/ui" },
+        "package:plugin-api": {
+          "path": "packages/plugin-api-ts",
+          "module": "@kcms/plugin-api"
+        }
+      },
+      "core": {
+        "clock": { "layer": "cross-cutting", "uses": [] },
+        "logging": { "layer": "cross-cutting", "uses": ["clock"] },
+        "network": { "layer": "data-access", "uses": ["logging"] },
+        "storage": { "layer": "data-access", "uses": ["logging"] },
+        "plugin-loader": {
+          "layer": "data-access",
+          "restricted": true,
+          "uses": ["network", "logging"],
+          "packages": ["package:plugin-api"]
+        }
+      },
+      "allow": {
+        "feature:presentation.entry": [
+          "feature:presentation.view-models",
+          "feature:presentation.views",
+          "feature:domain.public-api",
+          "core:layer:cross-cutting"
+        ],
+        "feature:presentation.view-models": [
+          "feature:presentation.views",
+          "feature:domain.public-api",
+          "core:layer:cross-cutting"
+        ],
+        "feature:presentation.views": ["package:ui"],
+        "feature:domain.public-api": [
+          "feature:domain.assembly",
+          "feature:domain.internal",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.assembly": [
+          "feature:domain.internal",
+          "feature:domain.ports",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "feature:data-access",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.internal": [
+          "feature:domain.ports",
+          "feature:domain.extensions",
+          "feature:domain.model",
+          "core:layer:cross-cutting"
+        ],
+        "feature:domain.ports": ["feature:domain.model"],
+        "feature:domain.extensions": [],
+        "feature:domain.model": [],
+        "feature:data-access": [
+          "feature:domain.ports",
+          "feature:domain.model",
+          "core:layer:data-access",
+          "core:layer:cross-cutting"
+        ],
+        "app:composition": [
+          "app:presentation",
+          "app:workflows",
+          "app:plugins",
+          "feature:domain.public-api",
+          "feature:domain.extensions",
+          "feature:presentation.entry",
+          "core:layer:data-access",
+          "core:layer:cross-cutting",
+          "package:plugin-api"
+        ],
+        "app:presentation": [
+          "app:workflows",
+          "feature:presentation.entry",
+          "core:layer:cross-cutting",
+          "package:ui"
+        ],
+        "app:workflows": [
+          "feature:domain.public-api",
+          "core:layer:cross-cutting"
+        ],
+        "app:plugins": [
+          "feature:domain.public-api",
+          "feature:domain.extensions",
+          "core:plugin-loader",
+          "core:layer:cross-cutting",
+          "package:plugin-api"
+        ]
+      }
+    }
+  }
+}

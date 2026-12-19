@@ -63,3 +63,5 @@ and link to its replacement.
     --- No Loopback Requests
 -   [025_installation_process.md](./025_installation_process.md) ---
     Installation Process
+-   [026_source_layout.md](./026_source_layout.md) --- Source Layout and
+    Dependency Allow-List
