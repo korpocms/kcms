@@ -102,6 +102,11 @@ extension capabilities. Reserve conventional directories for backend,
 frontend, migrations, and assets. Reject path traversal and unexpected
 protected paths during extraction.
 
+The shared archive format, the manifest file `kcms-package.json`, and
+the entry validation rules are defined in ADR 014. The plugin manifest
+extends that common manifest with the plugin fields above, and the
+reserved directories are the plugin type's role directories.
+
 ## Security Considerations
 
 Validate archive entries, reject absolute paths and traversal sequences,
@@ -124,6 +129,10 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-19              Refer to the shared     Project stakeholders
+                          archive format in
+                          ADR 014
+
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
