@@ -108,6 +108,24 @@ and never announced through notices.
     progress and continues with the next trigger.
 -   **Failures** are logged per job and retried with increasing delay.
 
+### Expiring rows
+
+Data that only needs deleting after a while is not cleaned up by a job
+per table. It expires, similar to TTL indexes in MongoDB. MariaDB and
+MySQL have no TTL indexes, and their event scheduler is usually not
+available on shared hosting, so the application does the deletion:
+
+-   **Expiry column:** an expiring row carries an `expires_at` timestamp,
+    set when the row is written, with an index on it.
+-   **Declaration:** features declare their expiring tables, with the
+    name of the expiry column, through the `Scheduler` public API;
+    `App/Composition` registers the declarations, like jobs.
+-   **One expiry job:** a single job deletes rows whose expiry has passed
+    from every declared table, in small batches within its time budget.
+-   **Reads ignore expired rows:** repositories filter on the expiry
+    column, so correctness never depends on when the job last ran, for
+    example when it runs late on a host without cron.
+
 ### Triggers
 
 -   **After the response:** the front controllers send the response,
@@ -170,7 +188,12 @@ not need urgent updates, and the first visitor starts them.
 
 ## Open Questions
 
--   [ ] Which interval does each initial job use?
+-   [x] Which interval does each initial job use? The expiry job runs
+    hourly and covers stale applications, expired link tokens and
+    sessions, login throttling records, and logs past their retention,
+    including the mail send log. The update check runs every 6 hours, so
+    a security release reaches most installations the same day.
+    Intervals are constants of the jobs, not settings.
 
 ## References
 
@@ -185,6 +208,9 @@ not need urgent updates, and the first visitor starts them.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Expire rows through one Project stakeholders
+                          job; set the initial
+                          intervals
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

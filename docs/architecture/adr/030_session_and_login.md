@@ -103,8 +103,8 @@ Adopt option 3.
     confirms the e-mail address.
 -   **Rejection** deletes the application, because it contains personal
     data. The applicant is not notified.
--   **Unreviewed applications** are deleted automatically 90 days after
-    submission by a scheduled job (ADR 033), without notification.
+-   **Unreviewed applications** expire 90 days after submission and are
+    deleted as expiring rows (ADR 033), without notification.
 
 ### Passwords
 
@@ -143,8 +143,9 @@ Adopt option 3.
 -   Logout deletes the session. Users can end all their other sessions.
     Changing a password or blocking an account ends all sessions of that
     user.
--   Expired sessions are deleted in-process during ordinary requests, in
-    small batches.
+-   Sessions, link tokens, and login throttling records are expiring
+    rows (ADR 033). A session's expiry moves with its last-activity time
+    and never passes its maximum lifetime.
 
 ### Request flow
 
@@ -290,7 +291,8 @@ confirms the address.
                           rejected applications
                           silently; set link
                           lifetimes and password
-                          rules
+                          rules; expire rows
+                          through ADR 033
   2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 

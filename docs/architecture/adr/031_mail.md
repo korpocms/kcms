@@ -171,8 +171,8 @@ yet.
     `Mail` is implemented.
 -   Tests use a fake SMTP server or a test double of the `Mail` API; they
     never send real mail.
--   The send log is a log like any other: entries older than the
-    general log retention of **90 days** are deleted by a scheduled job
+-   The send log is a log like any other: its entries expire after the
+    general log retention of **90 days** and are deleted as expiring rows
     (ADR 033). The retention is configurable.
 
 ## Security Considerations
