@@ -95,9 +95,25 @@ final readonly class Graph
     }
 
     /**
+     * The layer with the ID "<package>.<name>", or null if no package has
+     * it.
+     */
+    public function packageLayer(string $id): ?PackageLayer
+    {
+        foreach ($this->packages as $package) {
+            if (str_starts_with($id, $package->id.'.')) {
+                return $package->layers[substr($id, strlen($package->id) + 1)] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The declared dependencies as an abstract graph for cycle detection.
      * Features collapse into their units; each core module is split into a
-     * public API node and an internal node.
+     * public API node and an internal node. Package layers are nodes with
+     * edges to the layers they use.
      *
      * @return list<array{from: string, to: string}>
      */
@@ -125,14 +141,24 @@ final readonly class Graph
                 $targets[] = self::corePublicApiNode($used);
             }
             foreach ($module->packages as $package) {
-                if (!isset($this->packages[$package])) {
-                    throw new \InvalidArgumentException(sprintf('Core module "%s" uses unknown package "%s".', $name, $package));
-                }
-                $targets[] = $package;
+                $targets[] = $this->packageTarget(
+                    sprintf('Core module "%s"', $name),
+                    $package,
+                    new \InvalidArgumentException(sprintf('Core module "%s" uses unknown package "%s".', $name, $package)),
+                );
             }
             foreach ([$publicApi, $internal] as $from) {
                 foreach ($targets as $to) {
                     $edges[$from."\0".$to] = ['from' => $from, 'to' => $to];
+                }
+            }
+        }
+
+        foreach ($this->packages as $package) {
+            foreach ($package->layers as $layer) {
+                foreach ($layer->uses as $used) {
+                    $to = $package->id.'.'.$used;
+                    $edges[$layer->id."\0".$to] = ['from' => $layer->id, 'to' => $to];
                 }
             }
         }
@@ -176,11 +202,7 @@ final readonly class Graph
             return [self::corePublicApiNode($name)];
         }
         if (str_starts_with($selector, self::PACKAGE_SELECTOR)) {
-            if (!isset($this->packages[$selector])) {
-                throw $this->unknownSelector($from, $selector);
-            }
-
-            return [$selector];
+            return [$this->packageTarget(sprintf('Unit "%s"', $from), $selector, $this->unknownSelector($from, $selector))];
         }
         if (str_starts_with($selector, 'feature:') || str_starts_with($selector, 'app:')) {
             foreach ($this->units as $unit) {
@@ -191,6 +213,39 @@ final readonly class Graph
         }
 
         throw $this->unknownSelector($from, $selector);
+    }
+
+    /**
+     * The target of a package selector from outside the package: an
+     * unlayered package, or an exported layer of a layered package.
+     */
+    private function packageTarget(string $owner, string $selector, \InvalidArgumentException $unknown): string
+    {
+        $package = $this->packages[$selector] ?? null;
+        if (null !== $package) {
+            if ([] !== $package->layers) {
+                $exported = array_filter($package->layers, static fn (PackageLayer $layer): bool => $layer->exported);
+
+                throw new \InvalidArgumentException(sprintf(
+                    '%s allows package "%s", which has layers; allow its exported layers instead: %s.',
+                    $owner,
+                    $selector,
+                    implode(', ', array_map(static fn (PackageLayer $layer): string => '"'.$layer->id.'"', $exported)),
+                ));
+            }
+
+            return $selector;
+        }
+
+        $layer = $this->packageLayer($selector);
+        if (null === $layer) {
+            throw $unknown;
+        }
+        if (!$layer->exported) {
+            throw new \InvalidArgumentException(sprintf('%s allows layer "%s", which package "%s" does not export; only the package\'s own layers may use it.', $owner, $selector, $layer->packageId));
+        }
+
+        return $selector;
     }
 
     private function unknownSelector(string $from, string $selector): \InvalidArgumentException

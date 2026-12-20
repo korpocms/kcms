@@ -52,7 +52,7 @@ final readonly class AllowList
 
         $graphs = [];
         foreach (self::object($root['graphs'], 'graphs', [], self::RUNTIMES) as $runtime => $graph) {
-            $graphs[$runtime] = self::parseGraph($graph, 'graphs.'.$runtime);
+            $graphs[$runtime] = self::parseGraph($runtime, $graph, 'graphs.'.$runtime);
         }
 
         return new self($graphs);
@@ -67,7 +67,7 @@ final readonly class AllowList
         return $this->graphs[$runtime];
     }
 
-    private static function parseGraph(mixed $data, string $context): Graph
+    private static function parseGraph(string $runtime, mixed $data, string $context): Graph
     {
         $graph = self::object($data, $context, ['root', 'units', 'packages', 'core', 'allow'], ['root', 'namespace', 'units', 'packages', 'core', 'allow']);
 
@@ -79,12 +79,17 @@ final readonly class AllowList
         $packages = [];
         foreach (self::object($graph['packages'], $context.'.packages') as $id => $package) {
             $packageContext = $context.'.packages.'.$id;
-            $fields = self::object($package, $packageContext, ['path'], ['path', 'namespace', 'module']);
+            $fields = self::object($package, $packageContext, ['path'], ['path', 'namespace', 'module', 'layers']);
+            // PHP packages are checked by namespace, which has no layers.
+            if (isset($fields['layers']) && 'typescript' !== $runtime) {
+                throw new \InvalidArgumentException(sprintf('Package "%s" has layers, but only packages of the typescript graph can have layers.', $id));
+            }
             $packages[$id] = new PackageDefinition(
                 $id,
                 self::string($fields['path'], $packageContext.'.path'),
                 isset($fields['namespace']) ? self::string($fields['namespace'], $packageContext.'.namespace') : null,
                 isset($fields['module']) ? self::string($fields['module'], $packageContext.'.module') : null,
+                self::layers($id, $fields['layers'] ?? [], $packageContext.'.layers'),
             );
         }
 
@@ -118,6 +123,31 @@ final readonly class AllowList
             $packages,
             $allow,
         );
+    }
+
+    /**
+     * @return array<string, PackageLayer>
+     */
+    private static function layers(string $packageId, mixed $data, string $context): array
+    {
+        $layers = [];
+        foreach (self::object($data, $context) as $name => $layer) {
+            $layerContext = $context.'.'.$name;
+            $fields = self::object($layer, $layerContext, ['path', 'uses'], ['path', 'uses', 'exported']);
+            $exported = $fields['exported'] ?? false;
+            if (!is_bool($exported)) {
+                throw new \InvalidArgumentException(sprintf('Field "%s.exported" must be a boolean.', $layerContext));
+            }
+            $layers[$name] = new PackageLayer(
+                $packageId,
+                $name,
+                self::string($fields['path'], $layerContext.'.path'),
+                self::stringList($fields['uses'], $layerContext.'.uses'),
+                $exported,
+            );
+        }
+
+        return $layers;
     }
 
     private static function unit(string $id, mixed $data, string $context): UnitDefinition

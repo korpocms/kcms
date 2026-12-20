@@ -4,9 +4,9 @@ import type {
   Violation,
 } from "../../infrastructure/architecture-rule";
 import {
-  filesOnDisk,
   lineOf,
   moduleReferences,
+  packageSourceFiles,
   relativeTo,
   resolveModule,
 } from "../../infrastructure/source-files";
@@ -32,8 +32,10 @@ export type PluginLogger = { info(message: string): void };`,
   check(context) {
     const violations: Violation[] = [];
     for (const definition of context.graph.packages.values()) {
-      const directory = path.join(context.repositoryRoot, definition.path);
-      for (const { file, syntax } of filesOnDisk(directory)) {
+      for (const { file, syntax } of packageSourceFiles(
+        context,
+        definition.id,
+      )) {
         for (const reference of moduleReferences(syntax)) {
           if (reference.specifier === null) {
             continue;
@@ -47,7 +49,7 @@ export type PluginLogger = { info(message: string): void };`,
             target === null ? null : relativeTo(context.sourceRoot, target);
           if (application !== null) {
             violations.push({
-              file: `${definition.path}/${file}`,
+              file,
               detail: `line ${lineOf(reference.node)}: imports ${application}, which is application code (${definition.id})`,
             });
           }

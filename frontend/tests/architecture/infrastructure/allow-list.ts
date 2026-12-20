@@ -38,13 +38,28 @@ export type CoreModule = {
 
 /**
  * A package outside the module graph, identified by a PHP namespace or a
- * TypeScript module name.
+ * TypeScript module name. A TypeScript package can be split into layers.
  */
 export type PackageDefinition = {
   readonly id: string;
   readonly path: string;
   readonly namespace: string | null;
   readonly module: string | null;
+  readonly layers: ReadonlyMap<string, PackageLayer>;
+};
+
+/**
+ * A layer of a package: a unit with the ID "<package>.<name>" and a path
+ * relative to the package path. It may use the layers of its own package
+ * named in "uses". Units outside the package may use only exported layers.
+ */
+export type PackageLayer = {
+  readonly id: string;
+  readonly packageId: string;
+  readonly name: string;
+  readonly path: string;
+  readonly uses: readonly string[];
+  readonly exported: boolean;
 };
 
 export type Graph = {
@@ -68,6 +83,7 @@ export type ResolvedUnit = {
 /**
  * Something a unit may depend on. A unit target with a null feature
  * matches that unit in every feature, which is how app units see features.
+ * A package target is an unlayered package or a layer of a package.
  */
 export type Target =
   | {
@@ -125,7 +141,7 @@ export function parseAllowList(data: unknown): Map<string, Graph> {
   for (const [runtime, graph] of Object.entries(
     object(root.graphs, "graphs", [], [...RUNTIMES]),
   )) {
-    graphs.set(runtime, parseGraph(graph, `graphs.${runtime}`));
+    graphs.set(runtime, parseGraph(runtime, graph, `graphs.${runtime}`));
   }
   return graphs;
 }
@@ -133,7 +149,8 @@ export function parseAllowList(data: unknown): Map<string, Graph> {
 /**
  * The declared dependencies as an abstract graph for cycle detection.
  * Features collapse into their units; each core module is split into a
- * public API node and an internal node.
+ * public API node and an internal node. Package layers are nodes with
+ * edges to the layers they use.
  */
 export function expandedEdges(graph: Graph): Edge[] {
   const edges = new Map<string, Edge>();
@@ -158,6 +175,14 @@ export function expandedEdges(graph: Graph): Edge[] {
     }
   }
 
+  for (const definition of graph.packages.values()) {
+    for (const layer of definition.layers.values()) {
+      for (const target of layerTargets(definition, layer)) {
+        add(layer.id, nodeOf(target));
+      }
+    }
+  }
+
   return [...edges.values()];
 }
 
@@ -166,9 +191,14 @@ export function expandedEdges(graph: Graph): Edge[] {
  * Feature selectors mean the same feature from a feature unit and any
  * feature from an app unit. Within a core module, the public API may use
  * the internal unit; both may use the modules in "uses" and the packages
- * in "packages".
+ * in "packages". A package layer may use the layers in its "uses".
  */
 export function allowedTargets(graph: Graph, source: ResolvedUnit): Target[] {
+  const layer = packageLayer(graph, source.unitId);
+  if (layer !== null) {
+    const definition = graph.packages.get(layer.packageId);
+    return definition === undefined ? [] : layerTargets(definition, layer);
+  }
   if (source.core !== null) {
     const module = graph.coreModules.get(source.core);
     if (module === undefined) {
@@ -251,6 +281,55 @@ export function resolve(
 }
 
 /**
+ * Maps a path relative to the repository root, with forward slashes, to
+ * the package unit it belongs to: the package itself if it has no layers,
+ * otherwise the layer with the longest matching path. Returns null for a
+ * path outside every package and for a file of a layered package that is
+ * in none of its layers.
+ */
+export function resolvePackageFile(
+  graph: Graph,
+  repositoryPath: string,
+): ResolvedUnit | null {
+  for (const definition of graph.packages.values()) {
+    const prefix = `${definition.path}/`;
+    if (!repositoryPath.startsWith(prefix)) {
+      continue;
+    }
+    if (definition.layers.size === 0) {
+      return { unitId: definition.id, feature: null, core: null };
+    }
+
+    const packagePath = repositoryPath.slice(prefix.length);
+    let best: PackageLayer | null = null;
+    for (const layer of definition.layers.values()) {
+      if (
+        packagePath.startsWith(`${layer.path}/`) &&
+        (best === null || layer.path.length > best.path.length)
+      ) {
+        best = layer;
+      }
+    }
+    return best === null
+      ? null
+      : { unitId: best.id, feature: null, core: null };
+  }
+  return null;
+}
+
+/**
+ * The layer with the ID "<package>.<name>", or null if no package has it.
+ */
+export function packageLayer(graph: Graph, id: string): PackageLayer | null {
+  for (const definition of graph.packages.values()) {
+    if (id.startsWith(`${definition.id}.`)) {
+      return definition.layers.get(id.slice(definition.id.length + 1)) ?? null;
+    }
+  }
+  return null;
+}
+
+/**
  * Lists the feature and core module directories that exist below the
  * source root, which is the graph root on disk.
  */
@@ -299,14 +378,64 @@ function coreModuleTargets(graph: Graph, module: CoreModule): Target[] {
     targets.push(coreUnit("core:public-api", used));
   }
   for (const id of module.packages) {
-    if (!graph.packages.has(id)) {
-      throw new Error(
-        `Core module "${module.name}" uses unknown package "${id}".`,
-      );
-    }
-    targets.push({ kind: "package", id });
+    targets.push(
+      packageTarget(
+        graph,
+        `Core module "${module.name}"`,
+        id,
+        () =>
+          new Error(
+            `Core module "${module.name}" uses unknown package "${id}".`,
+          ),
+      ),
+    );
   }
   return targets;
+}
+
+function layerTargets(
+  definition: PackageDefinition,
+  layer: PackageLayer,
+): Target[] {
+  return layer.uses.map((name) => ({
+    kind: "package",
+    id: `${definition.id}.${name}`,
+  }));
+}
+
+/**
+ * The target of a package selector from outside the package: an
+ * unlayered package, or an exported layer of a layered package.
+ */
+function packageTarget(
+  graph: Graph,
+  owner: string,
+  selector: string,
+  unknown: () => Error,
+): Target {
+  const definition = graph.packages.get(selector);
+  if (definition !== undefined) {
+    if (definition.layers.size > 0) {
+      const exported = [...definition.layers.values()].filter(
+        (layer) => layer.exported,
+      );
+      throw new Error(
+        `${owner} allows package "${selector}", which has layers; allow its exported layers instead: ${exported.map((layer) => `"${layer.id}"`).join(", ")}.`,
+      );
+    }
+    return { kind: "package", id: selector };
+  }
+
+  const layer = packageLayer(graph, selector);
+  if (layer === null) {
+    throw unknown();
+  }
+  if (!layer.exported) {
+    throw new Error(
+      `${owner} allows layer "${selector}", which package "${layer.packageId}" does not export; only the package's own layers may use it.`,
+    );
+  }
+  return { kind: "package", id: selector };
 }
 
 function selectorTargets(
@@ -337,10 +466,7 @@ function selectorTargets(
     return [coreUnit("core:public-api", name)];
   }
   if (selector.startsWith(PACKAGE_SELECTOR)) {
-    if (!graph.packages.has(selector)) {
-      throw unknown();
-    }
-    return [{ kind: "package", id: selector }];
+    return [packageTarget(graph, `Unit "${from}"`, selector, unknown)];
   }
   if (
     (selector.startsWith("feature:") || selector.startsWith("app:")) &&
@@ -408,7 +534,7 @@ function directories(sourceRoot: string, parent: string | null): string[] {
   }
 }
 
-function parseGraph(data: unknown, context: string): Graph {
+function parseGraph(runtime: string, data: unknown, context: string): Graph {
   const graph = object(
     data,
     context,
@@ -430,7 +556,7 @@ function parseGraph(data: unknown, context: string): Graph {
       entry,
       packageContext,
       ["path"],
-      ["path", "namespace", "module"],
+      ["path", "namespace", "module", "layers"],
     );
     const namespace =
       fields.namespace === undefined
@@ -445,11 +571,17 @@ function parseGraph(data: unknown, context: string): Graph {
         `Package "${id}" must have either a namespace or a module.`,
       );
     }
+    if (fields.layers !== undefined && runtime !== "typescript") {
+      throw new Error(
+        `Package "${id}" has layers, but only packages of the typescript graph can have layers.`,
+      );
+    }
     packages.set(id, {
       id,
       path: string(fields.path, `${packageContext}.path`),
       namespace,
       module,
+      layers: parseLayers(id, fields.layers ?? {}, `${packageContext}.layers`),
     });
   }
 
@@ -504,6 +636,50 @@ function parseGraph(data: unknown, context: string): Graph {
   };
 }
 
+function parseLayers(
+  packageId: string,
+  data: unknown,
+  context: string,
+): Map<string, PackageLayer> {
+  const layers = new Map<string, PackageLayer>();
+  for (const [name, entry] of Object.entries(object(data, context))) {
+    const layerContext = `${context}.${name}`;
+    const id = `${packageId}.${name}`;
+    const fields = object(
+      entry,
+      layerContext,
+      ["path", "uses"],
+      ["path", "uses", "exported"],
+    );
+    const exported = fields.exported ?? false;
+    if (typeof exported !== "boolean") {
+      throw new Error(`Field "${layerContext}.exported" must be a boolean.`);
+    }
+    layers.set(name, {
+      id,
+      packageId,
+      name,
+      path: relativeDirectory(
+        string(fields.path, `${layerContext}.path`),
+        `Layer "${id}"`,
+      ),
+      uses: stringList(fields.uses, `${layerContext}.uses`),
+      exported,
+    });
+  }
+
+  for (const layer of layers.values()) {
+    for (const used of layer.uses) {
+      if (!layers.has(used)) {
+        throw new Error(
+          `Layer "${layer.id}" uses unknown layer "${used}"; a layer may use only layers of its own package.`,
+        );
+      }
+    }
+  }
+  return layers;
+}
+
 function parseUnit(id: string, data: unknown, context: string): UnitDefinition {
   let unit: UnitDefinition;
   if (typeof data === "string") {
@@ -520,16 +696,17 @@ function parseUnit(id: string, data: unknown, context: string): UnitDefinition {
     };
   }
 
-  if (
-    unit.pathPattern === "" ||
-    unit.pathPattern.startsWith("/") ||
-    unit.pathPattern.endsWith("/")
-  ) {
+  relativeDirectory(unit.pathPattern, `Unit "${id}"`);
+  return unit;
+}
+
+function relativeDirectory(value: string, owner: string): string {
+  if (value === "" || value.startsWith("/") || value.endsWith("/")) {
     throw new Error(
-      `Unit "${id}" path "${unit.pathPattern}" must be a relative path without leading or trailing slash.`,
+      `${owner} path "${value}" must be a relative path without leading or trailing slash.`,
     );
   }
-  return unit;
+  return value;
 }
 
 /**

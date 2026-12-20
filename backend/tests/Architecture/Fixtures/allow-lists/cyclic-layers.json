@@ -1,0 +1,26 @@
+{
+  "description": "Fixture for AllowListHasNoCycles: the tokens layer of a package may use the atoms layer, which already uses tokens.",
+  "version": 1,
+  "graphs": {
+    "typescript": {
+      "root": "src",
+      "units": {
+        "feature:presentation.views": "features/{feature}/presentation/views"
+      },
+      "packages": {
+        "package:ui": {
+          "path": "packages/ui",
+          "module": "@kcms/ui",
+          "layers": {
+            "tokens": { "path": "src/tokens", "uses": ["atoms"] },
+            "atoms": { "path": "src/atoms", "uses": ["tokens"], "exported": true }
+          }
+        }
+      },
+      "core": {},
+      "allow": {
+        "feature:presentation.views": ["package:ui.atoms"]
+      }
+    }
+  }
+}

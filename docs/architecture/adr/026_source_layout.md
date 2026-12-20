@@ -160,6 +160,14 @@ always use code in its own unit.
     way round. Both may use the modules listed in `uses` and the packages
     listed in `packages`. Only the plugin discovery and loader modules
     list the plugin contract package (ARCH-11).
+-   A TypeScript package can be split into **layers**. Each layer is a
+    unit `package:<name>.<layer>` with a path relative to the package,
+    and may use the layers of its own package listed in `uses`, never
+    application code (ARCH-16). Units outside the package may name only
+    layers marked `exported`; the bare package selector, such as
+    `package:ui`, is invalid for a layered package. Layer edges are part
+    of the cycle check. PHP packages have no layers, because they are
+    checked by namespace; the PHP graph rejects them.
 
 The tables below are generated from the JSON file by
 `tools/architecture/bin/render-tables.php`; do not edit them by hand. An
@@ -515,6 +523,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Allow layers in         Project stakeholders
+                          TypeScript packages
   2026-12-20              Describe the            Project stakeholders
                           implemented
                           architecture rules

@@ -132,6 +132,24 @@ export function filesOnDisk(directory: string): SourceFile[] {
 }
 
 /**
+ * The TypeScript files of a package of the allow-list, read from disk with
+ * filesOnDisk. Their paths are relative to the repository root, such as
+ * packages/ui/src/atoms/text/atom-text.tsx.
+ */
+export function packageSourceFiles(
+  context: CheckContext,
+  packageId: string,
+): SourceFile[] {
+  const definition = context.graph.packages.get(packageId);
+  if (definition === undefined) {
+    throw new Error(`Package "${packageId}" is not in the allow-list.`);
+  }
+  return filesOnDisk(path.join(context.repositoryRoot, definition.path)).map(
+    ({ file, syntax }) => ({ file: `${definition.path}/${file}`, syntax }),
+  );
+}
+
+/**
  * Every reference to another module in the file, in source order.
  */
 export function moduleReferences(syntax: ts.SourceFile): ModuleReference[] {

@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadGraph, type ResolvedUnit, resolve } from "./allow-list";
+import {
+  loadGraph,
+  type ResolvedUnit,
+  resolve,
+  resolvePackageFile,
+} from "./allow-list";
 import { ALLOW_LIST, REPOSITORY_ROOT } from "./assertions";
 
 type ResolutionCase = {
   path: string;
+  relativeTo?: "repository";
   unit: string | null;
   feature?: string;
   core?: string;
@@ -46,7 +52,10 @@ test.each(
           core: resolutionCase.core ?? null,
         };
 
+  const graph = loadGraph(ALLOW_LIST, "typescript");
   expect(
-    resolve(loadGraph(ALLOW_LIST, "typescript"), resolutionCase.path),
+    resolutionCase.relativeTo === "repository"
+      ? resolvePackageFile(graph, resolutionCase.path)
+      : resolve(graph, resolutionCase.path),
   ).toEqual(expected);
 });

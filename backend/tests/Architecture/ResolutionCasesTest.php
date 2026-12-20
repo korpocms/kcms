@@ -21,15 +21,16 @@ use PHPUnit\Framework\TestCase;
 final class ResolutionCasesTest extends TestCase
 {
     #[DataProvider('cases')]
-    public function testResolvesPathToExpectedUnit(string $runtime, string $path, ?ResolvedUnit $expected): void
+    public function testResolvesPathToExpectedUnit(string $runtime, string $path, bool $fromRepository, ?ResolvedUnit $expected): void
     {
         $graph = AllowList::fromFile(self::repositoryPath('docs/architecture/dependencies.json'))->graph($runtime);
+        $resolver = UnitResolver::forGraph($graph);
 
-        self::assertEquals($expected, UnitResolver::forGraph($graph)->resolve($path));
+        self::assertEquals($expected, $fromRepository ? $resolver->resolvePackageFile($path) : $resolver->resolve($path));
     }
 
     /**
-     * @return iterable<string, array{string, string, ?ResolvedUnit}>
+     * @return iterable<string, array{string, string, bool, ?ResolvedUnit}>
      */
     public static function cases(): iterable
     {
@@ -53,9 +54,13 @@ final class ResolutionCasesTest extends TestCase
                 if (!is_string($unit) && null !== $unit || !is_string($feature) && null !== $feature || !is_string($core) && null !== $core) {
                     throw new \UnexpectedValueException(sprintf('Resolution case "%s" has a non-string field.', $case['path']));
                 }
+                $relativeTo = $case['relativeTo'] ?? null;
+                if (null !== $relativeTo && 'repository' !== $relativeTo) {
+                    throw new \UnexpectedValueException(sprintf('Resolution case "%s" may only be relative to "repository".', $case['path']));
+                }
                 $expected = null === $unit ? null : new ResolvedUnit($unit, $feature, $core);
 
-                yield $runtime.': '.$case['path'] => [$runtime, $case['path'], $expected];
+                yield $runtime.': '.$case['path'] => [$runtime, $case['path'], null !== $relativeTo, $expected];
             }
         }
     }
