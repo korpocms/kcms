@@ -57,6 +57,7 @@ application side.
 | ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | Package dependency rules; the `@kcms/ui` restriction follows from ARCH-15. |
 | ARCH-17 | Every facade method that reads protected data or changes data checks its permission through the core `Security` module ([ADR 027](./adr/027_identity_and_permissions.md)). Permissions are passed as `Permission` values, never as bare strings. | PHP | Type system: the check accepts only `Permission`. Per-feature facade tests call each protected method without the permission and expect the authorization error. That every protected method is covered is a review rule. |
 | ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). Every operation follows the RPC conventions ([ADR 032](./adr/032_rpc_api_conventions.md)). | PHP and React/TypeScript | CI regenerates the code and fails on any difference. A Redocly lint rule rejects paths outside `/v<n>/<feature>.<operation>` and `/plugins/<plugin-id>/v<n>/<area>.<operation>`, methods other than `post`, object schemas without `additionalProperties: false`, and JSON Schema keywords the generator does not support. PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. |
+| ARCH-19 | Doctrine classes (`Doctrine\ORM`, `Doctrine\DBAL`, `Doctrine\Migrations`) are used only in feature `DataAccess` layers and the core `Database` module. Entities never leave `DataAccess` ([ADR 006](./adr/006_database_abstraction_and_orm.md)). | PHP | `spaze/phpstan-disallowed-calls` restricts the Doctrine namespaces to these paths. Entities cannot leave `DataAccess` because ports name only domain types (ARCH-15). |
 
 ## Tool Fit
 
@@ -130,7 +131,7 @@ in the existing test suites rather than in the static architecture suites:
 ## Selected Tooling
 
 - PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Use
-  `spaze/phpstan-disallowed-calls` for ARCH-12.
+  `spaze/phpstan-disallowed-calls` for ARCH-12 and ARCH-19.
 - React/TypeScript: use ArchUnitTS with the existing Vitest setup. Use Biome
   for ARCH-13.
 - Keep both architecture suites in the normal local/CI QA commands, with

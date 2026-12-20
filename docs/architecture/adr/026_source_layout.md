@@ -245,7 +245,7 @@ Features/Members/Presentation/
 | `Logging` | `logging` | cross-cutting | PHP: `Clock`, `Configuration`; TS: `clock` |
 | `Security` | | cross-cutting | `Logging` (ADR 027) |
 | `Configuration` | | data access | nothing |
-| `Database` | | data access | `Configuration`, `Logging`, `Clock` |
+| `Database` | | data access | `Configuration`, `Logging`, `Clock`; provides the entity manager (ADR 006) |
 | `Network` | `network` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `Mail` | | data access | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering` (ADR 031) |
@@ -302,7 +302,7 @@ final class MembersAssembly
     private ?MemberService $memberService = null;
 
     public function __construct(
-        private readonly Connection $db,
+        private readonly Persistence $persistence,
         private readonly Clock $clock,
     ) {}
 
@@ -316,7 +316,7 @@ final class MembersAssembly
 
     private function memberRepository(): MemberRepository
     {
-        return new DbMemberRepository($this->db);
+        return new OrmMemberRepository($this->persistence);
     }
 }
 ```
@@ -460,6 +460,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Pass the Database       Project stakeholders
+                          handle in assemblies
   2026-12-20              Add the Media entry     Project stakeholders
                           for file delivery
   2026-12-20              Add the Mail core       Project stakeholders
