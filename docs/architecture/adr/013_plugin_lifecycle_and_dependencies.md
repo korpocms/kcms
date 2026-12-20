@@ -110,9 +110,16 @@ not loaded or registered when disabled.
 
 ## Open Questions
 
--   [ ] Should dependency cycles be prohibited?
--   [ ] Should plugin removal be blocked when another enabled plugin
-    depends on it?
+-   [x] Should dependency cycles be prohibited? Yes. Plugin
+    dependencies are not supported in the first release (ADR 009); once
+    they are, installing a plugin that would close a cycle is rejected.
+    Every lifecycle transition can then run in dependency order:
+    install, migrate, and enable a dependency before its dependants,
+    and disable dependants before their dependency.
+-   [x] Should plugin removal be blocked when another enabled plugin
+    depends on it? Not applicable while plugin dependencies are not
+    supported (ADR 009). The ADR that introduces them decides it, and
+    must cover a revoked plugin that is disabled automatically.
 
 ## References
 
@@ -125,6 +132,9 @@ not loaded or registered when disabled.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Prohibit dependency     Project stakeholders
+                          cycles; defer removal
+                          rules
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
