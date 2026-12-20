@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\App\Presentation;
+
+use Kcms\Core\Http\PublicApi\Response;
+
+/**
+ * The page for every public path until the pages feature renders public
+ * pages (ADR 021).
+ */
+final readonly class PublicPlaceholderPage
+{
+    public function render(): Response
+    {
+        return Response::html(<<<'HTML'
+            <!doctype html>
+            <html lang="en">
+              <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>KC Management System</title>
+              </head>
+              <body>
+                <main>
+                  <h1>Public site</h1>
+                  <p>This is the public website entry point. The logged-in application is available at <a href="/app/">/app/</a>.</p>
+                </main>
+              </body>
+            </html>
+
+            HTML);
+    }
+}

@@ -1,20 +1,22 @@
 <?php
 
 declare(strict_types=1);
+use Kcms\App\Composition\Kernel;
 
 require dirname(__DIR__).'/backend/bootstrap.php';
 
-?><!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>KC Management System</title>
-  </head>
-  <body>
-    <main>
-      <h1>Public site</h1>
-      <p>This is the public website entry point. The logged-in application is available at <a href="/app/">/app/</a>.</p>
-    </main>
-  </body>
-</html>
+// The paths file names the active code release and the data directory
+// (ADR 019). It is written by the installer, switched by updates, and in
+// development by docker/php/dev-entrypoint.sh.
+$kcmsPaths = is_file(__DIR__.'/kcms-paths.php') ? require __DIR__.'/kcms-paths.php' : null;
+if (!is_array($kcmsPaths) || !is_string($kcmsPaths['code'] ?? null)) {
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Service unavailable: this installation has no paths file.\n";
+
+    return;
+}
+
+require $kcmsPaths['code'].'/backend/vendor/autoload.php';
+
+Kernel::fromPathsFile($kcmsPaths)->handlePublicPage();
