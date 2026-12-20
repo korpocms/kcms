@@ -171,6 +171,18 @@ Plugins depend on them during development and declare the supported
 contract version in their manifest, which the lifecycle checks before
 enabling a plugin.
 
+**Contract versions.** The contract has its own semantic version,
+independent of the core version. The Composer and the npm package always
+carry the same version, because a plugin declares one contract version.
+A minor version adds to the contract; a major version removes or changes
+something. A core release may implement several contract majors at
+once, through adapters side by side. When a new contract major is
+released, its release notes state how long the previous major stays
+supported, chosen for what changed. That support window is a promise
+about release planning, not a runtime check: a contract major is
+dropped only in a core major release after its window has passed, and
+ADR 014 decides what happens to plugins that still need it.
+
 **No lifecycle hooks.** Plugins never run code of their own at a
 lifecycle transition, such as install, enable, update, disable, or
 uninstall. Lifecycle behavior is declarative:
@@ -276,8 +288,9 @@ code (ADR 009).
     release? None. Plugins get the plugin context only. The first
     contract, for example for files or members, is designed together
     with the first plugin that needs it.
--   [ ] How do contract package versions relate to core release
-    versions?
+-   [x] How do contract package versions relate to core release
+    versions? Independently; the support window of an old contract
+    major is decided with each new major (see Contract versions).
 -   [x] Which event mechanism should be introduced when event listeners
     are needed? Deferred to the ADR that introduces event listeners,
     together with their first use case. It must respect ADRs 005, 024,
@@ -301,7 +314,8 @@ code (ADR 009).
   2026-12-20              Prohibit lifecycle      Project stakeholders
                           hooks; ship no business
                           contracts at first;
-                          defer events
+                          defer events; version
+                          the contract on its own
   2026-12-20              Add the template        Project stakeholders
                           renderer to the plugin
                           context
