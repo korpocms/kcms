@@ -147,7 +147,7 @@ describe("allowedTargets", () => {
 test("discover lists the feature and core directories on disk", () => {
   expect(discover(graph, path.join(FIXTURE_ROOT, "src"))).toEqual({
     features: ["alpha", "beta"],
-    coreModules: ["logging", "network", "plugin-loader"],
+    coreModules: ["logging", "network", "plugin-loader", "storage"],
   });
 });
 

@@ -1,0 +1,18 @@
+[
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-filter.ts",
+    "detail": "line 4: uses localStorage, which only core/storage/internal may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-filter.ts",
+    "detail": "line 5: uses sessionStorage, which only core/storage/internal may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-filter.ts",
+    "detail": "line 6: uses indexedDB, which only core/storage/internal may use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha-filter.ts",
+    "detail": "line 7: uses localStorage, which only core/storage/internal may use"
+  }
+]

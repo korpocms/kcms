@@ -51,7 +51,7 @@ application side.
 | ARCH-10 | First-party source never references plugin code. Only the core plugin discovery module (PHP) and plugin loader module (TypeScript) may load code from the plugin directory, and only dynamically. | PHP and React/TypeScript | PHP: the architecture rule `OnlyPluginDiscoveryLoadsPlugins` allows `include` and `require` in all four forms only in `PluginDiscovery/Internal`, and the PHPat rule `PluginNamespacesStayInDiscovery` allows references to the plugin namespace `KcmsPlugin` only there. Planned: forbid plugin directory paths and `import()` outside the loader module in React/TypeScript. |
 | ARCH-11 | The plugin contract packages (Composer and npm, ADR 011) are referenced only by `app` and the core plugin discovery and loader modules. Features and other core modules do not depend on them; `app` adapts plugin contract implementations to feature extension ports. | PHP and React/TypeScript | Per-module dependency rules on the contract package namespaces. |
 | ARCH-12 | Outgoing network access is used only in the core networking module; SMTP only in the core `Mail` module ([ADR 031](./adr/031_mail.md)). Server-side code never sends HTTP requests to its own instance ([ADR 024](./adr/024_no_loopback_requests.md)). | PHP | Static: the architecture rule `OnlyNetworkOpensConnections` allows the functions that open outgoing connections (`curl_*`, `fsockopen`, `pfsockopen`, `stream_socket_client`, `socket_*`, `get_headers`, `ftp_*`) only in `Network/Internal`, and `mail` and `mb_send_mail` only in `Mail/Internal`. The PHPat rules `OnlyNetworkUsesHttpClients` and `OnlyMailUsesPhpMailer` restrict the HTTP client namespaces to `Network/Internal` and the PHPMailer namespace to `Mail/Internal`. Runtime: URL stream wrappers removed at startup, client-guard unit tests and the loopback marker check in integration and end-to-end suites (see [Runtime Checks](#runtime-checks)). |
-| ARCH-13 | Browser storage (`localStorage`, `sessionStorage`, IndexedDB) is accessed only in the core browser storage module ([ADR 012](./adr/012_plugin_frontend_extension_api.md)). It holds UI state only, never business or personal data. | React/TypeScript | Lint rule restricting the storage globals, with an exception for the storage module. The data policy is a review rule. |
+| ARCH-13 | Browser storage (`localStorage`, `sessionStorage`, IndexedDB) is accessed only in the core browser storage module ([ADR 012](./adr/012_plugin_frontend_extension_api.md)). It holds UI state only, never business or personal data. | React/TypeScript | The architecture rule `OnlyStorageUsesBrowserStorage` allows the globals `localStorage`, `sessionStorage`, and `indexedDB`, also through `window` or `globalThis`, only in `core/storage/internal`. It resolves names with the TypeScript type checker, so a local variable with the same name is not reported. The data policy is a review rule. |
 | ARCH-14 | Application code in `backend/src`, `frontend/src`, and `public` never references code in `tools/`; only the release tooling tests in `backend/tests` load it. `tools/` is outside both module graphs and never part of a release package ([ADR 014](./adr/014_package_management_architecture.md)). | PHP, React/TypeScript, and release packages | `tools/release/package.sh` refuses staged contents that include `tools/`; the architecture rule `ReleasePackagesExcludeTools` checks that the script stages no `tools/` path and that the refusal works. The PHPat rule `ApplicationDoesNotUseTools` forbids the `Kcms\Tools` namespace in `backend/src`. Planned: forbid `tools/` paths in `public` and in the TypeScript rule set; a review rule until then. |
 | ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. The dependency tables of ADR 026 are generated from the JSON file, and the architecture rule `DependencyTablesMatchAllowList` fails when they are stale. |
 | ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | PHP: the PHPat rule `PackagesDoNotUseApplicationCode` forbids the package namespaces of `dependencies.json` to depend on other `Kcms` classes. TypeScript: package dependency rules. The `@kcms/ui` restriction follows from ARCH-15. |
@@ -112,9 +112,13 @@ application side.
 - Biome and TypeScript's compiler remain responsible for linting,
   formatting, and type checking; they do not replace dependency-architecture
   rules.
-- ARCH-13 restricts global APIs, not imports, so ArchUnitTS cannot express
-  it. Use Biome's restricted-globals rule with an override for the storage
-  module.
+- Rules about global APIs or syntax rather than imports cannot be
+  expressed in ArchUnitTS. They are architecture rules that inspect the
+  code with the TypeScript compiler API, sharing one program per tsconfig,
+  and report violations with the same message format and fixtures as the
+  other rules. A Biome restricted-globals rule was considered for ARCH-13,
+  but it does not see accesses through `window` or `globalThis` and would
+  report in a different format.
 - **Redocly CLI** bundles the OpenAPI spec in `api/` and lints it with its
   recommended ruleset only. The ARCH-18 conventions are not written as
   Redocly configurable rules: the architecture rule
@@ -146,8 +150,9 @@ in the existing test suites rather than in the static architecture suites:
 
 - PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Use
   custom PHPStan rules for checks PHPat cannot express.
-- React/TypeScript: use ArchUnitTS with the existing Vitest setup. Use Biome
-  for ARCH-13.
+- React/TypeScript: use ArchUnitTS with the existing Vitest setup, and
+  architecture rules on the TypeScript compiler API for checks it cannot
+  express.
 - OpenAPI spec: use Redocly CLI for bundling and its recommended ruleset,
   and a TypeScript architecture rule for ARCH-18.
 - Keep both architecture suites in the normal local/CI QA commands, with
