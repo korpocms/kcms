@@ -107,7 +107,18 @@ application to create their initial page content.
 -   **Accessible UI building blocks: React Aria Components.** `@kcms/ui`
     builds its components on them; ADR 034 describes the design system.
 
-Form handling is chosen when the first form is built.
+-   **Forms: no library.** The view model owns the field values and
+    errors, for example in `useReducer`, checks simple rules such as
+    required fields before sending, and maps the API's errors to fields:
+    the JSON pointers of a `400` and the business codes of a `422`
+    (ADR 032). The view passes values, change handlers, and error
+    messages to the `@kcms/ui` fields; React Aria's `Form` shows the
+    errors accessibly. The server's validation stays authoritative
+    (ADR 029). Repeated mapping code moves into a shared helper; a
+    library is reconsidered only for complex forms, such as multi-step
+    forms with dependent fields. Libraries that keep form state in the
+    view, such as React Hook Form or TanStack Form's field components,
+    would break the rule that views only render a state.
 
 ## Rationale
 
@@ -155,7 +166,8 @@ evaluation.
 -   [x] Which React router should be selected? TanStack Router.
 -   [x] Which accessible UI building blocks should `@kcms/ui` use? React
     Aria Components (ADR 034).
--   [ ] Which form handling should `@kcms/ui` and the view models use?
+-   [x] Which form handling should `@kcms/ui` and the view models use?
+    None; view models own the form state (see Libraries).
 -   [x] What exact plugin module format and React compatibility policy
     should be adopted? Native ES modules with a build-generated import
     map; React majors change only in a core major that drops the
@@ -176,6 +188,9 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Keep form state in view Project stakeholders
+                          models without a
+                          library
   2026-12-20              Refer to the plugin     Project stakeholders
                           module format of
                           ADR 012

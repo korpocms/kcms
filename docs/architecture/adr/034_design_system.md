@@ -342,7 +342,8 @@ and messages:
 -   A theme switch in the app.
 -   Sharing the CSS variables with the public PHP pages. They may reuse
     them later.
--   Form handling (ADR 002).
+-   Form handling: view models own the form state, without a library
+    (ADR 002).
 
 ## Rationale
 
@@ -438,6 +439,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to the form       Project stakeholders
+                          decision in ADR 002
   2026-12-20              Share @kcms/ui with     Project stakeholders
                           plugins through the
                           import map
