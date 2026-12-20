@@ -157,7 +157,10 @@ extension port of the pages feature, implemented by an adapter in
 `App/Workflows` with that feature's facade (ADR 026). The calendar block
 for the current semester's events is the first case: the pages feature
 defines an event source port with its own types, and `App/Workflows`
-implements it with the events feature's facade.
+implements it with the events feature's facade. Events can be marked as
+internal; the event source port provides only public events, so the
+calendar block on public pages never shows internal events, regardless
+of who is viewing.
 
 ## Rationale
 
@@ -240,6 +243,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Show only public events Project stakeholders
+                          in the calendar block
   2026-12-20              Assign the block        Project stakeholders
                           catalog to the pages
                           feature
