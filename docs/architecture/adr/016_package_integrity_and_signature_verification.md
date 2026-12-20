@@ -82,9 +82,10 @@ The following rules are mandatory:
 
 -   **Scheme:** Signatures use Ed25519 through PHP's bundled `sodium`
     extension.
--   **One key per repository:** Each repository source has exactly one
-    signing key, held by its publisher. Administrators trust that key
-    when they add the source.
+-   **Root and signing keys:** Each repository source has one root key,
+    held by its publisher. Administrators trust the root key when they
+    add the source. The root key certifies the signing key that signs
+    the index (see Key rotation and revocation).
 -   **Signed object:** The publisher signs the repository index, not
     each archive. The signature is a detached Ed25519 signature over the
     raw bytes of the index file.
@@ -100,6 +101,32 @@ The following rules are mandatory:
     key, and generates and signs every new index from that copy. The
     publisher only writes to the host and never derives a new index
     from content read back from it.
+
+### Key rotation and revocation
+
+-   **Certificate:** The index carries a certificate for its signing
+    key: the signing key's public key and a key version number, signed
+    by the root key. Installations verify the certificate with the
+    trusted root key, then the index with the certified signing key.
+-   **Key version:** Installations store the highest key version they
+    have accepted per source and reject any index signed with a lower
+    key version.
+-   **Rotation:** The publisher creates a new signing key and a
+    certificate with a higher key version and signs the next index with
+    it. Installations switch to it on their next update check.
+-   **Revocation after a leak:** the same step. Once an installation has
+    seen the higher key version, indexes signed with the leaked key are
+    rejected; without the root key, an attacker cannot certify a higher
+    version.
+-   **Root key compromise** cannot be handled automatically.
+    Administrators remove the source and add it again with the new root
+    key; for the official repository, the change is announced outside
+    the product. The root key is used rarely, which keeps this case
+    rare.
+
+Rotation signed by the old key alone was rejected: after a leak, the
+attacker holds the old key as well and could rotate to a key of their
+own.
 
 Out of scope for this ADR:
 
@@ -188,8 +215,8 @@ usually reach the key as well.
 -   Publishers may prune versions that are no longer worth installing
     from the index to keep its size bounded. Pruned archives can remain
     on the host.
--   Store each source's trusted public key and highest accepted
-    sequence value in installation configuration.
+-   Store each source's trusted root key, highest accepted key version,
+    and highest accepted sequence value in installation configuration.
 
 ## Security Considerations
 
@@ -206,8 +233,9 @@ the open questions.
 
 -   [x] Which signature scheme and PHP library should be used? Ed25519
     through the bundled `sodium` extension.
--   [ ] How will installations receive key rotations and emergency
-    revocations?
+-   [x] How will installations receive key rotations and emergency
+    revocations? Through signing keys that the root key certifies with
+    increasing key versions (see Key rotation and revocation).
 -   [x] Can administrators explicitly trust third-party publisher keys?
     Yes, as the key of a repository source they add (PRD 002).
 -   [ ] Should the index carry an expiry so installations can detect
@@ -228,6 +256,10 @@ the open questions.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Certify versioned       Project stakeholders
+                          signing keys with a
+                          root key
+
   2026-12-19              Choose Ed25519 index    Project stakeholders
                           signatures; treat
                           repository hosts as

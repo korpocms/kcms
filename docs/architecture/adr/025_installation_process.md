@@ -113,7 +113,7 @@ Use Option 3. The following rules are mandatory:
     same repository code that the updater uses to download, verify, and
     extract packages. It has no separate implementation of these steps.
 -   **Verification:** The installer contains the official repository
-    location and its public signing key. It verifies every package as
+    location and its public root key. It verifies every package as
     defined in ADR 016 before extracting anything.
 -   **Local fallback:** If a core package archive and the signed
     repository index that lists it are present next to the installer,
@@ -173,8 +173,9 @@ with each release.
 
 -   The installer needs a build step that bundles the update pipeline
     into a PHAR.
--   The installer embeds the official public key, so key rotation
-    (ADR 016) also requires a new installer release.
+-   The installer embeds the official root key, so replacing the root
+    key (ADR 016) also requires a new installer release. Rotating the
+    signing key does not.
 -   Work must be split across several requests to stay within time
     and memory limits.
 -   The local fallback needs the signed index next to the archive,
@@ -248,6 +249,10 @@ can, for example by requesting a probe file and reporting the result.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Embed the root key      Project stakeholders
+                          instead of the signing
+                          key
+
   2026-12-19              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
