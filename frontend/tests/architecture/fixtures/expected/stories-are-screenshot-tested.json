@@ -1,0 +1,54 @@
+[
+  {
+    "file": ".storybook/preview.tsx",
+    "detail": "does not set parameters.screenshot.widths to \"natural\" exactly once"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 17: sets screenshot to a value that is no object literal"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 22: sets screenshot.widths to something other than \"natural\" or a list of 390 and 1280"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 27: sets screenshot.disable, which is not widths"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 32: spreads or computes a property of screenshot"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 37: sets screenshot.widths to something other than \"natural\" or a list of 390 and 1280"
+  },
+  {
+    "file": "app/presentation/app-shell.stories.tsx",
+    "detail": "line 42: sets screenshot.widths to something other than \"natural\" or a list of 390 and 1280"
+  },
+  {
+    "file": "app/presentation/login-page.stories.tsx",
+    "detail": "does not set parameters.screenshot.widths to [390, 1280] in its meta"
+  },
+  {
+    "file": "app/presentation/login-page.stories.tsx",
+    "detail": "line 11: sets screenshot.widths to something other than [390, 1280]"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-list-view.stories.tsx",
+    "detail": "line 16: sets screenshot.widths to something other than [390, 1280]"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.stories.tsx",
+    "detail": "does not set parameters.screenshot.widths to [390, 1280] in its meta"
+  },
+  {
+    "file": "packages/ui/src/templates/page/template-page.stories.tsx",
+    "detail": "line 4: sets screenshot.widths to something other than [390, 1280]"
+  },
+  {
+    "file": "packages/ui/src/templates/page/template-page.stories.tsx",
+    "detail": "does not set parameters.screenshot.widths to [390, 1280] in its meta"
+  }
+]
