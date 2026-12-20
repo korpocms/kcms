@@ -1,0 +1,38 @@
+[
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 17: \"#4c1d95\" is a colour; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 18: \"rgba(\" is a colour; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 19: \"white\" is a colour; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 20: \"4px\" is a length; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 21: \"0.5rem\" is a length; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 22: \"linear-gradient(\" is a gradient; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 23: the number 600 is a style value; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.css.ts",
+    "detail": "line 24: the number 2 is a style value; use a token"
+  },
+  {
+    "file": "packages/ui/src/atoms/badge/atom-badge.tsx",
+    "detail": "line 9: sets the style attribute; style in a *.css.ts file with tokens"
+  }
+]
