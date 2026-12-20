@@ -108,6 +108,14 @@ happens only in a core major release that also drops the previous
 contract major. The backend may support two contract majors side by
 side (ADR 011); the frontend cannot.
 
+**UI components.** Plugins may use the public exports of these
+`@kcms/ui` layers (ADR 026): tokens, icons, atoms, molecules, and
+organisms. They build their screens from the same forms, tables, and
+dialogs as the core. Templates and the root stay internal: plugin
+routes render inside the application shell, which the core provides.
+Every exposed component is part of the contract, so a breaking change
+to its props follows the rules for shared library majors above.
+
 Module federation was not chosen: it adds a bundler-specific runtime
 and ties core and plugins to one bundler plugin, for flexibility in
 sharing dependencies that a fixed set does not need.
@@ -231,10 +239,9 @@ tooling.
     Shared libraries).
 -   [x] What happens when a plugin bundle fails to load? The plugin is
     marked failed and its routes show an error boundary.
--   [ ] Which shared UI components does the host API expose to plugins?
--   [ ] How do plugins share the host's single runtime instance of
-    `@kcms/ui` (ADR 034), so they use the same components, theme, and
-    React Aria context instead of bundling their own copy?
+-   [x] Which shared UI components does the host API expose to plugins?
+    The public exports of the `@kcms/ui` layers tokens through
+    organisms, not templates or the root (see UI components).
 
 ## References
 
@@ -255,6 +262,7 @@ tooling.
                           ES modules with an
                           import map; share a
                           fixed set of libraries
+                          and UI layers
   2026-12-20              Add the shared @kcms/ui Project stakeholders
                           runtime instance as an
                           open question
