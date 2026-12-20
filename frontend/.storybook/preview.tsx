@@ -3,23 +3,14 @@ import addonA11y from "@storybook/addon-a11y";
 import addonDocs from "@storybook/addon-docs";
 import { definePreview } from "@storybook/react-vite";
 import type { Decorator } from "@storybook/react-vite";
-import "../src/app/presentation/style.css";
 
 /**
  * Renders every story twice, side by side: in the light theme and in the
  * dark theme, so both are checked for accessibility and seen at once.
- * Stories that render a whole page outside @kcms/ui opt out with the
- * parameter `themes: false`. The element with the test ID kcms-story is
- * what the visual tests capture.
+ * The element with the test ID kcms-story is what the visual tests
+ * capture.
  */
-const withThemes: Decorator = (Story, context) => {
-  if (context.parameters.themes === false) {
-    return (
-      <div data-testid="kcms-story">
-        <Story />
-      </div>
-    );
-  }
+const withThemes: Decorator = (Story) => {
   return (
     <div
       data-testid="kcms-story"

@@ -7,17 +7,19 @@ const meta = preview.meta({
   component: DevelopmentSetupPage,
   parameters: {
     layout: "fullscreen",
-    // A whole page outside @kcms/ui; a later change rebuilds it with it.
-    themes: false,
     screenshot: { widths: [390, 1280] },
   },
 });
 
 export const Running = meta.story({
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("heading", { name: "Development setup" }),
-    ).toBeVisible();
-    await expect(canvas.getByText("React is running.")).toBeVisible();
+    for (const heading of canvas.getAllByRole("heading", {
+      name: "Entwicklungsumgebung",
+    })) {
+      await expect(heading).toBeVisible();
+    }
+    for (const message of canvas.getAllByText("React läuft.")) {
+      await expect(message).toBeVisible();
+    }
   },
 });

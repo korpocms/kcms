@@ -12,9 +12,9 @@ test("the public page links to the application", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/app\/$/);
   await expect(
-    page.getByRole("heading", { name: "Development setup" }),
+    page.getByRole("heading", { name: "Entwicklungsumgebung" }),
   ).toBeVisible();
-  await expect(page.getByText("React is running.")).toBeVisible();
+  await expect(page.getByText("React läuft.")).toBeVisible();
   await expect(page).toHaveScreenshot("development-setup.png", {
     fullPage: true,
   });
