@@ -133,7 +133,7 @@ on uninstall. The web server delivers the files statically; because the
 version is part of the path, they are sent as immutable. Block assets
 on public pages use the same URLs (ADR 023); that is a reference to a
 file, not a public route owned by the plugin. Plugin code itself stays
-outside the document root where the host allows it (ADR 025).
+in the `kcms/` directory, which denies all HTTP access (ADR 025).
 
 **Discovery.** The SPA learns about plugins only from backend metadata
 for enabled plugins (ADR 011). A single core loader module imports
@@ -278,6 +278,9 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Keep plugin code in the Project stakeholders
+                          denied directory
+
   2026-12-20              Load plugin bundles as  Project stakeholders
                           ES modules with an
                           import map; share a

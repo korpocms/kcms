@@ -23,8 +23,8 @@ Uploading these one by one over FTP is slow and often fails halfway.
 Hosts differ in where files may go. Some let administrators point the
 document root at any directory, some fix the document root, and some
 forbid writing outside it through `open_basedir`. Application code and
-installation data should stay outside the document root where the host
-allows it (ADR 005, ADR 019).
+installation data must never be reachable over HTTP (ADR 005,
+ADR 019).
 
 Packages are verified by signature (ADR 016). An installation process
 that copies unverified files onto the server would bypass this.
@@ -34,7 +34,7 @@ that copies unverified files onto the server would bypass this.
 -   Work on shared hosting without shell access or build tools.
 -   Avoid uploading thousands of individual files.
 -   Verify the installed code with the same signatures as updates.
--   Adapt the file layout to each host's restrictions.
+-   Use one file layout that every host allows.
 -   Reuse the update pipeline instead of building a second one.
 -   Keep the part that rarely changes small.
 
@@ -67,8 +67,7 @@ files.
 
 -   One file to upload.
 -   The package is verified on the server.
--   The installer can detect the host's restrictions and choose a
-    layout.
+-   Every installation has the same file layout.
 -   Installation reuses the update pipeline.
 
 **Disadvantages:**
@@ -119,10 +118,11 @@ Use Option 3. The following rules are mandatory:
     repository index that lists it are present next to the installer,
     the installer uses them instead of downloading and verifies them in
     the same way.
--   **Placement by role:** The installer places code and web root files
-    according to the host's restrictions, using the layouts in the
-    implementation notes, and records the chosen locations in
-    installation configuration.
+-   **One layout:** Everything lies inside the document root. The front
+    controllers, `.htaccess`, and the React app sit at its top; code
+    releases and the data directory sit in a `kcms/` directory that
+    denies all HTTP access (see the implementation notes). The
+    installer records the code location in the paths file (ADR 019).
 -   **Bootstrap only:** The installer ends once the files are in place.
     Database connection, first administrator, and storage provisioning
     (ADR 019) happen in a setup flow that ships inside the installed
@@ -197,12 +197,25 @@ with each release.
     parse error.
 -   **Steps:** Download, verify, extract, and place in separate steps
     across requests. Store progress so an interrupted step can resume.
--   **Layouts:** Prefer the first layout the host allows:
-    -   Document root points at the web root directory; code sits next
-        to it.
-    -   Document root is fixed; code sits in a directory outside it.
-    -   Everything must stay inside the document root; code sits in a
-        subdirectory that denies all HTTP access.
+-   **Layout:** One layout on every host, because every host allows
+    it:
+
+    ```text
+    <document root>/
+    ├── index.php, api/, app/, .htaccess
+    ├── kcms-paths.php     points at the active release
+    └── kcms/              denies all HTTP access
+        ├── releases/<version>/
+        └── data/          ADR 019
+    ```
+
+    `kcms/` carries a `.htaccess` with `Require all denied`, every
+    directory below the document root carries an empty `index.php`,
+    and the root `.htaccess` sets `Options -Indexes`, so no directory
+    is listed even where a deny rule is ignored. Layouts that place
+    code or data outside the document root were dropped: they differ by
+    host, make installations harder to support, and are not available
+    to administrators who can only upload into one directory.
 -   **Location configuration:** Front controllers read the code
     location from installation configuration rather than assuming a
     fixed relative path.
@@ -224,6 +237,14 @@ inside the document root must be blocked from HTTP access, and the
 installer must confirm this block before completing. It cannot request
 its own host to test the block (ADR 024); the administrator's browser
 can, for example by requesting a probe file and reporting the result.
+
+The block can stop working later, for example when the host changes its
+web server or disables `.htaccess` overrides. Configuration stays safe,
+because it is PHP that outputs nothing (ADR 019), but uploads and
+backups would become downloadable. The administration area therefore
+repeats the browser probe about once a day while an administrator is
+signed in. If the probe file becomes reachable, administrators see a
+prominent warning and receive an e-mail.
 
 ## Open Questions
 
@@ -249,6 +270,9 @@ can, for example by requesting a probe file and reporting the result.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Keep all files in the   Project stakeholders
+                          document root
+
   2026-12-20              Embed the root key      Project stakeholders
                           instead of the signing
                           key

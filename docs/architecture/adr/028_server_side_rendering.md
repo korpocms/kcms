@@ -284,8 +284,8 @@ technical contract, not business behavior.
     the proof.
 -   [x] Where exactly is the writable cache directory on hosts, and how
     is it protected from web access? In `cache/<generation>/` of the
-    data directory, which lies outside the document root or behind a
-    verified deny rule (ADR 019).
+    data directory, which lies behind a verified deny rule (ADR 019,
+    ADR 025).
 -   [x] How do plugins ship templates and register them with
     `Rendering`? Templates ship in the plugin's code next to their state
     classes and are rendered through a template renderer in the plugin
@@ -306,6 +306,9 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to the single     Project stakeholders
+                          installation layout
+
   2026-12-20              Render plugin templates Project stakeholders
                           through the plugin
                           context

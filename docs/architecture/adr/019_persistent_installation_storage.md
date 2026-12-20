@@ -96,10 +96,9 @@ All installation data lives in one data directory:
 └── tmp/               update staging and uploads in progress
 ```
 
--   **Placement:** the data directory follows the layouts of ADR 025.
-    It lies outside the document root where the host allows it. If
-    everything must stay inside the document root, it is a directory
-    that denies all HTTP access, confirmed by the installer's probe.
+-   **Placement:** the data directory is `kcms/data/` inside the
+    document root, below a directory that denies all HTTP access and
+    is checked by a browser probe (ADR 025).
 -   **Location:** the installer writes the locations of code and data
     into a paths file next to the front controllers. The file contains
     no secrets.
@@ -179,8 +178,8 @@ ownership and backup scope easy to understand.
 Expose a CMS storage API that gives each plugin access only to its own
 logical namespace. Store file metadata, ownership, MIME type, size,
 checksum, and references in the database where appropriate. Do not let
-plugins choose arbitrary filesystem paths. Keep private files outside
-the document root; serve public files through controlled URLs or a
+plugins choose arbitrary filesystem paths. Keep private files in the
+denied data directory; serve public files through controlled URLs or a
 deliberate public storage area. Store page trees and page revisions in
 the database; store uploaded media referenced by those pages in
 persistent storage.
@@ -194,7 +193,7 @@ private downloads.
 
 Uploaded files are stored under server-generated names without their
 original extension, and `storage/` denies all HTTP access in addition to
-lying outside the document root where possible. The compiled template
+the denied `kcms/` directory around it (ADR 025). The compiled template
 cache contains executable PHP and must never be reachable from the
 web.
 
@@ -204,8 +203,8 @@ web.
     controlled download endpoints? A controlled endpoint,
     `/media/<id>/<name>`, for all files.
 -   [x] How should storage paths be mapped on hosts with a fixed
-    document root? The data directory follows the layouts of ADR 025
-    and is located through the paths file.
+    document root? All hosts use one layout inside the document root
+    (ADR 025); the data directory is `kcms/data/`.
 -   [x] How do plugins register their files with the `Files` feature so
     that they are delivered through `/media/`? Not in the first release,
     which has no business-data contracts (ADR 011). A files contract,
@@ -229,6 +228,9 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Place data inside the   Project stakeholders
+                          document root
+
   2026-12-20              Defer plugin files in   Project stakeholders
                           /media/
   2026-12-20              Deliver files through   Project stakeholders

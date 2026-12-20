@@ -117,18 +117,18 @@ ADR 016) and the installer (ADR 025) rely on these extensions.
 
 ## Security Considerations
 
-Keep configuration, storage, backups, and non-public application files
-outside the document root where possible. If hosting layout prevents
-this, deny direct HTTP access explicitly. Ensure uploads cannot be
-executed as PHP.
+Configuration, storage, backups, and non-public application files lie
+in a directory inside the document root that denies all HTTP access;
+a browser probe confirms the rule at installation and regularly
+afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
 
 ## Open Questions
 
 -   [ ] What minimum filesystem permissions and PHP extensions are
     required? Assumed so far: `zip`, `phar`, and `sodium`.
 -   [x] Will the installer support hosting layouts where the document
-    root cannot be configured? Yes, it places code outside the
-    document root or behind a deny rule (ADR 025).
+    root cannot be configured? Yes. Every installation uses one layout
+    inside the document root, behind a deny rule (ADR 025).
 
 ## References
 
@@ -142,6 +142,9 @@ executed as PHP.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Use one layout inside   Project stakeholders
+                          the document root
+
   2026-12-19              Assume zip and phar     Project stakeholders
                           extensions; link the
                           installation process
