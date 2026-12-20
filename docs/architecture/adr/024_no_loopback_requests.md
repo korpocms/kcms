@@ -128,10 +128,13 @@ The rule is checked at four levels:
     -   The PHPat rule `OnlyNetworkUsesHttpClients` allows the namespaces
         of HTTP client libraries such as Guzzle or Symfony HttpClient only
         in the same unit.
-    -   `stream_wrapper_register` and `stream_wrapper_restore` belong only
-        in the bootstrap code of the front controllers. This is a review
-        rule; the architecture rule `FrontControllersRemoveUrlWrappers`
-        checks at runtime that the wrappers stay removed.
+    -   Only `backend/bootstrap.php`, which the front controllers
+        require first, changes stream wrappers. `OnlyNetworkOpensConnections`
+        reports `stream_wrapper_register`, its alias
+        `stream_register_wrapper`, `stream_wrapper_unregister`, and
+        `stream_wrapper_restore` anywhere in `backend/src`; the
+        architecture rule `FrontControllersRemoveUrlWrappers` checks at
+        runtime that the wrappers stay removed.
     -   The PHPat rule `OnlyMailUsesPhpMailer` allows the PHPMailer
         namespace only in the core `Mail` module's `Internal` unit, and
         `OnlyNetworkOpensConnections` allows `mail` and `mb_send_mail`
@@ -257,6 +260,9 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Forbid stream wrapper   Project stakeholders
+                          changes in the source
+                          tree statically
   2026-12-20              Check with custom       Project stakeholders
                           PHPStan and PHPat rules
   2026-12-20              Refer to ADR 033 for    Project stakeholders
