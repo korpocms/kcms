@@ -1,6 +1,6 @@
 import { definePreview } from "@storybook/react-vite";
 import addonDocs from "@storybook/addon-docs";
-import "../src/style.css";
+import "../src/app/presentation/style.css";
 
 export default definePreview({
   addons: [addonDocs()],

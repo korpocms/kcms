@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  DevelopmentSetupPage,
-  type Health,
-} from "./components/DevelopmentSetupPage";
+import { DevelopmentSetupPage, type Health } from "./development-setup-page";
 
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null);

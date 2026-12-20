@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import "./style.css";
+import App from "./app/presentation/app";
+import "./app/presentation/style.css";
 
 const rootElement = document.getElementById("root");
 

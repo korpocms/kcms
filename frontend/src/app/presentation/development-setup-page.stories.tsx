@@ -1,6 +1,6 @@
-import preview from "../../.storybook/preview";
+import preview from "../../../.storybook/preview";
 import { expect } from "storybook/test";
-import { DevelopmentSetupPage } from "./DevelopmentSetupPage";
+import { DevelopmentSetupPage } from "./development-setup-page";
 
 const meta = preview.meta({
   title: "Pages/Development setup",
