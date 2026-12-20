@@ -1,12 +1,20 @@
 {
-  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle.",
+  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle. A unit is a path, or an object with a path and \"files\": \"direct\" for only the files directly in that directory; such a unit takes precedence over a unit with the same path.",
   "version": 1,
   "graphs": {
     "php": {
       "root": "backend/src",
       "namespace": "Kcms",
       "units": {
+        "feature:presentation.api-entry": {
+          "path": "Features/{feature}/Presentation/Api",
+          "files": "direct"
+        },
         "feature:presentation.api": "Features/{feature}/Presentation/Api",
+        "feature:presentation.html-entry": {
+          "path": "Features/{feature}/Presentation/Html",
+          "files": "direct"
+        },
         "feature:presentation.html": "Features/{feature}/Presentation/Html",
         "feature:domain.public-api": "Features/{feature}/Domain/PublicApi",
         "feature:domain.assembly": "Features/{feature}/Domain/Internal/Assembly",
@@ -49,6 +57,18 @@
         "Rendering": { "layer": "presentation", "uses": ["Logging"] }
       },
       "allow": {
+        "feature:presentation.api-entry": [
+          "feature:presentation.api",
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting"
+        ],
+        "feature:presentation.html-entry": [
+          "feature:presentation.html",
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting"
+        ],
         "feature:presentation.api": [
           "feature:domain.public-api",
           "core:layer:presentation",
@@ -97,8 +117,8 @@
           "app:plugins",
           "feature:domain.public-api",
           "feature:domain.extensions",
-          "feature:presentation.api",
-          "feature:presentation.html",
+          "feature:presentation.api-entry",
+          "feature:presentation.html-entry",
           "core:layer:presentation",
           "core:layer:data-access",
           "core:layer:cross-cutting",
@@ -106,8 +126,6 @@
         ],
         "app:presentation": [
           "app:workflows",
-          "feature:presentation.api",
-          "feature:presentation.html",
           "core:layer:presentation",
           "core:layer:cross-cutting"
         ],

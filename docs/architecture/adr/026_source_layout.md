@@ -92,7 +92,7 @@ Adopt option 2.
 backend/src/                  PHP, namespace Kcms\, PascalCase
 ├── App/
 │   ├── Composition/          builds core modules, facades, and entrypoints
-│   ├── Presentation/         routing and dispatch to feature entrypoints
+│   ├── Presentation/         routing through core Http interfaces
 │   ├── Workflows/            use cases that span features
 │   └── Plugins/              plugin registration and contract adapters
 ├── Core/<Module>/
@@ -100,8 +100,8 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 │   └── Internal/
 └── Features/<Feature>/
     ├── Presentation/
-    │   ├── Api/              JSON API entrypoints
-    │   └── Html/             public page entrypoints
+    │   ├── Api/              <Feature>ApiEntry at the root, internals below
+    │   └── Html/             <Feature>HtmlEntry at the root, internals below
     ├── Domain/
     │   ├── PublicApi/        facade and external model
     │   ├── Internal/
@@ -130,7 +130,9 @@ packages/                     outside both module graphs
 
 Each directory above is a **unit**. A source file belongs to the unit
 with the longest matching path, so `Internal/Assembly/` is its own unit
-and not part of `Internal/`. The TypeScript graph uses kebab-case for
+and not part of `Internal/`. A unit can also cover only the files
+directly in its directory; it then takes precedence over a unit with the
+same path that covers everything below it. The TypeScript graph uses kebab-case for
 directories. Feature and core module names follow the casing of their
 runtime.
 
@@ -160,7 +162,8 @@ file, the JSON file applies.
 
 | Unit | May use |
 | --- | --- |
-| Presentation (PHP `Api`, `Html`) | own `PublicApi`, core presentation, cross-cutting |
+| Entry: files directly in PHP `Api`, `Html` | the same directory's subdirectories, own `PublicApi`, core presentation, cross-cutting |
+| Subdirectories of PHP `Api`, `Html` | own `PublicApi`, core presentation, cross-cutting |
 | `presentation/entry` (TS) | own `view-models`, `views`, `public-api`, cross-cutting |
 | `presentation/view-models` (TS) | own `views`, `public-api`, cross-cutting |
 | `presentation/views` (TS) | `@kcms/ui` only |
@@ -175,15 +178,44 @@ file, the JSON file applies.
 
 | Unit | May use |
 | --- | --- |
-| `Composition` | other app units, feature `PublicApi`, `Extensions`, and presentation entrypoints, all core layers except restricted modules, plugin contract |
-| `Presentation` | `Workflows`, feature presentation entrypoints, core presentation, cross-cutting, `@kcms/ui` (TS) |
+| `Composition` | other app units, feature `PublicApi`, `Extensions`, and presentation entries, all core layers except restricted modules, plugin contract |
+| `Presentation` | PHP: `Workflows`, core presentation, cross-cutting; no feature code. TS: `Workflows`, feature `presentation/entry`, cross-cutting, `@kcms/ui` |
 | `Workflows` | feature `PublicApi`, cross-cutting |
 | `Plugins` | feature `PublicApi`, `Extensions`, plugin discovery or loader, cross-cutting, plugin contract |
 
 Nothing depends on `Composition` except the front controllers in
 `public/` and the frontend entry file. `App/Presentation` reaches
-business behavior only through feature entrypoints and workflows; it does
+business behavior only through feature entries and workflows; it does
 not call facades itself.
+
+### PHP presentation entries
+
+Each PHP delivery path of a feature has exactly one entry class, placed
+directly in its directory; everything else lives in subdirectories and is
+private to the feature:
+
+```text
+Features/Members/Presentation/
+├── Api/
+│   ├── MembersApiEntry.php
+│   ├── Controllers/
+│   └── Models/
+└── Html/
+    ├── MembersHtmlEntry.php
+    └── Blocks/
+```
+
+-   An API entry implements a route registration interface of core
+    `Http`. It registers the feature's API routes and creates each
+    controller only when its route is hit.
+-   An HTML entry provides the feature's block renderers (ADR 023). Only
+    the pages feature routes public URLs (ADR 021); its HTML entry
+    registers the public page route.
+-   `App/Composition` creates each entry with its facade and passes the
+    entries to `App/Presentation` as core `Http` interfaces, so
+    `App/Presentation` references no feature code.
+-   The TypeScript graph keeps a separate `presentation/entry/` unit,
+    because a frontend feature has only one delivery path.
 
 ### Starting core modules
 
@@ -373,8 +405,12 @@ and reviewable. Authorization stays in PHP (ADR 004).
 
 ## Open Questions
 
--   [ ] Should PHP presentation designate entrypoint classes inside
+-   [x] Should PHP presentation designate entrypoint classes inside
     `Api/` and `Html/`, or are both directories entrypoints as a whole?
+    One entry class directly in each directory; subdirectories are
+    private.
+-   [ ] Which `app` unit adapts feature block renderers to the block
+    extension port of the pages feature?
 -   [x] Do identity and permissions become a core module or a feature
     whose ports `app` fills? Both: a cross-cutting `Security` core module
     and an `Access` feature (ADR 027).
@@ -396,6 +432,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Designate one entry     Project stakeholders
+                          class per PHP delivery
+                          path
   2026-12-20              Wire dependencies by    Project stakeholders
                           hand in assembly units
   2026-12-20              Add the Security core   Project stakeholders
