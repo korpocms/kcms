@@ -5,7 +5,9 @@
 -   **Date:** 2026-11-22
 -   **Decision makers:** Project stakeholders
 -   **Related ADRs:**
-    [001_application_architecture.md](./001_application_architecture.md)
+    [001_application_architecture.md](./001_application_architecture.md);
+    [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
+    [026_source_layout.md](./026_source_layout.md)
 
 ## Context
 
@@ -76,6 +78,34 @@ not require Node.js or npm to be installed. Public authored pages are
 rendered by PHP according to ADR 021; they do not depend on the React
 application to create their initial page content.
 
+### Libraries
+
+-   **Routing: TanStack Router.** Routes are defined in code with
+    `createRoute` in `app/presentation`, not with file-based routing,
+    which would impose its own folder structure on the layout of
+    ADR 026. Routes, path parameters, and search parameters are typed;
+    a link to an unknown route is a type error.
+-   **Plugin routes:** `app/composition` loads plugin metadata, calls the
+    plugin registration functions (ADR 012), and creates the router only
+    afterwards, so all routes exist when the router is created. The
+    registrar of the host API stays independent of the router library:
+    plugins register a path and a component, and `app/plugins` turns
+    them into routes.
+-   **Data loading: TanStack Query, used only in view models.** View
+    models wrap facade calls in queries and mutations and map their
+    status to the view state. Views never see TanStack Query. Route
+    loaders of the router are not used, because they would move data
+    loading out of the view models into route definitions.
+-   **Client state: no library.** Screen state lives in view models
+    (`useState`, `useReducer`). App-wide state, such as the signed-in
+    user and their permissions, comes through a React context provided
+    by `app/composition`. Server data is held by the query cache. A store
+    library is reconsidered only if several screens share complex client
+    state.
+
+Form handling and accessible UI building blocks for `@kcms/ui` are
+chosen when the first form and the design system are built.
+
 ## Rationale
 
 This matches the desired modern UI and permits static hosting of the
@@ -119,7 +149,9 @@ evaluation.
 
 ## Open Questions
 
--   [ ] Which React router and UI component library should be selected?
+-   [x] Which React router should be selected? TanStack Router.
+-   [ ] Which form handling and accessible UI building blocks should
+    `@kcms/ui` and the view models use?
 -   [ ] What exact plugin module format and React compatibility policy
     should be adopted?
 
@@ -129,12 +161,18 @@ evaluation.
 -   005_shared_hosting_deployment_architecture.md
 -   021_public_page_rendering_and_seo.md
 -   023_block_type_and_plugin_extension_contract.md
+-   026_source_layout.md
+-   [TanStack Router code-based routing](https://tanstack.com/router/v1/docs/framework/react/routing/code-based-routing)
+-   [TanStack Query](https://tanstack.com/query/v5)
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Choose TanStack Router, Project stakeholders
+                          TanStack Query, and no
+                          state library
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

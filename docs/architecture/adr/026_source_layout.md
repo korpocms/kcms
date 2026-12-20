@@ -336,8 +336,9 @@ A feature's presentation follows the model-view-viewmodel split:
 -   **Entry** screens connect a view model to a view. `app` mounts only
     entry screens.
 
-How view models load and cache data, and which router or state library
-the frontend uses, is not decided by this ADR.
+ADR 002 chooses the libraries: view models load and cache data with
+TanStack Query, routing uses TanStack Router, and there is no state
+library.
 
 ### Dependency cycles
 
@@ -436,8 +437,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
 -   [x] How do PHP HTML views separate state from rendering, analogous to
     the frontend view split? `Html/ViewModels/` and `Html/Views/`
     (ADR 028).
--   [ ] Which libraries does the frontend use for routing, data loading,
-    and state?
+-   [x] Which libraries does the frontend use for routing, data loading,
+    and state? TanStack Router, TanStack Query in view models, and no
+    state library (ADR 002).
 
 ## References
 
@@ -452,6 +454,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to the frontend   Project stakeholders
+                          libraries in ADR 002
   2026-12-20              Place feature-to-       Project stakeholders
                           feature adapters in
                           App/Workflows
