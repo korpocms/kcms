@@ -20,6 +20,15 @@ export default defineConfig({
   test: {
     projects: [
       {
+        test: {
+          name: "architecture",
+          environment: "node",
+          include: ["tests/architecture/**/*.test.ts"],
+          // ArchUnitTS registers its matchers on the global expect on import.
+          globals: true,
+        },
+      },
+      {
         extends: true,
         plugins: [
           // The plugin will run tests for the stories defined in your Storybook config

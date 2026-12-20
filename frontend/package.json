@@ -14,6 +14,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:storybook": "vitest run --project=storybook",
+    "test:architecture": "vitest run --project=architecture",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "archunit": "^2.5.5",
     "playwright": "^1.65.2",
     "storybook": "^11.0.2",
     "typescript": "^5.9.3",

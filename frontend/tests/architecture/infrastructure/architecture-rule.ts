@@ -1,0 +1,40 @@
+import type { Graph } from "./allow-list";
+import type { LintRuleMessage } from "./lint-rule-message";
+
+/**
+ * One violation of a rule. The file is relative to the checked source root
+ * and uses forward slashes.
+ */
+export type Violation = {
+  readonly file: string;
+  readonly detail: string;
+};
+
+/**
+ * What a rule checks: a source root with the tsconfig that compiles it, the
+ * TypeScript graph of the allow-list, and the directory that package paths
+ * in the allow-list are relative to.
+ */
+export type CheckContext = {
+  readonly sourceRoot: string;
+  readonly tsconfig: string;
+  readonly repositoryRoot: string;
+  readonly graph: Graph;
+};
+
+/**
+ * An automated check of one rule in the architecture enforcement matrix.
+ * Each rule module default-exports one of these. Rules never fail a test
+ * themselves; the assertions in assertions.ts report their violations with
+ * the rule's full message.
+ */
+export type ArchitectureRule = {
+  /** The rule's name as a sentence in PascalCase, matching its file name. */
+  readonly name: string;
+  /** The matrix ID of the rule this check enforces, such as "ARCH-15". */
+  readonly matrixId: string;
+  readonly message: LintRuleMessage;
+  check(context: CheckContext): Violation[] | Promise<Violation[]>;
+  /** Optional facts about the failure, printed before the violations. */
+  facts?(context: CheckContext, violations: readonly Violation[]): string;
+};

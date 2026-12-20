@@ -36,6 +36,9 @@ jobs:
       - name: Lint and check formatting
         run: npm run check
 
+      - name: Run architecture tests
+        run: npm run test:architecture
+
       - name: Run Storybook component tests
         run: npm run test:storybook
 

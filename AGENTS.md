@@ -61,6 +61,7 @@ Frontend, from `frontend/`:
 npm ci
 npm run check            # Biome lint and format check
 npm run build            # type check and production build
+npm run test:architecture  # architecture rules and allow-list
 npm run test:storybook   # component tests in Chromium
 ```
 

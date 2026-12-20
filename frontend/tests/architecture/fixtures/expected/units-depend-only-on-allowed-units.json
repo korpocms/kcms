@@ -1,0 +1,38 @@
+[
+  {
+    "file": "app/composition/container.ts",
+    "detail": "imports core/plugin-loader/public-api/plugin-loader.ts (core:public-api (plugin-loader)), which app:composition may not use"
+  },
+  {
+    "file": "core/network/public-api/http-client.ts",
+    "detail": "imports features/alpha/domain/model/alpha.ts (feature:domain.model (alpha)), which core:public-api (network) may not use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-client.ts",
+    "detail": "imports core/plugin-loader/public-api/plugin-loader.ts (core:public-api (plugin-loader)), which feature:data-access (alpha) may not use"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-service.ts",
+    "detail": "imports core/logging/internal/console-logger.ts (core:internal (logging)), which feature:domain.internal (alpha) may not use"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-service.ts",
+    "detail": "imports features/alpha/data-access/alpha-client.ts (feature:data-access (alpha)), which feature:domain.internal (alpha) may not use"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-service.ts",
+    "detail": "imports package:ui, which feature:domain.internal (alpha) may not use"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-service.ts",
+    "detail": "imports shared/helper.ts, which belongs to no unit"
+  },
+  {
+    "file": "features/alpha/domain/public-api/alpha-facade.ts",
+    "detail": "imports features/beta/domain/public-api/beta-facade.ts (feature:domain.public-api (beta)), which feature:domain.public-api (alpha) may not use"
+  },
+  {
+    "file": "features/alpha/presentation/view-models/use-alpha.ts",
+    "detail": "imports features/alpha/data-access/alpha-client.ts (feature:data-access (alpha)), which feature:presentation.view-models (alpha) may not use"
+  }
+]

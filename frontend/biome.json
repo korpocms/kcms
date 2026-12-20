@@ -5,6 +5,8 @@
     "includes": [
       "src/**",
       "e2e/**",
+      "tests/**",
+      "!tests/architecture/fixtures",
       ".storybook/**",
       "vitest.shims.d.ts",
       "playwright.config.ts",
