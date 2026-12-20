@@ -52,12 +52,14 @@ npm run check
 npm run build
 npm run test:architecture
 npm run api:lint
+npm run api:generate
+npm run api:check
 npm run storybook
 npm run test:storybook
 npm run build-storybook
 ```
 
-`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec in `api/`, and their fixtures. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec in `api/`, and their fixtures. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run api:generate` regenerates the code derived from the spec, PHP through the PHP container, and `npm run api:check` fails if the committed generated code is not current; commit generated files with the spec change and never edit them ([tools/openapi/README.md](tools/openapi/README.md)). `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
 ## Story Screenshot Tests
 
