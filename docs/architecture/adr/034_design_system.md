@@ -286,8 +286,9 @@ The rules of this ADR are rows ARCH-22 to ARCH-27 of the
 [architecture enforcement matrix](../architecture-enforcement.md), each
 added with the change that implements it. ARCH-27 requires WCAG 2.2 AA
 wherever it can be checked automatically: the token contrast pairs, axe
-in Storybook, and later axe in the end-to-end tests. Criteria that cannot
-be checked automatically are a review rule.
+in Storybook, and axe with the WCAG 2.x A and AA tags on the pages of
+the end-to-end tests, in the light and the dark colour scheme. Criteria
+that cannot be checked automatically are a review rule.
 
 ARCH-22 keeps the design system layered, named by layer, and
 feature-agnostic. Its TypeScript architecture rules are:
@@ -435,6 +436,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check the end-to-end    Project stakeholders
+                          pages with axe
   2026-12-20              Describe the i18n API   Project stakeholders
   2026-12-20              List the ARCH-24 to     Project stakeholders
                           ARCH-26 rules

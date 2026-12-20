@@ -87,7 +87,7 @@ npm ci
 docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
 ```
 
-The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, verifies the live API/database health, and compares screenshots for the public and application pages. To remove the isolated containers and database volume after a local run:
+The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, verifies the live API/database health, checks the application page with axe against WCAG 2.x A and AA in the light and the dark colour scheme, and compares screenshots for the public and application pages. To remove the isolated containers and database volume after a local run:
 
 ```sh
 docker compose -f compose.e2e.yaml down --volumes --remove-orphans
