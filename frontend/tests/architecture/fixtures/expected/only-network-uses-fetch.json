@@ -1,0 +1,30 @@
+[
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 4: uses fetch, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 5: uses fetch, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 6: uses fetch, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 7: uses XMLHttpRequest, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 8: uses WebSocket, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 9: uses EventSource, which only core/network/internal may use"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-poller.ts",
+    "detail": "line 10: uses sendBeacon, which only core/network/internal may use"
+  }
+]
