@@ -1,0 +1,10 @@
+[
+  {
+    "file": "packages/ui/src/tokens/dark.ts",
+    "detail": "onSurface (#464254) on background (#131119) has a contrast ratio of 1.93:1, below 4.5:1"
+  },
+  {
+    "file": "packages/ui/src/tokens/dark.ts",
+    "detail": "has no colour token \"outline\" for the pair outline on background"
+  }
+]
