@@ -175,7 +175,9 @@ content.
 ## Open Questions
 
 -   [ ] Which core blocks and defined SEO attributes belong in the first
-    release?
+    release? Postponed with the block-based page editor (ADR 023); the
+    first development release shows only a placeholder homepage
+    (ADR 001).
 -   [ ] What page-level HTTP behavior should be used for restricted
     pages for users who are not signed in?
 
@@ -193,5 +195,6 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-20  Postpone SEO fields Project stakeholders
   2026-12-20  Reserve /media/     Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
