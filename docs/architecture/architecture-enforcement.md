@@ -235,3 +235,7 @@ Each runtime keeps the shared infrastructure apart from the rules:
   the code generator and the first operations.
 - The ARCH-12 loopback marker and client guard are added with the core
   networking module.
+- Whether TypeScript models may hold `Date`. `DomainModelsAreReadonly`
+  (ARCH-08) allows it, although a `Date` can be changed in place, until
+  the frontend libraries and the date representation of the API are
+  chosen.
