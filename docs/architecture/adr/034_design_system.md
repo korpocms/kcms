@@ -258,7 +258,8 @@ Files are kebab-case, components PascalCase.
 -   Every component has stories in Storybook. Every story is rendered
     twice, side by side: light | dark.
 -   Screenshots: one image per story with both themes side by side.
-    Views and templates are also captured at 390 and 1280 pixels wide.
+    Views, templates, and pages are captured at 390 and 1280 pixels wide
+    instead, one image per width.
     Screenshots are rendered in the Playwright Docker image, so they are
     the same locally and in CI.
 -   Storybook runs axe on every story in both themes and fails on any
@@ -325,6 +326,19 @@ the light one, for people and for axe.
     other with its minimum ratio: 4.5:1 for text, 3:1 for outlines,
     focus indicators, and other non-text items. Add a pair whenever a
     component draws a colour on a background not listed yet.
+-   Screenshots use the visual regression of Vitest browser mode
+    (`toMatchScreenshot`). The story parameter
+    `screenshot: { widths: "natural" | [390, 1280] }` chooses the
+    widths; the preview defaults it to `"natural"`. A Vitest setup file,
+    `frontend/.storybook/vitest.setup.ts`, takes them after each story
+    and is loaded only with `VISUAL=1`, so `storybook dev` and
+    `storybook build` never bundle Vitest's browser API. The Storybook
+    Vitest plugin stores the story on the test context, so the setup
+    file reads its parameters from there.
+-   Baselines live in `frontend/tests/screenshots/`, under the
+    repository path of the stories file, so no image is inside a package
+    or its exports. Any changed pixel fails; `npm run test:visual` runs
+    them in the `visual` service of `compose.e2e.yaml`.
 -   `KcmsUiRoot` uses `UNSAFE_PortalProvider` from `react-aria`, which
     `react-aria-components` does not re-export; `react-aria` is a direct
     dependency of `@kcms/ui`.
@@ -358,6 +372,11 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Capture views,          Project stakeholders
+                          templates, and pages
+                          at two widths; record
+                          the screenshot
+                          mechanism
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

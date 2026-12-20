@@ -72,6 +72,7 @@ npm run build            # type check and production build
 npm run api:lint         # Redocly lint of the OpenAPI spec in api/
 npm run test:architecture  # TypeScript architecture rules
 npm run test:storybook   # component tests in Chromium
+npm run test:visual      # story screenshots in the Playwright Docker image
 ```
 
 PHP, through the PHP container from the repository root:
@@ -136,8 +137,8 @@ exceptions to make a change pass. To add a rule, follow
     descriptive.
   - **Never use "and".** If you need it, raise the level of abstraction or
     split the work into separate commits: one concept per commit.
-- Regenerate Playwright screenshot baselines only for a reviewed,
-  intentional visual change.
+- Regenerate Playwright and story screenshot baselines only for a
+  reviewed, intentional visual change.
 - Do not weaken checks to make a change pass: no lowered PHPStan level, no
   disabled Biome rules, no skipped tests. Fix the cause instead.
 

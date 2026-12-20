@@ -59,6 +59,22 @@ npm run build-storybook
 
 `npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec in `api/`, and their fixtures. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
+## Story Screenshot Tests
+
+Every Storybook story is compared with committed screenshot baselines. The screenshots are taken in the pinned Playwright Docker image, so they match locally and in CI; `npm run test:storybook` on the host runs the stories without screenshots. Run the comparison from `frontend/`:
+
+```sh
+npm run test:visual
+```
+
+A story is captured once at its natural size, with the light and the dark theme side by side. Stories of views, `@kcms/ui` templates, and pages set `parameters: { screenshot: { widths: [390, 1280] } }` in their meta and are captured once per width instead; the architecture rule `StoriesAreScreenshotTested` (ARCH-26) checks this. The baselines live in `frontend/tests/screenshots/`, under the repository path of the stories file. A failing comparison writes the actual image and a diff to `frontend/test-results/screenshots/`; the GitHub Actions workflow uploads them as an artifact.
+
+Update the baselines only for a reviewed, intentional visual change, and review the changed images in the same change:
+
+```sh
+npm run test:visual:update
+```
+
 ## End-to-End Browser Tests
 
 The E2E environment is a separate Docker Compose project from the manual development stack. It serves the production frontend build through Apache and PHP-FPM, backed by an isolated database. Playwright and its browser run in a pinned Linux container to keep screenshot comparisons on the same OS and browser version locally and in CI.
