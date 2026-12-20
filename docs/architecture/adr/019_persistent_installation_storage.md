@@ -184,6 +184,29 @@ deliberate public storage area. Store page trees and page revisions in
 the database; store uploaded media referenced by those pages in
 persistent storage.
 
+### Paths file and configuration files
+
+Proposed overnight, pending review:
+
+-   **Paths file:** `kcms-paths.php` returns an array with `code` (the
+    release directory, which contains `backend/`), `data` (the data
+    directory), and `release` (the release ID). The release ID
+    `development` marks a checkout that runs directly, such as the
+    Docker environment. Only such a release falls back to the `DB_*`
+    environment variables while `config/database.php` does not exist,
+    and the updater never replaces it. Without a paths file, the front
+    controllers answer `503`.
+-   **Files:** `config/database.php` holds the database connection,
+    `config/instance.php` the instance's origins, debug mode, and log
+    retention, and `config/cache.php` the cache generation. While no
+    generation is recorded, the release ID is the generation. The update
+    pause of ADR 018 is the file `tmp/update-pause.php`.
+-   **Reading:** the application never includes a configuration file.
+    Core `Configuration` parses the returned array literal instead, as
+    ARCH-10 allows includes only for plugin discovery, so a tampered
+    file cannot run code. Writes go to a temporary file in the same
+    directory that is renamed over the old one.
+
 ## Security Considerations
 
 Normalize and validate paths, prevent traversal, generate server-side
@@ -228,6 +251,10 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Define the paths file   Project stakeholders
+                          and the configuration
+                          files (proposed
+                          overnight)
   2026-12-20              Place data inside the   Project stakeholders
                           document root
 
