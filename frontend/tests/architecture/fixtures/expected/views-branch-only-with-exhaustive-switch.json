@@ -1,0 +1,42 @@
+[
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 13: AlphaBranchingView declares no return type"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 37: AlphaBadge declares no return type"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 15: branches with the operator ??="
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 16: branches with an if statement"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 22: branches with a default clause in a switch"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 26: branches with a conditional expression (?:)"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 26: branches with the operator &&"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 27: branches with the operator ||"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-branching-view.tsx",
+    "detail": "line 28: branches with the operator ??"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.tsx",
+    "detail": "line 11: AlphaView declares no return type"
+  }
+]

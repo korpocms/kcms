@@ -1,0 +1,42 @@
+[
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 4: imports ./alpha-raw-view.css, a style sheet"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 5: imports @vanilla-extract/css, a library that @kcms/ui hides"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 6: imports react-aria-components, a library that @kcms/ui hides"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 7: imports @kcms/ui/tokens/color-tokens, a part of @kcms/ui that it does not export"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 15: sets className on <TemplatePage>"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 17: renders the intrinsic element <section>"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 17: sets style on <section>"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 18: sets className on <Button>"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.tsx",
+    "detail": "line 8: imports @kcms/ui/tokens/color-tokens, a part of @kcms/ui that it does not export"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.tsx",
+    "detail": "line 12: renders the intrinsic element <p>"
+  }
+]

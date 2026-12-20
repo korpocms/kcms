@@ -304,6 +304,29 @@ feature-agnostic. Its TypeScript architecture rules are:
     container list above, vanilla-extract is imported only in
     `*.css.ts` files, and props use no type of either library.
 
+ARCH-24 makes views and `app/presentation` compose only the design
+system, ARCH-25 takes their text from message catalogues, and ARCH-26
+gives every component stories. Their TypeScript architecture rules check
+the components of feature views and `app/presentation`, without stories
+and messages:
+
+-   `ViewsUseDesignSystemComponents` (ARCH-24): no intrinsic elements,
+    no `className` or `style`, and no imports of style sheets,
+    vanilla-extract, React Aria, or the unexported layers of
+    `@kcms/ui`.
+-   `ScreensUseTemplates` (ARCH-24): the views that entry screens render,
+    and the `*Page` components of `app/presentation`, return a
+    `Template*` element in every return statement.
+-   `ViewsBranchOnlyWithExhaustiveSwitch` (ARCH-24): no `if`, `?:`, or
+    logical operators, no `default` clause in a `switch`, and a declared
+    return type on every component.
+-   `PresentationTextComesFromMessages` (ARCH-25): no JSX text with
+    letters, and no string literal where a prop expects a `string`;
+    literals of role and state unions stay allowed.
+-   `EveryComponentHasStories` (ARCH-26): every component of the atomic
+    layers, every view, and every page has a sibling stories file that
+    uses every value of its role and state props.
+
 ### Out of scope
 
 -   A configurable primary colour.
@@ -405,6 +428,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              List the ARCH-24 to     Project stakeholders
+                          ARCH-26 rules
   2026-12-20              Stack the themes of     Project stakeholders
                           views, templates, and
                           pages; capture each

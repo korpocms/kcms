@@ -1,0 +1,10 @@
+[
+  {
+    "file": "app/presentation/error-page.tsx",
+    "detail": "line 7: ErrorPage returns <AtomChip> instead of a Template* element"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-detail-view.tsx",
+    "detail": "line 17: AlphaDetailView returns <AtomChip> instead of a Template* element"
+  }
+]

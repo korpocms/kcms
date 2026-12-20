@@ -1,0 +1,26 @@
+[
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 18: passes the literal \"raw\" where a string is expected"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-text-view.tsx",
+    "detail": "line 12: renders the text \"Mitglieder\""
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-text-view.tsx",
+    "detail": "line 13: renders the text \"Neu\""
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-text-view.tsx",
+    "detail": "line 14: passes the literal \"Mitglied\" where a string is expected"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-text-view.tsx",
+    "detail": "line 15: passes the literal \"${props.count} Einträge\" where a string is expected"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-text-view.tsx",
+    "detail": "line 16: passes the literal \"Gast\" where a string is expected"
+  }
+]
