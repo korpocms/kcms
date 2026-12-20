@@ -144,6 +144,33 @@ contract to it, and `App/Composition` passes them to the pages feature's
 HTML entry. Block definitions belong to the pages feature's domain
 (ADR 023).
 
+### Plugin templates
+
+-   The plugin context (ADR 011) provides a template renderer that takes
+    a template path and a state object and returns the contract's HTML
+    type. `App/Plugins` adapts it to `Rendering`; plugins never reference
+    Latte classes.
+-   The plugin block renderer contract returns only that HTML type.
+    Plugins create it only through the template renderer or from
+    rendered child blocks, never from strings they build themselves, so
+    escaping by Latte is the only path to public output.
+-   Plugin templates follow the same rules as first-party views: a
+    readonly state class with `{templateType}` and the configuration
+    below.
+-   Template paths are relative to the plugin's code directory.
+    `Rendering` rejects paths that leave it.
+-   Plugin templates compile into the same `cache/<generation>/`
+    directory and are warmed with the first-party templates (ADR 019).
+-   Plugins never bundle Latte. PHP can load only one version of a class
+    per request, so a second copy would collide with the one in core.
+-   Latte's template syntax, and the filters and functions core
+    registers, are part of the plugin contract. A new Latte major
+    version that changes them is a breaking change of the contract
+    (ADR 011).
+-   The plugin contract's test kit provides the render tests of the
+    checks below for plugin views.
+-   Mail from plugins is out of scope for now (ADR 031).
+
 ### Latte configuration
 
 -   Strict parsing and strict types are enabled.
@@ -259,7 +286,10 @@ technical contract, not business behavior.
     is it protected from web access? In `cache/<generation>/` of the
     data directory, which lies outside the document root or behind a
     verified deny rule (ADR 019).
--   [ ] How do plugins ship templates and register them with `Rendering`?
+-   [x] How do plugins ship templates and register them with
+    `Rendering`? Templates ship in the plugin's code next to their state
+    classes and are rendered through a template renderer in the plugin
+    context; plugins cannot return HTML they build themselves.
 
 ## References
 
@@ -276,6 +306,9 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Render plugin templates Project stakeholders
+                          through the plugin
+                          context
   2026-12-20              Place the cache per     Project stakeholders
                           code generation
   2026-12-20              Check templates through Project stakeholders

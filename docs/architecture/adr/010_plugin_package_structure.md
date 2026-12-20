@@ -107,6 +107,10 @@ the entry validation rules are defined in ADR 014. The plugin manifest
 extends that common manifest with the plugin fields above, and the
 reserved directories are the plugin type's role directories.
 
+Latte templates are backend code. They live in the backend directory
+next to their state classes, like first-party views (ADR 028), not in
+the assets directory. Packages never bundle Latte themselves.
+
 ## Security Considerations
 
 Validate archive entries, reject absolute paths and traversal sequences,
@@ -129,6 +133,8 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Place templates in      Project stakeholders
+                          backend code
   2026-12-19              Refer to the shared     Project stakeholders
                           archive format in
                           ADR 014

@@ -124,7 +124,8 @@ core calls it with a registrar and a plugin context.
 **Plugin context.** The plugin context provides core services that are
 already bound to the plugin's identity: its storage namespace (ADR
 019), a logger tagged with the plugin ID, its migration namespace (ADR
-008), its settings, and permission checks. Plugins do not receive the
+008), its settings, permission checks, and a template renderer for its
+own templates (ADR 028). Plugins do not receive the
 core dependency injection container and cannot look up arbitrary core
 services. A plugin assembles its own internal objects however it
 chooses. Plugins never call the instance's own HTTP API from server-side
@@ -141,7 +142,9 @@ module wires them into the application:
     operation.
 -   Permissions and navigation entries go to the corresponding core
     registries.
--   Block types go to the block registry defined in ADR 023.
+-   Block types go to the block registry defined in ADR 023. Their
+    renderers return the contract's HTML type, which plugins create only
+    through the template renderer (ADR 028).
 
 **Business data.** Plugins never call feature facades or use feature
 external models directly. The extension API provides curated,
@@ -272,6 +275,9 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the template        Project stakeholders
+                          renderer to the plugin
+                          context
   2026-12-20              Follow the RPC          Project stakeholders
                           conventions of ADR 032
                           below the plugin prefix
