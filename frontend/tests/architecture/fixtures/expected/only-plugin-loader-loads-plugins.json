@@ -1,0 +1,14 @@
+[
+  {
+    "file": "app/plugins/plugin-routes.ts",
+    "detail": "line 2: imports \"@kcms-plugin/gallery\", which is plugin code"
+  },
+  {
+    "file": "app/plugins/plugin-routes.ts",
+    "detail": "line 3: imports \"../../../storage/plugins/gallery/entry.js\", which is plugin code"
+  },
+  {
+    "file": "app/plugins/plugin-routes.ts",
+    "detail": "line 4: imports \"/plugins/gallery/register.js\", which is plugin code"
+  }
+]
