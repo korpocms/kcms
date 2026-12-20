@@ -186,7 +186,9 @@ yet.
 -   [x] How are mail bodies templated: through core `Rendering` and Latte,
     or as plain composed text? Plain text: Latte text templates for
     system mails, user-written text for circulars.
--   [ ] Which batch size is the default?
+-   [ ] Which batch size is the default? Postponed until circulars to
+    many recipients are built; the first development release sends only
+    personal mails such as activation links.
 -   [ ] How long is the send log kept?
 -   [ ] Who may send to all members, and which permission is that?
 
@@ -204,6 +206,8 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Postpone the default    Project stakeholders
+                          batch size
   2026-12-20              Render plain text mail  Project stakeholders
                           through Rendering
   2026-12-20              Initial proposal        Project stakeholders
