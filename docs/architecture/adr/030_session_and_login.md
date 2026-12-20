@@ -89,6 +89,9 @@ Adopt option 3.
 -   There is no self-registration. A prospective member submits an
     application through a form in the SPA, reachable without login
     through a "Sign up" link below the login form.
+-   An application contains only first name, last name, and e-mail
+    address, all required. Further member data belongs to the members
+    feature and is collected once the applicant is a member.
 -   The application form is protected against automated submissions by
     rate limiting per IP address and a hidden honeypot field. No external
     CAPTCHA service is used.
@@ -238,7 +241,8 @@ confirms the address.
 
 ## Open Questions
 
--   [ ] Which fields does an application contain?
+-   [x] Which fields does an application contain? First name, last
+    name, and e-mail address; no message.
 -   [ ] Is a rejected applicant notified, and how long is a rejected
     application kept before deletion, if at all?
 -   [ ] How long are activation and reset links valid?
@@ -260,6 +264,8 @@ confirms the address.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Limit applications to   Project stakeholders
+                          name and e-mail
   2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 
