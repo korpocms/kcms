@@ -110,9 +110,8 @@ of scope for the initial release.
 ## Deferred to TDD
 
 Define which package-level dependency declarations can be represented
-and shown to administrators. The ADRs leave open whether Composer
-dependencies are bundled with plugin packages or resolved by the
-installation. Also define repository metadata and package verification,
+and shown to administrators. Plugin packages bundle their Composer
+dependencies (ADR 010). Also define repository metadata and package verification,
 including key rotation and revocation behavior.
 
 Related technical decisions:

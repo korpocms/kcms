@@ -111,6 +111,16 @@ Latte templates are backend code. They live in the backend directory
 next to their state classes, like first-party views (ADR 028), not in
 the assets directory. Packages never bundle Latte themselves.
 
+Plugins bundle their Composer dependencies in the backend directory,
+because shared hosting has no Composer (ADR 005). The plugin build
+prefixes the namespaces of bundled libraries, for example with
+PHP-Scoper, so that each plugin has a private copy that cannot collide
+with the core or another plugin in PHP's single class namespace. The
+contract package and the interface packages its types use are provided
+by the core and are never bundled. The project provides a plugin build
+template that does the scoping; checking it is plugin-side tooling
+(ADR 009).
+
 ## Security Considerations
 
 Validate archive entries, reject absolute paths and traversal sequences,
@@ -119,8 +129,10 @@ trust manifest metadata as a substitute for authorization.
 
 ## Open Questions
 
--   [ ] Should plugin packages include Composer dependencies or declare
-    dependencies resolved by the installation?
+-   [x] Should plugin packages include Composer dependencies or declare
+    dependencies resolved by the installation? Include them, with
+    prefixed namespaces (see Implementation Notes). Resolving them on
+    the installation would require Composer on shared hosting.
 -   [ ] What package manifest schema versioning strategy should be used?
 
 ## References
@@ -133,6 +145,8 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Bundle scoped Composer  Project stakeholders
+                          dependencies
   2026-12-20              Require contract        Project stakeholders
                           versions instead of CMS
                           versions
