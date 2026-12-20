@@ -7,7 +7,8 @@
 -   **Related ADRs:**
     [001_application_architecture.md](./001_application_architecture.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
-    [026_source_layout.md](./026_source_layout.md)
+    [026_source_layout.md](./026_source_layout.md);
+    [034_design_system.md](./034_design_system.md)
 
 ## Context
 
@@ -103,8 +104,10 @@ application to create their initial page content.
     library is reconsidered only if several screens share complex client
     state.
 
-Form handling and accessible UI building blocks for `@kcms/ui` are
-chosen when the first form and the design system are built.
+-   **Accessible UI building blocks: React Aria Components.** `@kcms/ui`
+    builds its components on them; ADR 034 describes the design system.
+
+Form handling is chosen when the first form is built.
 
 ## Rationale
 
@@ -150,8 +153,9 @@ evaluation.
 ## Open Questions
 
 -   [x] Which React router should be selected? TanStack Router.
--   [ ] Which form handling and accessible UI building blocks should
-    `@kcms/ui` and the view models use?
+-   [x] Which accessible UI building blocks should `@kcms/ui` use? React
+    Aria Components (ADR 034).
+-   [ ] Which form handling should `@kcms/ui` and the view models use?
 -   [ ] What exact plugin module format and React compatibility policy
     should be adopted?
 
@@ -170,6 +174,10 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Choose React Aria       Project stakeholders
+                          Components as the
+                          accessible UI building
+                          blocks
   2026-12-20              Choose TanStack Router, Project stakeholders
                           TanStack Query, and no
                           state library

@@ -1,0 +1,363 @@
+# ADR 034: Design System
+
+-   **Number:** 034
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [002_frontend_technology_stack.md](./002_frontend_technology_stack.md);
+    [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [026_source_layout.md](./026_source_layout.md)
+
+## Context
+
+ADR 026 reserves `packages/ui` for the design system `@kcms/ui` and lets
+only feature views and `app/presentation` use it. ADR 002 left open
+which accessible UI building blocks it uses. Before the first feature
+screen is built, the design system needs a structure, a styling
+approach, themes, and rules that keep it consistent.
+
+-   Plugins build their screens with `@kcms/ui` as well, so its public
+    API is a contract (ADR 012).
+-   The app is German only for now, but must allow translations later.
+-   Light and dark themes are needed now; a configurable primary colour
+    is expected soon. Until then the primary colour is a cool, deep
+    purple.
+-   Screens must be previewable from fixed states in Storybook (ADR 026)
+    and checked by screenshots.
+-   The public pages rendered by PHP (ADR 021) need CSS too; sharing the
+    design values with them is useful, but out of scope for now.
+
+The structure follows the atomic design system of the
+[woof demo app](https://github.com/perrystreetsoftware/woof-demo), a
+Jetpack Compose project, adapted to React.
+
+## Decision Drivers
+
+-   Every visual value has one source, so themes and a later colour
+    configuration change it in one place.
+-   Accessibility (WCAG 2.2 AA) is built in and checked automatically
+    wherever possible.
+-   Components are hard to misuse: variations are named, not free-form.
+-   No runtime cost or server requirement beyond static files (ADR 005).
+-   A stable public API for plugins.
+-   Libraries that are maintained and do not dictate the folder layout.
+
+## Considered Options
+
+### Styling
+
+#### Option 1: vanilla-extract
+
+Styles are TypeScript files (`*.css.ts`) compiled to static CSS at
+build time. Tokens are a typed theme contract compiled to CSS variables.
+
+**Advantages:**
+
+-   Tokens are typed; a missing or misspelled token is a type error.
+-   Variants are typed maps from role to style.
+-   Static CSS without runtime cost; the CSS variables can later be
+    reused by the PHP pages.
+
+**Disadvantages:**
+
+-   A build plugin for Vite, Storybook, and Vitest.
+-   Styles live in separate `*.css.ts` files.
+
+#### Option 2: CSS Modules with Stylelint
+
+Plain CSS files per component, with Stylelint rules that forbid literal
+values.
+
+**Advantages:**
+
+-   No extra build plugin; plain CSS.
+
+**Disadvantages:**
+
+-   Tokens and class names are untyped strings; a lint rule must catch
+    literal values.
+-   Variants are mapped to class names by hand.
+
+#### Option 3: Tailwind CSS
+
+Utility classes in markup, configured with the design values.
+
+**Advantages:**
+
+-   Widely known; fast to write.
+
+**Disadvantages:**
+
+-   Utility classes in components invite one-off styling, which the
+    roles are meant to prevent.
+-   Tokens are configuration, not a typed contract.
+
+### Accessible building blocks
+
+#### Option 1: React Aria Components
+
+Unstyled, accessible components and hooks from Adobe, with
+internationalised behaviour such as date and number input.
+
+**Advantages:**
+
+-   Complete set of widgets, including tables, date pickers, and
+    combo boxes.
+-   Thorough accessibility and keyboard behaviour; German locale support
+    built in.
+-   Unstyled, so all visual values stay in our tokens.
+
+**Disadvantages:**
+
+-   Large API surface; its types must not leak into our props.
+
+#### Option 2: UI SDK
+
+[UI SDK](https://ui-sdk.dev/) from Vercel Labs.
+
+**Advantages:**
+
+-   Modern API.
+
+**Disadvantages:**
+
+-   In beta.
+-   No table component.
+-   English defaults that must be overridden for German.
+
+#### Option 3: Radix Primitives
+
+Unstyled, accessible primitives.
+
+**Advantages:**
+
+-   Popular and well documented.
+
+**Disadvantages:**
+
+-   No date picker, number field, or table; less locale-aware behaviour.
+
+### Message catalogues
+
+#### Option 1: Own typed catalogue
+
+A typed object of German messages per feature, read through the core
+`i18n` module.
+
+**Advantages:**
+
+-   No dependency; missing messages are type errors.
+-   Enough for one language; a library can be added behind the core
+    module later.
+
+**Disadvantages:**
+
+-   Plural and formatting rules must be added when needed.
+
+#### Option 2: Lingui
+
+**Advantages:**
+
+-   Message extraction and ICU formatting.
+
+**Disadvantages:**
+
+-   A compiler step and macros for a single language.
+
+#### Option 3: react-intl
+
+**Advantages:**
+
+-   ICU formatting, widely used.
+
+**Disadvantages:**
+
+-   Runtime size and untyped message IDs for a single language.
+
+## Decision
+
+### Layers
+
+`@kcms/ui` is an atomic design system in `packages/ui/src/`, with one
+directory per layer. A layer uses only the layers below it, as listed in
+`dependencies.json` (ARCH-15):
+
+-   **`primitives/`:** raw values: colour ramps, spacing, sizes, radii,
+    motion, and typography. The only place with literal values.
+    Internal.
+-   **`tokens/`:** what each value means, per theme: a vanilla-extract
+    theme contract compiled to CSS variables, the theme values, the
+    themes, the global reset, and the contrast pairs. Internal.
+-   **`icons/`:** icon components.
+-   **`atoms/`:** the smallest components, named `Atom*`, such as
+    `AtomText`.
+-   **`molecules/`:** components composed of atoms, named `Mol*`.
+-   **`organisms/`:** larger sections, named `Org*`.
+-   **`templates/`:** page layouts, named `Template*`.
+-   **`root/`:** `KcmsUiRoot`, which sets theme and locale, and the
+    only font import.
+
+Files are kebab-case, components PascalCase.
+
+### Components
+
+-   Components never accept `className` or `style`. A visual variation
+    is a role: a string-literal union in a `roles/` folder next to the
+    component, such as `TextFontRole`. The status a component shows is a
+    type in its `state/` folder.
+-   Every visual value comes from tokens; components never use
+    primitives or literal values.
+-   Atoms wrap the visual parts of React Aria Components. React Aria
+    types never appear in our props.
+-   From molecules up, only these React Aria containers may be used,
+    because they connect several atoms: `TextField`, `NumberField`,
+    `SearchField`, `Select`, `ComboBox`, `DatePicker`,
+    `DateRangePicker`, `CheckboxGroup`, `RadioGroup`, `DialogTrigger`,
+    `MenuTrigger`, `TooltipTrigger`, and `Form`.
+
+### Public API
+
+-   Consumers import components by subpath, such as
+    `@kcms/ui/atoms/text/atom-text.tsx`; there are no barrel files or
+    re-exports. Import paths carry the file extension.
+-   Only the exported layers (`icons`, `atoms`, `molecules`,
+    `organisms`, `templates`, `root`) are reachable through the `exports`
+    of `packages/ui/package.json`. `primitives` and `tokens` are not;
+    style and story files of the exported layers are not either.
+-   Plugins use `@kcms/ui` too, so its exports are a contract. Plugins
+    must share the host's single runtime instance of `@kcms/ui`;
+    how is an open question in ADR 012.
+
+### Styling and themes
+
+-   Styling uses vanilla-extract.
+-   There are a light and a dark theme. The app follows the operating
+    system (`prefers-color-scheme`) and has no switch for now.
+    `KcmsUiRoot` takes `colorScheme: "system" | "light" | "dark"`.
+-   The primary colour is a cool, deep purple: purple 700 in the light
+    theme, purple 300 with purple 950 on it in the dark theme.
+-   The font is Inter, self-hosted with `@fontsource-variable/inter`.
+    It is exchangeable: the font family is a token backed by one
+    primitive font stack, and only `root/fonts.ts` imports the font.
+-   Overlays render inside the `KcmsUiRoot` element, so they keep the
+    theme.
+
+### Messages
+
+-   UI text lives in the message catalogues of a feature's
+    `presentation/messages` unit and is German for now.
+-   Only views use messages. View models and state carry codes and raw
+    values, never UI text; text is chosen where it is presented.
+-   Views branch on state only with an exhaustive `switch`, so a new
+    state case is a type error in every view that shows it.
+
+### Previews and tests
+
+-   Every component has stories in Storybook. Every story is rendered
+    twice, side by side: light | dark.
+-   Screenshots: one image per story with both themes side by side.
+    Views and templates are also captured at 390 and 1280 pixels wide.
+    Screenshots are rendered in the Playwright Docker image, so they are
+    the same locally and in CI.
+-   Storybook runs axe on every story in both themes and fails on any
+    violation.
+
+### Rules
+
+The rules of this ADR are rows ARCH-22 to ARCH-27 of the
+[architecture enforcement matrix](../architecture-enforcement.md), each
+added with the change that implements it. ARCH-27 requires WCAG 2.2 AA
+wherever it can be checked automatically: the token contrast pairs, axe
+in Storybook, and later axe in the end-to-end tests. Criteria that cannot
+be checked automatically are a review rule.
+
+### Out of scope
+
+-   A configurable primary colour.
+-   A theme switch in the app.
+-   Sharing the CSS variables with the public PHP pages. They may reuse
+    them later.
+-   Form handling (ADR 002).
+
+## Rationale
+
+vanilla-extract makes tokens and roles typed, so most misuse is a type
+error rather than a lint finding, and it produces static CSS variables
+that the PHP pages can reuse. React Aria Components cover every widget
+the product needs, including tables and date pickers, with German locale
+behaviour; UI SDK is still in beta and lacks a table. An own catalogue
+is enough for one language and keeps the message API under our control.
+
+The layers and roles follow the woof demo: a fixed direction from raw
+values to templates, and named variations instead of free styling, keep
+screens consistent and let a theme or colour change touch one layer.
+Rendering every story in both themes makes the dark theme as visible as
+the light one, for people and for axe.
+
+## Consequences
+
+### Positive Consequences
+
+-   One place per visual value; themes and a later colour configuration
+    change only tokens.
+-   Contrast and axe checks fail CI before inaccessible UI ships.
+-   Plugins get the same components and theme as the host.
+
+### Negative Consequences / Trade-offs
+
+-   A vanilla-extract build plugin in Vite, Storybook, and Vitest.
+-   Every new variation needs a role; one-off styling is not possible.
+-   Import paths carry file extensions.
+
+### Neutral Consequences
+
+-   `@kcms/ui` is type-checked by `npm run build` and linted by
+    `npm run check` from `frontend/`; the Biome configuration lives at
+    the repository root.
+
+## Implementation Notes
+
+-   Theme values in `tokens/light.ts` and `tokens/dark.ts` are plain
+    objects without vanilla-extract, so tests in Node can import them.
+-   `tokens/contrast.ts` lists every colour pair drawn on top of each
+    other with its minimum ratio: 4.5:1 for text, 3:1 for outlines,
+    focus indicators, and other non-text items. Add a pair whenever a
+    component draws a colour on a background not listed yet.
+-   `KcmsUiRoot` uses `UNSAFE_PortalProvider` from `react-aria`, which
+    `react-aria-components` does not re-export; `react-aria` is a direct
+    dependency of `@kcms/ui`.
+
+## Security Considerations
+
+No relevant security implications. The font is self-hosted, so the app
+sends no requests to font services.
+
+## Open Questions
+
+-   [ ] How do plugins share the host's single runtime instance of
+    `@kcms/ui`? See ADR 012.
+-   [ ] How do the public PHP pages reuse the CSS variables?
+-   [ ] How is the primary colour configured?
+
+## References
+
+-   [woof demo app](https://github.com/perrystreetsoftware/woof-demo)
+-   [vanilla-extract](https://vanilla-extract.style/)
+-   [React Aria Components](https://react-spectrum.adobe.com/react-aria/)
+-   [UI SDK](https://ui-sdk.dev/)
+-   [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+-   [Storybook accessibility testing](https://storybook.js.org/docs/writing-tests/accessibility-testing)
+-   002_frontend_technology_stack.md
+-   012_plugin_frontend_extension_api.md
+-   026_source_layout.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

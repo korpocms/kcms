@@ -9,7 +9,8 @@
     [002_frontend_technology_stack.md](./002_frontend_technology_stack.md);
     [009_plugin_architecture.md](./009_plugin_architecture.md);
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
-    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
+    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
+    [034_design_system.md](./034_design_system.md)
 
 ## Context
 
@@ -196,6 +197,9 @@ tooling.
 -   [x] What happens when a plugin bundle fails to load? The plugin is
     marked failed and its routes show an error boundary.
 -   [ ] Which shared UI components does the host API expose to plugins?
+-   [ ] How do plugins share the host's single runtime instance of
+    `@kcms/ui` (ADR 034), so they use the same components, theme, and
+    React Aria context instead of bundling their own copy?
 
 ## References
 
@@ -212,6 +216,9 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the shared @kcms/ui Project stakeholders
+                          runtime instance as an
+                          open question
   2026-12-07              Define discovery, host  Project stakeholders
                           API, scoped browser
                           storage, extension

@@ -77,3 +77,4 @@ and link to its replacement.
 -   [032_rpc_api_conventions.md](./032_rpc_api_conventions.md) --- RPC
     API Conventions
 -   [033_scheduled_work.md](./033_scheduled_work.md) --- Scheduled Work
+-   [034_design_system.md](./034_design_system.md) --- Design System
