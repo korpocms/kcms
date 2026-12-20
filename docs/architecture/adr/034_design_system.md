@@ -253,9 +253,16 @@ Files are kebab-case, components PascalCase.
 ### Messages
 
 -   UI text lives in the message catalogues of a feature's
-    `presentation/messages` unit and is German for now.
--   Only views use messages. View models and state carry codes and raw
-    values, never UI text; text is chosen where it is presented.
+    `presentation/messages` unit, or of `app/presentation/messages`,
+    and is German for now.
+-   The core `i18n` module declares a catalogue with `defineCatalog`,
+    typed for every `Locale`, so a missing translation is a type error.
+    Views read it with `useMessages`, format dates and numbers with
+    `useFormat`, and get the locale with `useLocale`, which `App` passes
+    to `KcmsUiRoot`.
+-   Only views and `app/presentation` use messages. View models and
+    state carry codes and raw values, never UI text; text is chosen
+    where it is presented.
 -   Views branch on state only with an exhaustive `switch`, so a new
     state case is a type error in every view that shows it.
 
@@ -428,6 +435,7 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Describe the i18n API   Project stakeholders
   2026-12-20              List the ARCH-24 to     Project stakeholders
                           ARCH-26 rules
   2026-12-20              Stack the themes of     Project stakeholders
