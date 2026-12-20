@@ -1,0 +1,46 @@
+[
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 3: AlphaMember.name is not readonly (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 4: AlphaMember.roles is a mutable array; use readonly T[] (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 5: AlphaMember.scores is a mutable Map; use ReadonlyMap<K, V> (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 6: AlphaMember.labels is a mutable Record; use Readonly<Record<K, V>> (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 7: AlphaMember.history is a mutable array; use readonly T[] (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 12: AlphaGroup.title is not readonly (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 16: AlphaBadge.colors is a mutable Array; use ReadonlyArray<T> or readonly T[] (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 18: AlphaBadge.label is not readonly (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/model/alpha-member.ts",
+    "detail": "line 20: AlphaBadge.color is a setter (internal model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/public-api/alpha-summary.ts",
+    "detail": "line 2: AlphaSummary.count is not readonly (external model of feature alpha)"
+  },
+  {
+    "file": "features/alpha/domain/public-api/alpha-summary.ts",
+    "detail": "line 11: AlphaCount.value is not readonly (external model of feature alpha)"
+  }
+]

@@ -2,5 +2,5 @@
 // beta-name.ts.
 import { betaName } from "./beta-name";
 
-export type Beta = { name: string };
+export type Beta = { readonly name: string };
 export const defaultBeta: Beta = { name: betaName };

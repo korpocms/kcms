@@ -1,1 +1,1 @@
-export type Alpha = { name: string };
+export type Alpha = { readonly name: string };
