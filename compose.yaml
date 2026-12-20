@@ -54,15 +54,20 @@ services:
 
   frontend:
     image: node:${NODE_VERSION:-26}-alpine
-    working_dir: /workspace
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    working_dir: /workspace/frontend
+    # npm workspaces install at the repository root. The named volumes keep
+    # the Linux packages apart from any node_modules installed on the host.
+    command: sh -c "npm install --prefix /workspace && npm run dev -- --host 0.0.0.0"
     volumes:
-      - ./frontend:/workspace
-      - frontend-node-modules:/workspace/node_modules
-      - ./public:/public
+      - .:/workspace
+      - node-modules:/workspace/node_modules
+      - frontend-workspace-node-modules:/workspace/frontend/node_modules
+      - ui-workspace-node-modules:/workspace/packages/ui/node_modules
 
 volumes:
   database-data:
     name: ${COMPOSE_PROJECT_NAME:-kcms-manual}-${DB_ENGINE:-mariadb}-database-data
-  frontend-node-modules:
+  node-modules:
+  frontend-workspace-node-modules:
+  ui-workspace-node-modules:
   installation-storage:

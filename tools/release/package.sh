@@ -3,7 +3,7 @@
 #
 # Usage: tools/release/package.sh --version <version> --source-date <unix epoch> --out <dir>
 #
-# The build installs dependencies into the source tree (frontend/node_modules,
+# The build installs dependencies into the source tree (node_modules,
 # backend/vendor without dev packages), so run it on a fresh export such as
 # `git archive`, never on a working copy.
 set -euo pipefail
@@ -41,7 +41,7 @@ cd "$root"
 
 # Installing without dev packages would strip a developer's vendor/ and the
 # build would pick up local leftovers, so only accept a clean tree.
-for leftover in backend/vendor frontend/node_modules public/app; do
+for leftover in backend/vendor node_modules frontend/node_modules public/app; do
     if [ -e "$leftover" ]; then
         echo "error: $leftover exists; run this on a clean export of the sources" >&2
         exit 1
@@ -52,7 +52,8 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 echo "==> Building the frontend"
-(cd frontend && npm ci --no-audit --no-fund && npm run build)
+npm ci --no-audit --no-fund
+(cd frontend && npm run build)
 
 echo "==> Installing PHP dependencies"
 (cd backend && composer install --no-dev --optimize-autoloader --no-interaction --no-progress)

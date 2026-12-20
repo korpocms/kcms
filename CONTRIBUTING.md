@@ -36,10 +36,15 @@ Only the web server is published to the host, on port 5173. PHP and the database
 
 ## Frontend Quality Checks
 
-The frontend toolchain uses Biome for linting and formatting. Run the following from `frontend/`:
+The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/` and `packages/ui/`, and a single `package-lock.json` at the repository root locks them all. Install the dependencies once from the repository root:
 
 ```sh
 npm ci
+```
+
+The frontend toolchain uses Biome for linting and formatting. Run the following from `frontend/`:
+
+```sh
 npm run lint
 npm run format
 npm run format:check
@@ -58,12 +63,11 @@ npm run build-storybook
 
 The E2E environment is a separate Docker Compose project from the manual development stack. It serves the production frontend build through Apache and PHP-FPM, backed by an isolated database. Playwright and its browser run in a pinned Linux container to keep screenshot comparisons on the same OS and browser version locally and in CI.
 
-From `frontend/`, build the app and start the E2E stack:
+From the repository root, install the dependencies, build the app, and start the E2E stack:
 
 ```sh
 npm ci
-npm run build
-cd ..
+(cd frontend && npm run build)
 docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
 ```
 

@@ -20,6 +20,7 @@
     "api:lint": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint --config ../api/redocly.yaml ../api/openapi.yaml"
   },
   "dependencies": {
+    "@kcms/ui": "0.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

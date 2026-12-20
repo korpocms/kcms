@@ -41,6 +41,7 @@ marked as proposed. Do not work around them; propose an ADR change instead.
 api/              OpenAPI spec of the first-party API
 backend/          PHP application code, tests, and Composer/PHPStan config
 frontend/         React app, Storybook stories, and Playwright e2e tests
+packages/ui/      @kcms/ui design system package, an npm workspace
 public/           Web root: public and API front controllers, .htaccess rules
 docker/           Images for Apache, PHP-FPM, and the e2e runner
 compose*.yaml     Local development, built-app, and e2e environments
@@ -56,10 +57,16 @@ only) and `docker compose up --build`. The app is served at
 
 Run the checks for the part you changed before considering work done.
 
-Frontend, from `frontend/`:
+npm packages are workspaces with one lock file at the repository root.
+Install them from the repository root:
 
 ```sh
 npm ci
+```
+
+Frontend, from `frontend/`:
+
+```sh
 npm run check            # Biome lint and format check
 npm run build            # type check and production build
 npm run api:lint         # Redocly lint of the OpenAPI spec in api/
