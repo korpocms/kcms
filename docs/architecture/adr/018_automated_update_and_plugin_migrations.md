@@ -87,8 +87,9 @@ steps run as scheduled work (ADR 033):
     keeps the entries that explain a failure (ADR 035).
 4.  Run the migrations: core first, then plugins in dependency order
     (ADR 007).
-5.  Activate the new code, end the pause, and warm the caches of the new
-    generation.
+5.  Activate the new code. The first request on it runs the health
+    check of ADR 017, which warms the caches of the new generation.
+6.  End the pause once the health check passes.
 
 **The pause** is a short automatic state, typically seconds, never set
 by hand. Visitors see a short notice page that the site is being
@@ -168,7 +169,9 @@ outcome without logging sensitive data.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Keep the log table out  Project stakeholders
-                          of snapshots
+                          of snapshots; end the
+                          pause after the health
+                          check
   2026-12-20              Run updates silently    Project stakeholders
                           with a short pause,
                           snapshot, and automatic

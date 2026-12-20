@@ -84,6 +84,38 @@ Restoring the previous release that the installation kept locally
 during an update is a rollback, not a downgrade, and is not affected
 by this rule.
 
+### Health checks
+
+Health checks run in-process in two stages. The server never requests
+its own site over HTTP (ADR 024), and no administrator's browser is
+involved, because updates run silently (ADR 018).
+
+1.  **Before the switch, in staging:** the update job checks that the
+    new release's PHP requirements are met and compiles every PHP file
+    without running it where opcache allows (`opcache_compile_file`).
+    Syntax errors and missing extensions stop the update before
+    anything changes.
+2.  **After the switch, while the site is still paused:** the update job
+    has loaded the old release's classes and cannot test the new code,
+    so the check runs in the next request, the first one that loads the
+    new release. The notice page's tick (ADR 033) provides that request.
+    It finds the update in the state *verifying* and runs a smoke test:
+    the application starts, the database connects, migration versions
+    match the code, the caches warm, the homepage renders, and one API
+    operation dispatches, all in-process.
+    -   **Pass:** the pause ends and the previous release is deleted.
+    -   **Failure:** an exception, or a fatal error caught by a shutdown
+        handler registered first, rolls the update back as defined in
+        ADR 018.
+    -   **No answer:** if the update stays in *verifying* past a timeout,
+        for example because the front controller itself fails, the next
+        tick rolls it back.
+
+Visitors therefore see the old version, the notice page, or a verified
+new version, never an untested one. Failures that appear only in the
+browser, such as a broken JavaScript bundle, are reported through
+frontend logging (ADR 035) and do not trigger a rollback.
+
 ## Rationale
 
 Staging reduces the chance that a failed download or extraction destroys
@@ -135,7 +167,9 @@ secrets.
     cleans up and leaves the site untouched; a full disk while taking
     the snapshot ends the pause before anything changed. The failure
     follows the normal path of a failed update.
--   [ ] What health checks can run reliably on shared hosting?
+-   [x] What health checks can run reliably on shared hosting? A
+    compile check in staging and a smoke test in the first request on
+    the new code, both in-process (see Health checks).
 -   [ ] What fallback is acceptable when atomic activation is
     unavailable?
 
@@ -151,7 +185,9 @@ secrets.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Fail gracefully instead Project stakeholders
-                          of checking disk space
+                          of checking disk space;
+                          check health in two
+                          in-process stages
 
   2026-12-19              Refuse to install older Project stakeholders
                           package versions

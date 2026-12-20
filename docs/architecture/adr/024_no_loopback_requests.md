@@ -238,8 +238,10 @@ rejected.
     at runtime: work after the response where available, otherwise a
     background request from the browser, with cron as an optional
     addition (ADR 033).
--   [ ] Should post-update health checks run in-process, in the
-    administrator's browser, or both?
+-   [x] Should post-update health checks run in-process, in the
+    administrator's browser, or both? In-process only, in two stages:
+    before the switch and in the first request on the new code
+    (ADR 017).
 -   [x] Which rule ID does the static rule get in the architecture
     enforcement matrix? ARCH-12.
 
@@ -260,6 +262,8 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Run health checks       Project stakeholders
+                          in-process only
   2026-12-20              Forbid stream wrapper   Project stakeholders
                           changes in the source
                           tree statically
