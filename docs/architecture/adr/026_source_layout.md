@@ -398,10 +398,14 @@ library.
 -   The generated PHPat and ArchUnitTS rules keep the code within the
     declared edges. Together, this rules out cycles between modules and
     between the units of a module.
--   Cycles between classes or files inside one unit are not checked for
+-   In PHP, cycles between classes inside one unit are not checked for
     now. They stay local, and some are legitimate, such as an aggregate
     and its parts. A custom PHPStan rule based on collectors can add this
     check later if needed.
+-   In TypeScript, import cycles between files are forbidden inside a
+    unit too. ES modules in a cycle are initialized in an order that
+    depends on which file is loaded first, so a value can still be
+    undefined when another file in the cycle uses it.
 
 ## Rationale
 
@@ -505,6 +509,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Forbid file cycles      Project stakeholders
+                          inside TypeScript units
   2026-12-20              Generate the dependency Project stakeholders
                           tables from
                           dependencies.json
