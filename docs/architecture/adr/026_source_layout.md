@@ -217,7 +217,7 @@ are not listed: their dependencies are the core module tables.
 | `feature:domain.model` | `features/{feature}/domain/model` | nothing |
 | `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
-| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates`, `package:ui.root` |
+| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `core:i18n`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates`, `package:ui.root` |
 | `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
 | `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `package:plugin-api` |
 
@@ -256,7 +256,7 @@ are not listed: their dependencies are the core module tables.
 | Module | Layer | Restricted | Uses |
 | --- | --- | --- | --- |
 | `clock` | cross-cutting | | nothing |
-| `i18n` | cross-cutting | | nothing |
+| `i18n` | cross-cutting | yes | nothing |
 | `logging` | cross-cutting | | `clock` |
 | `network` | data-access | | `logging` |
 | `storage` | data-access | | `logging` |
@@ -412,7 +412,9 @@ A feature's presentation follows the model-view-viewmodel split:
 -   **Messages** hold the feature's translatable texts, German only for
     now, as catalogues for the core `i18n` module. Only views use them:
     view models and their state carry no user-facing text, so texts are
-    chosen where they are presented.
+    chosen where they are presented. The `i18n` core module is restricted, so
+    only units that name it, the views, their messages, and
+    `app/presentation`, can use it.
 
 ADR 002 chooses the libraries: view models load and cache data with
 TanStack Query, routing uses TanStack Router, and there is no state
@@ -543,6 +545,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Restrict the i18n core  Project stakeholders
+                          module to presentation
   2026-12-20              Add feature messages    Project stakeholders
                           for views; add the
                           i18n core module
