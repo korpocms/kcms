@@ -1,0 +1,77 @@
+import type { ThemeValues } from "./theme-values.ts";
+
+/**
+ * The name of a colour token.
+ */
+export type ColorToken = keyof ThemeValues["color"];
+
+/**
+ * A foreground colour drawn on a background colour, with the contrast
+ * ratio WCAG 2.2 AA requires for it: 4.5 for text (1.4.3), 3 for outlines,
+ * focus indicators, and other non-text items (1.4.11).
+ */
+export type ContrastPair = {
+  readonly foreground: ColorToken;
+  readonly background: ColorToken;
+  readonly minimum: 4.5 | 3;
+};
+
+const surfaces = ["background", "surface", "surfaceRaised"] as const;
+
+/**
+ * Every pair of colour tokens that is drawn on top of each other. Every
+ * theme must meet the minimum of each pair; the architecture rule
+ * TokenPairsMeetContrast (ARCH-27) checks it. Add a pair here whenever a
+ * component draws a colour on a background that is not listed yet.
+ */
+export const contrastPairs: readonly ContrastPair[] = [
+  ...surfaces.flatMap((background) => [
+    pair("onSurface", background, 4.5),
+    pair("onSurfaceMuted", background, 4.5),
+    pair("primary", background, 4.5),
+    pair("danger", background, 4.5),
+    pair("success", background, 3),
+    pair("warning", background, 3),
+    pair("outline", background, 3),
+    pair("focusRing", background, 3),
+  ]),
+  pair("onPrimary", "primary", 4.5),
+  pair("onPrimaryContainer", "primaryContainer", 4.5),
+  pair("onDanger", "danger", 4.5),
+];
+
+/**
+ * The contrast ratio of two colours in the form #RRGGBB, from 1 to 21, as
+ * defined by WCAG 2.x.
+ */
+export function contrastRatio(foreground: string, background: string): number {
+  const lighter = Math.max(luminance(foreground), luminance(background));
+  const darker = Math.min(luminance(foreground), luminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function pair(
+  foreground: ColorToken,
+  background: ColorToken,
+  minimum: 4.5 | 3,
+): ContrastPair {
+  return { foreground, background, minimum };
+}
+
+/**
+ * The relative luminance of a colour in the form #RRGGBB.
+ */
+function luminance(color: string): number {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (match === null) {
+    throw new Error(`Colour "${color}" is not in the form #RRGGBB.`);
+  }
+  const [red, green, blue] = match
+    .slice(1)
+    .map((hex) => channel(Number.parseInt(hex, 16) / 255));
+  return 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0);
+}
+
+function channel(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}

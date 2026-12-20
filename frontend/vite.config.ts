@@ -1,13 +1,14 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import path from "node:path";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 
 export default defineConfig({
   base: "/app/",
-  plugins: [react()],
+  plugins: [react(), vanillaExtractPlugin()],
   build: {
     outDir: "../public/app",
     emptyOutDir: true,
