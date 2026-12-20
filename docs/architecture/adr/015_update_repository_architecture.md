@@ -79,8 +79,10 @@ the publisher offers. It contains at least:
 
 -   A sequence value that increases with every publication.
 -   For each package version: package identity, type, version,
-    compatibility requirements, archive location, archive size, and the
-    SHA-256 digest of the archive.
+    manifest format (ADR 010), compatibility requirements, archive
+    location, archive size, and the SHA-256 digest of the archive.
+    Installations show a package that needs a newer CMS before
+    downloading it.
 
 The index is signed as defined in ADR 016.
 
@@ -150,6 +152,9 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              List the manifest       Project stakeholders
+                          format in the index
+
   2026-12-19              Define the repository   Project stakeholders
                           as static files with
                           one signed index

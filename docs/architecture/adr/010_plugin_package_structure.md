@@ -121,6 +121,15 @@ by the core and are never bundled. The project provides a plugin build
 template that does the scoping; checking it is plugin-side tooling
 (ADR 009).
 
+The manifest is versioned strictly through its `format` integer, which
+covers the common and the plugin fields. Every schema change raises it,
+including a new optional field. The core accepts every format it knows,
+rejects unknown fields, and rejects a higher format with the message
+that the package requires a newer CMS. Each format has a published JSON
+Schema that the plugin build validates against. Ignoring unknown fields
+is not an option: administrators approve the declared capabilities
+(ADR 009), and an older core must not show them an incomplete list.
+
 ## Security Considerations
 
 Validate archive entries, reject absolute paths and traversal sequences,
@@ -133,7 +142,9 @@ trust manifest metadata as a substitute for authorization.
     dependencies resolved by the installation? Include them, with
     prefixed namespaces (see Implementation Notes). Resolving them on
     the installation would require Composer on shared hosting.
--   [ ] What package manifest schema versioning strategy should be used?
+-   [x] What package manifest schema versioning strategy should be used?
+    A strict `format` integer that every schema change raises (see
+    Implementation Notes).
 
 ## References
 
@@ -145,6 +156,8 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Version the manifest    Project stakeholders
+                          strictly
   2026-12-20              Bundle scoped Composer  Project stakeholders
                           dependencies
   2026-12-20              Require contract        Project stakeholders
