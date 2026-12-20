@@ -111,6 +111,11 @@ Adopt option 3.
 -   Hashed with `password_hash`, using Argon2id where PHP supports it and
     `PASSWORD_DEFAULT` otherwise. Hashes are upgraded with
     `password_needs_rehash` on login.
+-   Passwords have at least **12 characters** and at most 128, so long
+    passphrases with spaces and umlauts fit. There are no composition
+    rules and no forced periodic changes. Passwords on a list of common
+    and leaked passwords shipped with the core are rejected; no outside
+    service is asked (ADR 024).
 -   Password reset uses the same single-use link mechanism as account
     activation, with a short validity. The response to a reset request
     does not reveal whether an account exists.
@@ -236,6 +241,10 @@ confirms the address.
 -   The local development setup may need a cookie name without the
     `__Host-` prefix if a browser refuses it on plain `http://localhost`.
 -   Compare tokens with `hash_equals` after hashing.
+-   The `PASSWORD_DEFAULT` fallback is bcrypt, which ignores everything
+    after 72 bytes. Argon2id is available wherever `sodium` is (ADR 005),
+    so the fallback should not occur; if it does, the 72-byte limit must
+    be handled rather than silently truncating passwords.
 
 ## Security Considerations
 
@@ -257,7 +266,8 @@ confirms the address.
     90 days.
 -   [x] How long are activation and reset links valid? Activation
     7 days, reset 1 hour, both configurable.
--   [ ] Which minimum password length applies?
+-   [x] Which minimum password length applies? 12 characters, with a
+    blocklist of common passwords instead of composition rules.
 -   [x] Which permissions do anonymous visitors hold by default
     (ADR 027)? Those of the built-in Visitor role; by default only
     submitting an application.
@@ -279,7 +289,8 @@ confirms the address.
                           name and e-mail; delete
                           rejected applications
                           silently; set link
-                          lifetimes
+                          lifetimes and password
+                          rules
   2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 
