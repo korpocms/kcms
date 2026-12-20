@@ -394,13 +394,12 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              List the ARCH-22 rules  Project stakeholders
   2026-12-20              Capture views,          Project stakeholders
                           templates, and pages
                           at two widths; record
                           the screenshot
                           mechanism
   2026-12-20              Initial proposal        Project stakeholders
-
-  2026-12-20              List the ARCH-22 rules  Project stakeholders
 
   -----------------------------------------------------------------------
