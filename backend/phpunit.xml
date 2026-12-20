@@ -14,8 +14,9 @@
         <testsuite name="architecture">
             <directory suffix=".php">tests/Architecture</directory>
             <exclude>tests/Architecture/Fixtures</exclude>
-            <!-- PHPat rules run inside PHPStan (phpstan/architecture.neon), not PHPUnit. -->
+            <!-- PHPat and PHPStan rules run inside PHPStan (phpstan/architecture.neon), not PHPUnit. -->
             <exclude>tests/Architecture/Rules/Layering/UnitsDependOnlyOnAllowedUnits.php</exclude>
+            <exclude>tests/Architecture/Rules/Models/DomainModelsAreReadonly.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

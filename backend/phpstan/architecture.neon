@@ -33,3 +33,12 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
         tags:
             - phpat.test
+    -
+        class: Kcms\Tools\Architecture\PhpStan\SourceTree
+        arguments:
+            sourceRoot: %kcms.sourceRoot%
+            allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
+    -
+        class: Kcms\Tests\Architecture\Rules\Models\DomainModelsAreReadonly
+        tags:
+            - phpstan.rules.rule

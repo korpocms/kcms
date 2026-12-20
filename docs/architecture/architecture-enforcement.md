@@ -46,7 +46,7 @@ application side.
 | ARCH-05 | A feature facade is its only public business behavior seam; its external model is its public business data contract. Only `app` uses them; features never import another feature, not even its facade or model (ARCH-04). `app` may additionally import designated L2 entrypoints for presentation mounting and routing, and designated extension ports for wiring their implementations. | PHP and React/TypeScript | Give facade/model, L2 entrypoints, and extension ports explicit paths; allow only app the designated paths; forbid all feature-to-feature imports. |
 | ARCH-06 | Each facade receives only the core abstractions it needs and the registered implementations of its own extension ports. It assembles its internal dependency graph through a module-private DI mechanism in its `Assembly` unit. `app` does not construct feature internals or implement extension ports inside a feature; no service locator is exposed to feature code. | PHP and React/TypeScript | Allow-list (ARCH-15): app reaches only `PublicApi`, `Extensions`, and presentation entrypoints; only `PublicApi` and `Assembly` may reference `DataAccess` or core data access types inside the domain layer. That the facade only passes these types on is a review rule. |
 | ARCH-07 | PHP HTML, API, and media presentation paths remain separate L2 adapters inside features. Shared app routing may import these L2 entrypoints. All reach business behavior through feature facades and do not access L0 directly. | PHP | Static L2 dependency rules; later, route-level integration tests cover HTML and JSON responses independently. |
-| ARCH-08 | Internal domain models and external module models are separate, read-only data-class-style models. Only the external model crosses the feature seam; API and UI models remain presentation types. | PHP and React/TypeScript | Static checks for model placement, read-only state, and cross-module references. Exact checks depend on the chosen model implementation. |
+| ARCH-08 | Internal domain models and external module models are separate, read-only data-class-style models. Only the external model crosses the feature seam; API and UI models remain presentation types. | PHP and React/TypeScript | PHP: models are `final readonly` classes; a change returns a new instance. The architecture rule `DomainModelsAreReadonly` requires this for every class in a feature's `Domain/Model` and every class except the facade in its `Domain/PublicApi`; enums, interfaces, and exceptions are exempt. Model placement and cross-module references follow from the allow-list (ARCH-15). React/TypeScript: planned. |
 | ARCH-09 | There must be no dependency cycles between modules or between the units of a module. | PHP and React/TypeScript | A test fails if the declared edges in `dependencies.json` contain a cycle; ARCH-15 keeps the code within those edges. Mandatory in local QA and CI. Cycles between classes or files inside one unit are not checked ([ADR 026](./adr/026_source_layout.md)). |
 | ARCH-10 | First-party source never references plugin code. Only the core plugin discovery module (PHP) and plugin loader module (TypeScript) may load code from the plugin directory, and only dynamically. | PHP and React/TypeScript | Forbid references to the plugin namespace and plugin directory paths; allow dynamic includes or `import()` of plugin entry points only in the discovery and loader modules. |
 | ARCH-11 | The plugin contract packages (Composer and npm, ADR 011) are referenced only by `app` and the core plugin discovery and loader modules. Features and other core modules do not depend on them; `app` adapts plugin contract implementations to feature extension ports. | PHP and React/TypeScript | Per-module dependency rules on the contract package namespaces. |
@@ -79,7 +79,13 @@ application side.
   freedom follows from the acyclic allow-list (ARCH-09). A custom PHPStan
   rule based on [collectors](https://phpstan.org/developing-extensions/collectors)
   can add class-level cycle checks later.
-- PHPat checks class-level dependencies, not calls to global functions.
+- PHPat checks class-level dependencies, not calls to global functions,
+  language constructs, or class modifiers. Custom PHPStan rules cover these
+  checks. They live in `backend/tests/Architecture/Rules/`, are registered
+  in `backend/phpstan/architecture.neon`, and extend `MessageRule` from
+  `tools/architecture/src/PhpStan`. It reports every error with the rule's
+  full message and the identifier `kcms.<ruleName>`, and checks only the
+  configured source tree.
   ARCH-12 uses **`spaze/phpstan-disallowed-calls`** (MIT, PHPStan 2) for
   functions such as `curl_*`, `fsockopen`, and `stream_socket_client`, with
   per-path exceptions for the networking module. Its `allowIn` paths are
@@ -134,6 +140,7 @@ in the existing test suites rather than in the static architecture suites:
 ## Selected Tooling
 
 - PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Use
+  custom PHPStan rules for checks PHPat cannot express, and
   `spaze/phpstan-disallowed-calls` for ARCH-12 and ARCH-19.
 - React/TypeScript: use ArchUnitTS with the existing Vitest setup. Use Biome
   for ARCH-13.
@@ -145,8 +152,7 @@ separate Vitest project.
 
 ## Deferred Details
 
-- The exact internal domain-model mutation API and how its read-only state is
-  represented in each language.
+- How read-only models are represented and changed in React/TypeScript.
 - The plugin directory path and the plugin namespace convention.
 - Architecture test fixtures that prove forbidden imports fail and allowed
   port imports pass.

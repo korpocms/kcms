@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-08",
+  "violations": [
+    { "file": "Features/Alpha/Domain/Model/MemberStatus.php", "message": "Model class Kcms\\Features\\Alpha\\Domain\\Model\\MemberStatus must be final readonly." },
+    { "file": "Features/Alpha/Domain/PublicApi/MemberDraft.php", "message": "Model class Kcms\\Features\\Alpha\\Domain\\PublicApi\\MemberDraft must be final readonly." }
+  ]
+}
