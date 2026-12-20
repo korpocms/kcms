@@ -145,6 +145,22 @@ Without an expiry, a host attacker who cannot sign could keep serving
 the last accepted index and hide every newer one, including a new key
 version after a revocation.
 
+### Official keys
+
+For the official repository; other publishers find the same as a
+recommendation in the publisher documentation:
+
+-   **Root key:** kept offline, on a hardware token or in an encrypted
+    offline backup, held by two maintainers so that losing one copy does
+    not lock the project out. It is used only to certify signing keys.
+-   **Signing key:** a secret of a dedicated signing workflow that runs
+    only for the main branch and release tags, never for pull requests.
+    The build produces archives and digests without access to the key;
+    the signing workflow adds them to the authoritative index and signs
+    it, and also performs the weekly re-signing.
+-   **Rotation:** the signing key is rotated once a year, so the
+    procedure is practised before an emergency needs it.
+
 Out of scope for this ADR:
 
 -   The index format beyond the fields above, defined in ADR 015.
@@ -259,8 +275,10 @@ index expiry detects it for repositories that use one.
     withheld updates, at the cost of regular re-signing by the
     publisher? Optionally; the official repository always uses one
     (see Index expiry).
--   [ ] Should official signing keys be kept offline, away from the
-    machines that build packages?
+-   [x] Should official signing keys be kept offline, away from the
+    machines that build packages? The root key is offline with two
+    holders; the signing key lives only in a separate signing workflow
+    (see Official keys).
 
 ## References
 
@@ -277,7 +295,9 @@ index expiry detects it for repositories that use one.
   2026-12-20              Certify versioned       Project stakeholders
                           signing keys with a
                           root key; add an
-                          optional index expiry
+                          optional index expiry;
+                          keep the root key
+                          offline
 
   2026-12-19              Choose Ed25519 index    Project stakeholders
                           signatures; treat
