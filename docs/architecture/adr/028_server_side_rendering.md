@@ -15,8 +15,8 @@
 ## Context
 
 PHP renders all public pages (ADR 021). A page consists of the page
-chrome rendered by the pages feature and blocks, each rendered by a PHP
-renderer of a core feature or a plugin (ADR 023). Block output must use
+chrome and blocks. The pages feature owns all first-party blocks;
+plugins can add more (ADR 023). Block output must use
 context-aware escaping; a missing escape on a public page is a cross-site
 scripting vulnerability.
 
@@ -25,8 +25,8 @@ Several questions follow:
 -   How is the data a block needs kept apart from its markup, so that
     markup can be previewed and tested with fixed states, as the frontend
     does with its views (ADR 026)?
--   How do block renderers of other features and plugins reach the pages
-    feature, when features cannot know each other?
+-   How do block renderers of plugins reach the pages feature's
+    presentation, which `app` code outside `Composition` cannot see?
 -   Which template technology renders the markup?
 
 ## Decision Drivers
@@ -108,13 +108,13 @@ The `Html` directory of a feature follows the same split as the frontend
 (ADR 026):
 
 ```text
-Features/Members/Presentation/Html/
-├── MembersHtmlEntry.php      provides the block renderers
+Features/Pages/Presentation/Html/
+├── PagesHtmlEntry.php           public page route, block renderers
 ├── ViewModels/
-│   └── MemberListBlock.php   attributes + facade → MemberListState
+│   └── EventCalendarBlock.php   attributes + facade → EventCalendarState
 └── Views/
-    ├── MemberListState.php   readonly state class
-    └── member-list.latte     renders only the state
+    ├── EventCalendarState.php   readonly state class
+    └── event-calendar.latte     renders only the state
 ```
 
 -   **Views** are a readonly state class with plain values and a Latte
@@ -137,13 +137,11 @@ Features/Members/Presentation/Html/
 -   **A block renderer interface:** a block type identifier and a method
     that renders validated attributes in a render context into HTML.
 
-Each feature's HTML entry returns its block renderers as this interface.
-`App/Composition` passes them to the pages feature's HTML entry. The
-plugin contract adapts plugin block renderers to the same interface.
-No feature-specific adapter in `app` is needed.
-
-Block definitions (attribute schema, validation, child rules) belong to
-the domain and are not part of this decision.
+The pages feature renders its own blocks directly. The interface exists
+for plugin blocks: `App/Plugins` adapts plugin renderers from the plugin
+contract to it, and `App/Composition` passes them to the pages feature's
+HTML entry. Block definitions belong to the pages feature's domain
+(ADR 023).
 
 ### Latte configuration
 
@@ -183,9 +181,9 @@ by PHPStan, and `{templateType}` binds a template to its state. The
 remaining gap, expressions inside templates, is smaller than the escaping
 risk of the alternatives and can be closed later.
 
-Placing the block renderer interface in core `Rendering` removes the need
-for adapters in `app`: a block renderer is a technical contract, not
-business behavior.
+Placing the block renderer interface in core `Rendering` gives `app` a
+type it may pass to the pages feature's HTML entry: a block renderer is a
+technical contract, not business behavior.
 
 ## Consequences
 
@@ -194,7 +192,8 @@ business behavior.
 -   Output is escaped by context without template authors choosing a
     strategy.
 -   Markup is previewable and testable with fixed states.
--   Block renderers of features and plugins share one interface.
+-   Plugin block renderers reach the pages feature through one
+    technical interface.
 -   Latte can be replaced by changing only core `Rendering` and the
     templates.
 
@@ -254,6 +253,9 @@ business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Limit the block         Project stakeholders
+                          renderer interface to
+                          plugin blocks
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

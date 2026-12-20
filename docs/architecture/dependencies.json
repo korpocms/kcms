@@ -134,6 +134,7 @@
         ],
         "app:workflows": [
           "feature:domain.public-api",
+          "feature:domain.extensions",
           "core:layer:cross-cutting"
         ],
         "app:plugins": [
@@ -248,6 +249,7 @@
         ],
         "app:workflows": [
           "feature:domain.public-api",
+          "feature:domain.extensions",
           "core:layer:cross-cutting"
         ],
         "app:plugins": [

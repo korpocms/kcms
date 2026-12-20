@@ -94,7 +94,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 ├── App/
 │   ├── Composition/          builds core modules, facades, and entrypoints
 │   ├── Presentation/         routing through core Http interfaces
-│   ├── Workflows/            use cases that span features
+│   ├── Workflows/            use cases and adapters that span features
 │   └── Plugins/              plugin registration and contract adapters
 ├── Core/<Module>/
 │   ├── PublicApi/
@@ -186,8 +186,12 @@ file, the JSON file applies.
 | --- | --- |
 | `Composition` | other app units, feature `PublicApi`, `Extensions`, and presentation entries, all core layers except restricted modules, plugin contract |
 | `Presentation` | PHP: `Workflows`, core presentation, cross-cutting; no feature code. TS: `Workflows`, feature `presentation/entry`, cross-cutting, `@kcms/ui` |
-| `Workflows` | feature `PublicApi`, cross-cutting |
+| `Workflows` | feature `PublicApi`, `Extensions`, cross-cutting |
 | `Plugins` | feature `PublicApi`, `Extensions`, plugin discovery or loader, cross-cutting, plugin contract |
+
+`App/Workflows` also holds adapters that implement one feature's
+extension port with another feature's facade, such as event data for the
+pages feature's calendar block.
 
 Nothing depends on `Composition` except the front controllers in
 `public/` and the frontend entry file. `App/Presentation` reaches
@@ -215,11 +219,9 @@ Features/Members/Presentation/
 -   An API entry implements a route registration interface of core
     `Http`. It registers the feature's API routes and creates each
     controller only when its route is hit.
--   An HTML entry provides the feature's block renderers (ADR 023) as
-    core `Rendering` block renderer interfaces. `App/Composition` passes
-    them to the pages feature's HTML entry directly; no adapter in `app`
-    is needed. Only the pages feature routes public URLs (ADR 021); its
-    HTML entry registers the public page route.
+-   Only the pages feature routes public URLs (ADR 021) and renders
+    blocks (ADR 023); its HTML entry registers the public page route and
+    receives plugin block renderers as core `Rendering` interfaces.
 -   PHP HTML follows the same split as the frontend (ADR 028): view
     models in `Html/ViewModels/` call the facade and produce a state;
     views in `Html/Views/` are readonly state classes and templates that
@@ -423,11 +425,11 @@ and reviewable. Authorization stays in PHP (ADR 004).
     One entry class directly in each directory; subdirectories are
     private.
 -   [x] Which `app` unit adapts feature block renderers to the block
-    extension port of the pages feature? None: block renderers implement
-    a core `Rendering` interface (ADR 028).
--   [ ] Where do block definitions (attribute schema, validation, child
-    rules) live, given that the pages feature's domain needs them from
-    other features and plugins?
+    extension port of the pages feature? None: only the pages feature
+    and plugins provide blocks (ADR 023).
+-   [x] Where do block definitions (attribute schema, validation, child
+    rules) live? In the pages feature; plugins add theirs through its
+    extension port (ADR 023).
 -   [x] Do identity and permissions become a core module or a feature
     whose ports `app` fills? Both: a cross-cutting `Security` core module
     and an `Access` feature (ADR 027).
@@ -450,6 +452,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Place feature-to-       Project stakeholders
+                          feature adapters in
+                          App/Workflows
   2026-12-20              Split PHP HTML into     Project stakeholders
                           view models and views
   2026-12-20              Designate one entry     Project stakeholders

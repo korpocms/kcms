@@ -9,7 +9,9 @@
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
     [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
-    [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md)
+    [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [028_server_side_rendering.md](./028_server_side_rendering.md)
 
 ## Context
 
@@ -131,6 +133,32 @@ does not fail the whole page request. The editor preview displays an
 error for the failed block. Error details shown to visitors must not
 expose internal information.
 
+### Ownership of blocks
+
+The pages feature owns the block catalog. All first-party block types,
+their definitions, validation, and renderers are part of that feature;
+no other feature contributes block types. Plugins are the only source of
+additional blocks:
+
+-   **Definitions:** the pages feature defines an extension port in its
+    `Domain/Extensions` unit with its own simple types for the block type,
+    attribute schema, child rules, editor hints, and assets. `App/Plugins`
+    adapts the plugin contract to it. The pages feature validates plugin
+    blocks with the same rules as its own.
+-   **Renderers:** plugin renderers implement the block renderer interface
+    of core `Rendering` (ADR 028), adapted by `App/Plugins` and passed to
+    the pages feature's HTML entry by `App/Composition`.
+-   **Editor:** the pages feature's API delivers the attribute schemas to
+    the editor. Custom React editor components come only from plugins
+    (ADR 012).
+
+A block that needs data from another feature receives it through an
+extension port of the pages feature, implemented by an adapter in
+`App/Workflows` with that feature's facade (ADR 026). The calendar block
+for the current semester's events is the first case: the pages feature
+defines an event source port with its own types, and `App/Workflows`
+implements it with the events feature's facade.
+
 ## Rationale
 
 Separating block definitions from page instance data avoids persisting
@@ -209,6 +237,12 @@ exceptions or stack traces to public visitors.
 
 ## Revision History
 
-  Date        Change              Author
-  ----------  ------------------  -------------------
-  2026-12-06  Initial proposal    Project stakeholders
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Assign the block        Project stakeholders
+                          catalog to the pages
+                          feature
+  2026-12-06              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------
