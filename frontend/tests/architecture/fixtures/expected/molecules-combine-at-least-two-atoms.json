@@ -1,0 +1,6 @@
+[
+  {
+    "file": "packages/ui/src/molecules/single-chip/mol-single-chip.tsx",
+    "detail": "line 5: MolSingleChip renders 1 atom; a molecule combines at least 2"
+  }
+]

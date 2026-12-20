@@ -1,0 +1,417 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import {
+  type PackageDefinition,
+  type PackageLayer,
+  resolvePackageFile,
+} from "./allow-list";
+import type { CheckContext, Violation } from "./architecture-rule";
+import { filesOnDisk, lineOf, program } from "./source-files";
+
+/**
+ * Access to the design system @kcms/ui (ADR 034) for the rules of
+ * ARCH-22: its files with their layer, its exported components with their
+ * props, and the elements they render. The files come from the program of
+ * the package's own tsconfig, so rules can use the type checker; without
+ * one, as in the fixture tree, the context's tsconfig must include them.
+ */
+
+export const DESIGN_SYSTEM = "package:ui";
+
+/**
+ * The name prefix of the components of each atomic layer.
+ */
+export const LAYER_PREFIXES: ReadonlyMap<string, string> = new Map([
+  ["atoms", "Atom"],
+  ["molecules", "Mol"],
+  ["organisms", "Org"],
+  ["templates", "Template"],
+]);
+
+/**
+ * Library modules whose API the design system hides from its consumers:
+ * React Aria with the packages it is built from, and vanilla-extract.
+ */
+const HIDDEN_LIBRARY = [
+  "react-aria",
+  "react-aria-components",
+  "react-stately",
+  "@react-aria",
+  "@react-stately",
+  "@react-types",
+  "@vanilla-extract",
+];
+
+/**
+ * A TypeScript file of the design system. The path is relative to the
+ * repository root; the layer is null for a file outside every layer.
+ */
+export type DesignSystemFile = {
+  readonly file: string;
+  readonly layer: string | null;
+  readonly syntax: ts.SourceFile;
+  readonly checker: ts.TypeChecker;
+};
+
+/**
+ * Something a module exports, resolved through `export { … }` to its
+ * declaration.
+ */
+export type ExportedDeclaration = {
+  readonly name: string;
+  readonly symbol: ts.Symbol;
+  readonly declaration: ts.Declaration;
+};
+
+/**
+ * An exported function component: a PascalCase function declaration or a
+ * PascalCase constant initialised with a function.
+ */
+export type Component = {
+  readonly name: string;
+  readonly declaration:
+    | ts.FunctionDeclaration
+    | ts.FunctionExpression
+    | ts.ArrowFunction;
+};
+
+/**
+ * An element in JSX. The name of a component is the name it is declared
+ * with, so an import alias such as `AtomText as Text` still counts as
+ * AtomText. Intrinsic elements are HTML and SVG elements.
+ */
+export type JsxElementName = {
+  readonly name: string;
+  readonly intrinsic: boolean;
+  readonly node: ts.JsxOpeningLikeElement;
+};
+
+export function designSystemPackage(context: CheckContext): PackageDefinition {
+  const definition = context.graph.packages.get(DESIGN_SYSTEM);
+  if (definition === undefined) {
+    throw new Error(`Package "${DESIGN_SYSTEM}" is not in the allow-list.`);
+  }
+  return definition;
+}
+
+/**
+ * The layers of the design system that consumers can import.
+ */
+export function exportedLayers(context: CheckContext): PackageLayer[] {
+  return [...designSystemPackage(context).layers.values()].filter(
+    (layer) => layer.exported,
+  );
+}
+
+/**
+ * Every TypeScript file of the design system on disk, sorted by path,
+ * with its syntax from the program of the package.
+ */
+export function packageFiles(context: CheckContext): DesignSystemFile[] {
+  const definition = designSystemPackage(context);
+  const compiled = packageProgram(context, definition);
+  const checker = compiled.getTypeChecker();
+  return filesOnDisk(path.join(context.repositoryRoot, definition.path)).map(
+    ({ file }) => {
+      const repositoryPath = `${definition.path}/${file}`;
+      const syntax = compiled.getSourceFile(
+        path.join(context.repositoryRoot, repositoryPath),
+      );
+      if (syntax === undefined) {
+        throw new Error(
+          `"${repositoryPath}" is not part of the program of ${DESIGN_SYSTEM}; include it in its tsconfig.`,
+        );
+      }
+      return {
+        file: repositoryPath,
+        layer: layerOf(context, repositoryPath),
+        syntax,
+        checker,
+      };
+    },
+  );
+}
+
+/**
+ * The component files of the design system: `.tsx` files that are no
+ * stories and not in a roles/ or state/ folder. With layers, only the
+ * files of those layers.
+ */
+export function designSystemFiles(
+  context: CheckContext,
+  layers?: readonly string[],
+): DesignSystemFile[] {
+  return packageFiles(context).filter(
+    (entry) =>
+      entry.layer !== null &&
+      (layers === undefined || layers.includes(entry.layer)) &&
+      entry.file.endsWith(".tsx") &&
+      !entry.file.endsWith(".stories.tsx") &&
+      !segments(entry.file).some(
+        (segment) => segment === "roles" || segment === "state",
+      ),
+  );
+}
+
+/**
+ * The name of the layer of the design system that the file, relative to
+ * the repository root, belongs to, or null.
+ */
+export function layerOf(context: CheckContext, file: string): string | null {
+  const unit = resolvePackageFile(context.graph, file);
+  const prefix = `${DESIGN_SYSTEM}.`;
+  return unit?.unitId.startsWith(prefix)
+    ? unit.unitId.slice(prefix.length)
+    : null;
+}
+
+/**
+ * Whether the file lies directly in a folder with this name that is
+ * directly inside a component folder, a directory of an exported layer,
+ * such as atoms/text/roles/text-font-role.ts.
+ */
+export function inComponentFolder(
+  context: CheckContext,
+  file: string,
+  folder: string,
+): boolean {
+  const definition = designSystemPackage(context);
+  return exportedLayers(context).some((layer) => {
+    const prefix = `${definition.path}/${layer.path}/`;
+    if (!file.startsWith(prefix)) {
+      return false;
+    }
+    const rest = file.slice(prefix.length).split("/");
+    return rest.length === 3 && rest[1] === folder;
+  });
+}
+
+/**
+ * The placement of the types whose name ends with the suffix, such as
+ * "Role": each lives in a folder with the given name directly inside a
+ * component folder, and every file in such a folder exports only those
+ * types. Shared by the rules for roles/ and state/.
+ */
+export function suffixedTypeViolations(
+  context: CheckContext,
+  folder: string,
+  suffix: string,
+): Violation[] {
+  const violations: Violation[] = [];
+  for (const { file, syntax, checker } of packageFiles(context)) {
+    const inFolder = segments(file).slice(0, -1).includes(folder);
+    const placed = inComponentFolder(context, file, folder);
+    for (const exported of exportedDeclarations(syntax, checker)) {
+      const suffixed = isTypeExport(exported) && exported.name.endsWith(suffix);
+      const line = lineOf(exported.declaration);
+      if (suffixed && !placed) {
+        violations.push({
+          file,
+          detail: `line ${line}: exports ${exported.name} outside a ${folder}/ folder directly inside a component folder`,
+        });
+      } else if (inFolder && !suffixed) {
+        violations.push({
+          file,
+          detail: `line ${line}: exports ${exported.name}; a file in ${folder}/ exports only types named *${suffix}`,
+        });
+      }
+    }
+  }
+  return violations;
+}
+
+/**
+ * Every declaration the module exports, by its exported name.
+ */
+export function exportedDeclarations(
+  syntax: ts.SourceFile,
+  checker: ts.TypeChecker,
+): ExportedDeclaration[] {
+  const module = checker.getSymbolAtLocation(syntax);
+  if (module === undefined) {
+    return [];
+  }
+  const exported: ExportedDeclaration[] = [];
+  for (const symbol of checker.getExportsOfModule(module)) {
+    const target =
+      symbol.flags & ts.SymbolFlags.Alias
+        ? checker.getAliasedSymbol(symbol)
+        : symbol;
+    const [declaration] = target.declarations ?? [];
+    if (declaration !== undefined) {
+      exported.push({ name: symbol.name, symbol: target, declaration });
+    }
+  }
+  return exported;
+}
+
+/**
+ * Whether the export is a type: a type alias or an interface.
+ */
+export function isTypeExport(exported: ExportedDeclaration): boolean {
+  return (
+    ts.isTypeAliasDeclaration(exported.declaration) ||
+    ts.isInterfaceDeclaration(exported.declaration)
+  );
+}
+
+/**
+ * The exported function components of the module.
+ */
+export function exportedComponents(
+  syntax: ts.SourceFile,
+  checker: ts.TypeChecker,
+): Component[] {
+  const components: Component[] = [];
+  for (const { name, declaration } of exportedDeclarations(syntax, checker)) {
+    const component = ts.isFunctionDeclaration(declaration)
+      ? declaration
+      : ts.isVariableDeclaration(declaration) &&
+          declaration.initializer !== undefined &&
+          (ts.isArrowFunction(declaration.initializer) ||
+            ts.isFunctionExpression(declaration.initializer))
+        ? declaration.initializer
+        : null;
+    const declaredName =
+      name === "default" && ts.isFunctionDeclaration(declaration)
+        ? declaration.name?.text
+        : name;
+    if (
+      component !== null &&
+      declaredName !== undefined &&
+      /^[A-Z]/.test(declaredName)
+    ) {
+      components.push({ name: declaredName, declaration: component });
+    }
+  }
+  return components;
+}
+
+/**
+ * The type of the component's props, its first parameter, or null if it
+ * takes none.
+ */
+export function propsTypeOf(
+  component: Component,
+  checker: ts.TypeChecker,
+): ts.Type | null {
+  const [props] = component.declaration.parameters;
+  return props === undefined ? null : checker.getTypeAtLocation(props);
+}
+
+/**
+ * The properties of a props type; for a union, those of every member.
+ */
+export function propsOf(type: ts.Type, checker: ts.TypeChecker): ts.Symbol[] {
+  const members = type.isUnion() ? type.types : [type];
+  return members.flatMap((member) => checker.getPropertiesOfType(member));
+}
+
+/**
+ * Every element rendered in JSX below the node, in source order.
+ */
+export function jsxElements(
+  node: ts.Node,
+  checker: ts.TypeChecker,
+): JsxElementName[] {
+  const elements: JsxElementName[] = [];
+  const visit = (current: ts.Node): void => {
+    if (
+      ts.isJsxOpeningElement(current) ||
+      ts.isJsxSelfClosingElement(current)
+    ) {
+      elements.push(jsxElementName(current, checker));
+    }
+    ts.forEachChild(current, visit);
+  };
+  visit(node);
+  return elements;
+}
+
+/**
+ * Whether a declaration lives in React Aria or vanilla-extract.
+ */
+export function isHiddenLibraryDeclaration(declaration: ts.Node): boolean {
+  const library = libraryOf(declaration.getSourceFile().fileName);
+  return library !== null && isHiddenLibrary(library);
+}
+
+/**
+ * Whether a module specifier or package name belongs to React Aria or
+ * vanilla-extract.
+ */
+export function isHiddenLibrary(specifier: string): boolean {
+  return HIDDEN_LIBRARY.some(
+    (library) => specifier === library || specifier.startsWith(`${library}/`),
+  );
+}
+
+/**
+ * The npm package a file was installed from, such as `@types/react`, or
+ * null for a file outside node_modules.
+ */
+export function libraryOf(fileName: string): string | null {
+  const parts = fileName.split(/[\\/]/);
+  const index = parts.lastIndexOf("node_modules");
+  if (index === -1 || index + 1 >= parts.length) {
+    return null;
+  }
+  const name = parts[index + 1] ?? "";
+  return name.startsWith("@") ? `${name}/${parts[index + 2] ?? ""}` : name;
+}
+
+/**
+ * The words of a name in lower case, split at hyphens, underscores, dots,
+ * and case changes: "MolMemberCard" and "mol-member-card" both give
+ * ["mol", "member", "card"].
+ */
+export function words(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== "");
+}
+
+function segments(file: string): string[] {
+  return file.split("/");
+}
+
+function jsxElementName(
+  node: ts.JsxOpeningLikeElement,
+  checker: ts.TypeChecker,
+): JsxElementName {
+  const tag = node.tagName;
+  if (!ts.isIdentifier(tag)) {
+    return {
+      name: tag.getText(),
+      intrinsic: ts.isJsxNamespacedName(tag),
+      node,
+    };
+  }
+  if (/^[a-z]/.test(tag.text) || tag.text.includes("-")) {
+    return { name: tag.text, intrinsic: true, node };
+  }
+  const symbol = checker.getSymbolAtLocation(tag);
+  const declared =
+    symbol !== undefined && symbol.flags & ts.SymbolFlags.Alias
+      ? checker.getAliasedSymbol(symbol).name
+      : tag.text;
+  return { name: declared, intrinsic: false, node };
+}
+
+function packageProgram(
+  context: CheckContext,
+  definition: PackageDefinition,
+): ts.Program {
+  const tsconfig = path.join(
+    context.repositoryRoot,
+    definition.path,
+    "tsconfig.json",
+  );
+  return existsSync(tsconfig)
+    ? program({ ...context, tsconfig })
+    : program(context);
+}

@@ -1,0 +1,6 @@
+[
+  {
+    "file": "packages/ui/src/molecules/chip-pair/chip-pair.tsx",
+    "detail": "line 5: exports ChipPair; components in molecules start with \"Mol\""
+  }
+]
