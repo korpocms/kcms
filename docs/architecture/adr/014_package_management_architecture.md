@@ -219,8 +219,9 @@ compression ratio to reject archive bombs.
 
 ## Open Questions
 
--   [ ] Should package management support themes or language packs
-    later?
+-   [x] Should package management support themes or language packs
+    later? No. Neither is desired; the package types are core and
+    plugin.
 -   [x] What is the minimum viable dependency resolver? Requirement
     checks without dependency solving: minimum versions of PHP, its
     extensions, and the contract, plus a check of all enabled plugins
@@ -241,7 +242,9 @@ compression ratio to reject archive bombs.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Define compatibility    Project stakeholders
                           checks against the
-                          contract
+                          contract; rule out
+                          theme and language
+                          packages
 
   2026-12-19              Define the shared       Project stakeholders
                           archive format
