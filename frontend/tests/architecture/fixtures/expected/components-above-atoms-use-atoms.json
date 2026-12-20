@@ -1,0 +1,10 @@
+[
+  {
+    "file": "packages/ui/src/molecules/label-pair/mol-label-pair.tsx",
+    "detail": "line 19: renders <span>, which an atom wraps in molecules"
+  },
+  {
+    "file": "packages/ui/src/molecules/label-pair/mol-label-pair.tsx",
+    "detail": "line 20: renders <img>, which an atom wraps in molecules"
+  }
+]
