@@ -91,6 +91,27 @@ CMS and plugin versions needed for restoration.
 -   **Release:** backups are not part of the first development release
     (ADR 001).
 
+### Large and interrupted backups
+
+-   **Tar format:** the archive is an uncompressed tar file, which each
+    step extends by appending. A ZIP archive keeps its directory at the
+    end and is rewritten when entries are added. Only the database dump
+    inside the archive is compressed; media files already are.
+-   **Checkpoints:** a job row records the current file, the byte
+    offset within it, and the archive length at the last checkpoint.
+    Large files are copied in chunks. A step that is cut off is
+    repeated: the next step truncates the archive to the last
+    checkpoint and continues. A job without progress for a day is
+    abandoned, and its partial archive expires (ADR 033).
+-   **Consistency:** the database is dumped first, in one step and one
+    transaction with a consistent snapshot. If the dump does not fit
+    into one step, the backup fails with a clear message rather than
+    produce an inconsistent dump. Files follow in later steps; files
+    deleted in the meantime are skipped, and files added in the
+    meantime are not referenced by the dump.
+-   **Resumable download:** the download supports HTTP range requests,
+    so an interrupted download can continue.
+
 ## Rationale
 
 This reflects the separation between replaceable code and durable
@@ -140,8 +161,10 @@ backup archives as sensitive data.
     hosting cron and external tools? Built in as a download on demand
     that is not kept on the server; host backups cover disaster
     recovery (see Creating backups).
--   [ ] How will large file collections and interrupted backups be
-    handled?
+-   [x] How will large file collections and interrupted backups be
+    handled? Through a tar archive built in checkpointed steps, a
+    database dump in one consistent transaction, and a resumable
+    download (see Large and interrupted backups).
 -   [ ] Should the CMS support remote backup destinations in the first
     release?
 
@@ -157,6 +180,10 @@ backup archives as sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Build backups as tar    Project stakeholders
+                          archives in
+                          checkpointed steps
+
   2026-12-20              Create backups as a     Project stakeholders
                           download on demand
 
