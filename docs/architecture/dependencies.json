@@ -47,7 +47,7 @@
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
         "Mail": {
           "layer": "data-access",
-          "uses": ["Configuration", "Logging", "Clock", "Database"]
+          "uses": ["Configuration", "Logging", "Clock", "Database", "Rendering"]
         },
         "PluginDiscovery": {
           "layer": "data-access",

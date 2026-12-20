@@ -72,14 +72,37 @@ Adopt option 3 behind a core module `Mail`.
 ### Core module `Mail`
 
 -   `Mail` is a PHP core module in the data access layer. It uses
-    `Configuration`, `Logging`, `Clock`, and `Database`.
--   Its public API accepts composed messages: sender, recipients, subject,
-    plain text body, an optional HTML body, and attachments. Composing the
-    content is the caller's job.
+    `Configuration`, `Logging`, `Clock`, `Database`, and `Rendering`.
+-   Its public API accepts messages with sender, recipients, subject, a
+    plain text body, and attachments, either composed by the caller or
+    rendered from a template (see below).
 -   PHPMailer is used only in `Mail/Internal`. No other code references
     it.
 -   SMTP host, port, encryption, and credentials are configuration in
     persistent storage (ADR 019).
+
+### Content
+
+All mail is plain text for now. HTML mail is out of scope, as in the
+previous version of the product, but is expected to be added later.
+
+-   **System mails**, such as activation links, password resets, or
+    notifications about new applications, are a readonly state class and
+    a Latte template, like the views of ADR 028. The template uses Latte's
+    text content type, so no HTML escaping is applied.
+-   Sending is triggered by domain logic through a port, for example an
+    activation notifier. A `DataAccess` adapter implements the port and
+    passes template and state to `Mail`, which renders them through core
+    `Rendering`. Templates and state classes live in the feature's
+    `DataAccess/Mail/` directory, next to the adapter.
+-   **Circulars** to members are written in the SPA as plain text by a
+    user with the corresponding permission. They are not templates.
+-   `Mail` wraps every message in a shared plain text layout with the
+    instance name and a footer explaining why the recipient receives it,
+    filled from the instance settings.
+-   Adding HTML mail later means an HTML template next to each text
+    template, an HTML variant of the layout, and multipart messages. The
+    message model and the template mechanism leave room for that.
 
 ### Sending
 
@@ -160,8 +183,9 @@ yet.
 
 ## Open Questions
 
--   [ ] How are mail bodies templated: through core `Rendering` and Latte,
-    or as plain composed text?
+-   [x] How are mail bodies templated: through core `Rendering` and Latte,
+    or as plain composed text? Plain text: Latte text templates for
+    system mails, user-written text for circulars.
 -   [ ] Which batch size is the default?
 -   [ ] How long is the send log kept?
 -   [ ] Who may send to all members, and which permission is that?
@@ -180,6 +204,8 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Render plain text mail  Project stakeholders
+                          through Rendering
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

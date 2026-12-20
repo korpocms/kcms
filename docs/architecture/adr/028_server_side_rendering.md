@@ -132,8 +132,9 @@ Features/Pages/Presentation/Html/
 `Rendering` is a PHP core module in the presentation layer. It provides:
 
 -   **Template rendering:** render a template with its state object into
-    HTML. Only `Rendering` uses Latte; features never reference Latte
-    classes.
+    HTML, or into plain text for mail (ADR 031). Only `Rendering` uses
+    Latte; features and other core modules never reference Latte
+    classes. Core `Mail` renders mail templates through `Rendering`.
 -   **A block renderer interface:** a block type identifier and a method
     that renders validated attributes in a render context into HTML.
 
@@ -253,6 +254,8 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Render plain text mail  Project stakeholders
+                          templates for Mail
   2026-12-20              Limit the block         Project stakeholders
                           renderer interface to
                           plugin blocks
