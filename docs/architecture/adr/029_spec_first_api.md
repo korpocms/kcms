@@ -110,7 +110,9 @@ api/
 | Target | Generated from | Location |
 | --- | --- | --- |
 | PHP request and response models, readonly classes | endpoint schemas | `Features/<Feature>/Presentation/Api/Models/` |
+| PHP request hydrators that validate input | request schemas | next to the request models |
 | PHP permission enums implementing `Permission` | permission schemas | `Features/<Feature>/Domain/PublicApi/` |
+| PHP business error code enums | error code schemas | `Features/<Feature>/Domain/PublicApi/` |
 | TypeScript request and response types | endpoint schemas | `features/<feature>/data-access/` |
 | TypeScript permission constants and union types | permission schemas | `features/<feature>/domain/public-api/` |
 
@@ -121,6 +123,24 @@ api/
     (ADR 030); the mark is generated into both runtimes. The current
     user's permissions in API responses are typed as first-party names or
     opaque plugin names (ADR 027).
+-   **Request validation:** every request is validated at runtime by
+    its generated hydrator, which checks types, required fields, enums,
+    lengths, ranges, and patterns, collects all violations with their
+    JSON pointers for the `400` response (ADR 032), and returns a typed,
+    readonly request object. Controllers never see raw arrays. The
+    hydrators are plain PHP without a runtime dependency.
+-   **Supported keywords:** the generator implements only the JSON
+    Schema keywords the hydrators need. A lint rule rejects other
+    keywords in the spec.
+-   **Strict objects:** every object schema sets
+    `additionalProperties: false`, enforced by a lint rule. Requests with
+    unknown fields are rejected, and the response checks in tests catch
+    undocumented fields, such as data that should never leave the
+    server. Clients still ignore fields they do not know.
+-   **Business error codes:** each feature's spec file defines one schema
+    named `<Feature>ErrorCode`, an integer enum with `x-enum-varnames`.
+    Each operation lists the codes it can return; the TypeScript types
+    narrow the code per operation (ADR 032).
 -   **Feature mapping:** a feature's spec file maps by name to the PHP
     feature and the TypeScript feature. Generation fails if a target
     feature is missing, unless the spec file marks the feature as
@@ -136,8 +156,11 @@ api/
 -   **TypeScript types:** `openapi-typescript`, which generates types
     without runtime code.
 -   **PHP code and TypeScript permission constants:** a generator of our
-    own in `tools/openapi/`. It reads the bundled spec and writes code that
-    follows our conventions and passes PHPStan level 10. The generated
+    own in `tools/openapi/`. It reads the bundled spec and writes models,
+    hydrators, and enums that follow our conventions and pass PHPStan
+    level 10. It reads the bundled JSON with `json_decode` and follows
+    internal `#/components/schemas/` references itself, because the
+    referenced names become class names. The generated
     code has no runtime dependency.
 -   **Response validation in tests:** `opis/json-schema` with a test
     helper of our own. The helper finds the operation in the bundled spec
@@ -203,13 +226,15 @@ Schema validator and a small helper instead.
 
 ## Open Questions
 
--   [ ] Should incoming requests be validated against the spec at runtime,
-    given the cost on shared hosting?
--   [ ] Should response schemas disallow additional properties by
-    default?
--   [ ] Does the PHP generator read the spec with a parser library such
+-   [x] Should incoming requests be validated against the spec at runtime,
+    given the cost on shared hosting? Yes, by generated hydrators without
+    a runtime dependency.
+-   [x] Should response schemas disallow additional properties by
+    default? Yes, for requests and responses, enforced by a lint rule.
+-   [x] Does the PHP generator read the spec with a parser library such
     as `devizzent/cebe-php-openapi`, or with plain JSON decoding of the
-    bundled spec?
+    bundled spec? Plain `json_decode`, with a small resolver for internal
+    references, so schema names stay available as class names.
 -   [x] How are API versions expressed in the spec (ADR 004)? As one
     path per operation version, `/api/v<n>/<feature>.<operation>`
     (ADR 032).
@@ -229,6 +254,12 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Validate requests with  Project stakeholders
+                          generated hydrators;
+                          strict objects; error
+                          codes per feature;
+                          read the spec with
+                          json_decode
   2026-12-20              Express versions per    Project stakeholders
                           operation (ADR 032)
   2026-12-20              Mark permissions        Project stakeholders

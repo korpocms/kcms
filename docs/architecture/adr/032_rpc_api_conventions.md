@@ -119,9 +119,12 @@ and `detail`. Two extensions are added:
 
 -   **`code`:** an integer, present only for business errors (`422`). It
     names a case a client handles specially, for example "application
-    already reviewed". Codes are defined per operation in the spec and
-    generated into a PHP enum and a TypeScript union for that operation,
-    so plugins and features cannot collide.
+    already reviewed". Codes are defined once per feature in the spec, so
+    several operations can share a case, and each operation lists the
+    codes it can return. They are generated into a PHP enum per feature
+    and a TypeScript union per operation (ADR 029). Plugins define
+    their codes in their own spec, scoped by plugin like their
+    operations.
 -   **`errors`:** for `400`, a list of invalid request fields with their
     JSON pointers.
 
@@ -198,8 +201,9 @@ rendered by PHP without the API.
 -   [x] How are plugin operations named so that they cannot collide with
     feature names? Under `/api/plugins/<plugin-id>/`, as ADR 011
     already defines, followed by the version.
--   [ ] Are business error codes unique per operation only, or per
-    feature, so that several operations can share a case?
+-   [x] Are business error codes unique per operation only, or per
+    feature, so that several operations can share a case? Per feature;
+    each operation lists the codes it can return.
 
 ## References
 
@@ -213,6 +217,8 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define error codes per  Project stakeholders
+                          feature
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
