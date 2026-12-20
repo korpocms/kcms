@@ -9,8 +9,8 @@ import { checkContext } from "./assertions";
 import { kebabCase } from "./rules";
 
 /**
- * The fixture tree mirrors the repository: src/ is the source root and
- * packages/ holds stand-ins for the @kcms packages.
+ * The fixture tree mirrors the repository: src/ is the source root,
+ * packages/ holds stand-ins for the @kcms packages, and api/ holds a spec.
  */
 export const FIXTURE_ROOT = path.resolve(import.meta.dirname, "../fixtures");
 

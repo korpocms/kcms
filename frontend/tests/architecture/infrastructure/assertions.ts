@@ -23,8 +23,9 @@ export class ArchitectureViolationError extends Error {
 
 /**
  * Builds the context for checking a source root. The graph comes from the
- * allow-list; package paths resolve against the repository root, which a
- * fixture tree replaces with its own directory.
+ * allow-list; package paths and the API spec in api/openapi.yaml resolve
+ * against the repository root, which a fixture tree replaces with its own
+ * directory.
  */
 export function checkContext(
   sourceRoot: string,
@@ -36,6 +37,7 @@ export function checkContext(
     tsconfig,
     repositoryRoot,
     graph: loadGraph(ALLOW_LIST, "typescript"),
+    apiSpec: path.join(repositoryRoot, "api/openapi.yaml"),
   };
 }
 

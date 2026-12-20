@@ -1,0 +1,169 @@
+openapi: 3.1.1
+info:
+  title: Fixture API
+  version: 0.1.0
+servers:
+  - url: /api
+paths:
+  # Allowed: an operation from a feature file, bundled into this document.
+  /v1/members.list:
+    $ref: features/members.yaml#/paths/~1v1~1members.list
+  # Allowed: a nested operation name with a later version.
+  /v2/access.applications.accept:
+    post:
+      operationId: v2/access.applications.accept
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applicationId:
+                  type: integer
+                  minimum: 1
+                note:
+                  type: [string, "null"]
+                  maxLength: 500
+              required:
+                - applicationId
+              additionalProperties: false
+      responses:
+        "200":
+          description: The application was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "422":
+          description: A business error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  # Forbidden: the feature name is not lower camel case.
+  /v1/Members.get:
+    post:
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: plugin operations belong in the plugin's own spec.
+  /plugins/gallery/v1/albums.list:
+    post:
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: a GET next to the POST.
+  /v1/members.search:
+    get:
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+    post:
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: a GET without a POST.
+  /v1/members.count:
+    get:
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: an inline object that allows unknown fields.
+  /v1/members.update:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address:
+                  type: object
+                  properties:
+                    city:
+                      type: string
+                  additionalProperties: false
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: a keyword the generator does not support.
+  /v1/members.find:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/MemberId"
+                - type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: a format outside date, date-time, and email.
+  /v1/members.invite:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                  format: email
+              additionalProperties: false
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: a vendor extension that no ADR defines.
+  /v1/members.export:
+    post:
+      x-rate-limit: 10
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+components:
+  responses:
+    Empty:
+      description: An empty object.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+  schemas:
+    MemberId:
+      type: integer
+      minimum: 1
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - detail
+      additionalProperties: false
+    # Forbidden: a union of two types other than null.
+    Amount:
+      type: [integer, string]
+    # Forbidden: additionalProperties must be false, not a schema.
+    Labels:
+      type: object
+      additionalProperties:
+        type: string
+    # Forbidden: a reference into a schema instead of to a schema.
+    Nickname:
+      $ref: "#/components/schemas/ProblemDetails/properties/title"

@@ -1,0 +1,50 @@
+[
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1Members.get",
+    "detail": "does not match /v<n>/<feature>.<operation> with names in lower camel case"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1plugins~1gallery~1v1~1albums.list",
+    "detail": "is a plugin path; plugin operations live in the plugin's own spec, not in the first-party spec"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.search/get",
+    "detail": "uses GET; every operation is a POST"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.count/get",
+    "detail": "uses GET; every operation is a POST"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.count",
+    "detail": "has no post operation"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.update/post/requestBody/content/application~1json/schema",
+    "detail": "is an object schema without additionalProperties: false"
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.find/post/requestBody/content/application~1json/schema/oneOf",
+    "detail": "uses the unsupported keyword \"oneOf\""
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.invite/post/requestBody/content/application~1json/schema/properties/token/format",
+    "detail": "uses the unsupported format \"uuid\""
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.export/post/x-rate-limit",
+    "detail": "uses the vendor extension \"x-rate-limit\", which no ADR defines"
+  },
+  {
+    "file": "api/openapi.yaml#/components/schemas/Amount/type",
+    "detail": "has type [\"integer\",\"string\"]; use a single type or [<type>, \"null\"]"
+  },
+  {
+    "file": "api/openapi.yaml#/components/schemas/Labels",
+    "detail": "is an object schema without additionalProperties: false"
+  },
+  {
+    "file": "api/openapi.yaml#/components/schemas/Nickname/$ref",
+    "detail": "references \"#/components/schemas/ProblemDetails/properties/title\"; references point only to #/components/schemas/<name>"
+  }
+]

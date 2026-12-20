@@ -138,8 +138,11 @@ clients.
     schema, and its business error codes.
 -   The `operationId` is the path without the leading slash, for example
     `v1/members.get`.
--   A lint rule in the spec build rejects paths that do not follow the
-    patterns above and operations other than `post`.
+-   The architecture rule `OperationsFollowRpcConventions` (ARCH-18)
+    checks the bundled spec and rejects paths other than
+    `/v<n>/<feature>.<operation>` and operations other than `post`.
+    Plugin paths are rejected as well, because plugin operations are
+    documented in the plugin's own spec (ADR 029).
 
 ## Rationale
 
@@ -164,7 +167,7 @@ rendered by PHP without the API.
 
 ### Positive Consequences
 
--   One pattern for every operation, checked by a lint rule.
+-   One pattern for every operation, checked by an architecture rule.
 -   Incompatible changes stay local to one operation.
 -   Business errors are typed in both runtimes.
 
@@ -217,6 +220,9 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check the conventions   Project stakeholders
+                          with an architecture
+                          rule
   2026-12-20              Define error codes per  Project stakeholders
                           feature
   2026-12-20              Initial proposal        Project stakeholders

@@ -56,7 +56,7 @@ application side.
 | ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. The dependency tables of ADR 026 are generated from the JSON file, and the architecture rule `DependencyTablesMatchAllowList` fails when they are stale. |
 | ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | PHP: the PHPat rule `PackagesDoNotUseApplicationCode` forbids the package namespaces of `dependencies.json` to depend on other `Kcms` classes. TypeScript: package dependency rules. The `@kcms/ui` restriction follows from ARCH-15. |
 | ARCH-17 | Every facade method that reads protected data or changes data checks its permission through the core `Security` module ([ADR 027](./adr/027_identity_and_permissions.md)). Permissions are passed as `Permission` values, never as bare strings. | PHP | Type system: the check accepts only `Permission`. The architecture rule `FacadeMethodsCheckPermissions` requires every public method of a class named `*Facade` in a feature's `Domain/PublicApi`, except the constructor, to call `Security::require()` from `Core/Security/PublicApi` directly in its own body or to carry the `#[Unprotected]` attribute from the same unit. Per-feature facade tests call each protected method without the permission and expect the authorization error. That the right permission is checked, and that `#[Unprotected]` methods are really public, are review rules. |
-| ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). Every operation follows the RPC conventions ([ADR 032](./adr/032_rpc_api_conventions.md)). | PHP and React/TypeScript | CI regenerates the code and fails on any difference. A Redocly lint rule rejects paths outside `/v<n>/<feature>.<operation>` and `/plugins/<plugin-id>/v<n>/<area>.<operation>`, methods other than `post`, object schemas without `additionalProperties: false`, and JSON Schema keywords the generator does not support. PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. |
+| ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). Every operation follows the RPC conventions ([ADR 032](./adr/032_rpc_api_conventions.md)). | PHP and React/TypeScript | CI regenerates the code and fails on any difference. Redocly CLI bundles the spec and lints it with its recommended ruleset (`npm run api:lint`). The architecture rule `OperationsFollowRpcConventions` checks the bundled spec and rejects paths outside `/v<n>/<feature>.<operation>`, including plugin paths, methods other than `post`, object schemas without `additionalProperties: false`, and JSON Schema keywords, formats, references, and vendor extensions not listed in ADR 029. PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. |
 | ARCH-19 | Doctrine classes (`Doctrine\ORM`, `Doctrine\DBAL`, `Doctrine\Migrations`) are used only in feature `DataAccess` layers and the core `Database` module. Entities never leave `DataAccess` ([ADR 006](./adr/006_database_abstraction_and_orm.md)). | PHP | The PHPat rule `DoctrineStaysInDataAccess` restricts the Doctrine namespaces to these units. Entities cannot leave `DataAccess` because ports name only domain types (ARCH-15). |
 
 ## Tool Fit
@@ -115,6 +115,13 @@ application side.
 - ARCH-13 restricts global APIs, not imports, so ArchUnitTS cannot express
   it. Use Biome's restricted-globals rule with an override for the storage
   module.
+- **Redocly CLI** bundles the OpenAPI spec in `api/` and lints it with its
+  recommended ruleset only. The ARCH-18 conventions are not written as
+  Redocly configurable rules: the architecture rule
+  `OperationsFollowRpcConventions` in `frontend/tests/architecture/rules/api/`
+  bundles the spec with `@redocly/openapi-core` and checks the result, so it
+  reports violations with the same message format and fixtures as the other
+  rules.
 
 ## Runtime Checks
 
@@ -141,6 +148,8 @@ in the existing test suites rather than in the static architecture suites:
   custom PHPStan rules for checks PHPat cannot express.
 - React/TypeScript: use ArchUnitTS with the existing Vitest setup. Use Biome
   for ARCH-13.
+- OpenAPI spec: use Redocly CLI for bundling and its recommended ruleset,
+  and a TypeScript architecture rule for ARCH-18.
 - Keep both architecture suites in the normal local/CI QA commands, with
   no separate dependency container or production runtime requirement.
 

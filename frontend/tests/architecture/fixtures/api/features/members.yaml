@@ -1,0 +1,59 @@
+paths:
+  /v1/members.list:
+    post:
+      operationId: v1/members.list
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                joinedAfter:
+                  type: string
+                  format: date
+              additionalProperties: false
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: "#/components/schemas/Member"
+                required:
+                  - members
+                additionalProperties: false
+components:
+  schemas:
+    Member:
+      type: object
+      title: Member
+      description: A member of the association.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: "^\\S"
+          examples:
+            - Max Mustermann
+          deprecated: false
+        permission:
+          $ref: "#/components/schemas/MembersPermission"
+      required:
+        - name
+      additionalProperties: false
+    MembersPermission:
+      type: string
+      enum:
+        - members.read
+        - members.write
+      x-enum-varnames:
+        - MembersRead
+        - MembersWrite
+      x-kcms-visitor-grantable:
+        - members.read
