@@ -166,7 +166,13 @@ backup archives as sensitive data.
     database dump in one consistent transaction, and a resumable
     download (see Large and interrupted backups).
 -   [ ] Should the CMS support remote backup destinations in the first
-    release?
+    release? Postponed: they are not part of the first backup feature.
+    The ADR that introduces them must decide the protocols (WebDAV is
+    common, SFTP needs the rarely available `ssh2` extension),
+    encryption with `sodium` before upload using a key only the
+    association holds, where credentials are stored, and retention at
+    the destination. Uploads use the networking module (ADR 024) and
+    scheduled work (ADR 033).
 
 ## References
 
@@ -182,7 +188,9 @@ backup archives as sensitive data.
   ----------------------- ----------------------- -----------------------
   2026-12-21              Build backups as tar    Project stakeholders
                           archives in
-                          checkpointed steps
+                          checkpointed steps;
+                          postpone remote
+                          destinations
 
   2026-12-20              Create backups as a     Project stakeholders
                           download on demand
