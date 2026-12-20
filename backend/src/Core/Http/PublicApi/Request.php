@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Core\Http\PublicApi;
+
+/**
+ * An incoming HTTP request.
+ */
+final readonly class Request
+{
+    public const int DEFAULT_MAX_BODY_BYTES = 1048576;
+
+    /**
+     * @param string                $method       upper case, such as "POST"
+     * @param string                $path         the URL path without query string, such as "/api/v1/access.login"
+     * @param array<string, string> $headers      header values by lower-case name
+     * @param string                $scheme       "http" or "https", as the web server reports it
+     * @param bool                  $bodyTooLarge whether the body exceeded the limit and was cut off
+     */
+    public function __construct(
+        public string $method,
+        public string $path,
+        public array $headers = [],
+        public string $body = '',
+        public string $scheme = 'https',
+        public bool $bodyTooLarge = false,
+    ) {}
+
+    /**
+     * The request PHP received, with a body of at most the given size.
+     */
+    public static function fromGlobals(int $maxBodyBytes = self::DEFAULT_MAX_BODY_BYTES): self
+    {
+        $server = $_SERVER;
+        $headers = [];
+        foreach ($server as $name => $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            if (str_starts_with($name, 'HTTP_')) {
+                $headers[strtolower(str_replace('_', '-', substr($name, 5)))] = $value;
+            } elseif (in_array($name, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true)) {
+                $headers[strtolower(str_replace('_', '-', $name))] = $value;
+            }
+        }
+
+        $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
+        $path = parse_url($uri, PHP_URL_PATH);
+        $method = is_string($server['REQUEST_METHOD'] ?? null) ? strtoupper($server['REQUEST_METHOD']) : 'GET';
+        $https = $server['HTTPS'] ?? '';
+
+        $body = '';
+        $tooLarge = (int) ($headers['content-length'] ?? 0) > $maxBodyBytes;
+        if (!$tooLarge && !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+            $body = (string) file_get_contents('php://input', false, null, 0, max(0, $maxBodyBytes) + 1);
+            $tooLarge = strlen($body) > $maxBodyBytes;
+        }
+
+        return new self(
+            method: $method,
+            path: is_string($path) && '' !== $path ? $path : '/',
+            headers: $headers,
+            body: $tooLarge ? '' : $body,
+            scheme: is_string($https) && '' !== $https && 'off' !== strtolower($https) ? 'https' : 'http',
+            bodyTooLarge: $tooLarge,
+        );
+    }
+
+    public function header(string $name): ?string
+    {
+        return $this->headers[strtolower($name)] ?? null;
+    }
+
+    /**
+     * A cookie from the Cookie header. Names are read as sent: PHP's
+     * $_COOKIE would turn the dots and spaces of a name into underscores.
+     */
+    public function cookie(string $name): ?string
+    {
+        foreach (explode(';', $this->header('cookie') ?? '') as $pair) {
+            $parts = explode('=', $pair, 2);
+            if (2 === count($parts) && trim($parts[0]) === $name) {
+                return trim($parts[1]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The origin this request was sent to, such as "https://verein.example",
+     * built from the scheme and the Host header.
+     */
+    public function ownOrigin(): ?string
+    {
+        $host = $this->header('host');
+
+        return null === $host || '' === $host ? null : $this->scheme.'://'.$host;
+    }
+
+    /**
+     * The body as a JSON object (ADR 032).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws HttpProblem with status 400 if the body is no JSON object
+     */
+    public function jsonObject(): array
+    {
+        if ('' === trim($this->body)) {
+            throw new HttpProblem(Problem::badRequest('The request body must be a JSON object, also when it is empty ({}).'));
+        }
+
+        try {
+            $value = json_decode($this->body, false, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new HttpProblem(Problem::badRequest('The request body is not valid JSON.'));
+        }
+        if (!$value instanceof \stdClass) {
+            throw new HttpProblem(Problem::badRequest('The request body must be a JSON object.'));
+        }
+
+        $object = [];
+        foreach ((array) json_decode($this->body, true, 64, JSON_THROW_ON_ERROR) as $key => $item) {
+            $object[(string) $key] = $item;
+        }
+
+        return $object;
+    }
+}
