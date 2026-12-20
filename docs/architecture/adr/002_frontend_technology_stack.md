@@ -156,8 +156,10 @@ evaluation.
 -   [x] Which accessible UI building blocks should `@kcms/ui` use? React
     Aria Components (ADR 034).
 -   [ ] Which form handling should `@kcms/ui` and the view models use?
--   [ ] What exact plugin module format and React compatibility policy
-    should be adopted?
+-   [x] What exact plugin module format and React compatibility policy
+    should be adopted? Native ES modules with a build-generated import
+    map; React majors change only in a core major that drops the
+    previous contract major (ADR 012).
 
 ## References
 
@@ -174,6 +176,9 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to the plugin     Project stakeholders
+                          module format of
+                          ADR 012
   2026-12-20              Choose React Aria       Project stakeholders
                           Components as the
                           accessible UI building
