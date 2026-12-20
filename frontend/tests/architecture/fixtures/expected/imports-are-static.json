@@ -1,0 +1,38 @@
+[
+  {
+    "file": "app/composition/lazy-screens.ts",
+    "detail": "line 8: dynamically imports features/alpha/domain/internal/alpha-service.ts (feature:domain.internal (alpha)), which app:composition may not use"
+  },
+  {
+    "file": "app/composition/lazy-screens.ts",
+    "detail": "line 9: imports a computed specifier dynamically; use a string literal"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-loader.ts",
+    "detail": "line 4: imports \"../model/alpha\" with import = require; use an import declaration"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-loader.ts",
+    "detail": "line 8: uses the type import(\"../model/alpha\"); use import type"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-loader.ts",
+    "detail": "line 9: calls require(\"../model/alpha\"); use an import declaration"
+  },
+  {
+    "file": "features/alpha/domain/internal/alpha-loader.ts",
+    "detail": "line 11: imports \"../model/alpha\" dynamically; only app/composition and core/plugin-loader/internal may"
+  },
+  {
+    "file": "features/beta/domain/public-api/beta-index.ts",
+    "detail": "line 2: re-exports from \"./beta-facade\"; import from the declaring file instead"
+  },
+  {
+    "file": "features/beta/domain/public-api/beta-index.ts",
+    "detail": "line 3: re-exports from \"./beta-facade\"; import from the declaring file instead"
+  },
+  {
+    "file": "features/beta/domain/public-api/beta-index.ts",
+    "detail": "line 4: re-exports from \"../model/beta\"; import from the declaring file instead"
+  }
+]
