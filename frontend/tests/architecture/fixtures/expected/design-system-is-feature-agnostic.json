@@ -1,0 +1,34 @@
+[
+  {
+    "file": "packages/ui/src/molecules/alpha-chips",
+    "detail": "the path segment \"alpha-chips\" names the feature alpha"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/mol-alpha-chips.tsx",
+    "detail": "line 6: the export MolAlphaChips names the feature alpha"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/mol-alpha-chips.tsx",
+    "detail": "line 6: the prop betaIds of MolAlphaChips names the feature beta"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/mol-alpha-chips.tsx",
+    "detail": "the path segment \"mol-alpha-chips.tsx\" names the feature alpha"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/roles/alpha-chips-kind-role.ts",
+    "detail": "line 3: the export AlphaChipsKindRole names the feature alpha"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/roles/alpha-chips-kind-role.ts",
+    "detail": "line 3: the role value \"betas\" of AlphaChipsKindRole names the feature beta"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/roles/alpha-chips-kind-role.ts",
+    "detail": "line 3: the role value \"gamma\" of AlphaChipsKindRole names the feature Gammas"
+  },
+  {
+    "file": "packages/ui/src/molecules/alpha-chips/roles/alpha-chips-kind-role.ts",
+    "detail": "the path segment \"alpha-chips-kind-role.ts\" names the feature alpha"
+  }
+]
