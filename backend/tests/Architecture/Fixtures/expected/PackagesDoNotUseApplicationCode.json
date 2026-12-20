@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-16",
+  "violations": [
+    { "file": "../packages/plugin-api-php/src/PluginContext.php", "dependsOn": "Kcms\\Core\\Logging\\PublicApi\\Logger" }
+  ]
+}

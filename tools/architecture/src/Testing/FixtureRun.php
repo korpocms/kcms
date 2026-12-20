@@ -6,13 +6,17 @@ namespace Kcms\Tools\Architecture\Testing;
 
 /**
  * Runs PHPStan with the architecture checks over the fixture source tree
- * (backend/tests/Architecture/Fixtures) and returns what it reports. The
+ * (backend/tests/Architecture/Fixtures) and returns what it reports. Files
+ * are named relative to the fixture source root; fixture packages, which
+ * lie beside it as packages/ lies beside backend/src, start with
+ * "../packages/". The
  * analysis runs once per process; later calls reuse its result.
  */
 final class FixtureRun
 {
     public const string CONFIG = 'tests/Architecture/Fixtures/phpstan.neon';
     public const string SOURCE_ROOT = 'tests/Architecture/Fixtures/src';
+    public const string PACKAGES_ROOT = 'tests/Architecture/Fixtures/packages';
 
     /**
      * @var null|list<FixtureViolation>
@@ -67,10 +71,16 @@ final class FixtureRun
         }
 
         $sourceRoot = $backend.'/'.self::SOURCE_ROOT.'/';
+        $packagesRoot = $backend.'/'.self::PACKAGES_ROOT.'/';
         $violations = [];
         foreach ($report['files'] as $file => $result) {
             $file = (string) $file;
-            if (!str_starts_with($file, $sourceRoot) || !is_array($result) || !is_array($result['messages'] ?? null)) {
+            $relativeFile = match (true) {
+                str_starts_with($file, $sourceRoot) => substr($file, strlen($sourceRoot)),
+                str_starts_with($file, $packagesRoot) => '../packages/'.substr($file, strlen($packagesRoot)),
+                default => null,
+            };
+            if (null === $relativeFile || !is_array($result) || !is_array($result['messages'] ?? null)) {
                 throw new \RuntimeException(sprintf('PHPStan reported an unexpected file for the architecture fixtures: %s', $file));
             }
             foreach ($result['messages'] as $message) {
@@ -81,7 +91,7 @@ final class FixtureRun
                 $tip = $message['tip'] ?? '';
                 $violations[] = new FixtureViolation(
                     is_string($identifier) ? $identifier : '',
-                    substr($file, strlen($sourceRoot)),
+                    $relativeFile,
                     $message['line'],
                     $message['message'],
                     is_string($tip) ? $tip : '',

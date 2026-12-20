@@ -23,6 +23,7 @@
             <exclude>tests/Architecture/Rules/Network/OnlyNetworkUsesHttpClients.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyMailUsesPhpMailer.php</exclude>
             <exclude>tests/Architecture/Rules/Persistence/DoctrineStaysInDataAccess.php</exclude>
+            <exclude>tests/Architecture/Rules/Packages/PackagesDoNotUseApplicationCode.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

@@ -1,6 +1,7 @@
 {
   "matrixId": "ARCH-15",
   "violations": [
+    { "file": "../packages/plugin-api-php/src/PluginContext.php", "dependsOn": "Kcms\\Core\\Logging\\PublicApi\\Logger" },
     { "file": "App/Composition/Container.php", "dependsOn": "Kcms\\Features\\Alpha\\Domain\\Internal\\MemberService" },
     { "file": "App/Workflows/MemberEventsWorkflow.php", "dependsOn": "Kcms\\Core\\Database\\PublicApi\\Connection" },
     { "file": "Core/Database/PublicApi/Connection.php", "dependsOn": "Kcms\\Features\\Alpha\\Domain\\Model\\Member" },

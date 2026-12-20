@@ -16,7 +16,8 @@ use PHPUnit\Framework\TestCase;
  *
  *     { "matrixId": "ARCH-15", "violations": [{ "file": "...", "dependsOn": "..." }] }
  *
- * An entry names the file relative to Fixtures/src and either the class
+ * An entry names the file relative to Fixtures/src (fixture packages as
+ * "../packages/...") and either the class
  * a dependency rule reports ("dependsOn") or the full error ("message").
  *
  * @internal

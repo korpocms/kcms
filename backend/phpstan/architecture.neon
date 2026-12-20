@@ -90,3 +90,9 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
         tags:
             - phpat.test
+    -
+        class: Kcms\Tests\Architecture\Rules\Packages\PackagesDoNotUseApplicationCode
+        arguments:
+            allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
+        tags:
+            - phpat.test

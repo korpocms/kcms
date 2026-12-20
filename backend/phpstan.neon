@@ -13,6 +13,7 @@ parameters:
         - ../tools
     excludePaths:
         - tests/Architecture/Fixtures/src
+        - tests/Architecture/Fixtures/packages
         - tests/Architecture/Fixtures/stubs
     tmpDir: var/phpstan
     kcms:
