@@ -274,6 +274,28 @@ wherever it can be checked automatically: the token contrast pairs, axe
 in Storybook, and later axe in the end-to-end tests. Criteria that cannot
 be checked automatically are a review rule.
 
+ARCH-22 keeps the design system layered, named by layer, and
+feature-agnostic. Its TypeScript architecture rules are:
+
+-   `AtomicComponentsUseLayerPrefix`: components of atoms, molecules,
+    organisms, and templates are named `Atom*`, `Mol*`, `Org*`, and
+    `Template*`.
+-   `AtomsDoNotComposeOtherAtoms`: atoms render no other component of
+    the design system.
+-   `MoleculesCombineAtLeastTwoAtoms`: every molecule renders at least
+    two atoms.
+-   `RolesLiveInRolesFolder` and `StatesLiveInStateFolder`: `*Role` and
+    `*State` types live in the `roles/` and `state/` folders of their
+    component, and those folders hold nothing else.
+-   `RolesCarryNoFeatureData`: roles are unions of string literals.
+-   `DesignSystemIsFeatureAgnostic`: no path, export, prop, or role
+    value names a feature of either runtime.
+-   `ComponentsDoNotAcceptClassNameOrStyle`: props have no styling
+    props, index signatures, or DOM attribute types.
+-   `DesignSystemHidesItsLibraries`: React Aria imports follow the
+    container list above, vanilla-extract is imported only in
+    `*.css.ts` files, and props use no type of either library.
+
 ### Out of scope
 
 -   A configurable primary colour.
@@ -378,5 +400,7 @@ sends no requests to font services.
                           the screenshot
                           mechanism
   2026-12-20              Initial proposal        Project stakeholders
+
+  2026-12-20              List the ARCH-22 rules  Project stakeholders
 
   -----------------------------------------------------------------------
