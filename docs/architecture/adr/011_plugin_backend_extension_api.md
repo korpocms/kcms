@@ -171,6 +171,23 @@ Plugins depend on them during development and declare the supported
 contract version in their manifest, which the lifecycle checks before
 enabling a plugin.
 
+**No lifecycle hooks.** Plugins never run code of their own at a
+lifecycle transition, such as install, enable, update, disable, or
+uninstall. Lifecycle behavior is declarative:
+
+-   Tables and seed data come from migrations, which run inside the
+    update window with its snapshot and rollback (ADR 018).
+-   Contributions come from the registrar, which runs only for enabled
+    plugins, so disabling needs no code.
+-   Deleting plugin data on request is done by the core, which knows
+    the plugin's table prefix, migration history, and storage namespace
+    (ADRs 008 and 019).
+
+Hook code could have effects that no snapshot covers, such as written
+files or sent mail, and a hook that fails halfway would leave a state
+the core cannot describe or roll back. Contracts about business data,
+such as the personal-data eraser of ADR 008, are not lifecycle hooks.
+
 **Event listeners** are not part of the first release. They require an
 event mechanism that the application architecture does not yet define.
 
@@ -252,8 +269,9 @@ code (ADR 009).
 
 -   [x] Should plugins use a shared dependency injection container?
     No. Plugins receive a scoped plugin context.
--   [ ] Which lifecycle hooks are necessary and which should be
-    prohibited?
+-   [x] Which lifecycle hooks are necessary and which should be
+    prohibited? None are necessary, and all are prohibited for good;
+    lifecycle behavior is declarative.
 -   [ ] Which curated business-data contracts belong in the first
     release?
 -   [ ] How do contract package versions relate to core release
@@ -275,6 +293,8 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Prohibit lifecycle      Project stakeholders
+                          hooks
   2026-12-20              Add the template        Project stakeholders
                           renderer to the plugin
                           context
