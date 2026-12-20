@@ -18,13 +18,15 @@ final readonly class PackageManifest
     private const int JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
 
     /**
-     * @param array<string, string> $requires e.g. ['php' => '>=8.5']
+     * @param array<string, string> $requires          e.g. ['php' => '>=8.5'] or, for plugins, ['contract' => '^1.2']
+     * @param list<string>          $providedContracts core only: the contract versions it implements, e.g. ['1.2.0']
      */
     public function __construct(
         public string $id,
         public string $type,
         public string $version,
         public array $requires,
+        public array $providedContracts = [],
     ) {
         if (1 !== preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/D', $id)) {
             throw new \InvalidArgumentException(sprintf('Package id "%s" must be lowercase letters and digits separated by single hyphens.', $id));
@@ -40,12 +42,27 @@ final readonly class PackageManifest
                 throw new \InvalidArgumentException('Package requirements must have non-empty names and constraints.');
             }
         }
+        if ([] !== $providedContracts && 'core' !== $type) {
+            throw new \InvalidArgumentException('Only core packages provide contracts.');
+        }
+        foreach ($providedContracts as $contract) {
+            if (!SemVer::isValid($contract)) {
+                throw new \InvalidArgumentException(sprintf('Provided contract version "%s" is not a SemVer 2.0 version.', $contract));
+            }
+        }
+        if (count(array_unique($providedContracts)) !== count($providedContracts)) {
+            throw new \InvalidArgumentException('Provided contract versions must not repeat.');
+        }
     }
 
     /**
      * Takes the PHP requirement from composer.json's require.php, when present.
      */
-    public static function fromComposerJson(string $composerJsonPath, string $id, string $type, string $version): self
+    /**
+     * @param array<string, string> $extraRequires     such as ['contract' => '^1.2'] for plugins
+     * @param list<string>          $providedContracts
+     */
+    public static function fromComposerJson(string $composerJsonPath, string $id, string $type, string $version, array $extraRequires = [], array $providedContracts = []): self
     {
         $composer = self::decode(self::read($composerJsonPath), $composerJsonPath);
         $require = $composer['require'] ?? [];
@@ -58,7 +75,7 @@ final readonly class PackageManifest
             throw new \InvalidArgumentException(sprintf('"require.php" in %s must be a string.', $composerJsonPath));
         }
 
-        return new self($id, $type, $version, null === $php ? [] : ['php' => $php]);
+        return new self($id, $type, $version, (null === $php ? [] : ['php' => $php]) + $extraRequires, $providedContracts);
     }
 
     /**
@@ -100,18 +117,52 @@ final readonly class PackageManifest
             self::string($data, 'type'),
             self::string($data, 'version'),
             self::requires($data),
+            self::providedContracts($data),
         );
     }
 
     public function toJson(): string
     {
-        return json_encode([
+        $manifest = [
             'format' => self::FORMAT,
             'id' => $this->id,
             'type' => $this->type,
             'version' => $this->version,
             'requires' => (object) $this->requires,
-        ], self::JSON_FLAGS)."\n";
+        ];
+        if ([] !== $this->providedContracts) {
+            $manifest['provides'] = ['contracts' => $this->providedContracts];
+        }
+
+        return json_encode($manifest, self::JSON_FLAGS)."\n";
+    }
+
+    /**
+     * Reads the optional "provides": {"contracts": [...]} object.
+     *
+     * @param array<mixed> $data
+     *
+     * @return list<string>
+     */
+    private static function providedContracts(array $data): array
+    {
+        if (!array_key_exists('provides', $data)) {
+            return [];
+        }
+        $provides = $data['provides'];
+        if (!is_array($provides) || ['contracts'] !== array_keys($provides) || !is_array($provides['contracts']) || !array_is_list($provides['contracts'])) {
+            throw new \InvalidArgumentException('Field "provides" must be an object with only a "contracts" list.');
+        }
+
+        $contracts = [];
+        foreach ($provides['contracts'] as $contract) {
+            if (!is_string($contract)) {
+                throw new \InvalidArgumentException('Field "provides.contracts" must list version strings.');
+            }
+            $contracts[] = $contract;
+        }
+
+        return $contracts;
     }
 
     /**

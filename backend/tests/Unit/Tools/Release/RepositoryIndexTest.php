@@ -131,6 +131,42 @@ final class RepositoryIndexTest extends TestCase
         );
     }
 
+    public function testToJsonPlacesTheExpiryAfterTheSequence(): void
+    {
+        $index = RepositoryIndex::build('kcms', [], self::entry('kcms-core', '1.0.0'), 2, 1, '2027-01-04T00:00:00Z');
+
+        $data = json_decode($index->toJson(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        self::assertSame(['format', 'repository', 'sequence', 'expires', 'packages'], array_keys($data));
+        self::assertSame('2027-01-04T00:00:00Z', $data['expires']);
+    }
+
+    #[DataProvider('invalidExpiries')]
+    public function testRejectsAnExpiryThatIsNotUtcRfc3339(string $expires): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('RFC 3339 UTC');
+
+        new RepositoryIndex('kcms', 1, [], $expires);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidExpiries(): iterable
+    {
+        yield 'offset' => ['2027-01-04T00:00:00+01:00'];
+
+        yield 'fraction' => ['2027-01-04T00:00:00.5Z'];
+
+        yield 'date only' => ['2027-01-04'];
+
+        yield 'impossible date' => ['2027-02-30T00:00:00Z'];
+
+        yield 'lowercase separator' => ['2027-01-04t00:00:00z'];
+    }
+
     #[DataProvider('versionPairs')]
     public function testSemVerPrecedence(string $a, string $b, int $expected): void
     {

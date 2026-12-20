@@ -16,11 +16,13 @@ final readonly class RepositoryIndex
 
     /**
      * @param list<PackageEntry> $packages
+     * @param ?string            $expires  RFC 3339 UTC time after which installations reject the index, e.g. 2027-01-04T00:00:00Z
      */
     public function __construct(
         public string $repository,
         public int $sequence,
         public array $packages,
+        public ?string $expires = null,
     ) {
         if ('' === trim($repository)) {
             throw new \InvalidArgumentException('Repository name must not be empty.');
@@ -28,6 +30,19 @@ final readonly class RepositoryIndex
         if ($sequence <= 0) {
             throw new \InvalidArgumentException(sprintf('Sequence %d must be greater than zero.', $sequence));
         }
+        if (null !== $expires && !self::isUtcTime($expires)) {
+            throw new \InvalidArgumentException(sprintf('Expiry "%s" must be an RFC 3339 UTC time such as 2027-01-04T00:00:00Z.', $expires));
+        }
+    }
+
+    /**
+     * Accepts only the form YYYY-MM-DDTHH:MM:SSZ, without fractions or offsets.
+     */
+    public static function isUtcTime(string $time): bool
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new \DateTimeZone('UTC'));
+
+        return false !== $parsed && $parsed->format('Y-m-d\TH:i:s\Z') === $time;
     }
 
     /**
@@ -37,7 +52,7 @@ final readonly class RepositoryIndex
      *
      * @param list<PackageEntry> $records
      */
-    public static function build(string $repository, array $records, PackageEntry $new, int $sequence, int $previousSequence): self
+    public static function build(string $repository, array $records, PackageEntry $new, int $sequence, int $previousSequence, ?string $expires = null): self
     {
         if ($sequence <= $previousSequence) {
             throw new \InvalidArgumentException(sprintf('Sequence %d must be greater than the last published sequence %d.', $sequence, $previousSequence));
@@ -60,7 +75,7 @@ final readonly class RepositoryIndex
             }
         }
 
-        return new self($repository, $sequence, $packages);
+        return new self($repository, $sequence, $packages, $expires);
     }
 
     public function toJson(): string
@@ -72,11 +87,16 @@ final readonly class RepositoryIndex
             $packages[] = $entry;
         }
 
-        return json_encode([
+        $index = [
             'format' => self::FORMAT,
             'repository' => $this->repository,
             'sequence' => $this->sequence,
-            'packages' => $packages,
-        ], self::JSON_FLAGS)."\n";
+        ];
+        if (null !== $this->expires) {
+            $index['expires'] = $this->expires;
+        }
+        $index['packages'] = $packages;
+
+        return json_encode($index, self::JSON_FLAGS)."\n";
     }
 }
