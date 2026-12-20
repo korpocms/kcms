@@ -116,12 +116,29 @@ earlier responses, are not loopback requests.
 
 ### Enforcement
 
-The rule is checked at three levels:
+The rule is checked at four levels:
 
--   **Static rule:** HTTP client libraries and socket functions, such as
-    `curl_*`, `fsockopen`, `stream_socket_client`, URL-opening
-    filesystem functions, and PSR-18 or Guzzle clients, may be used only
-    inside the core networking module.
+-   **Static rule:** network functions and HTTP client libraries may be
+    used only inside the core networking module. The PHPStan extension
+    `spaze/phpstan-disallowed-calls` enforces this as part of
+    `composer analyse`:
+    -   Disallowed functions, allowed only in the networking module's
+        `Internal` unit: `curl_*`, `fsockopen`, `pfsockopen`,
+        `stream_socket_client`, `socket_connect`, `get_headers`, and
+        `ftp_*`.
+    -   Disallowed namespaces of HTTP client libraries such as Guzzle or
+        Symfony HttpClient, allowed only in the same unit.
+    -   `stream_wrapper_register` and `stream_wrapper_restore`, allowed
+        only in the bootstrap code of the front controllers.
+-   **No URL stream wrappers:** the front controllers unregister the
+    `http`, `https`, `ftp`, and `ftps` stream wrappers at startup. URLs
+    passed to filesystem functions such as `file_get_contents` or
+    `fopen` then fail everywhere, in plugins and libraries too. Static
+    analysis cannot catch these calls, because the URL is a runtime
+    value. The networking module uses cURL, which does not depend on
+    stream wrappers. The configuration `allow_url_fopen` cannot be relied
+    on, because shared hosting does not allow changing `php.ini`
+    (ADR 005).
 -   **Client guard:** the core networking module rejects targets that
     resolve to the instance's own origins or to loopback or private
     addresses. Unit tests cover these cases.
@@ -131,9 +148,10 @@ The rule is checked at three levels:
     and logs the event. Integration and end-to-end suites fail on any
     `508` response or logged loopback event.
 
-The static rule is added to the architecture enforcement matrix. The
-client guard and runtime marker are active in production as well as in
-tests, so a loopback fails fast instead of waiting for a deadlock.
+The static rule is ARCH-12 in the architecture enforcement matrix. The
+stream wrapper removal, client guard, and runtime marker are active in
+production as well as in tests, so a loopback fails fast instead of
+waiting for a deadlock.
 
 ## Rationale
 
@@ -172,9 +190,13 @@ same network client through the plugin context.
 
 ### Neutral Consequences
 
--   A plugin that calls a network function directly bypasses the client
-    guard and the runtime marker. As with the trust model in ADR 009,
-    this is detected by plugin-side tooling, not prevented by the core.
+-   A plugin that calls a network function such as `curl_exec` directly
+    bypasses the client guard and the runtime marker. As with the trust
+    model in ADR 009, this is detected by plugin-side tooling, not
+    prevented by the core. URLs in filesystem functions fail for plugins
+    as well, because the stream wrappers are removed.
+-   Libraries that fetch URLs through stream wrappers do not work. That
+    is intended: they would bypass the networking module.
 
 ## Implementation Notes
 
@@ -205,8 +227,8 @@ rejected.
     (`fastcgi_finish_request`) available on the target hosts?
 -   [ ] Should post-update health checks run in-process, in the
     administrator's browser, or both?
--   [ ] Which rule ID does the static rule get in the architecture
-    enforcement matrix?
+-   [x] Which rule ID does the static rule get in the architecture
+    enforcement matrix? ARCH-12.
 
 ## References
 
@@ -218,12 +240,17 @@ rejected.
 -   015_update_repository_architecture.md
 -   017_application_update_and_rollback_strategy.md
 -   018_automated_update_and_plugin_migrations.md
+-   [spaze/phpstan-disallowed-calls](https://packagist.org/packages/spaze/phpstan-disallowed-calls)
+-   [PHP stream_wrapper_unregister](https://www.php.net/manual/en/function.stream-wrapper-unregister.php)
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Choose the static       Project stakeholders
+                          tool; remove URL
+                          stream wrappers
   2026-12-07              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

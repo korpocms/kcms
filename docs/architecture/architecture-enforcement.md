@@ -50,7 +50,7 @@ application side.
 | ARCH-09 | There must be no dependency cycles between modules or between the units of a module. | PHP and React/TypeScript | A test fails if the declared edges in `dependencies.json` contain a cycle; ARCH-15 keeps the code within those edges. Mandatory in local QA and CI. Cycles between classes or files inside one unit are not checked ([ADR 026](./adr/026_source_layout.md)). |
 | ARCH-10 | First-party source never references plugin code. Only the core plugin discovery module (PHP) and plugin loader module (TypeScript) may load code from the plugin directory, and only dynamically. | PHP and React/TypeScript | Forbid references to the plugin namespace and plugin directory paths; allow dynamic includes or `import()` of plugin entry points only in the discovery and loader modules. |
 | ARCH-11 | The plugin contract packages (Composer and npm, ADR 011) are referenced only by `app` and the core plugin discovery and loader modules. Features and other core modules do not depend on them; `app` adapts plugin contract implementations to feature extension ports. | PHP and React/TypeScript | Per-module dependency rules on the contract package namespaces. |
-| ARCH-12 | Outgoing network access is used only in the core networking module. Server-side code never sends HTTP requests to its own instance ([ADR 024](./adr/024_no_loopback_requests.md)). | PHP | Static: restrict HTTP client classes and network functions to the networking module. Runtime: client-guard unit tests and the loopback marker check in integration and end-to-end suites (see [Runtime Checks](#runtime-checks)). |
+| ARCH-12 | Outgoing network access is used only in the core networking module. Server-side code never sends HTTP requests to its own instance ([ADR 024](./adr/024_no_loopback_requests.md)). | PHP | Static: `spaze/phpstan-disallowed-calls` restricts network functions and HTTP client namespaces to the networking module. Runtime: URL stream wrappers removed at startup, client-guard unit tests and the loopback marker check in integration and end-to-end suites (see [Runtime Checks](#runtime-checks)). |
 | ARCH-13 | Browser storage (`localStorage`, `sessionStorage`, IndexedDB) is accessed only in the core browser storage module ([ADR 012](./adr/012_plugin_frontend_extension_api.md)). It holds UI state only, never business or personal data. | React/TypeScript | Lint rule restricting the storage globals, with an exception for the storage module. The data policy is a review rule. |
 | ARCH-14 | Application code in `backend/src`, `frontend/src`, and `public` never references code in `tools/`; only the release tooling tests in `backend/tests` load it. `tools/` is outside both module graphs and never part of a release package ([ADR 014](./adr/014_package_management_architecture.md)). | PHP, React/TypeScript, and release packages | Not automated yet; a review rule until then. Planned: forbid the `Kcms\Tools` namespace and `tools/` paths in the application rule sets, and let the package build fail if a package contains `tools/`. |
 | ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. |
@@ -78,12 +78,13 @@ application side.
   rule based on [collectors](https://phpstan.org/developing-extensions/collectors)
   can add class-level cycle checks later.
 - PHPat checks class-level dependencies, not calls to global functions.
-  ARCH-12 restricts functions such as `curl_*`, `fsockopen`, and
-  `stream_socket_client`, so it needs a call-restriction rule as well. A
-  PHPStan extension for disallowed calls with per-path exceptions, or a small
-  custom PHPStan rule, fits; choose one when ARCH-12 is implemented. URL-opening
-  filesystem calls cannot always be detected statically, so the runtime marker
-  check remains necessary.
+  ARCH-12 uses **`spaze/phpstan-disallowed-calls`** (MIT, PHPStan 2) for
+  functions such as `curl_*`, `fsockopen`, and `stream_socket_client`, with
+  per-path exceptions for the networking module. Its `allowIn` paths are
+  resolved from `filesRootDir`, because PHPStan runs in `backend/`. URLs in
+  filesystem functions cannot be detected statically; removing the URL stream
+  wrappers at startup covers them at runtime
+  ([ADR 024](./adr/024_no_loopback_requests.md)).
 
 ### React / TypeScript
 
@@ -119,14 +120,16 @@ in the existing test suites rather than in the static architecture suites:
   `508 Loop Detected`. Integration and end-to-end suites fail on any `508`
   response or logged loopback event. This also catches loopbacks through
   plugins that use the plugin context.
+- **ARCH-12 stream wrappers:** a test proves that `file_get_contents` with an
+  `http` or `https` URL fails after the front controller bootstrap.
 - **ARCH-12 client guard:** unit tests prove that the networking module
   rejects the instance's own origins and loopback or private addresses,
   including after redirects.
 
 ## Selected Tooling
 
-- PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Add a
-  call-restriction rule for ARCH-12.
+- PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Use
+  `spaze/phpstan-disallowed-calls` for ARCH-12.
 - React/TypeScript: use ArchUnitTS with the existing Vitest setup. Use Biome
   for ARCH-13.
 - Keep both architecture suites in the normal local/CI QA commands, with
@@ -140,7 +143,6 @@ separate Vitest project.
 - The exact internal domain-model mutation API and how its read-only state is
   represented in each language.
 - The plugin directory path and the plugin namespace convention.
-- The call-restriction tool for ARCH-12.
 - Architecture test fixtures that prove forbidden imports fail and allowed
   port imports pass.
 - A script in `tools/architecture/` that generates the summary tables of
