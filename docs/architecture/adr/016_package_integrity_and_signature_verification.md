@@ -128,6 +128,23 @@ Rotation signed by the old key alone was rejected: after a leak, the
 attacker holds the old key as well and could rotate to a key of their
 own.
 
+### Index expiry
+
+-   An index may carry an expiry time. If it does, installations reject
+    it after that time. The expiry is part of the signed index, so it
+    cannot be removed.
+-   The official repository always sets an expiry of 14 days and
+    re-signs its index weekly through automation, even without a
+    release. Other publishers may do the same.
+-   An installation that receives only an expired index installs nothing
+    new from that source and records an activity entry (ADR 035). If the
+    index stays expired, administrators receive one e-mail, as for
+    repeatedly failed updates (ADR 018).
+
+Without an expiry, a host attacker who cannot sign could keep serving
+the last accepted index and hide every newer one, including a new key
+version after a revocation.
+
 Out of scope for this ADR:
 
 -   The index format beyond the fields above, defined in ADR 015.
@@ -226,8 +243,8 @@ signature validation fails or required cryptographic support is
 unavailable.
 
 A host attacker who cannot sign can still withhold updates by serving a
-current but stale state; the sequence value does not detect this. See
-the open questions.
+current but stale state; the sequence value does not detect this. The
+index expiry detects it for repositories that use one.
 
 ## Open Questions
 
@@ -238,9 +255,10 @@ the open questions.
     increasing key versions (see Key rotation and revocation).
 -   [x] Can administrators explicitly trust third-party publisher keys?
     Yes, as the key of a repository source they add (PRD 002).
--   [ ] Should the index carry an expiry so installations can detect
+-   [x] Should the index carry an expiry so installations can detect
     withheld updates, at the cost of regular re-signing by the
-    publisher?
+    publisher? Optionally; the official repository always uses one
+    (see Index expiry).
 -   [ ] Should official signing keys be kept offline, away from the
     machines that build packages?
 
@@ -258,7 +276,8 @@ the open questions.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Certify versioned       Project stakeholders
                           signing keys with a
-                          root key
+                          root key; add an
+                          optional index expiry
 
   2026-12-19              Choose Ed25519 index    Project stakeholders
                           signatures; treat
