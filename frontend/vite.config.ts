@@ -6,6 +6,40 @@ import path from "node:path";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
+
+/**
+ * Screenshots of the stories are taken only with VISUAL=1, inside the
+ * Playwright Docker image (npm run test:visual), so they render the same
+ * locally and in CI. Baselines live in tests/screenshots, mirroring the
+ * repository path of the stories file, so no image sits inside a package;
+ * diffs go to test-results/screenshots.
+ */
+const visual = process.env.VISUAL === "1";
+
+function screenshotPath(
+  directory: string,
+  data: {
+    arg: string;
+    ext: string;
+    browserName: string;
+    platform: string;
+    root: string;
+    testFileDirectory: string;
+    testFileName: string;
+  },
+): string {
+  return path.join(
+    directory,
+    path.relative(
+      REPOSITORY_ROOT,
+      path.resolve(data.root, data.testFileDirectory),
+    ),
+    data.testFileName,
+    `${data.arg}-${data.browserName}-${data.platform}${data.ext}`,
+  );
+}
+
 export default defineConfig({
   base: "/app/",
   plugins: [react(), vanillaExtractPlugin()],
@@ -40,11 +74,35 @@ export default defineConfig({
         ],
         test: {
           name: "storybook",
+          setupFiles: visual ? ["./.storybook/vitest.setup.ts"] : [],
+          // The Storybook plugin forbids file writes from the browser
+          // unless they are allowed here; screenshots need them.
+          api: { allowWrite: visual },
           browser: {
             enabled: true,
             headless: true,
             provider: playwright({}),
             instances: [{ browser: "chromium" }],
+            expect: {
+              toMatchScreenshot: {
+                // The Docker image renders the same pixels every run, so
+                // any colour change counts; the default threshold of 0.1
+                // misses a shift between neighbouring primitive shades.
+                comparatorName: "pixelmatch",
+                comparatorOptions: { threshold: 0 },
+                screenshotOptions: { animations: "disabled", caret: "hide" },
+                resolveScreenshotPath: (data) =>
+                  screenshotPath(
+                    path.join(import.meta.dirname, "tests/screenshots"),
+                    data,
+                  ),
+                resolveDiffPath: (data) =>
+                  screenshotPath(
+                    path.join(import.meta.dirname, "test-results/screenshots"),
+                    data,
+                  ),
+              },
+            },
           },
         },
       },

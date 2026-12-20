@@ -9,6 +9,7 @@ const meta = preview.meta({
     layout: "fullscreen",
     // A whole page outside @kcms/ui; a later change rebuilds it with it.
     themes: false,
+    screenshot: { widths: [390, 1280] },
   },
 });
 

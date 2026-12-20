@@ -75,6 +75,33 @@ services:
       web:
         condition: service_healthy
 
+  # Screenshot tests of every story (npm run test:visual from frontend/).
+  # Only started by name, so `up` runs the end-to-end tests alone.
+  visual:
+    profiles:
+      - visual
+    build:
+      context: .
+      dockerfile: docker/e2e/Dockerfile
+    environment:
+      CI: ${CI:-false}
+      VISUAL: "1"
+    shm_size: 1gb
+    command: ["npm", "run", "test:storybook"]
+    volumes:
+      - ./packages/ui/src:/workspace/packages/ui/src:ro
+      - ./packages/ui/tsconfig.json:/workspace/packages/ui/tsconfig.json:ro
+      - ./frontend/src:/workspace/frontend/src:ro
+      - ./frontend/.storybook:/workspace/frontend/.storybook:ro
+      - ./frontend/vite.config.ts:/workspace/frontend/vite.config.ts:ro
+      - ./frontend/tsconfig.json:/workspace/frontend/tsconfig.json:ro
+      - ./frontend/tsconfig.app.json:/workspace/frontend/tsconfig.app.json:ro
+      - ./frontend/tsconfig.node.json:/workspace/frontend/tsconfig.node.json:ro
+      - ./frontend/tsconfig.e2e.json:/workspace/frontend/tsconfig.e2e.json:ro
+      - ./frontend/tsconfig.architecture.json:/workspace/frontend/tsconfig.architecture.json:ro
+      - ./frontend/tests/screenshots:/workspace/frontend/tests/screenshots
+      - ./frontend/test-results:/workspace/frontend/test-results
+
 volumes:
   database-data:
     name: kcms-e2e-${DB_ENGINE:-mariadb}-database-data

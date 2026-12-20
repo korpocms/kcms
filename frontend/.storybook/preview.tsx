@@ -9,11 +9,16 @@ import "../src/app/presentation/style.css";
  * Renders every story twice, side by side: in the light theme and in the
  * dark theme, so both are checked for accessibility and seen at once.
  * Stories that render a whole page outside @kcms/ui opt out with the
- * parameter `themes: false`.
+ * parameter `themes: false`. The element with the test ID kcms-story is
+ * what the visual tests capture.
  */
 const withThemes: Decorator = (Story, context) => {
   if (context.parameters.themes === false) {
-    return <Story />;
+    return (
+      <div data-testid="kcms-story">
+        <Story />
+      </div>
+    );
   }
   return (
     <div
@@ -39,6 +44,9 @@ export default definePreview({
   decorators: [withThemes],
   parameters: {
     a11y: { test: "error" },
+    // One screenshot at the natural size; views, pages, and templates
+    // set { widths: [390, 1280] }. See .storybook/screenshots.ts.
+    screenshot: { widths: "natural" },
     controls: {
       matchers: {
         color: /(background|color)$/i,

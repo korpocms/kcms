@@ -17,6 +17,8 @@
     "test:storybook": "vitest run --project=storybook",
     "test:architecture": "vitest run --project=architecture",
     "test:e2e": "playwright test",
+    "test:visual": "docker compose -f ../compose.e2e.yaml run --build --rm visual",
+    "test:visual:update": "docker compose -f ../compose.e2e.yaml run --build --rm visual npm run test:storybook -- --update",
     "api:lint": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint --config ../api/redocly.yaml ../api/openapi.yaml"
   },
   "dependencies": {
