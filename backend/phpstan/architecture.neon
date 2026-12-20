@@ -61,3 +61,7 @@ services:
             unprotectedAttribute: %kcms.permissionCheck.unprotectedAttribute%
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Network\OnlyNetworkOpensConnections
+        tags:
+            - phpstan.rules.rule

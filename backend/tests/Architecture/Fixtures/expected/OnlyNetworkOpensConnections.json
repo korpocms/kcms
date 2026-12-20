@@ -1,0 +1,9 @@
+{
+  "matrixId": "ARCH-12",
+  "violations": [
+    { "file": "Core/Mail/Internal/Sender.php", "message": "Function stream_socket_client() may be called only in Core/Network/Internal." },
+    { "file": "Features/Alpha/DataAccess/FeedReader.php", "message": "Function curl_init() may be called only in Core/Network/Internal." },
+    { "file": "Features/Alpha/DataAccess/FeedReader.php", "message": "Function fsockopen() may be called only in Core/Network/Internal." },
+    { "file": "Features/Alpha/DataAccess/FeedReader.php", "message": "Function mail() may be called only in Core/Mail/Internal." }
+  ]
+}
