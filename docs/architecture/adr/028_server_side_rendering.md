@@ -168,7 +168,18 @@ HTML entry. Block definitions belong to the pages feature's domain
 -   A CI test compiles every template and fails on any compile error.
 -   State classes and view models are regular PHP code and are checked at
     PHPStan level 10.
--   Expressions inside templates are not statically checked yet.
+-   Every view has render tests with sample states that cover its
+    branches: empty lists, and optional values both present and absent.
+    The test setup turns PHP warnings into errors, so an undefined
+    variable or a property access on the wrong type fails the test.
+    Mail templates (ADR 031) are tested the same way.
+-   Expressions inside templates are not statically checked. PHPStan
+    extensions for Latte are not used; see the open questions for the
+    proof.
+-   A typo in a branch that no sample state reaches stays undetected.
+    If that turns out to matter, a project check can parse each template
+    with Latte's parser and compare the variables used with the
+    properties of its `{templateType}` class, without rendering.
 
 ## Rationale
 
@@ -232,9 +243,16 @@ technical contract, not business behavior.
 
 ## Open Questions
 
--   [ ] Can a PHPStan extension for Latte, such as
+-   [x] Can a PHPStan extension for Latte, such as
     `efabrica/phpstan-latte`, check template expressions in our setup
-    without Nette?
+    without Nette? No. A proof on PHP 8.5 at PHPStan level 10 showed
+    that version 0.20.0 supports only Latte 3.0, not 3.1, and pulls in
+    the Nette PHPStan extension. Templates rendered directly through
+    `Latte\Engine` are reported as not analysed, and its annotations
+    are ignored outside Nette presenters and controls. Only an
+    experimental custom resolver built on its internals would remain.
+    Render tests with warnings as errors caught the same mistakes in
+    the proof.
 -   [ ] Where exactly is the writable cache directory on hosts, and how
     is it protected from web access?
 -   [ ] How do plugins ship templates and register them with `Rendering`?
@@ -254,6 +272,8 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check templates through Project stakeholders
+                          render tests
   2026-12-20              Render plain text mail  Project stakeholders
                           templates for Mail
   2026-12-20              Limit the block         Project stakeholders
