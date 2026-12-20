@@ -6,6 +6,7 @@
       "frontend/src/**",
       "frontend/e2e/**",
       "frontend/tests/**",
+      "frontend/scripts/**",
       "!frontend/tests/architecture/fixtures",
       "frontend/.storybook/**",
       "frontend/vitest.shims.d.ts",

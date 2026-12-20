@@ -19,7 +19,11 @@
     "test:e2e": "playwright test",
     "test:visual": "docker compose -f ../compose.e2e.yaml run --build --rm visual",
     "test:visual:update": "docker compose -f ../compose.e2e.yaml run --build --rm visual npm run test:storybook -- --update",
-    "api:lint": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint --config ../api/redocly.yaml ../api/openapi.yaml"
+    "api:lint": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint --config ../api/redocly.yaml ../api/openapi.yaml",
+    "api:bundle": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly bundle --config ../api/redocly.yaml ../api/openapi.yaml --ext json --output ../api/dist/openapi.json",
+    "api:types": "node scripts/generate-api-types.ts",
+    "api:generate": "npm run api:bundle && docker compose -f ../compose.yaml run --rm --no-deps php php ../tools/openapi/bin/generate.php && npm run api:types",
+    "api:check": "npm run api:bundle && docker compose -f ../compose.yaml run --rm --no-deps php php ../tools/openapi/bin/generate.php --check && npm run api:types -- --check"
   },
   "dependencies": {
     "@kcms/ui": "0.0.0",
@@ -44,6 +48,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "archunit": "^2.5.5",
+    "openapi-typescript": "^7.13.0",
     "playwright": "^1.65.2",
     "storybook": "^11.0.2",
     "typescript": "^5.9.3",

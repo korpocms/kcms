@@ -1,0 +1,31 @@
+# Fixture spec of the OpenAPI generator tests. Bundle it after a change with
+#   npx redocly bundle openapi.yaml --ext json -o dist/openapi.json
+# from this directory and regenerate the expected files as
+# tools/openapi/README.md describes.
+openapi: 3.1.1
+info:
+  title: Generator fixture
+  version: 0.1.0
+paths:
+  /v1/members.create:
+    $ref: features/members.yaml#/paths/~1v1~1members.create
+  /v2/members.applications.submit:
+    $ref: features/members.yaml#/paths/~1v2~1members.applications.submit
+  /v1/system.tick:
+    $ref: features/system.yaml#/paths/~1v1~1system.tick
+components:
+  schemas:
+    MembersPermission:
+      $ref: features/members.yaml#/components/schemas/MembersPermission
+    MembersErrorCode:
+      $ref: features/members.yaml#/components/schemas/MembersErrorCode
+    ProblemDetails:
+      type: object
+      properties:
+        title:
+          type: string
+        code:
+          type: integer
+      required:
+        - title
+      additionalProperties: false

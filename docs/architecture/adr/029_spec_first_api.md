@@ -120,7 +120,9 @@ api/
     `<Feature>Permission` with an enum of permission names and
     `x-enum-varnames` for the case names. Permissions that may be granted
     to the Visitor role are marked with `x-kcms-visitor-grantable`
-    (ADR 030); the mark is generated into both runtimes. The current
+    (ADR 030); the mark is generated into both runtimes. *(Proposed
+    overnight, pending review:)* the mark is a list of the grantable
+    permission names on the `<Feature>Permission` schema. The current
     user's permissions in API responses are typed as first-party names or
     opaque plugin names (ADR 027).
 -   **Request validation:** every request is validated at runtime by
@@ -163,8 +165,11 @@ api/
     narrow the code per operation (ADR 032).
 -   **Feature mapping:** a feature's spec file maps by name to the PHP
     feature and the TypeScript feature. Generation fails if a target
-    feature is missing, unless the spec file marks the feature as
-    backend-only.
+    feature is missing, unless the feature is marked as backend-only.
+    *(Proposed overnight, pending review:)* the mark is the list
+    `backendOnly` in `tools/openapi/features.json`, not the spec file:
+    bundling keeps only the referenced parts of a feature file, and a
+    marker in the spec would need a new vendor extension.
 -   **No generated API client:** TypeScript receives types only.
     `data-access` adapters send requests through the core `network`
     module.
@@ -234,6 +239,12 @@ Schema validator and a small helper instead.
 
 -   Provide one command that bundles, lints, and regenerates, and one
     that checks generated files are current, for local use and CI.
+    *(Proposed overnight, pending review:)* `npm run api:generate` and
+    `npm run api:check` in `frontend/` bundle the spec, run the PHP
+    generator, and run `openapi-typescript`; linting stays
+    `npm run api:lint`. The PHP generator also writes one spec per
+    feature for `openapi-typescript`, so the feature mapping exists only
+    in the PHP generator ([tools/openapi](../../../tools/openapi/README.md)).
 -   Generated files carry a header naming their source and the command
     that produces them.
 -   The PHP generator runs in the PHP container; the TypeScript generator
@@ -278,6 +289,12 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Define the backend-only Project stakeholders
+                          mark, the visitor mark,
+                          and the generation
+                          commands (proposed
+                          overnight, pending
+                          review)
   2026-12-20              List the supported      Project stakeholders
                           schema keywords and
                           vendor extensions

@@ -1,0 +1,25 @@
+paths:
+  /v1/system.tick:
+    post:
+      operationId: v1/system.tick
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The due work ran.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ranJobs:
+                    type: integer
+                    minimum: 0
+                required:
+                  - ranJobs
+                additionalProperties: false
