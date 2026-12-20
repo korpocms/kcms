@@ -11,7 +11,8 @@
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
     [024_no_loopback_requests.md](./024_no_loopback_requests.md);
-    [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md);
+    [028_server_side_rendering.md](./028_server_side_rendering.md)
 
 ## Context
 
@@ -101,7 +102,9 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 └── Features/<Feature>/
     ├── Presentation/
     │   ├── Api/              <Feature>ApiEntry at the root, internals below
-    │   └── Html/             <Feature>HtmlEntry at the root, internals below
+    │   └── Html/             <Feature>HtmlEntry at the root,
+    │       ├── ViewModels/       block renderers: facade → state
+    │       └── Views/            state classes and Latte templates
     ├── Domain/
     │   ├── PublicApi/        facade and external model
     │   ├── Internal/
@@ -162,8 +165,11 @@ file, the JSON file applies.
 
 | Unit | May use |
 | --- | --- |
-| Entry: files directly in PHP `Api`, `Html` | the same directory's subdirectories, own `PublicApi`, core presentation, cross-cutting |
-| Subdirectories of PHP `Api`, `Html` | own `PublicApi`, core presentation, cross-cutting |
+| Entry: files directly in PHP `Api` | `Api` subdirectories, own `PublicApi`, core presentation, cross-cutting |
+| Subdirectories of PHP `Api` | own `PublicApi`, core presentation, cross-cutting |
+| Entry: files directly in PHP `Html` | own `Html/ViewModels`, `PublicApi`, core presentation, cross-cutting |
+| PHP `Html/ViewModels` | own `Html/Views`, `PublicApi`, core presentation, cross-cutting |
+| PHP `Html/Views` | core `Rendering` only |
 | `presentation/entry` (TS) | own `view-models`, `views`, `public-api`, cross-cutting |
 | `presentation/view-models` (TS) | own `views`, `public-api`, cross-cutting |
 | `presentation/views` (TS) | `@kcms/ui` only |
@@ -202,15 +208,22 @@ Features/Members/Presentation/
 │   └── Models/
 └── Html/
     ├── MembersHtmlEntry.php
-    └── Blocks/
+    ├── ViewModels/
+    └── Views/
 ```
 
 -   An API entry implements a route registration interface of core
     `Http`. It registers the feature's API routes and creates each
     controller only when its route is hit.
--   An HTML entry provides the feature's block renderers (ADR 023). Only
-    the pages feature routes public URLs (ADR 021); its HTML entry
-    registers the public page route.
+-   An HTML entry provides the feature's block renderers (ADR 023) as
+    core `Rendering` block renderer interfaces. `App/Composition` passes
+    them to the pages feature's HTML entry directly; no adapter in `app`
+    is needed. Only the pages feature routes public URLs (ADR 021); its
+    HTML entry registers the public page route.
+-   PHP HTML follows the same split as the frontend (ADR 028): view
+    models in `Html/ViewModels/` call the facade and produce a state;
+    views in `Html/Views/` are readonly state classes and templates that
+    render only that state. `Html` holds no other subdirectories.
 -   `App/Composition` creates each entry with its facade and passes the
     entries to `App/Presentation` as core `Http` interfaces, so
     `App/Presentation` references no feature code.
@@ -230,7 +243,7 @@ Features/Members/Presentation/
 | `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `PluginDiscovery` | `plugin-loader` | data access, restricted | PHP: `Configuration`, `Storage`, `Logging`; TS: `network`, `logging` |
 | `Http` | | presentation | `Configuration`, `Logging`, `Clock`, `Security` |
-| `Rendering` | | presentation | `Logging` |
+| `Rendering` | | presentation | `Logging` (ADR 028) |
 
 Cross-cutting modules may be used by every layer. Further core modules,
 for example migrations, signatures, archives, or scheduling, are added to
@@ -409,13 +422,18 @@ and reviewable. Authorization stays in PHP (ADR 004).
     `Api/` and `Html/`, or are both directories entrypoints as a whole?
     One entry class directly in each directory; subdirectories are
     private.
--   [ ] Which `app` unit adapts feature block renderers to the block
-    extension port of the pages feature?
+-   [x] Which `app` unit adapts feature block renderers to the block
+    extension port of the pages feature? None: block renderers implement
+    a core `Rendering` interface (ADR 028).
+-   [ ] Where do block definitions (attribute schema, validation, child
+    rules) live, given that the pages feature's domain needs them from
+    other features and plugins?
 -   [x] Do identity and permissions become a core module or a feature
     whose ports `app` fills? Both: a cross-cutting `Security` core module
     and an `Access` feature (ADR 027).
--   [ ] How do PHP HTML views separate state from rendering, analogous to
-    the frontend view split?
+-   [x] How do PHP HTML views separate state from rendering, analogous to
+    the frontend view split? `Html/ViewModels/` and `Html/Views/`
+    (ADR 028).
 -   [ ] Which libraries does the frontend use for routing, data loading,
     and state?
 
@@ -432,6 +450,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Split PHP HTML into     Project stakeholders
+                          view models and views
   2026-12-20              Designate one entry     Project stakeholders
                           class per PHP delivery
                           path

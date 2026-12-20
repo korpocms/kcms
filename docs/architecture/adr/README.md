@@ -67,3 +67,5 @@ and link to its replacement.
     Dependency Allow-List
 -   [027_identity_and_permissions.md](./027_identity_and_permissions.md)
     --- Identity and Permissions
+-   [028_server_side_rendering.md](./028_server_side_rendering.md) ---
+    Server-Side Rendering

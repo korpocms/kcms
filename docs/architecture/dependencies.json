@@ -15,7 +15,8 @@
           "path": "Features/{feature}/Presentation/Html",
           "files": "direct"
         },
-        "feature:presentation.html": "Features/{feature}/Presentation/Html",
+        "feature:presentation.html-view-models": "Features/{feature}/Presentation/Html/ViewModels",
+        "feature:presentation.html-views": "Features/{feature}/Presentation/Html/Views",
         "feature:domain.public-api": "Features/{feature}/Domain/PublicApi",
         "feature:domain.assembly": "Features/{feature}/Domain/Internal/Assembly",
         "feature:domain.internal": "Features/{feature}/Domain/Internal",
@@ -64,7 +65,7 @@
           "core:layer:cross-cutting"
         ],
         "feature:presentation.html-entry": [
-          "feature:presentation.html",
+          "feature:presentation.html-view-models",
           "feature:domain.public-api",
           "core:layer:presentation",
           "core:layer:cross-cutting"
@@ -74,11 +75,13 @@
           "core:layer:presentation",
           "core:layer:cross-cutting"
         ],
-        "feature:presentation.html": [
+        "feature:presentation.html-view-models": [
+          "feature:presentation.html-views",
           "feature:domain.public-api",
           "core:layer:presentation",
           "core:layer:cross-cutting"
         ],
+        "feature:presentation.html-views": ["core:Rendering"],
         "feature:domain.public-api": [
           "feature:domain.assembly",
           "feature:domain.internal",

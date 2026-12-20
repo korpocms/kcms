@@ -1,0 +1,259 @@
+# ADR 028: Server-Side Rendering
+
+-   **Number:** 028
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [019_persistent_installation_storage.md](./019_persistent_installation_storage.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
+    [024_no_loopback_requests.md](./024_no_loopback_requests.md);
+    [026_source_layout.md](./026_source_layout.md)
+
+## Context
+
+PHP renders all public pages (ADR 021). A page consists of the page
+chrome rendered by the pages feature and blocks, each rendered by a PHP
+renderer of a core feature or a plugin (ADR 023). Block output must use
+context-aware escaping; a missing escape on a public page is a cross-site
+scripting vulnerability.
+
+Several questions follow:
+
+-   How is the data a block needs kept apart from its markup, so that
+    markup can be previewed and tested with fixed states, as the frontend
+    does with its views (ADR 026)?
+-   How do block renderers of other features and plugins reach the pages
+    feature, when features cannot know each other?
+-   Which template technology renders the markup?
+
+## Decision Drivers
+
+-   Automatic, context-aware escaping in every output context: element
+    content, attributes, URLs, JavaScript, and CSS.
+-   As much static checking as possible at PHPStan level 10.
+-   Markup renderable from a state object alone, without database or
+    request.
+-   Runs on shared hosting: no extra process, only a writable cache
+    directory (ADR 005).
+-   A replaceable engine: features must not depend on it directly.
+-   A license compatible with AGPL-3.0.
+
+## Considered Options
+
+### Option 1: Plain PHP templates
+
+Templates are PHP files that echo escaped values.
+
+**Advantages:**
+
+-   No dependency; PHPStan can analyze templates that declare their state.
+
+**Disadvantages:**
+
+-   Escaping is manual. Each forgotten call is a vulnerability, and the
+    right escaping function depends on the context.
+
+### Option 2: Twig
+
+**Advantages:**
+
+-   Widely used, mature, and escapes HTML automatically.
+
+**Disadvantages:**
+
+-   Other contexts such as attributes or JavaScript need an explicitly
+    chosen escaping strategy.
+-   Templates are invisible to PHPStan.
+
+### Option 3: Latte
+
+**Advantages:**
+
+-   Context-sensitive escaping: Latte detects the output context and
+    escapes accordingly.
+-   Templates declare their parameter class with `{templateType}`, which
+    matches a state class.
+-   Compiles to PHP; a compile check can run in CI.
+-   Actively maintained, supports PHP 8.2 to 8.6, licensed BSD-3-Clause
+    or GPL.
+
+**Disadvantages:**
+
+-   Smaller community than Twig.
+-   Latte does not check the declared types itself. PHPStan analysis of
+    templates needs a third-party extension built around Nette.
+
+### Option 4: Typed PHP view classes
+
+Markup is built in PHP code with escaping by default.
+
+**Advantages:**
+
+-   Fully checked by PHPStan; no dependency.
+
+**Disadvantages:**
+
+-   Verbose and hard to read for larger markup.
+
+## Decision
+
+Adopt option 3, Latte, behind the core `Rendering` module.
+
+### View models and views
+
+The `Html` directory of a feature follows the same split as the frontend
+(ADR 026):
+
+```text
+Features/Members/Presentation/Html/
+├── MembersHtmlEntry.php      provides the block renderers
+├── ViewModels/
+│   └── MemberListBlock.php   attributes + facade → MemberListState
+└── Views/
+    ├── MemberListState.php   readonly state class
+    └── member-list.latte     renders only the state
+```
+
+-   **Views** are a readonly state class with plain values and a Latte
+    template. A template receives exactly one state object, declared with
+    `{templateType}`, and nothing else. Views may use only core
+    `Rendering`.
+-   **View models** are the block renderers. They call the facade, map
+    the external model to a state, and render the state's template
+    through core `Rendering`.
+-   Every view can be rendered from a sample state without database or
+    request. A development-only preview page and snapshot tests use this.
+
+### Core `Rendering`
+
+`Rendering` is a PHP core module in the presentation layer. It provides:
+
+-   **Template rendering:** render a template with its state object into
+    HTML. Only `Rendering` uses Latte; features never reference Latte
+    classes.
+-   **A block renderer interface:** a block type identifier and a method
+    that renders validated attributes in a render context into HTML.
+
+Each feature's HTML entry returns its block renderers as this interface.
+`App/Composition` passes them to the pages feature's HTML entry. The
+plugin contract adapts plugin block renderers to the same interface.
+No feature-specific adapter in `app` is needed.
+
+Block definitions (attribute schema, validation, child rules) belong to
+the domain and are not part of this decision.
+
+### Latte configuration
+
+-   Strict parsing and strict types are enabled.
+-   Raw PHP in templates (`RawPhpExtension`) is not enabled.
+-   Values that are already HTML, such as rendered child blocks, are
+    passed as Latte's HTML string type, so templates never need
+    `|noescape`.
+-   Automatic recompilation is enabled in development and disabled in
+    production.
+
+### Compile cache
+
+-   Latte compiles templates into PHP files in a cache directory. The
+    cache is disposable: it lives in the installation's writable cache
+    directory, not in persistent storage (ADR 019), and may be deleted at
+    any time.
+-   After an install or update, the cache is warmed in-process, not
+    through requests to the instance (ADR 024).
+
+### Checks
+
+-   A CI test compiles every template and fails on any compile error.
+-   State classes and view models are regular PHP code and are checked at
+    PHPStan level 10.
+-   Expressions inside templates are not statically checked yet.
+
+## Rationale
+
+Escaping is the deciding criterion. Latte detects the output context
+itself, so a missing or wrong escaping strategy cannot occur in normal
+templates. Twig escapes HTML by default but needs explicit strategies for
+other contexts; plain PHP templates rely entirely on discipline.
+
+The state class carries the typing: view models and states are checked
+by PHPStan, and `{templateType}` binds a template to its state. The
+remaining gap, expressions inside templates, is smaller than the escaping
+risk of the alternatives and can be closed later.
+
+Placing the block renderer interface in core `Rendering` removes the need
+for adapters in `app`: a block renderer is a technical contract, not
+business behavior.
+
+## Consequences
+
+### Positive Consequences
+
+-   Output is escaped by context without template authors choosing a
+    strategy.
+-   Markup is previewable and testable with fixed states.
+-   Block renderers of features and plugins share one interface.
+-   Latte can be replaced by changing only core `Rendering` and the
+    templates.
+
+### Negative Consequences / Trade-offs
+
+-   A new runtime dependency ships with every release.
+-   A typo in a template expression is found by tests or at runtime, not
+    by PHPStan.
+-   The installation needs a writable cache directory.
+
+### Neutral Consequences
+
+-   Templates use Latte syntax, which contributors need to learn.
+
+## Implementation Notes
+
+-   Add `latte/latte` to the backend Composer dependencies when
+    `Rendering` is implemented.
+-   Template files live next to their state class in `Views/`.
+-   Block render failures are caught at the block boundary as ADR 023
+    requires; `Rendering` logs them through `Logging`.
+
+## Security Considerations
+
+-   Context-sensitive escaping is the main protection against cross-site
+    scripting in public output. `|noescape` is not used in templates;
+    trusted HTML enters only as Latte's HTML string type, created in
+    view models or `Rendering`.
+-   Raw PHP in templates stays disabled.
+-   Plugin templates are trusted code under the plugin trust model
+    (ADR 009); Latte's sandbox is not used. If administrators ever edit
+    templates, the sandbox must be reconsidered.
+-   The compile cache contains executable PHP. It must not be writable
+    through uploads and must not be reachable from the web.
+
+## Open Questions
+
+-   [ ] Can a PHPStan extension for Latte, such as
+    `efabrica/phpstan-latte`, check template expressions in our setup
+    without Nette?
+-   [ ] Where exactly is the writable cache directory on hosts, and how
+    is it protected from web access?
+-   [ ] How do plugins ship templates and register them with `Rendering`?
+
+## References
+
+-   [Latte type system](https://latte.nette.org/en/type-system)
+-   [Latte in PHP: cache, linter, strict mode](https://latte.nette.org/en/develop)
+-   [latte/latte on Packagist](https://packagist.org/packages/latte/latte)
+-   [efabrica/phpstan-latte](https://packagist.org/packages/efabrica/phpstan-latte)
+-   021_public_page_rendering_and_seo.md
+-   023_block_type_and_plugin_extension_contract.md
+-   026_source_layout.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------
