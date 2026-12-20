@@ -233,8 +233,9 @@ Files are kebab-case, components PascalCase.
     of `packages/ui/package.json`. `primitives` and `tokens` are not;
     style and story files of the exported layers are not either.
 -   Plugins use `@kcms/ui` too, so its exports are a contract. Plugins
-    must share the host's single runtime instance of `@kcms/ui`;
-    how is an open question in ADR 012.
+    share the host's single runtime instance of `@kcms/ui` through an
+    import map; they may use icons, atoms, molecules, and organisms
+    (ADR 012).
 
 ### Styling and themes
 
@@ -414,8 +415,9 @@ sends no requests to font services.
 
 ## Open Questions
 
--   [ ] How do plugins share the host's single runtime instance of
-    `@kcms/ui`? See ADR 012.
+-   [x] How do plugins share the host's single runtime instance of
+    `@kcms/ui`? Through the import map of the SPA, which resolves
+    `@kcms/ui/` to the host's copy (ADR 012).
 -   [ ] How do the public PHP pages reuse the CSS variables?
 -   [ ] How is the primary colour configured?
 
@@ -436,6 +438,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Share @kcms/ui with     Project stakeholders
+                          plugins through the
+                          import map
   2026-12-20              Check the end-to-end    Project stakeholders
                           pages with axe
   2026-12-20              Describe the i18n API   Project stakeholders

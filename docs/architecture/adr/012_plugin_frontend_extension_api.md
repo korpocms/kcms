@@ -90,7 +90,10 @@ an import map in the SPA's HTML page:
     it. Two copies of React would break hooks and context.
 -   The set of shared libraries is fixed for each core build, so the
     core build generates the import map and emits each shared library
-    as a separate, stably named file. No server-side work is needed.
+    as a separate, stably named file. `@kcms/ui` is imported by subpath
+    (ADR 034), so the map has a prefix entry for `@kcms/ui/` and the
+    build emits one file per exported module. No server-side work is
+    needed.
 -   A proof confirms the Vite configuration before implementation.
 
 Module federation was not chosen: it adds a bundler-specific runtime
@@ -112,11 +115,12 @@ happens only in a core major release that also drops the previous
 contract major. The backend may support two contract majors side by
 side (ADR 011); the frontend cannot.
 
-**UI components.** Plugins may use the public exports of these
-`@kcms/ui` layers (ADR 026): tokens, icons, atoms, molecules, and
-organisms. They build their screens from the same forms, tables, and
-dialogs as the core. Templates and the root stay internal: plugin
-routes render inside the application shell, which the core provides.
+**UI components.** Plugins may use the exports of these `@kcms/ui`
+layers (ADR 034): icons, atoms, molecules, and organisms. They build
+their screens from the same forms, tables, and dialogs as the core.
+Templates and the root stay internal: plugin routes render inside the
+application shell, which the core provides. Tokens and primitives are
+not exported at all (ADR 034).
 Every exposed component is part of the contract, so a breaking change
 to its props follows the rules for shared library majors above.
 
@@ -251,8 +255,13 @@ tooling.
 -   [x] What happens when a plugin bundle fails to load? The plugin is
     marked failed and its routes show an error boundary.
 -   [x] Which shared UI components does the host API expose to plugins?
-    The public exports of the `@kcms/ui` layers tokens through
-    organisms, not templates or the root (see UI components).
+    The exports of the `@kcms/ui` layers icons through organisms, not
+    templates or the root (see UI components).
+-   [x] How do plugins share the host's single runtime instance of
+    `@kcms/ui` (ADR 034), so they use the same components, theme, and
+    React Aria context instead of bundling their own copy? Through the
+    import map, which resolves `@kcms/ui/` to the host's copy (see
+    Module format and Shared libraries).
 
 ## References
 
@@ -276,6 +285,8 @@ tooling.
                           and UI layers; copy
                           static files to the
                           web root
+  2026-12-20              Align the plugin UI     Project stakeholders
+                          layers with ADR 034
   2026-12-20              Add the shared @kcms/ui Project stakeholders
                           runtime instance as an
                           open question
