@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-10",
+  "violations": [
+    { "file": "App/Plugins/GalleryAdapter.php", "dependsOn": "KcmsPlugin\\Gallery\\GalleryPlugin" }
+  ]
+}

@@ -25,6 +25,7 @@
             <exclude>tests/Architecture/Rules/Persistence/DoctrineStaysInDataAccess.php</exclude>
             <exclude>tests/Architecture/Rules/Packages/PackagesDoNotUseApplicationCode.php</exclude>
             <exclude>tests/Architecture/Rules/Tooling/ApplicationDoesNotUseTools.php</exclude>
+            <exclude>tests/Architecture/Rules/Plugins/PluginNamespacesStayInDiscovery.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
