@@ -83,7 +83,8 @@ steps run as scheduled work (ADR 033):
     not touch the database.
 3.  Take a snapshot of the database in `tmp/` of the data directory
     (ADR 019). A plugin installation or update covers only the plugin's
-    own tables.
+    own tables. The log table is never part of a snapshot, so a restore
+    keeps the entries that explain a failure (ADR 035).
 4.  Run the migrations: core first, then plugins in dependency order
     (ADR 007).
 5.  Activate the new code, end the pause, and warm the caches of the new
@@ -166,6 +167,8 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Keep the log table out  Project stakeholders
+                          of snapshots
   2026-12-20              Run updates silently    Project stakeholders
                           with a short pause,
                           snapshot, and automatic

@@ -320,6 +320,9 @@ ADRs:
 -   `Scheduler`: scheduled work (ADR 033).
 -   `Mail`: outgoing mail (ADR 031).
 -   `Rendering`: server-side HTML rendering (ADR 028).
+-   `Logging`: the log, written through a sink port that `Database`
+    implements; `logging` in TypeScript has a sink port that `network`
+    implements (ADR 035).
 
 Cross-cutting modules may be used by every layer. Further core modules,
 for example migrations, signatures, archives, or scheduling, are added to
@@ -545,6 +548,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Write logs through sink Project stakeholders
+                          ports (ADR 035)
   2026-12-20              Restrict the i18n core  Project stakeholders
                           module to presentation
   2026-12-20              Add feature messages    Project stakeholders

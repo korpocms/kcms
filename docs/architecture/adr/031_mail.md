@@ -172,8 +172,8 @@ yet.
 -   Tests use a fake SMTP server or a test double of the `Mail` API; they
     never send real mail.
 -   The send log is a log like any other: its entries expire after the
-    general log retention of **90 days** and are deleted as expiring rows
-    (ADR 033). The retention is configurable.
+    general log retention of **90 days** (ADR 035) and are deleted as
+    expiring rows (ADR 033). The retention is configurable.
 
 ## Security Considerations
 

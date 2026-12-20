@@ -78,3 +78,4 @@ and link to its replacement.
     API Conventions
 -   [033_scheduled_work.md](./033_scheduled_work.md) --- Scheduled Work
 -   [034_design_system.md](./034_design_system.md) --- Design System
+-   [035_logging.md](./035_logging.md) --- Logging
