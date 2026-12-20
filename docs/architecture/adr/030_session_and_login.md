@@ -116,6 +116,12 @@ Adopt option 3.
     does not reveal whether an account exists.
 -   Link tokens are random, stored only as hashes, and invalid after use
     or expiry.
+-   Activation links are valid for **7 days**, reset links for
+    **1 hour**. Both are configurable. A new link invalidates older
+    unused links of the same kind.
+-   An expired activation needs no extra function: the account exists
+    without a password, so "Forgot password" sends a reset link that
+    sets the first password. The activation mail says so.
 
 ### Sessions
 
@@ -249,7 +255,8 @@ confirms the address.
     application kept before deletion, if at all? No notification; a
     rejected application is deleted at once, an unreviewed one after
     90 days.
--   [ ] How long are activation and reset links valid?
+-   [x] How long are activation and reset links valid? Activation
+    7 days, reset 1 hour, both configurable.
 -   [ ] Which minimum password length applies?
 -   [x] Which permissions do anonymous visitors hold by default
     (ADR 027)? Those of the built-in Visitor role; by default only
@@ -271,7 +278,8 @@ confirms the address.
   2026-12-20              Limit applications to   Project stakeholders
                           name and e-mail; delete
                           rejected applications
-                          silently
+                          silently; set link
+                          lifetimes
   2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 
