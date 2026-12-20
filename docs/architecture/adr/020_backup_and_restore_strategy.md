@@ -73,6 +73,24 @@ Application code may be excluded because it is reproducible from
 verified core and plugin packages, but backup metadata should record the
 CMS and plugin versions needed for restoration.
 
+### Creating backups
+
+-   **On demand:** an administrator starts a backup in the
+    administration area. The archive is built in steps by scheduled
+    work (ADR 033) and downloaded through the API after a permission
+    check.
+-   **Not kept on the server:** the archive is deleted once it has been
+    downloaded, and after 24 hours at the latest, as an expiring row
+    (ADR 033). There are no scheduled backups stored on the server:
+    they would not survive the loss of the server, and they would keep
+    personal data in the document root behind a deny rule (ADR 025).
+-   **Host backups:** the documentation points administrators to their
+    host's own backups for disaster recovery. The downloaded archive is
+    the association's own portable copy and the basis for restoring
+    into a fresh installation.
+-   **Release:** backups are not part of the first development release
+    (ADR 001).
+
 ## Rationale
 
 This reflects the separation between replaceable code and durable
@@ -118,8 +136,10 @@ backup archives as sensitive data.
 
 ## Open Questions
 
--   [ ] Should backup creation be built into the CMS or delegated to
-    hosting cron and external tools?
+-   [x] Should backup creation be built into the CMS or delegated to
+    hosting cron and external tools? Built in as a download on demand
+    that is not kept on the server; host backups cover disaster
+    recovery (see Creating backups).
 -   [ ] How will large file collections and interrupted backups be
     handled?
 -   [ ] Should the CMS support remote backup destinations in the first
@@ -137,6 +157,9 @@ backup archives as sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Create backups as a     Project stakeholders
+                          download on demand
+
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
