@@ -74,3 +74,5 @@ and link to its replacement.
 -   [030_session_and_login.md](./030_session_and_login.md) --- Accounts,
     Login, and Sessions
 -   [031_mail.md](./031_mail.md) --- Mail
+-   [032_rpc_api_conventions.md](./032_rpc_api_conventions.md) --- RPC
+    API Conventions

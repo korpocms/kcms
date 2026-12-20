@@ -210,7 +210,9 @@ Schema validator and a small helper instead.
 -   [ ] Does the PHP generator read the spec with a parser library such
     as `devizzent/cebe-php-openapi`, or with plain JSON decoding of the
     bundled spec?
--   [ ] How are API versions expressed in the spec (ADR 004)?
+-   [x] How are API versions expressed in the spec (ADR 004)? As one
+    path per operation version, `/api/v<n>/<feature>.<operation>`
+    (ADR 032).
 
 ## References
 
@@ -227,6 +229,8 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Express versions per    Project stakeholders
+                          operation (ADR 032)
   2026-12-20              Mark permissions        Project stakeholders
                           grantable to visitors
   2026-12-20              Initial proposal        Project stakeholders

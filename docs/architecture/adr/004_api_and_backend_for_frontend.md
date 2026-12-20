@@ -104,8 +104,8 @@ tables.
 
 ### Neutral Consequences
 
--   The API may use resource-oriented endpoints for CRUD and explicit
-    action endpoints for workflows.
+-   The API uses RPC-style operations over `POST` with versions per
+    operation (ADR 032).
 
 ## Implementation Notes
 
@@ -124,7 +124,8 @@ administrative operations.
 
 ## Open Questions
 
--   [ ] Should the API be versioned from its first release?
+-   [x] Should the API be versioned from its first release? Yes, per
+    operation, starting at `v1` (ADR 032).
 -   [x] Which authentication/session strategy best fits shared hosting?
     Database sessions with an HttpOnly cookie (ADR 030).
 
@@ -140,6 +141,8 @@ administrative operations.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Adopt the RPC           Project stakeholders
+                          conventions of ADR 032
   2026-12-20              Settle sessions in      Project stakeholders
                           ADR 030
   2026-12-20              Define the API spec-    Project stakeholders

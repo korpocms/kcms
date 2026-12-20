@@ -136,7 +136,9 @@ module wires them into the application:
 
 -   API routes are mounted under `/api/plugins/<plugin-id>/` and pass
     through the same authentication, validation, and authorization
-    pipeline as core routes.
+    pipeline as core routes. Below that prefix they follow the RPC
+    conventions of ADR 032: `v<n>/<area>.<operation>`, versioned per
+    operation.
 -   Permissions and navigation entries go to the corresponding core
     registries.
 -   Block types go to the block registry defined in ADR 023.
@@ -270,6 +272,9 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Follow the RPC          Project stakeholders
+                          conventions of ADR 032
+                          below the plugin prefix
   2026-12-07              Define discovery,       Project stakeholders
                           plugin context, curated
                           business contracts,
