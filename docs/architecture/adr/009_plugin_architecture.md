@@ -195,9 +195,11 @@ them against current sources before accepting this ADR.
 ## Open Questions
 
 -   [x] Which extension points are required for the first release?
-    Exactly those of ADRs 011, 012, and 023: API routes, permissions,
-    navigation, migrations, block types, application routes, and block
-    editor components, plus the services of the plugin context.
+    Exactly those of ADRs 011 and 012: API routes, permissions,
+    navigation, migrations, and application routes, plus the services
+    of the plugin context. Block types and block editor components
+    (ADR 023) follow with the block-based page editor, which is not part
+    of the first development versions.
     Scheduled jobs (ADR 033), mail (ADR 031), and event listeners are
     opened to plugins only when a concrete plugin needs them.
 -   [x] Will plugins be allowed to depend on other plugins? Not in the
@@ -225,7 +227,8 @@ them against current sources before accepting this ADR.
   2026-12-20              Fix the extension       Project stakeholders
                           points of the first
                           release; reject plugin
-                          dependencies
+                          dependencies; postpone
+                          plugin blocks
   2026-12-07              Place plugins outside   Project stakeholders
                           the first-party module
                           graph; record trust

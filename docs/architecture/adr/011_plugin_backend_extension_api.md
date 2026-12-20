@@ -257,7 +257,8 @@ compatibility declaration in the manifest meaningful.
 ## Implementation Notes
 
 -   Registries for the first release: API routes and handlers,
-    permissions, navigation metadata, migrations, and block types.
+    permissions, navigation metadata, and migrations. The block type
+    registry follows with the block-based page editor (ADR 023).
 -   Plugins do not register public page routes. Public-page block
     renderers are registered through the contract in ADR 023.
 -   Registration runs on every request for enabled plugins; keep entry
@@ -315,7 +316,8 @@ code (ADR 009).
                           hooks; ship no business
                           contracts at first;
                           defer events; version
-                          the contract on its own
+                          the contract on its own;
+                          postpone block types
   2026-12-20              Add the template        Project stakeholders
                           renderer to the plugin
                           context

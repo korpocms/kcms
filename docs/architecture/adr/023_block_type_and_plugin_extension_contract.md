@@ -227,10 +227,12 @@ exceptions or stack traces to public visitors.
 
 -   [ ] What manifest format and registration interface should describe
     block schemas, editor controls, renderers, and assets? Postponed:
-    blocks are not part of the first development versions.
+    the block-based page editor, core blocks included, is not part of
+    the first development versions.
 -   [ ] Which layout and content blocks belong in the first release?
+    Postponed with the block-based page editor.
 -   [ ] How should the plugin overview find and display affected page
-    revisions efficiently?
+    revisions efficiently? Postponed with the block-based page editor.
 
 ## References
 
@@ -249,7 +251,7 @@ exceptions or stack traces to public visitors.
   2026-12-20              Deliver plugin block    Project stakeholders
                           assets as static files;
                           postpone the block
-                          definition format
+                          editor
   2026-12-20              Show only public events Project stakeholders
                           in the calendar block
   2026-12-20              Assign the block        Project stakeholders
