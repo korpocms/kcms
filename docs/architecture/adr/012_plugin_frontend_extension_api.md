@@ -76,9 +76,26 @@ Use prebuilt frontend bundles that the core React application at `/app/`
 can discover and load dynamically. The production installation must
 not need Node.js to install or activate a plugin. These bundles
 contribute application UI only; plugin public-page blocks use the
-separate contract in ADR 023. The precise module format and shared React
-dependency strategy will be specified before the plugin API is
-finalized.
+separate contract in ADR 023.
+
+**Module format.** Plugin bundles are native ES modules. The loader
+imports a bundle's entry with a dynamic `import()` of the URL from the
+plugin metadata. Shared libraries, such as React, are resolved through
+an import map in the SPA's HTML page:
+
+-   The bundle keeps bare imports such as `import { useState } from
+    "react"`; the plugin build marks shared libraries as external.
+-   The import map points those names at the core's own copies, so a
+    plugin component runs on the same React as the application around
+    it. Two copies of React would break hooks and context.
+-   The set of shared libraries is fixed for each core build, so the
+    core build generates the import map and emits each shared library
+    as a separate, stably named file. No server-side work is needed.
+-   A proof confirms the Vite configuration before implementation.
+
+Module federation was not chosen: it adds a bundler-specific runtime
+and ties core and plugins to one bundler plugin, for flexibility in
+sharing dependencies that a fixed set does not need.
 
 **Discovery.** The SPA learns about plugins only from backend metadata
 for enabled plugins (ADR 011). A single core loader module imports
@@ -190,8 +207,9 @@ tooling.
 
 ## Open Questions
 
--   [ ] Use native ES modules, import maps, or another module federation
-    approach?
+-   [x] Use native ES modules, import maps, or another module federation
+    approach? Native ES modules, with shared libraries resolved through
+    an import map that the core build generates (see Module format).
 -   [ ] How will React and shared UI dependencies be versioned and
     deduplicated?
 -   [x] What happens when a plugin bundle fails to load? The plugin is
@@ -216,6 +234,9 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Load plugin bundles as  Project stakeholders
+                          ES modules with an
+                          import map
   2026-12-20              Add the shared @kcms/ui Project stakeholders
                           runtime instance as an
                           open question
