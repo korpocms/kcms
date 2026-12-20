@@ -1,0 +1,6 @@
+[
+  {
+    "file": "packages/ui/button-label.ts",
+    "detail": "line 4: imports core/logging/public-api/logger.ts, which is application code (package:ui)"
+  }
+]

@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import type { CheckContext } from "./architecture-rule";
@@ -95,6 +96,39 @@ export function sourceFiles(
         entry.file !== null && !entry.file.split("/").includes("node_modules"),
     )
     .sort((a, b) => a.file.localeCompare(b.file));
+}
+
+/**
+ * The TypeScript files on disk below the directory, parsed on their own
+ * and sorted by path, for code that no tsconfig includes yet, such as the
+ * packages. Returns no files if the directory does not exist.
+ */
+export function filesOnDisk(directory: string): SourceFile[] {
+  if (!existsSync(directory)) {
+    return [];
+  }
+  return readdirSync(directory, { recursive: true, encoding: "utf8" })
+    .map((file) => file.split(path.sep).join("/"))
+    .filter(
+      (file) =>
+        /\.tsx?$/.test(file) &&
+        !file.endsWith(".d.ts") &&
+        !file.split("/").includes("node_modules"),
+    )
+    .sort()
+    .map((file) => {
+      const fileName = path.join(directory, file);
+      return {
+        file,
+        syntax: ts.createSourceFile(
+          fileName,
+          readFileSync(fileName, "utf8"),
+          ts.ScriptTarget.Latest,
+          true,
+          file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+        ),
+      };
+    });
 }
 
 /**
