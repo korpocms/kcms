@@ -93,6 +93,21 @@ an import map in the SPA's HTML page:
     as a separate, stably named file. No server-side work is needed.
 -   A proof confirms the Vite configuration before implementation.
 
+**Shared libraries.** Only libraries that must exist once per page are
+shared: `react`, `react-dom`, `react/jsx-runtime`, `@kcms/ui`, and the
+host API. Plugins bundle every other library, such as a data-loading or
+chart library, as a private copy; nothing of it crosses into the core,
+so the core can change its own libraries freely.
+
+The versions of shared libraries are part of the contract. The npm
+contract package declares them as peer dependencies, so plugins are
+built against the right versions. A minor upgrade of a shared library
+fits a contract minor. A major upgrade requires a new contract major,
+and because a page runs only one copy of each shared library, it
+happens only in a core major release that also drops the previous
+contract major. The backend may support two contract majors side by
+side (ADR 011); the frontend cannot.
+
 Module federation was not chosen: it adds a bundler-specific runtime
 and ties core and plugins to one bundler plugin, for flexibility in
 sharing dependencies that a fixed set does not need.
@@ -210,8 +225,10 @@ tooling.
 -   [x] Use native ES modules, import maps, or another module federation
     approach? Native ES modules, with shared libraries resolved through
     an import map that the core build generates (see Module format).
--   [ ] How will React and shared UI dependencies be versioned and
-    deduplicated?
+-   [x] How will React and shared UI dependencies be versioned and
+    deduplicated? Deduplicated by the import map; their majors change
+    only in a core major that drops the previous contract major (see
+    Shared libraries).
 -   [x] What happens when a plugin bundle fails to load? The plugin is
     marked failed and its routes show an error boundary.
 -   [ ] Which shared UI components does the host API expose to plugins?
@@ -236,7 +253,8 @@ tooling.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Load plugin bundles as  Project stakeholders
                           ES modules with an
-                          import map
+                          import map; share a
+                          fixed set of libraries
   2026-12-20              Add the shared @kcms/ui Project stakeholders
                           runtime instance as an
                           open question
