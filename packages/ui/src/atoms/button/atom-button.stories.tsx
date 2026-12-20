@@ -1,0 +1,112 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, userEvent } from "storybook/test";
+import { AtomButton } from "./atom-button.tsx";
+
+const meta = {
+  title: "Atoms/Button",
+  component: AtomButton,
+  args: {
+    label: "Speichern",
+    onPress: fn(),
+  },
+} satisfies Meta<typeof AtomButton>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Primary: Story = {
+  args: { role: "primary" },
+};
+
+export const Secondary: Story = {
+  args: { role: "secondary", label: "Entwurf speichern" },
+};
+
+export const Quiet: Story = {
+  args: { role: "quiet", label: "Abbrechen" },
+};
+
+export const Danger: Story = {
+  args: { role: "danger", label: "Löschen" },
+};
+
+export const Enabled: Story = {
+  args: { state: "enabled" },
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Speichern" });
+    await userEvent.click(button);
+    await expect(args.onPress).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const KeyboardFocus: Story = {
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Speichern" });
+    await userEvent.tab();
+    await expect(button).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onPress).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard(" ");
+    await expect(args.onPress).toHaveBeenCalledTimes(2);
+    // The focus stays on the button, so the screenshot shows the ring.
+    await expect(button).toHaveAttribute("data-focus-visible", "true");
+  },
+};
+
+export const Disabled: Story = {
+  args: { state: "disabled" },
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Speichern" });
+    await expect(button).toBeDisabled();
+    await userEvent.click(button, { pointerEventsCheck: 0 });
+    await expect(args.onPress).not.toHaveBeenCalled();
+  },
+};
+
+export const DisabledSecondary: Story = {
+  args: { state: "disabled", role: "secondary" },
+};
+
+export const DisabledQuiet: Story = {
+  args: { state: "disabled", role: "quiet" },
+};
+
+export const DisabledDanger: Story = {
+  args: { state: "disabled", role: "danger", label: "Löschen" },
+};
+
+export const Pending: Story = {
+  args: { state: "pending" },
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Speichern" });
+    await expect(button).toHaveAttribute("data-pending", "true");
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onPress).not.toHaveBeenCalled();
+    button.blur();
+  },
+};
+
+export const PendingSecondary: Story = {
+  args: { state: "pending", role: "secondary", label: "Entwurf speichern" },
+};
+
+export const PendingQuiet: Story = {
+  args: { state: "pending", role: "quiet", label: "Abbrechen" },
+};
+
+export const PendingDanger: Story = {
+  args: { state: "pending", role: "danger", label: "Löschen" },
+};
+
+export const TypeSubmit: Story = {
+  args: { type: "submit" },
+  play: async ({ canvas }) => {
+    for (const button of canvas.getAllByRole("button", { name: "Speichern" })) {
+      await expect(button).toHaveAttribute("type", "submit");
+    }
+  },
+};
