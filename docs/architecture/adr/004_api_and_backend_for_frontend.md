@@ -125,7 +125,8 @@ administrative operations.
 ## Open Questions
 
 -   [ ] Should the API be versioned from its first release?
--   [ ] Which authentication/session strategy best fits shared hosting?
+-   [x] Which authentication/session strategy best fits shared hosting?
+    Database sessions with an HttpOnly cookie (ADR 030).
 
 ## References
 
@@ -139,6 +140,8 @@ administrative operations.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Settle sessions in      Project stakeholders
+                          ADR 030
   2026-12-20              Define the API spec-    Project stakeholders
                           first (ADR 029)
   2026-11-22              Initial proposal based  Project stakeholders

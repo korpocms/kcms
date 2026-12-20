@@ -285,8 +285,10 @@ features.
 -   [x] Are the TypeScript permission names generated from PHP, or
     compared by a contract test? Neither: both runtimes are generated
     from the OpenAPI spec (ADR 029).
--   [ ] Which session and login mechanism does `Access` use?
--   [ ] Which permissions do anonymous visitors hold by default?
+-   [x] Which session and login mechanism does `Access` use? Database
+    sessions with an HttpOnly cookie (ADR 030).
+-   [ ] Which permissions do anonymous visitors hold by default? Moved to
+    ADR 030.
 
 ## References
 
@@ -299,6 +301,8 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to ADR 030 for    Project stakeholders
+                          sessions and login
   2026-12-20              Generate permissions    Project stakeholders
                           from the OpenAPI spec;
                           type plugin permissions

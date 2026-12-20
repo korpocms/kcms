@@ -1,0 +1,243 @@
+# ADR 030: Accounts, Login, and Sessions
+
+-   **Number:** 030
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [024_no_loopback_requests.md](./024_no_loopback_requests.md);
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md);
+    [031_mail.md](./031_mail.md)
+
+## Context
+
+ADR 027 assigns users, roles, and login to the `Access` feature and has
+`app` resolve a principal for every request. This ADR defines how
+accounts are created, how users log in, and how sessions work.
+
+-   The SPA at `/app/`, the API at `/api/`, and the PHP-rendered pages
+    share one origin. Authenticated page previews are rendered by PHP
+    (ADR 021), so authentication must work for API requests and PHP pages
+    alike.
+-   Shared hosting offers only PHP and the database (ADR 005).
+-   Browser storage must not hold sensitive data (ARCH-13).
+-   New members apply for an account; a person with the right permission
+    accepts or rejects the application.
+
+## Decision Drivers
+
+-   Sessions that can be revoked immediately, for example when an account
+    is blocked or a password changes.
+-   No dependency on host-specific session configuration.
+-   Parallel API requests from the SPA must not block each other.
+-   Protection against cross-site request forgery and brute force without
+    external services.
+-   No global state (ADR 026).
+
+## Considered Options
+
+### Option 1: Tokens in browser storage
+
+**Advantages:**
+
+-   Independent of cookies.
+
+**Disadvantages:**
+
+-   Readable by any script after a cross-site scripting flaw, hard to
+    revoke, and against ARCH-13.
+
+### Option 2: PHP's built-in sessions
+
+**Advantages:**
+
+-   Built in, familiar from the previous version of the product.
+
+**Disadvantages:**
+
+-   Session files are locked for the duration of a request unless they are
+    opened read-only; parallel SPA requests then run one after another.
+-   Some hosts delete session files by a system job using the system's
+    lifetime, not the application's, which logs users out early unless
+    the storage path is changed at runtime.
+-   Sessions cannot be found by user, so revoking all sessions of a user
+    needs extra bookkeeping.
+-   `$_SESSION` is global mutable state.
+
+### Option 3: Own sessions in the database with an HttpOnly cookie
+
+**Advantages:**
+
+-   No locking, deterministic expiry, revocation per session or per user.
+-   An ordinary repository behind a port of the `Access` feature.
+
+**Disadvantages:**
+
+-   Timeouts, rotation, and cleanup are our own code. Option 2 needs most
+    of them as well.
+
+## Decision
+
+Adopt option 3.
+
+### Accounts through applications
+
+-   There is no self-registration. A prospective member submits an
+    application through a form in the SPA, reachable without login
+    through a "Sign up" link below the login form.
+-   The application form is protected against automated submissions by
+    rate limiting per IP address and a hidden honeypot field. No external
+    CAPTCHA service is used.
+-   Applications are listed in the SPA for users holding the
+    `Access` permission to review applications. Roles decide who holds
+    it, for example administrators or office holders.
+-   **Acceptance** creates the account without a password and sends an
+    e-mail with a single-use link to set it (ADR 031). Using the link
+    confirms the e-mail address.
+-   **Rejection** deletes the application, because it contains personal
+    data.
+
+### Passwords
+
+-   Hashed with `password_hash`, using Argon2id where PHP supports it and
+    `PASSWORD_DEFAULT` otherwise. Hashes are upgraded with
+    `password_needs_rehash` on login.
+-   Password reset uses the same single-use link mechanism as account
+    activation, with a short validity. The response to a reset request
+    does not reveal whether an account exists.
+-   Link tokens are random, stored only as hashes, and invalid after use
+    or expiry.
+
+### Sessions
+
+-   A session token is 32 bytes from `random_bytes`. The database stores
+    only its SHA-256 hash, so a database leak does not yield valid
+    sessions.
+-   The token travels in a cookie with `HttpOnly`, `Secure`,
+    `SameSite=Lax`, `Path=/`, and the `__Host-` name prefix.
+-   Login creates a new session; changes to the user's roles or password
+    replace it, which prevents session fixation.
+-   Sessions expire after **1 day of inactivity** and **30 days** at most.
+    Both are configurable. The last-activity time is written at most
+    every few minutes, not on every request.
+-   Logout deletes the session. Users can end all their other sessions.
+    Changing a password or blocking an account ends all sessions of that
+    user.
+-   Expired sessions are deleted in-process during ordinary requests, in
+    small batches.
+
+### Request flow
+
+-   Core `Http` reads and writes cookies; it knows nothing about
+    sessions.
+-   For every request, `App/Composition` passes the session cookie to the
+    `Access` facade, which returns the principal; `app` hands it to core
+    `Security` (ADR 027). Without a valid session the principal is
+    anonymous.
+-   The SPA asks the API for the current session when it loads and shows
+    the login when there is none. The login, application, password, and
+    application review screens belong to the `Access` feature's frontend.
+-   On logout the frontend also clears plugin browser storage (ADR 012).
+
+### Cross-site request forgery
+
+-   `SameSite=Lax` keeps the cookie out of most cross-site requests.
+-   In addition, the backend rejects every request whose method is not
+    `GET`, `HEAD`, or `OPTIONS` if its `Origin` header is missing or not
+    one of the instance's origins.
+-   `GET` requests never change state.
+
+### Brute force
+
+Failed logins and application submissions are counted per account and
+per IP address in the database. Repeated failures cause increasing
+delays before the next attempt is accepted.
+
+### Out of scope
+
+-   Two-factor authentication and passkeys are not planned.
+-   "Stay signed in" is not offered; it can be added later if needed.
+
+## Rationale
+
+Database sessions are the only option that ends a blocked member's
+access immediately and that works the same on every host. PHP's built-in
+sessions can be made to work with read-only opening and a private storage
+path, but they still cannot be revoked per user and rely on global state.
+
+Cookies with `HttpOnly` keep the token away from scripts and serve the
+SPA and PHP-rendered previews alike. The `Origin` check together with
+`SameSite=Lax` follows the OWASP recommendation and needs no tokens in
+the SPA.
+
+Applications instead of self-registration match how student
+associations admit members. Setting the password through an e-mail link
+after acceptance avoids storing credentials for rejected applicants and
+confirms the address.
+
+## Consequences
+
+### Positive Consequences
+
+-   Sessions can be listed and revoked per user.
+-   Parallel API requests do not block each other.
+-   No host-specific session configuration is involved.
+
+### Negative Consequences / Trade-offs
+
+-   Every authenticated request reads the session from the database.
+-   Session handling, throttling, and cleanup are project code.
+-   Account creation depends on working e-mail delivery (ADR 031).
+
+### Neutral Consequences
+
+-   The previous product's file-based sessions are not migrated; users log
+    in again after switching.
+
+## Implementation Notes
+
+-   Session, link token, application, and throttling data belong to the
+    `Access` feature and are created through migrations (ADR 007).
+-   The local development setup may need a cookie name without the
+    `__Host-` prefix if a browser refuses it on plain `http://localhost`.
+-   Compare tokens with `hash_equals` after hashing.
+
+## Security Considerations
+
+-   Tokens are never logged and never stored in plain text.
+-   The anonymous application endpoint is rate-limited and accepts only
+    the fields of the application.
+-   Error messages for login and password reset do not reveal whether an
+    account exists.
+-   All checks run on the server; hiding UI is never access control
+    (ADR 004).
+
+## Open Questions
+
+-   [ ] Which fields does an application contain?
+-   [ ] Is a rejected applicant notified, and how long is a rejected
+    application kept before deletion, if at all?
+-   [ ] How long are activation and reset links valid?
+-   [ ] Which minimum password length applies?
+-   [ ] Which permissions do anonymous visitors hold by default (ADR 027)?
+
+## References
+
+-   [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+-   [OWASP Cross-Site Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+-   [PHP password_hash](https://www.php.net/manual/en/function.password-hash.php)
+-   027_identity_and_permissions.md
+-   031_mail.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

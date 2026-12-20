@@ -71,3 +71,5 @@ and link to its replacement.
     Server-Side Rendering
 -   [029_spec_first_api.md](./029_spec_first_api.md) --- Spec-First API
     with OpenAPI
+-   [030_session_and_login.md](./030_session_and_login.md) --- Accounts,
+    Login, and Sessions
