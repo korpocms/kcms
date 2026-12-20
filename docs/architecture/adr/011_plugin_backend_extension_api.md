@@ -278,8 +278,11 @@ code (ADR 009).
     with the first plugin that needs it.
 -   [ ] How do contract package versions relate to core release
     versions?
--   [ ] Which event mechanism should be introduced when event listeners
-    are needed?
+-   [x] Which event mechanism should be introduced when event listeners
+    are needed? Deferred to the ADR that introduces event listeners,
+    together with their first use case. It must respect ADRs 005, 024,
+    and 001: no long-running processes, no loopback requests, and no
+    feature that knows plugins.
 
 ## References
 
@@ -297,7 +300,8 @@ code (ADR 009).
   ----------------------- ----------------------- -----------------------
   2026-12-20              Prohibit lifecycle      Project stakeholders
                           hooks; ship no business
-                          contracts at first
+                          contracts at first;
+                          defer events
   2026-12-20              Add the template        Project stakeholders
                           renderer to the plugin
                           context
