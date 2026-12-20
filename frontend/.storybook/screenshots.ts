@@ -4,8 +4,9 @@ import { page } from "vitest/browser";
 
 /**
  * The widths a story is captured at: "natural" takes one screenshot at the
- * story's natural size; a list of widths takes one screenshot per width.
- * Views, pages, and templates use [390, 1280].
+ * story's natural size, with both themes side by side; a list of widths
+ * takes one screenshot per width and theme. Views, pages, and templates
+ * use [390, 1280].
  */
 export type ScreenshotWidths = "natural" | readonly (390 | 1280)[];
 
@@ -31,10 +32,18 @@ type StoryTestContext = TestContext & {
 };
 
 /**
- * Compares the rendered story with its committed baselines: the element
- * with the test ID kcms-story, which the preview's decorator renders
- * around every story. Skips stories that already failed, so a broken
- * story reports its own error, not a screenshot diff.
+ * The themes the preview renders every story in.
+ */
+const THEMES = ["light", "dark"] as const;
+
+/**
+ * Compares the rendered story with its committed baselines. At its natural
+ * size, that is the element with the test ID kcms-story, which the
+ * preview's decorator renders around every story. At a list of widths, the
+ * decorator stacks the two themes, each as tall as the viewport, so each
+ * copy, kcms-story-light and kcms-story-dark, is captured on its own.
+ * Skips stories that already failed, so a broken story reports its own
+ * error, not a screenshot diff.
  */
 export async function captureScreenshots(
   context: StoryTestContext,
@@ -45,14 +54,19 @@ export async function captureScreenshots(
   }
   const widths = screenshotWidths(story.id, story.parameters.screenshot);
   await document.fonts.ready;
-  const target = page.getByTestId("kcms-story");
   if (widths === "natural") {
-    await expect.element(target).toMatchScreenshot(story.id);
+    await expect
+      .element(page.getByTestId("kcms-story"))
+      .toMatchScreenshot(story.id);
     return;
   }
   for (const width of widths) {
     await page.viewport(width, VIEWPORT_HEIGHT);
-    await expect.element(target).toMatchScreenshot(`${story.id}-${width}`);
+    for (const theme of THEMES) {
+      await expect
+        .element(page.getByTestId(`kcms-story-${theme}`))
+        .toMatchScreenshot(`${story.id}-${width}-${theme}`);
+    }
   }
 }
 

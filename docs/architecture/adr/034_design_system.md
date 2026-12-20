@@ -262,10 +262,12 @@ Files are kebab-case, components PascalCase.
 ### Previews and tests
 
 -   Every component has stories in Storybook. Every story is rendered
-    twice, side by side: light | dark.
+    twice, side by side: light | dark. Views, templates, and pages show
+    the two themes stacked instead, each at the full width, so each is
+    laid out at the width it is captured at.
 -   Screenshots: one image per story with both themes side by side.
     Views, templates, and pages are captured at 390 and 1280 pixels wide
-    instead, one image per width.
+    instead, one image per width and theme.
     Screenshots are rendered in the Playwright Docker image, so they are
     the same locally and in CI.
 -   Storybook runs axe on every story in both themes and fails on any
@@ -357,7 +359,10 @@ the light one, for people and for axe.
 -   Screenshots use the visual regression of Vitest browser mode
     (`toMatchScreenshot`). The story parameter
     `screenshot: { widths: "natural" | [390, 1280] }` chooses the
-    widths; the preview defaults it to `"natural"`. A Vitest setup file,
+    widths; the preview defaults it to `"natural"`. With a list of
+    widths, the preview stacks the two themes and each is captured on
+    its own: a page is at least as tall as the viewport, and the browser
+    paints nothing of the story frame below it. A Vitest setup file,
     `frontend/.storybook/vitest.setup.ts`, takes them after each story
     and is loaded only with `VISUAL=1`, so `storybook dev` and
     `storybook build` never bundle Vitest's browser API. The Storybook
@@ -400,6 +405,10 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Stack the themes of     Project stakeholders
+                          views, templates, and
+                          pages; capture each
+                          theme per width
   2026-12-20              Name the style role     Project stakeholders
                           prop appearance
   2026-12-20              Make icons glyph data   Project stakeholders
