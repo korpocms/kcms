@@ -101,7 +101,7 @@ Adopt option 3.
     permission's stable name.
 -   **`Principal`:** the caller, with a user reference and the set of
     granted permission names. An anonymous principal holds no user and
-    only the permissions granted to visitors.
+    only the permissions of the Visitor role (ADR 030).
 -   **A check** that takes a `Permission` and fails with a defined
     authorization error if the principal lacks it. It never accepts a bare
     string. `Http` maps the error to `403`.
@@ -287,8 +287,8 @@ features.
     from the OpenAPI spec (ADR 029).
 -   [x] Which session and login mechanism does `Access` use? Database
     sessions with an HttpOnly cookie (ADR 030).
--   [ ] Which permissions do anonymous visitors hold by default? Moved to
-    ADR 030.
+-   [x] Which permissions do anonymous visitors hold by default? Those of
+    the Visitor role (ADR 030).
 
 ## References
 
@@ -301,6 +301,8 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to the Visitor    Project stakeholders
+                          role in ADR 030
   2026-12-20              Refer to ADR 030 for    Project stakeholders
                           sessions and login
   2026-12-20              Generate permissions    Project stakeholders

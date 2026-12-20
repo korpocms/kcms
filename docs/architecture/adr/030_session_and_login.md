@@ -157,6 +157,26 @@ Failed logins and application submissions are counted per account and
 per IP address in the database. Repeated failures cause increasing
 delays before the next attempt is accepted.
 
+### Visitors
+
+-   Login, password reset, and account activation require no permission.
+    They only make sense without a session and are protected by
+    throttling.
+-   Everything else a visitor may do is a permission held by a built-in
+    **Visitor** role. The `Access` feature gives the anonymous principal
+    the Visitor role's permissions. Logged-in users hold them as well, in
+    addition to their own roles, so a member never has fewer rights than
+    a visitor.
+-   Only permissions marked as grantable to visitors in the spec
+    (ADR 029) can be added to the Visitor role. Plugins mark theirs
+    through the plugin contract. This prevents granting, for example,
+    member editing to visitors by mistake.
+-   By default the Visitor role holds only the permission to submit an
+    application. Administrators can remove it to close applications.
+-   Published pages that are not restricted are public by definition and
+    need no permission; restricted pages require a permission held
+    through a member role (ADR 021).
+
 ### Out of scope
 
 -   Two-factor authentication and passkeys are not planned.
@@ -223,7 +243,9 @@ confirms the address.
     application kept before deletion, if at all?
 -   [ ] How long are activation and reset links valid?
 -   [ ] Which minimum password length applies?
--   [ ] Which permissions do anonymous visitors hold by default (ADR 027)?
+-   [x] Which permissions do anonymous visitors hold by default
+    (ADR 027)? Those of the built-in Visitor role; by default only
+    submitting an application.
 
 ## References
 
@@ -238,6 +260,7 @@ confirms the address.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

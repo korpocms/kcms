@@ -116,9 +116,11 @@ api/
 
 -   **Permissions:** each feature's spec file defines one schema named
     `<Feature>Permission` with an enum of permission names and
-    `x-enum-varnames` for the case names. The current user's permissions
-    in API responses are typed as first-party names or opaque plugin
-    names (ADR 027).
+    `x-enum-varnames` for the case names. Permissions that may be granted
+    to the Visitor role are marked with `x-kcms-visitor-grantable`
+    (ADR 030); the mark is generated into both runtimes. The current
+    user's permissions in API responses are typed as first-party names or
+    opaque plugin names (ADR 027).
 -   **Feature mapping:** a feature's spec file maps by name to the PHP
     feature and the TypeScript feature. Generation fails if a target
     feature is missing, unless the spec file marks the feature as
@@ -225,6 +227,8 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Mark permissions        Project stakeholders
+                          grantable to visitors
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
