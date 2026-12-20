@@ -45,6 +45,10 @@
         "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
         "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
+        "Mail": {
+          "layer": "data-access",
+          "uses": ["Configuration", "Logging", "Clock", "Database"]
+        },
         "PluginDiscovery": {
           "layer": "data-access",
           "restricted": true,

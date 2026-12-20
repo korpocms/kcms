@@ -245,6 +245,7 @@ Features/Members/Presentation/
 | `Database` | | data access | `Configuration`, `Logging`, `Clock` |
 | `Network` | `network` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
+| `Mail` | | data access | `Configuration`, `Logging`, `Clock`, `Database` (ADR 031) |
 | `PluginDiscovery` | `plugin-loader` | data access, restricted | PHP: `Configuration`, `Storage`, `Logging`; TS: `network`, `logging` |
 | `Http` | | presentation | `Configuration`, `Logging`, `Clock`, `Security` |
 | `Rendering` | | presentation | `Logging` (ADR 028) |
@@ -456,6 +457,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the Mail core       Project stakeholders
+                          module from ADR 031
   2026-12-20              Add the api/ spec       Project stakeholders
                           directory
   2026-12-20              Refer to the frontend   Project stakeholders

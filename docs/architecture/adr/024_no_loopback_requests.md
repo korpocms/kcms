@@ -130,6 +130,9 @@ The rule is checked at four levels:
         Symfony HttpClient, allowed only in the same unit.
     -   `stream_wrapper_register` and `stream_wrapper_restore`, allowed
         only in the bootstrap code of the front controllers.
+    -   The PHPMailer namespace, allowed only in the core `Mail` module's
+        `Internal` unit. `Mail` is the only other module that opens
+        outgoing connections, for SMTP only (ADR 031).
 -   **No URL stream wrappers:** the front controllers unregister the
     `http`, `https`, `ftp`, and `ftps` stream wrappers at startup. URLs
     passed to filesystem functions such as `file_get_contents` or
@@ -248,6 +251,8 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Allow SMTP in the core  Project stakeholders
+                          Mail module
   2026-12-20              Choose the static       Project stakeholders
                           tool; remove URL
                           stream wrappers

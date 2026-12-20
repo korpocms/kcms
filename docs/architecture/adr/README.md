@@ -73,3 +73,4 @@ and link to its replacement.
     with OpenAPI
 -   [030_session_and_login.md](./030_session_and_login.md) --- Accounts,
     Login, and Sessions
+-   [031_mail.md](./031_mail.md) --- Mail
