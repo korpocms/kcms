@@ -69,6 +69,8 @@ if [ -d backend/src ]; then
 fi
 cp -R backend/migrations "$stage/backend/"
 cp -R public "$stage/"
+# The paths file belongs to an installation (ADR 019), never to a package.
+rm -f "$stage/public/kcms-paths.php"
 
 # ADR 014 rejects archives with symbolic links, so never produce one.
 links="$(find "$stage" -type l)"

@@ -5,6 +5,8 @@
 **/node_modules/
 **/vendor/
 public/app/
+# Written per installation (ADR 019); in development by docker/php/dev-entrypoint.sh
+public/kcms-paths.php
 backend/var/
 
 *storybook.log
