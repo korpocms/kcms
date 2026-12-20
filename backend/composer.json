@@ -34,7 +34,7 @@
   },
   "scripts": {
     "analyse": "phpstan analyse --no-progress",
-    "test": "phpunit --no-coverage --do-not-fail-on-empty-test-suite",
+    "test": "phpunit --no-coverage",
     "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
     "format:check": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff"
   }
