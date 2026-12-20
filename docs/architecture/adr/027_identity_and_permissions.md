@@ -9,7 +9,8 @@
     [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
-    [026_source_layout.md](./026_source_layout.md)
+    [026_source_layout.md](./026_source_layout.md);
+    [029_spec_first_api.md](./029_spec_first_api.md)
 
 ## Context
 
@@ -128,6 +129,9 @@ enum MembersPermission: string implements Permission
 
 -   The enum lists all permissions of its feature. PHPStan checks that a
     `match` over it covers every case.
+-   The enum is generated from the feature's permission schema in the
+    OpenAPI spec (ADR 029), never written by hand. The spec is the single
+    source for permission names in both runtimes.
 -   The backing value is the stable name, in the form
     `<feature>.<action>`. It is stored in the database and sent to the
     frontend. Renaming a case changes nothing; changing a value requires
@@ -184,8 +188,8 @@ $this->security->require(
 
 The API delivers the current user's permission names. They control UI
 visibility only and are never access control. Each frontend feature
-defines its permissions as a const object with a union type derived from
-it:
+receives its permissions as a const object with a union type derived from
+it, generated from the same spec as the PHP enum (ADR 029):
 
 ```ts
 export const MembersPermission = {
@@ -196,7 +200,28 @@ export type MembersPermission =
   (typeof MembersPermission)[keyof typeof MembersPermission];
 ```
 
-The frontend names must match the PHP backing values.
+Plugin permissions cannot be known when the frontend is built. They are
+typed as an opaque value that first-party code cannot construct from a
+string literal:
+
+```ts
+type FirstPartyPermission = MembersPermission | PagesPermission;
+type PluginPermission = string & { readonly __brand: "PluginPermission" };
+type Permission = FirstPartyPermission | PluginPermission;
+```
+
+-   First-party code checks only first-party permissions, so a typo is a
+    type error.
+-   The core uses plugin permissions only generically: a plugin declares
+    the permission its routes and navigation entries require when it
+    registers them (ADR 012), and the core checks whether the user holds
+    it without interpreting the name.
+-   The `Access` administration UI receives the permission catalog as
+    data from the API: name, label, description, and source feature or
+    plugin. It needs no type per permission.
+-   `app` parses the user's permissions from the API once. Unknown names
+    are kept as opaque plugin permissions rather than rejected.
+-   A plugin may type its own permission names in its own code.
 
 ## Rationale
 
@@ -257,8 +282,9 @@ features.
 
 ## Open Questions
 
--   [ ] Are the TypeScript permission names generated from PHP, or
-    compared by a contract test?
+-   [x] Are the TypeScript permission names generated from PHP, or
+    compared by a contract test? Neither: both runtimes are generated
+    from the OpenAPI spec (ADR 029).
 -   [ ] Which session and login mechanism does `Access` use?
 -   [ ] Which permissions do anonymous visitors hold by default?
 
@@ -273,6 +299,10 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Generate permissions    Project stakeholders
+                          from the OpenAPI spec;
+                          type plugin permissions
+                          as opaque names
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

@@ -7,7 +7,8 @@
 -   **Related ADRs:**
     [001_application_architecture.md](./001_application_architecture.md);
     [002_frontend_technology_stack.md](./002_frontend_technology_stack.md);
-    [003_backend_technology_stack.md](./003_backend_technology_stack.md)
+    [003_backend_technology_stack.md](./003_backend_technology_stack.md);
+    [029_spec_first_api.md](./029_spec_first_api.md)
 
 ## Context
 
@@ -77,6 +78,10 @@ application API. The SPA communicates with it over HTTPS using JSON
 requests and responses. All database access, authorization decisions,
 validation, and privileged operations remain server-side.
 
+The API is defined spec-first: an OpenAPI document is the contract, and
+code in both runtimes is generated from it and tested against it
+(ADR 029).
+
 ## Rationale
 
 A BFF provides the required security and application boundary while
@@ -134,6 +139,8 @@ administrative operations.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define the API spec-    Project stakeholders
+                          first (ADR 029)
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

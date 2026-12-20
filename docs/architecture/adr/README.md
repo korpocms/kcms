@@ -69,3 +69,5 @@ and link to its replacement.
     --- Identity and Permissions
 -   [028_server_side_rendering.md](./028_server_side_rendering.md) ---
     Server-Side Rendering
+-   [029_spec_first_api.md](./029_spec_first_api.md) --- Spec-First API
+    with OpenAPI

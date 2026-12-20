@@ -56,6 +56,7 @@ application side.
 | ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. |
 | ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | Package dependency rules; the `@kcms/ui` restriction follows from ARCH-15. |
 | ARCH-17 | Every facade method that reads protected data or changes data checks its permission through the core `Security` module ([ADR 027](./adr/027_identity_and_permissions.md)). Permissions are passed as `Permission` values, never as bare strings. | PHP | Type system: the check accepts only `Permission`. Per-feature facade tests call each protected method without the permission and expect the authorization error. That every protected method is covered is a review rule. |
+| ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). | PHP and React/TypeScript | CI regenerates the code and fails on any difference. PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. |
 
 ## Tool Fit
 

@@ -1,0 +1,230 @@
+# ADR 029: Spec-First API with OpenAPI
+
+-   **Number:** 029
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
+    [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
+    [024_no_loopback_requests.md](./024_no_loopback_requests.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+
+## Context
+
+The React frontend and the PHP backend communicate through a JSON API
+(ADR 004). Request and response shapes, and the permission names of
+ADR 027, exist in both runtimes. Maintained by hand, the two copies
+drift apart, and a mismatch shows up only at runtime.
+
+Generating one side from the other would make one runtime's code the
+contract. The contract should instead be a document of its own that both
+runtimes are derived from and checked against.
+
+## Decision Drivers
+
+-   One source of truth for everything that crosses the API boundary.
+-   Typed code in both runtimes: PHPStan level 10 and strict TypeScript.
+-   Drift between contract and code fails CI, not production.
+-   Neither build requires the other runtime.
+-   No new runtime dependencies in releases, and HTTP stays in the core
+    networking modules (ARCH-12).
+
+## Considered Options
+
+### Option 1: Code-first, PHP as source
+
+Generate TypeScript from PHP classes and enums.
+
+**Advantages:**
+
+-   No separate document to maintain.
+
+**Disadvantages:**
+
+-   The contract is an implementation detail of one runtime.
+-   The frontend build or its tooling depends on PHP.
+
+### Option 2: Spec-first with OpenAPI
+
+Describe the API in OpenAPI and generate code for both runtimes from it.
+
+**Advantages:**
+
+-   A runtime-neutral contract that also documents the API.
+-   Both runtimes are generated from and tested against the same document.
+
+**Disadvantages:**
+
+-   Generators and a test helper to maintain.
+-   Every API change starts in the spec.
+
+### Option 3: Permission catalog only
+
+Keep a catalog file for permission names and leave the rest of the API
+untyped across the boundary.
+
+**Advantages:**
+
+-   Small scope.
+
+**Disadvantages:**
+
+-   Request and response shapes still drift.
+
+## Decision
+
+Adopt option 2.
+
+### Spec
+
+-   The spec lives in a top-level `api/` directory, outside both module
+    graphs:
+
+```text
+api/
+├── openapi.yaml          info, servers, shared components such as errors
+└── features/
+    ├── members.yaml      paths, schemas, and permissions of one feature
+    └── pages.yaml
+```
+
+-   The spec uses OpenAPI 3.1, whose schemas are standard JSON Schema
+    (draft 2020-12).
+-   One file per feature keeps the feature boundary visible. The files
+    are bundled into one document for tools.
+-   The spec covers all first-party endpoints under `/api/`. Plugin
+    endpoints under `/api/plugins/<plugin-id>/` are out of scope; plugins
+    document their own API.
+
+### Workflow
+
+-   Every API change starts in the spec.
+-   Generated code is committed and marked as generated. It is never
+    edited by hand. A CI check regenerates it and fails if the result
+    differs from the committed files.
+
+### Generated code
+
+| Target | Generated from | Location |
+| --- | --- | --- |
+| PHP request and response models, readonly classes | endpoint schemas | `Features/<Feature>/Presentation/Api/Models/` |
+| PHP permission enums implementing `Permission` | permission schemas | `Features/<Feature>/Domain/PublicApi/` |
+| TypeScript request and response types | endpoint schemas | `features/<feature>/data-access/` |
+| TypeScript permission constants and union types | permission schemas | `features/<feature>/domain/public-api/` |
+
+-   **Permissions:** each feature's spec file defines one schema named
+    `<Feature>Permission` with an enum of permission names and
+    `x-enum-varnames` for the case names. The current user's permissions
+    in API responses are typed as first-party names or opaque plugin
+    names (ADR 027).
+-   **Feature mapping:** a feature's spec file maps by name to the PHP
+    feature and the TypeScript feature. Generation fails if a target
+    feature is missing, unless the spec file marks the feature as
+    backend-only.
+-   **No generated API client:** TypeScript receives types only.
+    `data-access` adapters send requests through the core `network`
+    module.
+
+### Tools
+
+-   **Bundling and linting:** Redocly CLI, as a development dependency
+    run through npm scripts. Its usage telemetry is switched off.
+-   **TypeScript types:** `openapi-typescript`, which generates types
+    without runtime code.
+-   **PHP code and TypeScript permission constants:** a generator of our
+    own in `tools/openapi/`. It reads the bundled spec and writes code that
+    follows our conventions and passes PHPStan level 10. The generated
+    code has no runtime dependency.
+-   **Response validation in tests:** `opis/json-schema` with a test
+    helper of our own. The helper finds the operation in the bundled spec
+    by method and path, checks status code and content type against the
+    documented responses, and validates the body against the response
+    schema. PHP integration tests run every API response through it.
+
+All of these are development and CI tools. None of them ships in a
+release.
+
+## Rationale
+
+A separate spec keeps the contract independent of either runtime and
+lets both be checked against it. OpenAPI is the established format for
+HTTP APIs, and version 3.1 uses standard JSON Schema, which keeps our
+generators and the validator simple.
+
+Off-the-shelf PHP generators produce code in their own style and, in the
+case of Jane, require a serializer runtime in every release. Generated
+API clients would bypass the core networking module. Our own PHP
+generator and a types-only TypeScript generator avoid both.
+
+`league/openapi-psr7-validator` supports only OpenAPI 3.0 and depends on
+a parser that is no longer released, so response validation uses a JSON
+Schema validator and a small helper instead.
+
+## Consequences
+
+### Positive Consequences
+
+-   Frontend and backend cannot disagree on shapes or permission names
+    without CI failing.
+-   The API is documented as part of development.
+-   Permission names are typed in both runtimes from one source.
+
+### Negative Consequences / Trade-offs
+
+-   Two generators and a test helper are project code to maintain.
+-   Contributors edit YAML before code for every API change.
+-   Validating incoming requests against the spec at runtime is not part
+    of this decision.
+
+### Neutral Consequences
+
+-   The bundled spec can later be served as API documentation.
+
+## Implementation Notes
+
+-   Provide one command that bundles, lints, and regenerates, and one
+    that checks generated files are current, for local use and CI.
+-   Generated files carry a header naming their source and the command
+    that produces them.
+-   The PHP generator runs in the PHP container; the TypeScript generator
+    and Redocly CLI run through npm.
+
+## Security Considerations
+
+-   The spec documents the API surface; it does not replace server-side
+    authorization (ADR 004, ADR 027). Every endpoint still checks its
+    permission in the facade.
+-   Response validation in tests also catches responses that expose more
+    fields than documented, if schemas disallow additional properties.
+
+## Open Questions
+
+-   [ ] Should incoming requests be validated against the spec at runtime,
+    given the cost on shared hosting?
+-   [ ] Should response schemas disallow additional properties by
+    default?
+-   [ ] Does the PHP generator read the spec with a parser library such
+    as `devizzent/cebe-php-openapi`, or with plain JSON decoding of the
+    bundled spec?
+-   [ ] How are API versions expressed in the spec (ADR 004)?
+
+## References
+
+-   [OpenAPI Specification 3.1](https://spec.openapis.org/oas/v3.1.0)
+-   [Redocly CLI](https://redocly.com/docs/cli)
+-   [openapi-typescript](https://openapi-ts.dev)
+-   [opis/json-schema](https://opis.io/json-schema)
+-   [thephpleague/openapi-psr7-validator](https://github.com/thephpleague/openapi-psr7-validator)
+-   004_api_and_backend_for_frontend.md
+-   027_identity_and_permissions.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

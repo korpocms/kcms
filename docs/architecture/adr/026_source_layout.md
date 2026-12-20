@@ -129,6 +129,8 @@ packages/                     outside both module graphs
 ├── ui/                       design system, @kcms/ui
 ├── plugin-api-php/           plugin contract, Kcms\PluginApi
 └── plugin-api-ts/            plugin contract and host API, @kcms/plugin-api
+
+api/                          OpenAPI spec, outside both module graphs (ADR 029)
 ```
 
 Each directory above is a **unit**. A source file belongs to the unit
@@ -454,6 +456,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the api/ spec       Project stakeholders
+                          directory
   2026-12-20              Refer to the frontend   Project stakeholders
                           libraries in ADR 002
   2026-12-20              Place feature-to-       Project stakeholders
