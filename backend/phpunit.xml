@@ -22,6 +22,7 @@
             <exclude>tests/Architecture/Rules/Security/FacadeMethodsCheckPermissions.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyNetworkUsesHttpClients.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyMailUsesPhpMailer.php</exclude>
+            <exclude>tests/Architecture/Rules/Persistence/DoctrineStaysInDataAccess.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

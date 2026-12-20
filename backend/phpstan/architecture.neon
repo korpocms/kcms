@@ -83,3 +83,10 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
         tags:
             - phpat.test
+    -
+        class: Kcms\Tests\Architecture\Rules\Persistence\DoctrineStaysInDataAccess
+        arguments:
+            sourceRoot: %kcms.sourceRoot%
+            allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
+        tags:
+            - phpat.test

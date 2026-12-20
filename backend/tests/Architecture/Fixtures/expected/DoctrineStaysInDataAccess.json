@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-19",
+  "violations": [
+    { "file": "Features/Beta/Domain/Internal/BetaQuery.php", "dependsOn": "Doctrine\\ORM\\EntityManagerInterface" }
+  ]
+}
