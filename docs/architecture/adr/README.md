@@ -65,3 +65,5 @@ and link to its replacement.
     Installation Process
 -   [026_source_layout.md](./026_source_layout.md) --- Source Layout and
     Dependency Allow-List
+-   [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+    --- Identity and Permissions

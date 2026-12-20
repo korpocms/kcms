@@ -1,0 +1,278 @@
+# ADR 027: Identity and Permissions
+
+-   **Number:** 027
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [001_application_architecture.md](./001_application_architecture.md);
+    [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
+    [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
+    [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
+    [026_source_layout.md](./026_source_layout.md)
+
+## Context
+
+ADR 004 requires that every request is authorized on the server. Almost
+every feature therefore needs to check whether the caller may perform an
+action. The module rules make this hard to place:
+
+-   Core modules hold technical capabilities, never business concepts
+    (ADR 001). Users and roles are business data: members, offices, and
+    the role model of a student association.
+-   Features never depend on another feature, so a feature cannot ask a
+    users feature for permissions directly.
+
+The product needs permissions that apply to all records of a kind, such
+as editing any member. It also needs at least one rule about a single
+record: a normal user may edit their own profile. No other record-level
+rule is known today.
+
+Plugins register their own permissions and check them through the plugin
+context (ADR 011). The frontend receives the current user's permissions
+for UI visibility only (ADR 012).
+
+## Decision Drivers
+
+-   Server-side authorization for every action, independent of the
+    delivery path (JSON API, HTML, workflows).
+-   No business concepts in core, no dependencies between features.
+-   Permissions modeled as types, not free strings, so mistakes are type
+    errors.
+-   Little repeated code per feature.
+-   An open set of permissions: features and plugins add their own.
+
+## Considered Options
+
+### Option 1: Core module for identity and permissions
+
+A core module owns users, roles, login, and permission checks.
+
+**Advantages:**
+
+-   Every feature uses it directly.
+
+**Disadvantages:**
+
+-   Puts business concepts and the association-specific role model into
+    core, against ADR 001.
+
+### Option 2: Feature for identity, an interface per feature
+
+A feature owns users, roles, and checks. Every other feature declares
+its own access interface, which `app` implements with that feature's
+facade.
+
+**Advantages:**
+
+-   Follows the module rules without exceptions.
+
+**Disadvantages:**
+
+-   Every feature repeats the same interface and `app` adapter.
+
+### Option 3: Technical check in core, users and roles in a feature
+
+A cross-cutting core module knows who is calling and which permissions
+the caller holds, without knowing users or roles. A feature owns users,
+roles, login, and their administration. `app` connects the two per
+request.
+
+**Advantages:**
+
+-   Core stays technical; the role model stays a business concern.
+-   Every feature checks permissions the same way without extra
+    adapters.
+
+**Disadvantages:**
+
+-   `app` must resolve the caller before any feature code runs.
+
+## Decision
+
+Adopt option 3.
+
+### Core module `Security`
+
+`Security` is a cross-cutting PHP core module. It provides:
+
+-   **`Permission`:** an interface with a single method returning the
+    permission's stable name.
+-   **`Principal`:** the caller, with a user reference and the set of
+    granted permission names. An anonymous principal holds no user and
+    only the permissions granted to visitors.
+-   **A check** that takes a `Permission` and fails with a defined
+    authorization error if the principal lacks it. It never accepts a bare
+    string. `Http` maps the error to `403`.
+
+`Security` knows nothing about users, roles, or the permissions that
+exist. It uses `Logging` to record denied checks.
+
+### Permissions as enums
+
+Each feature defines its permissions as one backed enum in its
+`Domain/PublicApi` unit, implementing `Permission`:
+
+```php
+enum MembersPermission: string implements Permission
+{
+    case Edit = 'members.edit';
+    case EditOwnProfile = 'members.profile.edit-own';
+
+    public function permissionName(): string
+    {
+        return $this->value;
+    }
+}
+```
+
+-   The enum lists all permissions of its feature. PHPStan checks that a
+    `match` over it covers every case.
+-   The backing value is the stable name, in the form
+    `<feature>.<action>`. It is stored in the database and sent to the
+    frontend. Renaming a case changes nothing; changing a value requires
+    a migration of stored role assignments.
+-   Plugin permissions use the plugin identifier as prefix,
+    `<plugin-id>.<action>`, so they cannot collide with first-party
+    names. Plugins declare them through the plugin contract; `app`
+    adapts them to `Permission`.
+
+There is no global enum. Core cannot list feature permissions, and the
+set is open to plugins.
+
+### Feature `Access`
+
+The `Access` feature owns users, roles, role assignment, login, and their
+administration UI. Roles bundle permission names.
+
+`App/Composition` collects the cases of every feature's permission enum
+and the adapted plugin permissions and passes them to the `Access` facade
+as a list of `Permission`. `Access` uses this list for its administration
+UI. Stored names that no longer exist, for example from a removed plugin,
+are ignored when building a principal and shown as stale in the
+administration UI.
+
+### Request flow
+
+For every request, `App/Composition` asks `Access` to resolve the
+session into a `Principal` and hands it to `Security` before any feature
+code runs. Features never see sessions or users, only the principal.
+
+### Where checks happen
+
+-   Every facade method that reads protected data or changes data checks
+    its permission in the facade. The check then applies to the JSON API,
+    HTML pages, and workflows alike.
+-   A rule about a single record is a comparison in the facade, followed
+    by a check of a plain permission. Editing one's own profile is its
+    own permission, granted to the normal member role, so administrators
+    can withdraw it:
+
+```php
+$isOwn = $principal->userReference()->equals($this->ownerOf($id));
+$this->security->require(
+    $isOwn ? MembersPermission::EditOwnProfile : MembersPermission::Edit
+);
+```
+
+-   A feature that relates records to users stores the user reference as
+    an opaque value. It does not depend on `Access`.
+-   If many record-level rules appear later, a policy mechanism in
+    `Security` can be proposed in a new ADR.
+
+### Frontend
+
+The API delivers the current user's permission names. They control UI
+visibility only and are never access control. Each frontend feature
+defines its permissions as a const object with a union type derived from
+it:
+
+```ts
+export const MembersPermission = {
+  Edit: "members.edit",
+  EditOwnProfile: "members.profile.edit-own",
+} as const;
+export type MembersPermission =
+  (typeof MembersPermission)[keyof typeof MembersPermission];
+```
+
+The frontend names must match the PHP backing values.
+
+## Rationale
+
+Option 3 keeps the line ADR 001 draws: "who is calling and what may they
+do" is a technical capability like HTTP handling, while users and roles
+are business data. Unlike option 2, features need no adapter per
+feature.
+
+Checking in the facade covers every delivery path at once and keeps
+authorization out of presentation code, where it could be skipped.
+
+Enums give each feature an exhaustive, typed list of its permissions.
+The core interface keeps that typing without making core depend on
+features.
+
+## Consequences
+
+### Positive Consequences
+
+-   One way to check permissions in every feature and in plugins.
+-   Misspelled or unknown permissions are type errors in PHP and
+    TypeScript.
+-   Each feature's permissions are visible in one place.
+
+### Negative Consequences / Trade-offs
+
+-   Permission names exist twice, in PHP and TypeScript, until they are
+    generated or compared by a test.
+-   Changing a backing value requires a data migration.
+-   That every protected facade method checks a permission cannot be
+    proven statically.
+
+### Neutral Consequences
+
+-   `Access` is a feature like any other and follows the same layout and
+    allow-list.
+
+## Implementation Notes
+
+-   Add `Security` to `dependencies.json` as a cross-cutting PHP core
+    module that uses `Logging`.
+-   Each feature tests its facade with a principal lacking the permission
+    and expects the authorization error, for every protected method.
+-   The session mechanism and login flow are part of the `Access`
+    feature and need their own design.
+
+## Security Considerations
+
+-   Authorization is enforced in PHP facades for every delivery path; UI
+    visibility is never a substitute (ADR 004).
+-   A principal is resolved once per request by `app`; features cannot
+    construct or alter it.
+-   Denied checks are logged without personal data beyond the user
+    reference.
+-   Plugin permission names are prefixed with the plugin identifier, so a
+    plugin cannot declare or shadow first-party permissions.
+-   Stale permission names grant nothing.
+
+## Open Questions
+
+-   [ ] Are the TypeScript permission names generated from PHP, or
+    compared by a contract test?
+-   [ ] Which session and login mechanism does `Access` use?
+-   [ ] Which permissions do anonymous visitors hold by default?
+
+## References
+
+-   [dependencies.json](../dependencies.json)
+-   [architecture-enforcement.md](../architecture-enforcement.md)
+-   [PHP enumerations](https://www.php.net/manual/en/language.enumerations.php)
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

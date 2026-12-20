@@ -10,7 +10,8 @@
     [009_plugin_architecture.md](./009_plugin_architecture.md);
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
-    [024_no_loopback_requests.md](./024_no_loopback_requests.md)
+    [024_no_loopback_requests.md](./024_no_loopback_requests.md);
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md)
 
 ## Context
 
@@ -190,12 +191,13 @@ not call facades itself.
 | --- | --- | --- | --- |
 | `Clock` | `clock` | cross-cutting | nothing |
 | `Logging` | `logging` | cross-cutting | PHP: `Clock`, `Configuration`; TS: `clock` |
+| `Security` | | cross-cutting | `Logging` (ADR 027) |
 | `Configuration` | | data access | nothing |
 | `Database` | | data access | `Configuration`, `Logging`, `Clock` |
 | `Network` | `network` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `PluginDiscovery` | `plugin-loader` | data access, restricted | PHP: `Configuration`, `Storage`, `Logging`; TS: `network`, `logging` |
-| `Http` | | presentation | `Configuration`, `Logging`, `Clock` |
+| `Http` | | presentation | `Configuration`, `Logging`, `Clock`, `Security` |
 | `Rendering` | | presentation | `Logging` |
 
 Cross-cutting modules may be used by every layer. Further core modules,
@@ -321,8 +323,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
 
 -   [ ] Should PHP presentation designate entrypoint classes inside
     `Api/` and `Html/`, or are both directories entrypoints as a whole?
--   [ ] Do identity and permissions become a core module or a feature
-    whose ports `app` fills?
+-   [x] Do identity and permissions become a core module or a feature
+    whose ports `app` fills? Both: a cross-cutting `Security` core module
+    and an `Access` feature (ADR 027).
 -   [ ] How do PHP HTML views separate state from rendering, analogous to
     the frontend view split?
 -   [ ] Which libraries does the frontend use for routing, data loading,
@@ -341,6 +344,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the Security core   Project stakeholders
+                          module from ADR 027
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

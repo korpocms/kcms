@@ -32,6 +32,7 @@
         "Clock": { "layer": "cross-cutting", "uses": [] },
         "Configuration": { "layer": "data-access", "uses": [] },
         "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration"] },
+        "Security": { "layer": "cross-cutting", "uses": ["Logging"] },
         "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
         "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
@@ -41,7 +42,10 @@
           "uses": ["Configuration", "Storage", "Logging"],
           "packages": ["package:plugin-api"]
         },
-        "Http": { "layer": "presentation", "uses": ["Configuration", "Logging", "Clock"] },
+        "Http": {
+          "layer": "presentation",
+          "uses": ["Configuration", "Logging", "Clock", "Security"]
+        },
         "Rendering": { "layer": "presentation", "uses": ["Logging"] }
       },
       "allow": {
