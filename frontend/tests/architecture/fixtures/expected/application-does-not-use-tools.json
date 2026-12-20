@@ -1,0 +1,10 @@
+[
+  {
+    "file": "app/workflows/release-workflow.ts",
+    "detail": "line 4: imports \"../../../tools/release/package-index\", which is in tools/"
+  },
+  {
+    "file": "app/workflows/release-workflow.ts",
+    "detail": "line 5: imports \"../../../tests/support/fake-clock\", which is in the frontend tests"
+  }
+]
