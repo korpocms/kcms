@@ -70,10 +70,35 @@ owns shared platform tables and contracts. Plugins must not modify core
 or another plugin's tables except through explicitly documented
 integration contracts.
 
+### References to core data
+
+Plugins reference core data only by opaque IDs, never through foreign
+keys to core tables:
+
+-   **Which entities:** exactly those that a curated business-data
+    contract exposes (ADR 011). The ID types and their meaning are part
+    of that contract.
+-   **Compatibility** is expressed through the contract version the
+    plugin requires (ADR 014); there is no separate mechanism.
+-   **Missing entities:** a referenced entity may have been deleted. The
+    contract's lookup then reports it as not found, and the plugin must
+    handle that.
+-   **Personal data:** a contract that exposes members comes with a
+    personal-data eraser contract. Plugins that store data about
+    members implement it, and the core calls it when a member is
+    deleted, so that no personal data outlives the member in plugin
+    tables.
+
 ## Rationale
 
 Plugin-owned schema makes plugins independently packageable and
 maintainable while preserving clear responsibility for data structures.
+
+Foreign keys from plugin tables would make core tables part of the
+plugin contract: a core migration that restructures a table would fail
+on installations with such a plugin, and deleting core data would fail
+or cascade depending on the plugin's constraint. Opaque IDs keep core
+tables free to change, as ADR 011 keeps feature facades free.
 
 ## Consequences
 
@@ -109,8 +134,10 @@ authorization model.
 
 ## Open Questions
 
--   [ ] What shared core entities may plugins reference, and how are
-    compatibility constraints expressed?
+-   [x] What shared core entities may plugins reference, and how are
+    compatibility constraints expressed? Those exposed by a curated
+    contract, by opaque ID without foreign keys; compatibility follows
+    the contract version (see References to core data).
 
 ## References
 
@@ -123,6 +150,8 @@ authorization model.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Reference core data by  Project stakeholders
+                          opaque IDs
   2026-12-20              Give each plugin its    Project stakeholders
                           own migration history
   2026-11-22              Initial proposal based  Project stakeholders
