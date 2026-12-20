@@ -217,9 +217,12 @@ aliases and prevent path traversal or external redirect targets.
 -   [ ] What happens to redirect aliases when their target page is
     permanently deleted: remove them, retain them as inactive records,
     or include an admin reassignment step?
+    Postponed until work on the public site starts.
 -   [ ] What export format should the per-page deletion archive use?
+    Postponed until work on the public site starts.
 -   [ ] What does a page contain before the block-based editor exists
     (ADR 023), and how does that content become blocks later?
+    Postponed until work on the public site starts.
 
 ## References
 
@@ -233,6 +236,6 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
-  2026-12-21  Postpone navigation Project stakeholders
+  2026-12-21  Postpone the rest   Project stakeholders
   2026-12-20  Ask about content   Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
