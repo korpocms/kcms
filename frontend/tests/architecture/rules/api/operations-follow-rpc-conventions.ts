@@ -79,10 +79,10 @@ const rule: ArchitectureRule = {
   name: "OperationsFollowRpcConventions",
   matrixId: "ARCH-18",
   message: {
-    rule: "Every operation in api/openapi.yaml is a single POST to /v<n>/<feature>.<operation>, every object schema sets additionalProperties: false, and schemas use only the keywords, formats, references, and vendor extensions listed in ADR 029.",
+    rule: "Every operation in api/openapi.yaml is a single POST to /v<n>/<feature>.<operation> whose operationId is the path without its leading slash, every object schema sets additionalProperties: false, and schemas use only the keywords, formats, references, and vendor extensions listed in ADR 029.",
     why: "Operations map one to one to facade methods and are versioned one by one (ADR 032). The PHP hydrators and TypeScript types are generated from the spec, so a keyword the generator does not implement would be silently ignored, and an open object would let unknown fields into requests or undocumented fields out of responses (ADR 029).",
     howToFix:
-      "Rename the path to /v<n>/<feature>.<operation> in lower camel case, keep only its post operation, add additionalProperties: false to every object schema, and replace unsupported keywords with supported ones. Plugin operations live in the plugin's own spec. A new keyword, format, or extension needs an ADR change and generator support first.",
+      "Rename the path to /v<n>/<feature>.<operation> in lower camel case, keep only its post operation, set its operationId to the path without the leading slash, add additionalProperties: false to every object schema, and replace unsupported keywords with supported ones. Plugin operations live in the plugin's own spec. A new keyword, format, or extension needs an ADR change and generator support first.",
     bad: `paths:
   /v1/members/{id}:
     get:
@@ -95,6 +95,7 @@ const rule: ArchitectureRule = {
     good: `paths:
   /v1/members.get:
     post:
+      operationId: v1/members.get
       requestBody:
         content:
           application/json:
@@ -171,7 +172,28 @@ function checkPaths(paths: Json | undefined, report: Report): void {
     }
     if (!methods.includes("post")) {
       report(pointer, "has no post operation");
+    } else {
+      checkOperationId(route, item.post, `${pointer}/post`, report);
     }
+  }
+}
+
+/** The operationId is the path without its leading slash (ADR 032). */
+function checkOperationId(
+  route: string,
+  operation: Json | undefined,
+  pointer: string,
+  report: Report,
+): void {
+  const expected = route.slice(1);
+  const operationId = isObject(operation) ? operation.operationId : undefined;
+  if (operationId === undefined) {
+    report(pointer, `has no operationId; use "${expected}"`);
+  } else if (operationId !== expected) {
+    report(
+      `${pointer}/operationId`,
+      `is ${JSON.stringify(operationId)}; use the path without its leading slash, "${expected}"`,
+    );
   }
 }
 

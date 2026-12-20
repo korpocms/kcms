@@ -44,6 +44,7 @@ paths:
   # Forbidden: the feature name is not lower camel case.
   /v1/Members.get:
     post:
+      operationId: v1/Members.get
       responses:
         "200":
           $ref: "#/components/responses/Empty"
@@ -60,6 +61,7 @@ paths:
         "200":
           $ref: "#/components/responses/Empty"
     post:
+      operationId: v1/members.search
       responses:
         "200":
           $ref: "#/components/responses/Empty"
@@ -72,6 +74,7 @@ paths:
   # Forbidden: an inline object that allows unknown fields.
   /v1/members.update:
     post:
+      operationId: v1/members.update
       requestBody:
         content:
           application/json:
@@ -90,6 +93,7 @@ paths:
   # Forbidden: a keyword the generator does not support.
   /v1/members.find:
     post:
+      operationId: v1/members.find
       requestBody:
         content:
           application/json:
@@ -103,6 +107,7 @@ paths:
   # Forbidden: a format outside date, date-time, and email.
   /v1/members.invite:
     post:
+      operationId: v1/members.invite
       requestBody:
         content:
           application/json:
@@ -122,7 +127,21 @@ paths:
   # Forbidden: a vendor extension that no ADR defines.
   /v1/members.export:
     post:
+      operationId: v1/members.export
       x-rate-limit: 10
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: an operationId other than the path without its slash.
+  /v1/members.rename:
+    post:
+      operationId: renameMember
+      responses:
+        "200":
+          $ref: "#/components/responses/Empty"
+  # Forbidden: an operation without an operationId.
+  /v1/members.archive:
+    post:
       responses:
         "200":
           $ref: "#/components/responses/Empty"

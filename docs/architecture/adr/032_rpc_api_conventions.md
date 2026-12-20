@@ -140,7 +140,8 @@ clients.
     `v1/members.get`.
 -   The architecture rule `OperationsFollowRpcConventions` (ARCH-18)
     checks the bundled spec and rejects paths other than
-    `/v<n>/<feature>.<operation>` and operations other than `post`.
+    `/v<n>/<feature>.<operation>`, operations other than `post`, and
+    an `operationId` other than the path without its leading slash.
     Plugin paths are rejected as well, because plugin operations are
     documented in the plugin's own spec (ADR 029).
 
@@ -220,6 +221,8 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check operation IDs     Project stakeholders
+                          against their paths
   2026-12-20              Check the conventions   Project stakeholders
                           with an architecture
                           rule

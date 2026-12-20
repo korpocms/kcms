@@ -20,6 +20,14 @@
     "detail": "has no post operation"
   },
   {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.rename/post/operationId",
+    "detail": "is \"renameMember\"; use the path without its leading slash, \"v1/members.rename\""
+  },
+  {
+    "file": "api/openapi.yaml#/paths/~1v1~1members.archive/post",
+    "detail": "has no operationId; use \"v1/members.archive\""
+  },
+  {
     "file": "api/openapi.yaml#/paths/~1v1~1members.update/post/requestBody/content/application~1json/schema",
     "detail": "is an object schema without additionalProperties: false"
   },
