@@ -7,8 +7,8 @@ info:
     /api/v<n>/<feature>.<operation> (ADR 032). Plugin operations are
     documented in each plugin's own spec (ADR 029).
   license:
-    name: GNU Affero General Public License v3.0
-    url: https://www.gnu.org/licenses/agpl-3.0.html
+    name: GNU Affero General Public License v3.0 or later
+    identifier: AGPL-3.0-or-later
 servers:
   - url: /api
 paths: {}

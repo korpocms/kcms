@@ -2,6 +2,7 @@
   "name": "kcms/application",
   "description": "KC Management System backend",
   "type": "project",
+  "license": "AGPL-3.0-or-later",
   "require": {
     "php": ">=8.5",
     "ext-pdo": "*",
