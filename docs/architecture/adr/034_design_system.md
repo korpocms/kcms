@@ -190,7 +190,9 @@ directory per layer. A layer uses only the layers below it, as listed in
 -   **`tokens/`:** what each value means, per theme: a vanilla-extract
     theme contract compiled to CSS variables, the theme values, the
     themes, the global reset, and the contrast pairs. Internal.
--   **`icons/`:** icon components.
+-   **`icons/`:** the glyphs, as data: `IconGlyph` and the set in
+    `glyphs.ts`. The drawings come from the `lucide` package (ISC
+    licence), which stays hidden behind them; `AtomIcon` draws a glyph.
 -   **`atoms/`:** the smallest components, named `Atom*`, such as
     `AtomText`.
 -   **`molecules/`:** components composed of atoms, named `Mol*`.
@@ -394,6 +396,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Make icons glyph data   Project stakeholders
+                          drawn by AtomIcon
   2026-12-20              List the ARCH-22 rules  Project stakeholders
   2026-12-20              Capture views,          Project stakeholders
                           templates, and pages
