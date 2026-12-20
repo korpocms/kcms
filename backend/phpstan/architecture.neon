@@ -96,3 +96,9 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
         tags:
             - phpat.test
+    -
+        class: Kcms\Tests\Architecture\Rules\Tooling\ApplicationDoesNotUseTools
+        arguments:
+            sourceRoot: %kcms.sourceRoot%
+        tags:
+            - phpat.test

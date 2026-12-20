@@ -21,7 +21,7 @@ final readonly class Container
         public Logger $logger,
         // Forbidden: app → feature internals.
         public MemberService $alphaService,
-        // Not reported here: ARCH-14 reports code that uses tools/.
+        // Forbidden: application code uses tools/ (ARCH-14 only; ARCH-15 ignores tools).
         public ?LintRuleMessage $toolsMessage,
     ) {}
 }

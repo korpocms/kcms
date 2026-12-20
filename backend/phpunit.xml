@@ -24,6 +24,7 @@
             <exclude>tests/Architecture/Rules/Network/OnlyMailUsesPhpMailer.php</exclude>
             <exclude>tests/Architecture/Rules/Persistence/DoctrineStaysInDataAccess.php</exclude>
             <exclude>tests/Architecture/Rules/Packages/PackagesDoNotUseApplicationCode.php</exclude>
+            <exclude>tests/Architecture/Rules/Tooling/ApplicationDoesNotUseTools.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

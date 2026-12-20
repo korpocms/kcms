@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-14",
+  "violations": [
+    { "file": "App/Composition/Container.php", "dependsOn": "Kcms\\Tools\\Architecture\\LintRuleMessage" }
+  ]
+}
