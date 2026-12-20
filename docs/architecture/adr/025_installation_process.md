@@ -103,7 +103,7 @@ Administrators run `composer create-project` or a setup command.
 
 ## Decision
 
-Use Option 3. The following rules are mandatory:
+Use Option 2. The following rules are mandatory:
 
 -   **Single PHAR file:** The installer is distributed as one PHAR file
     with a `.phar.php` name, so hosts that do not execute `.phar` files
@@ -114,10 +114,9 @@ Use Option 3. The following rules are mandatory:
 -   **Verification:** The installer contains the official repository
     location and its public root key. It verifies every package as
     defined in ADR 016 before extracting anything.
--   **Local fallback:** If a core package archive and the signed
-    repository index that lists it are present next to the installer,
-    the installer uses them instead of downloading and verifies them in
-    the same way.
+-   **Outgoing HTTPS required:** The installer always downloads the
+    package and refuses hosts without outgoing HTTPS (ADR 005). There
+    is no local fallback and no offline installer.
 -   **One layout:** Everything lies inside the document root. The front
     controllers, `.htaccess`, and the React app sit at its top; code
     releases and the data directory sit in a `kcms/` directory that
@@ -167,12 +166,15 @@ Out of scope for this ADR:
 
 Option 1 fails on the main problems of shared hosting: large FTP
 uploads, manual placement, and no verification. Option 4 needs shell
-access. Options 2 and 3 upload one file, verify the package on the
-server, and adapt to the host.
+access. Options 2 and 3 upload one file and verify the package on the
+server.
 
-Option 3 adds the local fallback so that installation also works on
-hosts that block outgoing connections. The cost is small, because the
-fallback only replaces the download step.
+Option 3 was rejected. An installation without outgoing HTTPS can
+never update, install plugins, or learn about revoked keys (ADRs 015 to
+018), so it would stay on its first version without security fixes.
+Installing on such a host would create an installation that cannot be
+maintained. An offline installer that embeds the package was rejected
+for the same reason.
 
 Comparable PHP applications ship this kind of installer for shared
 hosting, for example the Contao Manager and the Shopware installer as
@@ -190,8 +192,7 @@ with each release.
 
 ### Positive Consequences
 
--   Administrators upload one file, or a few files on hosts without
-    outgoing HTTPS.
+-   Administrators upload one file.
 -   Installed code is verified with the same signatures as updates.
 -   One implementation of download, verification, and extraction.
 -   The setup flow can change with each release without a new
@@ -206,8 +207,7 @@ with each release.
     signing key does not.
 -   Work must be split across several requests to stay within time
     and memory limits.
--   The local fallback needs the signed index next to the archive,
-    because ADR 016 signs the index rather than each archive.
+-   Hosts that block outgoing HTTPS cannot run KCMS.
 
 ### Neutral Consequences
 
@@ -282,9 +282,10 @@ prominent warning and receive an e-mail.
     visitor who finds the installer URL? Through a setup code read
     from a file through FTP, then a claim cookie until the first
     administrator exists (see Setup code).
--   [ ] Should there be a single offline installer that embeds the
+-   [x] Should there be a single offline installer that embeds the
     package and its signed index, instead of separate files next to
-    the installer?
+    the installer? No. Outgoing HTTPS is required, and there is no
+    offline installation at all (see Rationale).
 -   [ ] Is a browser-side probe reliable enough to confirm that a deny
     rule in the document root is effective?
 
@@ -306,7 +307,10 @@ prominent warning and receive an e-mail.
                           document root; test
                           write access in the
                           preflight; protect
-                          setup with a code
+                          setup with a code;
+                          require outgoing HTTPS
+                          instead of a local
+                          fallback
 
   2026-12-20              Embed the root key      Project stakeholders
                           instead of the signing

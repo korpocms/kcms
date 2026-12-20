@@ -133,6 +133,10 @@ ADR 016) and the installer (ADR 025) rely on these extensions.
 -   `intl`, `gd`, and `imagick` are decided when locale formatting or
     image processing is introduced.
 
+**Outgoing HTTPS:** the host must allow PHP to open outgoing HTTPS
+connections. Installation, updates, and plugins download their
+packages (ADRs 015, 018, 025); there is no offline installation.
+
 **File permissions:** PHP must be able to create, write, rename, and
 delete files throughout the document root, because activation renames
 files at its top (ADR 017). This holds when PHP runs as the hosting
@@ -172,7 +176,8 @@ afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Define required         Project stakeholders
                           extensions and
-                          permissions
+                          permissions; require
+                          outgoing HTTPS
 
   2026-12-20              Use one layout inside   Project stakeholders
                           the document root
