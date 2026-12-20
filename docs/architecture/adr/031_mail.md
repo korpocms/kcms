@@ -168,7 +168,9 @@ yet.
     `Mail` is implemented.
 -   Tests use a fake SMTP server or a test double of the `Mail` API; they
     never send real mail.
--   Send log retention is configurable.
+-   The send log is a log like any other: entries older than the
+    general log retention of **90 days** are deleted by a scheduled job
+    (ADR 033). The retention is configurable.
 
 ## Security Considerations
 
@@ -189,7 +191,8 @@ yet.
 -   [ ] Which batch size is the default? Postponed until circulars to
     many recipients are built; the first development release sends only
     personal mails such as activation links.
--   [ ] How long is the send log kept?
+-   [x] How long is the send log kept? 90 days, the general retention
+    for logs.
 -   [ ] Who may send to all members, and which permission is that?
 
 ## References
@@ -207,7 +210,8 @@ yet.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Postpone the default    Project stakeholders
-                          batch size
+                          batch size; keep the
+                          send log 90 days
   2026-12-20              Render plain text mail  Project stakeholders
                           through Rendering
   2026-12-20              Initial proposal        Project stakeholders
