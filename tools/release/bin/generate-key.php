@@ -3,26 +3,29 @@
 declare(strict_types=1);
 
 /*
- * Generates an Ed25519 signing key pair for a repository index (ADR 016).
+ * Generates an Ed25519 key pair for a repository (ADR 016).
  *
- * Usage: php generate-key.php --out-dir <dir>
- * Writes <dir>/signing_key (secret, mode 0600) and <dir>/signing_key.pub.
+ * Usage: php generate-key.php --role <root|signing> --out-dir <dir>
+ * Writes <dir>/<role>_key (secret, mode 0600) and <dir>/<role>_key.pub and
+ * never overwrites existing files. The root key only certifies signing keys
+ * (certify-key.php); the signing key signs the index (sign-index.php).
  */
 
 require_once __DIR__.'/../src/IndexSignature.php';
 
 use Kcms\Tools\Release\IndexSignature;
 
-$options = getopt('', ['out-dir:'], $restIndex);
+$options = getopt('', ['role:', 'out-dir:'], $restIndex);
+$role = $options['role'] ?? null;
 $outDir = $options['out-dir'] ?? null;
 
-if (!is_string($outDir) || '' === $outDir || $restIndex !== count($argv ?? [])) {
-    fwrite(STDERR, "usage: php generate-key.php --out-dir <dir>\n");
+if (!in_array($role, ['root', 'signing'], true) || !is_string($outDir) || '' === $outDir || $restIndex !== count($argv ?? [])) {
+    fwrite(STDERR, "usage: php generate-key.php --role <root|signing> --out-dir <dir>\n");
 
     exit(2);
 }
 
-$secretPath = rtrim($outDir, '/').'/signing_key';
+$secretPath = rtrim($outDir, '/').'/'.$role.'_key';
 $publicPath = $secretPath.'.pub';
 
 if (!is_dir($outDir)) {
