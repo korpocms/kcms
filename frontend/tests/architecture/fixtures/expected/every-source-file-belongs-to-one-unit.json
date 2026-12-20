@@ -1,1 +1,10 @@
-[{ "file": "shared/helper.ts", "detail": "belongs to no unit" }]
+[
+  {
+    "file": "shared/helper.ts",
+    "detail": "belongs to no unit"
+  },
+  {
+    "file": "packages/ui/src/helpers/format.ts",
+    "detail": "belongs to no layer of package:ui"
+  }
+]
