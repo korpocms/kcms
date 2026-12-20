@@ -11,11 +11,22 @@ expandRelativePaths:
 parameters:
     kcms:
         repositoryRoot: ../..
+        # The permission check of the core Security module and the
+        # attribute for facade methods without one (ARCH-17, ADR 027).
+        permissionCheck:
+            class: Kcms\Core\Security\PublicApi\Security
+            method: require
+            unprotectedAttribute: Kcms\Core\Security\PublicApi\Unprotected
 
 parametersSchema:
     kcms: structure([
         sourceRoot: string(),
         repositoryRoot: string(),
+        permissionCheck: structure([
+            class: string(),
+            method: string(),
+            unprotectedAttribute: string(),
+        ]),
     ])
 
 services:
@@ -40,5 +51,13 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
     -
         class: Kcms\Tests\Architecture\Rules\Models\DomainModelsAreReadonly
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Security\FacadeMethodsCheckPermissions
+        arguments:
+            checkClass: %kcms.permissionCheck.class%
+            checkMethod: %kcms.permissionCheck.method%
+            unprotectedAttribute: %kcms.permissionCheck.unprotectedAttribute%
         tags:
             - phpstan.rules.rule

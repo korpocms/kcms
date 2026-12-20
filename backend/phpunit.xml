@@ -17,6 +17,7 @@
             <!-- PHPat and PHPStan rules run inside PHPStan (phpstan/architecture.neon), not PHPUnit. -->
             <exclude>tests/Architecture/Rules/Layering/UnitsDependOnlyOnAllowedUnits.php</exclude>
             <exclude>tests/Architecture/Rules/Models/DomainModelsAreReadonly.php</exclude>
+            <exclude>tests/Architecture/Rules/Security/FacadeMethodsCheckPermissions.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

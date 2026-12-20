@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-17",
+  "violations": [
+    { "file": "Features/Alpha/Domain/PublicApi/AlphaFacade.php", "message": "Facade method Kcms\\Features\\Alpha\\Domain\\PublicApi\\AlphaFacade::rename() must check a permission." },
+    { "file": "Features/Alpha/Domain/PublicApi/AlphaFacade.php", "message": "Facade method Kcms\\Features\\Alpha\\Domain\\PublicApi\\AlphaFacade::delete() must check a permission." }
+  ]
+}
