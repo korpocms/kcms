@@ -208,6 +208,8 @@ preview using the same implementation.
     revision.
 -   Register declared assets only when a page uses the corresponding
     block type.
+-   Plugin block assets are delivered from the plugin's static files
+    under `/app/plugins/<plugin-id>/<version>/` (ADR 012).
 -   Surface missing-block and render-failure diagnostics in the editor
     and plugin overview while keeping public error output safe.
 -   Apply context-aware HTML escaping to block attributes. Arbitrary
@@ -243,6 +245,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Deliver plugin block    Project stakeholders
+                          assets as static files
   2026-12-20              Show only public events Project stakeholders
                           in the calendar block
   2026-12-20              Assign the block        Project stakeholders

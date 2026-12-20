@@ -93,6 +93,10 @@ an import map in the SPA's HTML page:
     as a separate, stably named file. No server-side work is needed.
 -   A proof confirms the Vite configuration before implementation.
 
+Module federation was not chosen: it adds a bundler-specific runtime
+and ties core and plugins to one bundler plugin, for flexibility in
+sharing dependencies that a fixed set does not need.
+
 **Shared libraries.** Only libraries that must exist once per page are
 shared: `react`, `react-dom`, `react/jsx-runtime`, `@kcms/ui`, and the
 host API. Plugins bundle every other library, such as a data-loading or
@@ -116,9 +120,16 @@ routes render inside the application shell, which the core provides.
 Every exposed component is part of the contract, so a breaking change
 to its props follows the rules for shared library majors above.
 
-Module federation was not chosen: it adds a bundler-specific runtime
-and ties core and plugins to one bundler plugin, for flexibility in
-sharing dependencies that a fixed set does not need.
+**Static files.** The plugin's `frontend/` and `assets/` role
+directories (ADR 010) are copied into the web root at
+`/app/plugins/<plugin-id>/<version>/` when the plugin is installed or
+updated, as the core does with its own `public/` role (ADR 014). The
+copy is part of the activation switch (ADRs 017 and 018) and is removed
+on uninstall. The web server delivers the files statically; because the
+version is part of the path, they are sent as immutable. Block assets
+on public pages use the same URLs (ADR 023); that is a reference to a
+file, not a public route owned by the plugin. Plugin code itself stays
+outside the document root where the host allows it (ADR 025).
 
 **Discovery.** The SPA learns about plugins only from backend metadata
 for enabled plugins (ADR 011). A single core loader module imports
@@ -262,7 +273,9 @@ tooling.
                           ES modules with an
                           import map; share a
                           fixed set of libraries
-                          and UI layers
+                          and UI layers; copy
+                          static files to the
+                          web root
   2026-12-20              Add the shared @kcms/ui Project stakeholders
                           runtime instance as an
                           open question

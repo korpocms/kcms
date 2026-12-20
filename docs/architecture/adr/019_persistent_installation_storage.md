@@ -206,8 +206,13 @@ web.
 -   [x] How should storage paths be mapped on hosts with a fixed
     document root? The data directory follows the layouts of ADR 025
     and is located through the paths file.
--   [ ] How do plugins register their files with the `Files` feature so
-    that they are delivered through `/media/`?
+-   [x] How do plugins register their files with the `Files` feature so
+    that they are delivered through `/media/`? Not in the first release,
+    which has no business-data contracts (ADR 011). A files contract,
+    including how a plugin sets a file's visibility, is designed with
+    the first plugin that needs uploads. Until then, plugins keep
+    private files in their storage namespace. Static files shipped in a
+    plugin package are not uploads; ADR 012 defines their delivery.
 
 ## References
 
@@ -224,6 +229,8 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Defer plugin files in   Project stakeholders
+                          /media/
   2026-12-20              Deliver files through   Project stakeholders
                           /media/
   2026-12-20              Define the data         Project stakeholders
