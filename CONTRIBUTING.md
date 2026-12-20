@@ -16,7 +16,8 @@ These guidelines are a first draft and will grow with the project.
 - All quality checks and tests described below must pass before a change
   is merged. The GitHub Actions workflow runs them on pull requests.
 - By contributing, you agree that your contributions are licensed under
-  the [GNU Affero General Public License v3.0](LICENSE).
+  the [GNU Affero General Public License](LICENSE), version 3 or (at
+  your option) any later version.
 
 ## Local Manual Environment
 
@@ -51,7 +52,7 @@ npm run test:storybook
 npm run build-storybook
 ```
 
-`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` checks the source and the OpenAPI spec in `api/` against the architecture rules and the dependency allow-list. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec in `api/`, and their fixtures. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
 ## End-to-End Browser Tests
 
@@ -80,13 +81,14 @@ The PHP project requires PHP 8.5, so run Composer and PHPStan through the PHP co
 
 ```sh
 docker compose run --rm --no-deps php composer install
+docker compose run --rm --no-deps php composer validate
 docker compose run --rm --no-deps php composer format
 docker compose run --rm --no-deps php composer format:check
 docker compose run --rm --no-deps php composer analyse
 docker compose run --rm --no-deps php composer test
 ```
 
-`composer format` applies the PHP-CS-Fixer `@PhpCsFixer` style; `composer format:check` checks formatting without changing files. The PHPUnit suite is intentionally empty until the first PHP tests are added. The current command allows an empty suite temporarily; tighten it to fail on an empty suite once real tests exist. The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, checks formatting, runs PHPStan, and runs PHPUnit on pull requests.
+`composer validate` checks `composer.json` and the lock file. `composer format` applies the PHP-CS-Fixer `@PhpCsFixer` style; `composer format:check` checks formatting without changing files. `composer analyse` runs PHPStan at level 10 with the PHPat and PHPStan architecture rules, and `composer test` runs PHPUnit with the unit tests and the PHPUnit architecture rules, including the fixtures of the PHPStan-based rules. The GitHub Actions workflow installs PHP 8.5, validates Composer, installs the locked dependencies, checks formatting, runs PHPStan, and runs PHPUnit on pull requests.
 
 The public root and API use separate entry points at `public/index.php` and `public/api/index.php`. They can share application code under `backend/`. Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
 

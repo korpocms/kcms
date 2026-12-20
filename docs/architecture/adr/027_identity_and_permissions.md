@@ -251,8 +251,10 @@ features.
 -   Permission names exist twice, in PHP and TypeScript, until they are
     generated or compared by a test.
 -   Changing a backing value requires a data migration.
--   That every protected facade method checks a permission cannot be
-    proven statically.
+-   Static analysis proves only that every public facade method checks
+    some permission or is marked `#[Unprotected]`. That it checks the
+    right permission, and that an unprotected method is really public,
+    remain review rules.
 
 ### Neutral Consequences
 
@@ -263,6 +265,10 @@ features.
 
 -   Add `Security` to `dependencies.json` as a cross-cutting PHP core
     module that uses `Logging`.
+-   The architecture rule `FacadeMethodsCheckPermissions` (ARCH-17)
+    requires every public facade method to call `Security::require()` in
+    its own body or to carry the `#[Unprotected]` attribute of
+    `Core/Security/PublicApi`.
 -   Each feature tests its facade with a principal lacking the permission
     and expects the authorization error, for every protected method.
 -   The session mechanism and login flow are part of the `Access`
@@ -301,6 +307,8 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check facade permission Project stakeholders
+                          calls statically
   2026-12-20              Refer to the Visitor    Project stakeholders
                           role in ADR 030
   2026-12-20              Refer to ADR 030 for    Project stakeholders

@@ -455,17 +455,23 @@ mobile development and enforces them through the allow-list.
 
 ## Implementation Notes
 
--   PHPat rules live in `backend/tests/Architecture/` and run with
-    `composer analyse`. The test that checks the allow-list for cycles
-    is a PHPUnit test in the same directory and runs once for both
-    runtimes.
--   ArchUnitTS rules live in `frontend/tests/architecture/` and run as a
-    separate Vitest project.
+-   The PHP architecture rules live in `backend/tests/Architecture/Rules/`,
+    their shared infrastructure in `tools/architecture/src/`. PHPat tests
+    and custom PHPStan rules run with `composer analyse`, PHPUnit rules
+    with `composer test`. The PHPUnit rule that checks the allow-list for
+    cycles runs once for both runtimes.
+-   The TypeScript architecture rules live in
+    `frontend/tests/architecture/rules/`, their shared infrastructure in
+    `frontend/tests/architecture/infrastructure/`, and run as a separate
+    Vitest project with `npm run test:architecture`. They read the
+    dependency graph with ArchUnitTS.
 -   `tools/architecture/bin/render-tables.php` generates the dependency
     tables of this ADR from the JSON file. The architecture test
     `DependencyTablesMatchAllowList` fails when they are not current.
--   Architecture test fixtures prove that a forbidden dependency fails
-    and an allowed one passes.
+-   Architecture fixtures in both runtimes prove that every rule reports
+    its forbidden cases and accepts its allowed ones. The
+    [enforcement matrix](../architecture-enforcement.md#adding-a-rule)
+    describes how to add a rule.
 
 ## Security Considerations
 
@@ -509,6 +515,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Describe the            Project stakeholders
+                          implemented
+                          architecture rules
   2026-12-20              Forbid file cycles      Project stakeholders
                           inside TypeScript units
   2026-12-20              Generate the dependency Project stakeholders

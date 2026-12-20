@@ -3,7 +3,8 @@
 **Status:** Working draft. The architecture baseline, tool choices, module
 assembly boundary, mandatory cycle checks, plugin boundary, exclusive
 resource modules, and the source layout
-([ADR 026](./adr/026_source_layout.md)) are agreed.
+([ADR 026](./adr/026_source_layout.md)) are agreed. The architecture rules
+of both runtimes are implemented; see [Implementation](#implementation).
 
 This document translates the agreed rules from
 [ADR 001](./adr/001_application_architecture.md) and the ADRs that build on it
@@ -65,7 +66,7 @@ exact.
 | ARCH-15 | Every dependency between units follows [`dependencies.json`](./dependencies.json). Dependencies it does not list are forbidden. | PHP and React/TypeScript | PHPat and ArchUnitTS rules generated from the JSON file; fixtures prove that a forbidden dependency fails and an allowed one passes. In TypeScript, the architecture rule `ImportsAreStatic` keeps every dependency visible to that check: it forbids re-exports (`export … from`), `import()` type expressions, and `require`, and allows a dynamic `import()` only in `app/composition` and `core/plugin-loader/internal`, with a string literal whose target the allow-list permits. The dependency tables of ADR 026 are generated from the JSON file, and the architecture rule `DependencyTablesMatchAllowList` fails when they are stale. | PHP, TypeScript |
 | ARCH-16 | Code in `packages/` never references `backend/src` or `frontend/src`. `@kcms/ui` is used only by feature `views` and `app/presentation`. | PHP, React/TypeScript, and packages | PHP: the PHPat rule `PackagesDoNotUseApplicationCode` forbids the package namespaces of `dependencies.json` to depend on other `Kcms` classes. TypeScript: the architecture rule `PackagesDoNotUseApplicationCode` reads the files of the TypeScript packages of `dependencies.json` from disk and forbids imports of files below `frontend/src`. The `@kcms/ui` restriction follows from ARCH-15. | PHP, TypeScript |
 | ARCH-17 | Every facade method that reads protected data or changes data checks its permission through the core `Security` module ([ADR 027](./adr/027_identity_and_permissions.md)). Permissions are passed as `Permission` values, never as bare strings. | PHP | Type system: the check accepts only `Permission`. The architecture rule `FacadeMethodsCheckPermissions` requires every public method of a class named `*Facade` in a feature's `Domain/PublicApi`, except the constructor, to call `Security::require()` from `Core/Security/PublicApi` directly in its own body or to carry the `#[Unprotected]` attribute from the same unit. Per-feature facade tests call each protected method without the permission and expect the authorization error. That the right permission is checked, and that `#[Unprotected]` methods are really public, are review rules. | PHP |
-| ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). Every operation follows the RPC conventions ([ADR 032](./adr/032_rpc_api_conventions.md)). | PHP and React/TypeScript | CI regenerates the code and fails on any difference. Redocly CLI bundles the spec and lints it with its recommended ruleset (`npm run api:lint`). The architecture rule `OperationsFollowRpcConventions` checks the bundled spec and rejects paths outside `/v<n>/<feature>.<operation>`, including plugin paths, methods other than `post`, an `operationId` other than the path without its leading slash, object schemas without `additionalProperties: false`, and JSON Schema keywords, formats, references, and vendor extensions not listed in ADR 029. PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. | TypeScript |
+| ARCH-18 | Code generated from the OpenAPI spec in `api/` is never edited by hand and matches the spec. API responses match the documented schemas ([ADR 029](./adr/029_spec_first_api.md)). Every operation follows the RPC conventions ([ADR 032](./adr/032_rpc_api_conventions.md)). | PHP and React/TypeScript | Planned with the code generator: CI regenerates the code and fails on any difference. Redocly CLI bundles the spec and lints it with its recommended ruleset (`npm run api:lint`). The architecture rule `OperationsFollowRpcConventions` checks the bundled spec and rejects paths outside `/v<n>/<feature>.<operation>`, including plugin paths, methods other than `post`, an `operationId` other than the path without its leading slash, object schemas without `additionalProperties: false`, and JSON Schema keywords, formats, references, and vendor extensions not listed in ADR 029. Planned with the first operations: PHP integration tests validate every API response with `opis/json-schema` against the bundled spec. | TypeScript |
 | ARCH-19 | Doctrine classes (`Doctrine\ORM`, `Doctrine\DBAL`, `Doctrine\Migrations`) are used only in feature `DataAccess` layers and the core `Database` module. Entities never leave `DataAccess` ([ADR 006](./adr/006_database_abstraction_and_orm.md)). | PHP | The PHPat rule `DoctrineStaysInDataAccess` restricts the Doctrine namespaces to these units. Entities cannot leave `DataAccess` because ports name only domain types (ARCH-15). | PHP |
 | ARCH-20 | Every architecture rule explains itself: it is an architecture rule named like its file, names the matrix rule it enforces in the form `ARCH-NN`, and has a message with every field filled and different bad and good examples. | PHP and React/TypeScript | PHP: the architecture rule `RulesSelfExplain` checks every class in `backend/tests/Architecture/Rules`, whether PHPUnit rule, PHPat test, or PHPStan rule. It creates each without its constructor, so `matrixId()` and `message()` must not depend on configuration. TypeScript: the architecture rule `RulesSelfExplain` checks every module in `frontend/tests/architecture/rules`. Fixtures prove that rules with incomplete messages are reported. | PHP, TypeScript |
 | ARCH-21 | Every matrix rule is enforced by at least one architecture rule in each runtime its Automated in column names, and by none in other runtimes. Every architecture rule enforces only rules this matrix lists. | PHP and React/TypeScript | PHP and TypeScript: the architecture rule `EveryMatrixRuleIsEnforced` reads this table and the rules of its own runtime: each rule's matrix ID and the IDs it also enforces, given by the `AlsoEnforces` attribute in PHP and the `alsoEnforces` list in TypeScript. The TypeScript rule loader also refuses a rule whose IDs this table does not list. | PHP, TypeScript |
@@ -74,34 +75,30 @@ exact.
 
 ### PHP
 
-- **PHPStan** already runs at level 10. Its current configuration analyzes
-  `../public` and `tests`, but not `backend/src`; include the implemented
-  source tree when feature modules are added.
-- **PHPat** fits the PHP rules: it is a PHPStan extension, can express
-  namespace dependency constraints, and supports generated rule sets for
-  repeated module policies. It can run with the existing PHPStan command.
-  See the [PHPat rules](https://www.phpat.dev/documentation/rules/) and
+- **PHPStan** runs at level 10 over `backend/src`, `backend/tests`,
+  `public`, and `tools`.
+- **PHPat** expresses the namespace dependency rules as a PHPStan
+  extension, so they run with `composer analyse`. See the
+  [PHPat rules](https://www.phpat.dev/documentation/rules/) and
   [project guidance](https://www.phpat.dev/project-guidelines/).
-- PHPat is not installed yet. Its rules are generated from
-  `dependencies.json` and live in `backend/tests/Architecture/`, together
-  with the PHPUnit test that checks the allow-list for cycles.
+  `UnitsDependOnlyOnAllowedUnits` builds one PHPat rule per unit from
+  `dependencies.json`; further PHPat rules restrict namespaces for
+  ARCH-10, ARCH-12, ARCH-14, ARCH-16, and ARCH-19.
 - PHPat checks individual dependency rules, not cycles. No maintained PHP
   tool was found that checks cycles and fits the PHPStan setup, so cycle
   freedom follows from the acyclic allow-list (ARCH-09). A custom PHPStan
   rule based on [collectors](https://phpstan.org/developing-extensions/collectors)
-  can add class-level cycle checks later.
-- Namespace restrictions (ARCH-10, ARCH-12, ARCH-14, ARCH-16, ARCH-19) are
-  PHPat rules in `backend/tests/Architecture/Rules/` that take their scopes
-  from `dependencies.json`.
+  can add class-level cycle checks if they are ever needed.
 - PHPat checks class-level dependencies, not calls to global functions,
   language constructs, or class modifiers. Custom PHPStan rules cover these
-  checks. They live in `backend/tests/Architecture/Rules/`, are registered
-  in `backend/phpstan/architecture.neon`, and extend `MessageRule` from
-  `tools/architecture/src/PhpStan`. It reports every error with the rule's
-  full message and the identifier `kcms.<ruleName>`, and checks only the
-  configured source tree. URLs in filesystem functions cannot be detected
-  statically; removing the URL stream wrappers at startup covers them at
-  runtime ([ADR 024](./adr/024_no_loopback_requests.md)).
+  checks. They extend `MessageRule` from `tools/architecture/src/PhpStan`,
+  which reports every error with the rule's full message and the
+  identifier `kcms.<ruleName>`, and checks only the configured source
+  tree. URLs in filesystem functions cannot be detected statically;
+  removing the URL stream wrappers at startup covers them at runtime
+  ([ADR 024](./adr/024_no_loopback_requests.md)).
+- Checks of files, configuration, and runtime behavior rather than PHP
+  source, such as the allow-list cycle check, are PHPUnit tests.
 
 ### React / TypeScript
 
@@ -113,10 +110,10 @@ exact.
   and [open issues](https://github.com/ts-arch/ts-arch/issues).
 - **ArchUnitTS (`archunit`) is selected** for the React/TypeScript graph. It supports
   layer and file dependency rules, cycle checks, custom rules, and can be
-  used with Vitest. Its dedicated Vitest matcher currently requires Vitest
-  globals; the generic `check()` API can be used instead to keep the
-  project's explicit Vitest imports. Verify compatibility with the current
-  Vitest 5 version in a small proof before adopting the matcher. See the
+  used with Vitest. The rules use its dependency graph
+  (`extractGraph`) and report through the shared assertions instead of
+  its Vitest matcher, so every failure prints the rule's full message. See
+  the
   [ArchUnitTS documentation](https://github.com/LukasNiessen/ArchUnitTS),
   [package page](https://www.npmjs.com/package/archunit), and its
   [Vitest 5 support issue](https://github.com/LukasNiessen/ArchUnitTS/issues/105).
@@ -143,6 +140,9 @@ exact.
 Some rules cannot be proven from source references alone. These checks run
 in the existing test suites rather than in the static architecture suites:
 
+The loopback marker and the client guard are added together with the
+core networking module.
+
 - **ARCH-12 loopback marker:** the core networking module marks outgoing
   requests, and the front controller answers marked incoming requests with
   `508 Loop Detected`. Integration and end-to-end suites fail on any `508`
@@ -159,18 +159,69 @@ in the existing test suites rather than in the static architecture suites:
 
 ## Selected Tooling
 
-- PHP: use PHPat with PHPStan and run its rules as part of PHP analysis. Use
-  custom PHPStan rules for checks PHPat cannot express.
-- React/TypeScript: use ArchUnitTS with the existing Vitest setup, and
-  architecture rules on the TypeScript compiler API for checks it cannot
-  express.
-- OpenAPI spec: use Redocly CLI for bundling and its recommended ruleset,
-  and a TypeScript architecture rule for ARCH-18.
-- Keep both architecture suites in the normal local/CI QA commands, with
-  no separate dependency container or production runtime requirement.
+- PHP: PHPat with PHPStan for dependency rules, custom PHPStan rules for
+  checks PHPat cannot express, and PHPUnit for checks outside PHP source.
+- React/TypeScript: ArchUnitTS for the dependency graph and the TypeScript
+  compiler API for checks it cannot express, run with Vitest.
+- OpenAPI spec: Redocly CLI for bundling and its recommended ruleset, and
+  a TypeScript architecture rule for ARCH-18.
+- Both architecture suites run in the normal local and CI checks, with no
+  separate dependency container or production runtime requirement.
 
-ArchUnitTS rules live in `frontend/tests/architecture/` and run as a
-separate Vitest project.
+## Implementation
+
+Each runtime keeps the shared infrastructure apart from the rules:
+
+| | PHP | TypeScript |
+| --- | --- | --- |
+| Infrastructure | `tools/architecture/src` | `frontend/tests/architecture/infrastructure` |
+| Rules | `backend/tests/Architecture/Rules/<Topic>/` | `frontend/tests/architecture/rules/<topic>/` |
+| Fixtures | `backend/tests/Architecture/Fixtures` | `frontend/tests/architecture/fixtures` |
+| Commands | `composer analyse`, `composer test` | `npm run test:architecture` |
+
+### Adding a Rule
+
+1. Give the rule a row in the [matrix](#rule-matrix), or extend an
+   existing row, and name the runtimes in its Automated in column.
+2. Add one rule per file, named as a sentence that states what holds, such
+   as `OnlyNetworkOpensConnections.php` (PHP, declaring the class of
+   that name) or `only-network-uses-fetch.ts` (TypeScript, default-exporting
+   an `ArchitectureRule` named `OnlyNetworkUsesFetch`).
+3. Implement `ArchitectureRule`: `matrixId()` (TypeScript: `matrixId`)
+   returns the row's ID, and `message()` (TypeScript: `message`) returns a
+   `LintRuleMessage` with what the rule says, why it exists, how to fix a
+   violation, and a bad and a good example. Every failure prints this
+   message with the concrete violations. A rule that also enforces other
+   rows lists them with the `AlsoEnforces` attribute (PHP) or the
+   `alsoEnforces` list (TypeScript). The message must not depend on
+   constructor arguments, because `RulesSelfExplain` creates PHP rules
+   without their constructor.
+4. Choose the kind of rule:
+   - **PHPat test** for a namespace dependency rule: a class with a
+     `#[TestRule]` method, registered as a `phpat.test` service in
+     `backend/phpstan/architecture.neon`.
+   - **PHPStan rule** for calls, language constructs, or modifiers: a
+     class that extends `MessageRule`, registered as a
+     `phpstan.rules.rule` service in the same file.
+   - **PHPUnit rule** for files, configuration, or runtime behavior: a
+     test case that extends `ArchitectureTestCase` and reports only
+     through `assertNoViolations()` and `assertViolationsFound()`.
+   - **TypeScript rule:** a module whose `check()` returns the violations
+     for a check context. The loader finds it on disk; no registration is
+     needed.
+5. PHPat tests and PHPStan rules live in the PHPUnit test directory but
+   are not test cases: add each file as an `<exclude>` of the
+   `architecture` test suite in `backend/phpunit.xml`.
+6. Prove the rule with fixtures: add allowed and forbidden cases, each with
+   a comment saying which, and list the exact violations it must report.
+   PHPStan-based rules run on `Fixtures/src` and list their violations in
+   `Fixtures/expected/<RuleName>.json`; `FixturesTest` compares them.
+   PHPUnit rules check their own fixture in a second test method.
+   TypeScript rules run on `fixtures/` and list their violations in
+   `fixtures/expected/<rule-name>.json`.
+7. Run the commands of the runtime. The meta rules `RulesSelfExplain`
+   (ARCH-20) and `EveryMatrixRuleIsEnforced` (ARCH-21) fail when the
+   message is incomplete or the matrix and the rules disagree.
 
 ## Deferred Details
 
@@ -178,5 +229,9 @@ separate Vitest project.
   rules assume `KcmsPlugin\<PluginId>\` in PHP, and in TypeScript the
   module name `@kcms-plugin/<plugin-id>` and a directory named `plugins`,
   until an ADR settles it.
-- Architecture test fixtures that prove forbidden imports fail and allowed
-  port imports pass.
+- ARCH-14 does not yet check `public` for `tools/` paths; a review rule
+  until then.
+- The ARCH-18 checks of generated code and API responses are added with
+  the code generator and the first operations.
+- The ARCH-12 loopback marker and client guard are added with the core
+  networking module.

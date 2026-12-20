@@ -63,16 +63,18 @@ npm ci
 npm run check            # Biome lint and format check
 npm run build            # type check and production build
 npm run api:lint         # Redocly lint of the OpenAPI spec in api/
-npm run test:architecture  # architecture rules and allow-list
+npm run test:architecture  # TypeScript architecture rules
 npm run test:storybook   # component tests in Chromium
 ```
 
 PHP, through the PHP container from the repository root:
 
 ```sh
+docker compose run --rm --no-deps php composer install
+docker compose run --rm --no-deps php composer validate
 docker compose run --rm --no-deps php composer format:check
-docker compose run --rm --no-deps php composer analyse   # PHPStan level 10
-docker compose run --rm --no-deps php composer test      # PHPUnit
+docker compose run --rm --no-deps php composer analyse   # PHPStan level 10, PHPat and PHPStan architecture rules
+docker compose run --rm --no-deps php composer test      # PHPUnit, PHPUnit architecture rules
 ```
 
 End-to-end tests and all other details are in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -96,9 +98,12 @@ The PHP backend and the React frontend each have their own module graph:
   module, and browser storage only through the core storage module.
 
 The [architecture enforcement matrix](docs/architecture/architecture-enforcement.md)
-is the authoritative list of rules and how they are checked. The automated
-architecture tests are added once the source layout exists; follow the rules
-before then, and never add exceptions to make a change pass.
+is the authoritative list of rules and how they are checked. The PHP rules
+run with `composer analyse` and `composer test`, the TypeScript rules with
+`npm run test:architecture`. A failing rule prints what it requires, why,
+how to fix it, and a bad and a good example. Fix the code; never add
+exceptions to make a change pass. To add a rule, follow
+[Adding a Rule](docs/architecture/architecture-enforcement.md#adding-a-rule).
 
 ## Documentation Workflow
 
