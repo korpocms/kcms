@@ -1,0 +1,26 @@
+[
+  {
+    "file": "rules/incomplete/examples-are-identical.ts",
+    "detail": "shows the same code as bad and good example"
+  },
+  {
+    "file": "rules/incomplete/matrix-id-is-malformed.ts",
+    "detail": "has the matrix ID \"ARCH-1\"; use the form ARCH-NN"
+  },
+  {
+    "file": "rules/incomplete/message-has-no-why.ts",
+    "detail": "has an incomplete message: field \"why\" is empty"
+  },
+  {
+    "file": "rules/incomplete/misnamed.ts",
+    "detail": "exports the rule \"RenamedRule\"; name the file \"renamed-rule.ts\""
+  },
+  {
+    "file": "rules/incomplete/no-default-export.ts",
+    "detail": "has no default export; export one ArchitectureRule as default"
+  },
+  {
+    "file": "rules/incomplete/not-a-rule.ts",
+    "detail": "does not default-export an ArchitectureRule with a name, a matrix ID, a message, and a check"
+  }
+]

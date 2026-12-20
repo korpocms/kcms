@@ -10,7 +10,8 @@ import { kebabCase } from "./rules";
 
 /**
  * The fixture tree mirrors the repository: src/ is the source root,
- * packages/ holds stand-ins for the @kcms packages, and api/ holds a spec.
+ * packages/ holds stand-ins for the @kcms packages, api/ holds a spec, and
+ * rules/ holds rules for the meta rules to check.
  */
 export const FIXTURE_ROOT = path.resolve(import.meta.dirname, "../fixtures");
 
@@ -28,6 +29,7 @@ export function fixtureContext(): CheckContext {
     path.join(FIXTURE_ROOT, "src"),
     path.join(FIXTURE_ROOT, "tsconfig.json"),
     FIXTURE_ROOT,
+    path.join(FIXTURE_ROOT, "rules"),
   );
 }
 

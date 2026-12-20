@@ -12,6 +12,7 @@ export const ALLOW_LIST = path.join(
   REPOSITORY_ROOT,
   "docs/architecture/dependencies.json",
 );
+export const RULES_DIRECTORY = path.resolve(import.meta.dirname, "../rules");
 
 /**
  * The failure of an architecture rule. Its message is the rule's formatted
@@ -25,12 +26,13 @@ export class ArchitectureViolationError extends Error {
  * Builds the context for checking a source root. The graph comes from the
  * allow-list; package paths and the API spec in api/openapi.yaml resolve
  * against the repository root, which a fixture tree replaces with its own
- * directory.
+ * directory, as it replaces the rules directory with its own rules.
  */
 export function checkContext(
   sourceRoot: string,
   tsconfig: string,
   repositoryRoot = REPOSITORY_ROOT,
+  rulesDirectory = RULES_DIRECTORY,
 ): CheckContext {
   return {
     sourceRoot,
@@ -38,6 +40,7 @@ export function checkContext(
     repositoryRoot,
     graph: loadGraph(ALLOW_LIST, "typescript"),
     apiSpec: path.join(repositoryRoot, "api/openapi.yaml"),
+    rulesDirectory,
   };
 }
 

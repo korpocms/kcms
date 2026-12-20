@@ -13,7 +13,8 @@ export type Violation = {
 /**
  * What a rule checks: a source root with the tsconfig that compiles it, the
  * TypeScript graph of the allow-list, the directory that package paths in
- * the allow-list are relative to, and the entry file of the OpenAPI spec.
+ * the allow-list are relative to, the entry file of the OpenAPI spec, and
+ * the directory of the architecture rules themselves.
  */
 export type CheckContext = {
   readonly sourceRoot: string;
@@ -21,6 +22,7 @@ export type CheckContext = {
   readonly repositoryRoot: string;
   readonly graph: Graph;
   readonly apiSpec: string;
+  readonly rulesDirectory: string;
 };
 
 /**

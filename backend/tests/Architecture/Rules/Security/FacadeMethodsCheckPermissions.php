@@ -52,18 +52,9 @@ final readonly class FacadeMethodsCheckPermissions extends MessageRule
     public function message(): LintRuleMessage
     {
         return new LintRuleMessage(
-            rule: sprintf(
-                'Every public method of a feature facade, except the constructor, calls %s::%s() directly in its own body, or carries the #[%s] attribute.',
-                $this->checkClass,
-                $this->checkMethod,
-                $this->unprotectedAttribute,
-            ),
+            rule: 'Every public method of a feature facade, except the constructor, calls Security::require() of Core/Security/PublicApi directly in its own body, or carries the #[Unprotected] attribute of the same unit.',
             why: 'The facade is the only way into a feature, for the JSON API, HTML pages, and workflows alike, so the permission check there protects every delivery path (ADR 027). A method without a check exposes protected data or changes as soon as any path calls it. Hiding a button is never access control.',
-            howToFix: sprintf(
-                'Call %s() with the feature\'s permission before the method reads protected data or changes data. Keep the call in the method itself; a call in a private helper does not count. If the method really is public to everyone, such as data every visitor may read, mark it with #[%s] so that a reviewer sees the decision.',
-                $this->checkMethod,
-                self::shortName($this->unprotectedAttribute),
-            ),
+            howToFix: 'Call Security::require() with the feature\'s permission before the method reads protected data or changes data. Keep the call in the method itself; a call in a private helper does not count. If the method really is public to everyone, such as data every visitor may read, mark it with #[Unprotected] so that a reviewer sees the decision.',
             bad: <<<'PHP'
                 public function deleteMember(string $id): void
                 {
@@ -139,12 +130,5 @@ final readonly class FacadeMethodsCheckPermissions extends MessageRule
         }
 
         return false;
-    }
-
-    private static function shortName(string $class): string
-    {
-        $position = strrpos($class, '\\');
-
-        return false === $position ? $class : substr($class, $position + 1);
     }
 }
