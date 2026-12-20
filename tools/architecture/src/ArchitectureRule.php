@@ -6,6 +6,8 @@ namespace Kcms\Tools\Architecture;
 
 /**
  * An automated check of one rule in the architecture enforcement matrix.
+ * A check that enforces further matrix rules lists their IDs with the
+ * AlsoEnforces attribute.
  */
 interface ArchitectureRule
 {

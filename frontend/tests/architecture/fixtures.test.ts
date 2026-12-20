@@ -1,6 +1,11 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { assertNoViolations } from "./infrastructure/assertions";
+import {
+  assertNoViolations,
+  MATRIX,
+  REPOSITORY_ROOT,
+  RULES_DIRECTORY,
+} from "./infrastructure/assertions";
 import {
   compareViolations,
   expectedViolations,
@@ -8,7 +13,10 @@ import {
 } from "./infrastructure/fixtures";
 import { loadRules } from "./infrastructure/rules";
 
-const rules = await loadRules(path.join(import.meta.dirname, "rules"));
+const rules = await loadRules(
+  RULES_DIRECTORY,
+  path.join(REPOSITORY_ROOT, MATRIX),
+);
 
 /**
  * Every rule runs on the fixture tree and must report exactly the

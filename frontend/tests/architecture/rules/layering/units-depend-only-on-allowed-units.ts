@@ -14,11 +14,22 @@ import {
 /**
  * ARCH-15: every import between units follows dependencies.json. Imports of
  * npm packages other than the @kcms packages are not governed by the
- * allow-list and are ignored.
+ * allow-list and are ignored. The allow-list also encodes the layer
+ * direction, feature isolation, the plugin contract boundary, and the
+ * @kcms/ui restriction, so this rule enforces those matrix rules too.
  */
 const rule: ArchitectureRule = {
   name: "UnitsDependOnlyOnAllowedUnits",
   matrixId: "ARCH-15",
+  alsoEnforces: [
+    "ARCH-02",
+    "ARCH-03",
+    "ARCH-04",
+    "ARCH-05",
+    "ARCH-06",
+    "ARCH-11",
+    "ARCH-16",
+  ],
   message: {
     rule: "A unit may import only its own files and the units and packages that docs/architecture/dependencies.json allows for it.",
     why: "The allow-list is the single source for which code may depend on which. It is checked for cycles, so code that stays within it keeps layers pointing downward and features independent of each other.",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Architecture\Rules\Layering;
 
 use Kcms\Tools\Architecture\AllowList\AllowList;
+use Kcms\Tools\Architecture\AlsoEnforces;
 use Kcms\Tools\Architecture\ArchitectureRule;
 use Kcms\Tools\Architecture\LintRuleMessage;
 use Kcms\Tools\Architecture\PhpStan\UnitDependencyRules;
@@ -15,6 +16,7 @@ use PHPat\Test\Builder\BuildStep;
  * A PHPat test that PHPStan runs during `composer analyse`. It builds one
  * rule per unit from the allow-list at analysis time.
  */
+#[AlsoEnforces('ARCH-02', 'ARCH-03', 'ARCH-04', 'ARCH-05', 'ARCH-06', 'ARCH-07', 'ARCH-11', 'ARCH-16')]
 final readonly class UnitsDependOnlyOnAllowedUnits implements ArchitectureRule
 {
     public function __construct(

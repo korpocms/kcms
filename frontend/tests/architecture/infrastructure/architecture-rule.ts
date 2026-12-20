@@ -14,7 +14,8 @@ export type Violation = {
  * What a rule checks: a source root with the tsconfig that compiles it, the
  * TypeScript graph of the allow-list, the directory that package paths in
  * the allow-list are relative to, the entry file of the OpenAPI spec, and
- * the directory of the architecture rules themselves.
+ * the directory of the architecture rules with the rule matrix they
+ * enforce.
  */
 export type CheckContext = {
   readonly sourceRoot: string;
@@ -23,6 +24,7 @@ export type CheckContext = {
   readonly graph: Graph;
   readonly apiSpec: string;
   readonly rulesDirectory: string;
+  readonly matrix: string;
 };
 
 /**
@@ -36,6 +38,8 @@ export type ArchitectureRule = {
   readonly name: string;
   /** The matrix ID of the rule this check enforces, such as "ARCH-15". */
   readonly matrixId: string;
+  /** Further matrix rules this check enforces, such as those that follow from the allow-list. */
+  readonly alsoEnforces?: readonly string[];
   readonly message: LintRuleMessage;
   check(context: CheckContext): Violation[] | Promise<Violation[]>;
   /** Optional facts about the failure, printed before the violations. */

@@ -12,6 +12,7 @@ export const ALLOW_LIST = path.join(
   REPOSITORY_ROOT,
   "docs/architecture/dependencies.json",
 );
+export const MATRIX = "docs/architecture/architecture-enforcement.md";
 export const RULES_DIRECTORY = path.resolve(import.meta.dirname, "../rules");
 
 /**
@@ -25,8 +26,9 @@ export class ArchitectureViolationError extends Error {
 /**
  * Builds the context for checking a source root. The graph comes from the
  * allow-list; package paths and the API spec in api/openapi.yaml resolve
- * against the repository root, which a fixture tree replaces with its own
- * directory, as it replaces the rules directory with its own rules.
+ * against the repository root, as does the rule matrix in docs/. A fixture
+ * tree replaces the root with its own directory, as it replaces the rules
+ * directory with its own rules.
  */
 export function checkContext(
   sourceRoot: string,
@@ -41,6 +43,7 @@ export function checkContext(
     graph: loadGraph(ALLOW_LIST, "typescript"),
     apiSpec: path.join(repositoryRoot, "api/openapi.yaml"),
     rulesDirectory,
+    matrix: path.join(repositoryRoot, MATRIX),
   };
 }
 

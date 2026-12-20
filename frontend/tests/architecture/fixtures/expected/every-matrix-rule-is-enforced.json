@@ -1,0 +1,22 @@
+[
+  {
+    "file": "rules/complete/enforces-unlisted-rules.ts",
+    "detail": "enforces ARCH-99, which the matrix does not list"
+  },
+  {
+    "file": "rules/complete/enforces-unlisted-rules.ts",
+    "detail": "enforces ARCH-98, which the matrix does not list"
+  },
+  {
+    "file": "rules/incomplete/matrix-id-is-malformed.ts",
+    "detail": "enforces ARCH-1, which the matrix does not list"
+  },
+  {
+    "file": "docs/architecture/architecture-enforcement.md#ARCH-02",
+    "detail": "names TypeScript in its Automated in column, but no TypeScript rule enforces it"
+  },
+  {
+    "file": "docs/architecture/architecture-enforcement.md#ARCH-03",
+    "detail": "does not name TypeScript in its Automated in column, but EnforcesUnlistedRules enforces it"
+  }
+]
