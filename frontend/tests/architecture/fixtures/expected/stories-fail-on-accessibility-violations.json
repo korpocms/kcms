@@ -1,0 +1,18 @@
+[
+  {
+    "file": ".storybook/preview.tsx",
+    "detail": "does not set parameters.a11y.test to \"error\" exactly once"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.stories.tsx",
+    "detail": "line 9: sets a11y.test to something other than \"error\""
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-view.stories.tsx",
+    "detail": "line 14: sets a11y.disable"
+  },
+  {
+    "file": "packages/ui/src/atoms/text/atom-text.stories.tsx",
+    "detail": "line 3: sets a11y.manual"
+  }
+]
