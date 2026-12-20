@@ -7,7 +7,10 @@
 -   **Related ADRs:**
     [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
     [009_plugin_architecture.md](./009_plugin_architecture.md);
-    [020_backup_and_restore_strategy.md](./020_backup_and_restore_strategy.md)
+    [020_backup_and_restore_strategy.md](./020_backup_and_restore_strategy.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [025_installation_process.md](./025_installation_process.md);
+    [028_server_side_rendering.md](./028_server_side_rendering.md)
 
 ## Context
 
@@ -77,6 +80,49 @@ Configuration containing installation-specific secrets is also protected
 from package replacement and should be outside the public document root
 where hosting permits.
 
+### Data directory
+
+All installation data lives in one data directory:
+
+```text
+<data>/
+├── config/            installation configuration and secrets
+├── storage/
+│   ├── core/          core-owned files
+│   └── plugins/<id>/  plugin-owned files
+├── cache/
+│   └── <generation>/  disposable caches of one code generation
+└── tmp/               update staging and uploads in progress
+```
+
+-   **Placement:** the data directory follows the layouts of ADR 025.
+    It lies outside the document root where the host allows it. If
+    everything must stay inside the document root, it is a directory
+    that denies all HTTP access, confirmed by the installer's probe.
+-   **Location:** the installer writes the locations of code and data
+    into a paths file next to the front controllers. The file contains
+    no secrets.
+-   **Backups** (ADR 020) include `config/` and `storage/`, never
+    `cache/` and `tmp/`.
+
+### Configuration
+
+Configuration files are PHP files that return an array, written by the
+application with `var_export`. If a deny rule ever fails, requesting
+such a file executes it and outputs nothing, whereas a JSON or INI file
+would expose its secrets.
+
+### Cache generations
+
+-   Every change of code gets a new generation ID: an update, a rollback,
+    and installing, updating, or removing a plugin.
+-   Caches such as compiled templates (ADR 028) live in
+    `cache/<generation>/`. After a change they are warmed in-process and
+    older generations are deleted. A rollback switches back to the
+    previous generation.
+-   Modules receive cache paths from core `Configuration`; they never
+    build paths themselves.
+
 ## Rationale
 
 The separation makes the key invariant enforceable: application code is
@@ -121,12 +167,19 @@ filenames where appropriate, enforce upload limits, inspect file types,
 and ensure uploaded files cannot execute as PHP. Apply access control to
 private downloads.
 
+Uploaded files are stored under server-generated names without their
+original extension, and `storage/` denies all HTTP access in addition to
+lying outside the document root where possible. The compiled template
+cache contains executable PHP and must never be reachable from the
+web.
+
 ## Open Questions
 
 -   [ ] Should public assets use a separate public storage namespace or
     controlled download endpoints?
--   [ ] How should storage paths be mapped on hosts with a fixed
-    document root?
+-   [x] How should storage paths be mapped on hosts with a fixed
+    document root? The data directory follows the layouts of ADR 025
+    and is located through the paths file.
 
 ## References
 
@@ -134,12 +187,17 @@ private downloads.
 -   020_backup_and_restore_strategy.md
 -   008_plugin_database_ownership.md
 -   022_page_content_and_revision_lifecycle.md
+-   025_installation_process.md
+-   028_server_side_rendering.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define the data         Project stakeholders
+                          directory and cache
+                          generations
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

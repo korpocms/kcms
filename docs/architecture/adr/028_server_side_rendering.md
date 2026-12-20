@@ -157,9 +157,11 @@ HTML entry. Block definitions belong to the pages feature's domain
 ### Compile cache
 
 -   Latte compiles templates into PHP files in a cache directory. The
-    cache is disposable: it lives in the installation's writable cache
-    directory, not in persistent storage (ADR 019), and may be deleted at
-    any time.
+    cache is disposable: it lives in `cache/<generation>/` of the data
+    directory, not in persistent storage (ADR 019), and may be deleted
+    at any time. A new code generation gets a new cache directory, so
+    compiled templates of older code are never used even though
+    auto-refresh is off.
 -   After an install or update, the cache is warmed in-process, not
     through requests to the instance (ADR 024).
 
@@ -253,8 +255,10 @@ technical contract, not business behavior.
     experimental custom resolver built on its internals would remain.
     Render tests with warnings as errors caught the same mistakes in
     the proof.
--   [ ] Where exactly is the writable cache directory on hosts, and how
-    is it protected from web access?
+-   [x] Where exactly is the writable cache directory on hosts, and how
+    is it protected from web access? In `cache/<generation>/` of the
+    data directory, which lies outside the document root or behind a
+    verified deny rule (ADR 019).
 -   [ ] How do plugins ship templates and register them with `Rendering`?
 
 ## References
@@ -272,6 +276,8 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Place the cache per     Project stakeholders
+                          code generation
   2026-12-20              Check templates through Project stakeholders
                           render tests
   2026-12-20              Render plain text mail  Project stakeholders
