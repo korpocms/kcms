@@ -41,6 +41,7 @@
   "scripts": {
     "analyse": "phpstan analyse --no-progress",
     "test": "phpunit --no-coverage",
+    "test:integration": "phpunit --no-coverage --testsuite integration",
     "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
     "format:check": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff"
   }

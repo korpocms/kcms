@@ -11,6 +11,7 @@ parameters:
         - ../public
         - bootstrap.php
         - src
+        - migrations
         - tests
         - ../tools
     excludePaths:

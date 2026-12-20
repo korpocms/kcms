@@ -67,6 +67,7 @@ cp -R backend/vendor "$stage/backend/"
 if [ -d backend/src ]; then
     cp -R backend/src "$stage/backend/"
 fi
+cp -R backend/migrations "$stage/backend/"
 cp -R public "$stage/"
 
 # ADR 014 rejects archives with symbolic links, so never produce one.
