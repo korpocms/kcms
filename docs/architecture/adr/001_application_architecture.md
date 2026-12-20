@@ -204,7 +204,9 @@ to module interfaces.
     (ADR 027), on top of the core modules. `Files`, `Pages`, `Members`,
     events, event photos, and room reservations follow in later
     development releases; features do not depend on each other, so each
-    can be added on its own.
+    can be added on its own. Until `Pages` exists, `/` shows a simple
+    placeholder page with a link to the login at `/app/`, and other
+    public paths answer `404`.
 -   [x] Which directory casing convention should the TypeScript graph use?
     Kebab-case (ADR 026).
 -   [x] How will module-private DI assembly interact with layer and cycle
@@ -228,7 +230,8 @@ to module interfaces.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Limit the first         Project stakeholders
                           development release to
-                          Access
+                          Access, with a
+                          placeholder homepage
   2026-12-20              Wire module-private DI  Project stakeholders
                           by hand (ADR 026)
   2026-12-20              Settle TypeScript       Project stakeholders

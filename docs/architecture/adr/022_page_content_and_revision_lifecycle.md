@@ -216,6 +216,8 @@ aliases and prevent path traversal or external redirect targets.
     permanently deleted: remove them, retain them as inactive records,
     or include an admin reassignment step?
 -   [ ] What export format should the per-page deletion archive use?
+-   [ ] What does a page contain before the block-based editor exists
+    (ADR 023), and how does that content become blocks later?
 
 ## References
 
@@ -229,4 +231,5 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-20  Ask about content   Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
