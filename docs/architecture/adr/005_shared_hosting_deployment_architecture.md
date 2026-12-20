@@ -115,6 +115,33 @@ Target hosts are assumed to provide the PHP extensions `zip` and
 for Strato and Hetzner shared hosting. Package handling (ADR 014,
 ADR 016) and the installer (ADR 025) rely on these extensions.
 
+**Required PHP extensions:**
+
+-   `pdo` and `pdo_mysql` for the database.
+-   `sodium` for signature verification (ADR 016).
+-   `zip` for package archives and backups.
+-   `phar` for the installer (ADR 025).
+-   `openssl` and `curl` for HTTPS downloads through the networking
+    module (ADR 024).
+-   `mbstring` for character-correct text handling.
+-   `fileinfo` for checking the type of uploaded files (ADR 019).
+
+**Optional PHP extensions:**
+
+-   `opcache`: without it, the compile check before activation is
+    skipped; the smoke test after activation still runs (ADR 017).
+-   `intl`, `gd`, and `imagick` are decided when locale formatting or
+    image processing is introduced.
+
+**File permissions:** PHP must be able to create, write, rename, and
+delete files throughout the document root, because activation renames
+files at its top (ADR 017). This holds when PHP runs as the hosting
+account's own user, as with FastCGI. No fixed modes are required: the
+installer's preflight creates, writes, renames, and deletes a test file
+in the document root and in `kcms/`, and reports any step that fails.
+KCMS creates directories with mode `0755`, files with `0644`, and
+configuration files with `0600`.
+
 ## Security Considerations
 
 Configuration, storage, backups, and non-public application files lie
@@ -124,8 +151,9 @@ afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
 
 ## Open Questions
 
--   [ ] What minimum filesystem permissions and PHP extensions are
-    required? Assumed so far: `zip`, `phar`, and `sodium`.
+-   [x] What minimum filesystem permissions and PHP extensions are
+    required? See Implementation Notes: a list of required extensions,
+    and write access tested by the preflight instead of fixed modes.
 -   [x] Will the installer support hosting layouts where the document
     root cannot be configured? Yes. Every installation uses one layout
     inside the document root, behind a deny rule (ADR 025).
@@ -142,6 +170,10 @@ afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define required         Project stakeholders
+                          extensions and
+                          permissions
+
   2026-12-20              Use one layout inside   Project stakeholders
                           the document root
 

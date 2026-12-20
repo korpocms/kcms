@@ -189,9 +189,11 @@ with each release.
 
 ## Implementation Notes
 
--   **Preflight:** Check PHP version, required extensions, writable
-    paths, `open_basedir`, and outgoing HTTPS before changing
-    anything. Report all problems at once.
+-   **Preflight:** Check PHP version, required extensions (ADR 005),
+    `open_basedir`, and outgoing HTTPS before changing anything. Test
+    write access by creating, writing, renaming, and deleting a test
+    file in the document root and in `kcms/`. Report all problems at
+    once.
 -   **Old PHP versions:** Keep the PHAR stub compatible with older PHP
     versions, so the installer can show a clear message instead of a
     parse error.
@@ -271,7 +273,9 @@ prominent warning and receive an e-mail.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Keep all files in the   Project stakeholders
-                          document root
+                          document root; test
+                          write access in the
+                          preflight
 
   2026-12-20              Embed the root key      Project stakeholders
                           instead of the signing
