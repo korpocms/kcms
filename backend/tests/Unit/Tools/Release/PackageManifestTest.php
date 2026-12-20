@@ -180,6 +180,52 @@ final class PackageManifestTest extends TestCase
         yield 'trailing newline' => ['kcms-core', 'core', "1.0.0\n"];
     }
 
+    public function testCoreProvidesContractsInJson(): void
+    {
+        $manifest = new PackageManifest('kcms-core', 'core', '1.2.0', ['php' => '>=8.5'], ['0.1.0', '1.2.0']);
+
+        $data = json_decode($manifest->toJson(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        self::assertSame(['contracts' => ['0.1.0', '1.2.0']], $data['provides']);
+        self::assertEquals($manifest, PackageManifest::fromArray($data));
+    }
+
+    public function testPluginRequiresAContractLikeAnyOtherRequirement(): void
+    {
+        $manifest = PackageManifest::fromArray(['format' => 1, 'id' => 'example', 'type' => 'plugin', 'version' => '1.0.0', 'requires' => ['contract' => '^0.1']]);
+
+        self::assertSame(['contract' => '^0.1'], $manifest->requires);
+    }
+
+    /**
+     * @param array<mixed> $provides
+     */
+    #[DataProvider('invalidProvides')]
+    public function testFromArrayRejectsInvalidProvides(string $type, array $provides, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        PackageManifest::fromArray(['format' => 1, 'id' => 'a', 'type' => $type, 'version' => '1.0.0', 'requires' => [], 'provides' => $provides]);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<mixed>, string}>
+     */
+    public static function invalidProvides(): iterable
+    {
+        yield 'plugin providing contracts' => ['plugin', ['contracts' => ['1.0.0']], 'Only core packages'];
+
+        yield 'unknown key' => ['core', ['contracts' => [], 'apis' => []], 'only a "contracts" list'];
+
+        yield 'not a list' => ['core', ['contracts' => ['a' => '1.0.0']], 'only a "contracts" list'];
+
+        yield 'not a version' => ['core', ['contracts' => ['1.2']], 'SemVer'];
+
+        yield 'repeated version' => ['core', ['contracts' => ['1.2.0', '1.2.0']], 'must not repeat'];
+    }
+
     public function testFromArrayRejectsNonStringRequirements(): void
     {
         $this->expectException(\InvalidArgumentException::class);

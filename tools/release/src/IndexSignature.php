@@ -60,6 +60,40 @@ final class IndexSignature
     }
 
     /**
+     * Returns the Base64-encoded public key that belongs to a secret key.
+     */
+    public static function publicKeyOf(string $secretKeyBase64): string
+    {
+        $secretKey = self::decode($secretKeyBase64, SODIUM_CRYPTO_SIGN_SECRETKEYBYTES, 'secret key');
+
+        try {
+            return base64_encode(sodium_crypto_sign_publickey_from_secretkey($secretKey));
+        } finally {
+            sodium_memzero($secretKey);
+        }
+    }
+
+    /**
+     * Returns the canonical Base64 form of a value read from a file, which
+     * may carry surrounding whitespace.
+     */
+    public static function canonical(string $base64, int $expectedLength, string $label): string
+    {
+        return base64_encode(self::decode($base64, $expectedLength, $label));
+    }
+
+    /**
+     * Accepts only canonical Base64 of the expected length, as signed
+     * envelopes and certificates carry it.
+     */
+    public static function requireCanonical(string $base64, int $expectedLength, string $label): void
+    {
+        if (base64_encode(self::decode($base64, $expectedLength, $label)) !== $base64) {
+            throw new \InvalidArgumentException(sprintf('The %s must be canonical Base64.', $label));
+        }
+    }
+
+    /**
      * @return non-empty-string
      */
     private static function decode(string $base64, int $expectedLength, string $label): string

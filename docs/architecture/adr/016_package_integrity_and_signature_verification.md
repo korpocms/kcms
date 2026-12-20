@@ -237,9 +237,25 @@ usually reach the key as well.
 
 -   Store the signature next to the index, for example as
     `index.json.sig`, encoded in Base64.
+-   **Envelope, provisional format 1** (proposed overnight, pending
+    review): `index.json.sig` is a JSON object with exactly the fields
+    `format` (1), `certificate`, and `signature`. The certificate has
+    exactly `keyVersion` (a positive integer), `publicKey`, and
+    `signature`. Keys and signatures are canonical Base64. The root key
+    signs the bytes `"kcms-signing-key\n" . keyVersion . "\n" .
+    publicKey`, with the public key exactly as it appears in the
+    envelope; `signature` is the signing key's detached signature over
+    the raw index bytes. The index carries the optional expiry as
+    `expires` in RFC 3339 UTC, only in the form `YYYY-MM-DDTHH:MM:SSZ`.
 -   Verify in this order: index signature, then sequence value, then
     parse the index, then compare the archive digest after download.
-    Extract nothing before all checks pass.
+    Extract nothing before all checks pass. Because the sequence and
+    expiry are fields of the index, the updater runs (proposed
+    overnight, pending review): parse the envelope strictly, verify the
+    certificate with the root key, reject a lower key version, verify
+    the index signature, and only then parse the index and check
+    repository, sequence (an equal sequence is the same index read
+    again), and expiry.
 -   Publish in this order: archives first, then signature and index.
     Upload the index and signature under temporary names and rename
     them once both are present where the host supports it. An
@@ -292,6 +308,13 @@ index expiry detects it for repositories that use one.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Describe the            Project stakeholders
+                          provisional envelope
+                          format 1 and the
+                          verification order
+                          (proposed overnight,
+                          pending review)
+
   2026-12-20              Certify versioned       Project stakeholders
                           signing keys with a
                           root key; add an

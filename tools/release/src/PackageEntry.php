@@ -11,8 +11,11 @@ final readonly class PackageEntry
 {
     private const array FIELDS = ['id', 'type', 'version', 'requires', 'location', 'size', 'sha256'];
 
+    private const array OPTIONAL_FIELDS = ['provides'];
+
     /**
      * @param array<string, string> $requires
+     * @param list<string>          $providedContracts
      */
     public function __construct(
         public string $id,
@@ -22,9 +25,10 @@ final readonly class PackageEntry
         public string $location,
         public int $size,
         public string $sha256,
+        public array $providedContracts = [],
     ) {
         // The manifest holds the rules for the fields both share.
-        new PackageManifest($id, $type, $version, $requires);
+        new PackageManifest($id, $type, $version, $requires, $providedContracts);
 
         if ('' === $location || str_starts_with($location, '/') || str_contains($location, '\\')) {
             throw new \InvalidArgumentException(sprintf('Location "%s" must be a relative path with forward slashes.', $location));
@@ -45,7 +49,7 @@ final readonly class PackageEntry
 
     public static function fromManifest(PackageManifest $manifest, string $location, int $size, string $sha256): self
     {
-        return new self($manifest->id, $manifest->type, $manifest->version, $manifest->requires, $location, $size, $sha256);
+        return new self($manifest->id, $manifest->type, $manifest->version, $manifest->requires, $location, $size, $sha256, $manifest->providedContracts);
     }
 
     /**
@@ -57,7 +61,7 @@ final readonly class PackageEntry
         if ([] !== $missing) {
             throw new \InvalidArgumentException(sprintf('Package entry is missing: %s.', implode(', ', $missing)));
         }
-        $unknown = array_diff(array_keys($data), self::FIELDS);
+        $unknown = array_diff(array_keys($data), self::FIELDS, self::OPTIONAL_FIELDS);
         if ([] !== $unknown) {
             throw new \InvalidArgumentException(sprintf('Package entry has unknown fields: %s.', implode(', ', $unknown)));
         }
@@ -81,11 +85,13 @@ final readonly class PackageEntry
     }
 
     /**
-     * @return array{id: string, type: string, version: string, requires: array<string, string>, location: string, size: int, sha256: string}
+     * The "provides" field appears only when the package provides contracts.
+     *
+     * @return array{id: string, type: string, version: string, requires: array<string, string>, location: string, size: int, sha256: string, provides?: array{contracts: list<string>}}
      */
     public function toArray(): array
     {
-        return [
+        $entry = [
             'id' => $this->id,
             'type' => $this->type,
             'version' => $this->version,
@@ -94,5 +100,10 @@ final readonly class PackageEntry
             'size' => $this->size,
             'sha256' => $this->sha256,
         ];
+        if ([] !== $this->providedContracts) {
+            $entry['provides'] = ['contracts' => $this->providedContracts];
+        }
+
+        return $entry;
     }
 }

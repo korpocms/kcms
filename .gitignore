@@ -19,3 +19,7 @@ frontend/test-results/
 
 # Bundled OpenAPI spec and per-feature specs, written by npm run api:generate
 /api/dist/
+
+# Repository secret keys from tools/release/bin/generate-key.php
+root_key
+signing_key

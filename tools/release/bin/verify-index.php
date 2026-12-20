@@ -3,22 +3,27 @@
 declare(strict_types=1);
 
 /*
- * Verifies the detached Ed25519 signature of a repository index (ADR 016).
+ * Verifies the signature envelope of a repository index (ADR 016).
  *
- * Usage: php verify-index.php --public-key <file> <index.json> [<signature file>]
- * The signature file defaults to <index.json>.sig.
+ * Usage: php verify-index.php --root-key <root public key file> <index.json> [<signature file>]
+ * The signature file defaults to <index.json>.sig. Checks the certificate
+ * with the root key, then the index bytes with the certified signing key.
  */
 
 require_once __DIR__.'/../src/IndexSignature.php';
 
-use Kcms\Tools\Release\IndexSignature;
+require_once __DIR__.'/../src/KeyCertificate.php';
 
-$options = getopt('', ['public-key:'], $restIndex);
-$publicKeyPath = $options['public-key'] ?? null;
+require_once __DIR__.'/../src/SignatureEnvelope.php';
+
+use Kcms\Tools\Release\SignatureEnvelope;
+
+$options = getopt('', ['root-key:'], $restIndex);
+$rootKeyPath = $options['root-key'] ?? null;
 $positional = array_slice($argv ?? [], $restIndex);
 
-if (!is_string($publicKeyPath) || '' === $publicKeyPath || 0 === count($positional) || count($positional) > 2) {
-    fwrite(STDERR, "usage: php verify-index.php --public-key <file> <index.json> [<signature file>]\n");
+if (!is_string($rootKeyPath) || '' === $rootKeyPath || 0 === count($positional) || count($positional) > 2) {
+    fwrite(STDERR, "usage: php verify-index.php --root-key <root public key file> <index.json> [<signature file>]\n");
 
     exit(2);
 }
@@ -27,7 +32,7 @@ $indexPath = $positional[0];
 $signaturePath = $positional[1] ?? $indexPath.'.sig';
 
 $files = [
-    'public key' => $publicKeyPath,
+    'root public key' => $rootKeyPath,
     'index' => $indexPath,
     'signature' => $signaturePath,
 ];
@@ -46,7 +51,8 @@ foreach ($files as $label => $path) {
 }
 
 try {
-    $valid = IndexSignature::verify($contents['index'], $contents['signature'], $contents['public key']);
+    $envelope = SignatureEnvelope::fromJson($contents['signature']);
+    $valid = $envelope->verify($contents['index'], $contents['root public key']);
 } catch (InvalidArgumentException $exception) {
     fwrite(STDERR, "error: {$exception->getMessage()}\n");
 
@@ -59,4 +65,4 @@ if (!$valid) {
     exit(1);
 }
 
-echo "OK\n";
+echo "OK (key version {$envelope->certificate->keyVersion})\n";

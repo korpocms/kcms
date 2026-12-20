@@ -5,10 +5,12 @@ declare(strict_types=1);
 /*
  * Builds a repository index from the publisher's release records (ADR 015, ADR 016).
  *
- * Usage: php build-index.php --records <dir> --add <entry.json> --sequence <int> --repository <name>
+ * Usage: php build-index.php --records <dir> --add <entry.json> --sequence <int> --repository <name> [--expires <time>]
  * Records: <dir>/<package id>/<version>.json holds one entry per published version,
  * <dir>/sequence the last published sequence (missing means 0). A missing records
- * directory counts as empty. Prints the index JSON; never writes the records.
+ * directory counts as empty. --expires sets the time after which installations
+ * reject the index, in RFC 3339 UTC such as 2027-01-04T00:00:00Z. Prints the
+ * index JSON; never writes the records.
  */
 
 require_once __DIR__.'/../src/SemVer.php';
@@ -22,14 +24,15 @@ require_once __DIR__.'/../src/RepositoryIndex.php';
 use Kcms\Tools\Release\PackageEntry;
 use Kcms\Tools\Release\RepositoryIndex;
 
-$options = getopt('', ['records:', 'add:', 'sequence:', 'repository:']);
+$options = getopt('', ['records:', 'add:', 'sequence:', 'repository:', 'expires:']);
 $recordsDir = $options['records'] ?? null;
 $addPath = $options['add'] ?? null;
 $sequence = $options['sequence'] ?? null;
 $repository = $options['repository'] ?? null;
+$expires = $options['expires'] ?? null;
 
-if (!is_string($recordsDir) || !is_string($addPath) || !is_string($sequence) || !is_string($repository)) {
-    fwrite(STDERR, "usage: php build-index.php --records <dir> --add <entry.json> --sequence <int> --repository <name>\n");
+if (!is_string($recordsDir) || !is_string($addPath) || !is_string($sequence) || !is_string($repository) || (null !== $expires && !is_string($expires))) {
+    fwrite(STDERR, "usage: php build-index.php --records <dir> --add <entry.json> --sequence <int> --repository <name> [--expires <time>]\n");
 
     exit(2);
 }
@@ -97,7 +100,7 @@ try {
     }
 
     $new = PackageEntry::fromArray(readJsonObject($addPath));
-    $index = RepositoryIndex::build($repository, $records, $new, parseSequence($sequence, '--sequence'), $previousSequence);
+    $index = RepositoryIndex::build($repository, $records, $new, parseSequence($sequence, '--sequence'), $previousSequence, $expires);
 
     echo $index->toJson();
 } catch (InvalidArgumentException $exception) {

@@ -42,6 +42,14 @@ final class PackageEntryTest extends TestCase
         self::assertEquals($entry, PackageEntry::fromArray($entry->toArray()));
     }
 
+    public function testProvidedContractsRoundTrip(): void
+    {
+        $entry = new PackageEntry('kcms-core', 'core', '1.2.0', [], 'packages/kcms-core/a.zip', 1, self::SHA256, ['1.2.0']);
+
+        self::assertSame(['contracts' => ['1.2.0']], $entry->toArray()['provides'] ?? null);
+        self::assertEquals($entry, PackageEntry::fromArray($entry->toArray()));
+    }
+
     /**
      * @param array<string, mixed> $override
      */

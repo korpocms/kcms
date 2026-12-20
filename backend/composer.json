@@ -11,10 +11,10 @@
     "doctrine/orm": "^3.8",
     "doctrine/dbal": "^4.6",
     "doctrine/migrations": "^3.10",
-    "symfony/cache": "^8.2"
+    "symfony/cache": "^8.2",
+    "ext-sodium": "*"
   },
   "require-dev": {
-    "ext-sodium": "*",
     "ext-zip": "*",
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
