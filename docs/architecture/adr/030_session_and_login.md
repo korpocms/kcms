@@ -102,7 +102,9 @@ Adopt option 3.
     e-mail with a single-use link to set it (ADR 031). Using the link
     confirms the e-mail address.
 -   **Rejection** deletes the application, because it contains personal
-    data.
+    data. The applicant is not notified.
+-   **Unreviewed applications** are deleted automatically 90 days after
+    submission by a scheduled job (ADR 033), without notification.
 
 ### Passwords
 
@@ -243,8 +245,10 @@ confirms the address.
 
 -   [x] Which fields does an application contain? First name, last
     name, and e-mail address; no message.
--   [ ] Is a rejected applicant notified, and how long is a rejected
-    application kept before deletion, if at all?
+-   [x] Is a rejected applicant notified, and how long is a rejected
+    application kept before deletion, if at all? No notification; a
+    rejected application is deleted at once, an unreviewed one after
+    90 days.
 -   [ ] How long are activation and reset links valid?
 -   [ ] Which minimum password length applies?
 -   [x] Which permissions do anonymous visitors hold by default
@@ -265,7 +269,9 @@ confirms the address.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Limit applications to   Project stakeholders
-                          name and e-mail
+                          name and e-mail; delete
+                          rejected applications
+                          silently
   2026-12-20              Define the Visitor role Project stakeholders
   2026-12-20              Initial proposal        Project stakeholders
 
