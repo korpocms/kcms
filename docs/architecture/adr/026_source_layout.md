@@ -102,6 +102,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 └── Features/<Feature>/
     ├── Presentation/
     │   ├── Api/              <Feature>ApiEntry at the root, internals below
+    │   ├── Media/            <Feature>MediaEntry at the root (only Files)
     │   └── Html/             <Feature>HtmlEntry at the root,
     │       ├── ViewModels/       block renderers: facade → state
     │       └── Views/            state classes and Latte templates
@@ -172,6 +173,8 @@ file, the JSON file applies.
 | Entry: files directly in PHP `Html` | own `Html/ViewModels`, `PublicApi`, core presentation, cross-cutting |
 | PHP `Html/ViewModels` | own `Html/Views`, `PublicApi`, core presentation, cross-cutting |
 | PHP `Html/Views` | core `Rendering` only |
+| Entry: files directly in PHP `Media` | `Media` subdirectories, own `PublicApi`, core presentation, cross-cutting |
+| Subdirectories of PHP `Media` | own `PublicApi`, core presentation, cross-cutting |
 | `presentation/entry` (TS) | own `view-models`, `views`, `public-api`, cross-cutting |
 | `presentation/view-models` (TS) | own `views`, `public-api`, cross-cutting |
 | `presentation/views` (TS) | `@kcms/ui` only |
@@ -457,6 +460,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the Media entry     Project stakeholders
+                          for file delivery
   2026-12-20              Add the Mail core       Project stakeholders
                           module from ADR 031;
                           let it use Rendering

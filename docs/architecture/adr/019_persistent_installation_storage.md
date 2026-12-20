@@ -10,7 +10,8 @@
     [020_backup_and_restore_strategy.md](./020_backup_and_restore_strategy.md);
     [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
     [025_installation_process.md](./025_installation_process.md);
-    [028_server_side_rendering.md](./028_server_side_rendering.md)
+    [028_server_side_rendering.md](./028_server_side_rendering.md);
+    [032_rpc_api_conventions.md](./032_rpc_api_conventions.md)
 
 ## Context
 
@@ -123,6 +124,30 @@ would expose its secrets.
 -   Modules receive cache paths from core `Configuration`; they never
     build paths themselves.
 
+### File delivery
+
+-   A `Files` feature owns file metadata, ownership, and permissions;
+    core `Storage` holds the bytes. Other features and plugins reference
+    files by ID. URLs are built when rendering and never stored in
+    content.
+-   Files are delivered by PHP through `GET /media/<id>/<name>`, outside
+    the API, because elements such as `<img>` and links in mails can only
+    send `GET` requests without a body (ADR 032). The `<name>` segment
+    is only for readable URLs and download names; the ID decides.
+    Variants such as thumbnails add a segment:
+    `/media/<id>/<variant>/<name>`.
+-   A file inherits its visibility from what it belongs to; the `Files`
+    facade checks the permission (ADR 027). A picture of an internal
+    event is delivered only to members.
+-   The content behind a file ID never changes; replacing a file creates
+    a new ID. Public files are sent with
+    `Cache-Control: public, max-age=31536000, immutable` and an `ETag`;
+    restricted files with `Cache-Control: private` and an `ETag`.
+-   Image variants are generated on first request and kept in
+    `storage/`, not in the cache, because generating them is expensive.
+-   A disposable public copy of public images in the web root is a
+    possible later optimization, not part of the first release.
+
 ## Rationale
 
 The separation makes the key invariant enforceable: application code is
@@ -175,11 +200,14 @@ web.
 
 ## Open Questions
 
--   [ ] Should public assets use a separate public storage namespace or
-    controlled download endpoints?
+-   [x] Should public assets use a separate public storage namespace or
+    controlled download endpoints? A controlled endpoint,
+    `/media/<id>/<name>`, for all files.
 -   [x] How should storage paths be mapped on hosts with a fixed
     document root? The data directory follows the layouts of ADR 025
     and is located through the paths file.
+-   [ ] How do plugins register their files with the `Files` feature so
+    that they are delivered through `/media/`?
 
 ## References
 
@@ -189,12 +217,15 @@ web.
 -   022_page_content_and_revision_lifecycle.md
 -   025_installation_process.md
 -   028_server_side_rendering.md
+-   032_rpc_api_conventions.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Deliver files through   Project stakeholders
+                          /media/
   2026-12-20              Define the data         Project stakeholders
                           directory and cache
                           generations

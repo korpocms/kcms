@@ -73,8 +73,10 @@ the PHP block renderers to produce the initial HTML response.
 
 Use PHP to render public pages into complete HTML responses. The React
 application is the authenticated user application and is served under
-`/app/`. The PHP application API is served under `/api/`. Other paths
-are resolved as public URLs by the CMS page router. Web-server rewrite
+`/app/`. The PHP application API is served under `/api/`. Files are
+delivered under `/media/` (ADR 019). Other paths are resolved as public
+URLs by the CMS page router; `app`, `api`, and `media` cannot be used as
+the first segment of a page path. Web-server rewrite
 rules must preserve these boundaries and must not send public paths to
 the React application fallback.
 
@@ -149,8 +151,9 @@ separate public output implementations.
 
 ## Implementation Notes
 
--   Serve the React application at `/app/` and reserve `/api/` for the
-    PHP API. Route remaining requests through the public page resolver.
+-   Serve the React application at `/app/`, reserve `/api/` for the
+    PHP API and `/media/` for file delivery, each with its own front
+    controller. Route remaining requests through the public page resolver.
 -   Return correct HTTP status codes for published, unpublished,
     restricted, redirected, and missing pages.
 -   Use canonical public URLs in page metadata and sitemap entries.
@@ -190,4 +193,5 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-20  Reserve /media/     Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
