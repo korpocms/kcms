@@ -1,6 +1,7 @@
+import { borderWidth } from "../primitives/border.ts";
 import { duration, easing } from "../primitives/motion.ts";
 import { radius } from "../primitives/radius.ts";
-import { size } from "../primitives/size.ts";
+import { size, viewport } from "../primitives/size.ts";
 import { space } from "../primitives/space.ts";
 import {
   fontSizes,
@@ -19,15 +20,27 @@ export type ThemeValues = {
     readonly background: string;
     readonly surface: string;
     readonly surfaceRaised: string;
+    /** The background of a quiet control while it is hovered or pressed. */
+    readonly surfaceHover: string;
     readonly onSurface: string;
     readonly onSurfaceMuted: string;
     readonly outline: string;
     readonly primary: string;
+    /** primary while a control in it is hovered or pressed. */
+    readonly primaryHover: string;
     readonly onPrimary: string;
     readonly primaryContainer: string;
+    /** primaryContainer while a control in it is hovered or pressed. */
+    readonly primaryContainerHover: string;
     readonly onPrimaryContainer: string;
     readonly danger: string;
+    /** danger while a control in it is hovered or pressed. */
+    readonly dangerHover: string;
     readonly onDanger: string;
+    /** The background of a disabled control. */
+    readonly disabled: string;
+    /** The text and icons of a disabled control. */
+    readonly onDisabled: string;
     readonly success: string;
     readonly warning: string;
     readonly focusRing: string;
@@ -61,6 +74,11 @@ export type ThemeValues = {
     readonly l: string;
     readonly full: string;
   };
+  readonly border: {
+    readonly width: { readonly regular: string; readonly strong: string };
+  };
+  /** The focus ring: its width and its gap to the focused element. */
+  readonly focus: { readonly width: string; readonly offset: string };
   readonly size: {
     readonly icon: {
       readonly s: string;
@@ -68,14 +86,24 @@ export type ThemeValues = {
       readonly l: string;
     };
     readonly interaction: { readonly regular: string };
+    /** The widest a block of running text should be, to stay readable. */
+    readonly content: { readonly narrow: string };
+    /** The smallest height of a page: the full window. */
+    readonly page: { readonly minHeight: string };
   };
   readonly motion: {
     readonly duration: {
       readonly short: string;
       readonly medium: string;
       readonly long: string;
+      /** One turn of a repeating animation, such as a spinner. */
+      readonly loop: string;
     };
-    readonly easing: { readonly standard: string; readonly enter: string };
+    readonly easing: {
+      readonly standard: string;
+      readonly enter: string;
+      readonly linear: string;
+    };
   };
 };
 
@@ -128,16 +156,25 @@ export const themeIndependentValues: Omit<ThemeValues, "color"> = {
     stack: { tight: space[4], regular: space[8], loose: space[16] },
   },
   radius: { s: radius[4], m: radius[8], l: radius[12], full: radius.full },
+  border: { width: { regular: borderWidth[1], strong: borderWidth[2] } },
+  focus: { width: borderWidth[2], offset: borderWidth[2] },
   size: {
     icon: { s: size[16], m: size[20], l: size[24] },
     interaction: { regular: size[44] },
+    content: { narrow: size[480] },
+    page: { minHeight: viewport.fullHeight },
   },
   motion: {
     duration: {
       short: duration[100],
       medium: duration[200],
       long: duration[300],
+      loop: duration[800],
     },
-    easing: { standard: easing.standard, enter: easing.decelerate },
+    easing: {
+      standard: easing.standard,
+      enter: easing.decelerate,
+      linear: easing.linear,
+    },
   },
 };

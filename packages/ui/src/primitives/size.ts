@@ -7,4 +7,13 @@ export const size = {
   20: "1.25rem",
   24: "1.5rem",
   44: "2.75rem",
+  480: "30rem",
+} as const;
+
+/**
+ * Raw sizes relative to the browser window.
+ */
+export const viewport = {
+  /** The full height of the visible window, also on mobile browsers. */
+  fullHeight: "100dvh",
 } as const;
