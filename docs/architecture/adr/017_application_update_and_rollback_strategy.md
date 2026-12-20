@@ -128,7 +128,13 @@ secrets.
 
 ## Open Questions
 
--   [ ] What minimum writable disk space is required for updates?
+-   [x] What minimum writable disk space is required for updates? None
+    is checked in advance; free space often cannot be read reliably on
+    shared hosting. The update tries and fails gracefully: download and
+    staging run before the pause (ADR 018), so a full disk there only
+    cleans up and leaves the site untouched; a full disk while taking
+    the snapshot ends the pause before anything changed. The failure
+    follows the normal path of a failed update.
 -   [ ] What health checks can run reliably on shared hosting?
 -   [ ] What fallback is acceptable when atomic activation is
     unavailable?
@@ -144,6 +150,9 @@ secrets.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Fail gracefully instead Project stakeholders
+                          of checking disk space
+
   2026-12-19              Refuse to install older Project stakeholders
                           package versions
 
