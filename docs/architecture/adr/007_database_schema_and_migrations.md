@@ -107,6 +107,14 @@ workflow runs core migrations first, then plugin migrations in plugin
 dependency order (ADR 018). Removing a plugin's data also removes its
 history table.
 
+Core migrations live in `backend/migrations/Core/` with the namespace
+`Kcms\Migrations\Core` (proposed overnight, pending review). They
+change the tables of all core modules and features of one release, so
+they belong to no single module and stay outside the module graph, like
+the migrations of a plugin. Only the core `Database` module runs them,
+from the directory of the active release. They are written with the
+DBAL schema API or plain SQL that runs on MariaDB and MySQL.
+
 MariaDB and MySQL commit schema changes immediately, so a failed
 migration can leave its earlier statements applied. Recovery therefore
 does not rely on transactions: the update workflow takes a database
@@ -141,6 +149,9 @@ credentials have only the permissions required by the application.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Place core migrations   Project stakeholders
+                          in backend/migrations
+                          (proposed overnight)
   2026-12-20              Separate migration      Project stakeholders
                           histories per owner;
                           recover by snapshot
