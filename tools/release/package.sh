@@ -76,6 +76,9 @@ if [ -n "$links" ]; then
     exit 1
 fi
 
+# Publisher tooling never ships (ARCH-14).
+php tools/release/bin/check-contents.php "$stage"
+
 php tools/release/bin/write-manifest.php --id kcms-core --type core \
     --version "$version" --composer backend/composer.json > "$stage/kcms-package.json"
 

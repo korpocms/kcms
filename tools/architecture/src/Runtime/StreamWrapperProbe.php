@@ -34,24 +34,12 @@ final class StreamWrapperProbe
      */
     public static function wrappersAfter(string $frontController): array
     {
-        $process = proc_open(
-            [PHP_BINARY, self::RUNNER, $frontController],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            dirname($frontController),
-        );
-        if (!is_resource($process)) {
-            throw new \RuntimeException(sprintf('Cannot start a PHP process for "%s".', $frontController));
-        }
-        $output = (string) stream_get_contents($pipes[1]);
-        $errors = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($process);
+        $process = PhpProcess::run(self::RUNNER, [$frontController], dirname($frontController));
+        $output = $process->output;
 
         $position = strrpos($output, self::MARKER);
         if (false === $position) {
-            throw new \RuntimeException(sprintf('Front controller "%s" did not report its stream wrappers: %s', $frontController, trim($errors.$output)));
+            throw new \RuntimeException(sprintf('Front controller "%s" did not report its stream wrappers: %s', $frontController, trim($process->errors.$output)));
         }
         $wrappers = json_decode(trim(substr($output, $position + strlen(self::MARKER))), true, 2, JSON_THROW_ON_ERROR);
         if (!is_array($wrappers) || !array_is_list($wrappers)) {
