@@ -20,14 +20,22 @@ import {
 
 /**
  * The units that may load code lazily: app/composition for code splitting
- * and the plugin loader for plugin bundles.
+ * and the plugin loader for plugin bundles. Only the plugin loader may use
+ * a computed specifier, because plugin bundle URLs are known only at
+ * runtime; plugin code is outside the allow-list (ARCH-10).
  */
 const DYNAMIC_IMPORT_UNITS = [
-  { unitId: "app:composition", core: null, label: "app/composition" },
+  {
+    unitId: "app:composition",
+    core: null,
+    label: "app/composition",
+    allowsComputedSpecifier: false,
+  },
   {
     unitId: "core:internal",
     core: "plugin-loader",
     label: "core/plugin-loader/internal",
+    allowsComputedSpecifier: true,
   },
 ];
 
@@ -36,13 +44,13 @@ const DYNAMIC_IMPORT_UNITS = [
  * can see. Re-exports, import() type expressions, and CommonJS require
  * hide or bypass dependencies; dynamic imports are allowed only where code
  * is loaded lazily, with a literal specifier whose target the allow-list
- * permits.
+ * permits. The plugin loader may also import computed plugin bundle URLs.
  */
 const rule: ArchitectureRule = {
   name: "ImportsAreStatic",
   matrixId: "ARCH-15",
   message: {
-    rule: "Files import other modules only with static import declarations. Re-exports (export … from), import() type expressions, and require are forbidden. A dynamic import() is allowed only in app/composition and core/plugin-loader/internal, with a string literal whose target docs/architecture/dependencies.json allows.",
+    rule: "Files import other modules only with static import declarations. Re-exports (export … from), import() type expressions, and require are forbidden. A dynamic import() is allowed only in app/composition and core/plugin-loader/internal, with a string literal whose target docs/architecture/dependencies.json allows; only core/plugin-loader/internal may import a computed plugin bundle URL.",
     why: "The allow-list check reads import declarations. A re-export makes a file a second door to another unit, so importers depend on code they do not name; import() types, require, and computed import() hide dependencies from the check entirely.",
     howToFix:
       "Import from the file that declares what you need, with import or import type. Load code lazily only from app/composition, for example a route screen, with a literal path that the allow-list permits.",
@@ -117,7 +125,9 @@ function dynamicImportProblem(
     return `imports ${specifier} dynamically; only ${DYNAMIC_IMPORT_UNITS.map((candidate) => candidate.label).join(" and ")} may`;
   }
   if (reference.specifier === null) {
-    return `imports ${specifier} dynamically; use a string literal`;
+    return allowedUnit.allowsComputedSpecifier
+      ? null
+      : `imports ${specifier} dynamically; use a string literal`;
   }
   const containingFile = reference.node.getSourceFile().fileName;
   const target = resolveModule(context, reference.specifier, containingFile);
