@@ -7,6 +7,8 @@ const meta = preview.meta({
   component: DevelopmentSetupPage,
   parameters: {
     layout: "fullscreen",
+    // A whole page outside @kcms/ui; a later change rebuilds it with it.
+    themes: false,
   },
 });
 
