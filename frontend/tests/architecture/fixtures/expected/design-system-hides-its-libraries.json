@@ -1,0 +1,26 @@
+[
+  {
+    "file": "packages/ui/src/atoms/toggle/atom-toggle.tsx",
+    "detail": "line 4: imports @vanilla-extract/css outside a *.css.ts file"
+  },
+  {
+    "file": "packages/ui/src/atoms/toggle/atom-toggle.tsx",
+    "detail": "line 7: the props of AtomToggle use PressEvent from @react-types/shared"
+  },
+  {
+    "file": "packages/ui/src/atoms/toggle/atom-toggle.tsx",
+    "detail": "line 7: the props of AtomToggle use StyleRule from @vanilla-extract/css"
+  },
+  {
+    "file": "packages/ui/src/icons/check/icon-check.tsx",
+    "detail": "line 3: imports Text from react-aria-components, which icons may not use"
+  },
+  {
+    "file": "packages/ui/src/molecules/chip-button/mol-chip-button.tsx",
+    "detail": "line 4: imports Button from react-aria-components, which molecules may not use"
+  },
+  {
+    "file": "packages/ui/src/root/ui-root.tsx",
+    "detail": "line 4: imports Button from react-aria-components, which root may not use"
+  }
+]
