@@ -6,7 +6,12 @@
   "require": {
     "php": ">=8.5",
     "ext-pdo": "*",
-    "ext-pdo_mysql": "*"
+    "ext-pdo_mysql": "*",
+    "psr/log": "^3.0",
+    "doctrine/orm": "^3.8",
+    "doctrine/dbal": "^4.6",
+    "doctrine/migrations": "^3.10",
+    "symfony/cache": "^8.2"
   },
   "require-dev": {
     "ext-sodium": "*",
@@ -15,7 +20,8 @@
     "phpunit/phpunit": "^13.5",
     "phpstan/phpstan-phpunit": "^2.0",
     "friendsofphp/php-cs-fixer": "^3.95",
-    "phpat/phpat": "^0.12"
+    "phpat/phpat": "^0.12",
+    "phpstan/phpstan-doctrine": "^2.1"
   },
   "autoload": {
     "psr-4": {
