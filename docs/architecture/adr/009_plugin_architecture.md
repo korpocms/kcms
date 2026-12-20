@@ -194,8 +194,17 @@ them against current sources before accepting this ADR.
 
 ## Open Questions
 
--   [ ] Which extension points are required for the first release?
--   [ ] Will plugins be allowed to depend on other plugins?
+-   [x] Which extension points are required for the first release?
+    Exactly those of ADRs 011, 012, and 023: API routes, permissions,
+    navigation, migrations, block types, application routes, and block
+    editor components, plus the services of the plugin context.
+    Scheduled jobs (ADR 033), mail (ADR 031), and event listeners are
+    opened to plugins only when a concrete plugin needs them.
+-   [x] Will plugins be allowed to depend on other plugins? Not in the
+    first release (PRD 002). A manifest that declares another plugin as
+    a dependency fails validation. Supporting such dependencies later
+    requires a new manifest format (ADR 010) and an ADR. Plugins may
+    still share core contracts, such as member or file IDs.
 
 ## References
 
@@ -213,6 +222,10 @@ them against current sources before accepting this ADR.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Fix the extension       Project stakeholders
+                          points of the first
+                          release; reject plugin
+                          dependencies
   2026-12-07              Place plugins outside   Project stakeholders
                           the first-party module
                           graph; record trust
