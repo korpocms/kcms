@@ -95,8 +95,9 @@ maintainable while preserving clear responsibility for data structures.
 
 ## Implementation Notes
 
-Require migrations to be namespaced to the owning plugin. Record
-migration ownership. Plugin uninstall should default to retaining plugin
+Require migrations to be namespaced to the owning plugin. Each plugin
+has its own migration history table, `plugin_<plugin-id>_migrations`
+(ADR 007), and its tables carry a prefix derived from its ID. Plugin uninstall should default to retaining plugin
 data; data deletion must be a separate, explicit, confirmed operation
 with backup guidance.
 
@@ -122,6 +123,8 @@ authorization model.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Give each plugin its    Project stakeholders
+                          own migration history
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

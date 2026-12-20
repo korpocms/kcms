@@ -42,14 +42,23 @@ log. Failed updates explain what happened. The log's screen location
 and prominence are open until the broader application UI structure is
 defined.
 
-### Failed updates get a clear recovery summary
+### Updates run silently
 
-When an update fails, administrators first see a broad explanation of
-what happened and what to do next. Detailed logs remain available for
-admins who need technical information. The system automatically
-restores the previous code release when it can do so safely. If it
-cannot, the product explains the recovery options instead of promising
-a full rollback.
+Administrators do not need to do anything for routine updates. Visitors
+may see a short notice that the site is being updated, usually for a
+few seconds. Successful updates appear only in the activity log; the
+product does not show notices for them.
+
+### Failed updates recover on their own
+
+When an update fails, the system restores the previous state, and the
+site keeps running on the previous version. The activity log explains
+what happened in plain words, with detailed logs for admins who need
+technical information. The system tries the update again later. Only
+when the same update fails repeatedly does it stop trying and send
+administrators one e-mail with a broad explanation and what to do next.
+If the previous state cannot be restored, the product explains the
+recovery options instead of promising a full rollback.
 
 ## Alternative Solutions Considered
 
@@ -65,8 +74,14 @@ be added later; the technical design should leave room for it.
 
 ### Leave failed-update recovery entirely to administrators
 
-The product restores the previous code when it is safe to do so and
+The product restores the previous state when it is safe to do so and
 gives administrators a clear recovery summary when it cannot.
+
+### Notify administrators about every update
+
+Administrators of association sites often log in rarely. Notices for
+routine events would make every visit feel like a chore, so the product
+contacts them only when it cannot resolve a failure itself.
 
 ## Scope
 

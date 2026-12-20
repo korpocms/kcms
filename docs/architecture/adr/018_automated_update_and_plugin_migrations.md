@@ -71,6 +71,38 @@ central migration subsystem before the new code or plugin is activated.
 Normal application requests must not trigger untracked schema changes.
 Failures must stop activation and produce actionable diagnostics.
 
+### Silent updates
+
+Updates run without administrator involvement, in automatic mode
+(PRD 003) or after an administrator starts one in manual mode:
+
+1.  Check, download, verify, and stage the package (ADR 016, ADR 017)
+    in the background while the site works normally.
+2.  Pause the installation: from here until the switch, requests do
+    not touch the database.
+3.  Take a snapshot of the database in `tmp/` of the data directory
+    (ADR 019). A plugin installation or update covers only the plugin's
+    own tables.
+4.  Run the migrations: core first, then plugins in dependency order
+    (ADR 007).
+5.  Activate the new code, end the pause, and warm the caches of the new
+    generation.
+
+**The pause** is a short automatic state, typically seconds, never set
+by hand. Visitors see a short notice page that the site is being
+updated; the API answers `503` with `Retry-After` (ADR 032), and the SPA
+retries. The pause ends in every outcome.
+
+**On failure** the workflow restores the snapshot, reactivates the
+previous code release (ADR 017), ends the pause, and records the
+outcome. The installation keeps running on the previous version.
+
+**Notification:** successful updates and single failures are recorded
+only in the activity log. When the same update fails three times
+(configurable), automatic retries of it stop and administrators receive
+one e-mail (ADR 031). Routine events never show notices that ask
+administrators to act.
+
 ## Rationale
 
 A central orchestrator can coordinate core and plugin migrations,
@@ -99,8 +131,9 @@ its required schema is missing.
 
 Define preflight checks, migration ordering, transaction behavior where
 supported, backup hooks, failure states, and post-migration activation.
-Require migrations to be repeat-safe where possible and to report
-failures clearly. Prefer forward fixes over automatic destructive down
+Report migration failures clearly. Snapshot export and import run in
+chunks across several steps where time limits require it, like the
+installer's steps (ADR 025). Prefer forward fixes over automatic destructive down
 migrations.
 
 ## Security Considerations
@@ -111,22 +144,31 @@ outcome without logging sensitive data.
 
 ## Open Questions
 
--   [ ] Should an update run in maintenance mode while migrations
-    execute?
--   [ ] What is the recovery procedure for a partially applied
-    non-transactional migration?
+-   [x] Should an update run in maintenance mode while migrations
+    execute? Yes, as a short automatic pause from snapshot to switch,
+    never set by hand.
+-   [x] What is the recovery procedure for a partially applied
+    non-transactional migration? Restore the snapshot taken before
+    migrating and reactivate the previous code release.
 
 ## References
 
 -   007_database_schema_and_migrations.md
 -   013_plugin_lifecycle_and_dependencies.md
 -   017_application_update_and_rollback_strategy.md
+-   019_persistent_installation_storage.md
+-   031_mail.md
+-   032_rpc_api_conventions.md
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Run updates silently    Project stakeholders
+                          with a short pause,
+                          snapshot, and automatic
+                          recovery
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

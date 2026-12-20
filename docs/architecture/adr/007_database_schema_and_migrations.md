@@ -97,7 +97,20 @@ changes.
 ## Implementation Notes
 
 Maintain migration history in the database. Require each migration to
-have a stable unique version and deterministic ordering. Test migrations
+have a stable unique version and deterministic ordering.
+
+Each owner keeps its own migration history table: `core_migrations` for
+all core features, which ship in one release, and
+`plugin_<plugin-id>_migrations` for each plugin, run through its own
+migrations configuration. Each history has its own order; the update
+workflow runs core migrations first, then plugin migrations in plugin
+dependency order (ADR 018). Removing a plugin's data also removes its
+history table.
+
+MariaDB and MySQL commit schema changes immediately, so a failed
+migration can leave its earlier statements applied. Recovery therefore
+does not rely on transactions: the update workflow takes a database
+snapshot before migrating and restores it on failure (ADR 018). Test migrations
 against both fresh and representative upgraded databases. Prefer
 forward-fix migrations over assuming every migration can be reversed.
 
@@ -109,10 +122,12 @@ credentials have only the permissions required by the application.
 
 ## Open Questions
 
--   [ ] How should failed migrations be recovered when DDL is not
-    transactional on the selected database?
--   [ ] Should core and each plugin use separate migration version
-    tables or a shared table with namespaced versions?
+-   [x] How should failed migrations be recovered when DDL is not
+    transactional on the selected database? By restoring a snapshot
+    taken before migrating (ADR 018).
+-   [x] Should core and each plugin use separate migration version
+    tables or a shared table with namespaced versions? Separate tables
+    per owner.
 
 ## References
 
@@ -126,6 +141,9 @@ credentials have only the permissions required by the application.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Separate migration      Project stakeholders
+                          histories per owner;
+                          recover by snapshot
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
