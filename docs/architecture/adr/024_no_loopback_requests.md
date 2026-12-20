@@ -119,20 +119,24 @@ earlier responses, are not loopback requests.
 The rule is checked at four levels:
 
 -   **Static rule:** network functions and HTTP client libraries may be
-    used only inside the core networking module. The PHPStan extension
-    `spaze/phpstan-disallowed-calls` enforces this as part of
-    `composer analyse`:
-    -   Disallowed functions, allowed only in the networking module's
-        `Internal` unit: `curl_*`, `fsockopen`, `pfsockopen`,
-        `stream_socket_client`, `socket_connect`, `get_headers`, and
-        `ftp_*`.
-    -   Disallowed namespaces of HTTP client libraries such as Guzzle or
-        Symfony HttpClient, allowed only in the same unit.
-    -   `stream_wrapper_register` and `stream_wrapper_restore`, allowed
-        only in the bootstrap code of the front controllers.
-    -   The PHPMailer namespace, allowed only in the core `Mail` module's
-        `Internal` unit. `Mail` is the only other module that opens
-        outgoing connections, for SMTP only (ADR 031).
+    used only inside the core networking module. Architecture rules
+    enforce this as part of `composer analyse`:
+    -   The custom PHPStan rule `OnlyNetworkOpensConnections` allows the
+        functions that open outgoing connections only in the networking
+        module's `Internal` unit: `curl_*`, `fsockopen`, `pfsockopen`,
+        `stream_socket_client`, `socket_*`, `get_headers`, and `ftp_*`.
+    -   The PHPat rule `OnlyNetworkUsesHttpClients` allows the namespaces
+        of HTTP client libraries such as Guzzle or Symfony HttpClient only
+        in the same unit.
+    -   `stream_wrapper_register` and `stream_wrapper_restore` belong only
+        in the bootstrap code of the front controllers. This is a review
+        rule; the architecture rule `FrontControllersRemoveUrlWrappers`
+        checks at runtime that the wrappers stay removed.
+    -   The PHPat rule `OnlyMailUsesPhpMailer` allows the PHPMailer
+        namespace only in the core `Mail` module's `Internal` unit, and
+        `OnlyNetworkOpensConnections` allows `mail` and `mb_send_mail`
+        only there. `Mail` is the only other module that opens outgoing
+        connections, for SMTP only (ADR 031).
 -   **No URL stream wrappers:** the front controllers unregister the
     `http`, `https`, `ftp`, and `ftps` stream wrappers at startup. URLs
     passed to filesystem functions such as `file_get_contents` or
@@ -246,7 +250,6 @@ rejected.
 -   015_update_repository_architecture.md
 -   017_application_update_and_rollback_strategy.md
 -   018_automated_update_and_plugin_migrations.md
--   [spaze/phpstan-disallowed-calls](https://packagist.org/packages/spaze/phpstan-disallowed-calls)
 -   [PHP stream_wrapper_unregister](https://www.php.net/manual/en/function.stream-wrapper-unregister.php)
 
 ## Revision History
@@ -254,6 +257,8 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check with custom       Project stakeholders
+                          PHPStan and PHPat rules
   2026-12-20              Refer to ADR 033 for    Project stakeholders
                           scheduled work
   2026-12-20              Allow SMTP in the core  Project stakeholders

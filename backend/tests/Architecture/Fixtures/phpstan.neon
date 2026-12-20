@@ -8,6 +8,8 @@ parameters:
     phpVersion: 80500
     paths:
         - src
+    scanDirectories:
+        - stubs
     tmpDir: ../../../var/phpstan-architecture-fixtures
     kcms:
         sourceRoot: src

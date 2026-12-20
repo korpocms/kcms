@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-12",
+  "violations": [
+    { "file": "Features/Beta/Domain/Internal/AvatarDownloader.php", "dependsOn": "GuzzleHttp\\Client" }
+  ]
+}
