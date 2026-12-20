@@ -12,14 +12,14 @@ import type { ButtonState } from "./state/button-state.ts";
 export function AtomButton(props: {
   label: string;
   onPress: () => void;
-  role?: ButtonRole;
+  appearance?: ButtonRole;
   state?: ButtonState;
   type?: "button" | "submit";
 }): ReactElement {
   const state = props.state ?? "enabled";
   return (
     <Button
-      className={`${base} ${roles[props.role ?? "primary"]}`}
+      className={`${base} ${roles[props.appearance ?? "primary"]}`}
       type={props.type ?? "button"}
       isDisabled={state === "disabled"}
       isPending={state === "pending"}

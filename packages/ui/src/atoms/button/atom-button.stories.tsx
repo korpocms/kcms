@@ -16,19 +16,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Primary: Story = {
-  args: { role: "primary" },
+  args: { appearance: "primary" },
 };
 
 export const Secondary: Story = {
-  args: { role: "secondary", label: "Entwurf speichern" },
+  args: { appearance: "secondary", label: "Entwurf speichern" },
 };
 
 export const Quiet: Story = {
-  args: { role: "quiet", label: "Abbrechen" },
+  args: { appearance: "quiet", label: "Abbrechen" },
 };
 
 export const Danger: Story = {
-  args: { role: "danger", label: "Löschen" },
+  args: { appearance: "danger", label: "Löschen" },
 };
 
 export const Enabled: Story = {
@@ -65,15 +65,15 @@ export const Disabled: Story = {
 };
 
 export const DisabledSecondary: Story = {
-  args: { state: "disabled", role: "secondary" },
+  args: { state: "disabled", appearance: "secondary" },
 };
 
 export const DisabledQuiet: Story = {
-  args: { state: "disabled", role: "quiet" },
+  args: { state: "disabled", appearance: "quiet" },
 };
 
 export const DisabledDanger: Story = {
-  args: { state: "disabled", role: "danger", label: "Löschen" },
+  args: { state: "disabled", appearance: "danger", label: "Löschen" },
 };
 
 export const Pending: Story = {
@@ -91,15 +91,19 @@ export const Pending: Story = {
 };
 
 export const PendingSecondary: Story = {
-  args: { state: "pending", role: "secondary", label: "Entwurf speichern" },
+  args: {
+    state: "pending",
+    appearance: "secondary",
+    label: "Entwurf speichern",
+  },
 };
 
 export const PendingQuiet: Story = {
-  args: { state: "pending", role: "quiet", label: "Abbrechen" },
+  args: { state: "pending", appearance: "quiet", label: "Abbrechen" },
 };
 
 export const PendingDanger: Story = {
-  args: { state: "pending", role: "danger", label: "Löschen" },
+  args: { state: "pending", appearance: "danger", label: "Löschen" },
 };
 
 export const TypeSubmit: Story = {

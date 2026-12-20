@@ -209,6 +209,10 @@ Files are kebab-case, components PascalCase.
     is a role: a string-literal union in a `roles/` folder next to the
     component, such as `TextFontRole`. The status a component shows is a
     type in its `state/` folder.
+-   A prop that takes a role is named after the aspect it varies, such
+    as `font` or `size`. The overall style of a component, such as the
+    emphasis of a button, is the prop `appearance`, never `role`: `role`
+    is the ARIA attribute, and Biome's `useValidAriaRole` reads it so.
 -   Every visual value comes from tokens; components never use
     primitives or literal values.
 -   Atoms wrap the visual parts of React Aria Components. React Aria
@@ -396,6 +400,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Name the style role     Project stakeholders
+                          prop appearance
   2026-12-20              Make icons glyph data   Project stakeholders
                           drawn by AtomIcon
   2026-12-20              List the ARCH-22 rules  Project stakeholders
