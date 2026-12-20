@@ -86,6 +86,24 @@ the publisher offers. It contains at least:
 
 The index is signed as defined in ADR 016.
 
+### Packages are bound to their source
+
+Several sources may list the same package ID. The updater never picks
+between them on its own:
+
+-   An installed plugin is bound to the source it was installed from.
+    Its updates come only from that source, whatever other sources
+    offer, so adding or compromising another source cannot take over an
+    installed plugin.
+-   When the catalogue lists an ID from several sources, administrators
+    see each entry with its publisher and choose one. An ID can be
+    installed only once, because it determines table and route prefixes
+    (ADRs 008 and 011).
+-   Moving a plugin to another source is an explicit administrator
+    action that shows both publishers.
+-   The core package is taken only from the official repository, whose
+    key the installer contains (ADR 025).
+
 ## Rationale
 
 A static repository is inexpensive and sufficient for version discovery
@@ -136,8 +154,9 @@ protection.
 
 ## Open Questions
 
--   [ ] How are duplicate package IDs from multiple repositories
-    prioritized?
+-   [x] How are duplicate package IDs from multiple repositories
+    prioritized? Not at all: an installed package is bound to its source
+    (see Packages are bound to their source).
 -   [ ] Should repositories support authentication for private
     organizational packages?
 
@@ -152,6 +171,9 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Bind packages to their  Project stakeholders
+                          source repository
+
   2026-12-20              List the manifest       Project stakeholders
                           format in the index
 
