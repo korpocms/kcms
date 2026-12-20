@@ -4,7 +4,26 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "exports": {},
+  "exports": {
+    "./icons/*": "./src/icons/*",
+    "./icons/*.css.ts": null,
+    "./icons/*.stories.tsx": null,
+    "./atoms/*": "./src/atoms/*",
+    "./atoms/*.css.ts": null,
+    "./atoms/*.stories.tsx": null,
+    "./molecules/*": "./src/molecules/*",
+    "./molecules/*.css.ts": null,
+    "./molecules/*.stories.tsx": null,
+    "./organisms/*": "./src/organisms/*",
+    "./organisms/*.css.ts": null,
+    "./organisms/*.stories.tsx": null,
+    "./templates/*": "./src/templates/*",
+    "./templates/*.css.ts": null,
+    "./templates/*.stories.tsx": null,
+    "./root/*": "./src/root/*",
+    "./root/*.css.ts": null,
+    "./root/*.stories.tsx": null
+  },
   "peerDependencies": {
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
