@@ -1,0 +1,122 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { AtomText } from "./atom-text.tsx";
+
+const meta = {
+  title: "Atoms/Text",
+  component: AtomText,
+  args: {
+    text: "Stiftungsfest der Aktivitas",
+    font: "body",
+  },
+} satisfies Meta<typeof AtomText>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/**
+ * Every story renders the text once per theme.
+ */
+async function expectInBothThemes(
+  canvas: { getAllByText(text: string): HTMLElement[] },
+  text: string,
+): Promise<void> {
+  const elements = canvas.getAllByText(text);
+  await expect(elements).toHaveLength(2);
+  for (const element of elements) {
+    await expect(element).toBeVisible();
+  }
+}
+
+export const Display: Story = {
+  args: { font: "display", text: "Willkommen" },
+  play: async ({ canvas }) => expectInBothThemes(canvas, "Willkommen"),
+};
+
+export const Title: Story = {
+  args: { font: "title", text: "Mitgliederverwaltung" },
+  play: async ({ canvas }) =>
+    expectInBothThemes(canvas, "Mitgliederverwaltung"),
+};
+
+export const Body: Story = {
+  args: { font: "body" },
+  play: async ({ canvas }) =>
+    expectInBothThemes(canvas, "Stiftungsfest der Aktivitas"),
+};
+
+export const BodySmall: Story = {
+  args: { font: "body-small", text: "Zuletzt geändert vor 3 Tagen" },
+  play: async ({ canvas }) =>
+    expectInBothThemes(canvas, "Zuletzt geändert vor 3 Tagen"),
+};
+
+export const Label: Story = {
+  args: { font: "label", text: "E-Mail-Adresse" },
+  play: async ({ canvas }) => expectInBothThemes(canvas, "E-Mail-Adresse"),
+};
+
+export const Eyebrow: Story = {
+  args: { font: "eyebrow", text: "Semesterprogramm" },
+  play: async ({ canvas }) => expectInBothThemes(canvas, "Semesterprogramm"),
+};
+
+export const ColorDefault: Story = {
+  args: { color: "default" },
+};
+
+export const ColorMuted: Story = {
+  args: { color: "muted" },
+};
+
+export const ColorPrimary: Story = {
+  args: { color: "primary" },
+};
+
+export const ColorDanger: Story = {
+  args: { color: "danger", text: "Der Beitrag ist überfällig." },
+  play: async ({ canvas }) =>
+    expectInBothThemes(canvas, "Der Beitrag ist überfällig."),
+};
+
+export const ElementParagraph: Story = {
+  args: { element: "p" },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll("p")).toHaveLength(2);
+  },
+};
+
+export const ElementSpan: Story = {
+  args: { element: "span" },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll("span")).toHaveLength(2);
+  },
+};
+
+export const ElementHeading1: Story = {
+  args: { element: "h1", font: "display", text: "Willkommen" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 1, name: "Willkommen" }),
+    ).toHaveLength(2);
+  },
+};
+
+export const ElementHeading2: Story = {
+  args: { element: "h2", font: "title", text: "Termine" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 2, name: "Termine" }),
+    ).toHaveLength(2);
+  },
+};
+
+export const ElementHeading3: Story = {
+  args: { element: "h3", font: "title", text: "Kneipe" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { level: 3, name: "Kneipe" }),
+    ).toHaveLength(2);
+  },
+};
