@@ -111,9 +111,11 @@ used, and keep secrets outside publicly accessible directories.
 
 ## Open Questions
 
--   [ ] What minimum PHP version will be supported?
--   [ ] Will the project use a full-stack framework or a smaller set of
-    libraries?
+-   [x] What minimum PHP version will be supported? PHP 8.5, as required
+    by the backend's Composer configuration and checked by PHPStan.
+-   [x] Will the project use a full-stack framework or a smaller set of
+    libraries? A smaller set of libraries behind core modules, wired by
+    hand (ADRs 026, 028, and 031).
 
 ## References
 
@@ -125,6 +127,8 @@ used, and keep secrets outside publicly accessible directories.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Close the PHP version   Project stakeholders
+                          and framework questions
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

@@ -112,10 +112,16 @@ avoid exposing private fields.
 
 ## Open Questions
 
--   [ ] Which Doctrine major versions and PHP versions will be
-    supported?
--   [ ] Should repositories return domain objects, ORM entities, or
-    dedicated read models?
+-   [ ] Which Doctrine major versions will be supported? The PHP version
+    is 8.5 (ADR 003).
+-   [x] Should repositories return domain objects, ORM entities, or
+    dedicated read models? Domain objects: repositories are ports in a
+    feature's `Domain/Ports` and use the internal domain model from
+    `Domain/Model` (ADR 026). ORM entities, if any, never leave
+    `DataAccess`.
+-   [ ] Does the ORM add value when `DataAccess` adapters map rows to
+    read-only domain models anyway, or are DBAL and Doctrine Migrations
+    enough? To be answered by the proof of concept.
 
 ## References
 
@@ -128,6 +134,9 @@ avoid exposing private fields.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Return domain models    Project stakeholders
+                          from repositories;
+                          question the ORM
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 
