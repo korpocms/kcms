@@ -157,8 +157,13 @@ protection.
 -   [x] How are duplicate package IDs from multiple repositories
     prioritized? Not at all: an installed package is bound to its source
     (see Packages are bound to their source).
--   [ ] Should repositories support authentication for private
-    organizational packages?
+-   [x] Should repositories support authentication for private
+    organizational packages? Not yet; repositories are public, and
+    signatures protect integrity, not confidentiality. When private
+    packages are needed, a source gets optional HTTP Basic credentials,
+    stored as a secret in the installation configuration (ADR 019) and
+    sent only to that source's host, never across redirects to other
+    hosts and never logged (ADR 035).
 
 ## References
 
@@ -172,7 +177,8 @@ protection.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Bind packages to their  Project stakeholders
-                          source repository
+                          source repository; keep
+                          repositories public
 
   2026-12-20              List the manifest       Project stakeholders
                           format in the index
