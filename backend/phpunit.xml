@@ -18,6 +18,7 @@
             <exclude>tests/Architecture/Rules/Layering/UnitsDependOnlyOnAllowedUnits.php</exclude>
             <exclude>tests/Architecture/Rules/Models/DomainModelsAreReadonly.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyNetworkOpensConnections.php</exclude>
+            <exclude>tests/Architecture/Rules/Plugins/OnlyPluginDiscoveryLoadsPlugins.php</exclude>
             <exclude>tests/Architecture/Rules/Security/FacadeMethodsCheckPermissions.php</exclude>
         </testsuite>
     </testsuites>

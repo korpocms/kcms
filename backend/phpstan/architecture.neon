@@ -65,3 +65,7 @@ services:
         class: Kcms\Tests\Architecture\Rules\Network\OnlyNetworkOpensConnections
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Plugins\OnlyPluginDiscoveryLoadsPlugins
+        tags:
+            - phpstan.rules.rule

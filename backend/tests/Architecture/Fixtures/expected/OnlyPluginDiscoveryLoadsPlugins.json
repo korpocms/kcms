@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-10",
+  "violations": [
+    { "file": "App/Plugins/PluginBoot.php", "message": "include may be used only in Core/PluginDiscovery/Internal." },
+    { "file": "App/Plugins/PluginBoot.php", "message": "require may be used only in Core/PluginDiscovery/Internal." }
+  ]
+}
