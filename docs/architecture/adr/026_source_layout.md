@@ -248,6 +248,7 @@ Features/Members/Presentation/
 | `Database` | | data access | `Configuration`, `Logging`, `Clock`; provides the entity manager (ADR 006) |
 | `Network` | `network` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
 | `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
+| `Scheduler` | | data access | `Configuration`, `Logging`, `Clock`, `Database` (ADR 033) |
 | `Mail` | | data access | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering` (ADR 031) |
 | `PluginDiscovery` | `plugin-loader` | data access, restricted | PHP: `Configuration`, `Storage`, `Logging`; TS: `network`, `logging` |
 | `Http` | | presentation | `Configuration`, `Logging`, `Clock`, `Security` |
@@ -460,6 +461,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add the Scheduler core  Project stakeholders
+                          module from ADR 033
   2026-12-20              Pass the Database       Project stakeholders
                           handle in assemblies
   2026-12-20              Add the Media entry     Project stakeholders

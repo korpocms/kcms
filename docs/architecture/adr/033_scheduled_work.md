@@ -1,0 +1,190 @@
+# ADR 033: Scheduled Work
+
+-   **Number:** 033
+-   **Status:** Proposed
+-   **Date:** 2026-12-20
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [018_automated_update_and_plugin_migrations.md](./018_automated_update_and_plugin_migrations.md);
+    [024_no_loopback_requests.md](./024_no_loopback_requests.md);
+    [025_installation_process.md](./025_installation_process.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [032_rpc_api_conventions.md](./032_rpc_api_conventions.md)
+
+## Context
+
+Some work must run without a user asking for it: update checks and
+silent updates (ADR 018), cleanup of expired sessions and links
+(ADR 030), and retention of logs. Shared hosting offers no long-running
+process (ADR 005), and server-side code must not trigger work by
+requesting its own instance (ADR 024).
+
+The target hosts differ:
+
+-   Strato offers cron on its older platform from "Hosting Plus" upward,
+    limited to 15 minutes per run, but not yet on its new platform.
+-   Hetzner Webhosting offers cron through its cron manager.
+-   Finishing a request after the response is sent
+    (`fastcgi_finish_request`) exists only under PHP-FPM; LiteSpeed has
+    an equivalent. Which one a host uses is not known in advance.
+
+Administrators of association sites are rarely technical and should not
+need to set anything up.
+
+## Decision Drivers
+
+-   No setup by administrators.
+-   Works on every supported host, including hosts without cron.
+-   Visitors never wait for background work.
+-   No loopback requests.
+
+## Considered Options
+
+### Option 1: Cron only
+
+**Advantages:**
+
+-   Reliable timing.
+
+**Disadvantages:**
+
+-   Not available on every target host; needs setup by administrators.
+
+### Option 2: Work after the response of ordinary requests
+
+**Advantages:**
+
+-   No setup; work happens while the site is used.
+
+**Disadvantages:**
+
+-   Only on PHP-FPM and LiteSpeed. Keeps a PHP worker busy during the
+    work.
+
+### Option 3: Background request from the visitor's browser
+
+When work is due, the page includes a small script that sends one
+background request to the instance.
+
+**Advantages:**
+
+-   Works on every host. The request comes from the browser, not from
+    the server.
+
+**Disadvantages:**
+
+-   Needs a browser with JavaScript; adds a script to pages while work
+    is due.
+
+## Decision
+
+Combine the options, detected at runtime, so that no setup is needed:
+
+1.  **After the response (option 2)** where the runtime supports it.
+2.  **Browser background request (option 3)** otherwise.
+3.  **Cron (option 1)** as an optional addition. When cron runs,
+    request-based triggers back off.
+
+The installer's preflight (ADR 025) and the system settings show which
+trigger is in use. Cron appears in the system settings as an optional,
+more reliable setup with copy-paste instructions. It is never required
+and never announced through notices.
+
+### Core module `Scheduler`
+
+-   `Scheduler` is a PHP core module in the data access layer. It uses
+    `Configuration`, `Logging`, `Clock`, and `Database`.
+-   Jobs implement an interface of its public API with a stable ID, an
+    interval, and a run method that receives a time budget. Features
+    provide jobs; `App/Composition` registers them.
+-   **Due check:** an ordinary request reads one timestamp to decide
+    whether any job is due. It does nothing else when nothing is due.
+-   **One runner:** a lock in the database allows only one run at a
+    time. A stale lock expires.
+-   **Time budget:** a run stops starting new work after its budget,
+    20 seconds by default and always below `max_execution_time`. Long
+    work, such as an update with its snapshot, runs in steps with saved
+    progress and continues with the next trigger.
+-   **Failures** are logged per job and retried with increasing delay.
+
+### Triggers
+
+-   **After the response:** the front controllers send the response,
+    then call `fastcgi_finish_request` or `litespeed_finish_request`,
+    whichever exists, and run due work.
+-   **Browser background request:** when work is due and neither
+    function exists, rendered pages and the SPA include a small script
+    that sends `POST /api/v1/system.tick` with `fetch` and `keepalive`.
+    Public pages contain this script only while work is due. The
+    operation needs no permission, does nothing unless work is due, and
+    passes the `Origin` check of ADR 030.
+-   **Cron:** a CLI script in the code directory runs due work with the
+    same lock and budget.
+-   During the update pause (ADR 018), the notice page itself triggers
+    the next step, so an update never stalls halfway.
+
+## Rationale
+
+No single trigger works on every target host without setup. Detecting
+the runtime and falling back to the browser covers all of them and
+keeps administrators out of the loop. Cron stays available for hosts
+and administrators who want reliable timing.
+
+Without cron, work runs only when someone uses the site. For daily
+update checks and cleanups that is enough: a site nobody visits does
+not need urgent updates, and the first visitor starts them.
+
+## Consequences
+
+### Positive Consequences
+
+-   No setup on any host.
+-   One scheduler for all background work, with one lock and budget.
+
+### Negative Consequences / Trade-offs
+
+-   Timing is approximate without cron.
+-   Work after the response keeps one PHP worker busy for up to the
+    budget.
+-   Public pages carry a small script while work is due on hosts
+    without PHP-FPM or LiteSpeed.
+
+### Neutral Consequences
+
+-   The system settings need a short explanation of the optional cron
+    setup.
+
+## Implementation Notes
+
+-   The due check must be cheap enough for every request; cache the
+    next due time in memory for the request.
+-   The `system.tick` operation belongs to `app`, which composes the
+    scheduler; it is part of the spec like every other operation.
+
+## Security Considerations
+
+-   `system.tick` is callable anonymously. It must not reveal which jobs
+    exist or their state, and must not start work that is not due.
+-   The cron script refuses to run through the web server.
+
+## Open Questions
+
+-   [ ] Which interval does each initial job use?
+
+## References
+
+-   [STRATO FAQ: Cron Jobs](https://www.strato.de/faq/article/935/Kann-ich-bei-STRATO-auch-Cron-Jobs-einsetzen.html)
+-   [Hetzner Cron Job Manager](https://docs.hetzner.com/konsoleh/account-management/configuration/cronmanager)
+-   [Blackfire: fastcgi_finish_request() – Advantages and Pitfalls](https://blog.blackfire.io/?p=5037)
+-   018_automated_update_and_plugin_migrations.md
+-   024_no_loopback_requests.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-20              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

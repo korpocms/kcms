@@ -74,7 +74,8 @@ Failures must stop activation and produce actionable diagnostics.
 ### Silent updates
 
 Updates run without administrator involvement, in automatic mode
-(PRD 003) or after an administrator starts one in manual mode:
+(PRD 003) or after an administrator starts one in manual mode. The
+steps run as scheduled work (ADR 033):
 
 1.  Check, download, verify, and stage the package (ADR 016, ADR 017)
     in the background while the site works normally.
@@ -168,7 +169,8 @@ outcome without logging sensitive data.
   2026-12-20              Run updates silently    Project stakeholders
                           with a short pause,
                           snapshot, and automatic
-                          recovery
+                          recovery; run as
+                          scheduled work
   2026-11-22              Initial proposal based  Project stakeholders
                           on project ideation     
 

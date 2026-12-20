@@ -225,9 +225,12 @@ rejected.
 
 ## Open Questions
 
--   [ ] Which trigger for scheduled work should be supported on hosts
+-   [x] Which trigger for scheduled work should be supported on hosts
     without cron, and is finishing work after the response
-    (`fastcgi_finish_request`) available on the target hosts?
+    (`fastcgi_finish_request`) available on the target hosts? Detected
+    at runtime: work after the response where available, otherwise a
+    background request from the browser, with cron as an optional
+    addition (ADR 033).
 -   [ ] Should post-update health checks run in-process, in the
     administrator's browser, or both?
 -   [x] Which rule ID does the static rule get in the architecture
@@ -251,6 +254,8 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Refer to ADR 033 for    Project stakeholders
+                          scheduled work
   2026-12-20              Allow SMTP in the core  Project stakeholders
                           Mail module
   2026-12-20              Choose the static       Project stakeholders

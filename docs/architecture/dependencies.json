@@ -54,6 +54,10 @@
           "layer": "data-access",
           "uses": ["Configuration", "Logging", "Clock", "Database", "Rendering"]
         },
+        "Scheduler": {
+          "layer": "data-access",
+          "uses": ["Configuration", "Logging", "Clock", "Database"]
+        },
         "PluginDiscovery": {
           "layer": "data-access",
           "restricted": true,
