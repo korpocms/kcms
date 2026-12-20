@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Core\Configuration\PublicApi;
+
+/**
+ * The typed configuration of this installation, read from the files in
+ * the data directory's config/ (ADR 019):
+ *
+ * - database.php: the database connection, written by the setup flow
+ * - instance.php: the instance's own origins, debug mode, log retention
+ * - cache.php: the current cache generation
+ *
+ * A development release (the Docker checkout) falls back to the DB_*
+ * environment variables while database.php does not exist. Other
+ * releases never read the environment.
+ */
+final class InstallationConfiguration
+{
+    public const int DEFAULT_LOG_RETENTION_DAYS = 90;
+
+    private const string DATABASE = 'database';
+
+    private const string INSTANCE = 'instance';
+
+    private const string CACHE = 'cache';
+
+    private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
+
+    /** @var array<string, null|array<mixed>> */
+    private array $files = [];
+
+    /**
+     * @param array<string, string> $environment the process environment, as getenv() returns it
+     */
+    public function __construct(
+        public readonly InstallationPaths $paths,
+        private readonly ConfigurationStore $store,
+        private readonly array $environment = [],
+    ) {}
+
+    /**
+     * The database settings, or null while no database is configured.
+     */
+    public function database(): ?DatabaseSettings
+    {
+        $values = $this->file(self::DATABASE);
+        if (null !== $values) {
+            return new DatabaseSettings(
+                host: self::string($values, 'host', self::DATABASE),
+                port: self::int($values, 'port', self::DATABASE),
+                name: self::string($values, 'name', self::DATABASE),
+                user: self::string($values, 'user', self::DATABASE),
+                password: self::string($values, 'password', self::DATABASE),
+            );
+        }
+
+        return $this->paths->isDevelopmentRelease() ? $this->developmentDatabase() : null;
+    }
+
+    public function writeDatabase(DatabaseSettings $settings): void
+    {
+        $this->write(self::DATABASE, [
+            'host' => $settings->host,
+            'port' => $settings->port,
+            'name' => $settings->name,
+            'user' => $settings->user,
+            'password' => $settings->password,
+        ]);
+    }
+
+    /**
+     * The origins (scheme, host, and port) under which this instance is
+     * reached, such as "https://verein.example". Empty until configured.
+     *
+     * @return list<string>
+     */
+    public function instanceOrigins(): array
+    {
+        $origins = $this->file(self::INSTANCE)['origins'] ?? [];
+        if (!is_array($origins)) {
+            throw self::invalid(self::INSTANCE, 'origins');
+        }
+
+        return array_values(array_map(
+            static fn (mixed $origin): string => is_string($origin) ? $origin : throw self::invalid(self::INSTANCE, 'origins'),
+            $origins,
+        ));
+    }
+
+    /**
+     * Whether debug log entries are stored (ADR 035).
+     */
+    public function debug(): bool
+    {
+        $debug = $this->file(self::INSTANCE)['debug'] ?? false;
+
+        return is_bool($debug) ? $debug : throw self::invalid(self::INSTANCE, 'debug');
+    }
+
+    public function logRetentionDays(): int
+    {
+        $days = $this->file(self::INSTANCE)['logRetentionDays'] ?? self::DEFAULT_LOG_RETENTION_DAYS;
+
+        return is_int($days) && $days > 0 ? $days : throw self::invalid(self::INSTANCE, 'logRetentionDays');
+    }
+
+    /**
+     * The cache directory of the current code generation (ADR 019). Every
+     * change of code gets a new generation; until one is recorded, the
+     * release ID is the generation.
+     */
+    public function cacheDirectory(): string
+    {
+        $generation = $this->file(self::CACHE)['generation'] ?? $this->paths->releaseId;
+        if (!is_string($generation) || 1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $generation)) {
+            throw self::invalid(self::CACHE, 'generation');
+        }
+
+        return $this->paths->cacheDirectory().'/'.$generation;
+    }
+
+    /**
+     * While an update pauses the installation (ADR 018), the seconds after
+     * which clients should retry; null when there is no pause. The pause
+     * file lies in tmp/, because it never outlives an update.
+     */
+    public function updatePauseRetryAfter(): ?int
+    {
+        $pause = new ConfigurationStore($this->paths->tmpDirectory())->read('update-pause');
+        if (null === $pause) {
+            return null;
+        }
+        $retryAfter = $pause['retryAfter'] ?? self::DEFAULT_RETRY_AFTER_SECONDS;
+
+        return is_int($retryAfter) && $retryAfter > 0 ? $retryAfter : self::DEFAULT_RETRY_AFTER_SECONDS;
+    }
+
+    /**
+     * @return null|array<mixed>
+     */
+    private function file(string $name): ?array
+    {
+        if (!array_key_exists($name, $this->files)) {
+            $this->files[$name] = $this->store->read($name);
+        }
+
+        return $this->files[$name];
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private function write(string $name, array $values): void
+    {
+        $this->store->write($name, $values);
+        $this->files[$name] = $values;
+    }
+
+    private function developmentDatabase(): ?DatabaseSettings
+    {
+        $host = $this->environment['DB_HOST'] ?? '';
+        if ('' === $host) {
+            return null;
+        }
+
+        return new DatabaseSettings(
+            host: $host,
+            port: (int) ($this->environment['DB_PORT'] ?? '3306'),
+            name: $this->environment['DB_NAME'] ?? 'kcms',
+            user: $this->environment['DB_USER'] ?? 'kcms',
+            password: $this->environment['DB_PASSWORD'] ?? '',
+        );
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private static function string(array $values, string $key, string $file): string
+    {
+        return is_string($values[$key] ?? null) ? $values[$key] : throw self::invalid($file, $key);
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private static function int(array $values, string $key, string $file): int
+    {
+        return is_int($values[$key] ?? null) ? $values[$key] : throw self::invalid($file, $key);
+    }
+
+    private static function invalid(string $file, string $key): \UnexpectedValueException
+    {
+        return new \UnexpectedValueException(sprintf('The configuration file %s.php has no valid "%s" entry.', $file, $key));
+    }
+}

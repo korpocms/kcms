@@ -9,6 +9,7 @@ $finder = Finder::create()
     ->files()
     ->name('*.php')
     ->in(__DIR__ . '/../public')
+    ->in(__DIR__ . '/src')
     ->in(__DIR__ . '/tests')
     ->in(__DIR__ . '/../tools')
     ->append([__DIR__ . '/bootstrap.php']);
