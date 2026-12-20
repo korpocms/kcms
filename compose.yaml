@@ -35,6 +35,7 @@ services:
       - ./backend:/var/www/html/backend
       - ./public:/var/www/html/public
       - ./tools:/var/www/html/tools
+      - ./docs:/var/www/html/docs:ro
       - installation-storage:/var/www/html/storage
     depends_on:
       database:

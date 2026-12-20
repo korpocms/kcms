@@ -23,7 +23,8 @@
   "autoload-dev": {
     "psr-4": {
       "Kcms\\Tests\\": "tests/",
-      "Kcms\\Tools\\Release\\": "../tools/release/src/"
+      "Kcms\\Tools\\Release\\": "../tools/release/src/",
+      "Kcms\\Tools\\Architecture\\": "../tools/architecture/src/"
     }
   },
   "scripts": {

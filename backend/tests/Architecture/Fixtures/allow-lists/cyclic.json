@@ -1,0 +1,19 @@
+{
+  "description": "Fixture for AllowListHasNoCycles: the domain model may use the public API, which already reaches the model.",
+  "version": 1,
+  "graphs": {
+    "php": {
+      "root": "src",
+      "units": {
+        "feature:domain.public-api": "Features/{feature}/Domain/PublicApi",
+        "feature:domain.model": "Features/{feature}/Domain/Model"
+      },
+      "packages": {},
+      "core": {},
+      "allow": {
+        "feature:domain.public-api": ["feature:domain.model"],
+        "feature:domain.model": ["feature:domain.public-api"]
+      }
+    }
+  }
+}

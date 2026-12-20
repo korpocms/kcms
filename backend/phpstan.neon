@@ -6,6 +6,7 @@ parameters:
     phpVersion: 80500
     paths:
         - ../public
+        - src
         - tests
         - ../tools
     tmpDir: var/phpstan
