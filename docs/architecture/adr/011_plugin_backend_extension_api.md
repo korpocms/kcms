@@ -272,8 +272,10 @@ code (ADR 009).
 -   [x] Which lifecycle hooks are necessary and which should be
     prohibited? None are necessary, and all are prohibited for good;
     lifecycle behavior is declarative.
--   [ ] Which curated business-data contracts belong in the first
-    release?
+-   [x] Which curated business-data contracts belong in the first
+    release? None. Plugins get the plugin context only. The first
+    contract, for example for files or members, is designed together
+    with the first plugin that needs it.
 -   [ ] How do contract package versions relate to core release
     versions?
 -   [ ] Which event mechanism should be introduced when event listeners
@@ -294,7 +296,8 @@ code (ADR 009).
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-20              Prohibit lifecycle      Project stakeholders
-                          hooks
+                          hooks; ship no business
+                          contracts at first
   2026-12-20              Add the template        Project stakeholders
                           renderer to the plugin
                           context
