@@ -149,6 +149,25 @@ separate public output implementations.
 -   A later HTML cache must remain disposable and be invalidated when
     rendered dependencies change.
 
+### Restricted pages
+
+A request for a restricted page by a visitor without access answers
+with status `403`, rendered in the public site's design:
+
+-   **Not signed in:** a generic message that the page is for members,
+    with a button to `/app/login?next=<path>`.
+-   **Signed in without access:** a generic message that the user has
+    no access, without a login button.
+
+Neither response reveals the page's title or content; only that
+something exists at the address the visitor already has. Both are sent
+with `Cache-Control: private, no-store` and `noindex`. The login accepts
+`next` only as a local path that starts with a single `/`, so it cannot
+redirect to another host. A `404` was rejected because members who open
+a link while signed out would take it for a broken link; a redirect to
+the login was rejected because it leaves the public site without
+explanation.
+
 ## Implementation Notes
 
 -   Serve the React application at `/app/`, reserve `/api/` for the
@@ -178,8 +197,9 @@ content.
     release? Postponed with the block-based page editor (ADR 023); the
     first development release shows only a placeholder homepage
     (ADR 001).
--   [ ] What page-level HTTP behavior should be used for restricted
-    pages for users who are not signed in?
+-   [x] What page-level HTTP behavior should be used for restricted
+    pages for users who are not signed in? A `403` page in the public
+    design with a sign-in button (see Restricted pages).
 
 ## References
 
@@ -195,6 +215,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-21  Restrict with 403   Project stakeholders
   2026-12-20  Postpone SEO fields Project stakeholders
   2026-12-20  Reserve /media/     Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
