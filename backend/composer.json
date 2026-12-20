@@ -26,7 +26,8 @@
     "psr-4": {
       "Kcms\\Tests\\": "tests/",
       "Kcms\\Tools\\Release\\": "../tools/release/src/",
-      "Kcms\\Tools\\Architecture\\": "../tools/architecture/src/"
+      "Kcms\\Tools\\Architecture\\": "../tools/architecture/src/",
+      "Kcms\\Tools\\OpenApi\\": "../tools/openapi/src/"
     },
     "exclude-from-classmap": [
       "tests/Architecture/Fixtures/src/"
