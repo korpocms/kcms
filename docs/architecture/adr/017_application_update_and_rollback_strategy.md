@@ -72,8 +72,8 @@ Require the operator to upload and replace files.
 Use staged updates wherever hosting capabilities permit: download and
 verify the package, extract to a staging location, validate contents,
 run required pre-activation checks, and activate only after staging
-succeeds. The design must also define a safe fallback for hosts without
-symlink or atomic directory-switch support. Persistent storage and
+succeeds. Activation uses neither symlinks nor directory renames (see
+Activation), so it needs no fallback. Persistent storage and
 installation configuration are never part of replaceable release
 contents.
 
@@ -83,6 +83,29 @@ offer an older, validly signed package with known vulnerabilities.
 Restoring the previous release that the installation kept locally
 during an update is a rollback, not a downgrade, and is not affected
 by this rule.
+
+### Activation
+
+Each release is extracted into its own directory,
+`kcms/releases/<version>/` (ADR 025), next to the previous one. The
+front controllers find the active release through the paths file
+(ADR 019), which every request reads first.
+
+-   **Code:** activation writes a new paths file under a temporary name
+    and renames it over the old one. `rename()` within one filesystem is
+    atomic and available on every host, so each request sees either the
+    old or the new release. Rollback is the same step pointing back.
+-   **Web root:** Vite's asset files carry content hashes in their
+    names and are copied next to the old ones without conflict. Files
+    with fixed names, such as the front controllers, `.htaccess`, and
+    `app/index.html`, are replaced last, each by the same rename.
+-   **Plugins:** static files use versioned directories (ADR 012) and
+    switch the same way.
+-   **Cleanup:** the previous release directory and its old hashed
+    assets are deleted once the health checks pass.
+
+Every switch is a few atomic renames during the pause (ADR 018). Files
+are never overwritten one by one.
 
 ### Health checks
 
@@ -119,9 +142,9 @@ frontend logging (ADR 035) and do not trigger a rollback.
 ## Rationale
 
 Staging reduces the chance that a failed download or extraction destroys
-the current application. A documented fallback acknowledges the
-limitations of shared hosting rather than assuming VPS-level deployment
-capabilities.
+the current application. Switching through the paths file works within
+the limits of shared hosting, where symlinks are often unavailable,
+rather than assuming VPS-level deployment capabilities.
 
 ## Consequences
 
@@ -136,12 +159,10 @@ capabilities.
 -   Requires temporary disk space for old and new releases.
 -   Database changes may not be reversible even when code is rolled
     back.
--   Atomic activation cannot be guaranteed on every host.
 
 ### Neutral Consequences
 
--   The exact release directory layout and activation strategy depend on
-    hosting filesystem capabilities.
+-   Two releases exist side by side until the health checks pass.
 
 ## Implementation Notes
 
@@ -170,8 +191,10 @@ secrets.
 -   [x] What health checks can run reliably on shared hosting? A
     compile check in staging and a smoke test in the first request on
     the new code, both in-process (see Health checks).
--   [ ] What fallback is acceptable when atomic activation is
-    unavailable?
+-   [x] What fallback is acceptable when atomic activation is
+    unavailable? None is needed: activation renames the paths file and
+    the fixed-name web-root files, which works on every host (see
+    Activation).
 
 ## References
 
@@ -187,7 +210,9 @@ secrets.
   2026-12-20              Fail gracefully instead Project stakeholders
                           of checking disk space;
                           check health in two
-                          in-process stages
+                          in-process stages;
+                          activate through the
+                          paths file
 
   2026-12-19              Refuse to install older Project stakeholders
                           package versions
