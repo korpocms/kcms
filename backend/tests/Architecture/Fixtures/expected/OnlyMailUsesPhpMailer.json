@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-12",
+  "violations": [
+    { "file": "Core/Mail/PublicApi/Mailer.php", "dependsOn": "PHPMailer\\PHPMailer\\PHPMailer" }
+  ]
+}
