@@ -1,0 +1,10 @@
+[
+  {
+    "file": "packages/ui/src/atoms/chip/chip-types.ts",
+    "detail": "line 4: exports ChipLoadState outside a state/ folder directly inside a component folder"
+  },
+  {
+    "file": "packages/ui/src/atoms/chip/state/chip-state.ts",
+    "detail": "line 5: exports initialChip; a file in state/ exports only types named *State"
+  }
+]
