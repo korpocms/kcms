@@ -141,7 +141,8 @@ of that table.
     The log stores codes and parameters, never translated text
     (ADR 026).
 -   An activity entry links to the technical entries of the same request
-    or job through their correlation ID.
+    or job through their correlation ID. The link appears only for
+    users who may read the technical view.
 -   Records owned by a feature, such as the page history (ADR 022) or
     the mail send log (ADR 031), are business data of that feature, not
     log entries. They may follow the same retention.
@@ -194,6 +195,25 @@ expired entries; the retention is configurable.
     failure.
 -   **Fallback:** without a configured or reachable database, such as
     during installation (ADR 025), entries go to PHP's `error_log()`.
+
+### Access to the views
+
+-   **Two permissions:** one to read the activity view and one to read
+    the technical view. Associations often give them to different
+    people: the board wants to know what happened, the webmaster needs
+    the technical details.
+-   **Defaults:** the member role holds neither. The role of the first
+    administrator created in setup (ADR 025) holds both.
+-   **Ownership:** core modules define no permissions (ADR 027). A
+    small `Activity` feature owns both permissions, the read API, and
+    the screens; it reads entries through a read port of `Logging`.
+-   **Screens:** one screen in the administration area of the
+    application, with a switch to the technical view for users who
+    hold that permission. Its place in the navigation follows the
+    application structure (PRD 003).
+-   **Release:** the screens are not part of the first development
+    release (ADR 001). Logging runs from the start, so entries exist
+    once the screens arrive.
 
 ### Interfaces
 
@@ -283,8 +303,10 @@ plugins compatible without it.
 
 ## Open Questions
 
--   [ ] Which permissions grant access to the activity view and to the
-    technical view, and where do the screens live?
+-   [x] Which permissions grant access to the activity view and to the
+    technical view, and where do the screens live? Two separate
+    permissions owned by an `Activity` feature, whose screen lives in
+    the administration area (see Access to the views).
 
 ## References
 
@@ -302,6 +324,10 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Grant the views through Project stakeholders
+                          two permissions of an
+                          Activity feature
+
   2026-12-20              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
