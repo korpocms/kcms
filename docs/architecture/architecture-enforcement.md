@@ -137,8 +137,6 @@ separate Vitest project.
 
 ## Deferred Details
 
-- The internal DI assembly mechanism or library; its place is the
-  `Assembly` unit.
 - The exact internal domain-model mutation API and how its read-only state is
   represented in each language.
 - The plugin directory path and the plugin namespace convention.

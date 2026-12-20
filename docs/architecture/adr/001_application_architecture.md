@@ -138,8 +138,8 @@ implements, such as a plugin block type. The app collects these
 implementations and passes them to the facade; it never implements a port
 inside the feature or constructs feature internals. The facade assembles the
 feature's internal dependency graph through a module-private DI mechanism.
-ADR 026 places it in a dedicated assembly unit; any library choice remains
-to be defined.
+ADR 026 places it in a dedicated assembly unit and wires it by hand,
+without a DI library.
 
 PHP has separate L2 presentation paths for rendered HTML and the JSON API
 inside feature modules. Shared app routing and the root/API front controllers
@@ -178,7 +178,7 @@ Pass core abstractions and extension-port implementations to feature facades
 through constructor injection; each facade assembles its own internals
 through a module-private DI mechanism.
 Keep the mechanism hidden from callers and feature-to-feature dependencies.
-The exact DI implementation and library choice are deferred. Keep HTTP
+ADR 026 defines the wiring: manual, without a DI library. Keep HTTP
 controllers and other presentation adapters thin, and route business
 behavior through feature facades. Enforce layer and module dependencies with
 architecture checks, including dependency-cycle checks, once the project
@@ -221,6 +221,8 @@ to module interfaces.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Wire module-private DI  Project stakeholders
+                          by hand (ADR 026)
   2026-12-20              Settle TypeScript       Project stakeholders
                           casing and DI assembly
                           placement in ADR 026

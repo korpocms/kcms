@@ -224,6 +224,58 @@ are features, not core modules.
 -   Extension port signatures use only types defined in `Extensions`,
     because `app` and plugins cannot see `Model`. `Internal` maps them.
 
+### Dependency wiring
+
+Dependencies are wired by hand, without a DI library or container, in
+both runtimes:
+
+-   Each feature has one `final` assembly class (PHP) or factory function
+    (TypeScript) in `Internal/Assembly/`. Only the facade creates and uses
+    it. A feature whose wiring grows large may split it into several
+    assembly classes in the same unit.
+-   The assembly has one typed method per object it provides. Methods
+    that return internal services are public to the facade; adapters for
+    ports stay private. Shared objects are memoized, so a request builds
+    only what it uses.
+-   Every object receives its dependencies through its constructor. There
+    is no static access, no global state, and no lookup by class name.
+-   `App/Composition` wires core modules and facades the same way and
+    creates facades lazily, through memoized methods or native lazy
+    objects (PHP 8.4 and later).
+
+```php
+final class MembersAssembly
+{
+    private ?MemberService $memberService = null;
+
+    public function __construct(
+        private readonly Connection $db,
+        private readonly Clock $clock,
+    ) {}
+
+    public function memberService(): MemberService
+    {
+        return $this->memberService ??= new MemberService(
+            $this->memberRepository(),
+            $this->clock,
+        );
+    }
+
+    private function memberRepository(): MemberRepository
+    {
+        return new DbMemberRepository($this->db);
+    }
+}
+```
+
+Autowiring containers resolve through reflection on every request and
+are used through lookups by class name, the service locator that ARCH-06
+forbids. Compiled containers avoid the runtime cost but add a large
+dependency and a build step for graphs this small. Manual wiring is
+checked completely by PHPStan and TypeScript: a missing dependency is a
+type error, not a runtime failure. TypeScript DI libraries would also
+require decorators and runtime metadata.
+
 ### Frontend presentation
 
 A feature's presentation follows the model-view-viewmodel split:
@@ -344,6 +396,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Wire dependencies by    Project stakeholders
+                          hand in assembly units
   2026-12-20              Add the Security core   Project stakeholders
                           module from ADR 027
   2026-12-20              Initial proposal        Project stakeholders
