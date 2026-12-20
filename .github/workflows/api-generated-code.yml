@@ -1,0 +1,53 @@
+name: API generated code
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  api-generated-code:
+    name: Generated code matches the OpenAPI spec
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring
+          coverage: none
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # The same steps as npm run api:check, with the PHP of the runner
+      # instead of the PHP container (ARCH-18).
+      - name: Bundle the spec
+        working-directory: frontend
+        run: npm run api:bundle
+
+      - name: Check generated PHP code and permission constants
+        working-directory: backend
+        run: php ../tools/openapi/bin/generate.php --check
+
+      - name: Check generated TypeScript types
+        working-directory: frontend
+        run: npm run api:types -- --check
