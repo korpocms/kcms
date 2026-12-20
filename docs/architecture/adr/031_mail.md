@@ -96,7 +96,10 @@ previous version of the product, but is expected to be added later.
     `Rendering`. Templates and state classes live in the feature's
     `DataAccess/Mail/` directory, next to the adapter.
 -   **Circulars** to members are written in the SPA as plain text by a
-    user with the corresponding permission. They are not templates.
+    user with the corresponding permission. They are not templates. The
+    permission belongs to the feature that sends circulars, not to core
+    `Mail`, and the member role holds it by default, so every member can
+    send one. Administrators can withdraw it through roles (ADR 027).
 -   `Mail` wraps every message in a shared plain text layout with the
     instance name and a footer explaining why the recipient receives it,
     filled from the instance settings.
@@ -193,7 +196,9 @@ yet.
     personal mails such as activation links.
 -   [x] How long is the send log kept? 90 days, the general retention
     for logs.
--   [ ] Who may send to all members, and which permission is that?
+-   [x] Who may send to all members, and which permission is that?
+    Every member by default, through a permission of the feature that
+    sends circulars; its name is defined with that feature.
 
 ## References
 
@@ -211,7 +216,8 @@ yet.
   ----------------------- ----------------------- -----------------------
   2026-12-20              Postpone the default    Project stakeholders
                           batch size; keep the
-                          send log 90 days
+                          send log 90 days; let
+                          members send circulars
   2026-12-20              Render plain text mail  Project stakeholders
                           through Rendering
   2026-12-20              Initial proposal        Project stakeholders
