@@ -1,0 +1,35 @@
+# Architecture checks (ADR 026) shared by the real source tree and the
+# architecture fixtures. A config including this file sets
+# kcms.sourceRoot to the tree whose units the rules check.
+includes:
+    - ../vendor/phpat/phpat/extension.neon
+
+expandRelativePaths:
+    - '[parameters][kcms][sourceRoot]'
+    - '[parameters][kcms][repositoryRoot]'
+
+parameters:
+    kcms:
+        repositoryRoot: ../..
+
+parametersSchema:
+    kcms: structure([
+        sourceRoot: string(),
+        repositoryRoot: string(),
+    ])
+
+services:
+    -
+        class: Kcms\Tools\Architecture\PhpStan\TrackRuleInputs
+        arguments:
+            allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
+            toolsSourcePath: %kcms.repositoryRoot%/tools/architecture/src
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Layering\UnitsDependOnlyOnAllowedUnits
+        arguments:
+            sourceRoot: %kcms.sourceRoot%
+            allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
+        tags:
+            - phpat.test

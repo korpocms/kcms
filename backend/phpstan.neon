@@ -1,5 +1,6 @@
 includes:
     - vendor/phpstan/phpstan-phpunit/extension.neon
+    - phpstan/architecture.neon
 
 parameters:
     level: 10
@@ -10,4 +11,8 @@ parameters:
         - src
         - tests
         - ../tools
+    excludePaths:
+        - tests/Architecture/Fixtures/src
     tmpDir: var/phpstan
+    kcms:
+        sourceRoot: src

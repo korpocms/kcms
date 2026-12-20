@@ -13,7 +13,8 @@
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
     "phpstan/phpstan-phpunit": "^2.0",
-    "friendsofphp/php-cs-fixer": "^3.95"
+    "friendsofphp/php-cs-fixer": "^3.95",
+    "phpat/phpat": "^0.12"
   },
   "autoload": {
     "psr-4": {
@@ -25,7 +26,10 @@
       "Kcms\\Tests\\": "tests/",
       "Kcms\\Tools\\Release\\": "../tools/release/src/",
       "Kcms\\Tools\\Architecture\\": "../tools/architecture/src/"
-    }
+    },
+    "exclude-from-classmap": [
+      "tests/Architecture/Fixtures/src/"
+    ]
   },
   "scripts": {
     "analyse": "phpstan analyse --no-progress",

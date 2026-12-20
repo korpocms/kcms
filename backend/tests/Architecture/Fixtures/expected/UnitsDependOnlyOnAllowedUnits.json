@@ -1,0 +1,14 @@
+{
+  "matrixId": "ARCH-15",
+  "violations": [
+    { "file": "App/Composition/Container.php", "dependsOn": "Kcms\\Features\\Alpha\\Domain\\Internal\\MemberService" },
+    { "file": "App/Workflows/MemberEventsWorkflow.php", "dependsOn": "Kcms\\Core\\Database\\PublicApi\\Connection" },
+    { "file": "Core/Database/PublicApi/Connection.php", "dependsOn": "Kcms\\Features\\Alpha\\Domain\\Model\\Member" },
+    { "file": "Features/Alpha/DataAccess/MemberTable.php", "dependsOn": "Kcms\\Core\\PluginDiscovery\\PublicApi\\PluginRegistry" },
+    { "file": "Features/Alpha/Domain/Internal/MemberService.php", "dependsOn": "Kcms\\Features\\Alpha\\DataAccess\\MemberTable" },
+    { "file": "Features/Alpha/Domain/Internal/MemberService.php", "dependsOn": "Kcms\\Core\\Logging\\Internal\\LineFormatter" },
+    { "file": "Features/Alpha/Domain/Internal/MemberService.php", "dependsOn": "Kcms\\Features\\Beta\\Domain\\PublicApi\\BetaFacade" },
+    { "file": "Features/Alpha/Presentation/Api/Controllers/ListMembersController.php", "dependsOn": "Kcms\\Features\\Alpha\\DataAccess\\MemberTable" },
+    { "file": "Features/Alpha/Presentation/Api/Controllers/ListMembersController.php", "dependsOn": "Kcms\\Features\\Alpha\\Presentation\\Api\\AlphaApiEntry" }
+  ]
+}

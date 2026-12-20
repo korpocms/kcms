@@ -1,0 +1,13 @@
+# Analyses the fixture source tree with the architecture checks only.
+# FixturesTest runs it and compares the reports with expected/.
+includes:
+    - ../../../phpstan/architecture.neon
+
+parameters:
+    level: 10
+    phpVersion: 80500
+    paths:
+        - src
+    tmpDir: ../../../var/phpstan-architecture-fixtures
+    kcms:
+        sourceRoot: src
