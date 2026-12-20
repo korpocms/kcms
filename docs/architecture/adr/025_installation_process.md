@@ -264,9 +264,31 @@ must not reveal configuration or credentials.
 Validate archive entries before extraction: reject absolute paths,
 traversal sequences, and links, and enforce size limits. Code placed
 inside the document root must be blocked from HTTP access, and the
-installer must confirm this block before completing. It cannot request
-its own host to test the block (ADR 024); the administrator's browser
-can, for example by requesting a probe file and reporting the result.
+installer must confirm this block before completing, unless the
+administrator accepts an unknown result (see Probe rules). It cannot
+request its own host to test the block (ADR 024); the administrator's
+browser can, for example by requesting a probe file and reporting the
+result.
+
+### Probe rules
+
+The server places probe files with a fresh random value and name in
+`kcms/`: a static text file, and a PHP file that would output its value
+if it ran. The browser requests both without caching and reports the
+result:
+
+-   **Blocked:** the server answered, but no response contains the
+    value. Some hosts answer a blocked file with a custom page and status
+    200, so the result depends on the content, never on the status
+    code.
+-   **Exposed:** a response contains the value. The installer stops
+    with instructions for fixing the rule.
+-   **Unknown:** no answer, for example a network error, a timeout, or a
+    request blocked by a browser extension or proxy. Unknown never
+    counts as blocked. The probe retries a few times; if the result
+    stays unknown, the installer explains the risk and lets the
+    administrator continue at their own risk. The decision is recorded
+    in the activity log (ADR 035).
 
 The block can stop working later, for example when the host changes its
 web server or disables `.htaccess` overrides. Configuration stays safe,
@@ -274,7 +296,8 @@ because it is PHP that outputs nothing (ADR 019), but uploads and
 backups would become downloadable. The administration area therefore
 repeats the browser probe about once a day while an administrator is
 signed in. If the probe file becomes reachable, administrators see a
-prominent warning and receive an e-mail.
+prominent warning and receive an e-mail. An unknown result is logged
+and retried at the next check.
 
 ## Open Questions
 
@@ -286,8 +309,11 @@ prominent warning and receive an e-mail.
     package and its signed index, instead of separate files next to
     the installer? No. Outgoing HTTPS is required, and there is no
     offline installation at all (see Rationale).
--   [ ] Is a browser-side probe reliable enough to confirm that a deny
-    rule in the document root is effective?
+-   [x] Is a browser-side probe reliable enough to confirm that a deny
+    rule in the document root is effective? Yes, when it judges the
+    content rather than the status code and never treats a missing
+    answer as blocked. If the result stays unknown, the administrator
+    may continue at their own risk (see Probe rules).
 
 ## References
 
@@ -310,7 +336,8 @@ prominent warning and receive an e-mail.
                           setup with a code;
                           require outgoing HTTPS
                           instead of a local
-                          fallback
+                          fallback; define the
+                          probe rules
 
   2026-12-20              Embed the root key      Project stakeholders
                           instead of the signing
