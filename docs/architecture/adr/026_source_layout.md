@@ -122,7 +122,8 @@ frontend/src/                 TypeScript, kebab-case
     ├── presentation/
     │   ├── entry/            screens mounted by app
     │   ├── view-models/
-    │   └── views/
+    │   ├── views/
+    │   └── messages/         German catalogues, used only by views
     ├── domain/{public-api,internal/assembly,internal,ports,extensions,model}/
     └── data-access/
 
@@ -206,7 +207,8 @@ are not listed: their dependencies are the core module tables.
 | --- | --- | --- |
 | `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
 | `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
-| `feature:presentation.views` | `features/{feature}/presentation/views` | `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates` |
+| `feature:presentation.views` | `features/{feature}/presentation/views` | `feature:presentation.messages`, `core:i18n`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates` |
+| `feature:presentation.messages` | `features/{feature}/presentation/messages` | `core:i18n` |
 | `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `feature:domain.internal` | `features/{feature}/domain/internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
@@ -254,6 +256,7 @@ are not listed: their dependencies are the core module tables.
 | Module | Layer | Restricted | Uses |
 | --- | --- | --- | --- |
 | `clock` | cross-cutting | | nothing |
+| `i18n` | cross-cutting | | nothing |
 | `logging` | cross-cutting | | `clock` |
 | `network` | data-access | | `logging` |
 | `storage` | data-access | | `logging` |
@@ -406,6 +409,10 @@ A feature's presentation follows the model-view-viewmodel split:
     state, and handle user actions.
 -   **Entry** screens connect a view model to a view. `app` mounts only
     entry screens.
+-   **Messages** hold the feature's translatable texts, German only for
+    now, as catalogues for the core `i18n` module. Only views use them:
+    view models and their state carry no user-facing text, so texts are
+    chosen where they are presented.
 
 ADR 002 chooses the libraries: view models load and cache data with
 TanStack Query, routing uses TanStack Router, and there is no state
@@ -536,6 +543,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Add feature messages    Project stakeholders
+                          for views; add the
+                          i18n core module
   2026-12-20              Split @kcms/ui into     Project stakeholders
                           atomic design layers
   2026-12-20              Allow layers in         Project stakeholders

@@ -177,6 +177,7 @@
         "feature:presentation.entry": "features/{feature}/presentation/entry",
         "feature:presentation.view-models": "features/{feature}/presentation/view-models",
         "feature:presentation.views": "features/{feature}/presentation/views",
+        "feature:presentation.messages": "features/{feature}/presentation/messages",
         "feature:domain.public-api": "features/{feature}/domain/public-api",
         "feature:domain.assembly": "features/{feature}/domain/internal/assembly",
         "feature:domain.internal": "features/{feature}/domain/internal",
@@ -229,6 +230,7 @@
       },
       "core": {
         "clock": { "layer": "cross-cutting", "uses": [] },
+        "i18n": { "layer": "cross-cutting", "uses": [] },
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
         "network": { "layer": "data-access", "uses": ["logging"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
@@ -252,12 +254,15 @@
           "core:layer:cross-cutting"
         ],
         "feature:presentation.views": [
+          "feature:presentation.messages",
+          "core:i18n",
           "package:ui.icons",
           "package:ui.atoms",
           "package:ui.molecules",
           "package:ui.organisms",
           "package:ui.templates"
         ],
+        "feature:presentation.messages": ["core:i18n"],
         "feature:domain.public-api": [
           "feature:domain.assembly",
           "feature:domain.internal",

@@ -231,6 +231,7 @@ describe("allowedTargets", () => {
       "core:public-api (network)",
       "core:public-api (storage)",
       "core:public-api (clock)",
+      "core:public-api (i18n)",
       "core:public-api (logging)",
     ]);
   });

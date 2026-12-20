@@ -36,6 +36,7 @@
     { "path": "features/members/presentation/entry/members-route.tsx", "unit": "feature:presentation.entry", "feature": "members" },
     { "path": "features/members/presentation/view-models/use-member-list.ts", "unit": "feature:presentation.view-models", "feature": "members" },
     { "path": "features/members/presentation/views/member-list.tsx", "unit": "feature:presentation.views", "feature": "members" },
+    { "path": "features/members/presentation/messages/member-list-messages.ts", "unit": "feature:presentation.messages", "feature": "members" },
     { "path": "features/members/presentation/member-helper.ts", "unit": null },
     { "path": "features/members/domain/public-api/members-facade.ts", "unit": "feature:domain.public-api", "feature": "members" },
     { "path": "features/members/domain/internal/assembly/members-assembly.ts", "unit": "feature:domain.assembly", "feature": "members" },

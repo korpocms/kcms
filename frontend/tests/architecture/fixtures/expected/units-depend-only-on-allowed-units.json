@@ -36,6 +36,10 @@
     "detail": "imports features/alpha/data-access/alpha-client.ts (feature:data-access (alpha)), which feature:presentation.view-models (alpha) may not use"
   },
   {
+    "file": "features/alpha/presentation/view-models/use-alpha.ts",
+    "detail": "imports features/alpha/presentation/messages/alpha-messages.ts (feature:presentation.messages (alpha)), which feature:presentation.view-models (alpha) may not use"
+  },
+  {
     "file": "features/alpha/presentation/views/alpha-view.tsx",
     "detail": "imports packages/ui/src/tokens/color-tokens.ts (package:ui.tokens), which feature:presentation.views (alpha) may not use"
   },
