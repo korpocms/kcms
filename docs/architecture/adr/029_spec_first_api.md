@@ -124,16 +124,36 @@ api/
     user's permissions in API responses are typed as first-party names or
     opaque plugin names (ADR 027).
 -   **Request validation:** every request is validated at runtime by
-    its generated hydrator, which checks types, required fields, enums,
-    lengths, ranges, and patterns, collects all violations with their
-    JSON pointers for the `400` response (ADR 032), and returns a typed,
+    its generated hydrator, which checks the validation keywords listed
+    under supported keywords, collects all violations with their JSON
+    pointers for the `400` response (ADR 032), and returns a typed,
     readonly request object. Controllers never see raw arrays. The
     hydrators are plain PHP without a runtime dependency.
 -   **Supported keywords:** the generator implements only the JSON
-    Schema keywords the hydrators need. A lint rule rejects other
-    keywords in the spec.
+    Schema keywords the hydrators need. The architecture rule
+    `OperationsFollowRpcConventions` (ARCH-18) rejects every other
+    keyword in the spec. Adding a keyword needs a change to this ADR and
+    support in the generator.
+    -   **Validation:** `type` (a single type, or `[<type>, "null"]` for
+        a nullable value), `properties`, `required`,
+        `additionalProperties` (only `false`), `items`, `enum`,
+        `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`,
+        `exclusiveMinimum`, `exclusiveMaximum`, `minItems`, `maxItems`,
+        and `format` with one of `date`, `date-time`, or `email`.
+    -   **References:** `$ref`, only to `#/components/schemas/<name>`.
+    -   **Annotations:** `title`, `description`, `deprecated`, and
+        `examples`. Hydrators ignore them.
+    -   **Not supported for now:** `oneOf`, `anyOf`, `allOf`, `not`,
+        `const`, `uniqueItems`, `default`, and every keyword not listed
+        above.
+-   **Vendor extensions:** only the extensions this ADR defines are
+    allowed, and the same rule rejects any other `x-` key:
+    -   `x-enum-varnames`: the case names of an enum, for permissions and
+        business error codes.
+    -   `x-kcms-visitor-grantable`: marks permissions that may be granted
+        to the Visitor role (ADR 030).
 -   **Strict objects:** every object schema sets
-    `additionalProperties: false`, enforced by a lint rule. Requests with
+    `additionalProperties: false`, enforced by the same rule. Requests with
     unknown fields are rejected, and the response checks in tests catch
     undocumented fields, such as data that should never leave the
     server. Clients still ignore fields they do not know.
@@ -152,7 +172,10 @@ api/
 ### Tools
 
 -   **Bundling and linting:** Redocly CLI, as a development dependency
-    run through npm scripts. Its usage telemetry is switched off.
+    run through npm scripts, with its recommended ruleset. Its usage
+    telemetry and update check are switched off. Project conventions
+    are not Redocly rules: the architecture rule
+    `OperationsFollowRpcConventions` checks the bundled spec.
 -   **TypeScript types:** `openapi-typescript`, which generates types
     without runtime code.
 -   **PHP code and TypeScript permission constants:** a generator of our
@@ -230,7 +253,8 @@ Schema validator and a small helper instead.
     given the cost on shared hosting? Yes, by generated hydrators without
     a runtime dependency.
 -   [x] Should response schemas disallow additional properties by
-    default? Yes, for requests and responses, enforced by a lint rule.
+    default? Yes, for requests and responses, enforced by an
+    architecture rule.
 -   [x] Does the PHP generator read the spec with a parser library such
     as `devizzent/cebe-php-openapi`, or with plain JSON decoding of the
     bundled spec? Plain `json_decode`, with a small resolver for internal
@@ -254,6 +278,9 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              List the supported      Project stakeholders
+                          schema keywords and
+                          vendor extensions
   2026-12-20              Validate requests with  Project stakeholders
                           generated hydrators;
                           strict objects; error
