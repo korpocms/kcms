@@ -51,37 +51,7 @@ h1 {
 
 .intro {
   max-width: 48ch;
-  margin: 18px 0 28px;
+  margin: 18px 0 0;
   color: #53616d;
   line-height: 1.6;
-}
-
-.status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #f4f7f8;
-  color: #263842;
-  font-size: 0.92rem;
-}
-
-.indicator {
-  width: 10px;
-  height: 10px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: #a7b3ba;
-}
-
-.indicator-ok {
-  background: #25865a;
-}
-.indicator-error {
-  background: #c33d3d;
-}
-.indicator-pending {
-  background: #d2912a;
 }

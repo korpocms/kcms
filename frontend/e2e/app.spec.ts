@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the public page links to the healthy application", async ({ page }) => {
+test("the public page links to the application", async ({ page }) => {
   await page.goto("/");
 
   await expect(
@@ -14,9 +14,7 @@ test("the public page links to the healthy application", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Development setup" }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText(
-    "PHP API: ok · Database: connected",
-  );
+  await expect(page.getByText("React is running.")).toBeVisible();
   await expect(page).toHaveScreenshot("development-setup.png", {
     fullPage: true,
   });

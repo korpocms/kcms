@@ -10,41 +10,11 @@ const meta = preview.meta({
   },
 });
 
-export const Checking = meta.story({
-  args: {
-    health: null,
-    error: null,
-  },
+export const Running = meta.story({
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "Checking the PHP API and database",
-    );
-  },
-});
-
-export const Connected = meta.story({
-  args: {
-    health: {
-      status: "ok",
-      database: "connected",
-    },
-    error: null,
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "PHP API: ok · Database: connected",
-    );
-  },
-});
-
-export const ConnectionFailed = meta.story({
-  args: {
-    health: null,
-    error: "Could not reach the API",
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "Setup check failed: Could not reach the API",
-    );
+    await expect(
+      canvas.getByRole("heading", { name: "Development setup" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("React is running.")).toBeVisible();
   },
 });
