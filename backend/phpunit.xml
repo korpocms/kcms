@@ -13,6 +13,7 @@
         </testsuite>
         <testsuite name="architecture">
             <directory suffix=".php">tests/Architecture</directory>
+            <exclude>tests/Architecture/Fixtures</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

@@ -6,6 +6,7 @@ parameters:
     phpVersion: 80500
     paths:
         - ../public
+        - bootstrap.php
         - src
         - tests
         - ../tools

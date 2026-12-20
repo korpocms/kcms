@@ -61,6 +61,7 @@ echo "==> Staging package contents"
 # Only runtime files: tests, tool configs, the lock file, and docs stay out.
 mkdir -p "$stage/backend"
 cp backend/composer.json "$stage/backend/"
+cp backend/bootstrap.php "$stage/backend/"
 cp -R backend/vendor "$stage/backend/"
 if [ -d backend/src ]; then
     cp -R backend/src "$stage/backend/"

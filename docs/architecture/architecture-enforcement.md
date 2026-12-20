@@ -122,8 +122,11 @@ in the existing test suites rather than in the static architecture suites:
   `508 Loop Detected`. Integration and end-to-end suites fail on any `508`
   response or logged loopback event. This also catches loopbacks through
   plugins that use the plugin context.
-- **ARCH-12 stream wrappers:** a test proves that `file_get_contents` with an
-  `http` or `https` URL fails after the front controller bootstrap.
+- **ARCH-12 stream wrappers:** every front controller requires
+  `backend/bootstrap.php` first, which removes the `http`, `https`, `ftp`,
+  and `ftps` stream wrappers. The architecture rule
+  `FrontControllersRemoveUrlWrappers` runs each front controller in its own
+  PHP process and fails if one of them is still registered afterwards.
 - **ARCH-12 client guard:** unit tests prove that the networking module
   rejects the instance's own origins and loopback or private addresses,
   including after redirects.

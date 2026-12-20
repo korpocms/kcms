@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require dirname(__DIR__).'/backend/bootstrap.php';
+
 ?><!doctype html>
 <html lang="en">
   <head>

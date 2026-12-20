@@ -10,7 +10,8 @@ $finder = Finder::create()
     ->name('*.php')
     ->in(__DIR__ . '/../public')
     ->in(__DIR__ . '/tests')
-    ->in(__DIR__ . '/../tools');
+    ->in(__DIR__ . '/../tools')
+    ->append([__DIR__ . '/bootstrap.php']);
 
 return (new Config())
     ->setRiskyAllowed(false)

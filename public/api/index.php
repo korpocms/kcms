@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require dirname(__DIR__, 2).'/backend/bootstrap.php';
+
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 
 if (!is_string($requestUri)) {
