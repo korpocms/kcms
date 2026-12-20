@@ -97,7 +97,7 @@ implicit behavior.
 
 ## Implementation Notes
 
-Validate CMS/PHP compatibility and dependencies before activation. Run
+Validate PHP and contract compatibility (ADR 014) before activation. Run
 plugin migrations before enabling newly installed code. On disable,
 remove registrations while retaining code and data. On uninstall,
 require explicit confirmation for any destructive data-removal option.
@@ -132,6 +132,8 @@ not loaded or registered when disabled.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Check contract instead  Project stakeholders
+                          of CMS compatibility
   2026-12-20              Prohibit dependency     Project stakeholders
                           cycles; defer removal
                           rules

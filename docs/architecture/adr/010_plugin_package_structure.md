@@ -97,7 +97,7 @@ install a plugin deterministically.
 ## Implementation Notes
 
 Define a required manifest with plugin ID, display name, version,
-publisher, supported CMS and PHP versions, dependencies, and declared
+publisher, required PHP and contract versions (ADR 014), and declared
 extension capabilities. Reserve conventional directories for backend,
 frontend, migrations, and assets. Reject path traversal and unexpected
 protected paths during extraction.
@@ -133,6 +133,9 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Require contract        Project stakeholders
+                          versions instead of CMS
+                          versions
   2026-12-20              Place templates in      Project stakeholders
                           backend code
   2026-12-19              Refer to the shared     Project stakeholders

@@ -110,6 +110,36 @@ repository index (ADR 016). Its identity, type, version, and
 requirements must match the index entry exactly, otherwise the package
 is rejected.
 
+### Compatibility checks
+
+Plugins never constrain the core version. They use only the contract
+(ADR 011), so they declare requirements on the runtime and the contract,
+written as Composer constraints and checked with `composer/semver`:
+
+-   **Plugin requirements:** `requires.php`, required PHP extensions,
+    and `requires.contract`. The contract constraint states a minimum,
+    such as `^1.2` for a plugin that uses something added in contract
+    1.2. A plugin manifest has no `requires.kcms` and no upper bound
+    within a contract major.
+-   **Core capabilities:** the core manifest lists the contract versions
+    it implements: the highest minor of each supported contract major.
+-   **Installing a plugin:** a plugin whose requirements the
+    installation does not meet stays visible but cannot be installed,
+    and the unmet requirement is explained (PRD 002).
+-   **Minor and patch core releases** never break a contract. They are
+    always eligible for automatic updates.
+-   **Major core releases** may drop a contract major (ADR 011). Before
+    one is applied, the updater checks every enabled plugin against the
+    new core:
+    -   If each plugin is compatible, already or through an available
+        plugin update, the core update and those plugin updates run as
+        one update with one snapshot and one rollback (ADR 018), in
+        automatic mode as well.
+    -   Otherwise the major update is not applied automatically.
+        Administrators see which plugins block it and decide: wait for
+        plugin updates, or update anyway, which disables the blocking
+        plugins. Updates within the current major continue meanwhile.
+
 ## Rationale
 
 A common package pipeline reduces duplicated code and ensures core and
@@ -191,7 +221,10 @@ compression ratio to reject archive bombs.
 
 -   [ ] Should package management support themes or language packs
     later?
--   [ ] What is the minimum viable dependency resolver?
+-   [x] What is the minimum viable dependency resolver? Requirement
+    checks without dependency solving: minimum versions of PHP, its
+    extensions, and the contract, plus a check of all enabled plugins
+    before a major core release (see Compatibility checks).
 
 ## References
 
@@ -206,6 +239,10 @@ compression ratio to reject archive bombs.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Define compatibility    Project stakeholders
+                          checks against the
+                          contract
+
   2026-12-19              Define the shared       Project stakeholders
                           archive format
 

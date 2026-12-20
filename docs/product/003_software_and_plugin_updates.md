@@ -34,6 +34,15 @@ update, administrators see a concise change summary and any
 compatibility or action-required warnings. The first release does not
 include update scheduling or a configurable maintenance window.
 
+### Major updates wait only for plugins that are not ready
+
+Automatic mode also applies major CMS updates, together with the plugin
+updates they need. When an installed plugin does not support a new
+major version yet, that update is not applied automatically.
+Administrators see which plugins block it and decide whether to wait
+or to update anyway, which disables those plugins. Plugins never hold
+back other CMS updates.
+
 ### Updates are recorded in the general activity log
 
 Administrators can review update history, including the package,
