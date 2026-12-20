@@ -86,6 +86,15 @@ final readonly class Graph
     }
 
     /**
+     * Whether "allow" has an entry for the unit, even an empty one. Core
+     * units have none: their dependencies come from the core modules.
+     */
+    public function hasAllowEntry(string $unitId): bool
+    {
+        return isset($this->allow[$unitId]);
+    }
+
+    /**
      * The declared dependencies as an abstract graph for cycle detection.
      * Features collapse into their units; each core module is split into a
      * public API node and an internal node.

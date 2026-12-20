@@ -161,38 +161,84 @@ always use code in its own unit.
     listed in `packages`. Only the plugin discovery and loader modules
     list the plugin contract package (ARCH-11).
 
-The tables below summarize the list. If they disagree with the JSON
-file, the JSON file applies.
+The tables below are generated from the JSON file by
+`tools/architecture/bin/render-tables.php`; do not edit them by hand. An
+architecture test fails when they no longer match the JSON file. Feature
+units use only their own feature; `app` units use any feature. Core units
+are not listed: their dependencies are the core module tables.
 
-**Feature units** (own feature only):
+<!-- generated:dependency-tables:start -->
 
-| Unit | May use |
-| --- | --- |
-| Entry: files directly in PHP `Api` | `Api` subdirectories, own `PublicApi`, core presentation, cross-cutting |
-| Subdirectories of PHP `Api` | own `PublicApi`, core presentation, cross-cutting |
-| Entry: files directly in PHP `Html` | own `Html/ViewModels`, `PublicApi`, core presentation, cross-cutting |
-| PHP `Html/ViewModels` | own `Html/Views`, `PublicApi`, core presentation, cross-cutting |
-| PHP `Html/Views` | core `Rendering` only |
-| Entry: files directly in PHP `Media` | `Media` subdirectories, own `PublicApi`, core presentation, cross-cutting |
-| Subdirectories of PHP `Media` | own `PublicApi`, core presentation, cross-cutting |
-| `presentation/entry` (TS) | own `view-models`, `views`, `public-api`, cross-cutting |
-| `presentation/view-models` (TS) | own `views`, `public-api`, cross-cutting |
-| `presentation/views` (TS) | `@kcms/ui` only |
-| `PublicApi` | own `Assembly`, `Internal`, `Extensions`, `Model`, core data access, cross-cutting |
-| `Internal/Assembly` | own `Internal`, `Ports`, `Extensions`, `Model`, `DataAccess`, core data access, cross-cutting |
-| `Internal` | own `Ports`, `Extensions`, `Model`, cross-cutting |
-| `Ports` | own `Model` |
-| `Extensions`, `Model` | nothing |
-| `DataAccess` | own `Ports`, `Model`, core data access, cross-cutting |
+**PHP units** (root `backend/src`):
 
-**App units** (any feature):
+| Unit | Path | May use |
+| --- | --- | --- |
+| `feature:presentation.api-entry` | `Features/{feature}/Presentation/Api`, files directly in it | `feature:presentation.api`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.api` | `Features/{feature}/Presentation/Api` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.html-entry` | `Features/{feature}/Presentation/Html`, files directly in it | `feature:presentation.html-view-models`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.media-entry` | `Features/{feature}/Presentation/Media`, files directly in it | `feature:presentation.media`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.media` | `Features/{feature}/Presentation/Media` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.html-view-models` | `Features/{feature}/Presentation/Html/ViewModels` | `feature:presentation.html-views`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `feature:presentation.html-views` | `Features/{feature}/Presentation/Html/Views` | `core:Rendering` |
+| `feature:domain.public-api` | `Features/{feature}/Domain/PublicApi` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `feature:domain.assembly` | `Features/{feature}/Domain/Internal/Assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `feature:domain.internal` | `Features/{feature}/Domain/Internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
+| `feature:domain.ports` | `Features/{feature}/Domain/Ports` | `feature:domain.model` |
+| `feature:domain.extensions` | `Features/{feature}/Domain/Extensions` | nothing |
+| `feature:domain.model` | `Features/{feature}/Domain/Model` | nothing |
+| `feature:data-access` | `Features/{feature}/DataAccess` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `app:composition` | `App/Composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.api-entry`, `feature:presentation.html-entry`, `feature:presentation.media-entry`, `core:layer:presentation`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
+| `app:presentation` | `App/Presentation` | `app:workflows`, `core:layer:presentation`, `core:layer:cross-cutting` |
+| `app:workflows` | `App/Workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
+| `app:plugins` | `App/Plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:PluginDiscovery`, `core:layer:cross-cutting`, `package:plugin-api` |
 
-| Unit | May use |
-| --- | --- |
-| `Composition` | other app units, feature `PublicApi`, `Extensions`, and presentation entries, all core layers except restricted modules, plugin contract |
-| `Presentation` | PHP: `Workflows`, core presentation, cross-cutting; no feature code. TS: `Workflows`, feature `presentation/entry`, cross-cutting, `@kcms/ui` |
-| `Workflows` | feature `PublicApi`, `Extensions`, cross-cutting |
-| `Plugins` | feature `PublicApi`, `Extensions`, plugin discovery or loader, cross-cutting, plugin contract |
+**TypeScript units** (root `frontend/src`):
+
+| Unit | Path | May use |
+| --- | --- | --- |
+| `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
+| `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
+| `feature:presentation.views` | `features/{feature}/presentation/views` | `package:ui` |
+| `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `feature:domain.internal` | `features/{feature}/domain/internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
+| `feature:domain.ports` | `features/{feature}/domain/ports` | `feature:domain.model` |
+| `feature:domain.extensions` | `features/{feature}/domain/extensions` | nothing |
+| `feature:domain.model` | `features/{feature}/domain/model` | nothing |
+| `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
+| `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
+| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `package:ui` |
+| `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
+| `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `package:plugin-api` |
+
+**PHP core modules:**
+
+| Module | Layer | Restricted | Uses |
+| --- | --- | --- | --- |
+| `Clock` | cross-cutting | | nothing |
+| `Logging` | cross-cutting | | `Clock`, `Configuration` |
+| `Security` | cross-cutting | | `Logging` |
+| `Configuration` | data-access | | nothing |
+| `Database` | data-access | | `Configuration`, `Logging`, `Clock` |
+| `Network` | data-access | | `Configuration`, `Logging`, `Clock` |
+| `Storage` | data-access | | `Configuration`, `Logging`, `Clock` |
+| `Mail` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering` |
+| `Scheduler` | data-access | | `Configuration`, `Logging`, `Clock`, `Database` |
+| `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `package:plugin-api` |
+| `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security` |
+| `Rendering` | presentation | | `Logging` |
+
+**TypeScript core modules:**
+
+| Module | Layer | Restricted | Uses |
+| --- | --- | --- | --- |
+| `clock` | cross-cutting | | nothing |
+| `logging` | cross-cutting | | `clock` |
+| `network` | data-access | | `logging` |
+| `storage` | data-access | | `logging` |
+| `plugin-loader` | data-access | yes | `network`, `logging`, `package:plugin-api` |
+
+<!-- generated:dependency-tables:end -->
 
 `App/Workflows` also holds adapters that implement one feature's
 extension port with another feature's facade, such as event data for the
@@ -239,20 +285,17 @@ Features/Members/Presentation/
 
 ### Starting core modules
 
-| PHP module | TS module | Layer | Uses |
-| --- | --- | --- | --- |
-| `Clock` | `clock` | cross-cutting | nothing |
-| `Logging` | `logging` | cross-cutting | PHP: `Clock`, `Configuration`; TS: `clock` |
-| `Security` | | cross-cutting | `Logging` (ADR 027) |
-| `Configuration` | | data access | nothing |
-| `Database` | | data access | `Configuration`, `Logging`, `Clock`; provides the entity manager (ADR 006) |
-| `Network` | `network` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
-| `Storage` | `storage` | data access | PHP: `Configuration`, `Logging`, `Clock`; TS: `logging` |
-| `Scheduler` | | data access | `Configuration`, `Logging`, `Clock`, `Database` (ADR 033) |
-| `Mail` | | data access | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering` (ADR 031) |
-| `PluginDiscovery` | `plugin-loader` | data access, restricted | PHP: `Configuration`, `Storage`, `Logging`; TS: `network`, `logging` |
-| `Http` | | presentation | `Configuration`, `Logging`, `Clock`, `Security` |
-| `Rendering` | | presentation | `Logging` (ADR 028) |
+The starting core modules are listed in the generated core module tables
+under [Dependency allow-list](#dependency-allow-list). A TypeScript module
+has the role of the PHP module with the same name; `plugin-loader` is the
+TypeScript counterpart of `PluginDiscovery`. Some modules come from other
+ADRs:
+
+-   `Security`: identities and permission checks (ADR 027).
+-   `Database`: provides the entity manager (ADR 006).
+-   `Scheduler`: scheduled work (ADR 033).
+-   `Mail`: outgoing mail (ADR 031).
+-   `Rendering`: server-side HTML rendering (ADR 028).
 
 Cross-cutting modules may be used by every layer. Further core modules,
 for example migrations, signatures, archives, or scheduling, are added to
@@ -414,8 +457,9 @@ mobile development and enforces them through the allow-list.
     runtimes.
 -   ArchUnitTS rules live in `frontend/tests/architecture/` and run as a
     separate Vitest project.
--   A script in `tools/architecture/` can later generate the summary
-    tables from the JSON file; CI then checks that they are current.
+-   `tools/architecture/bin/render-tables.php` generates the dependency
+    tables of this ADR from the JSON file. The architecture test
+    `DependencyTablesMatchAllowList` fails when they are not current.
 -   Architecture test fixtures prove that a forbidden dependency fails
     and an allowed one passes.
 
@@ -461,6 +505,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Generate the dependency Project stakeholders
+                          tables from
+                          dependencies.json
   2026-12-20              Add the Scheduler core  Project stakeholders
                           module from ADR 033
   2026-12-20              Pass the Database       Project stakeholders
