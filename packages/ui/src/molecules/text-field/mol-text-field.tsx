@@ -1,0 +1,40 @@
+import type { ReactElement } from "react";
+import { TextField } from "react-aria-components";
+import { AtomFieldError } from "../../atoms/field-error/atom-field-error.tsx";
+import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
+import { AtomInput } from "../../atoms/input/atom-input.tsx";
+import { AtomLabel } from "../../atoms/label/atom-label.tsx";
+import { field } from "./mol-text-field.css.ts";
+
+/**
+ * A labelled single-line text field with an optional hint and error. The
+ * field is invalid exactly while an error is set; the caller validates,
+ * so the browser's own validation messages never appear. Hint and error
+ * describe the input for assistive technology.
+ */
+export function MolTextField(props: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string;
+  error?: string;
+  isRequired?: boolean;
+  type?: "text" | "email" | "password";
+}): ReactElement {
+  return (
+    <TextField
+      className={field}
+      value={props.value}
+      onChange={props.onChange}
+      type={props.type ?? "text"}
+      isRequired={props.isRequired ?? false}
+      isInvalid={props.error !== undefined}
+      validationBehavior="aria"
+    >
+      <AtomLabel text={props.label} />
+      <AtomInput />
+      <AtomFieldHint text={props.hint} />
+      <AtomFieldError text={props.error} />
+    </TextField>
+  );
+}
