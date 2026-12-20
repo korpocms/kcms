@@ -15,7 +15,8 @@
     "build-storybook": "storybook build",
     "test:storybook": "vitest run --project=storybook",
     "test:architecture": "vitest run --project=architecture",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "api:lint": "REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly lint --config ../api/redocly.yaml ../api/openapi.yaml"
   },
   "dependencies": {
     "react": "^19.3.0",
@@ -24,6 +25,8 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "^1.65.2",
+    "@redocly/cli": "^2.97.0",
+    "@redocly/openapi-core": "^2.97.0",
     "@storybook/addon-docs": "^11.0.2",
     "@storybook/addon-vitest": "^11.0.2",
     "@storybook/react-vite": "^11.0.2",

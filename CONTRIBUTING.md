@@ -45,12 +45,13 @@ npm run format:check
 npm run check
 npm run build
 npm run test:architecture
+npm run api:lint
 npm run storybook
 npm run test:storybook
 npm run build-storybook
 ```
 
-`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` checks the source against the architecture rules and the dependency allow-list. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` checks the source and the OpenAPI spec in `api/` against the architecture rules and the dependency allow-list. `npm run api:lint` lints the OpenAPI spec with Redocly CLI. `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
 ## End-to-End Browser Tests
 

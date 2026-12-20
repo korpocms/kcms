@@ -38,6 +38,7 @@ marked as proposed. Do not work around them; propose an ADR change instead.
 ## Repository Map
 
 ```text
+api/              OpenAPI spec of the first-party API
 backend/          PHP application code, tests, and Composer/PHPStan config
 frontend/         React app, Storybook stories, and Playwright e2e tests
 public/           Web root: public and API front controllers, .htaccess rules
@@ -61,6 +62,7 @@ Frontend, from `frontend/`:
 npm ci
 npm run check            # Biome lint and format check
 npm run build            # type check and production build
+npm run api:lint         # Redocly lint of the OpenAPI spec in api/
 npm run test:architecture  # architecture rules and allow-list
 npm run test:storybook   # component tests in Chromium
 ```

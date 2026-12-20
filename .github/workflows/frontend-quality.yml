@@ -36,6 +36,9 @@ jobs:
       - name: Lint and check formatting
         run: npm run check
 
+      - name: Lint API spec
+        run: npm run api:lint
+
       - name: Run architecture tests
         run: npm run test:architecture
 

@@ -1,0 +1,6 @@
+# Redocly CLI bundles and lints the spec with its recommended ruleset.
+# The RPC conventions of ADR 032 are checked by the architecture rule
+# OperationsFollowRpcConventions in frontend/tests/architecture/rules/api/.
+extends:
+  - recommended
+telemetry: off

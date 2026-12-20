@@ -1,0 +1,64 @@
+openapi: 3.1.1
+info:
+  title: KCMS API
+  version: 0.1.0
+  description: >-
+    The first-party JSON API of KCMS. Every operation is a POST to
+    /api/v<n>/<feature>.<operation> (ADR 032). Plugin operations are
+    documented in each plugin's own spec (ADR 029).
+  license:
+    name: GNU Affero General Public License v3.0
+    url: https://www.gnu.org/licenses/agpl-3.0.html
+servers:
+  - url: /api
+paths: {}
+components:
+  schemas:
+    ProblemDetails:
+      type: object
+      description: >-
+        An error response in the problem details format of RFC 9457, sent
+        as application/problem+json (ADR 032).
+      properties:
+        type:
+          type: string
+          description: A URI reference that identifies the problem type.
+        title:
+          type: string
+          description: A short summary of the problem type, for people.
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: The HTTP status code of the response.
+        detail:
+          type: string
+          description: An explanation of this occurrence, for people.
+        code:
+          type: integer
+          description: >-
+            The business error code of the feature. Present only for
+            business errors with status 422.
+        errors:
+          type: array
+          description: >-
+            The invalid request fields. Present only for status 400.
+          items:
+            type: object
+            properties:
+              pointer:
+                type: string
+                description: The JSON pointer to the invalid field in the request body.
+              detail:
+                type: string
+                description: Why the field is invalid, for people.
+            required:
+              - pointer
+              - detail
+            additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+      additionalProperties: false
