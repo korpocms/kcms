@@ -123,12 +123,40 @@ Use Option 3. The following rules are mandatory:
     releases and the data directory sit in a `kcms/` directory that
     denies all HTTP access (see the implementation notes). The
     installer records the code location in the paths file (ADR 019).
+-   **Setup code:** Nothing is downloaded or written until the visitor
+    proves access to the server's files. See Setup code.
 -   **Bootstrap only:** The installer ends once the files are in place.
     Database connection, first administrator, and storage provisioning
     (ADR 019) happen in a setup flow that ships inside the installed
     application.
 -   **No leftovers:** After a successful installation, the installer
     deletes itself, or refuses to run again if it cannot.
+
+### Setup code
+
+Bots scan for freshly uploaded installers. Whoever completes the setup
+first chooses the database and becomes the first administrator, who can
+install plugins and so run PHP code on the hosting account. The window
+lasts from the upload until the first administrator exists, and covers
+the installer and the setup flow.
+
+1.  On its first run, the installer generates a random setup code and
+    writes it to `kcms-setup-code.php` next to itself. Requested over
+    HTTP, this PHP file outputs nothing (as configuration, ADR 019).
+2.  The installer asks the administrator to open that file through FTP
+    and enter the code. Wrong attempts are rate-limited.
+3.  A correct code sets a claim cookie. Every later step, including the
+    whole setup flow, requires it; other visitors only see that an
+    installation is in progress.
+4.  Once the first administrator exists, the code file and the claim are
+    deleted, and the normal login applies.
+5.  To reset a lost claim, the administrator deletes
+    `kcms-setup-code.php` through FTP. The next visit generates a new
+    code and invalidates the old claim.
+
+A claim by the first visitor was rejected because a bot can be faster
+than the administrator. A password set in a file before uploading was
+rejected because it is fiddly and often left at a default.
 
 Out of scope for this ADR:
 
@@ -250,8 +278,10 @@ prominent warning and receive an e-mail.
 
 ## Open Questions
 
--   [ ] How is an installation in progress protected from a second
-    visitor who finds the installer URL?
+-   [x] How is an installation in progress protected from a second
+    visitor who finds the installer URL? Through a setup code read
+    from a file through FTP, then a claim cookie until the first
+    administrator exists (see Setup code).
 -   [ ] Should there be a single offline installer that embeds the
     package and its signed index, instead of separate files next to
     the installer?
@@ -275,7 +305,8 @@ prominent warning and receive an e-mail.
   2026-12-20              Keep all files in the   Project stakeholders
                           document root; test
                           write access in the
-                          preflight
+                          preflight; protect
+                          setup with a code
 
   2026-12-20              Embed the root key      Project stakeholders
                           instead of the signing
