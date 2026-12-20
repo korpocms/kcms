@@ -212,6 +212,8 @@ aliases and prevent path traversal or external redirect targets.
 
 -   [ ] Should navigation configuration have its own revision and
     publishing history, or take effect immediately with an audit event?
+    Postponed until work on the public site starts; the first
+    development versions focus on the internal application.
 -   [ ] What happens to redirect aliases when their target page is
     permanently deleted: remove them, retain them as inactive records,
     or include an admin reassignment step?
@@ -231,5 +233,6 @@ aliases and prevent path traversal or external redirect targets.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-21  Postpone navigation Project stakeholders
   2026-12-20  Ask about content   Project stakeholders
   2026-12-06  Initial proposal    Project stakeholders
