@@ -57,6 +57,17 @@
     { "path": "app/workflows/calendar/event-calendar-source.ts", "unit": "app:workflows" },
     { "path": "app/plugins/plugin-bootstrapper.ts", "unit": "app:plugins" },
     { "path": "main.tsx", "unit": null },
+    { "path": "packages/ui/src/primitives/colors.ts", "relativeTo": "repository", "unit": "package:ui.primitives" },
+    { "path": "packages/ui/src/tokens/color-tokens.ts", "relativeTo": "repository", "unit": "package:ui.tokens" },
+    { "path": "packages/ui/src/icons/icon-check.tsx", "relativeTo": "repository", "unit": "package:ui.icons" },
+    { "path": "packages/ui/src/atoms/text/atom-text.tsx", "relativeTo": "repository", "unit": "package:ui.atoms" },
+    { "path": "packages/ui/src/molecules/field/molecule-field.tsx", "relativeTo": "repository", "unit": "package:ui.molecules" },
+    { "path": "packages/ui/src/organisms/data-table/organism-data-table.tsx", "relativeTo": "repository", "unit": "package:ui.organisms" },
+    { "path": "packages/ui/src/templates/list-page/template-list-page.tsx", "relativeTo": "repository", "unit": "package:ui.templates" },
+    { "path": "packages/ui/src/root/ui-root.tsx", "relativeTo": "repository", "unit": "package:ui.root" },
+    { "path": "packages/ui/src/index.ts", "relativeTo": "repository", "unit": null },
+    { "path": "packages/ui/src/atoms-extra/x.ts", "relativeTo": "repository", "unit": null },
+    { "path": "packages/ui/vite.config.ts", "relativeTo": "repository", "unit": null },
     { "path": "packages/plugin-api-ts/index.ts", "relativeTo": "repository", "unit": "package:plugin-api" },
     { "path": "frontend/src/main.tsx", "relativeTo": "repository", "unit": null }
   ]

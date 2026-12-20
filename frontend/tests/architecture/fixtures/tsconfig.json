@@ -11,7 +11,7 @@
     "strict": true,
     "skipLibCheck": true,
     "paths": {
-      "@kcms/ui": ["./packages/ui/index.ts"],
+      "@kcms/ui/*": ["./packages/ui/src/*"],
       "@kcms/plugin-api": ["./packages/plugin-api-ts/index.ts"]
     }
   },

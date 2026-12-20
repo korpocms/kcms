@@ -1,5 +1,5 @@
 {
-  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle. A unit is a path, or an object with a path and \"files\": \"direct\" for only the files directly in that directory; such a unit takes precedence over a unit with the same path.",
+  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle. A unit is a path, or an object with a path and \"files\": \"direct\" for only the files directly in that directory; such a unit takes precedence over a unit with the same path. A TypeScript package can have layers: each is a unit \"<package>.<layer>\" with a path relative to the package, may use the layers of its package named in \"uses\", and can be used from outside the package only if it is \"exported\".",
   "version": 1,
   "graphs": {
     "php": {
@@ -192,7 +192,36 @@
         "app:plugins": "app/plugins"
       },
       "packages": {
-        "package:ui": { "path": "packages/ui", "module": "@kcms/ui" },
+        "package:ui": {
+          "path": "packages/ui",
+          "module": "@kcms/ui",
+          "layers": {
+            "primitives": { "path": "src/primitives", "uses": [] },
+            "tokens": { "path": "src/tokens", "uses": ["primitives"] },
+            "icons": { "path": "src/icons", "uses": [], "exported": true },
+            "atoms": {
+              "path": "src/atoms",
+              "uses": ["tokens", "icons"],
+              "exported": true
+            },
+            "molecules": {
+              "path": "src/molecules",
+              "uses": ["atoms", "tokens", "icons"],
+              "exported": true
+            },
+            "organisms": {
+              "path": "src/organisms",
+              "uses": ["molecules", "atoms", "tokens", "icons"],
+              "exported": true
+            },
+            "templates": {
+              "path": "src/templates",
+              "uses": ["organisms", "molecules", "atoms", "tokens"],
+              "exported": true
+            },
+            "root": { "path": "src/root", "uses": ["tokens"], "exported": true }
+          }
+        },
         "package:plugin-api": {
           "path": "packages/plugin-api-ts",
           "module": "@kcms/plugin-api"
@@ -222,7 +251,13 @@
           "feature:domain.public-api",
           "core:layer:cross-cutting"
         ],
-        "feature:presentation.views": ["package:ui"],
+        "feature:presentation.views": [
+          "package:ui.icons",
+          "package:ui.atoms",
+          "package:ui.molecules",
+          "package:ui.organisms",
+          "package:ui.templates"
+        ],
         "feature:domain.public-api": [
           "feature:domain.assembly",
           "feature:domain.internal",
@@ -270,7 +305,12 @@
           "app:workflows",
           "feature:presentation.entry",
           "core:layer:cross-cutting",
-          "package:ui"
+          "package:ui.icons",
+          "package:ui.atoms",
+          "package:ui.molecules",
+          "package:ui.organisms",
+          "package:ui.templates",
+          "package:ui.root"
         ],
         "app:workflows": [
           "feature:domain.public-api",

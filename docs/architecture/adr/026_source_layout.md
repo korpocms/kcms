@@ -127,7 +127,7 @@ frontend/src/                 TypeScript, kebab-case
     └── data-access/
 
 packages/                     outside both module graphs
-├── ui/                       design system, @kcms/ui
+├── ui/                       design system, @kcms/ui, in layers below src/
 ├── plugin-api-php/           plugin contract, Kcms\PluginApi
 └── plugin-api-ts/            plugin contract and host API, @kcms/plugin-api
 
@@ -206,7 +206,7 @@ are not listed: their dependencies are the core module tables.
 | --- | --- | --- |
 | `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
 | `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
-| `feature:presentation.views` | `features/{feature}/presentation/views` | `package:ui` |
+| `feature:presentation.views` | `features/{feature}/presentation/views` | `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates` |
 | `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `feature:domain.internal` | `features/{feature}/domain/internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
@@ -215,9 +215,22 @@ are not listed: their dependencies are the core module tables.
 | `feature:domain.model` | `features/{feature}/domain/model` | nothing |
 | `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
-| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `package:ui` |
+| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates`, `package:ui.root` |
 | `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
 | `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `package:plugin-api` |
+
+**TypeScript package `package:ui` layers** (path `packages/ui`):
+
+| Layer | Path | Exported | May use |
+| --- | --- | --- | --- |
+| `package:ui.primitives` | `src/primitives` | | nothing |
+| `package:ui.tokens` | `src/tokens` | | `package:ui.primitives` |
+| `package:ui.icons` | `src/icons` | yes | nothing |
+| `package:ui.atoms` | `src/atoms` | yes | `package:ui.tokens`, `package:ui.icons` |
+| `package:ui.molecules` | `src/molecules` | yes | `package:ui.atoms`, `package:ui.tokens`, `package:ui.icons` |
+| `package:ui.organisms` | `src/organisms` | yes | `package:ui.molecules`, `package:ui.atoms`, `package:ui.tokens`, `package:ui.icons` |
+| `package:ui.templates` | `src/templates` | yes | `package:ui.organisms`, `package:ui.molecules`, `package:ui.atoms`, `package:ui.tokens` |
+| `package:ui.root` | `src/root` | yes | `package:ui.tokens` |
 
 **PHP core modules:**
 
@@ -523,6 +536,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-20              Split @kcms/ui into     Project stakeholders
+                          atomic design layers
   2026-12-20              Allow layers in         Project stakeholders
                           TypeScript packages
   2026-12-20              Describe the            Project stakeholders
