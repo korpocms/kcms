@@ -1,0 +1,10 @@
+[
+  {
+    "file": "features/alpha/data-access/alpha-api-gateway.ts",
+    "detail": "line 9: names the operation v1/beta.get of the feature beta"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-api-gateway.ts",
+    "detail": "line 10: names the operation v1/alphaBeta.get of the feature alphaBeta"
+  }
+]
