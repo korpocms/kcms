@@ -120,7 +120,8 @@ final class UpdateTest extends DatabaseTestCase
         self::assertSame('0.1.1', $this->pathsFile()['release']);
         self::assertFileExists($this->root.'/kcms/data/tmp/update-pause.php');
 
-        $this->cron();
+        // The notice page's tick settles the update and is then answered by the new code.
+        self::assertSame(200, $this->tick());
         self::assertSame(['completed', 'done'], $this->updateState('0.1.1'));
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
         self::assertDirectoryDoesNotExist($this->root.'/kcms/releases/0.1.0', 'The previous release is deleted after the health check.');
@@ -338,6 +339,27 @@ final class UpdateTest extends DatabaseTestCase
         $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
         $status = proc_close($process);
         self::assertSame(0, $status, 'The cron script failed: '.$output);
+    }
+
+    /**
+     * Sends the tick of the update notice page (ADR 018) to the API in a
+     * new PHP process, as a browser request would, and returns the status.
+     */
+    private function tick(): int
+    {
+        $script = <<<'PHP'
+            $paths = require $argv[1];
+            require $paths['code'].'/backend/bootstrap.php';
+            require $paths['code'].'/backend/vendor/autoload.php';
+            $request = new Kcms\Core\Http\PublicApi\Request('POST', '/api/v1/system.tick', ['host' => 'kcms.invalid', 'origin' => 'https://kcms.invalid', 'content-type' => 'application/json'], '{}');
+            echo Kcms\App\Composition\Kernel::fromPathsFile($paths, dirname($argv[1]))->respondToApi($request)->status;
+            PHP;
+        $process = proc_open([PHP_BINARY, '-r', $script, '--', $this->root.'/kcms-paths.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
+        self::assertSame(0, proc_close($process), 'The tick failed: '.$output);
+
+        return (int) $output;
     }
 
     private function startRepository(): void

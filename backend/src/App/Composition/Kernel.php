@@ -208,7 +208,10 @@ final class Kernel
             return false;
         }
 
-        return $packages->settleUpdate($updateId, fn (): ?string => new UpdateSmokeTest($this)->problem());
+        // The smoke test dispatches an API operation, which authenticates
+        // its own principal; a kernel of its own keeps this request's
+        // Security unset for the request that follows.
+        return $packages->settleUpdate($updateId, fn (): ?string => new UpdateSmokeTest(new self($this->paths, $this->environment, $this->documentRoot))->problem());
     }
 
     public function clock(): Clock
