@@ -58,7 +58,8 @@ final class UpdateTest extends DatabaseTestCase
     /** @var non-empty-string */
     private string $signingKeys;
 
-    private int $sequence = 0;
+    /** The sequence of the last test index, starting at a real one: the official repository counts in milliseconds. */
+    private int $sequence = 1_797_862_017_554;
 
     /** @var array<string, array<string, mixed>> the entries of the published index by key */
     private array $entries = [];
