@@ -1,4 +1,5 @@
 // Allowed: a template that lays out the content it is given.
+// Forbidden by TemplatesAreListed: page is no listed template.
 import type { ReactElement, ReactNode } from "react";
 import { page } from "./template-page.css.ts";
 
