@@ -83,6 +83,7 @@ const meta = preview.meta({
     onAddStatusChange: fn(),
     onEditStatusChange: fn(),
     onRemoveStatusChange: fn(),
+    onRemoveCorrectedStatusChange: fn(),
     onEditFields: fn(),
     onEditAccount: fn(),
     onAccountChange: fn(),
@@ -138,6 +139,15 @@ export const DataRecord = meta.story({
       within(menu).getByRole("menuitem", { name: "Entfernen" }),
     );
     await expect(args.onRemoveStatusChange).toHaveBeenCalledWith("c-1");
+    const [danger] = canvas.getAllByRole("heading", {
+      name: "Gefahrenbereich",
+    });
+    await userEvent.click(
+      within(danger?.closest("section") as HTMLElement).getByRole("button", {
+        name: "Löschen",
+      }),
+    );
+    await expect(args.onDelete).toHaveBeenCalledTimes(1);
     const [heading] = canvas.getAllByRole("heading", {
       name: "Kartellverband",
     });
@@ -264,6 +274,14 @@ export const CorrectStatusDialog = meta.story({
       },
     },
   },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // Each theme copy holds a dialog; only the topmost one takes input.
+    await body.findAllByRole("dialog");
+    const remove = body.getAllByRole("button", { name: "Entfernen" }).at(-1);
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.onRemoveCorrectedStatusChange).toHaveBeenCalledTimes(1);
+  },
 });
 
 export const FieldsDialog = meta.story({
@@ -383,8 +401,11 @@ export const DeleteConfirm = meta.story({
   },
   play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    const [confirm] = body.getAllByRole("button", { name: "Löschen" });
-    await userEvent.click(confirm as HTMLElement);
+    // The danger zone behind the dialog has a Löschen button too.
+    const [dialog] = await body.findAllByRole("alertdialog");
+    await userEvent.click(
+      within(dialog as HTMLElement).getByRole("button", { name: "Löschen" }),
+    );
     await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
   },
 });

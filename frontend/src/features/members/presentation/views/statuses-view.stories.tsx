@@ -72,6 +72,13 @@ export const Existing = meta.story({
 
 export const EditDialog = meta.story({
   args: { state: { ...fux, dialog: { kind: "edit", form } } },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // Each theme copy holds a dialog; only the topmost one takes input.
+    const remove = body.getAllByRole("button", { name: "Löschen" }).at(-1);
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.onDelete).toHaveBeenCalledTimes(1);
+  },
 });
 
 export const NewWithProblems = meta.story({

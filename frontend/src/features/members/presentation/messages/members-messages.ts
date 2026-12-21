@@ -18,6 +18,7 @@ export const membersMessages = defineCatalog({
       edit: "Bearbeiten",
       delete: "Löschen",
       remove: "Entfernen",
+      dangerZone: "Gefahrenbereich",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -38,6 +39,8 @@ export const membersMessages = defineCatalog({
       editGroup: (group: string): string => `${group} bearbeiten`,
       emptyValue: "Nicht angegeben",
       delete: "Mitglied löschen",
+      deleteHint:
+        "Löscht das Mitglied mit Statusverlauf und allen Angaben. Das lässt sich nicht rückgängig machen.",
       deleteTitle: "Mitglied löschen?",
       deleteConsequence: (name: string): string =>
         `${name} wird mit Statusverlauf und allen Angaben gelöscht. Das lässt sich nicht rückgängig machen.`,

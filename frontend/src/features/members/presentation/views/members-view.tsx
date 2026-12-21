@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
@@ -12,6 +11,7 @@ import { MolTitleMessage } from "../../../../design-system/molecules/title-messa
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
+import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
@@ -231,6 +231,8 @@ type Props = {
   onAddStatusChange: () => void;
   onEditStatusChange: (changeId: string) => void;
   onRemoveStatusChange: (changeId: string) => void;
+  /** Asks before the status change being corrected is removed. */
+  onRemoveCorrectedStatusChange: () => void;
   onEditFields: (groupKey: string) => void;
   onEditAccount: () => void;
   onAccountChange: (accountId: string) => void;
@@ -418,11 +420,19 @@ function detail(props: Props, messages: Messages): ReactNode {
             }}
           />
           {fieldGroups(state.detail.fieldGroups, props, messages)}
-          <AtomButton
-            label={messages.members.delete}
-            appearance="danger"
-            state={state.busy}
-            onPress={props.onDelete}
+          <OrgDangerZone
+            title={messages.common.dangerZone}
+            rows={[
+              {
+                title: messages.members.delete,
+                description: messages.members.deleteHint,
+                action: {
+                  label: messages.common.delete,
+                  onPress: props.onDelete,
+                  state: state.busy,
+                },
+              },
+            ]}
           />
         </>
       );
@@ -494,6 +504,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...common}
           title={statusTitle(state.dialog.mode, messages)}
+          deleteAction={statusDeleteAction(state.dialog.mode, props, messages)}
           fields={
             <>
               <AtomSelect
@@ -753,6 +764,22 @@ function allowed<Action>(
       return action;
     case false:
       return undefined;
+  }
+}
+
+function statusDeleteAction(
+  mode: "new" | "correct",
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (mode) {
+    case "new":
+      return undefined;
+    case "correct":
+      return {
+        label: messages.common.remove,
+        onPress: props.onRemoveCorrectedStatusChange,
+      };
   }
 }
 

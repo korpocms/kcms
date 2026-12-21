@@ -221,6 +221,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
       return editDialog(
         messages.statuses.newTitle,
         state.dialog.form,
+        undefined,
         props,
         messages,
       );
@@ -228,6 +229,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
       return editDialog(
         messages.statuses.editTitle,
         state.dialog.form,
+        { label: messages.common.delete, onPress: props.onDelete },
         props,
         messages,
       );
@@ -250,6 +252,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
 function editDialog(
   title: string,
   form: StatusForm,
+  deleteAction: { label: string; onPress: () => void } | undefined,
   props: Props,
   messages: Messages,
 ): ReactNode {
@@ -282,6 +285,7 @@ function editDialog(
       submitLabel={messages.common.save}
       cancelLabel={messages.common.cancel}
       submitState={props.state.busy}
+      deleteAction={deleteAction}
       onSubmit={props.onDialogSubmit}
       onClose={props.onDialogClose}
     />

@@ -184,6 +184,11 @@ export function useMembersViewModel(
     },
     onRemoveStatusChange: (changeId: string) =>
       open({ kind: "remove-status", changeId }),
+    onRemoveCorrectedStatusChange: () => {
+      if (dialog.kind === "status" && dialog.changeId !== null) {
+        open({ kind: "remove-status", changeId: dialog.changeId });
+      }
+    },
     onEditFields: (groupKey: string) => {
       const group = groups.find((candidate) => candidate.key === groupKey);
       open({
