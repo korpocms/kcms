@@ -39,6 +39,8 @@ services:
       - ./api:/var/www/html/api
       - ./frontend/src:/var/www/html/frontend/src
       - ./docs:/var/www/html/docs:ro
+      # The plugin contract is a Composer path package (ADR 011).
+      - ./packages/plugin-api-php:/var/www/html/packages/plugin-api-php
       - installation-storage:/var/www/html/storage
     depends_on:
       database:

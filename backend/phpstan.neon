@@ -15,6 +15,7 @@ parameters:
         - migrations
         - tests
         - ../tools
+        - ../packages/plugin-api-php/src
     excludePaths:
         - tests/Architecture/Fixtures/src
         - tests/Architecture/Fixtures/packages

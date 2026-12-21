@@ -56,7 +56,10 @@ npm ci --no-audit --no-fund
 (cd frontend && npm run build)
 
 echo "==> Installing PHP dependencies"
-(cd backend && composer install --no-dev --optimize-autoloader --no-interaction --no-progress)
+# The plugin contract (packages/plugin-api-php) is a path package. Mirroring
+# copies it into backend/vendor instead of linking it, so the package ships
+# it inside the backend role directory (ADR 011, ADR 014).
+(cd backend && COMPOSER_MIRROR_PATH_REPOS=1 composer install --no-dev --optimize-autoloader --no-interaction --no-progress)
 
 echo "==> Staging package contents"
 # Only runtime files: tests, tool configs, the lock file, and docs stay out.
