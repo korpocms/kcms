@@ -9,6 +9,7 @@ use Kcms\Core\Logging\Internal\ContextNormalizer;
 use Kcms\Core\Logging\Internal\Levels;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Psr\Log\LogLevel;
+use Random\RandomException;
 
 /**
  * The log of one request or job (ADR 035). It hands out PSR-3 loggers per
@@ -35,8 +36,6 @@ final class Log
 
     private int $dropped = 0;
 
-    private readonly string $correlationId;
-
     private ?string $actor = null;
 
     private bool $flushing = false;
@@ -44,15 +43,36 @@ final class Log
     /** @var array<string, Logger> */
     private array $loggers = [];
 
+    /**
+     * @param string $correlationId the ID that links the entries; open() creates a random one
+     */
     public function __construct(
         private readonly Clock $clock,
         private readonly ?LogSink $sink,
         private readonly FallbackLogSink $fallbackSink,
+        private readonly string $correlationId,
         private readonly bool $debug = false,
         private readonly int $retentionDays = 90,
-        ?string $correlationId = null,
-    ) {
-        $this->correlationId = $correlationId ?? bin2hex(random_bytes(16));
+    ) {}
+
+    /**
+     * The log of a new request or job, with a random correlation ID.
+     */
+    #[\NoDiscard]
+    public static function open(
+        Clock $clock,
+        ?LogSink $sink,
+        FallbackLogSink $fallbackSink,
+        bool $debug = false,
+        int $retentionDays = 90,
+    ): OpenLogFailure|self {
+        try {
+            $correlationId = bin2hex(random_bytes(16));
+        } catch (RandomException) {
+            return OpenLogFailure::RandomnessUnavailable;
+        }
+
+        return new self($clock, $sink, $fallbackSink, $correlationId, $debug, $retentionDays);
     }
 
     /**

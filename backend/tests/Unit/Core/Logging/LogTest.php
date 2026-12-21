@@ -51,8 +51,18 @@ final class LogTest extends TestCase
         self::assertSame('2026-12-21T10:00:00+00:00', $first->time->format(DATE_ATOM));
         self::assertSame('2027-03-21T10:00:00+00:00', $first->expiresAt->format(DATE_ATOM));
         self::assertSame($log->correlationId(), $first->correlation);
-        self::assertSame($first->correlation, $second->correlation);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $first->correlation);
+        self::assertSame('c0ffee', $second->correlation);
+    }
+
+    public function testAnOpenedLogHasARandomCorrelationId(): void
+    {
+        $log = Log::open(new FixedClock(), $this->sink, $this->fallback);
+        $other = Log::open(new FixedClock(), $this->sink, $this->fallback);
+
+        self::assertInstanceOf(Log::class, $log);
+        self::assertInstanceOf(Log::class, $other);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $log->correlationId());
+        self::assertNotSame($log->correlationId(), $other->correlationId());
     }
 
     public function testDebugEntriesAreStoredOnlyInDebugMode(): void
@@ -202,7 +212,7 @@ final class LogTest extends TestCase
 
     public function testEntriesGoToTheFallbackWithoutASink(): void
     {
-        $log = new Log(new FixedClock(), null, $this->fallback);
+        $log = new Log(new FixedClock(), null, $this->fallback, 'c0ffee');
         $log->channel('installation')->info('Setup started');
         $log->flush();
 
@@ -240,7 +250,7 @@ final class LogTest extends TestCase
 
     private function log(bool $debug = false): Log
     {
-        return new Log(new FixedClock(), $this->sink, $this->fallback, $debug, 90);
+        return new Log(new FixedClock(), $this->sink, $this->fallback, 'c0ffee', $debug, 90);
     }
 
     private static function failingCall(string $argument): \RuntimeException

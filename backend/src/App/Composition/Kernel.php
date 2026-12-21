@@ -32,6 +32,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
+use Kcms\Core\Logging\PublicApi\OpenLogFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
 use Kcms\Core\Result\PublicApi\Failure;
@@ -221,13 +222,18 @@ final class Kernel
                 throw self::invalidConfiguration($debug instanceof DebugFailure ? $debug : $retentionDays);
             }
             $persistence = $this->persistence();
-            $this->log = new Log(
+            $log = Log::open(
                 clock: $this->clock(),
                 sink: null === $persistence ? null : new DatabaseLogSink($persistence),
                 fallbackSink: new ErrorLogSink(),
                 debug: $debug,
                 retentionDays: $retentionDays,
             );
+            if ($log instanceof OpenLogFailure) {
+                // Transitional (ADR 036): App/Composition is migrated in a later slice.
+                throw new \RuntimeException(sprintf('Cannot open the log: %s.', $log->name));
+            }
+            $this->log = $log;
             $this->log->flushOnShutdown();
         }
 

@@ -37,7 +37,8 @@ final class DatabaseLogSinkTest extends DatabaseTestCase
     public function testTheLogIsFlushedIntoTheLogTable(): void
     {
         $fallback = new FailingSink();
-        $log = new Log(new SystemClock(), new DatabaseLogSink($this->persistence), $fallback, retentionDays: 90);
+        $log = Log::open(new SystemClock(), new DatabaseLogSink($this->persistence), $fallback, retentionDays: 90);
+        self::assertInstanceOf(Log::class, $log);
         $this->correlation = $log->correlationId();
         $log->setActor('3f1c2a9e-0000-4000-8000-000000000001');
         $log->channel('http')->info('API request handled', ['operation' => 'v1/members.get', 'status' => 200, 'password' => 'never stored']);
