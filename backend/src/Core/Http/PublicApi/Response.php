@@ -34,6 +34,19 @@ final readonly class Response
         );
     }
 
+    /**
+     * A JSON object response from a model generated from the OpenAPI spec
+     * (ADR 029).
+     */
+    public static function model(\JsonSerializable $model, int $status = 200): self
+    {
+        return new self(
+            $status,
+            [['Content-Type', 'application/json; charset=utf-8']],
+            json_encode($model, self::JSON_FLAGS),
+        );
+    }
+
     public static function html(string $html, int $status = 200): self
     {
         return new self($status, [['Content-Type', 'text/html; charset=utf-8']], $html);
