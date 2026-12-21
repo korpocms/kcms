@@ -1,0 +1,53 @@
+import { type StyleRule, style, styleVariants } from "@vanilla-extract/css";
+import { vars } from "../../tokens/contract.css.ts";
+import type { LinkRole } from "./roles/link-role.ts";
+
+export const base = style({
+  fontFamily: vars.font.family.text,
+  borderRadius: vars.radius.s,
+  cursor: "pointer",
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+      outlineOffset: vars.focus.offset,
+    },
+  },
+});
+
+const roleStyles: Record<LinkRole, StyleRule> = {
+  inline: {
+    color: vars.color.primary,
+    textDecoration: "underline",
+    selectors: {
+      "&[data-hovered]": { textDecorationThickness: vars.border.width.strong },
+    },
+  },
+  navigation: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: vars.size.interaction.regular,
+    paddingInline: vars.space.element.regular,
+    borderRadius: vars.radius.m,
+    color: vars.color.onSurface,
+    fontSize: vars.font.size.label,
+    fontWeight: vars.font.weight.label,
+    lineHeight: vars.font.lineHeight.label,
+    textDecoration: "none",
+    transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+    selectors: {
+      "&[data-hovered], &[data-pressed]": {
+        backgroundColor: vars.color.surfaceHover,
+      },
+      '&[aria-current="page"]': {
+        backgroundColor: vars.color.primaryContainer,
+        color: vars.color.onPrimaryContainer,
+      },
+    },
+    "@media": {
+      "(prefers-reduced-motion: reduce)": { transition: "none" },
+    },
+  },
+};
+
+export const roles = styleVariants(roleStyles);

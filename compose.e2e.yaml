@@ -95,6 +95,7 @@ services:
       - ./frontend/src:/workspace/frontend/src:ro
       - ./frontend/.storybook:/workspace/frontend/.storybook:ro
       - ./frontend/vite.config.ts:/workspace/frontend/vite.config.ts:ro
+      - ./frontend/vite:/workspace/frontend/vite:ro
       - ./frontend/tsconfig.json:/workspace/frontend/tsconfig.json:ro
       - ./frontend/tsconfig.app.json:/workspace/frontend/tsconfig.app.json:ro
       - ./frontend/tsconfig.node.json:/workspace/frontend/tsconfig.node.json:ro

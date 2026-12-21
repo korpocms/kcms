@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@kcms/ui": "0.0.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

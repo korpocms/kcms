@@ -43,6 +43,7 @@ export const contrastPairs: readonly ContrastPair[] = [
   pair("onPrimaryContainer", "primaryContainerHover", 4.5),
   pair("onDanger", "dangerHover", 4.5),
   pair("primary", "surfaceHover", 4.5),
+  pair("onSurface", "surfaceHover", 4.5),
   // onDisabled on disabled is deliberately not listed: WCAG 1.4.3 and
   // 1.4.11 exempt inactive user interface components from the minimum.
 ];
