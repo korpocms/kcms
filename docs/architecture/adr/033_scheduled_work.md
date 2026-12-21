@@ -218,6 +218,14 @@ Proposed overnight, pending review:
     notice can trigger the next step. Administrators can run the due
     jobs at once with `v1/system.jobs.run` and the permission
     `system.jobs.run`.
+-   **Forced jobs:** `v1/system.jobs.run` also accepts a list of job
+    IDs. The listed jobs run now, due or not, in the listed order and
+    each once, under the same lock and budget, and their log entries are
+    marked as forced. An unknown ID refuses the whole run. It is a
+    developer tool, for example for a testing deployment that forces
+    `packages.update-check` and then `packages.update-run` after a new
+    build instead of waiting up to six hours. The intervals stay
+    constants.
 -   **Not yet:** the script that pages and the SPA include while work is
     due on hosts without PHP-FPM or LiteSpeed, and the display of the
     trigger in use in the preflight and the system settings.
@@ -250,6 +258,9 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Force listed jobs       Project stakeholders
+                          through
+                          `v1/system.jobs.run`
   2026-12-21              Record the scheduler    Project stakeholders
                           implementation details
                           (proposed overnight,

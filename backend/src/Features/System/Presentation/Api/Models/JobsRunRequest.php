@@ -11,8 +11,20 @@ namespace Kcms\Features\System\Presentation\Api\Models;
  */
 final readonly class JobsRunRequest implements \JsonSerializable
 {
+    /**
+     * @param null|list<string> $jobs
+     */
+    public function __construct(
+        public ?array $jobs = null,
+    ) {}
+
     public function jsonSerialize(): \stdClass
     {
-        return new \stdClass();
+        $data = new \stdClass();
+        if (null !== $this->jobs) {
+            $data->jobs = $this->jobs;
+        }
+
+        return $data;
     }
 }

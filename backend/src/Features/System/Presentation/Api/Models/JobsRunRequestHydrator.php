@@ -15,6 +15,8 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class JobsRunRequestHydrator
 {
+    private const array PROPERTIES = ['jobs'];
+
     /**
      * @throws RequestValidationFailed with every violation when the data does not match the schema
      */
@@ -45,14 +47,52 @@ final class JobsRunRequestHydrator
 
         $valid = true;
         foreach (array_keys($input) as $key) {
-            $violations[] = new RequestViolation($pointer.'/'.str_replace(['~', '/'], ['~0', '~1'], (string) $key), 'is not an allowed property');
-            $valid = false;
+            if (!in_array((string) $key, self::PROPERTIES, true)) {
+                $violations[] = new RequestViolation($pointer.'/'.str_replace(['~', '/'], ['~0', '~1'], (string) $key), 'is not an allowed property');
+                $valid = false;
+            }
+        }
+
+        $jobsValue = null;
+        if (array_key_exists('jobs', $input)) {
+            if (is_array($input['jobs']) && array_is_list($input['jobs'])) {
+                $jobsValue = [];
+                foreach ($input['jobs'] as $index1 => $item1) {
+                    $element1 = null;
+                    if (is_string($item1)) {
+                        $element1 = $item1;
+                        if (mb_strlen($element1) > 128) {
+                            $violations[] = new RequestViolation($pointer.'/jobs/'.$index1, 'must be at most 128 characters long');
+                            $valid = false;
+                        }
+                    } else {
+                        $violations[] = new RequestViolation($pointer.'/jobs/'.$index1, 'must be a string');
+                        $valid = false;
+                    }
+                    if (null !== $element1) {
+                        $jobsValue[] = $element1;
+                    }
+                }
+                if (count($input['jobs']) < 1) {
+                    $violations[] = new RequestViolation($pointer.'/jobs', 'must contain at least 1 items');
+                    $valid = false;
+                }
+                if (count($input['jobs']) > 16) {
+                    $violations[] = new RequestViolation($pointer.'/jobs', 'must contain at most 16 items');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/jobs', 'must be an array');
+                $valid = false;
+            }
         }
 
         if (!$valid) {
             return null;
         }
 
-        return new JobsRunRequest();
+        return new JobsRunRequest(
+            jobs: $jobsValue,
+        );
     }
 }

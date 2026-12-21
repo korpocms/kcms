@@ -36,18 +36,32 @@ paths:
   /v1/system.jobs.run:
     post:
       operationId: v1/system.jobs.run
-      summary: Run the due jobs now.
+      summary: Run the due jobs, or the listed jobs, now.
       description: >-
-        Runs every job that is due by its stored state, without waiting for
-        a trigger and without cron's back-off, within the usual lock and
-        time budget. It reports how each job ended. Intended for
-        development and for checking a host.
+        Without a list, runs every job that is due by its stored state.
+        With a list, runs the listed jobs now, due or not, in the listed
+        order, such as packages.update-check and then packages.update-run
+        on a testing deployment. Either way it runs without waiting for a
+        trigger and without cron's back-off, within the usual lock and time
+        budget, and reports how each job ended. Intended for development
+        and for checking a host.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              properties:
+                jobs:
+                  type: array
+                  description: >-
+                    Job IDs to run now, due or not, in this order; each runs
+                    once. Without it, the due jobs run.
+                  minItems: 1
+                  maxItems: 16
+                  items:
+                    type: string
+                    maxLength: 128
               additionalProperties: false
       responses:
         "200":
@@ -64,6 +78,14 @@ paths:
           description: >-
             The Origin header is missing or foreign (ADR 030), or the user
             lacks the permission system.jobs.run.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "422":
+          description: >-
+            SystemErrorCode UnknownJob: a listed job is not registered; the
+            detail names it.
           content:
             application/problem+json:
               schema:
@@ -89,14 +111,21 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
+    SystemErrorCode:
+      type: integer
+      description: The business error codes of the System feature (ADR 032).
+      enum:
+        - 1
+      x-enum-varnames:
+        - UnknownJob
     JobsRun:
       type: object
-      description: A run of the due jobs.
+      description: A run of the due or the listed jobs.
       properties:
         status:
           type: string
           description: >-
-            ran: the due jobs ran. locked: another run is in progress, so
+            ran: the jobs ran. locked: another run is in progress, so
             nothing ran. failed: the scheduler itself failed; the log has
             the details.
           enum:
