@@ -231,7 +231,7 @@ paths:
       operationId: v1/members.accounts.list
       summary: List the accounts a member can be linked to.
       description: >-
-        Every account, each with the member it is linked to. Needs members.manage and access.users.manage.
+        Every account, each with the member it is linked to. Needs members.manage and access.users.view.
       requestBody:
         required: true
         content:
@@ -257,7 +257,7 @@ paths:
       operationId: v1/members.account.set
       summary: Link an account to a member.
       description: >-
-        Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.manage.
+        Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.view.
       requestBody:
         required: true
         content:

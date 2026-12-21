@@ -399,8 +399,8 @@ final class Kernel
             $this->clock(),
             $this->security(),
             $this->log()->channel('registration'),
-            new AccessRegistrationAccountCreator($access),
-            new MembersRegistrationMemberships($members),
+            new AccessRegistrationAccountCreator($access, $this->security()),
+            new MembersRegistrationMemberships($members, $this->security()),
         );
     }
 

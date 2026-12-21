@@ -66,23 +66,29 @@ original submission date, and an account can be created from it or it
 can be archived again. Only an archived request can be restored; any
 other request is refused with the notice that it no longer exists.
 
-### Handling requests does not allow editing users or members
+### Handling a request covers its steps
 
 Viewing, creating, archiving, and restoring requests need
-`registration.requests.manage`. Creating also needs `access.users.create`
-and, for a new member, `members.create`; both only create and never change
-existing users or members. Linking an existing member changes that member,
-so it needs `members.manage` and `access.users.manage` like linking on the
-member page, and the list of members needs `members.view`. Without them,
-creating fails and nothing is kept.
+`registration.requests.manage`, and nothing else. Accepting creates an
+account and creates or links a member; holding the permission to
+handle requests allows exactly these steps for the request at hand, so
+a position such as the Fuchsmajor needs only that one permission. It
+does not allow creating accounts or editing members elsewhere: the
+user administration and the member page still need their own
+permissions.
 
 ## Alternative Solutions Considered
 
 - **Requests inside the Access feature:** rejected; creating a member
   belongs to Members, and features never call each other directly.
 - **Checking permissions only in the API handlers:** rejected; every
-  facade checks its own permissions (ADR 027, ARCH-17), so a workflow
-  cannot create members without `members.create`.
+  facade checks its own permissions (ADR 027, ARCH-17). The workflow
+  lends the steps their permissions for the one acceptance instead
+  (delegation, ADR 027).
+- **Requiring the permission of every step:** rejected; whoever handles
+  requests would need the permissions to create accounts and members
+  and to edit members everywhere, and forgetting one would only show
+  as an error when accepting.
 - **Undoing a half-done creation by deleting the account:** rejected;
   deleting needs a permission the request handler should not hold. One
   database transaction over both features is atomic instead.

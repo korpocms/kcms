@@ -25,8 +25,8 @@ export type RegistrationFacade = {
   >;
   /**
    * Creates an account from the request with a new member, if memberId is
-   * null, or linked to that member. Also needs access.users.create and
-   * members.create or the permission to link.
+   * null, or linked to that member. The permission to handle requests
+   * covers both steps.
    */
   create(
     id: string,

@@ -152,7 +152,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the accounts a member can be linked to.
-     * @description Every account, each with the member it is linked to. Needs members.manage and access.users.manage.
+     * @description Every account, each with the member it is linked to. Needs members.manage and access.users.view.
      */
     readonly post: operations["v1/members.accounts.list"];
     readonly delete?: never;
@@ -172,7 +172,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Link an account to a member.
-     * @description Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.manage.
+     * @description Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.view.
      */
     readonly post: operations["v1/members.account.set"];
     readonly delete?: never;

@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create an account from a request, with a new or an existing member.
-     * @description Creates an account without a password and either a new member with the request's names or a link to an existing member without an account, all or nothing. Needs registration.requests.manage and access.users.create, and members.create for a new member or members.manage and access.users.manage to link an existing one.
+     * @description Creates an account without a password and either a new member with the request's names or a link to an existing member without an account, all or nothing. Needs registration.requests.manage alone: the steps in the Access and Members features are delegated to it (ADR 027).
      */
     readonly post: operations["v1/registration.requests.create"];
     readonly delete?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the members an account can be linked to.
-     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one. Needs registration.requests.manage and members.view.
+     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one. Needs registration.requests.manage; members.view is delegated (ADR 027).
      */
     readonly post: operations["v1/registration.memberChoices"];
     readonly delete?: never;

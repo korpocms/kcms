@@ -167,7 +167,7 @@ final class RegistrationApiTest extends DatabaseTestCase
     {
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['access.users.create', 'registration.requests.manage', 'registration.requests.submit']));
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
         $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::CreateUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
@@ -182,7 +182,7 @@ final class RegistrationApiTest extends DatabaseTestCase
 
             public function linkMember(string $memberId, string $accountId): void {}
         };
-        $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access), $refusingMembers);
+        $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access, $security), $refusingMembers);
         $registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', '');
         $id = $registration->requests()[0]->id;
 
@@ -195,6 +195,75 @@ final class RegistrationApiTest extends DatabaseTestCase
 
         self::assertSame([], $this->persistence->fetchAll('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
         self::assertCount(1, $registration->requests(), 'The request stays pending.');
+    }
+
+    public function testAMemberWhoseGroupMayHandleRequestsCreatesAndLinksWithThatPermissionAlone(): void
+    {
+        $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $fuchsMember = $this->accept($admin, 'fuchs@verein.example', 'Fritz');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
+
+        $group = 'members.member:'.$fuchsMember;
+        self::assertSame(422, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['access.users.manage']], $admin)->status, 'Permissions reserved for administrators cannot be granted.');
+        $granted = self::body($this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['registration.requests.manage']], $admin));
+        self::assertSame(['registration.requests.manage'], $granted['permissions']);
+
+        $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $permissions = self::body($this->call('v1/access.session.get', [], $fuchs))['permissions'];
+        self::assertSame(['registration.requests.manage', 'registration.requests.submit'], $permissions, 'Delegated permissions are never part of the session.');
+        self::assertSame(403, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => []], $fuchs)->status);
+        self::assertSame(403, $this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => self::LAST_NAME], $fuchs)->status);
+
+        $this->accept($fuchs, 'neu@verein.example', 'Nora');
+        $existing = self::body($this->call('v1/members.save', ['id' => null, 'firstName' => 'Erik', 'lastName' => self::LAST_NAME], $admin))['id'];
+        self::assertIsString($existing);
+        $this->call('v1/registration.submit', ['email' => 'erik@verein.example', 'firstName' => 'Erik', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        $choices = self::body($this->call('v1/registration.memberChoices', [], $fuchs));
+        self::assertContains($existing, array_column(self::listOf($choices['members'] ?? null), 'id'));
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($fuchs), 'memberId' => $existing], $fuchs)->status);
+
+        $linked = $this->persistence->fetchAll('SELECT a.email FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE m.id = ?', [$existing]);
+        self::assertSame([['email' => 'erik@verein.example']], $linked);
+    }
+
+    /**
+     * Submits a request and creates an account and a new member from it.
+     *
+     * @return string the ID of the new member
+     */
+    private function accept(string $token, string $email, string $firstName): string
+    {
+        $this->call('v1/registration.submit', ['email' => $email, 'firstName' => $firstName, 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)->status);
+        $member = $this->persistence->fetchAll('SELECT m.id FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE a.email = ?', [$email]);
+        self::assertCount(1, $member);
+        self::assertIsString($member[0]['id']);
+
+        return $member[0]['id'];
+    }
+
+    private function pendingId(string $token): string
+    {
+        $requests = self::listOf(self::body($this->call('v1/registration.requests.list', [], $token))['requests'] ?? null);
+        self::assertCount(1, $requests);
+        self::assertIsString($requests[0]['id']);
+
+        return $requests[0]['id'];
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private static function listOf(mixed $value): array
+    {
+        self::assertIsArray($value);
+        self::assertTrue(array_is_list($value));
+
+        return array_map(static function (mixed $item): array {
+            self::assertIsArray($item);
+
+            return $item;
+        }, $value);
     }
 
     /**
