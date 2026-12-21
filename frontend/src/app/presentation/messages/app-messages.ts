@@ -28,5 +28,21 @@ export const appMessages = defineCatalog({
       message: "Die Adresse ist veraltet oder falsch geschrieben.",
       home: "Zur Übersicht",
     },
+    plugin: {
+      failed: {
+        title: "Diese Erweiterung funktioniert gerade nicht",
+        message:
+          "Sie konnte nicht geladen werden oder hat einen Fehler. Der Rest der Anwendung funktioniert weiter.",
+      },
+      needsBuiltApp: {
+        title: "Erweiterung nur in der gebauten Anwendung",
+        message:
+          "Erweiterungen laufen nur in der gebauten Anwendung, nicht im Vite-Entwicklungsserver.",
+      },
+      notFound: {
+        title: "Seite nicht gefunden",
+        message: "Diese Erweiterung hat keine Seite unter dieser Adresse.",
+      },
+    },
   },
 });
