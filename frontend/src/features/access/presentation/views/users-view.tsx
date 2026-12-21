@@ -1,22 +1,34 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolSwitchField } from "../../../../design-system/molecules/switch-field/mol-switch-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { accessMessages } from "../messages/access-messages";
 
 /**
- * Whether the buttons that change accounts can be pressed, or a change
- * is still running.
+ * Whether the account can be changed, or a change is still running.
  */
 export type UsersBusyState = ButtonState;
+
+/**
+ * A change of an account that succeeded.
+ */
+export type UserChange =
+  | "administrator-granted"
+  | "administrator-revoked"
+  | "blocked"
+  | "unblocked";
 
 /**
  * An account in the list and the details.
@@ -49,37 +61,57 @@ export type UsersState = {
   readonly selected:
     | { readonly kind: "none" }
     | { readonly kind: "user"; readonly user: UserEntry };
-  readonly notice:
-    | "none"
-    | "saved"
-    | "last-administrator"
-    | "refused"
-    | "failed";
+  /** A failed change, shown in place until the next change or selection. */
+  readonly notice: "none" | "last-administrator" | "refused" | "failed";
+  /** The consequential change of the selected account that waits for confirmation. */
+  readonly confirm: "none" | "revoke-administrator" | "block";
+  readonly toast:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "saved";
+        readonly key: string;
+        readonly change: UserChange;
+        readonly name: string;
+      };
   readonly busy: UsersBusyState;
 };
 
 type Messages = (typeof accessMessages)["de-DE"]["users"];
 
-/**
- * The accounts next to the chosen one, where an administrator grants or
- * revokes administration and blocks or unblocks it.
- */
-export function UsersView(props: {
+type Props = {
   state: UsersState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
-  onToggleAdministrator: () => void;
-  onToggleBlocked: () => void;
-}): ReactElement {
+  onAdministratorChange: (administrator: boolean) => void;
+  onBlockedChange: (blocked: boolean) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+/**
+ * The accounts next to the chosen one, where an administrator grants or
+ * revokes administration and blocks or unblocks it. Revoking and
+ * blocking ask first.
+ */
+export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
   return (
     <TemplateMasterDetail
-      navigation={props.navigation}
+      navigation={
+        <>
+          {props.navigation}
+          <OrgPageHeader
+            title={messages.title}
+            description={messages.description}
+          />
+        </>
+      }
       master={userList(props.state, messages, props.onSelect)}
       detail={
         <>
           {notice(props.state.notice, messages)}
           {detail(props, messages)}
+          <AtomToast state={toast(props.state.toast, messages)} />
         </>
       }
     />
@@ -93,7 +125,14 @@ function userList(
 ): ReactNode {
   switch (state.list.kind) {
     case "loading":
-      return <AtomText text={messages.loading} font="body" />;
+      return (
+        <OrgItemList
+          label={messages.list}
+          emptyText={messages.empty}
+          items={[]}
+          loadingLabel={messages.loading}
+        />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.loadFailed} />;
     case "loaded":
@@ -113,10 +152,18 @@ function userList(
   }
 }
 
-function detail(
-  props: Parameters<typeof UsersView>[0],
-  messages: Messages,
-): ReactNode {
+function detail(props: Props, messages: Messages): ReactNode {
+  switch (props.state.list.kind) {
+    case "loading":
+      return <AtomSkeleton shape="block" />;
+    case "failed":
+      return null;
+    case "loaded":
+      return record(props, messages);
+  }
+}
+
+function record(props: Props, messages: Messages): ReactNode {
   const selected = props.state.selected;
   switch (selected.kind) {
     case "none":
@@ -135,22 +182,19 @@ function detail(
             message={selected.user.email}
             titleElement="h2"
           />
-          <AtomText
-            text={administration(selected.user.administrator, messages)}
-            font="body"
+          <MolSwitchField
+            label={messages.administrator}
+            description={messages.administratorHint}
+            isSelected={selected.user.administrator}
+            isDisabled={isBusy(props.state.busy)}
+            onChange={props.onAdministratorChange}
           />
-          <AtomText text={block(selected.user.blocked, messages)} font="body" />
-          <AtomButton
-            label={administrationAction(selected.user.administrator, messages)}
-            appearance="secondary"
-            state={props.state.busy}
-            onPress={props.onToggleAdministrator}
-          />
-          <AtomButton
-            label={blockAction(selected.user.blocked, messages)}
-            appearance="danger"
-            state={props.state.busy}
-            onPress={props.onToggleBlocked}
+          <MolSwitchField
+            label={messages.blocked}
+            description={messages.blockedHint}
+            isSelected={selected.user.blocked}
+            isDisabled={isBusy(props.state.busy)}
+            onChange={props.onBlockedChange}
           />
           <OrgNameList
             title={messages.groups}
@@ -165,8 +209,56 @@ function detail(
             items={selected.user.permissions.map((name) => ({ name }))}
             emptyText={messages.noPermissions}
           />
+          {confirmDialog(props, selected.user.displayName, messages)}
         </>
       );
+  }
+}
+
+function confirmDialog(
+  props: Props,
+  name: string,
+  messages: Messages,
+): ReactNode {
+  const shared = {
+    cancelLabel: messages.cancel,
+    confirmState: props.state.busy,
+    onConfirm: props.onConfirm,
+    onClose: props.onCancel,
+  };
+  switch (props.state.confirm) {
+    case "none":
+      return null;
+    case "revoke-administrator":
+      return (
+        <OrgConfirmDialog
+          {...shared}
+          isOpen={true}
+          title={messages.revokeTitle}
+          description={messages.revokeDescription(name)}
+          confirmLabel={messages.revoke}
+        />
+      );
+    case "block":
+      return (
+        <OrgConfirmDialog
+          {...shared}
+          isOpen={true}
+          title={messages.blockTitle}
+          description={messages.blockDescription(name)}
+          confirmLabel={messages.block}
+        />
+      );
+  }
+}
+
+function isBusy(busy: UsersBusyState): boolean {
+  switch (busy) {
+    case "enabled":
+      return false;
+    case "disabled":
+    case "pending":
+      return true;
   }
 }
 
@@ -192,42 +284,29 @@ function summary(user: UserEntry, messages: Messages): string {
   }
 }
 
-function administration(administrator: boolean, messages: Messages): string {
-  switch (administrator) {
-    case true:
-      return messages.administratorYes;
-    case false:
-      return messages.administratorNo;
+function toast(state: UsersState["toast"], messages: Messages): ToastState {
+  switch (state.kind) {
+    case "none":
+      return { status: "none" };
+    case "saved":
+      return {
+        status: "shown",
+        key: state.key,
+        message: changed(state.change, state.name, messages),
+      };
   }
 }
 
-function block(blocked: boolean, messages: Messages): string {
-  switch (blocked) {
-    case true:
-      return messages.blockedYes;
-    case false:
-      return messages.blockedNo;
-  }
-}
-
-function administrationAction(
-  administrator: boolean,
-  messages: Messages,
-): string {
-  switch (administrator) {
-    case true:
-      return messages.revokeAdministrator;
-    case false:
-      return messages.grantAdministrator;
-  }
-}
-
-function blockAction(blocked: boolean, messages: Messages): string {
-  switch (blocked) {
-    case true:
-      return messages.unblock;
-    case false:
-      return messages.block;
+function changed(change: UserChange, name: string, messages: Messages): string {
+  switch (change) {
+    case "administrator-granted":
+      return messages.administratorGranted(name);
+    case "administrator-revoked":
+      return messages.administratorRevoked(name);
+    case "blocked":
+      return messages.blockedDone(name);
+    case "unblocked":
+      return messages.unblockedDone(name);
   }
 }
 
@@ -235,8 +314,6 @@ function notice(notice: UsersState["notice"], messages: Messages): ReactNode {
   switch (notice) {
     case "none":
       return null;
-    case "saved":
-      return <MolNotice tone="info" text={messages.saved} />;
     case "last-administrator":
       return <MolNotice tone="danger" text={messages.lastAdministrator} />;
     case "refused":

@@ -5,28 +5,51 @@ import type {
   AccessFacade,
   AccountChangeResult,
 } from "../../domain/public-api/access-facade";
-import type { UserEntry, UsersState } from "../views/users-view";
+import type { UserChange, UserEntry, UsersState } from "../views/users-view";
 
 const USERS_QUERY_KEY = ["access", "users"] as const;
 
 /**
  * The state and actions of the user administration: the accounts and
- * switching the chosen one's administration and block.
+ * switching the chosen one's administration and block. Revoking
+ * administration and blocking wait for confirmation first.
  */
 export function useUsersViewModel(facade: AccessFacade) {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<UsersState["notice"]>("none");
+  const [confirm, setConfirm] = useState<UsersState["confirm"]>("none");
+  const [toast, setToast] = useState<UsersState["toast"]>({ kind: "none" });
+  const [saves, setSaves] = useState(0);
   const users = useQuery({
     queryKey: USERS_QUERY_KEY,
     queryFn: () => facade.users(),
   });
   const change = useMutation({
-    mutationFn: (run: () => Promise<AccountChangeResult>) => run(),
-    onSuccess: (result) => setNotice(result === "done" ? "saved" : result),
+    mutationFn: async (input: {
+      user: AccessAccount;
+      change: UserChange;
+    }): Promise<AccountChangeResult> => apply(facade, input),
+    onSuccess: (result, input) => {
+      if (result === "done") {
+        const key = saves + 1;
+        setSaves(key);
+        setNotice("none");
+        setToast({
+          kind: "saved",
+          key: String(key),
+          change: input.change,
+          name: input.user.displayName,
+        });
+      } else {
+        setNotice(result);
+      }
+    },
     onError: () => setNotice("failed"),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
+    onSettled: () => {
+      setConfirm("none");
+      return queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
+    },
   });
   const selected = users.data?.find((user) => user.id === selectedId);
 
@@ -41,14 +64,14 @@ export function useUsersViewModel(facade: AccessFacade) {
         ? { kind: "none" }
         : { kind: "user", user: entry(selected) },
     notice,
+    confirm,
+    toast,
     busy: change.isPending ? "pending" : "enabled",
   };
 
-  const run = (
-    action: (user: AccessAccount) => Promise<AccountChangeResult>,
-  ) => {
+  const run = (userChange: UserChange) => {
     if (selected !== undefined && !change.isPending) {
-      change.mutate(() => action(selected));
+      change.mutate({ user: selected, change: userChange });
     }
   };
 
@@ -57,12 +80,43 @@ export function useUsersViewModel(facade: AccessFacade) {
     onSelect: (id: string) => {
       setSelectedId(id);
       setNotice("none");
+      setConfirm("none");
     },
-    onToggleAdministrator: () =>
-      run((user) => facade.setAdministrator(user.id, !user.administrator)),
-    onToggleBlocked: () =>
-      run((user) => facade.setBlocked(user.id, !user.blocked)),
+    onAdministratorChange: (administrator: boolean) =>
+      administrator
+        ? run("administrator-granted")
+        : setConfirm("revoke-administrator"),
+    onBlockedChange: (blocked: boolean) =>
+      blocked ? setConfirm("block") : run("unblocked"),
+    onConfirm: () => {
+      if (confirm === "revoke-administrator") {
+        run("administrator-revoked");
+      } else if (confirm === "block") {
+        run("blocked");
+      }
+    },
+    onCancel: () => {
+      if (!change.isPending) {
+        setConfirm("none");
+      }
+    },
   };
+}
+
+function apply(
+  facade: AccessFacade,
+  input: { user: AccessAccount; change: UserChange },
+): Promise<AccountChangeResult> {
+  switch (input.change) {
+    case "administrator-granted":
+      return facade.setAdministrator(input.user.id, true);
+    case "administrator-revoked":
+      return facade.setAdministrator(input.user.id, false);
+    case "blocked":
+      return facade.setBlocked(input.user.id, true);
+    case "unblocked":
+      return facade.setBlocked(input.user.id, false);
+  }
 }
 
 function entry(user: AccessAccount): UserEntry {

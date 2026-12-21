@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { type UserEntry, type UsersState, UsersView } from "./users-view";
 
@@ -40,6 +40,8 @@ const loaded: UsersState = {
   },
   selected: { kind: "none" },
   notice: "none",
+  confirm: "none",
+  toast: { kind: "none" },
   busy: "enabled",
 };
 
@@ -54,8 +56,10 @@ const meta = preview.meta({
     state: loaded,
     navigation: null,
     onSelect: fn(),
-    onToggleAdministrator: fn(),
-    onToggleBlocked: fn(),
+    onAdministratorChange: fn(),
+    onBlockedChange: fn(),
+    onConfirm: fn(),
+    onCancel: fn(),
   },
 });
 
@@ -72,15 +76,20 @@ export const Administrator = meta.story({
     state: {
       ...loaded,
       selected: { kind: "user", user: anna },
-      notice: "last-administrator",
+      toast: {
+        kind: "saved",
+        key: "1",
+        change: "administrator-granted",
+        name: "Anna",
+      },
     },
   },
   play: async ({ args, canvas }) => {
-    const [revoke] = canvas.getAllByRole("button", {
-      name: "Administrator entziehen",
+    const [administrator] = canvas.getAllByRole("switch", {
+      name: "Administrator",
     });
-    await userEvent.click(revoke);
-    await expect(args.onToggleAdministrator).toHaveBeenCalledTimes(1);
+    await userEvent.click(administrator);
+    await expect(args.onAdministratorChange).toHaveBeenCalledWith(false);
     const [groups] = canvas.getAllByRole("region", { name: "Gruppen" });
     await expect(groups).toHaveTextContent(
       "Anna MusterMitgliedBurschStatusSeniorCharge oder Amt",
@@ -92,20 +101,84 @@ export const Administrator = meta.story({
   },
 });
 
+export const ConfirmRevoke = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: anna },
+      confirm: "revoke-administrator",
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const [dialog] = within(canvasElement.ownerDocument.body).getAllByRole(
+      "alertdialog",
+    );
+    const [confirm] = within(dialog).getAllByRole("button", {
+      name: "Entziehen",
+    });
+    await userEvent.click(confirm);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const ConfirmBlock = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: { ...anna, administrator: false } },
+      confirm: "block",
+      busy: "pending",
+    },
+  },
+});
+
 export const Blocked = meta.story({
   args: {
     state: {
       ...loaded,
       selected: { kind: "user", user: ben },
-      notice: "saved",
+      notice: "last-administrator",
+      toast: { kind: "saved", key: "2", change: "blocked", name: "Ben" },
+    },
+  },
+});
+
+export const Refused = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: ben },
+      notice: "refused",
+      busy: "disabled",
+      toast: { kind: "saved", key: "3", change: "unblocked", name: "Ben" },
+    },
+  },
+});
+
+export const ChangeFailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: anna },
+      notice: "failed",
+      toast: {
+        kind: "saved",
+        key: "4",
+        change: "administrator-revoked",
+        name: "Anna",
+      },
     },
   },
 });
 
 export const Loading = meta.story({
-  args: { state: { ...loaded, list: { kind: "loading" }, notice: "refused" } },
+  args: { state: { ...loaded, list: { kind: "loading" } } },
 });
 
 export const Failed = meta.story({
-  args: { state: { ...loaded, list: { kind: "failed" }, notice: "failed" } },
+  args: { state: { ...loaded, list: { kind: "failed" } } },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...loaded, list: { kind: "loaded", users: [] } } },
 });
