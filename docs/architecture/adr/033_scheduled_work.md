@@ -180,6 +180,48 @@ not need urgent updates, and the first visitor starts them.
 -   The `system.tick` operation belongs to `app`, which composes the
     scheduler; it is part of the spec like every other operation.
 
+### Implementation Details
+
+Proposed overnight, pending review:
+
+-   **Due time:** the cached due time is `tmp/scheduler.php` in the data
+    directory (ADR 019): the time the next job is due, a fingerprint of
+    the registered job IDs and intervals, and the time cron last ran. A
+    request reads it once and does nothing else while no job is due. A
+    missing or unreadable file, or a changed fingerprint, for example
+    after an update adds a job, makes work due. The job states in the
+    table `core_scheduler_job` stay authoritative; only a run reads
+    them.
+-   **Lock:** one row in `core_scheduler_lock` with the holder's token
+    and an expiry of the budget plus 5 minutes. A runner takes it with a
+    conditional `UPDATE`; a stale lock is taken over once it has
+    expired, and a stale holder cannot release its successor's lock.
+-   **Budget:** 20 seconds, but always ending 5 seconds before
+    `max_execution_time`, counted from the start of the request. The
+    command line has no limit, so the cron script gets the full budget.
+-   **Retries:** a failed job is due again after 1 minute, doubling with
+    every further failure, at most a day. A job that returns "more work"
+    is due again at the next trigger. If the scheduler itself fails, for
+    example without its tables, requests try again after 1 minute.
+-   **Cron back-off:** while cron has run within the last hour, request
+    triggers leave the work to it.
+-   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
+    batches of 500. Declared tables: `core_log` (ADR 035),
+    `access_session`, and `access_login_attempt` (ADR 030).
+-   **Triggers:** the kernel runs due work after `fastcgi_finish_request`
+    or `litespeed_finish_request`, never before the setup is finished.
+    The cron script is `backend/bin/kcms-cron.php [<paths file>]`; it
+    refuses every SAPI but the command line. `v1/system.tick` belongs to
+    the `System` feature rather than to `app`, because every operation
+    is routed through a feature's API entry; it runs due work during the
+    request and stays available during the update pause, so the pause
+    notice can trigger the next step. Administrators can run the due
+    jobs at once with `v1/system.jobs.run` and the permission
+    `system.jobs.run`.
+-   **Not yet:** the script that pages and the SPA include while work is
+    due on hosts without PHP-FPM or LiteSpeed, and the display of the
+    trigger in use in the preflight and the system settings.
+
 ## Security Considerations
 
 -   `system.tick` is callable anonymously. It must not reveal which jobs
@@ -208,6 +250,10 @@ not need urgent updates, and the first visitor starts them.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the scheduler    Project stakeholders
+                          implementation details
+                          (proposed overnight,
+                          pending review)
   2026-12-20              Expire rows through one Project stakeholders
                           job; set the initial
                           intervals

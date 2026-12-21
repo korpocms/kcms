@@ -282,10 +282,12 @@ Proposed overnight, pending review:
     The last active administrator can be neither blocked
     nor lose the role; the rule is enforced in `Access/Domain/Internal`
     and applies once user administration exists.
--   **Not yet:** the leaked-password blocklist, configurable timeouts,
-    and the declaration of the expiring tables for the expiry job
-    (ADR 033) follow in later changes. Reads already ignore expired
-    rows.
+-   **Expiring tables:** `access_session` and `access_login_attempt`
+    are declared to the expiry job of ADR 033 through
+    `AccessFacade::expiringTables()`. Reads ignore expired rows, so
+    correctness never depends on when the job last ran.
+-   **Not yet:** the leaked-password blocklist and configurable
+    timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
     the development setup needs Chrome or Firefox.
 
@@ -328,6 +330,11 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Declare the expiring    Project stakeholders
+                          tables to the expiry
+                          job (proposed
+                          overnight, pending
+                          review)
   2026-12-21              Record implementation   Project stakeholders
                           details of login,
                           throttling, and
