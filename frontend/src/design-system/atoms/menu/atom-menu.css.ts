@@ -73,6 +73,7 @@ const appear = keyframes({
 });
 
 export const popover = style({
+  minWidth: vars.size.menu.minWidth,
   backgroundColor: vars.color.surfaceOverlay,
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   borderRadius: vars.radius.m,

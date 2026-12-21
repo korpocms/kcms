@@ -34,6 +34,11 @@ export const Display: Story = {
   play: async ({ canvas }) => expectInBothThemes(canvas, "Willkommen"),
 };
 
+export const Heading: Story = {
+  args: { font: "heading", text: "Mitglieder" },
+  play: async ({ canvas }) => expectInBothThemes(canvas, "Mitglieder"),
+};
+
 export const Title: Story = {
   args: { font: "title", text: "Mitgliederverwaltung" },
   play: async ({ canvas }) =>

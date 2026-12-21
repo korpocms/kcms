@@ -2,6 +2,7 @@ import { createThemeContract } from "@vanilla-extract/css";
 
 const fontRoles = {
   display: null,
+  heading: null,
   title: null,
   body: null,
   bodySmall: null,
@@ -66,7 +67,8 @@ export const vars = createThemeContract({
   size: {
     icon: { s: null, m: null, l: null },
     interaction: { compact: null, regular: null },
-    content: { narrow: null },
+    content: { narrow: null, regular: null, wide: null, sidebar: null },
+    menu: { minWidth: null },
     page: { minHeight: null },
   },
   motion: {

@@ -121,8 +121,18 @@ export type ThemeValues = {
       readonly compact: string;
       readonly regular: string;
     };
-    /** The widest a block of running text should be, to stay readable. */
-    readonly content: { readonly narrow: string };
+    readonly content: {
+      /** The widest a block of running text should be, to stay readable. */
+      readonly narrow: string;
+      /** The widest a form or a settings page grows. */
+      readonly regular: string;
+      /** The widest a list of records grows, such as a table. */
+      readonly wide: string;
+      /** The width of the navigation beside the content. */
+      readonly sidebar: string;
+    };
+    /** The smallest width of a menu, so short menus do not look cramped. */
+    readonly menu: { readonly minWidth: string };
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -147,6 +157,9 @@ export type ThemeValues = {
  */
 type FontRoleValues = {
   readonly display: string;
+  /** The title of a page. */
+  readonly heading: string;
+  /** The title of a section or a dialog. */
   readonly title: string;
   readonly body: string;
   readonly bodySmall: string;
@@ -162,6 +175,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     family: { text: fontStacks.inter },
     size: {
       display: fontSizes[30],
+      heading: fontSizes[24],
       title: fontSizes[20],
       body: fontSizes[14],
       bodySmall: fontSizes[13],
@@ -170,6 +184,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     },
     weight: {
       display: fontWeights.bold,
+      heading: fontWeights.semibold,
       title: fontWeights.semibold,
       body: fontWeights.regular,
       bodySmall: fontWeights.regular,
@@ -178,6 +193,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     },
     lineHeight: {
       display: lineHeights.tight,
+      heading: lineHeights.tight,
       title: lineHeights.snug,
       body: lineHeights.regular,
       bodySmall: lineHeights.regular,
@@ -198,7 +214,13 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
   size: {
     icon: { s: size[16], m: size[20], l: size[24] },
     interaction: { compact: size[32], regular: size[36] },
-    content: { narrow: size[400] },
+    content: {
+      narrow: size[400],
+      regular: size[768],
+      wide: size[1280],
+      sidebar: size[240],
+    },
+    menu: { minWidth: size[160] },
     page: { minHeight: viewport.fullHeight },
   },
   motion: {

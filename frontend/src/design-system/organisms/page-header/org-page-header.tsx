@@ -40,7 +40,7 @@ export function OrgPageHeader(props: {
       )}
       <div className={row}>
         <div className={heading}>
-          <AtomText text={props.title} font="title" element="h1" />
+          <AtomText text={props.title} font="heading" element="h1" />
           {props.description !== undefined && (
             <AtomText
               text={props.description}

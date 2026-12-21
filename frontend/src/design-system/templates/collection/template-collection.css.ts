@@ -2,11 +2,13 @@ import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // The header stands apart from the list; toolbar, table, and pages below
-// it read as one block.
+// it read as one block. The page stops growing at a width where a table
+// still reads as one line per record.
 export const page = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.screen.regular,
+  maxWidth: vars.size.content.wide,
 });
 
 export const list = style({
