@@ -1,12 +1,16 @@
 name: Release
 
 # Publishes the official repository (tools/release/README.md, Official
-# Pipeline). A v* tag builds and publishes a release.
+# Pipeline). A v* tag builds and publishes a release. The weekly schedule
+# and a manual start only re-sign the index before it expires.
 
 on:
   push:
     tags:
       - "v*"
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 # Runs never overlap, and a running publication is never cancelled.
 concurrency:
@@ -14,6 +18,11 @@ concurrency:
   cancel-in-progress: false
 
 permissions: {}
+
+# Bash with pipefail, so a failing command in a pipe fails the step.
+defaults:
+  run:
+    shell: bash
 
 env:
   KCMS_REPOSITORY_URL: https://korpocms.github.io/kcms/
@@ -56,3 +65,158 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    name: Publish the signed index
+    needs: build
+    # Runs after a successful build, or alone to re-sign the index.
+    if: >-
+      ${{ !cancelled() && (needs.build.result == 'success'
+      || (needs.build.result == 'skipped' && github.event_name != 'push')) }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      # Creates the GitHub Release and pushes the release records.
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: sodium
+          coverage: none
+
+      - name: Download release files
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v5
+        with:
+          name: release-files
+          path: out/
+
+      # The records are a plain directory. Git works on them from the main
+      # checkout, which holds the push credentials.
+      - name: Check out release records
+        run: |
+          mkdir records
+          status=0
+          git ls-remote --exit-code --heads origin release-records > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --no-tags --depth=1 origin +release-records:refs/remotes/origin/release-records
+            git archive refs/remotes/origin/release-records | tar -x -C records
+          elif [ "$status" -ne 2 ]; then
+            exit "$status"
+          fi
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        run: tools/release/ci/release.sh out
+
+      - name: Record release
+        if: github.event_name == 'push'
+        run: tools/release/ci/record.sh out/entry.json records
+
+      - name: Assemble site
+        run: tools/release/ci/assemble-site.sh records site
+
+      - name: Push release records
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            message="🔖 Publish ${GITHUB_REF_NAME#v}"
+          else
+            message="🔏 Re-sign the index"
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/records-index"
+          git --work-tree=records add --all --force
+          tree="$(git write-tree)"
+          parent=()
+          if git rev-parse --verify --quiet refs/remotes/origin/release-records > /dev/null; then
+            parent=(-p refs/remotes/origin/release-records)
+          fi
+          commit="$(git commit-tree "$tree" "${parent[@]}" -m "$message")"
+          # Fails instead of overwriting records that changed meanwhile.
+          git push origin "$commit:refs/heads/release-records"
+
+      - name: Sign index
+        env:
+          KCMS_SIGNING_KEY: ${{ secrets.KCMS_SIGNING_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/signing_key"
+          printf '%s\n' "$KCMS_SIGNING_KEY" > "$key"
+          php tools/release/bin/sign-index.php --key "$key" \
+            --certificate release/keys/certificate.json site/index.json
+          rm -f "$key"
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/signing_key"
+
+      - name: Verify index
+        run: php tools/release/bin/verify-index.php --root-key release/keys/root_key.pub site/index.json
+
+      - name: Prepare site
+        run: touch site/.nojekyll
+
+      - name: Upload signed index
+        uses: actions/upload-artifact@v5
+        with:
+          name: signed-index
+          path: |
+            site/index.json
+            site/index.json.sig
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: sodium
+          coverage: none
+
+      - name: Download signed index
+        uses: actions/download-artifact@v5
+        with:
+          name: signed-index
+          path: expected/
+
+      - name: Check published index
+        run: tools/release/ci/check-published.sh "$KCMS_REPOSITORY_URL" release/keys/root_key.pub expected
