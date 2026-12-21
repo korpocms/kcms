@@ -33,7 +33,11 @@ final class InstallationConfiguration
 
     private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
 
-    /** @var array<string, null|array<mixed>> */
+    /**
+     * The files read so far: each is read once per instance.
+     *
+     * @var array<string, ConfigurationLookup|ReadConfigurationFailure>
+     */
     private array $files = [];
 
     /**
@@ -46,52 +50,86 @@ final class InstallationConfiguration
     ) {}
 
     /**
-     * The database settings, or null while no database is configured.
+     * The database settings; none while no database is configured.
      */
-    public function database(): ?DatabaseSettings
+    #[\NoDiscard]
+    public function database(): DatabaseFailure|DatabaseLookup
     {
-        $values = $this->file(self::DATABASE);
-        if (null !== $values) {
-            return self::settings(DatabaseSettings::parse(
-                host: self::string($values, 'host', self::DATABASE),
-                port: self::int($values, 'port', self::DATABASE),
-                name: self::string($values, 'name', self::DATABASE),
-                user: self::string($values, 'user', self::DATABASE),
-                password: self::string($values, 'password', self::DATABASE),
-            ));
+        $read = $this->files[self::DATABASE] ??= $this->store->read(self::DATABASE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => DatabaseFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => DatabaseFailure::FileMalformed,
+            };
         }
+        $values = $read->values;
+        if (null === $values) {
+            return $this->paths->isDevelopmentRelease() ? $this->developmentDatabase() : new DatabaseLookup(null);
+        }
+        $host = $values['host'] ?? null;
+        $port = $values['port'] ?? null;
+        $name = $values['name'] ?? null;
+        $user = $values['user'] ?? null;
+        $password = $values['password'] ?? null;
+        if (!is_string($host) || !is_int($port) || !is_string($name) || !is_string($user) || !is_string($password)) {
+            return DatabaseFailure::FileInvalid;
+        }
+        $settings = DatabaseSettings::parse($host, $port, $name, $user, $password);
 
-        return $this->paths->isDevelopmentRelease() ? $this->developmentDatabase() : null;
+        return $settings instanceof DatabaseSettings ? new DatabaseLookup($settings) : DatabaseFailure::FileInvalid;
     }
 
-    public function writeDatabase(DatabaseSettings $settings): void
+    #[\NoDiscard]
+    public function writeDatabase(DatabaseSettings $settings): ?WriteDatabaseFailure
     {
-        $this->write(self::DATABASE, [
+        $values = [
             'host' => $settings->host,
             'port' => $settings->port,
             'name' => $settings->name,
             'user' => $settings->user,
             'password' => $settings->password,
-        ]);
+        ];
+
+        $failure = $this->store->write(self::DATABASE, $values);
+        if (null === $failure) {
+            $this->files[self::DATABASE] = new ConfigurationLookup($values);
+        }
+
+        return match ($failure) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteDatabaseFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteDatabaseFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteDatabaseFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteDatabaseFailure::FileNotReplaced,
+        };
     }
 
     /**
      * The origins (scheme, host, and port) under which this instance is
      * reached, such as "https://verein.example". Empty until configured.
      *
-     * @return list<string>
+     * @return InstanceOriginsFailure|list<string>
      */
-    public function instanceOrigins(): array
+    #[\NoDiscard]
+    public function instanceOrigins(): array|InstanceOriginsFailure
     {
-        $origins = $this->file(self::INSTANCE)['origins'] ?? [];
-        if (!is_array($origins)) {
-            throw self::invalid(self::INSTANCE, 'origins');
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => InstanceOriginsFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => InstanceOriginsFailure::FileMalformed,
+            };
+        }
+        $entry = $read->values['origins'] ?? [];
+        $origins = [];
+        foreach (is_array($entry) ? $entry : [null] as $origin) {
+            if (!is_string($origin)) {
+                return InstanceOriginsFailure::EntryInvalid;
+            }
+            $origins[] = $origin;
         }
 
-        return array_values(array_map(
-            static fn (mixed $origin): string => is_string($origin) ? $origin : throw self::invalid(self::INSTANCE, 'origins'),
-            $origins,
-        ));
+        return $origins;
     }
 
     /**
@@ -101,36 +139,61 @@ final class InstallationConfiguration
      * lab, whose test repositories run inside Docker, write the file; the
      * installer never does, so production allows none (ADR 024).
      *
-     * @return list<string>
+     * @return AllowedPrivateHostsFailure|list<string>
      */
-    public function allowedPrivateHosts(): array
+    #[\NoDiscard]
+    public function allowedPrivateHosts(): AllowedPrivateHostsFailure|array
     {
-        $hosts = $this->file(self::NETWORK)['allowedPrivateHosts'] ?? [];
-        if (!is_array($hosts)) {
-            throw self::invalid(self::NETWORK, 'allowedPrivateHosts');
+        $read = $this->files[self::NETWORK] ??= $this->store->read(self::NETWORK);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => AllowedPrivateHostsFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => AllowedPrivateHostsFailure::FileMalformed,
+            };
+        }
+        $entry = $read->values['allowedPrivateHosts'] ?? [];
+        $hosts = [];
+        foreach (is_array($entry) ? $entry : [null] as $host) {
+            if (!is_string($host) || 1 !== preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/i', $host)) {
+                return AllowedPrivateHostsFailure::EntryInvalid;
+            }
+            $hosts[] = $host;
         }
 
-        return array_values(array_map(
-            static fn (mixed $host): string => is_string($host) && 1 === preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/i', $host) ? $host : throw self::invalid(self::NETWORK, 'allowedPrivateHosts'),
-            $hosts,
-        ));
+        return $hosts;
     }
 
     /**
      * Whether debug log entries are stored (ADR 035).
      */
-    public function debug(): bool
+    #[\NoDiscard]
+    public function debug(): bool|DebugFailure
     {
-        $debug = $this->file(self::INSTANCE)['debug'] ?? false;
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => DebugFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => DebugFailure::FileMalformed,
+            };
+        }
+        $debug = $read->values['debug'] ?? false;
 
-        return is_bool($debug) ? $debug : throw self::invalid(self::INSTANCE, 'debug');
+        return is_bool($debug) ? $debug : DebugFailure::EntryInvalid;
     }
 
-    public function logRetentionDays(): int
+    #[\NoDiscard]
+    public function logRetentionDays(): int|LogRetentionDaysFailure
     {
-        $days = $this->file(self::INSTANCE)['logRetentionDays'] ?? self::DEFAULT_LOG_RETENTION_DAYS;
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => LogRetentionDaysFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => LogRetentionDaysFailure::FileMalformed,
+            };
+        }
+        $days = $read->values['logRetentionDays'] ?? self::DEFAULT_LOG_RETENTION_DAYS;
 
-        return is_int($days) && $days > 0 ? $days : throw self::invalid(self::INSTANCE, 'logRetentionDays');
+        return is_int($days) && $days > 0 ? $days : LogRetentionDaysFailure::EntryInvalid;
     }
 
     /**
@@ -138,42 +201,50 @@ final class InstallationConfiguration
      * change of code gets a new generation; until one is recorded, the
      * release ID is the generation.
      */
-    public function cacheDirectory(): string
+    #[\NoDiscard]
+    public function cacheDirectory(): CacheDirectoryFailure|string
     {
-        $generation = $this->file(self::CACHE)['generation'] ?? $this->paths->releaseId;
+        $read = $this->files[self::CACHE] ??= $this->store->read(self::CACHE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => CacheDirectoryFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => CacheDirectoryFailure::FileMalformed,
+            };
+        }
+        $generation = $read->values['generation'] ?? $this->paths->releaseId;
         if (!is_string($generation) || 1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $generation)) {
-            throw self::invalid(self::CACHE, 'generation');
+            return CacheDirectoryFailure::EntryInvalid;
         }
 
         return $this->paths->cacheDirectory().'/'.$generation;
     }
 
     /**
-     * While an update pauses the installation (ADR 018), the seconds after
-     * which clients should retry; null when there is no pause. The pause
-     * file lies in tmp/, because it never outlives an update.
+     * The update pause (ADR 018). The pause file lies in tmp/, because it
+     * never outlives an update. It is read anew on every call: the update
+     * workflow changes it while a request runs.
      */
-    public function updatePauseRetryAfter(): ?int
+    #[\NoDiscard]
+    public function updatePause(): UpdatePause|UpdatePauseFailure
     {
-        $pause = self::values($this->pauseStore()->read(self::UPDATE_PAUSE));
+        $read = $this->pauseStore()->read(self::UPDATE_PAUSE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => UpdatePauseFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => UpdatePauseFailure::FileMalformed,
+            };
+        }
+        $pause = $read->values;
         if (null === $pause) {
-            return null;
+            return new UpdatePause();
         }
         $retryAfter = $pause['retryAfter'] ?? self::DEFAULT_RETRY_AFTER_SECONDS;
+        $verifying = $pause['verifying'] ?? null;
 
-        return is_int($retryAfter) && $retryAfter > 0 ? $retryAfter : self::DEFAULT_RETRY_AFTER_SECONDS;
-    }
-
-    /**
-     * The ID of the update whose new code is active and waits for the
-     * health check of the first request on it (ADR 017), or null if there
-     * is no pause or the pause is still before the switch.
-     */
-    public function updatePauseVerifying(): ?string
-    {
-        $verifying = self::values($this->pauseStore()->read(self::UPDATE_PAUSE))['verifying'] ?? null;
-
-        return is_string($verifying) && '' !== $verifying ? $verifying : null;
+        return new UpdatePause(
+            retryAfter: is_int($retryAfter) && $retryAfter > 0 ? $retryAfter : self::DEFAULT_RETRY_AFTER_SECONDS,
+            verifying: is_string($verifying) && '' !== $verifying ? $verifying : null,
+        );
     }
 
     /**
@@ -182,21 +253,28 @@ final class InstallationConfiguration
      *
      * @param null|string $verifying the update whose new code waits for its health check
      */
-    public function writeUpdatePause(int $retryAfter, ?string $verifying = null): void
+    #[\NoDiscard]
+    public function writeUpdatePause(int $retryAfter, ?string $verifying = null): ?WriteUpdatePauseFailure
     {
-        if (null !== $this->pauseStore()->write(self::UPDATE_PAUSE, ['retryAfter' => max(1, $retryAfter), 'verifying' => $verifying])) {
-            throw new \RuntimeException('Cannot write the update pause file.');
-        }
+        return match ($this->pauseStore()->write(self::UPDATE_PAUSE, ['retryAfter' => max(1, $retryAfter), 'verifying' => $verifying])) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteUpdatePauseFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteUpdatePauseFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteUpdatePauseFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteUpdatePauseFailure::FileNotReplaced,
+        };
     }
 
     /**
      * Ends the update pause.
      */
-    public function removeUpdatePause(): void
+    #[\NoDiscard]
+    public function removeUpdatePause(): ?RemoveUpdatePauseFailure
     {
-        if (null !== $this->pauseStore()->delete(self::UPDATE_PAUSE)) {
-            throw new \RuntimeException('Cannot delete the update pause file.');
-        }
+        return match ($this->pauseStore()->delete(self::UPDATE_PAUSE)) {
+            null => null,
+            DeleteConfigurationFailure::FileNotDeleted => RemoveUpdatePauseFailure::FileNotDeleted,
+        };
     }
 
     private function pauseStore(): ConfigurationStore
@@ -204,76 +282,20 @@ final class InstallationConfiguration
         return new ConfigurationStore($this->paths->tmpDirectory());
     }
 
-    /**
-     * @return null|array<mixed>
-     */
-    private function file(string $name): ?array
-    {
-        if (!array_key_exists($name, $this->files)) {
-            $this->files[$name] = self::values($this->store->read($name));
-        }
-
-        return $this->files[$name];
-    }
-
-    /**
-     * @param array<mixed> $values
-     */
-    private function write(string $name, array $values): void
-    {
-        if (null !== $this->store->write($name, $values)) {
-            throw new \RuntimeException(sprintf('Cannot write the configuration file %s.php.', $name));
-        }
-        $this->files[$name] = $values;
-    }
-
-    private function developmentDatabase(): ?DatabaseSettings
+    private function developmentDatabase(): DatabaseFailure|DatabaseLookup
     {
         $host = $this->environment['DB_HOST'] ?? '';
         if ('' === $host) {
-            return null;
+            return new DatabaseLookup(null);
         }
-
-        return self::settings(DatabaseSettings::parse(
+        $settings = DatabaseSettings::parse(
             host: $host,
             port: (int) ($this->environment['DB_PORT'] ?? '3306'),
             name: $this->environment['DB_NAME'] ?? 'kcms',
             user: $this->environment['DB_USER'] ?? 'kcms',
             password: $this->environment['DB_PASSWORD'] ?? '',
-        ));
-    }
+        );
 
-    private static function settings(DatabaseSettings|ParseDatabaseSettingsFailure $settings): DatabaseSettings
-    {
-        return $settings instanceof DatabaseSettings ? $settings : throw new \InvalidArgumentException(sprintf('Invalid database settings: %s.', $settings->name));
-    }
-
-    /**
-     * @param array<mixed> $values
-     */
-    private static function string(array $values, string $key, string $file): string
-    {
-        return is_string($values[$key] ?? null) ? $values[$key] : throw self::invalid($file, $key);
-    }
-
-    /**
-     * @param array<mixed> $values
-     */
-    private static function int(array $values, string $key, string $file): int
-    {
-        return is_int($values[$key] ?? null) ? $values[$key] : throw self::invalid($file, $key);
-    }
-
-    /**
-     * @return null|array<mixed>
-     */
-    private static function values(ConfigurationLookup|ReadConfigurationFailure $read): ?array
-    {
-        return $read instanceof ConfigurationLookup ? $read->values : throw new \UnexpectedValueException('Invalid configuration file.');
-    }
-
-    private static function invalid(string $file, string $key): \UnexpectedValueException
-    {
-        return new \UnexpectedValueException(sprintf('The configuration file %s.php has no valid "%s" entry.', $file, $key));
+        return $settings instanceof DatabaseSettings ? new DatabaseLookup($settings) : DatabaseFailure::EnvironmentInvalid;
     }
 }

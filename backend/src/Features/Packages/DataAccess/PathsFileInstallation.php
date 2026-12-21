@@ -38,12 +38,19 @@ final readonly class PathsFileInstallation implements ActiveInstallation
 
     public function pause(?string $verifying = null): void
     {
-        $this->configuration->writeUpdatePause(self::RETRY_AFTER_SECONDS, $verifying);
+        $failure = $this->configuration->writeUpdatePause(self::RETRY_AFTER_SECONDS, $verifying);
+        if (null !== $failure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot write the update pause file: %s.', $failure->name));
+        }
     }
 
     public function unpause(): void
     {
-        $this->configuration->removeUpdatePause();
+        if (null !== $this->configuration->removeUpdatePause()) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException('Cannot delete the update pause file.');
+        }
     }
 
     public function isDevelopmentRelease(): bool

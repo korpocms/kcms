@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Network\PublicApi;
 
+use Kcms\Core\Configuration\PublicApi\AllowedPrivateHostsFailure;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
+use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Network\Internal\CurlTransport;
 use Kcms\Core\Network\Internal\LoopbackGuard;
 use Kcms\Core\Network\Internal\RequestFailed;
@@ -49,11 +51,16 @@ final readonly class HttpClient
      */
     public static function forInstallation(InstallationConfiguration $configuration): self
     {
-        return new self(
-            $configuration->instanceOrigins(),
-            $configuration->allowedPrivateHosts(),
-            LoopMarker::forDataDirectory($configuration->paths->dataDirectory),
-        );
+        $origins = $configuration->instanceOrigins();
+        $privateHosts = $configuration->allowedPrivateHosts();
+        if ($origins instanceof InstanceOriginsFailure || $privateHosts instanceof AllowedPrivateHostsFailure) {
+            // Transitional (ADR 036): Core/Network is migrated in a later slice.
+            $failure = $origins instanceof InstanceOriginsFailure ? $origins : $privateHosts;
+
+            throw new \UnexpectedValueException(sprintf('Invalid installation configuration: %s.', $failure->name));
+        }
+
+        return new self($origins, $privateHosts, LoopMarker::forDataDirectory($configuration->paths->dataDirectory));
     }
 
     /**

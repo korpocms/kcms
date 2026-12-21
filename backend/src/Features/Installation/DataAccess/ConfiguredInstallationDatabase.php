@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\DataAccess;
 
+use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
+use Kcms\Core\Configuration\PublicApi\DatabaseFailure;
+use Kcms\Core\Configuration\PublicApi\DatabaseLookup;
 use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\ParseDatabaseSettingsFailure;
@@ -49,7 +52,11 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
 
     public function save(DatabaseConnection $connection): void
     {
-        $this->configuration->writeDatabase(self::settings($connection));
+        $failure = $this->configuration->writeDatabase(self::settings($connection));
+        if (null !== $failure) {
+            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot write the configuration file database.php: %s.', $failure->name));
+        }
     }
 
     public function suggestion(): ?DatabaseSuggestion
@@ -57,14 +64,14 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
         if (!$this->configuration->paths->isDevelopmentRelease()) {
             return null;
         }
-        $settings = $this->configuration->database();
+        $settings = $this->database()->settings;
 
         return null === $settings ? null : new DatabaseSuggestion($settings->host, $settings->port, $settings->name, $settings->user);
     }
 
     public function migrate(): array
     {
-        $settings = $this->configuration->database() ?? throw new \LogicException('No database is configured.');
+        $settings = $this->database()->settings ?? throw new \LogicException('No database is configured.');
         $persistence = $this->persistence($settings);
 
         try {
@@ -76,7 +83,24 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
 
     private function persistence(DatabaseSettings $settings): Persistence
     {
-        return new Persistence($settings, $this->configuration->cacheDirectory(), $this->configuration->paths->isDevelopmentRelease());
+        $cacheDirectory = $this->configuration->cacheDirectory();
+        if ($cacheDirectory instanceof CacheDirectoryFailure) {
+            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            throw new \UnexpectedValueException(sprintf('Invalid configuration file cache.php: %s.', $cacheDirectory->name));
+        }
+
+        return new Persistence($settings, $cacheDirectory, $this->configuration->paths->isDevelopmentRelease());
+    }
+
+    private function database(): DatabaseLookup
+    {
+        $database = $this->configuration->database();
+        if ($database instanceof DatabaseFailure) {
+            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            throw new \UnexpectedValueException(sprintf('Invalid database configuration: %s.', $database->name));
+        }
+
+        return $database;
     }
 
     private static function settings(DatabaseConnection $connection): DatabaseSettings

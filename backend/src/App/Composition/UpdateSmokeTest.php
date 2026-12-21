@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\App\Composition;
 
 use Kcms\App\Presentation\PublicPlaceholderPage;
+use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 
@@ -40,7 +41,11 @@ final readonly class UpdateSmokeTest
             return 'Core migrations have not run: '.implode(', ', $pending);
         }
 
-        $origin = $this->kernel->configuration()->instanceOrigins()[0] ?? 'https://kcms.invalid';
+        $origins = $this->kernel->configuration()->instanceOrigins();
+        if ($origins instanceof InstanceOriginsFailure) {
+            return sprintf('The instance origins cannot be read: %s.', $origins->name);
+        }
+        $origin = $origins[0] ?? 'https://kcms.invalid';
         $response = $this->kernel->apiRouter()->handle(new Request(
             'POST',
             '/api/'.self::OPERATION,

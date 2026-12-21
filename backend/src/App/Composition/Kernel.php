@@ -10,10 +10,17 @@ use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
+use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\DatabaseFailure;
+use Kcms\Core\Configuration\PublicApi\DebugFailure;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
+use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
+use Kcms\Core\Configuration\PublicApi\UpdatePause;
+use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -27,6 +34,7 @@ use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
+use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
@@ -134,7 +142,7 @@ final class Kernel
      */
     public function respondToApi(Request $request): Response
     {
-        $retryAfter = $this->configuration()->updatePauseRetryAfter();
+        $retryAfter = $this->updatePause()->retryAfter;
         if (null !== $retryAfter && $this->settleUpdate()) {
             $retryAfter = null;
         }
@@ -163,7 +171,7 @@ final class Kernel
      */
     public function respondToPublicPage(Request $request): Response
     {
-        $retryAfter = $this->configuration()->updatePauseRetryAfter();
+        $retryAfter = $this->updatePause()->retryAfter;
         if (null !== $retryAfter && !$this->settleUpdate()) {
             return new UpdateNoticePage()->render($retryAfter);
         }
@@ -180,7 +188,7 @@ final class Kernel
      */
     public function settleUpdate(): bool
     {
-        $updateId = $this->configuration()->updatePauseVerifying();
+        $updateId = $this->updatePause()->verifying;
         $packages = null === $updateId ? null : $this->packages();
         if (null === $updateId || null === $packages) {
             return false;
@@ -206,14 +214,19 @@ final class Kernel
     public function log(): Log
     {
         if (null === $this->log) {
-            $configuration = $this->configuration();
+            $debug = $this->configuration()->debug();
+            $retentionDays = $this->configuration()->logRetentionDays();
+            if ($debug instanceof DebugFailure || $retentionDays instanceof LogRetentionDaysFailure) {
+                // Transitional (ADR 036): App/Composition is migrated in a later slice.
+                throw self::invalidConfiguration($debug instanceof DebugFailure ? $debug : $retentionDays);
+            }
             $persistence = $this->persistence();
             $this->log = new Log(
                 clock: $this->clock(),
                 sink: null === $persistence ? null : new DatabaseLogSink($persistence),
                 fallbackSink: new ErrorLogSink(),
-                debug: $configuration->debug(),
-                retentionDays: $configuration->logRetentionDays(),
+                debug: $debug,
+                retentionDays: $retentionDays,
             );
             $this->log->flushOnShutdown();
         }
@@ -227,13 +240,24 @@ final class Kernel
     public function persistence(): ?Persistence
     {
         if (!$this->persistenceResolved) {
-            $settings = $this->configuration()->database();
-            $this->persistence = null === $settings ? null : new Persistence(
-                $settings,
-                $this->configuration()->cacheDirectory(),
-                $this->paths->isDevelopmentRelease(),
-                $this->entityDirectories(),
-            );
+            $database = $this->configuration()->database();
+            if ($database instanceof DatabaseFailure) {
+                // Transitional (ADR 036): App/Composition is migrated in a later slice.
+                throw self::invalidConfiguration($database);
+            }
+            if (null !== $database->settings) {
+                $cacheDirectory = $this->configuration()->cacheDirectory();
+                if ($cacheDirectory instanceof CacheDirectoryFailure) {
+                    // Transitional (ADR 036): App/Composition is migrated in a later slice.
+                    throw self::invalidConfiguration($cacheDirectory);
+                }
+                $this->persistence = new Persistence(
+                    $database->settings,
+                    $cacheDirectory,
+                    $this->paths->isDevelopmentRelease(),
+                    $this->entityDirectories(),
+                );
+            }
             $this->persistenceResolved = true;
         }
 
@@ -395,7 +419,7 @@ final class Kernel
 
         return new ApiRouter(
             $this->operations($installed),
-            new OriginCheck($this->configuration()->instanceOrigins()),
+            new OriginCheck($this->instanceOrigins()),
             new HealthCheck($this->persistence()),
             new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
@@ -480,11 +504,47 @@ final class Kernel
 
         return new ApiRouter(
             $operations,
-            new OriginCheck($this->configuration()->instanceOrigins()),
+            new OriginCheck($this->instanceOrigins()),
             new HealthCheck($this->persistence()),
             new SessionAuthenticator(null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
+    }
+
+    private function updatePause(): UpdatePause
+    {
+        $pause = $this->configuration()->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            // Transitional (ADR 036): App/Composition is migrated in a later slice.
+            throw self::invalidConfiguration($pause);
+        }
+
+        return $pause;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function instanceOrigins(): array
+    {
+        $origins = $this->configuration()->instanceOrigins();
+        if ($origins instanceof InstanceOriginsFailure) {
+            // Transitional (ADR 036): App/Composition is migrated in a later slice.
+            throw self::invalidConfiguration($origins);
+        }
+
+        return $origins;
+    }
+
+    /**
+     * The error that ends the request or cron run through guard() when the
+     * installation's configuration cannot be read.
+     *
+     * Transitional (ADR 036): App/Composition is migrated in a later slice.
+     */
+    private static function invalidConfiguration(Failure&\UnitEnum $failure): \UnexpectedValueException
+    {
+        return new \UnexpectedValueException(sprintf('Invalid installation configuration: %s::%s.', $failure::class, $failure->name));
     }
 
     private function operations(bool $installed): OperationRegistry
