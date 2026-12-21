@@ -47,6 +47,8 @@ final class RegistrationApiTest extends DatabaseTestCase
 
     private const string COOKIE = '__Host-kcms-session';
 
+    private const string UNKNOWN = '00000000-0000-4000-8000-000000000000';
+
     private string $dataDirectory;
 
     /** @var list<Kernel> */
@@ -227,6 +229,69 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame([['email' => 'erik@verein.example']], $linked);
     }
 
+    public function testEveryRequestOperationNeedsThePermissionToHandleRequests(): void
+    {
+        $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $this->accept($admin, 'fuchs@verein.example', 'Fritz');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
+        $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $forbidden = ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'];
+        $calls = [
+            'v1/registration.requests.list' => [],
+            'v1/registration.requests.create' => ['id' => self::UNKNOWN, 'memberId' => null],
+            'v1/registration.memberChoices' => [],
+            'v1/registration.requests.archive' => ['id' => self::UNKNOWN],
+            'v1/registration.requests.restore' => ['id' => self::UNKNOWN],
+        ];
+
+        foreach ($calls as $operation => $body) {
+            self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
+            self::assertSame($forbidden, self::body($this->call($operation, $body, $fuchs)), $operation);
+        }
+    }
+
+    public function testRefusedRequestsAndDecisionsAnswerWithTheirProblem(): void
+    {
+        $token = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $unknownRequest = self::problem(2, 'No pending registration request has this ID.');
+
+        self::assertSame(self::problem(1, 'The e-mail address, a name, or the birthday is invalid.'), self::body($this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2999-01-01', 'website' => ''])));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.create', ['id' => self::UNKNOWN, 'memberId' => null], $token)));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.archive', ['id' => self::UNKNOWN], $token)));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.restore', ['id' => self::UNKNOWN], $token)));
+
+        $this->call('v1/registration.submit', ['email' => strtoupper(self::EMAIL), 'firstName' => 'Anna', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(3, 'An account with this e-mail address exists already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)));
+        self::assertSame(200, $this->call('v1/registration.requests.archive', ['id' => $this->pendingId($token)], $token)->status);
+
+        $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(4, 'The account or the member could not be created.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => self::UNKNOWN], $token)));
+        self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']), 'The account of the refused member is rolled back.');
+
+        $memberId = 'a1b2c3d4-0000-4000-8000-000000000002';
+        $this->persistence->connection()->executeStatement('INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)', [$memberId, 'Ben', self::LAST_NAME, '2026-12-21 12:00:00']);
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => $memberId], $token)->status);
+        $this->call('v1/registration.submit', ['email' => 'ben2@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(5, 'The member has an account already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => $memberId], $token)));
+    }
+
+    public function testKvFieldsNeedThePermissionsOfTheKartellverband(): void
+    {
+        $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $fuchsMember = $this->accept($admin, 'fuchs@verein.example', 'Fritz');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
+        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['members.view', 'members.manage']], $admin)->status);
+        $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+
+        self::assertSame(['groups' => []], self::body($this->call('v1/members.fields.get', ['id' => $fuchsMember], $fuchs)), 'Without kartellverband.view the group is hidden.');
+        self::assertSame(
+            ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'],
+            self::body($this->call('v1/members.fields.save', ['memberId' => $fuchsMember, 'groupKey' => 'kartellverband', 'values' => [['key' => 'kvNumber', 'value' => 'K9997']]], $fuchs)),
+        );
+        self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT member_ref FROM kartellverband_member WHERE member_ref = ?', [$fuchsMember]));
+    }
+
     /**
      * Submits a request and creates an account and a new member from it.
      *
@@ -294,6 +359,14 @@ final class RegistrationApiTest extends DatabaseTestCase
         $this->kernels[] = $kernel;
 
         return $kernel;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function problem(int $code, string $detail): array
+    {
+        return ['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => $detail, 'code' => $code];
     }
 
     /**
