@@ -34,8 +34,20 @@ const loaded: UsersState = {
     users: [
       anna,
       ben,
-      { ...ben, id: "u-3", displayName: "Carla", standing: "no-password" },
-      { ...ben, id: "u-4", displayName: "David", standing: "active" },
+      {
+        ...ben,
+        id: "u-3",
+        displayName: "Carla",
+        blocked: false,
+        standing: "no-password",
+      },
+      {
+        ...ben,
+        id: "u-4",
+        displayName: "David",
+        blocked: false,
+        standing: "active",
+      },
     ],
   },
   selected: { kind: "none" },
@@ -90,11 +102,11 @@ export const Administrator = meta.story({
     });
     await userEvent.click(administrator);
     await expect(args.onAdministratorChange).toHaveBeenCalledWith(false);
-    const [groups] = canvas.getAllByRole("region", { name: "Gruppen" });
+    const [groups] = canvas.getAllByRole("list", { name: "Gruppen" });
     await expect(groups).toHaveTextContent(
       "Anna MusterMitgliedBurschStatusSeniorCharge oder Amt",
     );
-    const [permissions] = canvas.getAllByRole("region", { name: "Rechte" });
+    const [permissions] = canvas.getAllByRole("list", { name: "Rechte" });
     await expect(permissions).toHaveTextContent(
       "access.users.managemembers.edit",
     );

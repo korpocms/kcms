@@ -1,4 +1,6 @@
 import { type ReactElement, useState } from "react";
+import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
@@ -7,7 +9,9 @@ import {
   dropTarget,
   empty,
   entry,
+  firstLine,
   item,
+  optionBadges,
   placeholder,
   placeholderDetail,
   placeholderLabel,
@@ -22,6 +26,11 @@ export type ItemListItem = {
   readonly id: string;
   readonly label: string;
   readonly detail?: string;
+  /** Short status marks, such as Gesperrt, shown at the end of the first line. */
+  readonly badges?: readonly {
+    readonly label: string;
+    readonly tone: BadgeToneRole;
+  }[];
 };
 
 /**
@@ -31,7 +40,8 @@ export type ItemListItem = {
  * a quiet button, such as Edit, and secondaryAction a second one, such as
  * Remove. With onMove, selectable entries can be
  * dragged to a new place, or moved with Alt and the arrow keys; onMove
- * gets the entry and its new index. emptyText shows while there are none.
+ * gets the entry and its new index. An entry's badges show at the end of
+ * its first line. emptyText shows while there are none.
  * With loadingLabel, the list shows placeholder rows instead of its
  * entries and reads the label, such as "Lädt …", to assistive technology.
  */
@@ -113,7 +123,10 @@ export function OrgItemList(props: {
         >
           {onSelect === undefined ? (
             <div className={entry}>
-              <AtomText text={listItem.label} font="body" />
+              <div className={firstLine}>
+                <AtomText text={listItem.label} font="body" />
+                {badges(listItem)}
+              </div>
               {listItem.detail !== undefined && (
                 <AtomText
                   text={listItem.detail}
@@ -140,6 +153,9 @@ export function OrgItemList(props: {
               }
             />
           )}
+          {onSelect !== undefined && listItem.badges !== undefined && (
+            <div className={optionBadges}>{badges(listItem)}</div>
+          )}
           {action !== undefined && (
             <AtomButton
               label={action.label}
@@ -158,6 +174,12 @@ export function OrgItemList(props: {
       ))}
     </ul>
   );
+}
+
+function badges(listItem: ItemListItem): ReactElement[] | undefined {
+  return listItem.badges?.map((badge) => (
+    <AtomBadge key={badge.label} label={badge.label} tone={badge.tone} />
+  ));
 }
 
 // Enough rows to fill the list column on most screens while it loads.

@@ -67,3 +67,40 @@ export const Loading: Story = {
     );
   },
 };
+
+const withBadges = [
+  {
+    id: "m-1",
+    label: "Max Muster",
+    detail: "Bursch",
+    badges: [
+      { label: "Administrator", tone: "primary" },
+      { label: "Gesperrt", tone: "danger" },
+    ],
+  },
+  {
+    id: "m-2",
+    label: "Erika Beispiel",
+    badges: [
+      { label: "Neu", tone: "neutral" },
+      { label: "Aktiv", tone: "success" },
+      { label: "Offen", tone: "warning" },
+    ],
+  },
+] as const;
+
+export const SelectableWithBadges: Story = {
+  args: { items: withBadges, selectedId: "m-2", onSelect: fn() },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Gesperrt")).toHaveLength(2);
+    const [option] = canvas.getAllByRole("button", { name: /Max Muster/ });
+    await expect(option).not.toHaveTextContent("Gesperrt");
+  },
+};
+
+export const StaticWithBadges: Story = {
+  args: { items: withBadges },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Administrator")).toHaveLength(2);
+  },
+};

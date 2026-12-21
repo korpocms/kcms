@@ -60,3 +60,22 @@ export const TitleElementHeading3: Story = {
     await expect(canvas.getAllByRole("heading", { level: 3 })).toHaveLength(2);
   },
 };
+
+export const WithBadges: Story = {
+  args: {
+    title: "Max Muster",
+    message: "max@verein.example",
+    badges: [
+      { label: "Administrator", tone: "primary" },
+      { label: "Gesperrt", tone: "danger" },
+      { label: "Neu", tone: "neutral" },
+      { label: "Aktiv", tone: "success" },
+      { label: "Offen", tone: "warning" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [heading] = canvas.getAllByRole("heading", { name: "Max Muster" });
+    await expect(heading).not.toHaveTextContent("Gesperrt");
+    await expect(canvas.getAllByText("Gesperrt")).toHaveLength(2);
+  },
+};

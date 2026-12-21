@@ -53,6 +53,23 @@ export const entry = style({
   minWidth: 0,
 });
 
+export const firstLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+});
+
+// Badges of a selectable entry sit beside its option, level with the
+// option's first line, at their own width.
+export const optionBadges = style({
+  display: "flex",
+  flexShrink: 0,
+  alignSelf: "flex-start",
+  gap: vars.space.element.compact,
+  paddingBlockStart: `calc(${vars.space.stack.regular} + ${vars.border.width.regular})`,
+});
+
 export const dropTarget = style({
   outline: `${vars.border.width.strong} solid ${vars.color.focusRing}`,
   outlineOffset: `calc(${vars.border.width.strong} * -1)`,

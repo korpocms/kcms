@@ -6,7 +6,10 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
+import {
+  OrgForm,
+  OrgFormRow,
+} from "../../../../design-system/organisms/form/org-form.tsx";
 import { TemplateCenteredContent } from "../../../../design-system/templates/centered-content/template-centered-content.tsx";
 import { registrationMessages } from "../messages/registration-messages";
 
@@ -107,8 +110,10 @@ function form(
       fields={
         <>
           {field("email", messages.email, "email", "email", messages.emailHint)}
-          {field("firstName", messages.firstName, "text", "given-name")}
-          {field("lastName", messages.lastName, "text", "family-name")}
+          <OrgFormRow>
+            {field("firstName", messages.firstName, "text", "given-name")}
+            {field("lastName", messages.lastName, "text", "family-name")}
+          </OrgFormRow>
           {field(
             "birthday",
             messages.birthday,

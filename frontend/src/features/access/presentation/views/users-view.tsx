@@ -144,6 +144,7 @@ function userList(
             id: user.id,
             label: user.displayName,
             detail: summary(user, messages),
+            badges: badges(user, messages),
           }))}
           selectedId={selectedId(state)}
           onSelect={onSelect}
@@ -181,6 +182,7 @@ function record(props: Props, messages: Messages): ReactNode {
             title={selected.user.displayName}
             message={selected.user.email}
             titleElement="h2"
+            badges={badges(selected.user, messages)}
           />
           <MolSwitchField
             label={messages.administrator}
@@ -281,6 +283,29 @@ function summary(user: UserEntry, messages: Messages): string {
       return messages.noPassword;
     case "active":
       return messages.active;
+  }
+}
+
+function badges(
+  user: UserEntry,
+  messages: Messages,
+): readonly { label: string; tone: "primary" | "danger" }[] {
+  return [
+    ...marked(user.administrator, messages.administrator, "primary"),
+    ...marked(user.blocked, messages.blocked, "danger"),
+  ];
+}
+
+function marked<const Tone>(
+  isMarked: boolean,
+  label: string,
+  tone: Tone,
+): readonly { label: string; tone: Tone }[] {
+  switch (isMarked) {
+    case true:
+      return [{ label, tone }];
+    case false:
+      return [];
   }
 }
 

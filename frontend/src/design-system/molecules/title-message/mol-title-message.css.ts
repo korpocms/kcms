@@ -6,3 +6,10 @@ export const titleMessage = style({
   flexDirection: "column",
   gap: vars.space.stack.tight,
 });
+
+export const titleLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+});

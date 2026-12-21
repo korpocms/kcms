@@ -4,7 +4,6 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
-import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
@@ -198,8 +197,8 @@ function detail(props: Props, messages: Messages, format: Format): ReactNode {
             title={selected.request.name}
             message={selected.request.email}
             titleElement="h2"
+            badges={[statusBadge(selected.request, messages)]}
           />
-          {statusBadge(selected.request, messages)}
           <OrgDataSection
             title={messages.details}
             rows={detailRows(selected.request, messages, format)}
@@ -238,12 +237,15 @@ function placeholder(state: RequestsState, messages: Messages): ReactNode {
   }
 }
 
-function statusBadge(request: RequestEntry, messages: Messages): ReactNode {
+function statusBadge(
+  request: RequestEntry,
+  messages: Messages,
+): { label: string; tone: "primary" | "neutral" } {
   switch (request.status.kind) {
     case "open":
-      return <AtomBadge label={messages.statusOpen} tone="primary" />;
+      return { label: messages.statusOpen, tone: "primary" };
     case "archived":
-      return <AtomBadge label={messages.statusArchived} tone="neutral" />;
+      return { label: messages.statusArchived, tone: "neutral" };
   }
 }
 
@@ -306,7 +308,7 @@ function decision(
             submitLabel={messages.create}
             submitState={props.state.busy}
             onSubmit={props.onCreate}
-            footer={
+            secondaryActions={
               <AtomButton
                 label={messages.archive}
                 appearance="secondary"
