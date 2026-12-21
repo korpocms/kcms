@@ -4,6 +4,9 @@ import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
+import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
+import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
+import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
 import { App } from "../presentation/app";
 import { createAppRouter } from "../presentation/router";
 
@@ -14,6 +17,7 @@ import { createAppRouter } from "../presentation/router";
 export function composeApp(): ReactElement {
   const rpc = createRpcClient();
   const accessFacade = createAccessFacade(rpc);
+  const installationFacade = createInstallationFacade(rpc);
   const queryClient = new QueryClient({
     defaultOptions: {
       // The API client already retries while an update pauses the
@@ -22,6 +26,7 @@ export function composeApp(): ReactElement {
     },
   });
   const router = createAppRouter({
+    setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () =>
       (await currentSession(queryClient, accessFacade)).user,
     signOut: async () => {
@@ -36,9 +41,11 @@ export function composeApp(): ReactElement {
     },
   });
   return (
-    <AccessFacadeProvider facade={accessFacade}>
-      <App router={router} queryClient={queryClient} />
-    </AccessFacadeProvider>
+    <InstallationFacadeProvider facade={installationFacade}>
+      <AccessFacadeProvider facade={accessFacade}>
+        <App router={router} queryClient={queryClient} />
+      </AccessFacadeProvider>
+    </InstallationFacadeProvider>
   );
 }
 
