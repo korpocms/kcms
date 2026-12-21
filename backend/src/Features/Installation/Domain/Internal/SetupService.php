@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Installation\Domain\Extensions\FirstAdministratorCreator;
 use Kcms\Features\Installation\Domain\Extensions\FirstAdministratorRejected;
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
+use Kcms\Features\Installation\Domain\Model\DatabaseTestProblem;
 use Kcms\Features\Installation\Domain\Model\SetupClaim;
 use Kcms\Features\Installation\Domain\Model\SetupCode;
 use Kcms\Features\Installation\Domain\Model\SetupDelayed;
@@ -122,18 +123,21 @@ final readonly class SetupService
      * Tests the connection and saves it. It can be repeated until the setup
      * is finished; a new connection needs the migrations again.
      *
-     * @throws SetupRejected if the claim is missing, the setup is finished, or the connection fails
+     * @throws SetupRejected if the claim is missing, the setup is finished, the connection fails, or the user may not change the schema
      */
     public function configureDatabase(#[\SensitiveParameter] ?string $claimToken, DatabaseConnection $connection): SetupView
     {
         return $this->records->exclusively(function () use ($claimToken, $connection): SetupView {
             $record = $this->claimedRecord($claimToken);
 
-            $error = $this->database->test($connection);
-            if (null !== $error) {
-                $this->logger->notice('Setup database connection failed', ['host' => $connection->host, 'port' => $connection->port, 'error' => $error]);
+            $failure = $this->database->test($connection);
+            if (null !== $failure) {
+                $context = ['host' => $connection->host, 'port' => $connection->port, 'error' => $failure->reason];
 
-                throw new SetupRejected(SetupProblem::ConnectionFailed, 'The database does not accept the connection: '.$error);
+                throw match ($failure->problem) {
+                    DatabaseTestProblem::ConnectionFailed => $this->rejected('Setup database connection failed', $context, SetupProblem::ConnectionFailed, 'The database does not accept the connection: '.$failure->reason),
+                    DatabaseTestProblem::PrivilegeMissing => $this->rejected('Setup database rights missing', $context, SetupProblem::PrivilegeMissing, $failure->reason),
+                };
             }
             $this->database->save($connection);
             $record = $record->withProgress(SetupProgress::DatabaseConfigured);
@@ -192,6 +196,18 @@ final readonly class SetupService
 
             return new SetupView(SetupState::Installed);
         });
+    }
+
+    /**
+     * Logs why the database was refused and returns the refusal to throw.
+     *
+     * @param array<string, int|string> $context
+     */
+    private function rejected(string $event, array $context, SetupProblem $problem, string $message): SetupRejected
+    {
+        $this->logger->notice($event, $context);
+
+        return new SetupRejected($problem, $message);
     }
 
     /**

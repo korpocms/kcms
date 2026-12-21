@@ -44,6 +44,8 @@ export const installationMessages = defineCatalog({
       userMissing: "Bitte gib den Benutzernamen ein.",
       connectionFailed:
         "Mit diesen Angaben ist keine Verbindung zur Datenbank möglich. Bitte prüfe Server, Port, Name, Benutzername und Passwort.",
+      privilegeMissing:
+        "Dieser Benutzer darf in der Datenbank keine Tabellen anlegen oder ändern. KCMS braucht volle Rechte auf diese Datenbank: Tabellen anlegen, ändern und löschen, auch mit Fremdschlüsseln. Bei manchen Hostern gibt es für eine Datenbank mehrere Benutzer – wähle den mit vollen Rechten.",
       failed:
         "Die Verbindung konnte gerade nicht geprüft werden. Bitte versuche es später erneut.",
     },

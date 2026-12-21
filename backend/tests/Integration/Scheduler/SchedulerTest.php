@@ -20,14 +20,17 @@ use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
+use Kcms\Core\Scheduler\PublicApi\UnknownJobs;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 /**
  * The scheduler against the database (ADR 033): the expiry job, the lock,
- * and the retry of failed jobs.
+ * the retry of failed jobs, and forced runs of named jobs.
  *
  * @internal
  *
@@ -202,6 +205,112 @@ final class SchedulerTest extends DatabaseTestCase
         self::assertSame(2, $job->runs);
     }
 
+    public function testAListedJobRunsAlthoughItIsNotDue(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+        $this->scheduler($clock, $job)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+
+        $report = $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+
+        self::assertSame(RunStatus::Ran, $report->status);
+        self::assertEquals([new JobRun('test.done', JobOutcome::Done)], $report->jobs);
+        self::assertSame(2, $job->runs);
+    }
+
+    public function testOnlyTheListedJobsRunInTheGivenOrder(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $first = new RecordingJob('test.first', 600, JobResult::Done);
+        $second = new RecordingJob('test.second', 600, JobResult::MoreWork);
+        $unlisted = new RecordingJob('test.unlisted', 600, JobResult::Done);
+
+        $report = $this->scheduler($clock, $first, $second, $unlisted)->runJobs(['test.second', 'test.first'], TimeBudget::of($clock, 20));
+
+        self::assertEquals([new JobRun('test.second', JobOutcome::MoreWork), new JobRun('test.first', JobOutcome::Done)], $report->jobs);
+        self::assertSame(0, $unlisted->runs);
+    }
+
+    public function testAJobListedTwiceRunsOnce(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+
+        $report = $this->scheduler($clock, $job)->runJobs(['test.done', ExpiryJob::ID, 'test.done'], TimeBudget::of($clock, 20));
+
+        self::assertEquals([new JobRun('test.done', JobOutcome::Done), new JobRun(ExpiryJob::ID, JobOutcome::Done)], $report->jobs);
+        self::assertSame(1, $job->runs);
+    }
+
+    public function testAnUnknownJobIsRefusedBeforeAnythingRuns(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+
+        try {
+            $this->scheduler($clock, $job)->runJobs(['test.done', 'test.missing', 'test.other'], TimeBudget::of($clock, 20));
+            self::fail('Unknown jobs must be refused.');
+        } catch (UnknownJobs $error) {
+            self::assertSame(['test.missing', 'test.other'], $error->jobIds);
+            self::assertStringContainsString('test.missing', $error->getMessage());
+        }
+
+        self::assertSame(0, $job->runs);
+        self::assertSame(0, self::rowCount($this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM core_scheduler_job')));
+    }
+
+    public function testAHeldLockStopsAForcedRun(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+        self::assertNotNull(new RunnerLock($this->persistence)->acquire($clock->now()->getTimestamp(), 60));
+
+        $report = $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+
+        self::assertSame(RunStatus::Locked, $report->status);
+        self::assertSame(0, $job->runs);
+    }
+
+    public function testListedJobsAfterTheEndOfTheBudgetAreLeftOut(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $slow = new SlowJob('test.slow', $clock, 20);
+        $later = new RecordingJob('test.later', 600, JobResult::Done);
+
+        $report = $this->scheduler($clock, $slow, $later)->runJobs(['test.slow', 'test.later'], TimeBudget::of($clock, 20));
+
+        self::assertEquals([new JobRun('test.slow', JobOutcome::Done)], $report->jobs);
+        self::assertSame(0, $later->runs);
+    }
+
+    public function testAForcedJobIsDueAgainAfterItsInterval(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $job = new RecordingJob('test.done', 600, JobResult::Done);
+
+        $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+        $clock->advance(599);
+        $this->scheduler($clock, $job)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+        self::assertSame(1, $job->runs);
+
+        $clock->advance(1);
+        $this->scheduler($clock, $job)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+        self::assertSame(2, $job->runs);
+    }
+
+    public function testAForcedRunIsMarkedInTheLog(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $log = new SchedulerLog();
+
+        $this->schedulerLoggingTo($log, $clock, new RecordingJob('test.done', 600, JobResult::Done))->runJobs(['test.done'], TimeBudget::of($clock, 20));
+
+        self::assertSame([['job' => 'test.done', 'trigger' => 'Manual', 'forced' => true]], array_map(
+            static fn (array $context): array => array_intersect_key($context, ['job' => true, 'trigger' => true, 'forced' => true]),
+            $log->contexts('Scheduled job ran'),
+        ));
+    }
+
     private function trigger(Clock $clock, Job $job, Trigger $trigger): RunStatus
     {
         return $this->scheduler($clock, $job)->runDueWork($trigger, TimeBudget::of($clock, 20))->status;
@@ -209,10 +318,15 @@ final class SchedulerTest extends DatabaseTestCase
 
     private function scheduler(Clock $clock, Job ...$jobs): Scheduler
     {
+        return $this->schedulerLoggingTo(new NullLogger(), $clock, ...$jobs);
+    }
+
+    private function schedulerLoggingTo(LoggerInterface $logger, Clock $clock, Job ...$jobs): Scheduler
+    {
         return new Scheduler(
             $this->persistence,
             $clock,
-            new NullLogger(),
+            $logger,
             new InstallationPaths('/code', $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_values($jobs),
             [new ExpiringTable('access_session'), new ExpiringTable('access_login_attempt'), new ExpiringTable('core_log')],
@@ -287,5 +401,66 @@ final class SteppingClock implements Clock
         $this->now = $now->modify('+1 second');
 
         return $now;
+    }
+}
+
+/**
+ * A job that takes the given seconds of a frozen clock and is done.
+ */
+final class SlowJob implements Job
+{
+    public function __construct(
+        private readonly string $id,
+        private readonly FrozenClock $clock,
+        private readonly int $seconds,
+    ) {}
+
+    public function id(): string
+    {
+        return $this->id;
+    }
+
+    public function interval(): int
+    {
+        return 600;
+    }
+
+    public function run(TimeBudget $budget): JobResult
+    {
+        $this->clock->advance($this->seconds);
+
+        return JobResult::Done;
+    }
+}
+
+/**
+ * A logger that keeps the context of every record.
+ */
+final class SchedulerLog extends AbstractLogger
+{
+    /** @var list<array{string, array<mixed>}> */
+    private array $records = [];
+
+    /**
+     * @param array<mixed> $context
+     */
+    public function log(mixed $level, string|\Stringable $message, array $context = []): void
+    {
+        $this->records[] = [(string) $message, $context];
+    }
+
+    /**
+     * @return list<array<mixed>> the contexts of the records with the given message
+     */
+    public function contexts(string $message): array
+    {
+        $contexts = [];
+        foreach ($this->records as [$recorded, $context]) {
+            if ($recorded === $message) {
+                $contexts[] = $context;
+            }
+        }
+
+        return $contexts;
     }
 }

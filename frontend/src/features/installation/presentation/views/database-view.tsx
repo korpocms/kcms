@@ -19,6 +19,7 @@ export type DatabaseStatus =
   | { readonly kind: "idle" }
   | { readonly kind: "submitting" }
   | { readonly kind: "connection-failed" }
+  | { readonly kind: "privilege-missing" }
   | { readonly kind: "failed" };
 
 /**
@@ -116,6 +117,8 @@ function notice(status: DatabaseStatus, messages: DatabaseMessages): ReactNode {
       return null;
     case "connection-failed":
       return <MolNotice tone="danger" text={messages.connectionFailed} />;
+    case "privilege-missing":
+      return <MolNotice tone="danger" text={messages.privilegeMissing} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.failed} />;
   }
@@ -151,6 +154,7 @@ function submitState(status: DatabaseStatus): "enabled" | "pending" {
       return "pending";
     case "idle":
     case "connection-failed":
+    case "privilege-missing":
     case "failed":
       return "enabled";
   }

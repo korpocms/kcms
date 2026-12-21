@@ -75,6 +75,7 @@ export type ClaimOutcome =
 export type DatabaseOutcome =
   | { readonly kind: "configured"; readonly status: SetupStatus }
   | { readonly kind: "connection-failed" }
+  | { readonly kind: "privilege-missing" }
   | SetupInterruption;
 
 /**

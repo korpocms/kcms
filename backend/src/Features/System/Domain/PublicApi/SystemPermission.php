@@ -14,6 +14,7 @@ use Kcms\Core\Security\PublicApi\Permission;
 enum SystemPermission: string implements Permission
 {
     case RunJobs = 'system.jobs.run';
+    case ReadInfo = 'system.info.read';
 
     public function permissionName(): string
     {

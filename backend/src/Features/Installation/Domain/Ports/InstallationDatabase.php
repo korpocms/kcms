@@ -6,6 +6,7 @@ namespace Kcms\Features\Installation\Domain\Ports;
 
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
 use Kcms\Features\Installation\Domain\Model\DatabaseSuggestion;
+use Kcms\Features\Installation\Domain\Model\DatabaseTestFailure;
 
 /**
  * The database connection of the installation and its core schema.
@@ -13,11 +14,10 @@ use Kcms\Features\Installation\Domain\Model\DatabaseSuggestion;
 interface InstallationDatabase
 {
     /**
-     * Connects with these settings and runs a trivial query.
-     *
-     * @return null|string null if the connection works, otherwise why it failed
+     * Connects with these settings and tries the schema changes the
+     * migrations make; null if both work.
      */
-    public function test(DatabaseConnection $connection): ?string;
+    public function test(DatabaseConnection $connection): ?DatabaseTestFailure;
 
     /**
      * Writes the connection to the configuration of the installation.

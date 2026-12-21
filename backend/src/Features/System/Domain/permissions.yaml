@@ -2,3 +2,5 @@
 # turns this catalog into the PHP enum SystemPermission (ADR 029).
 RunJobs:
   name: system.jobs.run
+ReadInfo:
+  name: system.info.read

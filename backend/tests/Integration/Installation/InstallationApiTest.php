@@ -106,6 +106,24 @@ final class InstallationApiTest extends DatabaseTestCase
         self::assertSame(['displayName' => 'Anna', 'email' => self::EMAIL], self::body($login)['user']);
     }
 
+    public function testAUserWithoutSchemaRightsIsRefused(): void
+    {
+        $this->call('v1/installation.status', []);
+        $token = self::claimToken($this->call('v1/installation.claim', ['code' => $this->setupCode()]));
+        $restricted = new RestrictedDatabaseUser();
+        $restricted->create();
+
+        try {
+            $response = $this->call('v1/installation.database.configure', [...self::connection(), 'user' => RestrictedDatabaseUser::USER, 'password' => $restricted->password], $token);
+        } finally {
+            $restricted->drop();
+            $restricted->close();
+        }
+
+        self::assertSame([422, 6], [$response->status, self::body($response)['code']]);
+        self::assertFileDoesNotExist($this->dataDirectory->path.'/config/database.php');
+    }
+
     public function testStepsNeedTheClaim(): void
     {
         $this->call('v1/installation.status', []);
