@@ -250,12 +250,18 @@ export interface components {
       readonly id: string;
       readonly displayName: string;
       readonly sortOrder: number;
+      readonly abbreviation: string | null;
+      readonly isCharge: boolean;
     };
     /** @description A new or changed position. */
     readonly PositionInput: {
       /** @description The position to change, or null for a new position. */
       readonly id: string | null;
       readonly displayName: string;
+      /** @description The short form written behind a holder's name, such as x for Senior, or null for none. Blank counts as null. */
+      readonly abbreviation: string | null;
+      /** @description Whether the position is a Charge, which the Convent discharges and whose abbreviation is written behind its holders' names, rather than an Amt. */
+      readonly isCharge: boolean;
     };
     /** @description The positions. */
     readonly PositionList: {

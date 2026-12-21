@@ -15,7 +15,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class PositionInputHydrator
 {
-    private const array PROPERTIES = ['id', 'displayName'];
+    private const array PROPERTIES = ['id', 'displayName', 'abbreviation', 'isCharge'];
 
     /**
      * @throws RequestValidationFailed with every violation when the data does not match the schema
@@ -91,6 +91,36 @@ final class PositionInputHydrator
             $valid = false;
         }
 
+        $abbreviationValue = null;
+        if (array_key_exists('abbreviation', $input)) {
+            if (is_string($input['abbreviation'])) {
+                $abbreviationValue = $input['abbreviation'];
+                if (mb_strlen($abbreviationValue) > 20) {
+                    $violations[] = new RequestViolation($pointer.'/abbreviation', 'must be at most 20 characters long');
+                    $valid = false;
+                }
+            } elseif (null !== $input['abbreviation']) {
+                $violations[] = new RequestViolation($pointer.'/abbreviation', 'must be a string or null');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/abbreviation', 'is required');
+            $valid = false;
+        }
+
+        $isChargeValue = null;
+        if (array_key_exists('isCharge', $input)) {
+            if (is_bool($input['isCharge'])) {
+                $isChargeValue = $input['isCharge'];
+            } else {
+                $violations[] = new RequestViolation($pointer.'/isCharge', 'must be a boolean');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/isCharge', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -98,6 +128,8 @@ final class PositionInputHydrator
         return new PositionInput(
             id: $idValue,
             displayName: $displayNameValue,
+            abbreviation: $abbreviationValue,
+            isCharge: $isChargeValue,
         );
     }
 }

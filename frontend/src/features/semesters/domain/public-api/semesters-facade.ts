@@ -30,6 +30,10 @@ export type PositionEntry = {
   readonly id: string;
   readonly displayName: string;
   readonly sortOrder: number;
+  /** Written behind a holder's name, such as "x" for Senior. */
+  readonly abbreviation: string | null;
+  /** A Charge is discharged by the Convent; any other position is an Amt. */
+  readonly isCharge: boolean;
 };
 
 /**
@@ -61,10 +65,15 @@ export type SemestersFacade = {
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
   positions(): Promise<readonly PositionEntry[]>;
-  /** Creates a position at the end when id is null, otherwise changes it. */
+  /**
+   * Creates a position at the end when id is null, otherwise changes it.
+   * A blank abbreviation means none.
+   */
   savePosition(
     id: string | null,
     displayName: string,
+    abbreviation: string,
+    isCharge: boolean,
   ): Promise<SemestersChangeOutcome>;
   /** Puts the positions in the order of the IDs. */
   reorderPositions(ids: readonly string[]): Promise<SemestersChangeOutcome>;
@@ -100,8 +109,13 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
     positions: () => gateway().positions(),
-    savePosition: (id, displayName) =>
-      gateway().savePosition({ id, displayName: displayName.trim() }),
+    savePosition: (id, displayName, abbreviation, isCharge) =>
+      gateway().savePosition({
+        id,
+        displayName: displayName.trim(),
+        abbreviation: abbreviation.trim() === "" ? null : abbreviation.trim(),
+        isCharge,
+      }),
     reorderPositions: (ids) => gateway().reorderPositions(ids),
     deletePosition: (id) => gateway().deletePosition(id),
     addAssignment: (semesterId, positionId, memberId) =>

@@ -7,8 +7,13 @@ const loaded: PositionsState = {
   list: {
     kind: "loaded",
     positions: [
-      { id: "p-1", displayName: "Senior" },
-      { id: "p-2", displayName: "Kassenwart" },
+      { id: "p-1", displayName: "Senior", abbreviation: "x", isCharge: true },
+      {
+        id: "p-2",
+        displayName: "Kassenwart",
+        abbreviation: null,
+        isCharge: false,
+      },
     ],
   },
   selectedId: undefined,
@@ -22,11 +27,18 @@ const loaded: PositionsState = {
 const existing: PositionsState = {
   ...loaded,
   selectedId: "p-1",
-  detail: { kind: "existing", displayName: "Senior" },
+  detail: {
+    kind: "existing",
+    displayName: "Senior",
+    abbreviation: "x",
+    isCharge: true,
+  },
 };
 
 const form = {
   displayName: "Senior",
+  abbreviation: "x",
+  kind: "charge",
   nameProblem: "none",
 } as const;
 
@@ -47,6 +59,8 @@ const meta = preview.meta({
     onMove: fn(),
     permissionsSection: () => null,
     onDisplayNameChange: fn(),
+    onAbbreviationChange: fn(),
+    onKindChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -82,7 +96,12 @@ export const Create = meta.story({
       notice: "refused",
       dialog: {
         kind: "create",
-        form: { displayName: "", nameProblem: "invalid" },
+        form: {
+          displayName: "",
+          abbreviation: "",
+          kind: "charge",
+          nameProblem: "invalid",
+        },
       },
     },
   },

@@ -13,6 +13,8 @@ type Dialog = "none" | "create" | "rename" | "delete";
 
 const EMPTY_FORM: PositionForm = {
   displayName: "",
+  abbreviation: "",
+  kind: "charge",
   nameProblem: "none",
 };
 
@@ -49,7 +51,12 @@ export function usePositionsViewModel(facade: SemestersFacade) {
     detail:
       selected === undefined
         ? { kind: "none" }
-        : { kind: "existing", displayName: selected.displayName },
+        : {
+            kind: "existing",
+            displayName: selected.displayName,
+            abbreviation: selected.abbreviation,
+            isCharge: selected.isCharge,
+          },
     dialog: dialogState(dialog, form, selected?.displayName ?? ""),
     notice: change.notice,
     toast: change.toast,
@@ -67,10 +74,16 @@ export function usePositionsViewModel(facade: SemestersFacade) {
       open("rename", {
         ...EMPTY_FORM,
         displayName: selected?.displayName ?? "",
+        abbreviation: selected?.abbreviation ?? "",
+        kind: selected?.isCharge === false ? "office" : "charge",
       }),
     onDelete: () => open("delete", form),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
+    onAbbreviationChange: (abbreviation: string) =>
+      setForm({ ...form, abbreviation }),
+    onKindChange: (kind: string) =>
+      setForm({ ...form, kind: kind === "office" ? "office" : "charge" }),
     onMove: (id: string, toIndex: number) => {
       const list = positions.data ?? [];
       const moved = list.find((position) => position.id === id);
@@ -100,6 +113,8 @@ export function usePositionsViewModel(facade: SemestersFacade) {
               facade.savePosition(
                 dialog === "rename" ? (selectedId ?? null) : null,
                 form.displayName,
+                form.abbreviation,
+                form.kind === "charge",
               ),
             { toast: "saved", onDone: close },
           );

@@ -113,7 +113,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $this->created[] = ['semesters_semester', $semester];
         $overlap = $this->call('v1/semesters.save', ['id' => null, 'displayName' => 'Overlap', 'startsOn' => '2190-03-01', 'endsOn' => '2190-09-30'], $this->token);
         self::assertSame(422, $overlap->status);
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Senior'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Senior', 'abbreviation' => 'x', 'isCharge' => true], $this->token));
         $this->created[] = ['semesters_position', $position];
 
         $details = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
@@ -195,7 +195,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
         $this->created[] = ['members_member', $member];
         $this->call('v1/members.statusChanges.add', ['memberId' => $member, 'statusId' => $status, 'since' => '2000-01-01'], $this->token);
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
         // Inserted directly: a semester through the API would collide with
         // the development data's current semester.

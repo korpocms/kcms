@@ -64,8 +64,13 @@ include today; between semesters there is none.
 
 ### Positions are held per semester
 
-Positions are configured by administrators with a display name, a sort
-order, and permissions. In each semester any number of members can
+Positions are configured by administrators with a display name, an
+optional abbreviation, a sort order, and permissions. A position is
+either a Charge or an Amt: Chargen, such as Senior (x) or Fuchsmajor
+(FM), are discharged by the Convent and their abbreviations are written
+behind their holders' names; Ämter, such as Fotowart, are not. The app
+calls the positions "Funktionen" and their holders "Funktionsträger".
+In each semester any number of members can
 hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
 held.

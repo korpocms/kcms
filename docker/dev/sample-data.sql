@@ -24,11 +24,11 @@ HAVING SUM(display_name = 'Bursch') = 0 OR COUNT(*) = 0;
 SET @fux = (SELECT id FROM members_status WHERE display_name = 'Fux' ORDER BY sort_order LIMIT 1);
 SET @bursch = (SELECT id FROM members_status WHERE display_name = 'Bursch' ORDER BY sort_order LIMIT 1);
 
-INSERT INTO semesters_position (id, display_name, sort_order)
-SELECT '5a3e0000-0000-4000-8000-000000000011', 'Senior', COALESCE(MAX(sort_order) + 1, 0) FROM semesters_position
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000011', 'Senior', COALESCE(MAX(sort_order) + 1, 0), 'x', 1 FROM semesters_position
 HAVING SUM(display_name = 'Senior') = 0 OR COUNT(*) = 0;
-INSERT INTO semesters_position (id, display_name, sort_order)
-SELECT '5a3e0000-0000-4000-8000-000000000012', 'Fuchsmajor', COALESCE(MAX(sort_order) + 1, 0) FROM semesters_position
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000012', 'Fuchsmajor', COALESCE(MAX(sort_order) + 1, 0), 'FM', 1 FROM semesters_position
 HAVING SUM(display_name = 'Fuchsmajor') = 0 OR COUNT(*) = 0;
 SET @senior = (SELECT id FROM semesters_position WHERE display_name = 'Senior' ORDER BY sort_order LIMIT 1);
 SET @fuchsmajor = (SELECT id FROM semesters_position WHERE display_name = 'Fuchsmajor' ORDER BY sort_order LIMIT 1);

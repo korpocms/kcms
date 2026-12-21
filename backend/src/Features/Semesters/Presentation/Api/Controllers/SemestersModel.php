@@ -40,7 +40,7 @@ final class SemestersModel
 
     public static function position(PositionView $position): Position
     {
-        return new Position($position->id, $position->displayName, $position->sortOrder);
+        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
     }
 
     public static function problem(SemestersFailed $failed): HttpProblem

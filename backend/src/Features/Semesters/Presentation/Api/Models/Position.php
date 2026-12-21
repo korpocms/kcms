@@ -15,6 +15,8 @@ final readonly class Position implements \JsonSerializable
         public string $id,
         public string $displayName,
         public int $sortOrder,
+        public ?string $abbreviation,
+        public bool $isCharge,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -23,6 +25,8 @@ final readonly class Position implements \JsonSerializable
         $data->id = $this->id;
         $data->displayName = $this->displayName;
         $data->sortOrder = $this->sortOrder;
+        $data->abbreviation = $this->abbreviation;
+        $data->isCharge = $this->isCharge;
 
         return $data;
     }

@@ -98,10 +98,11 @@ final readonly class SemesterService
     /**
      * @throws SemestersRejected if a position to change does not exist
      */
-    public function savePosition(?string $id, string $displayName): Position
+    public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): Position
     {
         $sortOrder = null === $id ? $this->store->nextPositionSortOrder() : $this->position($id)->sortOrder;
-        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder);
+        $abbreviation = trim($abbreviation ?? '');
+        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
         $this->store->savePosition($position);
 
         return $position;

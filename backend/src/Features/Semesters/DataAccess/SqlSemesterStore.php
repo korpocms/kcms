@@ -78,9 +78,9 @@ final readonly class SqlSemesterStore implements SemesterStore
     public function savePosition(Position $position): void
     {
         $this->persistence->executeStatement(
-            'INSERT INTO semesters_position (id, display_name, sort_order) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order)',
-            [$position->id, $position->displayName, $position->sortOrder],
+            'INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), abbreviation = VALUES(abbreviation), is_charge = VALUES(is_charge)',
+            [$position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge ? 1 : 0],
         );
     }
 
@@ -154,7 +154,15 @@ final readonly class SqlSemesterStore implements SemesterStore
      */
     private static function positionOf(array $row): Position
     {
-        return new Position(self::string($row, 'id'), self::string($row, 'display_name'), (int) self::string($row, 'sort_order'));
+        $abbreviation = $row['abbreviation'] ?? null;
+
+        return new Position(
+            self::string($row, 'id'),
+            self::string($row, 'display_name'),
+            (int) self::string($row, 'sort_order'),
+            null === $abbreviation ? null : self::string($row, 'abbreviation'),
+            '1' === self::string($row, 'is_charge'),
+        );
     }
 
     /**

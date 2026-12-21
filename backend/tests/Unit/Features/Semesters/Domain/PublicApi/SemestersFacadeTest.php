@@ -83,7 +83,7 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'positions' => [static function (SemestersFacade $facade): void { $facade->positions(); }];
 
-        yield 'savePosition' => [static function (SemestersFacade $facade): void { $facade->savePosition(null, 'Senior'); }];
+        yield 'savePosition' => [static function (SemestersFacade $facade): void { $facade->savePosition(null, 'Senior', 'x', true); }];
 
         yield 'reorderPositions' => [static function (SemestersFacade $facade): void { $facade->reorderPositions(['p-1']); }];
 

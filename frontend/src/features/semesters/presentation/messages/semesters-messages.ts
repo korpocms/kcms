@@ -78,8 +78,18 @@ export const semestersMessages = defineCatalog({
         "Lege die Funktionen an, die Mitglieder in einem Semester innehaben können.",
       create: "Neue Funktion",
       newTitle: "Neue Funktion",
-      editTitle: "Funktion umbenennen",
+      editTitle: "Funktion bearbeiten",
       details: "Funktion",
+      abbreviation: "Kürzel",
+      abbreviationHint:
+        "Steht bei Chargen hinter dem Namen, etwa x für den Senior.",
+      abbreviationValue: (abbreviation: string | null): string =>
+        abbreviation ?? "Keins",
+      summary: (kind: string, abbreviation: string | null): string =>
+        abbreviation === null ? kind : `${kind} · ${abbreviation}`,
+      kind: "Art",
+      charge: "Charge",
+      office: "Amt",
       delete: "Funktion löschen",
       deleteHint:
         "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",

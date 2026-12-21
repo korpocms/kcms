@@ -24,6 +24,8 @@ export type SemestersGateway = {
   savePosition(position: {
     readonly id: string | null;
     readonly displayName: string;
+    readonly abbreviation: string | null;
+    readonly isCharge: boolean;
   }): Promise<ChangeOutcome>;
   reorderPositions(ids: readonly string[]): Promise<ChangeOutcome>;
   deletePosition(id: string): Promise<ChangeOutcome>;

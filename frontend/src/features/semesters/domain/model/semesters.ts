@@ -33,6 +33,10 @@ export type Position = {
   readonly id: string;
   readonly displayName: string;
   readonly sortOrder: number;
+  /** Written behind a holder's name, such as "x" for Senior. */
+  readonly abbreviation: string | null;
+  /** A Charge is discharged by the Convent; any other position is an Amt. */
+  readonly isCharge: boolean;
 };
 
 /**

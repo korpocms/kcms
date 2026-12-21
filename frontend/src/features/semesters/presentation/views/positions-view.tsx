@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -37,14 +38,18 @@ export type PositionListState =
       readonly positions: readonly {
         readonly id: string;
         readonly displayName: string;
+        readonly abbreviation: string | null;
+        readonly isCharge: boolean;
       }[];
     };
 
 /**
- * A new or existing position as typed.
+ * A new or existing position as typed: a Charge or an Amt ("office").
  */
 export type PositionForm = {
   readonly displayName: string;
+  readonly abbreviation: string;
+  readonly kind: "charge" | "office";
   readonly nameProblem: FieldProblem;
 };
 
@@ -53,7 +58,12 @@ export type PositionForm = {
  */
 export type PositionDetailState =
   | { readonly kind: "none" }
-  | { readonly kind: "existing"; readonly displayName: string };
+  | {
+      readonly kind: "existing";
+      readonly displayName: string;
+      readonly abbreviation: string | null;
+      readonly isCharge: boolean;
+    };
 
 /**
  * The open dialog: none, creating or renaming a position, or confirming
@@ -80,6 +90,9 @@ export type PositionsState = {
 
 type Messages = (typeof semestersMessages)["de-DE"];
 
+const CHARGE: PositionForm["kind"] = "charge";
+const OFFICE: PositionForm["kind"] = "office";
+
 type Props = {
   state: PositionsState;
   navigation: ReactNode;
@@ -90,6 +103,8 @@ type Props = {
   onMove: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
+  onAbbreviationChange: (value: string) => void;
+  onKindChange: (value: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -159,6 +174,7 @@ function positionList(props: Props, messages: Messages): ReactNode {
           items={list.positions.map((position) => ({
             id: position.id,
             label: position.displayName,
+            detail: summary(position, messages),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
@@ -183,6 +199,16 @@ function detail(props: Props, messages: Messages): ReactNode {
               {
                 label: messages.common.displayName,
                 value: state.detail.displayName,
+              },
+              {
+                label: messages.positions.abbreviation,
+                value: messages.positions.abbreviationValue(
+                  state.detail.abbreviation,
+                ),
+              },
+              {
+                label: messages.positions.kind,
+                value: kindLabel(state.detail.isCharge, messages),
               },
             ]}
             action={{ label: messages.common.edit, onPress: props.onRename }}
@@ -246,7 +272,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.positions.newTitle}
-          fields={nameField(state.dialog.form, props, messages)}
+          fields={formFields(state.dialog.form, props, messages)}
         />
       );
     case "rename":
@@ -254,7 +280,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.positions.editTitle}
-          fields={nameField(state.dialog.form, props, messages)}
+          fields={formFields(state.dialog.form, props, messages)}
         />
       );
     case "delete":
@@ -273,21 +299,58 @@ function dialog(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function nameField(
+function formFields(
   form: PositionForm,
   props: Props,
   messages: Messages,
 ): ReactNode {
   return (
-    <MolTextField
-      label={messages.common.displayName}
-      value={form.displayName}
-      onChange={props.onDisplayNameChange}
-      autoComplete="off"
-      isRequired={true}
-      error={fieldError(form.nameProblem, messages.common.nameMissing)}
-    />
+    <>
+      <MolTextField
+        label={messages.common.displayName}
+        value={form.displayName}
+        onChange={props.onDisplayNameChange}
+        autoComplete="off"
+        isRequired={true}
+        error={fieldError(form.nameProblem, messages.common.nameMissing)}
+      />
+      <MolTextField
+        label={messages.positions.abbreviation}
+        value={form.abbreviation}
+        onChange={props.onAbbreviationChange}
+        autoComplete="off"
+        hint={messages.positions.abbreviationHint}
+      />
+      <AtomSelect
+        label={messages.positions.kind}
+        value={form.kind}
+        options={[
+          { value: CHARGE, label: messages.positions.charge },
+          { value: OFFICE, label: messages.positions.office },
+        ]}
+        onChange={props.onKindChange}
+      />
+    </>
   );
+}
+
+function summary(
+  position: { abbreviation: string | null; isCharge: boolean },
+  messages: Messages,
+): string {
+  return messages.positions.summary(
+    kindLabel(position.isCharge, messages),
+    position.abbreviation,
+  );
+}
+
+function kindLabel(isCharge: boolean, messages: Messages): string {
+  switch (isCharge) {
+    case true:
+      return messages.positions.charge;
+    case false:
+      return messages.positions.office;
+  }
 }
 
 function pageNotice(state: PositionsState, messages: Messages): ReactNode {

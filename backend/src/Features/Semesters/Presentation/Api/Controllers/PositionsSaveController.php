@@ -23,7 +23,7 @@ final readonly class PositionsSaveController implements OperationHandler
         $input = PositionInputHydrator::hydrate($request->jsonObject());
 
         try {
-            return Response::model(SemestersModel::position($this->semesters->savePosition($input->id, $input->displayName)));
+            return Response::model(SemestersModel::position($this->semesters->savePosition($input->id, $input->displayName, $input->abbreviation, $input->isCharge)));
         } catch (SemestersFailed $failed) {
             throw SemestersModel::problem($failed);
         }

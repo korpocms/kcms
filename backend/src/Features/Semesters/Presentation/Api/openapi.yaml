@@ -517,9 +517,20 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        abbreviation:
+          type:
+            - string
+            - "null"
+          description: The short form written behind a holder's name, such as x for Senior, or null for none. Blank counts as null.
+          maxLength: 20
+        isCharge:
+          type: boolean
+          description: Whether the position is a Charge, which the Convent discharges and whose abbreviation is written behind its holders' names, rather than an Amt.
       required:
         - id
         - displayName
+        - abbreviation
+        - isCharge
       additionalProperties: false
     PositionList:
       type: object
@@ -542,10 +553,18 @@ components:
           type: string
         sortOrder:
           type: integer
+        abbreviation:
+          type:
+            - string
+            - "null"
+        isCharge:
+          type: boolean
       required:
         - id
         - displayName
         - sortOrder
+        - abbreviation
+        - isCharge
       additionalProperties: false
     MemberChoiceList:
       type: object

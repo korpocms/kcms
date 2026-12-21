@@ -105,11 +105,11 @@ final class SemestersFacade
      *
      * @throws SemestersFailed if a position to change does not exist
      */
-    public function savePosition(?string $id, string $displayName): PositionView
+    public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): PositionView
     {
         $this->security->require(SemestersPermission::Manage);
 
-        return self::positionView(self::attempt(fn (): Position => $this->assembly()->semesters()->savePosition($id, $displayName)));
+        return self::positionView(self::attempt(fn (): Position => $this->assembly()->semesters()->savePosition($id, $displayName, $abbreviation, $isCharge)));
     }
 
     /**
@@ -217,7 +217,7 @@ final class SemestersFacade
 
     private static function positionView(Position $position): PositionView
     {
-        return new PositionView($position->id, $position->displayName, $position->sortOrder);
+        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
     }
 
     private function assembly(): SemestersAssembly
