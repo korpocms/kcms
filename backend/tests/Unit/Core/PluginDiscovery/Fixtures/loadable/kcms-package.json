@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "loadable-fixture",
+  "type": "plugin",
+  "version": "1.0.0",
+  "name": "Fixture",
+  "publisher": "KCMS tests",
+  "requires": { "php": ">=8.5", "contract": "^0.1" },
+  "backend": { "entry": "KcmsPlugin\\LoadableFixture\\FixturePlugin", "autoload": "backend/src" }
+}

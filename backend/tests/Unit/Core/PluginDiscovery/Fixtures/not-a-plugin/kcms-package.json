@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "not-a-plugin",
+  "type": "plugin",
+  "version": "1.0.0",
+  "name": "Fixture",
+  "publisher": "KCMS tests",
+  "requires": { "php": ">=8.5", "contract": "^0.1" },
+  "backend": { "entry": "KcmsPlugin\\NotAPlugin\\FixturePlugin", "autoload": "backend/src" }
+}
