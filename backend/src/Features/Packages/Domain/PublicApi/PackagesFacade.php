@@ -59,15 +59,41 @@ final class PackagesFacade
      * settles is any request, also an anonymous one, and it never returns
      * data.
      *
-     * @param string              $updateId  the update the pause names
-     * @param \Closure(): ?string $smokeTest the problem of the new code, or null if it is healthy
+     * @param string $updateId the update the pause names
      *
      * @return bool whether the pause ended with the new code active
      */
     #[Unprotected]
-    public function settleUpdate(string $updateId, \Closure $smokeTest): bool
+    public function settleUpdate(string $updateId, SmokeTest $smokeTest): bool
     {
-        return $this->assembly()->updateVerification()->settle($updateId, $smokeTest);
+        return $this->assembly()->updateVerification()->settle($updateId, static function () use ($smokeTest): ?string {
+            $failure = $smokeTest->run();
+
+            return null === $failure ? null : self::smokeTestText($failure);
+        });
+    }
+
+    /**
+     * The problem of the new code as the text the update records for the
+     * administrators.
+     */
+    private static function smokeTestText(RunSmokeTestFailure $failure): string
+    {
+        return match (true) {
+            $failure instanceof SmokeTestError => match ($failure) {
+                SmokeTestError::Crashed => 'The health check failed with an unexpected error; see the log.',
+                SmokeTestError::DatabaseUnreachable => 'The database does not answer.',
+                SmokeTestError::MigrationsDirectoryMissing => 'The state of the core migrations cannot be read: DirectoryMissing.',
+                SmokeTestError::MigrationsInvalid => 'The state of the core migrations cannot be read: MigrationFailed.',
+                SmokeTestError::MigrationsDatabaseFailed => 'The state of the core migrations cannot be read: DatabaseFailed.',
+                SmokeTestError::OriginsFileUnreadable => 'The instance origins cannot be read: FileUnreadable.',
+                SmokeTestError::OriginsFileMalformed => 'The instance origins cannot be read: FileMalformed.',
+                SmokeTestError::OriginsEntryInvalid => 'The instance origins cannot be read: EntryInvalid.',
+            },
+            $failure instanceof SmokeTestMigrationsPending => 'Core migrations have not run: '.implode(', ', $failure->versions),
+            $failure instanceof SmokeTestOperationFailed => sprintf('The API operation %s answered %d.', $failure->operation, $failure->status),
+            $failure instanceof SmokeTestPageFailed => sprintf('The public page answered %d.', $failure->status),
+        };
     }
 
     private function assembly(): PackagesAssembly

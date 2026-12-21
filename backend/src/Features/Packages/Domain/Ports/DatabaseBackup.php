@@ -10,11 +10,16 @@ namespace Kcms\Features\Packages\Domain\Ports;
  */
 interface DatabaseBackup
 {
-    public function take(string $file): void;
+    /**
+     * Writes the snapshot to the file. Null on success.
+     */
+    #[\NoDiscard]
+    public function take(string $file): ?TakeBackupFailure;
 
     /**
      * Drops the tables in scope, including tables created since, and
-     * restores those of the snapshot.
+     * restores those of the snapshot. Null on success.
      */
-    public function restore(string $file): void;
+    #[\NoDiscard]
+    public function restore(string $file): ?RestoreBackupFailure;
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Ports;
 
 use Kcms\Features\Packages\Domain\Model\PackageType;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 
 /**
  * The files of an update: its work directory in tmp/ of the data
@@ -17,54 +16,59 @@ interface PackageWorkspace
     /**
      * The work directory of the update, created if needed.
      */
-    public function workDirectory(string $updateId): string;
+    #[\NoDiscard]
+    public function workDirectory(string $updateId): string|WorkDirectoryFailure;
 
-    public function removeWorkDirectory(string $updateId): void;
+    /**
+     * Removes the work directory of the update. Null on success.
+     */
+    #[\NoDiscard]
+    public function removeWorkDirectory(string $updateId): ?RemoveWorkDirectoryFailure;
 
     /**
      * The SHA-256 digest and size of a file.
      *
-     * @return array{string, int}
+     * @return array{string, int}|DigestFailure
      */
-    public function digest(string $file): array;
+    #[\NoDiscard]
+    public function digest(string $file): array|DigestFailure;
 
     /**
      * Extracts a package archive into an empty directory. Absolute paths,
      * ".." segments, symbolic links, and files outside the role
-     * directories of the type are rejected (ADR 014).
-     *
-     * @throws UpdateRejected
+     * directories of the type are rejected (ADR 014). Null on success.
      */
-    public function extract(string $archive, string $directory, PackageType $type): void;
+    #[\NoDiscard]
+    public function extract(string $archive, string $directory, PackageType $type): ?ExtractPackageFailure;
 
     /**
      * The decoded manifest kcms-package.json of an extracted package.
      *
-     * @return array<mixed>
-     *
-     * @throws UpdateRejected
+     * @return array<mixed>|ReadManifestFailure
      */
-    public function manifest(string $directory): array;
+    #[\NoDiscard]
+    public function manifest(string $directory): array|ReadManifestFailure;
 
     /**
      * Compiles every PHP file of the directory without running it.
      *
-     * @return list<string> the errors, empty if every file compiles
+     * @return CompileErrorsFailure|list<string> the errors, empty if every file compiles
      */
-    public function compileErrors(string $directory): array;
+    #[\NoDiscard]
+    public function compileErrors(string $directory): array|CompileErrorsFailure;
 
     /**
      * Moves the staged core release to its version directory and returns
      * it. A leftover of an earlier attempt is replaced; the active release
      * never is.
-     *
-     * @throws UpdateRejected
      */
-    public function placeRelease(string $stage, string $version, string $activeCodeDirectory): string;
+    #[\NoDiscard]
+    public function placeRelease(string $stage, string $version, string $activeCodeDirectory): PlaceReleaseFailure|string;
 
     /**
      * Removes a directory of installed code below the packages directory;
-     * any other path is left alone.
+     * any other path is left alone. Null on success.
      */
-    public function removeInstalled(string $directory): void;
+    #[\NoDiscard]
+    public function removeInstalled(string $directory): ?RemoveInstalledFailure;
 }

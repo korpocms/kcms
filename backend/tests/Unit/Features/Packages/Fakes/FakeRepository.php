@@ -6,7 +6,8 @@ namespace Kcms\Tests\Unit\Features\Packages\Fakes;
 
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\DownloadPackageFailure;
+use Kcms\Features\Packages\Domain\Ports\DownloadPackageUnexpectedStatus;
 use Kcms\Features\Packages\Domain\Ports\FetchFailure;
 use Kcms\Features\Packages\Domain\Ports\FetchUnexpectedStatus;
 use Kcms\Features\Packages\Domain\Ports\RecordCheckFailure;
@@ -38,9 +39,15 @@ final class FakeRepository implements RepositoryClient, SourceStore
         return $this->files[$url] ?? new FetchUnexpectedStatus(404);
     }
 
-    public function download(string $url, string $target, int $maxBytes): void
+    #[\NoDiscard]
+    public function download(string $url, string $target, int $maxBytes): ?DownloadPackageFailure
     {
-        file_put_contents($target, $this->files[$url] ?? throw new UpdateRejected('Request failed: 404 for '.$url));
+        if (!isset($this->files[$url])) {
+            return new DownloadPackageUnexpectedStatus(404);
+        }
+        file_put_contents($target, $this->files[$url]);
+
+        return null;
     }
 
     #[\NoDiscard]

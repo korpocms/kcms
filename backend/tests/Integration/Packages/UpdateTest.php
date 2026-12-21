@@ -135,7 +135,12 @@ final class UpdateTest extends DatabaseTestCase
         self::assertSame(['pending', 'download'], [$failed['status'], $failed['step']]);
         self::assertEquals(1, $failed['attempts']);
         self::assertIsString($failed['last_error']);
-        self::assertStringContainsString('Broken release', $failed['last_error']);
+        self::assertSame('verify: The health check failed with an unexpected error; see the log.', $failed['last_error']);
+        $crashes = $this->persistence->connection()->fetchFirstColumn('SELECT context FROM core_log WHERE message = ?', ['Update smoke test crashed']);
+        $this->persistence->connection()->executeStatement('DELETE FROM core_log WHERE message = ?', ['Update smoke test crashed']);
+        self::assertCount(1, $crashes);
+        self::assertIsString($crashes[0]);
+        self::assertStringContainsString('Broken release', $crashes[0]);
         self::assertSame('0.1.1', $this->pathsFile()['release']);
         self::assertSame($this->root.'/kcms/releases/0.1.1', $this->pathsFile()['code'] ?? null);
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');

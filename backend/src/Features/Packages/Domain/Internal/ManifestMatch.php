@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 
 /**
  * The manifest of a package is not a source of trust: its identity, type,
@@ -15,39 +14,42 @@ use Kcms\Features\Packages\Domain\Model\UpdateRejected;
  */
 final class ManifestMatch
 {
-    private const int FORMAT = 1;
+    public const int FORMAT = 1;
 
     private function __construct() {}
 
     /**
      * @param array<mixed> $manifest
      *
-     * @throws UpdateRejected
+     * @return null|CheckManifestFailure null if the manifest matches
      */
-    public static function check(array $manifest, IndexEntry $entry): void
+    #[\NoDiscard]
+    public static function check(array $manifest, IndexEntry $entry): ?CheckManifestFailure
     {
         if (self::FORMAT !== ($manifest['format'] ?? null)) {
-            throw new UpdateRejected(sprintf('The manifest format must be %d.', self::FORMAT));
+            return ManifestMismatch::UnsupportedFormat;
         }
         foreach (['id' => $entry->id, 'type' => $entry->type->value, 'version' => $entry->version] as $field => $expected) {
             if (($manifest[$field] ?? null) !== $expected) {
-                throw new UpdateRejected(sprintf('The manifest field "%s" does not match the index entry.', $field));
+                return new ManifestFieldMismatch($field);
             }
         }
 
         $requires = $manifest['requires'] ?? null;
         if (!is_array($requires) || !self::sameMap($requires, $entry->requires)) {
-            throw new UpdateRejected('The manifest requirements do not match the index entry.');
+            return ManifestMismatch::RequirementsDiffer;
         }
 
         $provides = $manifest['provides'] ?? null;
         $contracts = is_array($provides) ? ($provides['contracts'] ?? null) : [];
         if (null !== $provides && (!is_array($provides) || ['contracts'] !== array_keys($provides))) {
-            throw new UpdateRejected('A manifest may provide contracts only as "provides.contracts".');
+            return ManifestMismatch::InvalidProvides;
         }
         if (!is_array($contracts) || array_values($contracts) !== $contracts || $contracts !== $entry->providedContracts) {
-            throw new UpdateRejected('The provided contracts of the manifest do not match the index entry.');
+            return ManifestMismatch::ContractsDiffer;
         }
+
+        return null;
     }
 
     /**

@@ -8,9 +8,9 @@ use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobResult;
 use Kcms\Core\Scheduler\PublicApi\RunJobFailure;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
+use Kcms\Features\Packages\Domain\Internal\RunUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
 use Psr\Log\LoggerInterface;
-use Random\RandomException;
 
 /**
  * Continues open updates step by step (ADR 018, ADR 033). A step starts
@@ -48,11 +48,9 @@ final readonly class UpdateRunJob implements Job
     #[\NoDiscard]
     public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
-        try {
-            $more = ($this->runner)()->run(static fn (): bool => $budget->remainingSeconds() >= self::MIN_STEP_SECONDS);
-        } catch (\InvalidArgumentException|\JsonException|RandomException|\RuntimeException|\ValueError $error) {
-            // Transitional (ADR 037): Packages is migrated in a later slice.
-            $this->logger->error('Update run failed', ['exception' => $error]);
+        $more = ($this->runner)()->run(static fn (): bool => $budget->remainingSeconds() >= self::MIN_STEP_SECONDS);
+        if ($more instanceof RunUpdatesFailure) {
+            $this->logger->error('Update run failed', ['failure' => $more]);
 
             return RunJobFailure::Failed;
         }

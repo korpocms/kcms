@@ -17,6 +17,7 @@ use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
 use Kcms\Features\Packages\Domain\Ports\FetchFailure;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
+use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
 use Random\RandomException;
@@ -115,7 +116,7 @@ final readonly class UpdateCheck
         if ($verified instanceof VerifyIndexFailure) {
             $this->logger->warning('Repository index rejected', ['source' => $source->id, 'failure' => $verified]);
 
-            return $this->recordCheck($source->id, $source->trust, $now, CheckErrorText::ofIndex($verified)) ?? [];
+            return $this->recordCheck($source->id, $source->trust, $now, ErrorText::ofIndex($verified)) ?? [];
         }
         $failure = $this->recordCheck($source->id, $verified->trust, $now, null);
         if (null !== $failure) {
@@ -138,7 +139,7 @@ final readonly class UpdateCheck
     {
         $this->logger->warning('Repository index not fetched', ['source' => $source->id, 'url' => $url, 'failure' => $failure]);
 
-        return $this->recordCheck($source->id, $source->trust, $now, CheckErrorText::ofFetch($failure, $url, $maxBytes)) ?? [];
+        return $this->recordCheck($source->id, $source->trust, $now, ErrorText::ofFetch($failure, $url, $maxBytes)) ?? [];
     }
 
     private function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $now, ?string $error): ?CheckUpdatesFailure
@@ -216,23 +217,21 @@ final readonly class UpdateCheck
      */
     private function updatesOf(string $packageId): array|CheckUpdatesFailure
     {
-        try {
-            return $this->updates->ofPackage($packageId);
-        } catch (\RuntimeException|\ValueError $error) {
-            // Transitional (ADR 037): the update store is migrated in a later slice.
-            $this->logger->error('Updates not read', ['package' => $packageId, 'exception' => $error]);
+        $updates = $this->updates->ofPackage($packageId);
+        if ($updates instanceof UpdatesOfPackageFailure) {
+            $this->logger->error('Updates not read', ['package' => $packageId, 'failure' => $updates]);
 
             return CheckUpdatesFailure::UpdatesUnavailable;
         }
+
+        return $updates;
     }
 
     private function save(PackageUpdate $update, \DateTimeImmutable $now): ?CheckUpdatesFailure
     {
-        try {
-            $this->updates->save($update, $now);
-        } catch (\JsonException|\RuntimeException $error) {
-            // Transitional (ADR 037): the update store is migrated in a later slice.
-            $this->logger->error('Update not saved', ['package' => $update->packageId(), 'exception' => $error]);
+        $failure = $this->updates->save($update, $now);
+        if (null !== $failure) {
+            $this->logger->error('Update not saved', ['package' => $update->packageId(), 'failure' => $failure]);
 
             return CheckUpdatesFailure::UpdatesUnavailable;
         }

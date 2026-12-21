@@ -9,6 +9,13 @@ use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\PendingMigrationsFailure;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Features\Packages\Domain\PublicApi\RunSmokeTestFailure;
+use Kcms\Features\Packages\Domain\PublicApi\SmokeTest;
+use Kcms\Features\Packages\Domain\PublicApi\SmokeTestError;
+use Kcms\Features\Packages\Domain\PublicApi\SmokeTestMigrationsPending;
+use Kcms\Features\Packages\Domain\PublicApi\SmokeTestOperationFailed;
+use Kcms\Features\Packages\Domain\PublicApi\SmokeTestPageFailed;
+use Psr\Log\LoggerInterface;
 
 /**
  * The smoke test of the first request on new code after an update
@@ -20,34 +27,65 @@ use Kcms\Core\Http\PublicApi\Request;
  * Warming caches, such as the Doctrine metadata of the new generation, is
  * not part of it yet.
  */
-final readonly class UpdateSmokeTest
+final readonly class UpdateSmokeTest implements SmokeTest
 {
     /** An operation every installation routes, for anonymous callers too. */
     private const string OPERATION = 'v1/installation.status';
 
-    public function __construct(private Kernel $kernel) {}
+    /**
+     * @param Kernel                                                                                                      $kernel the kernel of the new code
+     * @param \Closure(\Closure(): ?RunSmokeTestFailure, \Closure(\Throwable): RunSmokeTestFailure): ?RunSmokeTestFailure $guard  the crash handler of the kernel that runs the test
+     */
+    public function __construct(
+        private Kernel $kernel,
+        private \Closure $guard,
+        private LoggerInterface $logger,
+    ) {}
 
     /**
-     * The first problem found, or null if the new code is healthy.
+     * Runs the checks under the crash handler: the new code may be broken
+     * in any way, and that is what the smoke test finds out. A crash is
+     * logged here and fails the test.
      */
-    public function problem(): ?string
+    #[\NoDiscard]
+    public function run(): ?RunSmokeTestFailure
+    {
+        return ($this->guard)(
+            fn (): ?RunSmokeTestFailure => $this->check(),
+            function (\Throwable $error): RunSmokeTestFailure {
+                $this->logger->critical('Update smoke test crashed', ['exception' => $error]);
+
+                return SmokeTestError::Crashed;
+            },
+        );
+    }
+
+    private function check(): ?RunSmokeTestFailure
     {
         $persistence = $this->kernel->persistence();
         if (null === $persistence || !$persistence->isReachable()) {
-            return 'The database does not answer.';
+            return SmokeTestError::DatabaseUnreachable;
         }
 
         $pending = $this->kernel->migrationRunner()?->pending(MigrationSet::core($this->kernel->configuration()->paths)) ?? [];
         if ($pending instanceof PendingMigrationsFailure) {
-            return sprintf('The state of the core migrations cannot be read: %s.', $pending->name);
+            return match ($pending) {
+                PendingMigrationsFailure::DirectoryMissing => SmokeTestError::MigrationsDirectoryMissing,
+                PendingMigrationsFailure::MigrationFailed => SmokeTestError::MigrationsInvalid,
+                PendingMigrationsFailure::DatabaseFailed => SmokeTestError::MigrationsDatabaseFailed,
+            };
         }
         if ([] !== $pending) {
-            return 'Core migrations have not run: '.implode(', ', $pending);
+            return new SmokeTestMigrationsPending($pending);
         }
 
         $origins = $this->kernel->configuration()->instanceOrigins();
         if ($origins instanceof InstanceOriginsFailure) {
-            return sprintf('The instance origins cannot be read: %s.', $origins->name);
+            return match ($origins) {
+                InstanceOriginsFailure::FileUnreadable => SmokeTestError::OriginsFileUnreadable,
+                InstanceOriginsFailure::FileMalformed => SmokeTestError::OriginsFileMalformed,
+                InstanceOriginsFailure::EntryInvalid => SmokeTestError::OriginsEntryInvalid,
+            };
         }
         $origin = $origins[0] ?? 'https://kcms.invalid';
         $response = $this->kernel->apiRouter()->handle(new Request(
@@ -57,10 +95,10 @@ final readonly class UpdateSmokeTest
             '{}',
         ));
         if (200 !== $response->status) {
-            return sprintf('The API operation %s answered %d.', self::OPERATION, $response->status);
+            return new SmokeTestOperationFailed(self::OPERATION, $response->status);
         }
         $page = new PublicPlaceholderPage()->render();
 
-        return 200 === $page->status ? null : sprintf('The public page answered %d.', $page->status);
+        return 200 === $page->status ? null : new SmokeTestPageFailed($page->status);
     }
 }

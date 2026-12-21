@@ -74,7 +74,7 @@ final class PackagesAssembly
 
     public function updateVerification(): UpdateVerification
     {
-        return new UpdateVerification($this->updates(), $this->installation(), $this->recovery(), $this->clock);
+        return new UpdateVerification($this->updates(), $this->installation(), $this->recovery(), $this->clock, $this->logger);
     }
 
     private function recovery(): UpdateRecovery
@@ -91,7 +91,7 @@ final class PackagesAssembly
 
     private function updates(): SqlUpdateStore
     {
-        return $this->updates ??= new SqlUpdateStore($this->persistence);
+        return $this->updates ??= new SqlUpdateStore($this->persistence, $this->logger);
     }
 
     private function sources(): SqlSourceStore

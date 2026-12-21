@@ -10,6 +10,8 @@ use Kcms\Core\Database\PublicApi\RestoreSnapshotFailure;
 use Kcms\Core\Database\PublicApi\TablesFailure;
 use Kcms\Core\Database\PublicApi\TakeSnapshotFailure;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
+use Kcms\Features\Packages\Domain\Ports\RestoreBackupFailure;
+use Kcms\Features\Packages\Domain\Ports\TakeBackupFailure;
 
 /**
  * The snapshot of the update window through core Database (ADR 018). A core
@@ -30,33 +32,56 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
 
     public function __construct(private DatabaseSnapshot $snapshot) {}
 
-    public function take(string $file): void
+    #[\NoDiscard]
+    public function take(string $file): ?TakeBackupFailure
     {
-        $failure = $this->snapshot->take($this->scope(), $file);
-        if ($failure instanceof TakeSnapshotFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Cannot take the snapshot %s: %s.', $file, $failure->name));
+        $scope = $this->scope();
+        if (null === $scope) {
+            return TakeBackupFailure::TablesNotListed;
         }
+
+        return match ($this->snapshot->take($scope, $file)) {
+            null => null,
+            TakeSnapshotFailure::FileNotOpened => TakeBackupFailure::FileNotOpened,
+            TakeSnapshotFailure::FileNotWritten => TakeBackupFailure::FileNotWritten,
+            TakeSnapshotFailure::InvalidTableName => TakeBackupFailure::InvalidTableName,
+            TakeSnapshotFailure::DefinitionMissing => TakeBackupFailure::DefinitionMissing,
+            TakeSnapshotFailure::UnexpectedColumnList => TakeBackupFailure::UnexpectedColumnList,
+            TakeSnapshotFailure::ValueNotEncoded => TakeBackupFailure::ValueNotEncoded,
+            TakeSnapshotFailure::DatabaseFailed => TakeBackupFailure::DatabaseFailed,
+        };
     }
 
-    public function restore(string $file): void
+    #[\NoDiscard]
+    public function restore(string $file): ?RestoreBackupFailure
     {
-        $failure = $this->snapshot->restore($file, $this->scope());
-        if ($failure instanceof RestoreSnapshotFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Cannot restore the snapshot %s: %s.', $file, $failure->name));
+        $scope = $this->scope();
+        if (null === $scope) {
+            return RestoreBackupFailure::TablesNotListed;
         }
+
+        return match ($this->snapshot->restore($file, $scope)) {
+            null => null,
+            RestoreSnapshotFailure::FileNotOpened => RestoreBackupFailure::FileNotOpened,
+            RestoreSnapshotFailure::NotASnapshot => RestoreBackupFailure::NotASnapshot,
+            RestoreSnapshotFailure::InvalidLine => RestoreBackupFailure::InvalidLine,
+            RestoreSnapshotFailure::InvalidTableLine => RestoreBackupFailure::InvalidTableLine,
+            RestoreSnapshotFailure::InvalidTableName => RestoreBackupFailure::InvalidTableName,
+            RestoreSnapshotFailure::InvalidColumnName => RestoreBackupFailure::InvalidColumnName,
+            RestoreSnapshotFailure::InvalidValue => RestoreBackupFailure::InvalidValue,
+            RestoreSnapshotFailure::Incomplete => RestoreBackupFailure::Incomplete,
+            RestoreSnapshotFailure::DatabaseFailed => RestoreBackupFailure::DatabaseFailed,
+        };
     }
 
     /**
-     * @return list<string>
+     * @return null|list<string> the tables in scope, null if the database did not list them, which core Database logs
      */
-    private function scope(): array
+    private function scope(): ?array
     {
         $tables = $this->snapshot->tables();
         if ($tables instanceof TablesFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Cannot list the tables: %s.', $tables->name));
+            return null;
         }
 
         return array_values(array_diff($tables, self::EXCLUDED));
