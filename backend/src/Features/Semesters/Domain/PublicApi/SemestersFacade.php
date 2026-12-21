@@ -5,17 +5,32 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
+use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Semesters\Domain\Internal\AddAssignmentDenied as ServiceAddAssignmentDenied;
+use Kcms\Features\Semesters\Domain\Internal\AddAssignmentFailure as ServiceAddAssignmentFailure;
+use Kcms\Features\Semesters\Domain\Internal\AddAssignmentRefused as ServiceAddAssignmentRefused;
 use Kcms\Features\Semesters\Domain\Internal\Assembly\SemestersAssembly;
+use Kcms\Features\Semesters\Domain\Internal\AssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Internal\DeletePositionFailure as ServiceDeletePositionFailure;
+use Kcms\Features\Semesters\Domain\Internal\DeleteSemesterFailure as ServiceDeleteSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
+use Kcms\Features\Semesters\Domain\Internal\PositionsHeldOnFailure as ServicePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Internal\RemoveAssignmentFailure as ServiceRemoveAssignmentFailure;
+use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
+use Kcms\Features\Semesters\Domain\Internal\SaveSemesterFailure as ServiceSaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
-use Kcms\Features\Semesters\Domain\Model\SemestersRejected;
-use Kcms\Features\Semesters\Domain\Model\SemestersRejection;
+use Psr\Log\LoggerInterface;
 
 /**
  * Semesters, positions, and who holds which position in a semester
@@ -30,63 +45,90 @@ final class SemestersFacade
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Security $security,
+        private readonly LoggerInterface $logger,
         private readonly MemberDirectory $members,
     ) {}
 
     /**
-     * @return list<SemesterView> newest first
+     * @return list<SemesterView>|SemestersFailure newest first
      */
-    public function semesters(): array
+    #[\NoDiscard]
+    public function semesters(): array|SemestersFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new SemestersDenied($denied->principalIsAnonymous);
+        }
+        $semesters = $this->assembly()->semesters()->semesters();
 
-        return array_map(self::semesterView(...), $this->assembly()->semesters()->semesters());
+        return $semesters instanceof ServiceSemestersFailure ? SemestersUnavailable::DatabaseFailed : array_map(self::semesterView(...), $semesters);
     }
 
-    /**
-     * @throws SemestersFailed if the semester does not exist
-     */
-    public function semester(string $id): SemesterDetails
+    #[\NoDiscard]
+    public function semester(string $id): SemesterDetails|SemesterFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new SemesterDenied($denied->principalIsAnonymous);
+        }
 
         return $this->details($id);
     }
 
     /**
      * Creates a semester when the ID is null, otherwise changes it.
-     *
-     * @throws SemestersFailed if a semester to change does not exist, or the period is invalid
      */
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SemesterView
+    #[\NoDiscard]
+    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|SemesterView
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveSemesterDenied($denied->principalIsAnonymous);
+        }
+        $semester = $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn, $endsOn);
+        if ($semester instanceof ServiceSaveSemesterFailure) {
+            return match ($semester) {
+                ServiceSaveSemesterFailure::UnknownSemester => SaveSemesterRefused::UnknownSemester,
+                ServiceSaveSemesterFailure::EndsBeforeStart => SaveSemesterRefused::EndsBeforeStart,
+                ServiceSaveSemesterFailure::OverlapsAnotherSemester => SaveSemesterRefused::OverlapsAnotherSemester,
+                ServiceSaveSemesterFailure::RandomnessFailed => SaveSemesterRefused::RandomnessFailed,
+                ServiceSaveSemesterFailure::DatabaseFailed => SaveSemesterRefused::DatabaseFailed,
+            };
+        }
 
-        return self::semesterView(self::attempt(fn (): Semester => $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn, $endsOn)));
+        return self::semesterView($semester);
+    }
+
+    #[\NoDiscard]
+    public function deleteSemester(string $id): ?DeleteSemesterFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new DeleteSemesterDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->semesters()->deleteSemester($id);
+
+        return match ($refused) {
+            null => null,
+            ServiceDeleteSemesterFailure::UnknownSemester => DeleteSemesterRefused::UnknownSemester,
+            ServiceDeleteSemesterFailure::PositionsHeld => DeleteSemesterRefused::PositionsHeld,
+            ServiceDeleteSemesterFailure::DatabaseFailed => DeleteSemesterRefused::DatabaseFailed,
+        };
     }
 
     /**
-     * @throws SemestersFailed if the semester does not exist or positions are held in it
+     * @return list<PositionView>|PositionsFailure ordered by sort order and display name
      */
-    public function deleteSemester(string $id): void
+    #[\NoDiscard]
+    public function positions(): array|PositionsFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->semesters()->deleteSemester($id));
-    }
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new PositionsDenied($denied->principalIsAnonymous);
+        }
+        $positions = $this->assembly()->semesters()->positions();
 
-    /**
-     * @return list<PositionView> ordered by sort order and display name
-     */
-    public function positions(): array
-    {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
-
-        return array_map(self::positionView(...), $this->assembly()->semesters()->positions());
+        return $positions instanceof ServicePositionsFailure ? PositionsUnavailable::DatabaseFailed : array_map(self::positionView(...), $positions);
     }
 
     /**
@@ -97,26 +139,38 @@ final class SemestersFacade
      *
      * @param string $day in the form Y-m-d
      *
-     * @return list<PositionView> ordered by sort order and display name
+     * @return list<PositionView>|PositionsHeldOnFailure ordered by sort order and display name
      */
     #[Unprotected]
-    public function positionsHeldOn(string $memberRef, string $day): array
+    #[\NoDiscard]
+    public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        return array_map(self::positionView(...), $this->assembly()->semesters()->positionsHeldOn($memberRef, $day));
+        $positions = $this->assembly()->semesters()->positionsHeldOn($memberRef, $day);
+
+        return $positions instanceof ServicePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionView(...), $positions);
     }
 
     /**
      * Creates a position at the end of the order when the ID is null,
      * otherwise changes it.
-     *
-     * @throws SemestersFailed if a position to change does not exist
      */
-    public function savePosition(?string $id, string $displayName): PositionView
+    #[\NoDiscard]
+    public function savePosition(?string $id, string $displayName): PositionView|SavePositionFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SavePositionDenied($denied->principalIsAnonymous);
+        }
+        $position = $this->assembly()->semesters()->savePosition($id, $displayName);
+        if ($position instanceof ServiceSavePositionFailure) {
+            return match ($position) {
+                ServiceSavePositionFailure::UnknownPosition => SavePositionRefused::UnknownPosition,
+                ServiceSavePositionFailure::RandomnessFailed => SavePositionRefused::RandomnessFailed,
+                ServiceSavePositionFailure::DatabaseFailed => SavePositionRefused::DatabaseFailed,
+            };
+        }
 
-        return self::positionView(self::attempt(fn (): Position => $this->assembly()->semesters()->savePosition($id, $displayName)));
+        return self::positionView($position);
     }
 
     /**
@@ -124,102 +178,169 @@ final class SemestersFacade
      *
      * @param list<string> $ids
      *
-     * @return list<PositionView> in the new order
+     * @return list<PositionView>|ReorderPositionsFailure in the new order
      */
-    public function reorderPositions(array $ids): array
+    #[\NoDiscard]
+    public function reorderPositions(array $ids): array|ReorderPositionsFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
-        $this->assembly()->semesters()->reorderPositions($ids);
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new ReorderPositionsDenied($denied->principalIsAnonymous);
+        }
+        $semesters = $this->assembly()->semesters();
+        if ($semesters->reorderPositions($ids) instanceof ServiceReorderPositionsFailure) {
+            return ReorderPositionsUnavailable::DatabaseFailed;
+        }
+        $positions = $semesters->positions();
 
-        return array_map(self::positionView(...), $this->assembly()->semesters()->positions());
+        return $positions instanceof ServicePositionsFailure ? ReorderPositionsUnavailable::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    #[\NoDiscard]
+    public function deletePosition(string $id): ?DeletePositionFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new DeletePositionDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->semesters()->deletePosition($id);
+
+        return match ($refused) {
+            null => null,
+            ServiceDeletePositionFailure::UnknownPosition => DeletePositionRefused::UnknownPosition,
+            ServiceDeletePositionFailure::PositionHeld => DeletePositionRefused::PositionHeld,
+            ServiceDeletePositionFailure::DatabaseFailed => DeletePositionRefused::DatabaseFailed,
+        };
+    }
+
+    #[\NoDiscard]
+    public function addAssignment(string $semesterId, string $positionId, string $memberId): AddAssignmentFailure|SemesterDetails
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new AddAssignmentDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->semesters()->addAssignment($semesterId, $positionId, $memberId);
+        if ($refused instanceof ServiceAddAssignmentFailure) {
+            return match (true) {
+                $refused instanceof ServiceAddAssignmentDenied => new AddAssignmentDenied($refused->principalIsAnonymous),
+                $refused instanceof ServiceAddAssignmentRefused => match ($refused) {
+                    ServiceAddAssignmentRefused::UnknownSemester => AddAssignmentRefused::UnknownSemester,
+                    ServiceAddAssignmentRefused::UnknownPosition => AddAssignmentRefused::UnknownPosition,
+                    ServiceAddAssignmentRefused::UnknownMember => AddAssignmentRefused::UnknownMember,
+                    ServiceAddAssignmentRefused::MembersUnavailable => AddAssignmentRefused::MembersUnavailable,
+                    ServiceAddAssignmentRefused::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
+                },
+            };
+        }
+        $details = $this->details($semesterId);
+        if ($details instanceof SemesterFailure) {
+            return match (true) {
+                $details instanceof SemesterDenied => new AddAssignmentDenied($details->principalIsAnonymous),
+                $details instanceof SemesterRefused => match ($details) {
+                    SemesterRefused::UnknownSemester => AddAssignmentRefused::UnknownSemester,
+                    SemesterRefused::MembersUnavailable => AddAssignmentRefused::MembersUnavailable,
+                    SemesterRefused::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
+                },
+            };
+        }
+
+        return $details;
+    }
+
+    #[\NoDiscard]
+    public function removeAssignment(string $semesterId, string $positionId, string $memberId): RemoveAssignmentFailure|SemesterDetails
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new RemoveAssignmentDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->semesters()->removeAssignment($semesterId, $positionId, $memberId);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceRemoveAssignmentFailure::UnknownSemester => RemoveAssignmentRefused::UnknownSemester,
+                ServiceRemoveAssignmentFailure::DatabaseFailed => RemoveAssignmentRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($semesterId);
+        if ($details instanceof SemesterFailure) {
+            return match (true) {
+                $details instanceof SemesterDenied => new RemoveAssignmentDenied($details->principalIsAnonymous),
+                $details instanceof SemesterRefused => match ($details) {
+                    SemesterRefused::UnknownSemester => RemoveAssignmentRefused::UnknownSemester,
+                    SemesterRefused::MembersUnavailable => RemoveAssignmentRefused::MembersUnavailable,
+                    SemesterRefused::DatabaseFailed => RemoveAssignmentRefused::DatabaseFailed,
+                },
+            };
+        }
+
+        return $details;
     }
 
     /**
-     * @throws SemestersFailed if the position does not exist or is held in a semester
+     * The members that can hold a position. Needs semesters.view and
+     * whatever the member directory needs.
+     *
+     * @return list<MemberChoice>|MemberChoicesFailure
      */
-    public function deletePosition(string $id): void
+    #[\NoDiscard]
+    public function memberChoices(): array|MemberChoicesFailure
     {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->semesters()->deletePosition($id));
-    }
-
-    /**
-     * @throws SemestersFailed if the semester, the position, or the member does not exist
-     */
-    public function addAssignment(string $semesterId, string $positionId, string $memberId): SemesterDetails
-    {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->semesters()->addAssignment($semesterId, $positionId, $memberId));
-
-        return $this->details($semesterId);
-    }
-
-    /**
-     * @throws SemestersFailed if the semester does not exist
-     */
-    public function removeAssignment(string $semesterId, string $positionId, string $memberId): SemesterDetails
-    {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->semesters()->removeAssignment($semesterId, $positionId, $memberId));
-
-        return $this->details($semesterId);
-    }
-
-    /**
-     * @return list<MemberChoice>
-     */
-    public function memberChoices(): array
-    {
-        // Transitional (ADR 037): Semesters is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new MemberChoicesDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new MemberChoicesDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => MemberChoicesUnavailable::MembersUnavailable,
+            };
+        }
 
         return array_map(
             static fn (DirectoryMember $member): MemberChoice => new MemberChoice($member->id, $member->name),
-            $this->assembly()->semesters()->members(),
+            $members,
         );
     }
 
-    private function details(string $id): SemesterDetails
+    /**
+     * The semester with who holds which position, for the public methods,
+     * which map the failure to their own.
+     */
+    private function details(string $id): SemesterDetails|SemesterFailure
     {
         $semesters = $this->assembly()->semesters();
-        $semester = self::attempt(fn (): Semester => $semesters->semester($id));
-        $names = $semesters->memberNames();
+        $semester = $semesters->semester($id);
+        if ($semester instanceof ServiceSemesterFailure) {
+            return match ($semester) {
+                ServiceSemesterFailure::UnknownSemester => SemesterRefused::UnknownSemester,
+                ServiceSemesterFailure::DatabaseFailed => SemesterRefused::DatabaseFailed,
+            };
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new SemesterDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => SemesterRefused::MembersUnavailable,
+            };
+        }
+        $names = [];
+        foreach ($members as $member) {
+            $names[$member->id] = $member->name;
+        }
+        $assignments = $semesters->assignments($id);
+        if ($assignments instanceof AssignmentsFailure) {
+            return SemesterRefused::DatabaseFailed;
+        }
 
         return new SemesterDetails(
             self::semesterView($semester),
             array_map(
                 static fn (Assignment $assignment): AssignmentView => new AssignmentView($assignment->positionId, $assignment->memberId, $names[$assignment->memberId] ?? ''),
-                $semesters->assignments($id),
+                $assignments,
             ),
         );
-    }
-
-    /**
-     * @template T
-     *
-     * @param \Closure(): T $operation
-     *
-     * @return T
-     *
-     * @throws SemestersFailed
-     */
-    private static function attempt(\Closure $operation): mixed
-    {
-        try {
-            return $operation();
-        } catch (SemestersRejected $rejected) {
-            throw new SemestersFailed(match ($rejected->rejection) {
-                SemestersRejection::UnknownSemester => SemestersProblem::UnknownSemester,
-                SemestersRejection::UnknownPosition => SemestersProblem::UnknownPosition,
-                SemestersRejection::UnknownMember => SemestersProblem::UnknownMember,
-                SemestersRejection::InvalidPeriod => SemestersProblem::InvalidPeriod,
-                SemestersRejection::InUse => SemestersProblem::InUse,
-            }, $rejected->getMessage(), $rejected);
-        }
     }
 
     private static function semesterView(Semester $semester): SemesterView
@@ -234,6 +355,6 @@ final class SemestersFacade
 
     private function assembly(): SemestersAssembly
     {
-        return $this->assembly ??= new SemestersAssembly($this->persistence, $this->members);
+        return $this->assembly ??= new SemestersAssembly($this->persistence, $this->logger, $this->members);
     }
 }

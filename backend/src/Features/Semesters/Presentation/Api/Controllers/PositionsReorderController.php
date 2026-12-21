@@ -9,6 +9,9 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Semesters\Domain\PublicApi\ReorderPositionsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\ReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\ReorderPositionsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydratePositionOrderFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\PositionList;
@@ -32,6 +35,18 @@ final readonly class PositionsReorderController implements OperationHandler
             return Problem::fromViolations($order->violations)->toResponse();
         }
 
-        return Response::model(new PositionList(array_map(SemestersModel::position(...), $this->semesters->reorderPositions($order->ids))));
+        $positions = $this->semesters->reorderPositions($order->ids);
+        if ($positions instanceof ReorderPositionsFailure) {
+            $problem = match (true) {
+                $positions instanceof ReorderPositionsDenied => Problem::permissionDenied($positions->principalIsAnonymous),
+                $positions instanceof ReorderPositionsUnavailable => match ($positions) {
+                    ReorderPositionsUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(new PositionList(array_map(SemestersModel::position(...), $positions)));
     }
 }

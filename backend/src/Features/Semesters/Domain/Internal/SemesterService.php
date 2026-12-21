@@ -6,11 +6,28 @@ namespace Kcms\Features\Semesters\Domain\Internal;
 
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
+use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
-use Kcms\Features\Semesters\Domain\Model\SemestersRejected;
-use Kcms\Features\Semesters\Domain\Model\SemestersRejection;
+use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure as StoreAddAssignmentFailure;
+use Kcms\Features\Semesters\Domain\Ports\AssignmentsFailure as StoreAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\DeletePositionFailure as StoreDeletePositionFailure;
+use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure as StoreDeleteSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
+use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
+use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure as StorePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure as StoreRemoveAssignmentFailure;
+use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure as StoreReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure as StoreSavePositionFailure;
+use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure as StoreSaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\SemestersFailure as StoreSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 
 /**
@@ -24,87 +41,140 @@ final readonly class SemesterService
     ) {}
 
     /**
-     * @return list<Semester>
+     * @return list<Semester>|SemestersFailure
      */
-    public function semesters(): array
+    #[\NoDiscard]
+    public function semesters(): array|SemestersFailure
     {
-        return $this->store->semesters();
+        $semesters = $this->store->semesters();
+
+        return $semesters instanceof StoreSemestersFailure ? SemestersFailure::DatabaseFailed : $semesters;
     }
 
-    /**
-     * @throws SemestersRejected if the semester does not exist
-     */
-    public function semester(string $id): Semester
+    #[\NoDiscard]
+    public function semester(string $id): Semester|SemesterFailure
     {
-        return $this->store->semester($id) ?? throw new SemestersRejected(SemestersRejection::UnknownSemester, 'No semester has this ID.');
-    }
-
-    /**
-     * @return list<Assignment>
-     */
-    public function assignments(string $semesterId): array
-    {
-        return $this->store->assignments($semesterId);
-    }
-
-    /**
-     * @throws SemestersRejected if a semester to change does not exist, or the period is invalid
-     */
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): Semester
-    {
-        if (null !== $id) {
-            $this->semester($id);
+        $semester = $this->store->findSemester($id);
+        if ($semester instanceof FindSemesterFailure) {
+            return match ($semester) {
+                FindSemesterFailure::NotFound => SemesterFailure::UnknownSemester,
+                FindSemesterFailure::DatabaseFailed => SemesterFailure::DatabaseFailed,
+            };
         }
-        if ($endsOn < $startsOn) {
-            throw new SemestersRejected(SemestersRejection::InvalidPeriod, 'The semester ends before it starts.');
-        }
-        if ($this->store->overlaps($startsOn, $endsOn, $id)) {
-            throw new SemestersRejected(SemestersRejection::InvalidPeriod, 'The semester overlaps another semester.');
-        }
-        $semester = new Semester($id ?? Uuid::generate(), trim($displayName), $startsOn, $endsOn);
-        $this->store->saveSemester($semester);
 
         return $semester;
     }
 
     /**
-     * @throws SemestersRejected if the semester does not exist or positions are held in it
+     * @return AssignmentsFailure|list<Assignment>
      */
-    public function deleteSemester(string $id): void
+    #[\NoDiscard]
+    public function assignments(string $semesterId): array|AssignmentsFailure
     {
-        $this->semester($id);
-        if ($this->store->hasAssignments($id, null)) {
-            throw new SemestersRejected(SemestersRejection::InUse, 'Positions are held in this semester.');
+        $assignments = $this->store->assignments($semesterId);
+
+        return $assignments instanceof StoreAssignmentsFailure ? AssignmentsFailure::DatabaseFailed : $assignments;
+    }
+
+    #[\NoDiscard]
+    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|Semester
+    {
+        if (null !== $id) {
+            $existing = $this->semester($id);
+            if ($existing instanceof SemesterFailure) {
+                return match ($existing) {
+                    SemesterFailure::UnknownSemester => SaveSemesterFailure::UnknownSemester,
+                    SemesterFailure::DatabaseFailed => SaveSemesterFailure::DatabaseFailed,
+                };
+            }
         }
-        $this->store->deleteSemester($id);
+        if ($endsOn < $startsOn) {
+            return SaveSemesterFailure::EndsBeforeStart;
+        }
+        $overlaps = $this->store->overlaps($startsOn, $endsOn, $id);
+        if ($overlaps instanceof OverlapsFailure) {
+            return SaveSemesterFailure::DatabaseFailed;
+        }
+        if ($overlaps) {
+            return SaveSemesterFailure::OverlapsAnotherSemester;
+        }
+        $id ??= Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return SaveSemesterFailure::RandomnessFailed;
+        }
+        $semester = new Semester($id, trim($displayName), $startsOn, $endsOn);
+
+        return $this->store->saveSemester($semester) instanceof StoreSaveSemesterFailure ? SaveSemesterFailure::DatabaseFailed : $semester;
+    }
+
+    #[\NoDiscard]
+    public function deleteSemester(string $id): ?DeleteSemesterFailure
+    {
+        $semester = $this->semester($id);
+        if ($semester instanceof SemesterFailure) {
+            return match ($semester) {
+                SemesterFailure::UnknownSemester => DeleteSemesterFailure::UnknownSemester,
+                SemesterFailure::DatabaseFailed => DeleteSemesterFailure::DatabaseFailed,
+            };
+        }
+        $held = $this->store->hasAssignments($id, null);
+        if ($held instanceof HasAssignmentsFailure) {
+            return DeleteSemesterFailure::DatabaseFailed;
+        }
+        if ($held) {
+            return DeleteSemesterFailure::PositionsHeld;
+        }
+
+        return $this->store->deleteSemester($id) instanceof StoreDeleteSemesterFailure ? DeleteSemesterFailure::DatabaseFailed : null;
     }
 
     /**
-     * @return list<Position>
+     * @return list<Position>|PositionsFailure
      */
-    public function positions(): array
+    #[\NoDiscard]
+    public function positions(): array|PositionsFailure
     {
-        return $this->store->positions();
+        $positions = $this->store->positions();
+
+        return $positions instanceof StorePositionsFailure ? PositionsFailure::DatabaseFailed : $positions;
     }
 
     /**
-     * @return list<Position>
+     * @return list<Position>|PositionsHeldOnFailure
      */
-    public function positionsHeldOn(string $memberRef, string $day): array
+    #[\NoDiscard]
+    public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        return $this->store->positionsHeldOn($memberRef, $day);
+        $positions = $this->store->positionsHeldOn($memberRef, $day);
+
+        return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
     }
 
-    /**
-     * @throws SemestersRejected if a position to change does not exist
-     */
-    public function savePosition(?string $id, string $displayName): Position
+    #[\NoDiscard]
+    public function savePosition(?string $id, string $displayName): Position|SavePositionFailure
     {
-        $sortOrder = null === $id ? $this->store->nextPositionSortOrder() : $this->position($id)->sortOrder;
-        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder);
-        $this->store->savePosition($position);
+        if (null === $id) {
+            $sortOrder = $this->store->nextPositionSortOrder();
+            if ($sortOrder instanceof NextPositionSortOrderFailure) {
+                return SavePositionFailure::DatabaseFailed;
+            }
+            $id = Uuid::generate();
+            if ($id instanceof GenerateUuidFailure) {
+                return SavePositionFailure::RandomnessFailed;
+            }
+        } else {
+            $existing = $this->store->findPosition($id);
+            if ($existing instanceof FindPositionFailure) {
+                return match ($existing) {
+                    FindPositionFailure::NotFound => SavePositionFailure::UnknownPosition,
+                    FindPositionFailure::DatabaseFailed => SavePositionFailure::DatabaseFailed,
+                };
+            }
+            $sortOrder = $existing->sortOrder;
+        }
+        $position = new Position($id, trim($displayName), $sortOrder);
 
-        return $position;
+        return $this->store->savePosition($position) instanceof StoreSavePositionFailure ? SavePositionFailure::DatabaseFailed : $position;
     }
 
     /**
@@ -112,68 +182,84 @@ final readonly class SemesterService
      *
      * @param list<string> $ids
      */
-    public function reorderPositions(array $ids): void
+    #[\NoDiscard]
+    public function reorderPositions(array $ids): ?ReorderPositionsFailure
     {
-        $this->store->reorderPositions($ids);
+        return $this->store->reorderPositions($ids) instanceof StoreReorderPositionsFailure ? ReorderPositionsFailure::DatabaseFailed : null;
     }
 
-    /**
-     * @throws SemestersRejected if the position does not exist or is held in a semester
-     */
-    public function deletePosition(string $id): void
+    #[\NoDiscard]
+    public function deletePosition(string $id): ?DeletePositionFailure
     {
-        $this->position($id);
-        if ($this->store->hasAssignments(null, $id)) {
-            throw new SemestersRejected(SemestersRejection::InUse, 'This position is held in a semester.');
+        $position = $this->store->findPosition($id);
+        if ($position instanceof FindPositionFailure) {
+            return match ($position) {
+                FindPositionFailure::NotFound => DeletePositionFailure::UnknownPosition,
+                FindPositionFailure::DatabaseFailed => DeletePositionFailure::DatabaseFailed,
+            };
         }
-        $this->store->deletePosition($id);
-    }
-
-    /**
-     * @throws SemestersRejected if the semester, the position, or the member does not exist
-     */
-    public function addAssignment(string $semesterId, string $positionId, string $memberId): void
-    {
-        $this->semester($semesterId);
-        $this->position($positionId);
-        if (!array_key_exists($memberId, $this->memberNames())) {
-            throw new SemestersRejected(SemestersRejection::UnknownMember, 'No member has this ID.');
+        $held = $this->store->hasAssignments(null, $id);
+        if ($held instanceof HasAssignmentsFailure) {
+            return DeletePositionFailure::DatabaseFailed;
         }
-        $this->store->addAssignment($semesterId, new Assignment($positionId, $memberId));
-    }
-
-    /**
-     * @throws SemestersRejected if the semester does not exist
-     */
-    public function removeAssignment(string $semesterId, string $positionId, string $memberId): void
-    {
-        $this->semester($semesterId);
-        $this->store->removeAssignment($semesterId, new Assignment($positionId, $memberId));
-    }
-
-    /**
-     * @return list<DirectoryMember>
-     */
-    public function members(): array
-    {
-        return $this->members->members();
-    }
-
-    /**
-     * @return array<string, string> display names by member ID
-     */
-    public function memberNames(): array
-    {
-        $names = [];
-        foreach ($this->members->members() as $member) {
-            $names[$member->id] = $member->name;
+        if ($held) {
+            return DeletePositionFailure::PositionHeld;
         }
 
-        return $names;
+        return $this->store->deletePosition($id) instanceof StoreDeletePositionFailure ? DeletePositionFailure::DatabaseFailed : null;
     }
 
-    private function position(string $id): Position
+    /**
+     * Lets the member hold the position in the semester. The member must
+     * be one the member directory lists.
+     */
+    #[\NoDiscard]
+    public function addAssignment(string $semesterId, string $positionId, string $memberId): ?AddAssignmentFailure
     {
-        return $this->store->position($id) ?? throw new SemestersRejected(SemestersRejection::UnknownPosition, 'No position has this ID.');
+        $semester = $this->semester($semesterId);
+        if ($semester instanceof SemesterFailure) {
+            return match ($semester) {
+                SemesterFailure::UnknownSemester => AddAssignmentRefused::UnknownSemester,
+                SemesterFailure::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
+            };
+        }
+        $position = $this->store->findPosition($positionId);
+        if ($position instanceof FindPositionFailure) {
+            return match ($position) {
+                FindPositionFailure::NotFound => AddAssignmentRefused::UnknownPosition,
+                FindPositionFailure::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
+            };
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new AddAssignmentDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => AddAssignmentRefused::MembersUnavailable,
+            };
+        }
+        $known = array_map(static fn (DirectoryMember $member): string => $member->id, $members);
+        if (!in_array($memberId, $known, true)) {
+            return AddAssignmentRefused::UnknownMember;
+        }
+
+        return $this->store->addAssignment($semesterId, new Assignment($positionId, $memberId)) instanceof StoreAddAssignmentFailure
+            ? AddAssignmentRefused::DatabaseFailed
+            : null;
+    }
+
+    #[\NoDiscard]
+    public function removeAssignment(string $semesterId, string $positionId, string $memberId): ?RemoveAssignmentFailure
+    {
+        $semester = $this->semester($semesterId);
+        if ($semester instanceof SemesterFailure) {
+            return match ($semester) {
+                SemesterFailure::UnknownSemester => RemoveAssignmentFailure::UnknownSemester,
+                SemesterFailure::DatabaseFailed => RemoveAssignmentFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->removeAssignment($semesterId, new Assignment($positionId, $memberId)) instanceof StoreRemoveAssignmentFailure
+            ? RemoveAssignmentFailure::DatabaseFailed
+            : null;
     }
 }

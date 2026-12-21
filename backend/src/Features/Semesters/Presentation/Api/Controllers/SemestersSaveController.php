@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydrateSemesterInputFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\SemesterInputHydrator;
 
@@ -32,11 +34,22 @@ final readonly class SemestersSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(SemestersModel::semester($this->semesters->saveSemester($input->id, $input->displayName, $input->startsOn, $input->endsOn)));
-        } catch (SemestersFailed $failed) {
-            // Transitional (ADR 037): Semesters is migrated in a later slice.
-            return SemestersModel::problem($failed)->toResponse();
+        $semester = $this->semesters->saveSemester($input->id, $input->displayName, $input->startsOn, $input->endsOn);
+        if ($semester instanceof SaveSemesterFailure) {
+            $problem = match (true) {
+                $semester instanceof SaveSemesterDenied => Problem::permissionDenied($semester->principalIsAnonymous),
+                $semester instanceof SaveSemesterRefused => match ($semester) {
+                    SaveSemesterRefused::UnknownSemester => SemestersModel::unknownSemester(),
+                    SaveSemesterRefused::EndsBeforeStart => SemestersModel::semesterEndsBeforeStart(),
+                    SaveSemesterRefused::OverlapsAnotherSemester => SemestersModel::semesterOverlaps(),
+                    SaveSemesterRefused::RandomnessFailed => Problem::internalError(),
+                    SaveSemesterRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(SemestersModel::semester($semester));
     }
 }

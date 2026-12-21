@@ -9,6 +9,9 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydratePositionsListRequestFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\PositionList;
@@ -32,6 +35,18 @@ final readonly class PositionsListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        return Response::model(new PositionList(array_map(SemestersModel::position(...), $this->semesters->positions())));
+        $positions = $this->semesters->positions();
+        if ($positions instanceof PositionsFailure) {
+            $problem = match (true) {
+                $positions instanceof PositionsDenied => Problem::permissionDenied($positions->principalIsAnonymous),
+                $positions instanceof PositionsUnavailable => match ($positions) {
+                    PositionsUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(new PositionList(array_map(SemestersModel::position(...), $positions)));
     }
 }

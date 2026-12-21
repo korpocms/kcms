@@ -10,6 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoice;
+use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydrateMembersListRequestFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\MemberChoiceList;
@@ -34,9 +37,21 @@ final readonly class MembersListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
+        $members = $this->semesters->memberChoices();
+        if ($members instanceof MemberChoicesFailure) {
+            $problem = match (true) {
+                $members instanceof MemberChoicesDenied => Problem::permissionDenied($members->principalIsAnonymous),
+                $members instanceof MemberChoicesUnavailable => match ($members) {
+                    MemberChoicesUnavailable::MembersUnavailable => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
         return Response::model(new MemberChoiceList(array_map(
             static fn (MemberChoice $member): MemberChoiceListMembersItem => new MemberChoiceListMembersItem($member->id, $member->name),
-            $this->semesters->memberChoices(),
+            $members,
         )));
     }
 }

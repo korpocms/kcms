@@ -11,43 +11,53 @@ use Kcms\Features\Semesters\Domain\Model\Semester;
 interface SemesterStore
 {
     /**
-     * @return list<Semester> newest first
+     * @return list<Semester>|SemestersFailure newest first
      */
-    public function semesters(): array;
+    #[\NoDiscard]
+    public function semesters(): array|SemestersFailure;
 
-    public function semester(string $id): ?Semester;
+    #[\NoDiscard]
+    public function findSemester(string $id): FindSemesterFailure|Semester;
 
     /**
      * Whether another semester than the excluded one shares a day with
      * the period.
      */
-    public function overlaps(string $startsOn, string $endsOn, ?string $excludedId): bool;
+    #[\NoDiscard]
+    public function overlaps(string $startsOn, string $endsOn, ?string $excludedId): bool|OverlapsFailure;
 
-    public function saveSemester(Semester $semester): void;
+    #[\NoDiscard]
+    public function saveSemester(Semester $semester): ?SaveSemesterFailure;
 
-    public function deleteSemester(string $id): void;
+    #[\NoDiscard]
+    public function deleteSemester(string $id): ?DeleteSemesterFailure;
 
     /**
-     * @return list<Position> ordered by sort order and display name
+     * @return list<Position>|PositionsFailure ordered by sort order and display name
      */
-    public function positions(): array;
+    #[\NoDiscard]
+    public function positions(): array|PositionsFailure;
 
-    public function position(string $id): ?Position;
+    #[\NoDiscard]
+    public function findPosition(string $id): FindPositionFailure|Position;
 
     /**
      * The positions the member holds in the semester that includes the
      * day.
      *
-     * @return list<Position> ordered by sort order and display name
+     * @return list<Position>|PositionsHeldOnFailure ordered by sort order and display name
      */
-    public function positionsHeldOn(string $memberRef, string $day): array;
+    #[\NoDiscard]
+    public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure;
 
-    public function savePosition(Position $position): void;
+    #[\NoDiscard]
+    public function savePosition(Position $position): ?SavePositionFailure;
 
     /**
      * The sort order after the last position.
      */
-    public function nextPositionSortOrder(): int;
+    #[\NoDiscard]
+    public function nextPositionSortOrder(): int|NextPositionSortOrderFailure;
 
     /**
      * Numbers the positions in the order of the IDs and moves every other
@@ -55,18 +65,24 @@ interface SemesterStore
      *
      * @param list<string> $ids
      */
-    public function reorderPositions(array $ids): void;
+    #[\NoDiscard]
+    public function reorderPositions(array $ids): ?ReorderPositionsFailure;
 
-    public function deletePosition(string $id): void;
+    #[\NoDiscard]
+    public function deletePosition(string $id): ?DeletePositionFailure;
 
     /**
-     * @return list<Assignment> ordered by position
+     * @return AssignmentsFailure|list<Assignment> ordered by position
      */
-    public function assignments(string $semesterId): array;
+    #[\NoDiscard]
+    public function assignments(string $semesterId): array|AssignmentsFailure;
 
-    public function hasAssignments(?string $semesterId, ?string $positionId): bool;
+    #[\NoDiscard]
+    public function hasAssignments(?string $semesterId, ?string $positionId): bool|HasAssignmentsFailure;
 
-    public function addAssignment(string $semesterId, Assignment $assignment): void;
+    #[\NoDiscard]
+    public function addAssignment(string $semesterId, Assignment $assignment): ?AddAssignmentFailure;
 
-    public function removeAssignment(string $semesterId, Assignment $assignment): void;
+    #[\NoDiscard]
+    public function removeAssignment(string $semesterId, Assignment $assignment): ?RemoveAssignmentFailure;
 }

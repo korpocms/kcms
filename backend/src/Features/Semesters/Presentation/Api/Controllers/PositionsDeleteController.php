@@ -9,8 +9,9 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydratePositionReferenceFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\PositionReferenceHydrator;
 use Kcms\Features\Semesters\Presentation\Api\Models\SemestersDone;
@@ -33,13 +34,20 @@ final readonly class PositionsDeleteController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            $this->semesters->deletePosition($input->id);
+        $refused = $this->semesters->deletePosition($input->id);
+        if (null !== $refused) {
+            $problem = match (true) {
+                $refused instanceof DeletePositionDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof DeletePositionRefused => match ($refused) {
+                    DeletePositionRefused::UnknownPosition => SemestersModel::unknownPosition(),
+                    DeletePositionRefused::PositionHeld => SemestersModel::positionHeld(),
+                    DeletePositionRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
 
-            return Response::model(new SemestersDone());
-        } catch (SemestersFailed $failed) {
-            // Transitional (ADR 037): Semesters is migrated in a later slice.
-            return SemestersModel::problem($failed)->toResponse();
+            return $problem->toResponse();
         }
+
+        return Response::model(new SemestersDone());
     }
 }

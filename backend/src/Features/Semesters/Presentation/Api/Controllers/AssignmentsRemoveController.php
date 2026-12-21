@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
 use Kcms\Features\Semesters\Presentation\Api\Models\AssignmentInputHydrator;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydrateAssignmentInputFailure;
 
@@ -32,11 +34,20 @@ final readonly class AssignmentsRemoveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(SemestersModel::details($this->semesters->removeAssignment($input->semesterId, $input->positionId, $input->memberId)));
-        } catch (SemestersFailed $failed) {
-            // Transitional (ADR 037): Semesters is migrated in a later slice.
-            return SemestersModel::problem($failed)->toResponse();
+        $details = $this->semesters->removeAssignment($input->semesterId, $input->positionId, $input->memberId);
+        if ($details instanceof RemoveAssignmentFailure) {
+            $problem = match (true) {
+                $details instanceof RemoveAssignmentDenied => Problem::permissionDenied($details->principalIsAnonymous),
+                $details instanceof RemoveAssignmentRefused => match ($details) {
+                    RemoveAssignmentRefused::UnknownSemester => SemestersModel::unknownSemester(),
+                    RemoveAssignmentRefused::MembersUnavailable => Problem::internalError(),
+                    RemoveAssignmentRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(SemestersModel::details($details));
     }
 }

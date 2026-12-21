@@ -4,14 +4,39 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Semesters\Domain\PublicApi;
 
-use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
+use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\ReorderPositionsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\ReorderPositionsUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\SavePositionDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SavePositionRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SemesterDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersPermission;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,9 +44,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method is protected, and each fails
- * with AuthorizationFailed for a user without the feature's permissions,
- * before it touches the database.
+ * The facade test of ARCH-17: every method is protected, and each returns
+ * its denied failure for a user without the feature's permissions, before
+ * it touches the database.
  *
  * @internal
  *
@@ -42,57 +67,94 @@ final class SemestersFacadeTest extends TestCase
     }
 
     /**
-     * @param \Closure(SemestersFacade): void $call
+     * @param \Closure(SemestersFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
      */
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
-        $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
-        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
-        $clock = new class implements Clock {
-            public function now(): \DateTimeImmutable
-            {
-                return new \DateTimeImmutable('2026-12-22');
-            }
-        };
-        $facade = new SemestersFacade($persistence, $security, new class implements MemberDirectory {
-            public function members(): array
-            {
-                return [];
-            }
-        });
-
-        $this->expectException(AuthorizationFailed::class);
-
-        $call($facade);
+        self::assertFalse($call(self::facade([], [])));
     }
 
     /**
-     * @return iterable<string, array{\Closure(SemestersFacade): void}>
+     * @return iterable<string, array{\Closure(SemestersFacade): ?bool}>
      */
     public static function protectedCalls(): iterable
     {
-        yield 'semesters' => [static function (SemestersFacade $facade): void { $facade->semesters(); }];
+        yield 'semesters' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semesters()) instanceof SemestersDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'semester' => [static function (SemestersFacade $facade): void { $facade->semester('sem-1'); }];
+        yield 'semester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semester('sem-1')) instanceof SemesterDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveSemester' => [static function (SemestersFacade $facade): void { $facade->saveSemester(null, 'WS', '2026-10-01', '2027-03-31'); }];
+        yield 'saveSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSemester(null, 'WS', '2026-10-01', '2027-03-31')) instanceof SaveSemesterDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'deleteSemester' => [static function (SemestersFacade $facade): void { $facade->deleteSemester('sem-1'); }];
+        yield 'deleteSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deleteSemester('sem-1')) instanceof DeleteSemesterDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'positions' => [static function (SemestersFacade $facade): void { $facade->positions(); }];
+        yield 'positions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positions()) instanceof PositionsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'savePosition' => [static function (SemestersFacade $facade): void { $facade->savePosition(null, 'Senior'); }];
+        yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior')) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'reorderPositions' => [static function (SemestersFacade $facade): void { $facade->reorderPositions(['p-1']); }];
+        yield 'reorderPositions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->reorderPositions(['p-1'])) instanceof ReorderPositionsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'deletePosition' => [static function (SemestersFacade $facade): void { $facade->deletePosition('p-1'); }];
+        yield 'deletePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deletePosition('p-1')) instanceof DeletePositionDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'addAssignment' => [static function (SemestersFacade $facade): void { $facade->addAssignment('sem-1', 'p-1', 'm-1'); }];
+        yield 'addAssignment' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->addAssignment('sem-1', 'p-1', 'm-1')) instanceof AddAssignmentDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'removeAssignment' => [static function (SemestersFacade $facade): void { $facade->removeAssignment('sem-1', 'p-1', 'm-1'); }];
+        yield 'removeAssignment' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->removeAssignment('sem-1', 'p-1', 'm-1')) instanceof RemoveAssignmentDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'memberChoices' => [static function (SemestersFacade $facade): void { $facade->memberChoices(); }];
+        yield 'memberChoices' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->memberChoices()) instanceof MemberChoicesDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testAnUnreachableDatabaseIsAFailureOfEveryMethod(): void
+    {
+        $facade = self::facade(SemestersPermission::cases(), []);
+
+        self::assertSame(SemestersUnavailable::DatabaseFailed, $facade->semesters());
+        self::assertSame(SemesterRefused::DatabaseFailed, $facade->semester('sem-1'));
+        self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01', '2027-03-31'));
+        self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
+        self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
+        self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
+        self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior'));
+        self::assertSame(ReorderPositionsUnavailable::DatabaseFailed, $facade->reorderPositions(['p-1']));
+        self::assertSame(DeletePositionRefused::DatabaseFailed, $facade->deletePosition('p-1'));
+        self::assertSame(AddAssignmentRefused::DatabaseFailed, $facade->addAssignment('sem-1', 'p-1', 'm-1'));
+        self::assertSame(RemoveAssignmentRefused::DatabaseFailed, $facade->removeAssignment('sem-1', 'p-1', 'm-1'));
+    }
+
+    public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheMemberChoices(): void
+    {
+        $denied = self::facade(SemestersPermission::cases(), new MembersDenied(true));
+        $unavailable = self::facade(SemestersPermission::cases(), MembersUnavailable::Failed);
+
+        $choices = $denied->memberChoices();
+        self::assertInstanceOf(MemberChoicesDenied::class, $choices);
+        self::assertTrue($choices->principalIsAnonymous);
+        self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $unavailable->memberChoices());
+    }
+
+    /**
+     * A facade whose database cannot be reached, for a user with the
+     * permissions, and a member directory that answers with the members.
+     *
+     * @param list<SemestersPermission> $permissions
+     * @param array{}|MembersFailure    $members
+     */
+    private static function facade(array $permissions, array|MembersFailure $members): SemestersFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), array_map(static fn (SemestersPermission $permission): string => $permission->permissionName(), $permissions)));
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+
+        return new SemestersFacade($persistence, $security, new NullLogger(), new readonly class($members) implements MemberDirectory {
+            /**
+             * @param array{}|MembersFailure $members
+             */
+            public function __construct(private array|MembersFailure $members) {}
+
+            #[\NoDiscard]
+            public function members(): array|MembersFailure
+            {
+                return $this->members;
+            }
+        });
     }
 }

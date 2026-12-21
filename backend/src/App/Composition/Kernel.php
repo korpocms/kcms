@@ -460,6 +460,7 @@ final class Kernel
         return null === $persistence || null === $members ? null : $this->semesters ??= new SemestersFacade(
             $persistence,
             $this->security(),
+            $this->log()->channel('semesters'),
             new MembersMemberDirectory($members),
         );
     }

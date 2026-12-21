@@ -11,6 +11,7 @@ use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
 use Kcms\Features\Members\Domain\PublicApi\AccountMemberFailure;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 
@@ -39,12 +40,17 @@ final readonly class MemberPermissionSource implements PermissionSource
             };
         }
 
+        $positions = $this->semesters->positionsHeldOn($member->id, $this->clock->now()->format('Y-m-d'));
+        if ($positions instanceof PositionsHeldOnFailure) {
+            return GrantsForFailure::SourceFailed;
+        }
+
         return new SourceGrants([], [
             new NamedGroup('members.member:'.$member->id, $member->name, 'Mitglied'),
             ...null === $member->status ? [] : [new NamedGroup('members.status:'.$member->status->id, $member->status->displayName, 'Status')],
             ...array_map(
                 static fn (PositionView $position): NamedGroup => new NamedGroup('semesters.position:'.$position->id, $position->displayName, 'Posten'),
-                $this->semesters->positionsHeldOn($member->id, $this->clock->now()->format('Y-m-d')),
+                $positions,
             ),
         ]);
     }
