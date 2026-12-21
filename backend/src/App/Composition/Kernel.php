@@ -22,6 +22,11 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
+use Kcms\Core\Security\PublicApi\Permission;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
+use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 
 /**
  * Builds the application for one request and handles it. The front
@@ -46,6 +51,12 @@ final class Kernel
 
     private ?Persistence $persistence = null;
 
+    private ?Security $security = null;
+
+    private bool $accessResolved = false;
+
+    private ?AccessFacade $access = null;
+
     /**
      * @param array<string, string> $environment
      */
@@ -67,14 +78,21 @@ final class Kernel
      */
     public function handleApi(): void
     {
-        $this->handle(function (Request $request): Response {
-            $retryAfter = $this->configuration()->updatePauseRetryAfter();
-            if (null !== $retryAfter) {
-                return Problem::maintenance($retryAfter)->toResponse();
-            }
+        $this->handle($this->respondToApi(...));
+    }
 
-            return $this->apiRouter()->handle($request);
-        });
+    /**
+     * The response to a request below /api/, without sending it. The
+     * integration tests call it directly.
+     */
+    public function respondToApi(Request $request): Response
+    {
+        $retryAfter = $this->configuration()->updatePauseRetryAfter();
+        if (null !== $retryAfter) {
+            return Problem::maintenance($retryAfter)->toResponse();
+        }
+
+        return $this->apiRouter()->handle($request);
     }
 
     /**
@@ -128,6 +146,7 @@ final class Kernel
                 $settings,
                 $this->configuration()->cacheDirectory(),
                 $this->paths->isDevelopmentRelease(),
+                $this->entityDirectories(),
             );
             $this->persistenceResolved = true;
         }
@@ -145,12 +164,77 @@ final class Kernel
         return null === $persistence ? null : new MigrationRunner($persistence, $this->log()->channel('database'));
     }
 
+    /**
+     * The permission check of this request (ADR 027). The API router
+     * authenticates it with the request's principal before dispatch.
+     */
+    public function security(): Security
+    {
+        return $this->security ??= new Security($this->log()->channel('security'));
+    }
+
+    /**
+     * The Access facade, or null while no database is configured.
+     */
+    public function access(): ?AccessFacade
+    {
+        if (!$this->accessResolved) {
+            $persistence = $this->persistence();
+            $this->access = null === $persistence ? null : new AccessFacade(
+                $persistence,
+                $this->clock(),
+                $this->security(),
+                $this->log()->channel('access'),
+                $this->permissions(),
+                $this->visitorGrantablePermissions(),
+            );
+            $this->accessResolved = true;
+        }
+
+        return $this->access;
+    }
+
+    /**
+     * Every registered permission: the cases of each feature's permission
+     * enum (ADR 027). Plugin permissions are added with the plugin
+     * contract.
+     *
+     * @return list<Permission>
+     */
+    private function permissions(): array
+    {
+        return [...AccessPermission::cases()];
+    }
+
+    /**
+     * The registered permissions that may be granted to the Visitor role
+     * (ADR 030).
+     *
+     * @return list<Permission>
+     */
+    private function visitorGrantablePermissions(): array
+    {
+        return [...AccessPermission::visitorGrantable()];
+    }
+
+    /**
+     * The directories with the Doctrine entities of the features
+     * (ADR 006), each in its feature's DataAccess.
+     *
+     * @return list<string>
+     */
+    private function entityDirectories(): array
+    {
+        return glob($this->paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [];
+    }
+
     private function apiRouter(): ApiRouter
     {
         return new ApiRouter(
             $this->operations(),
             new OriginCheck($this->configuration()->instanceOrigins()),
             new HealthCheck($this->persistence()),
+            new SessionAuthenticator($this->access(), $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
     }
@@ -172,7 +256,9 @@ final class Kernel
      */
     private function apiEntries(): array
     {
-        return [];
+        $access = $this->access();
+
+        return null === $access ? [] : [new AccessApiEntry($access)];
     }
 
     /**

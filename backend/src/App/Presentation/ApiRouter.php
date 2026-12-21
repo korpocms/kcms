@@ -10,12 +10,14 @@ use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Psr\Log\LoggerInterface;
 
 /**
  * Routes every request below /api/ (ADR 032): body size, Origin check,
- * then the operation registry. Errors become problem details; unexpected
+ * authentication of the request's principal, then the operation registry. Errors become problem details; unexpected
  * errors are logged and answered with 500 without details.
  */
 final readonly class ApiRouter
@@ -34,6 +36,7 @@ final readonly class ApiRouter
         private OperationRegistry $operations,
         private OriginCheck $originCheck,
         private OperationHandler $healthCheck,
+        private RequestAuthenticator $authenticator,
         private LoggerInterface $logger,
     ) {}
 
@@ -43,6 +46,10 @@ final readonly class ApiRouter
             $response = $this->route($request);
         } catch (HttpProblem $problem) {
             $response = $problem->problem->toResponse();
+        } catch (RequestValidationFailed $failure) {
+            $response = Problem::fromValidationFailure($failure)->toResponse();
+        } catch (AuthorizationFailed $failure) {
+            $response = Problem::fromAuthorizationFailure($failure)->toResponse();
         } catch (\Throwable $error) {
             $this->logger->error('API request failed', ['exception' => $error]);
             $response = Problem::internalError()->toResponse();
@@ -72,8 +79,9 @@ final readonly class ApiRouter
             return Problem::forbidden('The request does not come from an origin of this installation.')->toResponse();
         }
 
-        // The Security slice resolves the request's principal here, from
-        // the session cookie, before the operation is dispatched.
+        // The principal is known before any feature code runs (ADR 027).
+        $this->authenticator->authenticate($request);
+
         return $this->operations->dispatch($request);
     }
 }

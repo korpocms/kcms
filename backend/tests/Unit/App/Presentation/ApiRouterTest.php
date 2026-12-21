@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\App\Presentation;
 
 use Kcms\App\Presentation\ApiRouter;
+use Kcms\App\Presentation\RequestAuthenticator;
 use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\RequestValidationFailed;
+use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -26,9 +30,12 @@ final class ApiRouterTest extends TestCase
 
     private RecordingLogger $logger;
 
+    private CountingAuthenticator $authenticator;
+
     protected function setUp(): void
     {
         $this->logger = new RecordingLogger();
+        $this->authenticator = new CountingAuthenticator();
     }
 
     public function testAnOperationIsDispatchedAndLogged(): void
@@ -53,6 +60,30 @@ final class ApiRouterTest extends TestCase
 
         self::assertSame(403, $response->status);
         self::assertSame('application/problem+json', $response->header('Content-Type'));
+        self::assertSame(0, $this->authenticator->calls);
+    }
+
+    public function testThePrincipalIsAuthenticatedBeforeDispatch(): void
+    {
+        $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, '{}'));
+
+        self::assertSame(1, $this->authenticator->calls);
+    }
+
+    public function testFailedPermissionChecksNeedASessionOrAreForbidden(): void
+    {
+        $router = $this->router();
+
+        self::assertSame(401, $router->handle(new Request('POST', '/api/v1/members.export', self::SAME_ORIGIN, '{}'))->status);
+        self::assertSame(403, $router->handle(new Request('POST', '/api/v1/members.purge', self::SAME_ORIGIN, '{}'))->status);
+    }
+
+    public function testInvalidRequestBodiesListTheirViolations(): void
+    {
+        $response = $this->router()->handle(new Request('POST', '/api/v1/members.create', self::SAME_ORIGIN, '{}'));
+
+        self::assertSame(400, $response->status);
+        self::assertStringContainsString('{"pointer":"/name","detail":"is required"}', $response->body);
     }
 
     public function testTooLargeBodiesAreRejected(): void
@@ -83,12 +114,16 @@ final class ApiRouterTest extends TestCase
         $operations = new OperationRegistry();
         $operations->register('v1/members.get', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['id' => 'm-1'])));
         $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new HttpProblem(Problem::businessError(7, 'Member is locked.'))));
+        $operations->register('v1/members.export', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.export', true)));
+        $operations->register('v1/members.purge', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.purge', false)));
+        $operations->register('v1/members.create', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new RequestValidationFailed([new RequestViolation('/name', 'is required')])));
         $operations->register('v1/members.delete', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new \RuntimeException('SQLSTATE[42S02] table missing')));
 
         return new ApiRouter(
             $operations,
             new OriginCheck(['https://verein.example']),
             new CallbackHandler(static fn (): Response => Response::json(['status' => 'ok'])),
+            $this->authenticator,
             $this->logger,
         );
     }
@@ -104,6 +139,16 @@ final readonly class CallbackHandler implements OperationHandler
     public function handle(Request $request): Response
     {
         return ($this->callback)();
+    }
+}
+
+final class CountingAuthenticator implements RequestAuthenticator
+{
+    public int $calls = 0;
+
+    public function authenticate(Request $request): void
+    {
+        ++$this->calls;
     }
 }
 
