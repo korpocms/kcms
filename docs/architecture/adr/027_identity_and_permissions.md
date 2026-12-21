@@ -300,10 +300,18 @@ code runs. Features never see sessions or users, only the principal.
 
 ```php
 $isOwn = $principal->userReference()->equals($this->ownerOf($id));
-$this->security->require(
+$denied = $this->security->require(
     $isOwn ? MembersPermission::EditOwnProfile : MembersPermission::Edit
 );
+if (null !== $denied) {
+    return new EditMemberDenied($denied->principalIsAnonymous);
+}
 ```
+
+-   `require()` returns a failure instead of throwing (ADR 037). The
+    facade turns it into a failure of its own method, which the
+    controller answers with 401 for an anonymous principal and 403
+    otherwise.
 
 -   A feature that relates records to users stores the user reference as
     an opaque value. It does not depend on `Access`.
@@ -446,6 +454,9 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Return the failed       Project stakeholders
+                          permission check as a
+                          failure (ADR 037)
   2026-12-22              Let groups grant        Project stakeholders
                           permissions, stored in
                           Access; add labels and

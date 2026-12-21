@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Members\Domain\PublicApi\MemberName;
@@ -34,6 +36,10 @@ final readonly class MembersRegistrationMemberships implements Memberships
     public function members(): array
     {
         $names = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View], fn (): array => $this->members->memberNames());
+        if ($names instanceof DelegateFailure) {
+            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
+            throw AuthorizationFailed::fromDelegateFailure($names);
+        }
 
         return array_values(array_map(
             static fn (MemberName $member): MemberChoice => new MemberChoice($member->id, $member->name),
@@ -43,18 +49,22 @@ final readonly class MembersRegistrationMemberships implements Memberships
 
     public function createMember(string $firstName, string $lastName, string $accountId): void
     {
-        $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::Create], function () use ($firstName, $lastName, $accountId): void {
+        $delegated = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::Create], function () use ($firstName, $lastName, $accountId): void {
             try {
                 $this->members->createMember($firstName, $lastName, $accountId);
             } catch (MembersFailed $failed) {
                 throw new CreationRejected($failed->getMessage(), CreationProblem::Refused, $failed);
             }
         });
+        if ($delegated instanceof DelegateFailure) {
+            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
+            throw AuthorizationFailed::fromDelegateFailure($delegated);
+        }
     }
 
     public function linkMember(string $memberId, string $accountId): void
     {
-        $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers], function () use ($memberId, $accountId): void {
+        $delegated = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers], function () use ($memberId, $accountId): void {
             try {
                 // linkAccount() would move the member's link, so a member with an account is refused here.
                 if (null !== $this->members->member($memberId)->accountId) {
@@ -65,5 +75,9 @@ final readonly class MembersRegistrationMemberships implements Memberships
                 throw new CreationRejected($failed->getMessage(), CreationProblem::Refused, $failed);
             }
         });
+        if ($delegated instanceof DelegateFailure) {
+            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
+            throw AuthorizationFailed::fromDelegateFailure($delegated);
+        }
     }
 }

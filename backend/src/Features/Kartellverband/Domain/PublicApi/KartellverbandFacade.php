@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Kartellverband\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\Internal\Assembly\KartellverbandAssembly;
 use Kcms\Features\Kartellverband\Domain\Internal\KvNumbers;
@@ -32,7 +33,8 @@ final class KartellverbandFacade
 
     public function kvNumber(string $memberRef): KvNumberView
     {
-        $this->security->require(KartellverbandPermission::View);
+        // Transitional (ADR 037): Kartellverband is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(KartellverbandPermission::View));
 
         return self::view($this->assembly()->numbers()->numberOf($memberRef));
     }
@@ -44,7 +46,8 @@ final class KartellverbandFacade
      */
     public function setKvNumber(string $memberRef, ?string $kvNumber): KvNumberView
     {
-        $this->security->require(KartellverbandPermission::Manage);
+        // Transitional (ADR 037): Kartellverband is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(KartellverbandPermission::Manage));
         $numbers = $this->assembly()->numbers();
 
         try {

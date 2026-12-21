@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
@@ -37,7 +38,8 @@ final class SemestersFacade
      */
     public function semesters(): array
     {
-        $this->security->require(SemestersPermission::View);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
 
         return array_map(self::semesterView(...), $this->assembly()->semesters()->semesters());
     }
@@ -47,7 +49,8 @@ final class SemestersFacade
      */
     public function semester(string $id): SemesterDetails
     {
-        $this->security->require(SemestersPermission::View);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
 
         return $this->details($id);
     }
@@ -59,7 +62,8 @@ final class SemestersFacade
      */
     public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SemesterView
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
 
         return self::semesterView(self::attempt(fn (): Semester => $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn, $endsOn)));
     }
@@ -69,7 +73,8 @@ final class SemestersFacade
      */
     public function deleteSemester(string $id): void
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
         self::attempt(fn () => $this->assembly()->semesters()->deleteSemester($id));
     }
 
@@ -78,7 +83,8 @@ final class SemestersFacade
      */
     public function positions(): array
     {
-        $this->security->require(SemestersPermission::View);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
 
         return array_map(self::positionView(...), $this->assembly()->semesters()->positions());
     }
@@ -107,7 +113,8 @@ final class SemestersFacade
      */
     public function savePosition(?string $id, string $displayName): PositionView
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
 
         return self::positionView(self::attempt(fn (): Position => $this->assembly()->semesters()->savePosition($id, $displayName)));
     }
@@ -121,7 +128,8 @@ final class SemestersFacade
      */
     public function reorderPositions(array $ids): array
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
         $this->assembly()->semesters()->reorderPositions($ids);
 
         return array_map(self::positionView(...), $this->assembly()->semesters()->positions());
@@ -132,7 +140,8 @@ final class SemestersFacade
      */
     public function deletePosition(string $id): void
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
         self::attempt(fn () => $this->assembly()->semesters()->deletePosition($id));
     }
 
@@ -141,7 +150,8 @@ final class SemestersFacade
      */
     public function addAssignment(string $semesterId, string $positionId, string $memberId): SemesterDetails
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
         self::attempt(fn () => $this->assembly()->semesters()->addAssignment($semesterId, $positionId, $memberId));
 
         return $this->details($semesterId);
@@ -152,7 +162,8 @@ final class SemestersFacade
      */
     public function removeAssignment(string $semesterId, string $positionId, string $memberId): SemesterDetails
     {
-        $this->security->require(SemestersPermission::Manage);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::Manage));
         self::attempt(fn () => $this->assembly()->semesters()->removeAssignment($semesterId, $positionId, $memberId));
 
         return $this->details($semesterId);
@@ -163,7 +174,8 @@ final class SemestersFacade
      */
     public function memberChoices(): array
     {
-        $this->security->require(SemestersPermission::View);
+        // Transitional (ADR 037): Semesters is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SemestersPermission::View));
 
         return array_map(
             static fn (DirectoryMember $member): MemberChoice => new MemberChoice($member->id, $member->name),

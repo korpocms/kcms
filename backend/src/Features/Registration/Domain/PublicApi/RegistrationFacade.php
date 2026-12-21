@@ -6,6 +6,7 @@ namespace Kcms\Features\Registration\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
 use Kcms\Features\Registration\Domain\Extensions\CreationProblem;
@@ -47,7 +48,8 @@ final class RegistrationFacade
      */
     public function submit(string $email, string $firstName, string $lastName, string $birthday, string $honeypot): void
     {
-        $this->security->require(RegistrationPermission::Submit);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Submit));
         $this->attempt(fn () => $this->assembly()->requests()->submit($email, $firstName, $lastName, $birthday, $honeypot));
     }
 
@@ -59,7 +61,8 @@ final class RegistrationFacade
      */
     public function requests(bool $archived = false): array
     {
-        $this->security->require(RegistrationPermission::Manage);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Manage));
         $requests = $this->assembly()->requests();
 
         return array_map(
@@ -86,7 +89,8 @@ final class RegistrationFacade
      */
     public function create(string $id, ?string $memberId): void
     {
-        $this->security->require(RegistrationPermission::Manage);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Manage));
         $this->attempt(fn () => $this->assembly()->requests()->create($id, $memberId));
         $this->logger->info('Account created from registration request', ['request' => $id, 'member' => $memberId ?? 'new']);
     }
@@ -98,7 +102,8 @@ final class RegistrationFacade
      */
     public function memberChoices(): array
     {
-        $this->security->require(RegistrationPermission::Manage);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Manage));
 
         return array_map(
             static fn (MemberChoice $choice): MemberOption => new MemberOption($choice->id, $choice->name),
@@ -113,7 +118,8 @@ final class RegistrationFacade
      */
     public function archive(string $id): void
     {
-        $this->security->require(RegistrationPermission::Manage);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Manage));
         $this->attempt(fn () => $this->assembly()->requests()->archive($id));
         $this->logger->info('Registration request archived', ['request' => $id]);
     }
@@ -125,7 +131,8 @@ final class RegistrationFacade
      */
     public function restore(string $id): void
     {
-        $this->security->require(RegistrationPermission::Manage);
+        // Transitional (ADR 037): Registration is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(RegistrationPermission::Manage));
         $this->attempt(fn () => $this->assembly()->requests()->restore($id));
         $this->logger->info('Registration request restored', ['request' => $id]);
     }

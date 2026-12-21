@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Core\Security;
 
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Group;
 use Kcms\Core\Security\PublicApi\ParseUserReferenceFailure;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\RequireFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\UserReference;
 use PHPUnit\Framework\TestCase;
@@ -26,9 +28,7 @@ final class SecurityTest extends TestCase
         $security = new Security(new SecurityLog());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.edit']));
 
-        $security->require(TestPermission::Edit);
-
-        $this->expectNotToPerformAssertions();
+        self::assertNull($security->require(TestPermission::Edit));
     }
 
     public function testAMissingPermissionFailsAndIsLoggedWithTheUserReferenceOnly(): void
@@ -37,13 +37,9 @@ final class SecurityTest extends TestCase
         $security = new Security($logger);
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
-        try {
-            $security->require(TestPermission::Edit);
-            self::fail('The check passed.');
-        } catch (AuthorizationFailed $failure) {
-            self::assertFalse($failure->principalIsAnonymous);
-            self::assertSame('members.edit', $failure->permissionName);
-        }
+        $failure = $security->require(TestPermission::Edit);
+
+        self::assertEquals(new RequireFailure(TestPermission::Edit, false), $failure);
         self::assertSame([['warning', 'Permission denied', ['permission' => 'members.edit', 'user' => 'u-1']]], $logger->records);
     }
 
@@ -51,12 +47,7 @@ final class SecurityTest extends TestCase
     {
         $security = new Security(new SecurityLog());
 
-        try {
-            $security->require(TestPermission::Edit);
-            self::fail('The check passed.');
-        } catch (AuthorizationFailed $failure) {
-            self::assertTrue($failure->principalIsAnonymous);
-        }
+        self::assertEquals(new RequireFailure(TestPermission::Edit, true), $security->require(TestPermission::Edit));
     }
 
     public function testThePrincipalIsSetOnlyOnce(): void
@@ -64,7 +55,7 @@ final class SecurityTest extends TestCase
         $security = new Security(new SecurityLog());
         $security->authenticate(Principal::anonymous(['members.applications.submit']));
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(Unrecoverable::class);
 
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.edit']));
     }
@@ -98,7 +89,7 @@ final class SecurityTest extends TestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view'], ['members.status:s-1']));
 
         $held = $security->delegate(TestPermission::View, [TestPermission::Edit, TestPermission::Create], static function () use ($security): array {
-            $security->require(TestPermission::Edit);
+            self::assertNull($security->require(TestPermission::Edit));
 
             return $security->principal()->permissionNames;
         });
@@ -115,7 +106,7 @@ final class SecurityTest extends TestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
         try {
-            $security->delegate(TestPermission::View, [TestPermission::Edit], static fn (): never => throw new \RuntimeException('step failed'));
+            (void) $security->delegate(TestPermission::View, [TestPermission::Edit], static fn (): never => throw new \RuntimeException('step failed'));
         } catch (\RuntimeException $failure) {
             self::assertSame('step failed', $failure->getMessage());
         }
@@ -128,9 +119,9 @@ final class SecurityTest extends TestCase
         $security = new Security(new SecurityLog());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
-        $this->expectException(AuthorizationFailed::class);
+        $failure = $security->delegate(TestPermission::View, [TestPermission::Edit], static fn (): ?RequireFailure => $security->require(TestPermission::Create));
 
-        $security->delegate(TestPermission::View, [TestPermission::Edit], static fn () => $security->require(TestPermission::Create));
+        self::assertEquals(new RequireFailure(TestPermission::Create, false), $failure);
     }
 
     public function testDelegationNeedsTheRequiredPermission(): void
@@ -139,12 +130,9 @@ final class SecurityTest extends TestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
         $called = false;
 
-        try {
-            $security->delegate(TestPermission::View, [TestPermission::Edit], static function () use (&$called): void { $called = true; });
-            self::fail('The delegation ran.');
-        } catch (AuthorizationFailed $failure) {
-            self::assertSame('members.view', $failure->permissionName);
-        }
+        $failure = $security->delegate(TestPermission::View, [TestPermission::Edit], static function () use (&$called): void { $called = true; });
+
+        self::assertEquals(new DelegateFailure(TestPermission::View, false), $failure);
         self::assertFalse($called);
     }
 
@@ -153,9 +141,9 @@ final class SecurityTest extends TestCase
         $security = new Security(new SecurityLog());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(Unrecoverable::class);
 
-        $security->delegate(TestPermission::View, [TestPermission::ManageUsers], static fn (): null => null);
+        (void) $security->delegate(TestPermission::View, [TestPermission::ManageUsers], static fn (): null => null);
     }
 
     public function testUserReferencesAreOpaqueComparableValues(): void

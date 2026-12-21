@@ -7,6 +7,7 @@ namespace Kcms\Features\Access\Domain\PublicApi;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -155,7 +156,8 @@ final class AccessFacade
      */
     public function users(): array
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
         $principals = $this->assembly()->principalFactory();
 
         return array_map(
@@ -185,7 +187,8 @@ final class AccessFacade
      */
     public function accountSummaries(): array
     {
-        $this->security->require(AccessPermission::ViewUsers);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ViewUsers));
 
         return array_map(
             static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email),
@@ -203,7 +206,8 @@ final class AccessFacade
      */
     public function createUser(string $email, string $displayName): string
     {
-        $this->security->require(AccessPermission::CreateUsers);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::CreateUsers));
 
         try {
             $user = $this->assembly()->accounts()->createUser($email, $displayName);
@@ -223,7 +227,8 @@ final class AccessFacade
      */
     public function setAdministrator(string $userId, bool $administrator): void
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
         $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator));
         $this->logger->info($administrator ? 'Administrator granted' : 'Administrator revoked', ['user' => $userId]);
     }
@@ -235,7 +240,8 @@ final class AccessFacade
      */
     public function setBlocked(string $userId, bool $blocked): void
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
         $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked));
         $this->logger->info($blocked ? 'User blocked' : 'User unblocked', ['user' => $userId]);
     }
@@ -246,7 +252,8 @@ final class AccessFacade
      */
     public function groupPermissions(string $groupReference): GroupPermissions
     {
-        $this->security->require(AccessPermission::ManageGroupPermissions);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageGroupPermissions));
 
         return new GroupPermissions($groupReference, $this->assembly()->groupPermissions()->grantedTo([$groupReference]), $this->grantablePermissions());
     }
@@ -262,7 +269,8 @@ final class AccessFacade
      */
     public function setGroupPermissions(string $groupReference, array $permissionNames): GroupPermissions
     {
-        $this->security->require(AccessPermission::ManageGroupPermissions);
+        // Transitional (ADR 037): Access is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageGroupPermissions));
 
         try {
             $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);

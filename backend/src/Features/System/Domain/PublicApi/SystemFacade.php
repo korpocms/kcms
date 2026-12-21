@@ -12,6 +12,7 @@ use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
 use Kcms\Core\Scheduler\PublicApi\UnknownJobs;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 
@@ -45,7 +46,8 @@ final readonly class SystemFacade
      */
     public function runDueJobs(): JobsRunReport
     {
-        $this->security->require(SystemPermission::RunJobs);
+        // Transitional (ADR 037): System is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SystemPermission::RunJobs));
 
         return self::report($this->scheduler->runDueWork(Trigger::Manual));
     }
@@ -59,7 +61,8 @@ final readonly class SystemFacade
      */
     public function runJobs(array $jobIds): JobsRunReport
     {
-        $this->security->require(SystemPermission::RunJobs);
+        // Transitional (ADR 037): System is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SystemPermission::RunJobs));
 
         try {
             return self::report($this->scheduler->runJobs($jobIds));
@@ -73,7 +76,8 @@ final readonly class SystemFacade
      */
     public function info(): SystemInfo
     {
-        $this->security->require(SystemPermission::ReadInfo);
+        // Transitional (ADR 037): System is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(SystemPermission::ReadInfo));
 
         return new SystemInfo(new KcmsInfo($this->paths->releaseId, $this->paths->isDevelopmentRelease()));
     }

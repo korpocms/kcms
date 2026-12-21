@@ -6,6 +6,7 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
@@ -52,7 +53,8 @@ final class MembersFacade
      */
     public function memberFields(string $memberId): array
     {
-        $this->security->require(MembersPermission::View);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
         $this->details($memberId);
 
         $groups = [];
@@ -75,7 +77,8 @@ final class MembersFacade
      */
     public function saveMemberFields(string $memberId, string $groupKey, array $values): FieldGroupView
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         $this->details($memberId);
         $provider = $this->fieldProvider($groupKey);
 
@@ -93,7 +96,8 @@ final class MembersFacade
      */
     public function members(): array
     {
-        $this->security->require(MembersPermission::View);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
 
         return array_map(
             static fn (array $entry): MemberSummary => new MemberSummary($entry[0]->id, $entry[0]->firstName, $entry[0]->lastName, $entry[1]),
@@ -108,7 +112,8 @@ final class MembersFacade
      */
     public function memberNames(): array
     {
-        $this->security->require(MembersPermission::View);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
 
         return array_map(
             static fn (array $entry): MemberName => new MemberName($entry[0]->id, self::name($entry[0]), null !== $entry[0]->userRef),
@@ -125,7 +130,8 @@ final class MembersFacade
      */
     public function accountChoices(): array
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         $linked = [];
         foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$member]) {
             if (null !== $member->userRef) {
@@ -146,7 +152,8 @@ final class MembersFacade
      */
     public function linkAccount(string $memberId, ?string $accountId): MemberDetails
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         $known = array_map(static fn (DirectoryAccount $account): string => $account->id, $this->accounts?->accounts() ?? []);
         if (null !== $accountId && !in_array($accountId, $known, true)) {
             throw new MembersFailed(MembersProblem::UnknownAccount, 'No account has this ID.');
@@ -174,7 +181,8 @@ final class MembersFacade
      */
     public function member(string $id): MemberDetails
     {
-        $this->security->require(MembersPermission::View);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
 
         return $this->details($id);
     }
@@ -190,7 +198,8 @@ final class MembersFacade
      */
     public function createMember(string $firstName, string $lastName, ?string $accountId = null): string
     {
-        $this->security->require(MembersPermission::Create);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Create));
 
         return self::attempt(function () use ($firstName, $lastName, $accountId): Member {
             $member = $this->assembly()->members()->saveMember(null, $firstName, $lastName);
@@ -209,7 +218,8 @@ final class MembersFacade
      */
     public function saveMember(?string $id, string $firstName, string $lastName): MemberDetails
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
 
         return $this->details(self::attempt(fn (): Member => $this->assembly()->members()->saveMember($id, $firstName, $lastName))->id);
     }
@@ -219,7 +229,8 @@ final class MembersFacade
      */
     public function deleteMember(string $id): void
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         self::attempt(fn () => $this->assembly()->members()->deleteMember($id));
     }
 
@@ -231,7 +242,8 @@ final class MembersFacade
      */
     public function addStatusChange(string $memberId, string $statusId, string $since): MemberDetails
     {
-        $this->security->require(MembersPermission::ManageStatusChanges);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
         self::attempt(fn () => $this->assembly()->members()->addStatusChange($memberId, $statusId, $since));
 
         return $this->details($memberId);
@@ -246,7 +258,8 @@ final class MembersFacade
      */
     public function updateStatusChange(string $memberId, string $changeId, string $statusId, string $since): MemberDetails
     {
-        $this->security->require(MembersPermission::ManageStatusChanges);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
         self::attempt(fn () => $this->assembly()->members()->updateStatusChange($memberId, $changeId, $statusId, $since));
 
         return $this->details($memberId);
@@ -261,7 +274,8 @@ final class MembersFacade
      */
     public function removeStatusChange(string $memberId, string $changeId): MemberDetails
     {
-        $this->security->require(MembersPermission::ManageStatusChanges);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
         self::attempt(fn () => $this->assembly()->members()->removeStatusChange($memberId, $changeId));
 
         return $this->details($memberId);
@@ -272,7 +286,8 @@ final class MembersFacade
      */
     public function statuses(): array
     {
-        $this->security->require(MembersPermission::View);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
 
         return array_map(self::statusView(...), $this->assembly()->members()->statuses());
     }
@@ -285,7 +300,8 @@ final class MembersFacade
      */
     public function saveStatus(?string $id, string $displayName, bool $isMember): StatusView
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
 
         return self::statusView(self::attempt(fn (): MemberStatus => $this->assembly()->members()->saveStatus($id, $displayName, $isMember)));
     }
@@ -299,7 +315,8 @@ final class MembersFacade
      */
     public function reorderStatuses(array $ids): array
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         $this->assembly()->members()->reorderStatuses($ids);
 
         return array_map(self::statusView(...), $this->assembly()->members()->statuses());
@@ -310,7 +327,8 @@ final class MembersFacade
      */
     public function deleteStatus(string $id): void
     {
-        $this->security->require(MembersPermission::Manage);
+        // Transitional (ADR 037): Members is migrated in a later slice.
+        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
         self::attempt(fn () => $this->assembly()->members()->deleteStatus($id));
     }
 

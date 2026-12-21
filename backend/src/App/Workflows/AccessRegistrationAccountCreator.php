@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
@@ -29,12 +31,18 @@ final readonly class AccessRegistrationAccountCreator implements AccountCreator
 
     public function createAccount(string $email, string $displayName): string
     {
-        return $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::CreateUsers], function () use ($email, $displayName): string {
+        $id = $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::CreateUsers], function () use ($email, $displayName): string {
             try {
                 return $this->access->createUser($email, $displayName);
             } catch (UserCreationRejected $rejected) {
                 throw new CreationRejected($rejected->getMessage(), UserCreationProblem::EmailTaken === $rejected->problem ? CreationProblem::EmailTaken : CreationProblem::Refused, $rejected);
             }
         });
+        if ($id instanceof DelegateFailure) {
+            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
+            throw AuthorizationFailed::fromDelegateFailure($id);
+        }
+
+        return $id;
     }
 }
