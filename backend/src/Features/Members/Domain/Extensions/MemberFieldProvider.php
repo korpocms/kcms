@@ -18,10 +18,11 @@ interface MemberFieldProvider
     public function key(): string;
 
     /**
-     * The group with the member's values, or null if the caller may not
-     * see it.
+     * The group with the member's values. GroupDenied means the caller
+     * may not see it.
      */
-    public function group(string $memberRef): ?MemberFieldGroup;
+    #[\NoDiscard]
+    public function group(string $memberRef): GroupFailure|MemberFieldGroup;
 
     /**
      * Saves the values by field key; null or an empty string clears a

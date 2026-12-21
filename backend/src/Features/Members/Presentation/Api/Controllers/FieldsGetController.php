@@ -42,6 +42,7 @@ final readonly class FieldsGetController implements OperationHandler
                 $groups instanceof MemberFieldsRefused => match ($groups) {
                     MemberFieldsRefused::UnknownMember => MembersModel::unknownMember(),
                     MemberFieldsRefused::DatabaseFailed => Problem::internalError(),
+                    MemberFieldsRefused::FieldsUnavailable => Problem::internalError(),
                 },
             };
 

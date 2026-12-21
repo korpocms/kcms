@@ -50,6 +50,7 @@ final readonly class FieldsSaveController implements OperationHandler
                     SaveMemberFieldsRefused::UnknownMember => MembersModel::unknownMember(),
                     SaveMemberFieldsRefused::UnknownFieldGroup => MembersModel::unknownFieldGroup(),
                     SaveMemberFieldsRefused::DatabaseFailed => Problem::internalError(),
+                    SaveMemberFieldsRefused::FieldsUnavailable => Problem::internalError(),
                 },
             };
 

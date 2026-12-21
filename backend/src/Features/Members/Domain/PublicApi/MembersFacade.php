@@ -13,12 +13,17 @@ use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
 use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
+use Kcms\Features\Members\Domain\Extensions\FieldValueRejected;
+use Kcms\Features\Members\Domain\Extensions\GroupDenied;
+use Kcms\Features\Members\Domain\Extensions\GroupFailure;
+use Kcms\Features\Members\Domain\Extensions\GroupUnavailable;
 use Kcms\Features\Members\Domain\Extensions\MemberField;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
-use Kcms\Features\Members\Domain\Extensions\SaveMemberFieldsFailure as ProviderSaveFailure;
+use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
+use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
@@ -84,9 +89,21 @@ final class MembersFacade
         $groups = [];
         foreach ($this->fieldProviders as $provider) {
             $group = $provider->group($memberId);
-            if (null !== $group) {
-                $groups[] = self::fieldGroupView($group);
+            if ($group instanceof GroupFailure) {
+                $unavailable = match (true) {
+                    // The caller does not see the groups it may not read.
+                    $group instanceof GroupDenied => false,
+                    $group instanceof GroupUnavailable => match ($group) {
+                        GroupUnavailable::Failed => true,
+                    },
+                };
+                if ($unavailable) {
+                    return MemberFieldsRefused::FieldsUnavailable;
+                }
+
+                continue;
             }
+            $groups[] = self::fieldGroupView($group);
         }
 
         return $groups;
@@ -117,15 +134,30 @@ final class MembersFacade
         }
 
         $refused = $provider->save($memberId, $values);
-        if ($refused instanceof ProviderSaveFailure) {
-            return new FieldValueRefused(self::fieldView($refused->field), match ($refused->reason) {
-                MemberFieldRejection::Malformed => FieldValueRejection::Malformed,
-                MemberFieldRejection::Taken => FieldValueRejection::Taken,
-            });
+        if (null !== $refused) {
+            return match (true) {
+                $refused instanceof FieldValueRejected => new FieldValueRefused(self::fieldView($refused->field), match ($refused->reason) {
+                    MemberFieldRejection::Malformed => FieldValueRejection::Malformed,
+                    MemberFieldRejection::Taken => FieldValueRejection::Taken,
+                }),
+                $refused instanceof SaveFieldsDenied => new SaveMemberFieldsDenied($refused->principalIsAnonymous),
+                $refused instanceof SaveFieldsUnavailable => match ($refused) {
+                    SaveFieldsUnavailable::Failed => SaveMemberFieldsRefused::FieldsUnavailable,
+                },
+            };
         }
         $group = $provider->group($memberId);
+        if ($group instanceof GroupFailure) {
+            return match (true) {
+                // Saved, but the caller may not read the group back.
+                $group instanceof GroupDenied => SaveMemberFieldsRefused::UnknownFieldGroup,
+                $group instanceof GroupUnavailable => match ($group) {
+                    GroupUnavailable::Failed => SaveMemberFieldsRefused::FieldsUnavailable,
+                },
+            };
+        }
 
-        return null === $group ? SaveMemberFieldsRefused::UnknownFieldGroup : self::fieldGroupView($group);
+        return self::fieldGroupView($group);
     }
 
     /**

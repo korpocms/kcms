@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Kartellverband\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberDenied;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberUnavailable;
+use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberDenied;
+use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,9 +21,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method is protected, and each fails
- * with AuthorizationFailed for a user without the feature's permissions,
- * before it touches the database.
+ * The facade test of ARCH-17: every method is protected, and each returns
+ * its denied failure for a user without the feature's permissions, before
+ * it touches the database.
  *
  * @internal
  *
@@ -40,28 +44,42 @@ final class KartellverbandFacadeTest extends TestCase
     }
 
     /**
-     * @param \Closure(KartellverbandFacade): void $call
+     * @param \Closure(KartellverbandFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
      */
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
-        $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
-        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
-        $facade = new KartellverbandFacade($persistence, $security);
-
-        $this->expectException(AuthorizationFailed::class);
-
-        $call($facade);
+        self::assertFalse($call(self::facade([])));
     }
 
     /**
-     * @return iterable<string, array{\Closure(KartellverbandFacade): void}>
+     * @return iterable<string, array{\Closure(KartellverbandFacade): ?bool}>
      */
     public static function protectedCalls(): iterable
     {
-        yield 'kvNumber' => [static function (KartellverbandFacade $facade): void { $facade->kvNumber('m-1'); }];
+        yield 'kvNumber' => [static fn (KartellverbandFacade $facade): ?bool => ($denied = $facade->kvNumber('m-1')) instanceof KvNumberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'setKvNumber' => [static function (KartellverbandFacade $facade): void { $facade->setKvNumber('m-1', 'A12'); }];
+        yield 'setKvNumber' => [static fn (KartellverbandFacade $facade): ?bool => ($denied = $facade->setKvNumber('m-1', 'A12')) instanceof SetKvNumberDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testAnUnreachableDatabaseIsAFailure(): void
+    {
+        $facade = self::facade([KartellverbandPermission::View->value, KartellverbandPermission::Manage->value]);
+
+        self::assertSame(KvNumberUnavailable::DatabaseFailed, $facade->kvNumber('m-1'));
+        self::assertSame(SetKvNumberRefused::DatabaseFailed, $facade->setKvNumber('m-1', 'A12'));
+        self::assertSame(SetKvNumberRefused::Malformed, $facade->setKvNumber('m-1', 'a12'), 'The form is checked before the database.');
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private static function facade(array $permissions): KartellverbandFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+
+        return new KartellverbandFacade($persistence, $security, new NullLogger());
     }
 }
