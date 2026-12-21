@@ -12,6 +12,10 @@
     [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
     [034_design_system.md](./034_design_system.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Plugins must be able to add sub-pages and navigation entries to the
@@ -351,6 +355,8 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-21              Name the location of    Project stakeholders
                           the design system
                           behind @kcms/ui

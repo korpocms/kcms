@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Model;
 
 /**
- * One update of the core or of a plugin from its bound source, with its
+ * One update of the core from its bound source, with its
  * saved progress, so the update run continues it across scheduler runs
  * (ADR 018).
  *

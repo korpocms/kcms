@@ -9,7 +9,7 @@ const shell = getRouteApi("/shell");
 
 /**
  * The overview at /app/, inside the app shell. It greets the user until
- * features and plugins add their areas.
+ * features add their areas.
  */
 export function HomeRoute(): ReactElement {
   const { user } = shell.useRouteContext();

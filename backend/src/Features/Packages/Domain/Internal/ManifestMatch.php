@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 
 /**
@@ -43,8 +42,8 @@ final class ManifestMatch
 
         $provides = $manifest['provides'] ?? null;
         $contracts = is_array($provides) ? ($provides['contracts'] ?? null) : [];
-        if (null !== $provides && (PackageType::Core !== $entry->type || !is_array($provides) || ['contracts'] !== array_keys($provides))) {
-            throw new UpdateRejected('Only a core manifest may provide contracts, and only as "provides.contracts".');
+        if (null !== $provides && (!is_array($provides) || ['contracts'] !== array_keys($provides))) {
+            throw new UpdateRejected('A manifest may provide contracts only as "provides.contracts".');
         }
         if (!is_array($contracts) || array_values($contracts) !== $contracts || $contracts !== $entry->providedContracts) {
             throw new UpdateRejected('The provided contracts of the manifest do not match the index entry.');

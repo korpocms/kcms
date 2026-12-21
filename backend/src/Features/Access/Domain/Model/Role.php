@@ -6,7 +6,7 @@ namespace Kcms\Features\Access\Domain\Model;
 
 /**
  * A role bundles permission names. Stored names may be stale, for example
- * from a removed plugin; they grant nothing (ADR 027).
+ * of a removed permission; they grant nothing (ADR 027).
  */
 final readonly class Role
 {

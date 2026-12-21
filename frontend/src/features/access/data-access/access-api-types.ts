@@ -92,7 +92,7 @@ export interface components {
         readonly displayName: string;
         readonly email: string;
       } | null;
-      /** @description The granted permission names, first-party or opaque plugin names, including those of the Visitor role. */
+      /** @description The granted permission names, including those of the Visitor role. */
       readonly permissions: readonly string[];
     };
   };

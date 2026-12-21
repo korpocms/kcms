@@ -7,7 +7,6 @@ namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 use Kcms\Features\Packages\Domain\Internal\SignedIndexVerifier;
 use Kcms\Features\Packages\Domain\Model\IndexRejected;
 use Kcms\Features\Packages\Domain\Model\IndexRejection;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,11 +52,11 @@ final class SignedIndexVerifierTest extends TestCase
         self::assertSame(3, $verified->keyVersion);
         self::assertEquals(new \DateTimeImmutable('2027-01-14T00:00:00Z'), $verified->expires);
         self::assertEquals(new SourceTrust(base64_encode($this->rootPublic), 12, 3), $verified->trust);
-        self::assertCount(2, $verified->packages);
-        self::assertSame('example', $verified->packages[0]->id);
-        self::assertSame(PackageType::Plugin, $verified->packages[0]->type);
-        self::assertSame(['php' => '>=8.5', 'contract' => '^0.1'], $verified->packages[0]->requires);
-        self::assertSame(['0.1.0'], $verified->packages[1]->providedContracts);
+        // The plugin entry is checked, then left out: plugins are deferred.
+        self::assertCount(1, $verified->packages);
+        self::assertSame('kcms-core', $verified->packages[0]->id);
+        self::assertSame(['php' => '>=8.5'], $verified->packages[0]->requires);
+        self::assertSame(['0.1.0'], $verified->packages[0]->providedContracts);
     }
 
     public function testTheSameIndexMayBeReadAgain(): void
@@ -287,7 +286,9 @@ final class SignedIndexVerifierTest extends TestCase
 
         yield 'plugin providing contracts' => [['packages' => [$entry + ['provides' => ['contracts' => ['0.1.0']]]]], IndexRejection::MalformedIndex];
 
-        yield 'duplicate version' => [['packages' => [$entry, ['version' => '1.0.0+build'] + $entry]], IndexRejection::MalformedIndex];
+        $core = self::core();
+
+        yield 'duplicate version' => [['packages' => [$core, ['version' => '1.2.0+build'] + $core]], IndexRejection::MalformedIndex];
     }
 
     public function testInvalidJsonIndexIsRejectedAfterTheSignatureCheck(): void
@@ -357,16 +358,7 @@ final class SignedIndexVerifierTest extends TestCase
             'sequence' => 1,
             'packages' => [
                 self::plugin(),
-                [
-                    'id' => 'kcms-core',
-                    'type' => 'core',
-                    'version' => '1.2.0',
-                    'requires' => ['php' => '>=8.5'],
-                    'location' => 'packages/kcms-core/kcms-core-1.2.0.zip',
-                    'size' => 4096,
-                    'sha256' => str_repeat('cd', 32),
-                    'provides' => ['contracts' => ['0.1.0']],
-                ],
+                self::core(),
             ],
         ];
         if (is_array($index['packages'])) {
@@ -383,6 +375,26 @@ final class SignedIndexVerifierTest extends TestCase
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private static function core(): array
+    {
+        return [
+            'id' => 'kcms-core',
+            'type' => 'core',
+            'version' => '1.2.0',
+            'requires' => ['php' => '>=8.5'],
+            'location' => 'packages/kcms-core/kcms-core-1.2.0.zip',
+            'size' => 4096,
+            'sha256' => str_repeat('cd', 32),
+            'provides' => ['contracts' => ['0.1.0']],
+        ];
+    }
+
+    /**
+     * An entry of the type plugin, which the index format knows and this
+     * application skips.
+     *
      * @return array<string, mixed>
      */
     private static function plugin(): array

@@ -52,10 +52,6 @@ jobs:
       - name: Build Storybook
         run: npm run build-storybook
 
-      - name: Build the example plugin frontend
-        working-directory: .
-        run: npm run build --workspace plugins/example/frontend
-
   visual:
     name: Story screenshots
     runs-on: ubuntu-latest

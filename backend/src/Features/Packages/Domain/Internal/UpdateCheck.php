@@ -14,7 +14,6 @@ use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
-use Kcms\Features\Packages\Domain\Ports\PluginRegistry;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
@@ -28,8 +27,7 @@ use Psr\Log\LoggerInterface;
  * to or lower than the installed one are never offered (ADR 017).
  *
  * The core is bound to the official source and is updated only outside
- * the development release. Plugins installed from a source are bound to
- * it; linked plugins have no source and are never updated.
+ * the development release.
  */
 final readonly class UpdateCheck
 {
@@ -47,7 +45,6 @@ final readonly class UpdateCheck
         private SourceStore $sources,
         private UpdateStore $updates,
         private RepositoryClient $repository,
-        private PluginRegistry $registry,
         private ActiveInstallation $installation,
         private Clock $clock,
         private LoggerInterface $logger,
@@ -117,11 +114,6 @@ final readonly class UpdateCheck
         $installed = [];
         if ($source->official && !$this->installation->isDevelopmentRelease()) {
             $installed[] = new InstalledPackage(self::CORE_PACKAGE_ID, PackageType::Core, $this->installation->activeRelease()[1], $source->id);
-        }
-        foreach ($this->registry->all() as $plugin) {
-            if (null !== $plugin->sourceId) {
-                $installed[] = new InstalledPackage($plugin->id, PackageType::Plugin, $plugin->version, $plugin->sourceId);
-            }
         }
 
         return $installed;

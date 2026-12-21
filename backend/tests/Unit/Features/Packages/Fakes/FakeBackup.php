@@ -11,14 +11,14 @@ final class FakeBackup implements DatabaseBackup
     /** @var list<string> */
     public array $events = [];
 
-    public function take(?string $pluginId, string $file): void
+    public function take(string $file): void
     {
         file_put_contents($file, 'snapshot');
-        $this->events[] = 'take:'.($pluginId ?? 'all');
+        $this->events[] = 'take';
     }
 
-    public function restore(?string $pluginId, string $file): void
+    public function restore(string $file): void
     {
-        $this->events[] = 'restore:'.($pluginId ?? 'all');
+        $this->events[] = 'restore';
     }
 }

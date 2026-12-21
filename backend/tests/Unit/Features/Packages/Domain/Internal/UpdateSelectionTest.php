@@ -27,40 +27,36 @@ final class UpdateSelectionTest extends TestCase
     public function testSelectsOnlyStrictlyNewerVersionsInPrecedenceOrder(): void
     {
         $index = self::index([
-            self::plugin('example', '1.10.0'),
-            self::plugin('example', '0.9.0'),
-            self::plugin('example', '1.2.0'),
-            self::plugin('example', '1.9.0'),
+            self::core('1.10.0'),
+            self::core('0.9.0'),
+            self::core('1.2.0'),
+            self::core('1.9.0'),
         ]);
 
-        $candidates = (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.2.0', self::THIRD_PARTY)], self::THIRD_PARTY, false);
+        $candidates = (new UpdateSelection())->candidates($index, [self::installedCore('1.2.0', self::OFFICIAL)], self::OFFICIAL, true);
 
-        self::assertSame(['example 1.9.0', 'example 1.10.0'], self::describe($candidates));
+        self::assertSame(['kcms-core 1.9.0', 'kcms-core 1.10.0'], self::describe($candidates));
     }
 
     public function testDowngradeIsNotSelected(): void
     {
-        $index = self::index([self::plugin('example', '1.0.0'), self::core('1.1.0')]);
-        $installed = [
-            self::installedPlugin('example', '1.1.0', self::OFFICIAL),
-            new InstalledPackage('kcms-core', PackageType::Core, '1.2.0', self::OFFICIAL),
-        ];
+        $index = self::index([self::core('1.0.0'), self::core('1.1.0')]);
 
-        self::assertSame([], (new UpdateSelection())->candidates($index, $installed, self::OFFICIAL, true));
+        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedCore('1.2.0', self::OFFICIAL)], self::OFFICIAL, true));
     }
 
     public function testVersionWithOnlyOtherBuildMetadataIsNotSelected(): void
     {
-        $index = self::index([self::plugin('example', '1.0.0+rebuild')]);
+        $index = self::index([self::core('1.0.0+rebuild')]);
 
-        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.0.0', self::OFFICIAL)], self::OFFICIAL, true));
+        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedCore('1.0.0', self::OFFICIAL)], self::OFFICIAL, true));
     }
 
-    public function testPluginBoundToAnotherSourceIsNotSelected(): void
+    public function testPackageBoundToAnotherSourceIsNotSelected(): void
     {
-        $index = self::index([self::plugin('example', '9.0.0')]);
+        $index = self::index([self::core('9.0.0')]);
 
-        $candidates = (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.0.0', self::OFFICIAL)], self::THIRD_PARTY, false);
+        $candidates = (new UpdateSelection())->candidates($index, [self::installedCore('1.0.0', self::OFFICIAL)], self::THIRD_PARTY, true);
 
         self::assertSame([], $candidates);
     }
@@ -74,47 +70,40 @@ final class UpdateSelectionTest extends TestCase
         self::assertSame(['kcms-core 1.3.0'], self::describe((new UpdateSelection())->candidates($index, $installed, self::THIRD_PARTY, true)));
     }
 
-    public function testEntryOfAnotherTypeWithTheSameIdIsNotSelected(): void
-    {
-        $index = self::index([self::core('2.0.0', 'example')]);
-
-        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.0.0', self::OFFICIAL)], self::OFFICIAL, true));
-    }
-
     public function testPackagesThatAreNotInstalledAreNotSelected(): void
     {
-        $index = self::index([self::plugin('other', '1.0.0')]);
+        $index = self::index([self::core('1.0.0', 'other')]);
 
         self::assertSame([], (new UpdateSelection())->candidates($index, [], self::OFFICIAL, true));
     }
 
     public function testStableInstallationIgnoresPrereleases(): void
     {
-        $index = self::index([self::plugin('example', '1.1.0-beta.1'), self::plugin('example', '1.1.0')]);
+        $index = self::index([self::core('1.1.0-beta.1'), self::core('1.1.0')]);
 
-        $candidates = (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.0.0', self::OFFICIAL)], self::OFFICIAL, true);
+        $candidates = (new UpdateSelection())->candidates($index, [self::installedCore('1.0.0', self::OFFICIAL)], self::OFFICIAL, true);
 
-        self::assertSame(['example 1.1.0'], self::describe($candidates));
+        self::assertSame(['kcms-core 1.1.0'], self::describe($candidates));
     }
 
     public function testPrereleaseInstallationReceivesNewerPrereleasesAndReleases(): void
     {
         $index = self::index([
-            self::plugin('example', '1.1.0-beta.1'),
-            self::plugin('example', '1.1.0-beta.2'),
-            self::plugin('example', '1.1.0'),
+            self::core('1.1.0-beta.1'),
+            self::core('1.1.0-beta.2'),
+            self::core('1.1.0'),
         ]);
 
-        $candidates = (new UpdateSelection())->candidates($index, [self::installedPlugin('example', '1.1.0-beta.1', self::OFFICIAL)], self::OFFICIAL, true);
+        $candidates = (new UpdateSelection())->candidates($index, [self::installedCore('1.1.0-beta.1', self::OFFICIAL)], self::OFFICIAL, true);
 
-        self::assertSame(['example 1.1.0-beta.2', 'example 1.1.0'], self::describe($candidates));
+        self::assertSame(['kcms-core 1.1.0-beta.2', 'kcms-core 1.1.0'], self::describe($candidates));
     }
 
     public function testInstalledVersionThatIsNotSemVerSelectsNothing(): void
     {
-        $index = self::index([self::plugin('example', '2.0.0')]);
+        $index = self::index([self::core('2.0.0')]);
 
-        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedPlugin('example', 'unknown', self::OFFICIAL)], self::OFFICIAL, true));
+        self::assertSame([], (new UpdateSelection())->candidates($index, [self::installedCore('unknown', self::OFFICIAL)], self::OFFICIAL, true));
     }
 
     /**
@@ -135,14 +124,9 @@ final class UpdateSelectionTest extends TestCase
         return new VerifiedIndex('repository', 1, 1, null, $packages, new SourceTrust('', 1, 1));
     }
 
-    private static function installedPlugin(string $id, string $version, string $sourceId): InstalledPackage
+    private static function installedCore(string $version, string $sourceId): InstalledPackage
     {
-        return new InstalledPackage($id, PackageType::Plugin, $version, $sourceId);
-    }
-
-    private static function plugin(string $id, string $version): IndexEntry
-    {
-        return new IndexEntry($id, PackageType::Plugin, $version, ['contract' => '^0.1'], [], "packages/{$id}/{$id}-{$version}.zip", 1, str_repeat('0', 64));
+        return new InstalledPackage('kcms-core', PackageType::Core, $version, $sourceId);
     }
 
     private static function core(string $version, string $id = 'kcms-core'): IndexEntry

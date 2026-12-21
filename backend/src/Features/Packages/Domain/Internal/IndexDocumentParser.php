@@ -16,6 +16,9 @@ use Kcms\Features\Packages\Domain\Model\PackageType;
  *
  * The index format follows tools/release: format, repository, sequence,
  * optional expires in RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ), and packages.
+ * Entries of the types the format knows but this application does not
+ * install, such as the deferred plugins, are checked like any other and
+ * then left out.
  */
 final class IndexDocumentParser
 {
@@ -31,6 +34,9 @@ final class IndexDocumentParser
     private const array ENTRY_FIELDS = ['id', 'type', 'version', 'requires', 'location', 'size', 'sha256'];
 
     private const array ENTRY_OPTIONAL_FIELDS = ['provides'];
+
+    /** Types of the index format that this application does not install. */
+    private const array SKIPPED_TYPES = ['plugin'];
 
     /**
      * @return array{repository: string, sequence: int, expires: ?\DateTimeImmutable, packages: list<IndexEntry>}
@@ -69,7 +75,10 @@ final class IndexDocumentParser
 
         $entries = [];
         foreach ($packages as $position => $package) {
-            $entries[] = $this->entry($package, $position);
+            $entry = $this->entry($package, $position);
+            if (null !== $entry) {
+                $entries[] = $entry;
+            }
         }
         self::rejectDuplicates($entries);
 
@@ -82,9 +91,11 @@ final class IndexDocumentParser
     }
 
     /**
+     * @return null|IndexEntry null for a type this application does not install
+     *
      * @throws IndexRejected
      */
-    private function entry(mixed $package, int $position): IndexEntry
+    private function entry(mixed $package, int $position): ?IndexEntry
     {
         if (!$package instanceof \stdClass) {
             throw self::malformed('Package %d must be a JSON object.', $position);
@@ -97,7 +108,8 @@ final class IndexDocumentParser
             throw self::malformed('Package %d has an invalid id.', $position);
         }
         $type = is_string($fields['type']) ? PackageType::tryFrom($fields['type']) : null;
-        if (null === $type) {
+        $skipped = in_array($fields['type'], self::SKIPPED_TYPES, true);
+        if (null === $type && !$skipped) {
             throw self::malformed('Package %s has an unknown type.', $id);
         }
         $version = $fields['version'];
@@ -118,11 +130,12 @@ final class IndexDocumentParser
         }
 
         $providedContracts = array_key_exists('provides', $fields) ? self::providedContracts($fields['provides'], $id) : [];
-        if ([] !== $providedContracts && PackageType::Core !== $type) {
+        if ([] !== $providedContracts && null === $type) {
             throw self::malformed('Package %s is not core and cannot provide contracts.', $id);
         }
+        $requires = self::requires($fields['requires'], $id);
 
-        return new IndexEntry($id, $type, $version, self::requires($fields['requires'], $id), $providedContracts, $location, $size, $sha256);
+        return null === $type ? null : new IndexEntry($id, $type, $version, $requires, $providedContracts, $location, $size, $sha256);
     }
 
     /**

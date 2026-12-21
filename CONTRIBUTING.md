@@ -27,7 +27,7 @@ The Docker Compose setup is for local development only; production runs on ordin
 2. Run `docker compose up --build`. On the first start, the PHP container installs the Composer dependencies into `backend/vendor`.
 3. Open the public site at [http://localhost:5173/](http://localhost:5173/). Apache serves its PHP front controller at `/` and does not redirect to the application.
 4. Open the logged-in React app at [http://localhost:5173/app/](http://localhost:5173/app/). Apache proxies that path to Vite during manual development, including hot reload; `/api/` remains on PHP.
-5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`. Plugin frontends run only in the built app; build the example plugin's with `docker compose exec frontend npm run build --workspace kcms-plugin-example-frontend` (see `plugins/example/frontend/README.md`).
+5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`.
 6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
 7. Storybook, the design system's component workshop, is served at [http://localhost:6006/](http://localhost:6006/).
 
@@ -37,7 +37,7 @@ Only the web server is published to the host, on port 5173. PHP and the database
 
 ## Frontend Quality Checks
 
-The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/`, `packages/plugin-api-ts/`, and `plugins/example/frontend/`, and a single `package-lock.json` at the repository root locks them all. Install the dependencies once from the repository root:
+The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/`, and a single `package-lock.json` at the repository root locks it. Install the dependencies once from the repository root:
 
 ```sh
 npm ci

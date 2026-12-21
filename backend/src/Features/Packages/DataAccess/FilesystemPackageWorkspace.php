@@ -12,8 +12,7 @@ use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
 /**
  * The files of updates: work directories in tmp/updates/<update id>/ of
  * the data directory, and the version directories of installed code in
- * releases/<version>/ and plugins/<id>/<version>/ of the packages
- * directory (ADR 017, ADR 025).
+ * releases/<version>/ of the packages directory (ADR 017, ADR 025).
  *
  * Archives are extracted entry by entry, never with ZipArchive::extractTo,
  * after every entry was checked: no absolute paths, backslashes, "." or
@@ -34,7 +33,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
 
     private const array ROLE_DIRECTORIES = [
         'core' => ['backend', 'public'],
-        'plugin' => ['backend', 'frontend', 'assets'],
     ];
 
     private const int MAX_ENTRIES = 50_000;
@@ -157,11 +155,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
     public function placeRelease(string $stage, string $version, string $activeCodeDirectory): string
     {
         return $this->place($stage, $this->paths->packagesDirectory().'/releases/'.self::name($version), $activeCodeDirectory);
-    }
-
-    public function placePlugin(string $stage, string $pluginId, string $version, string $activeDirectory): string
-    {
-        return $this->place($stage, $this->paths->packagesDirectory().'/plugins/'.self::name($pluginId).'/'.self::name($version), $activeDirectory);
     }
 
     public function removeInstalled(string $directory): void

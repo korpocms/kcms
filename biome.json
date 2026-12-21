@@ -15,13 +15,6 @@
       "frontend/vite.config.ts",
       "frontend/tsconfig*.json",
       "frontend/package.json",
-      "packages/plugin-api-ts/src/**",
-      "packages/plugin-api-ts/tsconfig.json",
-      "packages/plugin-api-ts/package.json",
-      "plugins/example/frontend/src/**",
-      "plugins/example/frontend/vite.config.ts",
-      "plugins/example/frontend/tsconfig.json",
-      "plugins/example/frontend/package.json",
       "biome.json"
     ]
   },

@@ -8,8 +8,7 @@ use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 
 /**
  * The migrations of one owner with their own history table (ADR 007):
- * core_migrations for the core release, plugin_<id>_migrations for each
- * plugin.
+ * core_migrations for the core release.
  */
 final readonly class MigrationSet
 {
@@ -31,16 +30,6 @@ final readonly class MigrationSet
         if (1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $namespace)) {
             throw new \InvalidArgumentException(sprintf('Invalid migration namespace "%s".', $namespace));
         }
-    }
-
-    /**
-     * The migrations of a plugin, with the history table
-     * plugin_<id>_migrations, hyphens of the ID replaced by underscores
-     * (ADR 007, ADR 008).
-     */
-    public static function plugin(string $pluginId, string $namespace, string $directory): self
-    {
-        return new self('plugin_'.str_replace('-', '_', $pluginId).'_migrations', $namespace, $directory);
     }
 
     /**

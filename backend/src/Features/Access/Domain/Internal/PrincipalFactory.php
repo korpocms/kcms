@@ -14,7 +14,7 @@ use Kcms\Features\Access\Domain\Model\Role;
  * ADR 030). Every principal holds the Visitor role's permissions, limited
  * to those grantable to visitors. The Administrator role holds every
  * registered permission (ADR 030). Stored names that are no longer
- * registered, for example from a removed plugin, grant nothing.
+ * registered, for example of a removed permission, grant nothing.
  */
 final readonly class PrincipalFactory
 {

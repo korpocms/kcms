@@ -158,25 +158,6 @@ final class UpdateTest extends DatabaseTestCase
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
     }
 
-    public function testAPluginUpdateSwitchesTheRegistryWithItsStaticFiles(): void
-    {
-        $connection = $this->persistence->connection();
-        $plugin = $this->root.'/kcms/plugins/example/0.1.0';
-        self::copyDirectory(self::checkout().'/plugins/example', $plugin);
-        $source = $this->sourceId();
-        $connection->insert('packages_installed', ['id' => 'example', 'type' => 'plugin', 'version' => '0.1.0', 'source_id' => $source, 'state' => 'enabled', 'path' => $plugin, 'installed_at' => '2026-12-21 00:00:00']);
-        $this->publish(['example-0.1.1' => $this->pluginRelease('0.1.1')]);
-
-        $this->cron();
-        $this->cron();
-
-        self::assertSame(['completed', 'done'], $this->updateState('0.1.1'));
-        $row = $connection->fetchAssociative("SELECT version, path, state FROM packages_installed WHERE id = 'example'");
-        self::assertSame(['version' => '0.1.1', 'path' => $this->root.'/kcms/plugins/example/0.1.1', 'state' => 'enabled'], $row);
-        self::assertFileExists($this->root.'/app/plugins/example/0.1.1/README.md');
-        self::assertDirectoryDoesNotExist($plugin);
-    }
-
     /**
      * Writes the installation of release 0.1.0: the ADR 025 layout, the
      * configuration, and the paths file.
@@ -242,19 +223,6 @@ final class UpdateTest extends DatabaseTestCase
         file_put_contents($tree.'/kcms-package.json', json_encode(['format' => 1, 'id' => 'kcms-core', 'type' => 'core', 'version' => $version, 'requires' => ['php' => '>=8.5']], JSON_THROW_ON_ERROR));
 
         return $this->zip($tree, 'kcms-core/kcms-core-'.$version.'.zip');
-    }
-
-    private function pluginRelease(string $version): string
-    {
-        $tree = $this->directory->path.'/build/example-'.$version;
-        self::copyDirectory(self::checkout().'/plugins/example', $tree);
-        unlink($tree.'/README.md');
-        $manifest = json_decode((string) file_get_contents($tree.'/kcms-package.json'), true, 16, JSON_THROW_ON_ERROR);
-        self::assertIsArray($manifest);
-        $manifest['version'] = $version;
-        file_put_contents($tree.'/kcms-package.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-
-        return $this->zip($tree, 'example/example-'.$version.'.zip');
     }
 
     /**
@@ -382,16 +350,6 @@ final class UpdateTest extends DatabaseTestCase
         self::assertIsArray($row, 'No update to '.$version.' was recorded.');
 
         return $row;
-    }
-
-    private function sourceId(): string
-    {
-        // The source is added from the configuration on its first read.
-        $this->cron();
-        $id = $this->persistence->connection()->fetchOne('SELECT id FROM packages_source');
-        self::assertIsString($id);
-
-        return $id;
     }
 
     /**

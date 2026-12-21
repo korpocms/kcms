@@ -99,7 +99,9 @@ The PHP backend and the React frontend each have their own module graph:
 - **Facades:** a feature's facade and external model are its only public
   surface for other modules.
 - **Plugins** are outside the module graph. First-party code never imports
-  plugin code; plugins integrate through versioned contracts.
+  plugin code; plugins integrate through versioned contracts. The plugin
+  system itself is deferred: no plugin code exists until its boundary is
+  redesigned.
 - **Restricted modules:** outgoing HTTP goes only through the core networking
   module, and browser storage only through the core storage module.
 

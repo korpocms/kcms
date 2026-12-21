@@ -6,11 +6,7 @@ namespace Kcms\Features\Packages\Domain\Internal;
 
 use Composer\Semver\Semver;
 use Kcms\Core\Clock\PublicApi\Clock;
-use Kcms\Features\Packages\Domain\Extensions\PluginInspectionFailed;
-use Kcms\Features\Packages\Domain\Extensions\PluginInspector;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
-use Kcms\Features\Packages\Domain\Model\PluginRecord;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
@@ -18,8 +14,6 @@ use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
 use Kcms\Features\Packages\Domain\Ports\CoreMigrations;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
-use Kcms\Features\Packages\Domain\Ports\PluginMigrations;
-use Kcms\Features\Packages\Domain\Ports\PluginRegistry;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
@@ -50,9 +44,6 @@ final readonly class UpdateRunner
         private ActiveInstallation $installation,
         private DatabaseBackup $backup,
         private CoreMigrations $coreMigrations,
-        private PluginMigrations $pluginMigrations,
-        private PluginRegistry $registry,
-        private PluginInspector $inspector,
         private UpdateRecovery $recovery,
         private Clock $clock,
         private LoggerInterface $logger,
@@ -193,20 +184,12 @@ final readonly class UpdateRunner
     private function check(PackageUpdate $update): PackageUpdate
     {
         $stage = self::required($update, UpdateRecovery::STAGE);
-        if (PackageType::Core === $update->type()) {
-            if ($this->installation->isDevelopmentRelease()) {
-                throw new UpdateRejected('The development release is never replaced by an update.');
-            }
-            $php = $update->entry->requires['php'] ?? null;
-            if (null !== $php && !Semver::satisfies(PHP_VERSION, $php)) {
-                throw new UpdateRejected(sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
-            }
-        } else {
-            try {
-                $this->inspector->inspect($stage);
-            } catch (PluginInspectionFailed $failed) {
-                throw new UpdateRejected($failed->getMessage(), 0, $failed);
-            }
+        if ($this->installation->isDevelopmentRelease()) {
+            throw new UpdateRejected('The development release is never replaced by an update.');
+        }
+        $php = $update->entry->requires['php'] ?? null;
+        if (null !== $php && !Semver::satisfies(PHP_VERSION, $php)) {
+            throw new UpdateRejected(sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
         }
         $errors = $this->workspace->compileErrors($stage);
         if ([] !== $errors) {
@@ -219,9 +202,7 @@ final readonly class UpdateRunner
     private function place(PackageUpdate $update): PackageUpdate
     {
         $stage = self::required($update, UpdateRecovery::STAGE);
-        $placed = PackageType::Core === $update->type()
-            ? $this->workspace->placeRelease($stage, $update->toVersion(), $this->installation->activeRelease()[0])
-            : $this->workspace->placePlugin($stage, $update->packageId(), $update->toVersion(), $this->plugin($update)->path);
+        $placed = $this->workspace->placeRelease($stage, $update->toVersion(), $this->installation->activeRelease()[0]);
 
         return $update->withProgress([UpdateRecovery::PLACED => $placed])->at(UpdateStep::Pause);
     }
@@ -236,26 +217,14 @@ final readonly class UpdateRunner
     private function snapshot(PackageUpdate $update): PackageUpdate
     {
         $file = $this->workspace->workDirectory($update->id).'/snapshot.php';
-        $this->backup->take(PackageType::Plugin === $update->type() ? $update->packageId() : null, $file);
+        $this->backup->take($file);
 
         return $update->withProgress([UpdateRecovery::SNAPSHOT => $file])->at(UpdateStep::Migrate);
     }
 
     private function migrate(PackageUpdate $update): PackageUpdate
     {
-        $placed = self::required($update, UpdateRecovery::PLACED);
-        if (PackageType::Core === $update->type()) {
-            $versions = $this->coreMigrations->migrate($placed);
-        } else {
-            try {
-                $description = $this->inspector->inspect($placed);
-            } catch (PluginInspectionFailed $failed) {
-                throw new UpdateRejected($failed->getMessage(), 0, $failed);
-            }
-            $versions = null === $description->migrationsNamespace || null === $description->migrationsDirectory
-                ? []
-                : $this->pluginMigrations->migrate($update->packageId(), $description->migrationsNamespace, $description->migrationsDirectory);
-        }
+        $versions = $this->coreMigrations->migrate(self::required($update, UpdateRecovery::PLACED));
         $this->logger->info('Update migrations ran', ['package' => $update->packageId(), 'versions' => $versions]);
 
         return $update->at(UpdateStep::Activate);
@@ -264,19 +233,11 @@ final readonly class UpdateRunner
     private function activate(PackageUpdate $update): PackageUpdate
     {
         $placed = self::required($update, UpdateRecovery::PLACED);
-        if (PackageType::Core === $update->type()) {
-            [$code, $release] = $this->installation->activeRelease();
-            $update = $update->withProgress([UpdateRecovery::PREVIOUS_CODE => $code, UpdateRecovery::PREVIOUS_RELEASE => $release, UpdateRecovery::ACTIVATED => '1']);
-            // Saved first: a rollback must know the previous release even if the switch breaks off.
-            $this->updates->save($update, $this->clock->now());
-            $this->installation->switchRelease($placed, $update->toVersion());
-        } else {
-            $record = $this->plugin($update);
-            $update = $update->withProgress([UpdateRecovery::PREVIOUS_PATH => $record->path, UpdateRecovery::PREVIOUS_VERSION => $record->version, UpdateRecovery::ACTIVATED => '1']);
-            $this->updates->save($update, $this->clock->now());
-            $this->installation->publishPluginFiles($placed, $update->packageId(), $update->toVersion());
-            $this->registry->save(new PluginRecord($record->id, $update->toVersion(), $record->sourceId, $record->state, $placed, $record->installedAt, $record->failedReason));
-        }
+        [$code, $release] = $this->installation->activeRelease();
+        $update = $update->withProgress([UpdateRecovery::PREVIOUS_CODE => $code, UpdateRecovery::PREVIOUS_RELEASE => $release, UpdateRecovery::ACTIVATED => '1']);
+        // Saved first: a rollback must know the previous release even if the switch breaks off.
+        $this->updates->save($update, $this->clock->now());
+        $this->installation->switchRelease($placed, $update->toVersion());
 
         $now = $this->clock->now();
         $update = $update->withProgress([UpdateRecovery::VERIFYING_SINCE => (string) $now->getTimestamp()])->withStatus(UpdateStatus::Verifying)->at(UpdateStep::Verify);
@@ -285,19 +246,6 @@ final readonly class UpdateRunner
         $this->logger->info('Update activated', ['package' => $update->packageId(), 'to' => $update->toVersion()]);
 
         return $update;
-    }
-
-    /**
-     * @throws UpdateRejected
-     */
-    private function plugin(PackageUpdate $update): PluginRecord
-    {
-        $record = $this->registry->find($update->packageId());
-        if (null === $record || $record->sourceId !== $update->sourceId) {
-            throw new UpdateRejected('The plugin is no longer installed from the source of the update.');
-        }
-
-        return $record;
     }
 
     /**

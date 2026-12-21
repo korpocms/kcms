@@ -15,9 +15,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Runs migrations through the PHP API of Doctrine Migrations, without a
- * console (ADR 006). Migrations run only when the setup, update, or plugin
- * lifecycle workflows call this explicitly, never on normal startup
- * (ADR 007).
+ * console (ADR 006). Migrations run only when the setup or update
+ * workflows call this explicitly, never on normal startup (ADR 007).
  *
  * MariaDB and MySQL commit schema changes immediately, so migrations run
  * outside transactions; recovery relies on the snapshot taken before an

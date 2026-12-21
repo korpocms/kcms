@@ -32,7 +32,7 @@ final class AccessFacade
     private ?AccessAssembly $assembly = null;
 
     /**
-     * @param list<Permission> $permissions                 every registered permission: those of all features and plugins
+     * @param list<Permission> $permissions                 every registered permission: those of all features
      * @param list<Permission> $visitorGrantablePermissions those of them that may be granted to the Visitor role
      */
     public function __construct(

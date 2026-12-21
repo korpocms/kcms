@@ -63,13 +63,6 @@ interface PackageWorkspace
     public function placeRelease(string $stage, string $version, string $activeCodeDirectory): string;
 
     /**
-     * Moves the staged plugin to its version directory and returns it.
-     *
-     * @throws UpdateRejected
-     */
-    public function placePlugin(string $stage, string $pluginId, string $version, string $activeDirectory): string;
-
-    /**
      * Removes a directory of installed code below the packages directory;
      * any other path is left alone.
      */

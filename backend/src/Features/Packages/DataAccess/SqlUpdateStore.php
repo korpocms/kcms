@@ -36,11 +36,12 @@ final readonly class SqlUpdateStore implements UpdateStore
             array_values(array_filter(UpdateStatus::cases(), static fn (UpdateStatus $status): bool => $status->isOpen())),
         );
 
+        // Open plugin updates of an earlier release are left alone: plugins are deferred.
         return array_map(
             self::update(...),
             $this->persistence->fetchAll(
-                'SELECT * FROM '.self::TABLE.' WHERE status IN ('.implode(', ', array_fill(0, count($open), '?')).') ORDER BY created_at, id',
-                $open,
+                'SELECT * FROM '.self::TABLE.' WHERE package_type = ? AND status IN ('.implode(', ', array_fill(0, count($open), '?')).') ORDER BY created_at, id',
+                [PackageType::Core->value, ...$open],
             ),
         );
     }

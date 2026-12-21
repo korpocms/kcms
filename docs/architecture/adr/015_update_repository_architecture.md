@@ -8,6 +8,11 @@
     [014_package_management_architecture.md](./014_package_management_architecture.md);
     [016_package_integrity_and_signature_verification.md](./016_package_integrity_and_signature_verification.md)
 
+**Plugin parts deferred:** The implementation of the plugin parts of
+this decision was removed on 2026-12-21. They return once the plugin
+boundary is redesigned for typed failures instead of exceptions. The
+parts for the core stay as described.
+
 ## Context
 
 Each installation should be able to check one or more update sources and
@@ -207,6 +212,8 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the plugin parts   Project stakeholders
+                          as deferred
   2026-12-21              Host the official       Project stakeholders
                           repository on GitHub
                           Pages; keep release

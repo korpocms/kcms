@@ -96,7 +96,7 @@ final class FilesystemPackageWorkspaceTest extends TestCase
 
         yield 'role directory name as a file' => [['kcms-package.json' => self::MANIFEST, 'backend' => 'x'], 'outside the role directories'];
 
-        yield 'plugin role in a core package' => [['kcms-package.json' => self::MANIFEST, 'frontend/index.js' => 'x'], 'outside the role directories'];
+        yield 'frontend directory in a core package' => [['kcms-package.json' => self::MANIFEST, 'frontend/index.js' => 'x'], 'outside the role directories'];
 
         yield 'no manifest' => [['backend/x.php' => 'x'], 'no kcms-package.json'];
     }
@@ -113,20 +113,6 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         $this->expectExceptionMessage('symbolic link');
 
         $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Core);
-    }
-
-    public function testAPluginPackageMayHaveFrontendWithAssets(): void
-    {
-        $archive = $this->archive([
-            'kcms-package.json' => '{"format": 1}',
-            'backend/src/Plugin.php' => '<?php',
-            'frontend/index.js' => 'export {}',
-            'assets/logo.svg' => '<svg/>',
-        ]);
-
-        $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Plugin);
-
-        self::assertFileExists($this->directory->path.'/stage/assets/logo.svg');
     }
 
     public function testCompileErrorsAreReportedPerFile(): void

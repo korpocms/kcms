@@ -31,6 +31,12 @@ defined in [ADR 009](./adr/009_plugin_architecture.md),
 checked by plugin development tooling and package validation, not by these
 rules. The rules below protect the boundary from the first-party side.
 
+The plugin system is deferred: its code, the core plugin discovery and
+loader modules, and the plugin contract packages were removed on
+2026-12-21 until the boundary is redesigned. `dependencies.json` keeps
+their units, and the rules of ARCH-10, ARCH-11, and ARCH-16 stay in
+force with their fixtures, so the boundary holds when plugins return.
+
 Publisher tooling in `tools/` is out of scope as well. It builds, indexes,
 and signs release packages, runs only on the publisher's machine or in CI,
 and is outside both module graphs. ARCH-14 protects that boundary from the

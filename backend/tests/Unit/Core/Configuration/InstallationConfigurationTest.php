@@ -53,22 +53,6 @@ final class InstallationConfigurationTest extends TestCase
         self::assertNull($this->configuration('1.0.0', self::ENVIRONMENT)->database());
     }
 
-    public function testOnlyTheDevelopmentReleaseLinksPluginDirectories(): void
-    {
-        $environment = ['KCMS_LINKED_PLUGINS' => 'plugins/example, plugins/gallery/ ,'];
-
-        self::assertSame(['/srv/kcms/code/plugins/example', '/srv/kcms/code/plugins/gallery'], $this->configuration('development', $environment)->linkedPluginDirectories());
-        self::assertSame([], $this->configuration('1.0.0', $environment)->linkedPluginDirectories());
-        self::assertSame([], $this->configuration('development')->linkedPluginDirectories());
-    }
-
-    public function testLinkedPluginDirectoriesStayInsideTheCodeDirectory(): void
-    {
-        $this->expectException(\UnexpectedValueException::class);
-
-        $this->configuration('development', ['KCMS_LINKED_PLUGINS' => 'plugins/../../etc'])->linkedPluginDirectories();
-    }
-
     public function testWrittenDatabaseSettingsWinOverTheEnvironment(): void
     {
         $settings = new DatabaseSettings('db.example', 3306, 'verein', 'verein', 'secret');

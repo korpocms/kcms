@@ -117,15 +117,7 @@ final class OperationRegistryTest extends TestCase
 
         yield 'leading slash' => ['/v1/members.get'];
 
-        yield 'plugin without area operation' => ['plugins/gallery/v1/albums'];
-    }
-
-    public function testPluginOperationsAreMountedUnderThePluginId(): void
-    {
-        $registry = new OperationRegistry();
-        $registry->register('plugins/gallery/v1/albums.list', static fn (): OperationHandler => new EchoHandler('albums'));
-
-        self::assertSame(200, $registry->dispatch(new Request('POST', '/api/plugins/gallery/v1/albums.list', body: '{}'))->status);
+        yield 'path prefix' => ['plugins/gallery/v1/albums.list'];
     }
 
     public function testAnOperationCannotBeRegisteredTwice(): void

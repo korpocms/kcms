@@ -13,6 +13,10 @@
     [026_source_layout.md](./026_source_layout.md);
     [028_server_side_rendering.md](./028_server_side_rendering.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Public pages are assembled from configurable blocks. The editor runs in
@@ -248,6 +252,8 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-20              Deliver plugin block    Project stakeholders
                           assets as static files;
                           postpone the block

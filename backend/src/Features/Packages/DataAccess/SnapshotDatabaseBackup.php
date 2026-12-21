@@ -13,8 +13,7 @@ use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
  * update covers every table but the log, which keeps the entries that
  * explain a failure (ADR 035), the scheduler's state and lock, which the
  * running update holds, and the sources and updates of this feature,
- * whose accepted index state and attempts must survive a restore. A plugin
- * update covers only the plugin's tables, plugin_<id>_* (ADR 008).
+ * whose accepted index state and attempts must survive a restore.
  */
 final readonly class SnapshotDatabaseBackup implements DatabaseBackup
 {
@@ -28,27 +27,21 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
 
     public function __construct(private DatabaseSnapshot $snapshot) {}
 
-    public function take(?string $pluginId, string $file): void
+    public function take(string $file): void
     {
-        $this->snapshot->take($this->scope($pluginId), $file);
+        $this->snapshot->take($this->scope(), $file);
     }
 
-    public function restore(?string $pluginId, string $file): void
+    public function restore(string $file): void
     {
-        $this->snapshot->restore($file, $this->scope($pluginId));
+        $this->snapshot->restore($file, $this->scope());
     }
 
     /**
      * @return list<string>
      */
-    private function scope(?string $pluginId): array
+    private function scope(): array
     {
-        $tables = $this->snapshot->tables();
-        if (null === $pluginId) {
-            return array_values(array_diff($tables, self::EXCLUDED));
-        }
-        $prefix = 'plugin_'.str_replace('-', '_', $pluginId).'_';
-
-        return array_values(array_filter($tables, static fn (string $table): bool => str_starts_with($table, $prefix)));
+        return array_values(array_diff($this->snapshot->tables(), self::EXCLUDED));
     }
 }

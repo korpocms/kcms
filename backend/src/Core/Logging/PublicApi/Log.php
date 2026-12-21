@@ -56,7 +56,7 @@ final class Log
 
     /**
      * The PSR-3 logger of a channel: a core module, a feature, a library
-     * such as "doctrine", "frontend", or "plugin:<id>".
+     * such as "doctrine" or "frontend".
      */
     public function channel(string $channel): Logger
     {

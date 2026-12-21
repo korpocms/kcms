@@ -1,5 +1,10 @@
 # Plugin Management for Instance Administrators
 
+**Deferred:** The plugin system was removed from the application on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions. Until then, this PRD describes intended
+behavior that the product does not offer.
+
 ## Problem to Solve
 
 Instance administrators need to extend the CMS with optional capabilities

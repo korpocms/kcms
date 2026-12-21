@@ -33,21 +33,5 @@ export const appMessages = defineCatalog({
       message:
         "Dieser Browser speichert die dafür nötigen Cookies nicht, weil die Seite ohne HTTPS geöffnet ist. Safari tut das auch bei http://localhost. Die öffentlichen Seiten funktionieren weiter. Öffne KCMS über HTTPS oder, in der lokalen Entwicklung, in Chrome oder Firefox.",
     },
-    plugin: {
-      failed: {
-        title: "Diese Erweiterung funktioniert gerade nicht",
-        message:
-          "Sie konnte nicht geladen werden oder hat einen Fehler. Der Rest der Anwendung funktioniert weiter.",
-      },
-      needsBuiltApp: {
-        title: "Erweiterung nur in der gebauten Anwendung",
-        message:
-          "Erweiterungen laufen nur in der gebauten Anwendung, nicht im Vite-Entwicklungsserver.",
-      },
-      notFound: {
-        title: "Seite nicht gefunden",
-        message: "Diese Erweiterung hat keine Seite unter dieser Adresse.",
-      },
-    },
   },
 });

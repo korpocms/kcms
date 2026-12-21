@@ -33,6 +33,6 @@ technical choices and their consequences.
 ## PRD index
 
 - [001 — Block-Based Public Page Editor](001_block_based_public_page_editor.md)
-- [002 — Plugin Management for Instance Administrators](002_plugin_management_for_instance_administrators.md)
+- [002 — Plugin Management for Instance Administrators](002_plugin_management_for_instance_administrators.md) (deferred)
 - [003 — Software and Plugin Updates](003_software_and_plugin_updates.md)
 - [004 — Backup and Restore](004_backup_and_restore.md)

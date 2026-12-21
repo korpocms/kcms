@@ -3,12 +3,6 @@
   "description": "KC Management System backend",
   "type": "project",
   "license": "AGPL-3.0-or-later",
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../packages/plugin-api-php"
-    }
-  ],
   "require": {
     "php": ">=8.5",
     "ext-pdo": "*",
@@ -19,7 +13,6 @@
     "doctrine/migrations": "^3.10",
     "symfony/cache": "^8.2",
     "ext-sodium": "*",
-    "kcms/plugin-api": "0.1.0",
     "composer/semver": "^3.6",
     "ext-curl": "*",
     "ext-zip": "*"

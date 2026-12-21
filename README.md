@@ -5,8 +5,8 @@ student associations (Studentenverbindungen, also called Korporationen).
 It brings together what an association needs to run: a public website,
 the member directory with addresses, shared files, event photos, and room
 reservations. Each association runs its own instance on ordinary,
-inexpensive web hosting, keeps its data in its own hands, and can add
-features through plugins.
+inexpensive web hosting, keeps its data in its own hands, and will be
+able to add features through plugins.
 
 ## Local Development
 

@@ -33,8 +33,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
     volumes:
       - ./backend:/var/www/html/backend:ro
-      # The plugin contract is a Composer path package (ADR 011).
-      - ./packages/plugin-api-php:/var/www/html/packages/plugin-api-php:ro
       # Writable, so the entrypoint can write the development paths file.
       - ./public:/var/www/html/public
       - e2e-storage:/var/www/html/storage
@@ -100,8 +98,6 @@ services:
     shm_size: 1gb
     command: ["npm", "run", "test:storybook"]
     volumes:
-      - ./packages/plugin-api-ts/src:/workspace/packages/plugin-api-ts/src:ro
-      - ./packages/plugin-api-ts/tsconfig.json:/workspace/packages/plugin-api-ts/tsconfig.json:ro
       - ./frontend/src:/workspace/frontend/src:ro
       - ./frontend/.storybook:/workspace/frontend/.storybook:ro
       - ./frontend/vite.config.ts:/workspace/frontend/vite.config.ts:ro

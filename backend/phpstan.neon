@@ -15,9 +15,6 @@ parameters:
         - migrations
         - tests
         - ../tools
-        - ../packages/plugin-api-php/src
-        # Plugin-side code (ADR 009): checked like application code, outside the module graph.
-        - ../plugins
     excludePaths:
         - tests/Architecture/Fixtures/src
         - tests/Architecture/Fixtures/packages

@@ -54,14 +54,4 @@ final class FakeInstallation implements ActiveInstallation
         $this->release = $releaseId;
         $this->events[] = 'switch:'.$releaseId;
     }
-
-    public function publishPluginFiles(string $pluginDirectory, string $pluginId, string $version): void
-    {
-        $this->events[] = 'publish:'.$pluginId.'@'.$version;
-    }
-
-    public function removePluginFiles(string $pluginId, string $version): void
-    {
-        $this->events[] = 'unpublish:'.$pluginId.'@'.$version;
-    }
 }

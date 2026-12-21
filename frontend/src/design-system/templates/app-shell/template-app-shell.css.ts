@@ -8,8 +8,8 @@ export const shell = style({
 });
 
 // The navigation always takes a row of its own below the name and the
-// actions, so the bar looks the same at every width and has room for the
-// entries of plugins. In the document it comes before the actions, so
+// actions, so the bar looks the same at every width and has room for
+// more entries. In the document it comes before the actions, so
 // the keyboard reaches it first.
 export const bar = style({
   display: "grid",

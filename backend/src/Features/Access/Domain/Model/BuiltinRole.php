@@ -17,7 +17,7 @@ enum BuiltinRole: string
 
     /**
      * Holds every registered permission implicitly, including permissions
-     * of plugins installed later (ADR 030).
+     * added later (ADR 030).
      */
     case Administrator = 'administrator';
 }

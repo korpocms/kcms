@@ -9,6 +9,10 @@
     [010_plugin_package_structure.md](./010_plugin_package_structure.md);
     [014_package_management_architecture.md](./014_package_management_architecture.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Plugins can be installed, enabled, disabled, upgraded, and uninstalled.
@@ -149,6 +153,8 @@ not loaded or registered when disabled.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-21              Record the registry     Project stakeholders
                           and linked development
                           plugins (proposed

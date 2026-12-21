@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
-use Kcms\Features\Packages\Domain\Model\PluginRecord;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
-use Kcms\Features\Packages\Domain\Ports\PluginRegistry;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
 
@@ -49,10 +46,6 @@ final readonly class UpdateRecovery
 
     public const string PREVIOUS_RELEASE = 'previousRelease';
 
-    public const string PREVIOUS_PATH = 'previousPath';
-
-    public const string PREVIOUS_VERSION = 'previousVersion';
-
     public const string ACTIVATED = 'activated';
 
     public const string VERIFYING_SINCE = 'verifyingSince';
@@ -62,7 +55,6 @@ final readonly class UpdateRecovery
         private PackageWorkspace $workspace,
         private ActiveInstallation $installation,
         private DatabaseBackup $backup,
-        private PluginRegistry $registry,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
@@ -78,13 +70,9 @@ final readonly class UpdateRecovery
         $this->updates->save($completed, $this->clock->now());
 
         try {
-            $previous = PackageType::Core === $update->type() ? $update->progress(self::PREVIOUS_CODE) : $update->progress(self::PREVIOUS_PATH);
+            $previous = $update->progress(self::PREVIOUS_CODE);
             if (null !== $previous && $previous !== $update->progress(self::PLACED)) {
                 $this->workspace->removeInstalled($previous);
-            }
-            $previousVersion = $update->progress(self::PREVIOUS_VERSION);
-            if (PackageType::Plugin === $update->type() && null !== $previousVersion && $previousVersion !== $update->toVersion()) {
-                $this->installation->removePluginFiles($update->packageId(), $previousVersion);
             }
             $this->workspace->removeWorkDirectory($update->id);
         } catch (\Throwable $error) {
@@ -105,7 +93,7 @@ final readonly class UpdateRecovery
         $snapshot = $update->progress(self::SNAPSHOT);
         if (null !== $snapshot) {
             try {
-                $this->backup->restore(PackageType::Plugin === $update->type() ? $update->packageId() : null, $snapshot);
+                $this->backup->restore($snapshot);
             } catch (\Throwable $error) {
                 $problems[] = 'restoring the snapshot failed: '.$error->getMessage();
                 $this->logger->critical('Snapshot restore failed', ['update' => $update->id, 'exception' => $error]);
@@ -150,22 +138,10 @@ final readonly class UpdateRecovery
 
     private function reactivate(PackageUpdate $update): void
     {
-        if (PackageType::Core === $update->type()) {
-            $code = $update->progress(self::PREVIOUS_CODE);
-            $release = $update->progress(self::PREVIOUS_RELEASE);
-            if (null !== $code && null !== $release) {
-                $this->installation->switchRelease($code, $release);
-            }
-
-            return;
+        $code = $update->progress(self::PREVIOUS_CODE);
+        $release = $update->progress(self::PREVIOUS_RELEASE);
+        if (null !== $code && null !== $release) {
+            $this->installation->switchRelease($code, $release);
         }
-
-        $path = $update->progress(self::PREVIOUS_PATH);
-        $version = $update->progress(self::PREVIOUS_VERSION);
-        $record = $this->registry->find($update->packageId());
-        if (null !== $record && null !== $path && null !== $version) {
-            $this->registry->save(new PluginRecord($record->id, $version, $record->sourceId, $record->state, $path, $record->installedAt, $record->failedReason));
-        }
-        $this->installation->removePluginFiles($update->packageId(), $update->toVersion());
     }
 }

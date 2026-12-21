@@ -84,45 +84,6 @@ final readonly class PathsFileInstallation implements ActiveInstallation
         self::forgetCompiled($this->documentRoot.'/'.self::PATHS_FILE.'.php');
     }
 
-    public function publishPluginFiles(string $pluginDirectory, string $pluginId, string $version): void
-    {
-        $target = $this->pluginFilesDirectory($pluginId, $version);
-        foreach (['frontend' => '', 'assets' => '/assets'] as $role => $subdirectory) {
-            if (!is_dir($pluginDirectory.'/'.$role)) {
-                continue;
-            }
-            foreach (self::files($pluginDirectory.'/'.$role) as $file) {
-                self::copy($pluginDirectory.'/'.$role.'/'.$file, $target.$subdirectory.'/'.$file);
-            }
-        }
-    }
-
-    public function removePluginFiles(string $pluginId, string $version): void
-    {
-        $directory = $this->pluginFilesDirectory($pluginId, $version);
-        if (!is_dir($directory)) {
-            return;
-        }
-        $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) {
-            if ($entry instanceof \SplFileInfo) {
-                $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
-            }
-        }
-        @rmdir($directory);
-    }
-
-    private function pluginFilesDirectory(string $pluginId, string $version): string
-    {
-        foreach ([$pluginId, $version] as $name) {
-            if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $name)) {
-                throw new \InvalidArgumentException(sprintf('Invalid directory name "%s".', $name));
-            }
-        }
-
-        return $this->documentRoot.'/app/plugins/'.$pluginId.'/'.$version;
-    }
-
     /**
      * Files with fixed names are replaced last: requests may load them at
      * any time, and they reference the hashed files.

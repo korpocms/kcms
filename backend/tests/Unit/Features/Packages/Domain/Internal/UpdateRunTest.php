@@ -14,8 +14,6 @@ use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\InstalledPackage;
 use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
-use Kcms\Features\Packages\Domain\Model\PluginRecord;
-use Kcms\Features\Packages\Domain\Model\PluginState;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
@@ -27,7 +25,6 @@ use Kcms\Tests\Unit\Features\Packages\Fakes\FakeBackup;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeInstallation;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeMigrations;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeRepository;
-use Kcms\Tests\Unit\Features\Packages\Fakes\InMemoryPluginRegistry;
 use Kcms\Tests\Unit\Features\Packages\Fakes\InMemoryUpdates;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -57,8 +54,6 @@ final class UpdateRunTest extends TestCase
 
     private FakeMigrations $migrations;
 
-    private InMemoryPluginRegistry $registry;
-
     /** @var non-empty-string */
     private string $rootKeys;
 
@@ -76,7 +71,6 @@ final class UpdateRunTest extends TestCase
         $this->installation = new FakeInstallation($this->directory->path.'/kcms/releases/0.1.0');
         $this->backup = new FakeBackup();
         $this->migrations = new FakeMigrations();
-        $this->registry = new InMemoryPluginRegistry();
         $this->rootKeys = sodium_crypto_sign_keypair();
         $this->signingKeys = sodium_crypto_sign_keypair();
     }
@@ -104,7 +98,7 @@ final class UpdateRunTest extends TestCase
             'running/activate', 'verifying/verify', 'verifying/verify',
         ], $this->updates->history);
         self::assertSame(['pause', 'switch:0.1.1', 'pause:verifying'], $this->installation->events);
-        self::assertSame(['take:all'], $this->backup->events);
+        self::assertSame(['take'], $this->backup->events);
         self::assertSame([$this->directory->path.'/kcms/releases/0.1.1'], $this->migrations->ran);
         self::assertFileExists($this->directory->path.'/kcms/releases/0.1.1/backend/src/Kernel.php');
     }
@@ -134,7 +128,7 @@ final class UpdateRunTest extends TestCase
         self::assertSame(1, $failed->attempts);
         self::assertSame('verify: The API operation answered 500.', $failed->lastError);
         self::assertEquals($this->clock->now()->modify('+3600 seconds'), $failed->retryAt);
-        self::assertSame(['take:all', 'restore:all'], $this->backup->events);
+        self::assertSame(['take', 'restore'], $this->backup->events);
         self::assertSame('0.1.0', $this->installation->release);
         self::assertSame($this->directory->path.'/kcms/releases/0.1.0', $this->installation->code);
         self::assertFalse($this->installation->pause);
@@ -228,7 +222,7 @@ final class UpdateRunTest extends TestCase
         $this->runner()->run(static fn (): bool => true);
 
         self::assertSame('migrate: Table exists', $this->updates->find($update->id)?->lastError);
-        self::assertSame(['take:all', 'restore:all'], $this->backup->events);
+        self::assertSame(['take', 'restore'], $this->backup->events);
         self::assertSame(['pause', 'unpause'], $this->installation->events);
         self::assertSame('0.1.0', $this->installation->release);
     }
@@ -295,35 +289,6 @@ final class UpdateRunTest extends TestCase
 
         self::assertStringContainsString('development release', (string) $this->updates->find($update->id)?->lastError);
         self::assertSame([], $this->installation->events);
-    }
-
-    public function testAPluginUpdateSwitchesTheRegistryAndRollsItBack(): void
-    {
-        $previous = $this->directory->path.'/kcms/plugins/example/0.1.0';
-        mkdir($previous, 0o777, true);
-        $this->registry->save(new PluginRecord('example', '0.1.0', 'source-1', PluginState::Enabled, $previous, $this->clock->now()));
-        $update = $this->update(PackageType::Plugin, 'example', '0.1.1', [
-            'kcms-package.json' => json_encode(['format' => 1, 'id' => 'example', 'type' => 'plugin', 'version' => '0.1.1', 'requires' => ['php' => '>=8.5', 'contract' => '^0.1'], 'name' => 'Example'], JSON_THROW_ON_ERROR),
-            'backend/src/ExamplePlugin.php' => '<?php',
-            'frontend/index.js' => 'export {}',
-        ], ['php' => '>=8.5', 'contract' => '^0.1']);
-
-        $this->runner()->run(static fn (): bool => true);
-
-        $placed = $this->directory->path.'/kcms/plugins/example/0.1.1';
-        self::assertSame('0.1.1', $this->registry->find('example')?->version);
-        self::assertSame($placed, $this->registry->find('example')->path);
-        self::assertSame(['pause', 'publish:example@0.1.1', 'pause:verifying'], $this->installation->events);
-        self::assertSame(['take:example'], $this->backup->events);
-        self::assertSame(['example'], $this->migrations->ran);
-
-        $this->verification()->settle($update->id, static fn (): string => 'The plugin example failed to register.');
-
-        self::assertSame('0.1.0', $this->registry->find('example')?->version);
-        self::assertSame($previous, $this->registry->find('example')->path);
-        self::assertSame(PluginState::Enabled, $this->registry->find('example')?->state);
-        self::assertSame(['take:example', 'restore:example'], $this->backup->events);
-        self::assertContains('unpublish:example@0.1.1', $this->installation->events);
     }
 
     public function testTheCheckRecordsOnlyTheNewestVersionAndNoDowngrade(): void
@@ -450,12 +415,12 @@ final class UpdateRunTest extends TestCase
 
     private function check(): UpdateCheck
     {
-        return new UpdateCheck($this->repository, $this->updates, $this->repository, $this->registry, $this->installation, $this->clock, new NullLogger());
+        return new UpdateCheck($this->repository, $this->updates, $this->repository, $this->installation, $this->clock, new NullLogger());
     }
 
     private function recovery(): UpdateRecovery
     {
-        return new UpdateRecovery($this->updates, $this->workspace(), $this->installation, $this->backup, $this->registry, $this->clock, new NullLogger());
+        return new UpdateRecovery($this->updates, $this->workspace(), $this->installation, $this->backup, $this->clock, new NullLogger());
     }
 
     private function runner(): UpdateRunner
@@ -468,9 +433,6 @@ final class UpdateRunTest extends TestCase
             $this->installation,
             $this->backup,
             $this->migrations,
-            $this->migrations,
-            $this->registry,
-            $this->registry,
             $this->recovery(),
             $this->clock,
             new NullLogger(),

@@ -11,6 +11,11 @@
     [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md);
     [025_installation_process.md](./025_installation_process.md)
 
+**Plugin parts deferred:** The implementation of the plugin parts of
+this decision was removed on 2026-12-21. They return once the plugin
+boundary is redesigned for typed failures instead of exceptions. The
+parts for the core stay as described.
+
 ## Context
 
 The CMS needs to distribute and install core releases and plugins. Both
@@ -240,6 +245,8 @@ compression ratio to reject archive bombs.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the plugin parts   Project stakeholders
+                          as deferred
   2026-12-20              Define compatibility    Project stakeholders
                           checks against the
                           contract; rule out

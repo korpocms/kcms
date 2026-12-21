@@ -176,8 +176,8 @@ components:
         permissions:
           type: array
           description: >-
-            The granted permission names, first-party or opaque plugin
-            names, including those of the Visitor role.
+            The granted permission names, including those of the Visitor
+            role.
           items:
             type: string
       required:
