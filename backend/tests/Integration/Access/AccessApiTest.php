@@ -44,7 +44,7 @@ final class AccessApiTest extends DatabaseTestCase
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
         // A finished setup (ADR 025): only then are the Access operations routed.
-        new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']);
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
         $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
     }
 

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Core\Configuration;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
+use Kcms\Core\Configuration\PublicApi\ConfigurationMalformed;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\ConfigurationSyntaxError;
+use Kcms\Core\Configuration\PublicApi\WriteConfigurationFailure;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,14 +51,14 @@ final class ConfigurationStoreTest extends TestCase
         ];
         $store = new ConfigurationStore($this->directory);
 
-        $store->write('database', $values);
+        self::assertNull($store->write('database', $values));
 
-        self::assertSame($values, $store->read('database'));
+        self::assertEquals(new ConfigurationLookup($values), $store->read('database'));
     }
 
     public function testWriteCreatesTheDirectoryAndLeavesNoTemporaryFile(): void
     {
-        new ConfigurationStore($this->directory)->write('instance', ['debug' => true]);
+        self::assertNull(new ConfigurationStore($this->directory)->write('instance', ['debug' => true]));
 
         self::assertSame(['instance.php'], array_values(array_diff(scandir($this->directory) ?: [], ['.', '..'])));
     }
@@ -61,17 +66,17 @@ final class ConfigurationStoreTest extends TestCase
     public function testWriteReplacesTheFile(): void
     {
         $store = new ConfigurationStore($this->directory);
-        $store->write('instance', ['debug' => true, 'origins' => ['https://a.example']]);
+        self::assertNull($store->write('instance', ['debug' => true, 'origins' => ['https://a.example']]));
 
-        $store->write('instance', ['debug' => false]);
+        self::assertNull($store->write('instance', ['debug' => false]));
 
-        self::assertSame(['debug' => false], $store->read('instance'));
+        self::assertEquals(new ConfigurationLookup(['debug' => false]), $store->read('instance'));
     }
 
     public function testTheWrittenFileIsAPhpFileThatReturnsTheArray(): void
     {
         $values = ['password' => 'secret', 'list' => [1, 2.5, true, null]];
-        new ConfigurationStore($this->directory)->write('database', $values);
+        self::assertNull(new ConfigurationStore($this->directory)->write('database', $values));
         $path = $this->directory.'/database.php';
 
         $process = proc_open([PHP_BINARY, '-r', 'var_export(require $argv[1]);', $path], [1 => ['pipe', 'w']], $pipes);
@@ -85,7 +90,7 @@ final class ConfigurationStoreTest extends TestCase
 
     public function testRunningTheFileOutputsNothing(): void
     {
-        new ConfigurationStore($this->directory)->write('database', ['password' => 'secret']);
+        self::assertNull(new ConfigurationStore($this->directory)->write('database', ['password' => 'secret']));
 
         $process = proc_open([PHP_BINARY, $this->directory.'/database.php'], [1 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
@@ -97,17 +102,17 @@ final class ConfigurationStoreTest extends TestCase
 
     public function testAMissingFileReadsAsNull(): void
     {
-        self::assertNull(new ConfigurationStore($this->directory)->read('database'));
+        self::assertEquals(new ConfigurationLookup(null), new ConfigurationStore($this->directory)->read('database'));
     }
 
     public function testDeleteRemovesTheFile(): void
     {
         $store = new ConfigurationStore($this->directory);
-        $store->write('cache', ['generation' => 'a']);
+        self::assertNull($store->write('cache', ['generation' => 'a']));
 
-        $store->delete('cache');
+        self::assertNull($store->delete('cache'));
 
-        self::assertNull($store->read('cache'));
+        self::assertEquals(new ConfigurationLookup(null), $store->read('cache'));
     }
 
     public function testFilesEditedByHandAreRead(): void
@@ -127,52 +132,78 @@ final class ConfigurationStoreTest extends TestCase
 
             PHP);
 
-        self::assertSame(
-            ['origins' => ['https://verein.example'], 'debug' => true, 'logRetentionDays' => 30],
+        self::assertEquals(
+            new ConfigurationLookup(['origins' => ['https://verein.example'], 'debug' => true, 'logRetentionDays' => 30]),
             new ConfigurationStore($this->directory)->read('instance'),
         );
     }
 
     #[DataProvider('filesThatAreNotConfiguration')]
-    public function testFilesWithAnythingButALiteralAreRejected(string $source): void
+    public function testFilesWithAnythingButALiteralAreRejected(string $source, ConfigurationMalformed $expected): void
     {
         mkdir($this->directory);
         file_put_contents($this->directory.'/instance.php', $source);
 
-        $this->expectException(\UnexpectedValueException::class);
-
-        new ConfigurationStore($this->directory)->read('instance');
+        self::assertEquals($expected, new ConfigurationStore($this->directory)->read('instance'));
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, ConfigurationMalformed}>
      */
     public static function filesThatAreNotConfiguration(): iterable
     {
-        yield 'code instead of a literal' => ["<?php\nreturn ['a' => getenv('X')];\n"];
+        yield 'code instead of a literal' => ["<?php\nreturn ['a' => getenv('X')];\n", new ConfigurationMalformed(ConfigurationSyntaxError::InvalidValue, 2)];
 
-        yield 'string interpolation' => ["<?php\nreturn ['a' => \"{\$x}\"];\n"];
+        yield 'string interpolation' => ["<?php\nreturn ['a' => \"{\$x}\"];\n", new ConfigurationMalformed(ConfigurationSyntaxError::VariableInString, 2)];
 
-        yield 'code after the array' => ["<?php\nreturn [];\nexec('rm -rf /');\n"];
+        yield 'code after the array' => ["<?php\nreturn [];\nexec('rm -rf /');\n", new ConfigurationMalformed(ConfigurationSyntaxError::CodeAfterArray, 3)];
 
-        yield 'object' => ["<?php\nreturn ['a' => \\Foo::__set_state([])];\n"];
+        yield 'object' => ["<?php\nreturn [\n'a' => \\Foo::__set_state([])];\n", new ConfigurationMalformed(ConfigurationSyntaxError::InvalidValue, 3)];
 
-        yield 'no return' => ["<?php\n\$x = [];\n"];
+        yield 'no return' => ["<?php\n\$x = [];\n", new ConfigurationMalformed(ConfigurationSyntaxError::MissingToken, 2)];
 
-        yield 'unterminated string' => ["<?php\nreturn ['a' => 'b];\n"];
+        yield 'unterminated string' => ["<?php\nreturn ['a' => 'b];\n", new ConfigurationMalformed(ConfigurationSyntaxError::UnterminatedString, 3)];
+
+        yield 'array as key' => ["<?php\nreturn [[] => 1];\n", new ConfigurationMalformed(ConfigurationSyntaxError::InvalidKey, 2)];
+
+        yield 'no php tag' => ['not a configuration file', new ConfigurationMalformed(ConfigurationSyntaxError::MissingToken, 1)];
     }
 
-    public function testValuesThatAreNotScalarsOrArraysAreRefused(): void
+    public function testADirectoryThatCannotBeCreatedIsReported(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        mkdir($this->directory);
+        file_put_contents($this->directory.'/config', '');
 
-        new ConfigurationStore($this->directory)->write('instance', ['clock' => new \DateTimeImmutable()]);
+        self::assertSame(WriteConfigurationFailure::DirectoryNotCreated, new ConfigurationStore($this->directory.'/config')->write('instance', []));
     }
 
-    public function testNamesThatAreNoPlainFileNamesAreRefused(): void
+    public function testAFileThatCannotBeReplacedIsReported(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        mkdir($this->directory.'/instance.php', 0o777, true);
+        file_put_contents($this->directory.'/instance.php/keep', '');
 
-        new ConfigurationStore($this->directory)->write('../outside', []);
+        self::assertSame(WriteConfigurationFailure::FileNotReplaced, new ConfigurationStore($this->directory)->write('instance', []));
+        self::assertSame(['instance.php'], array_values(array_diff(scandir($this->directory) ?: [], ['.', '..'])), 'The temporary file is removed.');
+    }
+
+    public function testValuesThatAreNotScalarsOrArraysAreABug(): void
+    {
+        $this->expectException(Unrecoverable::class);
+
+        (void) new ConfigurationStore($this->directory)->write('instance', ['clock' => new \DateTimeImmutable()]);
+    }
+
+    public function testNonFiniteNumbersAreABug(): void
+    {
+        $this->expectException(Unrecoverable::class);
+
+        (void) new ConfigurationStore($this->directory)->write('instance', ['ratio' => NAN]);
+    }
+
+    public function testNamesThatAreNoPlainFileNamesAreABug(): void
+    {
+        $this->expectException(Unrecoverable::class);
+
+        (void) new ConfigurationStore($this->directory)->write('../outside', []);
     }
 }

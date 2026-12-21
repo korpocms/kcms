@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Core\Scheduler\Internal;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
 
 /**
  * The one timestamp that the due check of every request reads (ADR 033):
@@ -41,7 +42,10 @@ final class DueFile
     {
         $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
         $this->read = true;
-        $this->store->write(self::NAME, $this->cached);
+        if (null !== $this->store->write(self::NAME, $this->cached)) {
+            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            throw new \RuntimeException('Cannot write the configuration file scheduler.php.');
+        }
     }
 
     /**
@@ -49,11 +53,11 @@ final class DueFile
      */
     private function load(): ?array
     {
-        try {
-            $values = $this->store->read(self::NAME);
-        } catch (\RuntimeException) {
+        $read = $this->store->read(self::NAME);
+        if ($read instanceof ReadConfigurationFailure) {
             return null;
         }
+        $values = $read->values;
         $nextDueAt = $values['nextDueAt'] ?? null;
         $jobs = $values['jobs'] ?? null;
         $cronSeenAt = $values['cronSeenAt'] ?? null;

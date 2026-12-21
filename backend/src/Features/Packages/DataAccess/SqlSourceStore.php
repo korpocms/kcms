@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\DataAccess;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationFileError;
+use Kcms\Core\Configuration\PublicApi\ConfigurationMalformed;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
@@ -75,7 +78,15 @@ final readonly class SqlSourceStore implements SourceStore
 
     private function addConfiguredSources(): void
     {
-        $sources = $this->configuration->read(self::CONFIGURATION)['sources'] ?? [];
+        $read = $this->configuration->read(self::CONFIGURATION);
+        if ($read instanceof ReadConfigurationFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw match (true) {
+                $read instanceof ConfigurationFileError => new \RuntimeException('Cannot read the configuration file repositories.php.'),
+                $read instanceof ConfigurationMalformed => new \UnexpectedValueException(sprintf('Invalid configuration file repositories.php: %s at line %d.', $read->error->name, $read->line)),
+            };
+        }
+        $sources = $read->values['sources'] ?? [];
         if (!is_array($sources)) {
             throw new \UnexpectedValueException('The configuration file repositories.php has no valid "sources" entry.');
         }

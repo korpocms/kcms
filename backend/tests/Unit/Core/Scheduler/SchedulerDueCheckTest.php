@@ -107,10 +107,10 @@ final class SchedulerDueCheckTest extends TestCase
 
     private function cache(int $nextDueAt, ?string $jobs = null, ?int $cronSeenAt = null): void
     {
-        new ConfigurationStore($this->temporary->path.'/tmp')->write('scheduler', [
+        self::assertNull(new ConfigurationStore($this->temporary->path.'/tmp')->write('scheduler', [
             'nextDueAt' => $nextDueAt,
             'jobs' => $jobs ?? Schedule::fingerprint([ExpiryJob::ID => ExpiryJob::INTERVAL_SECONDS]),
             'cronSeenAt' => $cronSeenAt,
-        ]);
+        ]));
     }
 }

@@ -81,11 +81,15 @@ final readonly class PathsFileInstallation implements ActiveInstallation
             self::copy($codeDirectory.'/public/'.$file, $this->documentRoot.'/'.$file);
         }
 
-        new ConfigurationStore($this->documentRoot)->write(self::PATHS_FILE, [
+        $failure = new ConfigurationStore($this->documentRoot)->write(self::PATHS_FILE, [
             'code' => $paths->codeDirectory,
             'data' => $paths->dataDirectory,
             'release' => $paths->releaseId,
         ]);
+        if (null !== $failure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot write the paths file: %s.', $failure->name));
+        }
         self::forgetCompiled($this->documentRoot.'/'.self::PATHS_FILE.'.php');
     }
 

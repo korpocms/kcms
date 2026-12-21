@@ -51,7 +51,7 @@ final class SystemApiTest extends DatabaseTestCase
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');
         $connection->executeStatement('DELETE FROM core_scheduler_job');
         $this->data = new TemporaryDirectory();
-        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
         $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
     }
 
@@ -107,7 +107,7 @@ final class SystemApiTest extends DatabaseTestCase
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
     {
         $token = $this->login();
-        new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]);
+        self::assertNull(new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]));
 
         self::assertSame(200, $this->call('v1/system.tick')->status);
         self::assertSame(self::JOBS, $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job ORDER BY job_id'));
@@ -117,7 +117,7 @@ final class SystemApiTest extends DatabaseTestCase
 
     public function testBeforeTheSetupIsFinishedThereIsNoTick(): void
     {
-        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'migrated']);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'migrated']));
 
         self::assertSame(404, $this->call('v1/system.tick')->status);
         self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));

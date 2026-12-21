@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\DataAccess;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationFileError;
+use Kcms\Core\Configuration\PublicApi\ConfigurationMalformed;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
 use Kcms\Features\Installation\Domain\Model\SetupClaim;
 use Kcms\Features\Installation\Domain\Model\SetupProgress;
 use Kcms\Features\Installation\Domain\Model\SetupRecord;
@@ -31,7 +34,15 @@ final class FileSetupRecordStore implements SetupRecordStore
 
     public function read(): SetupRecord
     {
-        $values = $this->store->read(self::NAME);
+        $read = $this->store->read(self::NAME);
+        if ($read instanceof ReadConfigurationFailure) {
+            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            throw match (true) {
+                $read instanceof ConfigurationFileError => new \RuntimeException('Cannot read the configuration file installation.php.'),
+                $read instanceof ConfigurationMalformed => new \UnexpectedValueException(sprintf('Invalid configuration file installation.php: %s at line %d.', $read->error->name, $read->line)),
+            };
+        }
+        $values = $read->values;
         if (null === $values) {
             return new SetupRecord();
         }
@@ -61,7 +72,7 @@ final class FileSetupRecordStore implements SetupRecordStore
 
     public function write(SetupRecord $record): void
     {
-        $this->store->write(self::NAME, [
+        $failure = $this->store->write(self::NAME, [
             'progress' => $record->progress->value,
             'claim' => null === $record->claim ? null : [
                 'tokenHash' => $record->claim->tokenHash,
@@ -70,6 +81,10 @@ final class FileSetupRecordStore implements SetupRecordStore
             'failedCodes' => $record->failedCodes,
             'lastFailedCodeAt' => $record->lastFailedCodeAt?->format(self::TIME_FORMAT),
         ]);
+        if (null !== $failure) {
+            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot write the configuration file installation.php: %s.', $failure->name));
+        }
     }
 
     public function exclusively(\Closure $work): mixed

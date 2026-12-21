@@ -70,11 +70,11 @@ final class InstallationConfigurationTest extends TestCase
 
     public function testInstanceSettingsAreRead(): void
     {
-        new ConfigurationStore($this->directory.'/data/config')->write('instance', [
+        self::assertNull(new ConfigurationStore($this->directory.'/data/config')->write('instance', [
             'origins' => ['https://verein.example'],
             'debug' => true,
             'logRetentionDays' => 30,
-        ]);
+        ]));
         $configuration = $this->configuration('1.0.0');
 
         self::assertSame(['https://verein.example'], $configuration->instanceOrigins());
@@ -86,7 +86,7 @@ final class InstallationConfigurationTest extends TestCase
     {
         self::assertSame($this->directory.'/data/cache/1.0.0', $this->configuration('1.0.0')->cacheDirectory());
 
-        new ConfigurationStore($this->directory.'/data/config')->write('cache', ['generation' => '1.0.0-plugins-3']);
+        self::assertNull(new ConfigurationStore($this->directory.'/data/config')->write('cache', ['generation' => '1.0.0-plugins-3']));
 
         self::assertSame($this->directory.'/data/cache/1.0.0-plugins-3', $this->configuration('1.0.0')->cacheDirectory());
     }
@@ -95,14 +95,14 @@ final class InstallationConfigurationTest extends TestCase
     {
         self::assertNull($this->configuration('1.0.0')->updatePauseRetryAfter());
 
-        new ConfigurationStore($this->directory.'/data/tmp')->write('update-pause', ['retryAfter' => 5]);
+        self::assertNull(new ConfigurationStore($this->directory.'/data/tmp')->write('update-pause', ['retryAfter' => 5]));
 
         self::assertSame(5, $this->configuration('1.0.0')->updatePauseRetryAfter());
     }
 
     public function testInvalidEntriesAreReported(): void
     {
-        new ConfigurationStore($this->directory.'/data/config')->write('instance', ['debug' => 'yes']);
+        self::assertNull(new ConfigurationStore($this->directory.'/data/config')->write('instance', ['debug' => 'yes']));
 
         $this->expectException(\UnexpectedValueException::class);
 

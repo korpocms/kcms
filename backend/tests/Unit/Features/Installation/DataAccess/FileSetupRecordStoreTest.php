@@ -69,7 +69,7 @@ final class FileSetupRecordStoreTest extends TestCase
 
     public function testAnInvalidFileIsReported(): void
     {
-        new ConfigurationStore($this->directory->path.'/config')->write('installation', ['progress' => 'finished']);
+        self::assertNull(new ConfigurationStore($this->directory->path.'/config')->write('installation', ['progress' => 'finished']));
 
         $this->expectException(\UnexpectedValueException::class);
 

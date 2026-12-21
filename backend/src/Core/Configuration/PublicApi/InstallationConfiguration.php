@@ -155,7 +155,7 @@ final class InstallationConfiguration
      */
     public function updatePauseRetryAfter(): ?int
     {
-        $pause = $this->pauseStore()->read(self::UPDATE_PAUSE);
+        $pause = self::values($this->pauseStore()->read(self::UPDATE_PAUSE));
         if (null === $pause) {
             return null;
         }
@@ -171,7 +171,7 @@ final class InstallationConfiguration
      */
     public function updatePauseVerifying(): ?string
     {
-        $verifying = $this->pauseStore()->read(self::UPDATE_PAUSE)['verifying'] ?? null;
+        $verifying = self::values($this->pauseStore()->read(self::UPDATE_PAUSE))['verifying'] ?? null;
 
         return is_string($verifying) && '' !== $verifying ? $verifying : null;
     }
@@ -184,7 +184,9 @@ final class InstallationConfiguration
      */
     public function writeUpdatePause(int $retryAfter, ?string $verifying = null): void
     {
-        $this->pauseStore()->write(self::UPDATE_PAUSE, ['retryAfter' => max(1, $retryAfter), 'verifying' => $verifying]);
+        if (null !== $this->pauseStore()->write(self::UPDATE_PAUSE, ['retryAfter' => max(1, $retryAfter), 'verifying' => $verifying])) {
+            throw new \RuntimeException('Cannot write the update pause file.');
+        }
     }
 
     /**
@@ -192,7 +194,9 @@ final class InstallationConfiguration
      */
     public function removeUpdatePause(): void
     {
-        $this->pauseStore()->delete(self::UPDATE_PAUSE);
+        if (null !== $this->pauseStore()->delete(self::UPDATE_PAUSE)) {
+            throw new \RuntimeException('Cannot delete the update pause file.');
+        }
     }
 
     private function pauseStore(): ConfigurationStore
@@ -206,7 +210,7 @@ final class InstallationConfiguration
     private function file(string $name): ?array
     {
         if (!array_key_exists($name, $this->files)) {
-            $this->files[$name] = $this->store->read($name);
+            $this->files[$name] = self::values($this->store->read($name));
         }
 
         return $this->files[$name];
@@ -217,7 +221,9 @@ final class InstallationConfiguration
      */
     private function write(string $name, array $values): void
     {
-        $this->store->write($name, $values);
+        if (null !== $this->store->write($name, $values)) {
+            throw new \RuntimeException(sprintf('Cannot write the configuration file %s.php.', $name));
+        }
         $this->files[$name] = $values;
     }
 
@@ -256,6 +262,14 @@ final class InstallationConfiguration
     private static function int(array $values, string $key, string $file): int
     {
         return is_int($values[$key] ?? null) ? $values[$key] : throw self::invalid($file, $key);
+    }
+
+    /**
+     * @return null|array<mixed>
+     */
+    private static function values(ConfigurationLookup|ReadConfigurationFailure $read): ?array
+    {
+        return $read instanceof ConfigurationLookup ? $read->values : throw new \UnexpectedValueException('Invalid configuration file.');
     }
 
     private static function invalid(string $file, string $key): \UnexpectedValueException

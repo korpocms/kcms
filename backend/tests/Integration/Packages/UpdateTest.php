@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Packages;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
@@ -173,22 +174,22 @@ final class UpdateTest extends DatabaseTestCase
             }
         }
         $config = new ConfigurationStore($this->root.'/kcms/data/config');
-        $config->write('database', [
+        self::assertNull($config->write('database', [
             'host' => (string) getenv('DB_HOST'),
             'port' => (int) (getenv('DB_PORT') ?: '3306'),
             'name' => (string) getenv('DB_NAME'),
             'user' => (string) getenv('DB_USER'),
             'password' => (string) getenv('DB_PASSWORD'),
-        ]);
-        $config->write('installation', ['progress' => 'installed']);
-        $config->write('network', ['allowedPrivateHosts' => ['127.0.0.1:'.$this->port]]);
-        $config->write('repositories', ['sources' => [[
+        ]));
+        self::assertNull($config->write('installation', ['progress' => 'installed']));
+        self::assertNull($config->write('network', ['allowedPrivateHosts' => ['127.0.0.1:'.$this->port]]));
+        self::assertNull($config->write('repositories', ['sources' => [[
             'url' => 'http://127.0.0.1:'.$this->port.'/',
             'repository' => self::REPOSITORY,
             'rootPublicKey' => base64_encode(sodium_crypto_sign_publickey($this->rootKeys)),
             'official' => true,
-        ]]]);
-        new ConfigurationStore($this->root)->write('kcms-paths', ['code' => $this->root.'/kcms/releases/0.1.0', 'data' => $this->root.'/kcms/data', 'release' => '0.1.0']);
+        ]]]));
+        self::assertNull(new ConfigurationStore($this->root)->write('kcms-paths', ['code' => $this->root.'/kcms/releases/0.1.0', 'data' => $this->root.'/kcms/data', 'release' => '0.1.0']));
     }
 
     /**
@@ -357,7 +358,10 @@ final class UpdateTest extends DatabaseTestCase
      */
     private function pathsFile(): array
     {
-        return new ConfigurationStore($this->root)->read('kcms-paths') ?? [];
+        $read = new ConfigurationStore($this->root)->read('kcms-paths');
+        self::assertInstanceOf(ConfigurationLookup::class, $read);
+
+        return $read->values ?? [];
     }
 
     private static function copyRelease(string $target, string $version): void
