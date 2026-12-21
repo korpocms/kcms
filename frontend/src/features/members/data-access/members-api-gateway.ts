@@ -7,6 +7,7 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberSummary,
+  ProfileOutcome,
 } from "../domain/model/members";
 import type { MembersGateway } from "../domain/ports/members-gateway";
 import type { components, operations } from "./members-api-types";
@@ -16,6 +17,7 @@ type Body<Operation extends keyof operations> =
 type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
+const NO_OWN_MEMBER = 10;
 
 /**
  * The MembersGateway on the Members operations of the API (PRD 005).
@@ -45,6 +47,23 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     member(id): Promise<Member> {
       const body: Body<"v1/members.get"> = { id };
       return rpc.call<Schemas["Member"]>("v1/members.get", body);
+    },
+    async profile(id): Promise<ProfileOutcome> {
+      const body: Body<"v1/members.profile.get"> = { id };
+      try {
+        return {
+          kind: "found",
+          profile: await rpc.call<Schemas["MemberProfile"]>(
+            "v1/members.profile.get",
+            body,
+          ),
+        };
+      } catch (error) {
+        if (error instanceof ApiProblem && error.code === NO_OWN_MEMBER) {
+          return { kind: "no-own-member" };
+        }
+        throw error;
+      }
     },
     saveMember(id, firstName, lastName) {
       return change("v1/members.save", { id, firstName, lastName });

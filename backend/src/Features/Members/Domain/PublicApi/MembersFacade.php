@@ -200,11 +200,17 @@ final class MembersFacade
             $this->security->require(MembersPermission::View);
         }
         $member = self::attempt(fn (): Member => $this->assembly()->members()->member($id));
-        // ponytail: scans every member for the status; add a single-member query if lists grow large.
-        $status = null;
-        foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$entry, $statusName]) {
+        // ponytail: scans every member and status; add a single-member query if lists grow large.
+        $statusId = null;
+        foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$entry, $current]) {
             if ($entry->id === $id) {
-                $status = $statusName;
+                $statusId = $current;
+            }
+        }
+        $status = null;
+        foreach ($this->assembly()->members()->statuses() as $candidate) {
+            if ($candidate->id === $statusId) {
+                $status = $candidate->displayName;
             }
         }
 

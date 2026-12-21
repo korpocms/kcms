@@ -21,6 +21,13 @@ export function memberQuery(facade: MembersFacade, id: string) {
   });
 }
 
+export function profileQuery(facade: MembersFacade, id: string | null) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "profile", id],
+    queryFn: () => facade.profile(id),
+  });
+}
+
 export function memberFieldsQuery(facade: MembersFacade, id: string) {
   return queryOptions({
     queryKey: [...MEMBERS_QUERY_KEY, "fields", id],

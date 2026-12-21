@@ -5,6 +5,7 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberSummary,
+  ProfileOutcome,
 } from "../model/members";
 
 /**
@@ -14,6 +15,8 @@ import type {
 export type MembersGateway = {
   members(): Promise<readonly MemberSummary[]>;
   member(id: string): Promise<Member>;
+  /** The profile of the member, or with null of the caller's own member. */
+  profile(id: string | null): Promise<ProfileOutcome>;
   saveMember(
     id: string | null,
     firstName: string,

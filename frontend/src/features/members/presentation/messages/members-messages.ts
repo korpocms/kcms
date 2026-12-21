@@ -23,6 +23,14 @@ export const membersMessages = defineCatalog({
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
     },
+    profile: {
+      edit: "Profil bearbeiten",
+      done: "Fertig",
+      noStatus: "Ohne Status",
+      notLinkedTitle: "Kein Mitglied verknüpft",
+      notLinkedMessage:
+        "Dein Konto ist noch mit keinem Mitglied verknüpft. Bitte wende dich an die Verwaltung.",
+    },
     members: {
       list: "Mitglieder",
       description:

@@ -1,4 +1,24 @@
 /**
+ * The frame of a member's profile page: the name, the display name of the
+ * status today, whether it is the caller's own member, and whether the
+ * caller may switch the page to editing.
+ */
+export type MemberProfile = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string | null;
+  readonly isOwn: boolean;
+  readonly canEdit: boolean;
+};
+
+/**
+ * A profile, or that no member is linked to the caller's account.
+ */
+export type ProfileOutcome =
+  | { readonly kind: "found"; readonly profile: MemberProfile }
+  | { readonly kind: "no-own-member" };
+
+/**
  * A member with the ID of the status in effect today, or null.
  */
 export type MemberSummary = {

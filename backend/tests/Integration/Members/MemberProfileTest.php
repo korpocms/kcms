@@ -33,22 +33,28 @@ final class MemberProfileTest extends DatabaseTestCase
 
     private string $other = '';
 
+    private string $status = '';
+
     protected function setUp(): void
     {
         parent::setUp();
         new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(new UserReference('u-admin'), ['members.manage', 'members.statusChanges.manage']));
         $members = $this->members($security);
         $this->own = $members->saveMember(null, 'Karl', 'Profil')->id;
         $this->other = $members->saveMember(null, 'Kurt', 'Profil')->id;
+        $this->status = $members->saveStatus(null, 'Profilstatus', true)->id;
+        $members->addStatusChange($this->own, $this->status, '2020-01-01');
     }
 
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM kartellverband_member WHERE member_ref IN (?, ?)', [$this->own, $this->other]);
+        $connection->executeStatement('DELETE FROM members_member_status WHERE member_id = ?', [$this->own]);
         $connection->executeStatement('DELETE FROM members_member WHERE id IN (?, ?)', [$this->own, $this->other]);
+        $connection->executeStatement('DELETE FROM members_status WHERE id = ?', [$this->status]);
         parent::tearDown();
     }
 
@@ -58,7 +64,7 @@ final class MemberProfileTest extends DatabaseTestCase
 
         $profile = $members->profile(null);
 
-        self::assertSame([$this->own, 'Karl Profil', true, true], [$profile->id, $profile->name, $profile->isOwn, $profile->canEdit]);
+        self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true, true], [$profile->id, $profile->name, $profile->status, $profile->isOwn, $profile->canEdit]);
         $this->expectException(AuthorizationFailed::class);
         $members->profile($this->other);
     }

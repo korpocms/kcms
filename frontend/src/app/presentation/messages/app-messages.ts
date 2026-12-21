@@ -12,6 +12,7 @@ export const appMessages = defineCatalog({
     },
     navigation: {
       home: "Übersicht",
+      profile: "Mein Profil",
       manage: "Verwaltung",
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,

@@ -12,6 +12,27 @@ export type MemberListEntry = {
 };
 
 /**
+ * The frame of a member's profile page: the name, the display name of the
+ * status today, whether it is the caller's own member, and whether the
+ * caller may switch the page to editing. Each section still decides what
+ * it lets the caller change.
+ */
+export type MemberProfileView = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string | null;
+  readonly isOwn: boolean;
+  readonly canEdit: boolean;
+};
+
+/**
+ * A profile, or that no member is linked to the caller's account.
+ */
+export type MemberProfileOutcome =
+  | { readonly kind: "found"; readonly profile: MemberProfileView }
+  | { readonly kind: "no-own-member" };
+
+/**
  * A member with its status changes, oldest first; since is YYYY-MM-DD.
  */
 export type MemberDetails = {
@@ -129,6 +150,8 @@ export type MembersFacade = {
     memberId: string,
     accountId: string | null,
   ): Promise<MembersChangeOutcome>;
+  /** The profile of the member, or with null of the caller's own member. */
+  profile(id: string | null): Promise<MemberProfileOutcome>;
   /** The fields other features keep about the member, one group each. */
   memberFields(memberId: string): Promise<readonly MemberFieldGroupView[]>;
   /** Saves the values of one group by field key; null clears a field. */
@@ -165,6 +188,7 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     accountChoices: () => gateway().accountChoices(),
     linkAccount: (memberId, accountId) =>
       gateway().linkAccount(memberId, accountId),
+    profile: (id) => gateway().profile(id),
     memberFields: (memberId) => gateway().memberFields(memberId),
     saveMemberFields: (memberId, groupKey, values) =>
       gateway().saveMemberFields(memberId, groupKey, values),

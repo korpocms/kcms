@@ -19,6 +19,7 @@ import {
 import { NotFoundRoute } from "./not-found-route";
 import { PluginErrorRoute } from "./plugin-error-route";
 import { PluginRoute } from "./plugin-route";
+import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
@@ -156,6 +157,27 @@ const homeRoute = createRoute({
 });
 
 /**
+ * The profile page keeps whether it shows edit buttons in the address.
+ */
+function profileSearch(search: Record<string, unknown>): { mode?: "edit" } {
+  return search.mode === "edit" ? { mode: "edit" } : {};
+}
+
+const profileRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/profile",
+  validateSearch: profileSearch,
+  component: ProfileRoute,
+});
+
+const memberProfileRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/profile/$memberId",
+  validateSearch: profileSearch,
+  component: ProfileRoute,
+});
+
+/**
  * The pages of plugins, each below its own error boundary, so a plugin
  * that fails while rendering leaves the shell working (ADR 012).
  */
@@ -231,6 +253,8 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   shellRoute.addChildren([
     homeRoute,
+    profileRoute,
+    memberProfileRoute,
     manageRoute.addChildren([
       manageIndexRoute,
       manageMembersRoute,
