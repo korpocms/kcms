@@ -6,7 +6,8 @@ The frontend bundle of the example plugin (ADR 012): a notes page at
 the `@kcms/ui` layers icons through organisms.
 
 `npm run build` (from this directory, or `npm run build --workspace
-plugins/example/frontend` from the repository root) writes `dist/entry.js`,
+kcms-plugin-example-frontend` from anywhere in the repository) writes
+`dist/entry.js`,
 the entry module that `kcms-package.json` names in `frontend.entry`. The
 build keeps the shared libraries as bare imports, which the import map of
 the built app resolves.

@@ -27,7 +27,7 @@ The Docker Compose setup is for long-lived manual use. Its database and installa
 2. Run `docker compose up --build`.
 3. Open the public site at [http://localhost:5173/](http://localhost:5173/). Apache serves its PHP front controller at `/` and does not redirect to the application.
 4. Open the logged-in React app at [http://localhost:5173/app/](http://localhost:5173/app/). Apache proxies that path to Vite during manual development, including hot reload; `/api/` remains on PHP.
-5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`.
+5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`. Plugin frontends run only in the built app; build the example plugin's with `docker compose exec frontend npm run build --workspace kcms-plugin-example-frontend` (see `plugins/example/frontend/README.md`).
 6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
 
 By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=mysql` and `DB_IMAGE=mysql:8.0` in `.env`, then run `docker compose up --build`. The two engines use separate named database volumes. `docker compose down -v` removes the selected engine's database and the persistent installation storage, so use it only when you want to delete that local data.
