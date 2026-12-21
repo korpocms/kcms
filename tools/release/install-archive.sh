@@ -64,7 +64,10 @@ if [ -e "$archive" ]; then
 fi
 
 # ADR 014 rejects absolute paths, traversal, and links in archives.
-if unzip -Z1 "$core" | grep -Eq '(^/|\\|(^|/)\.\.(/|$))'; then
+# grep reads a variable, not a pipe: with pipefail, grep -q could end the
+# pipe early and hide a match.
+entries="$(unzip -Z1 "$core")"
+if grep -Eq '(^/|\\|(^|/)\.\.(/|$))' <<< "$entries"; then
     echo "error: $core has entries with absolute paths or \"..\" segments" >&2
     exit 1
 fi
