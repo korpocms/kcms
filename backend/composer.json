@@ -19,7 +19,8 @@
     "doctrine/migrations": "^3.10",
     "symfony/cache": "^8.2",
     "ext-sodium": "*",
-    "kcms/plugin-api": "0.1.0"
+    "kcms/plugin-api": "0.1.0",
+    "composer/semver": "^3.6"
   },
   "require-dev": {
     "ext-zip": "*",
