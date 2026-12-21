@@ -28,6 +28,12 @@ use Kcms\Features\Members\Domain\Model\StatusChange;
  */
 final class MembersFacade
 {
+    /**
+     * The prefix of the group of an account's own member, followed by the
+     * member ID (ADR 036).
+     */
+    public const string OWN_MEMBER_GROUP = 'members.member:';
+
     private ?MembersAssembly $assembly = null;
 
     /**
@@ -167,6 +173,42 @@ final class MembersFacade
         $entry = $this->assembly()->members()->memberOfUser($userRef);
 
         return null === $entry ? null : new AccountMember($entry[0]->id, self::name($entry[0]), null === $entry[1] ? null : self::statusView($entry[1]));
+    }
+
+    /**
+     * The profile frame of the member, or of the caller's own member when
+     * the ID is null. The own member needs no permission, any other
+     * members.view. The caller may edit the own profile and, with
+     * members.manage, every profile; its sections check their own
+     * permissions.
+     *
+     * @throws MembersFailed if the member does not exist, or the caller has no own member
+     */
+    #[Unprotected]
+    public function profile(?string $id): MemberProfile
+    {
+        $principal = $this->security->principal();
+        $own = null;
+        foreach ($principal->groupReferences as $reference) {
+            if (str_starts_with($reference, self::OWN_MEMBER_GROUP)) {
+                $own = substr($reference, strlen(self::OWN_MEMBER_GROUP));
+            }
+        }
+        $id ??= $own ?? throw new MembersFailed(MembersProblem::NoOwnMember, 'No member is linked to this account.');
+        $isOwn = $id === $own;
+        if (!$isOwn) {
+            $this->security->require(MembersPermission::View);
+        }
+        $member = self::attempt(fn (): Member => $this->assembly()->members()->member($id));
+        // ponytail: scans every member for the status; add a single-member query if lists grow large.
+        $status = null;
+        foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$entry, $statusName]) {
+            if ($entry->id === $id) {
+                $status = $statusName;
+            }
+        }
+
+        return new MemberProfile($id, self::name($member), $status, $isOwn, $isOwn || $principal->holds(MembersPermission::Manage));
     }
 
     /**

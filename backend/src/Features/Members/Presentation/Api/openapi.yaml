@@ -59,6 +59,38 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.profile.get:
+    post:
+      operationId: v1/members.profile.get
+      summary: Get the frame of a member's profile page.
+      description: >-
+        The member's name and status today, whether it is the caller's own member, and whether the caller may switch the page to editing (ADR 036). A null ID names the caller's own member. The own member needs only a session, any other members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileReference"
+      responses:
+        "200":
+          description: The profile frame.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. NoOwnMember: the ID is null and no member is linked to the caller's account.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.save:
     post:
       operationId: v1/members.save
@@ -501,6 +533,7 @@ components:
         - 7
         - 8
         - 9
+        - 10
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -511,6 +544,7 @@ components:
         - AccountLinked
         - UnknownStatusChange
         - StatusChangeDateTaken
+        - NoOwnMember
     MembersDone:
       type: object
       description: The operation succeeded.
@@ -525,6 +559,44 @@ components:
           maxLength: 36
       required:
         - id
+      additionalProperties: false
+    ProfileReference:
+      type: object
+      description: Names a member, or with null the caller's own member.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    MemberProfile:
+      type: object
+      description: The frame of a member's profile page (ADR 036).
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type:
+            - string
+            - "null"
+          description: The display name of the member's status today, or null without one.
+        isOwn:
+          type: boolean
+          description: Whether it is the member linked to the caller's account.
+        canEdit:
+          type: boolean
+          description: Whether the caller may switch the page to editing; each section still decides what it lets the caller change.
+      required:
+        - id
+        - name
+        - status
+        - isOwn
+        - canEdit
       additionalProperties: false
     MemberInput:
       type: object

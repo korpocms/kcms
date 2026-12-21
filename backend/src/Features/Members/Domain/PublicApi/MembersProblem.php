@@ -18,4 +18,5 @@ enum MembersProblem
     case AccountLinked;
     case UnknownStatusChange;
     case StatusChangeDateTaken;
+    case NoOwnMember;
 }

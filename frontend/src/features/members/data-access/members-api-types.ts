@@ -41,6 +41,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.profile.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the frame of a member's profile page.
+     * @description The member's name and status today, whether it is the caller's own member, and whether the caller may switch the page to editing (ADR 036). A null ID names the caller's own member. The own member needs only a session, any other members.view.
+     */
+    readonly post: operations["v1/members.profile.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.save": {
     readonly parameters: {
       readonly query?: never;
@@ -383,6 +403,17 @@ export interface components {
     readonly MemberList: {
       readonly members: readonly components["schemas"]["MemberSummary"][];
     };
+    /** @description The frame of a member's profile page (ADR 036). */
+    readonly MemberProfile: {
+      readonly id: string;
+      readonly name: string;
+      /** @description The display name of the member's status today, or null without one. */
+      readonly status: string | null;
+      /** @description Whether it is the member linked to the caller's account. */
+      readonly isOwn: boolean;
+      /** @description Whether the caller may switch the page to editing; each section still decides what it lets the caller change. */
+      readonly canEdit: boolean;
+    };
     /** @description Names one member. */
     readonly MemberReference: {
       readonly id: string;
@@ -416,6 +447,10 @@ export interface components {
         /** @description Why the field is invalid, for people. */
         readonly detail: string;
       }[];
+    };
+    /** @description Names a member, or with null the caller's own member. */
+    readonly ProfileReference: {
+      readonly id: string | null;
     };
     /** @description A membership status. */
     readonly Status: {
@@ -561,6 +596,42 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
       /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.profile.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ProfileReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The profile frame. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MemberProfile"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. NoOwnMember: the ID is null and no member is linked to the caller's account. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

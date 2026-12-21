@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Members\Domain\PublicApi\FieldGroupView;
 use Kcms\Features\Members\Domain\PublicApi\FieldView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MemberProfile as MemberProfileView;
 use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Domain\PublicApi\MembersProblem;
 use Kcms\Features\Members\Domain\PublicApi\StatusChangeView;
@@ -17,6 +18,7 @@ use Kcms\Features\Members\Presentation\Api\Models\Member;
 use Kcms\Features\Members\Presentation\Api\Models\MemberField;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldGroup;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldLink;
+use Kcms\Features\Members\Presentation\Api\Models\MemberProfile;
 use Kcms\Features\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Features\Members\Presentation\Api\Models\Status;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChange;
@@ -38,6 +40,11 @@ final class MembersModel
             $member->accountId,
             $member->canManageStatusChanges,
         );
+    }
+
+    public static function profile(MemberProfileView $profile): MemberProfile
+    {
+        return new MemberProfile($profile->id, $profile->name, $profile->status, $profile->isOwn, $profile->canEdit);
     }
 
     public static function status(StatusView $status): Status
@@ -70,6 +77,7 @@ final class MembersModel
             MembersProblem::AccountLinked => MembersErrorCode::AccountLinked,
             MembersProblem::UnknownStatusChange => MembersErrorCode::UnknownStatusChange,
             MembersProblem::StatusChangeDateTaken => MembersErrorCode::StatusChangeDateTaken,
+            MembersProblem::NoOwnMember => MembersErrorCode::NoOwnMember,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);

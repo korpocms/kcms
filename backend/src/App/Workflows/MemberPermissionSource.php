@@ -34,7 +34,7 @@ final readonly class MemberPermissionSource implements PermissionSource
         }
 
         return new SourceGrants([], [
-            new NamedGroup('members.member:'.$member->id, $member->name, 'Mitglied'),
+            new NamedGroup(MembersFacade::OWN_MEMBER_GROUP.$member->id, $member->name, 'Mitglied'),
             ...null === $member->status ? [] : [new NamedGroup('members.status:'.$member->status->id, $member->status->displayName, 'Status')],
             ...array_map(
                 static fn (PositionView $position): NamedGroup => new NamedGroup('semesters.position:'.$position->id, $position->displayName, 'Funktion'),
