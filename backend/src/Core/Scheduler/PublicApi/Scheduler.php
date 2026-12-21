@@ -21,7 +21,8 @@ use Psr\Log\LoggerInterface;
  * triggers, after the response of a request, the browser's
  * v1/system.tick, and the cron script, call runDueWork(); the scheduler
  * decides whether anything is due, takes the lock, and runs the due jobs
- * within the time budget.
+ * within the time budget. runJobs() forces named jobs to run now, due or
+ * not.
  *
  * The due check of a request reads one cached timestamp from the data
  * directory and does nothing else while no job is due. The job states in
@@ -126,6 +127,45 @@ final class Scheduler
             return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states));
         } catch (\Throwable $error) {
             $this->logger->error('Scheduler run failed', ['trigger' => $trigger->name, 'exception' => $error]);
+            $this->pauseAfterFailure();
+
+            return new RunReport(RunStatus::Failed);
+        }
+    }
+
+    /**
+     * Runs the listed jobs now, due or not, in the given order, each ID once,
+     * within the lock and the time budget (ADR 033). A job that does not start
+     * before the budget ends is not in the report.
+     *
+     * @param list<string>    $jobIds
+     * @param null|TimeBudget $budget the default budget of this process if null
+     *
+     * @throws UnknownJobs before anything runs, if an ID is not registered
+     */
+    public function runJobs(array $jobIds, ?TimeBudget $budget = null): RunReport
+    {
+        $registered = [];
+        foreach ($this->jobs as $job) {
+            $registered[$job->id()] = $job;
+        }
+        $selected = [];
+        $unknown = [];
+        foreach (array_values(array_unique($jobIds)) as $id) {
+            if (isset($registered[$id])) {
+                $selected[] = $registered[$id];
+            } else {
+                $unknown[] = $id;
+            }
+        }
+        if ([] !== $unknown) {
+            throw new UnknownJobs($unknown);
+        }
+
+        try {
+            return $this->run($budget ?? $this->defaultBudget(), Trigger::Manual, static fn (): array => $selected, forced: true);
+        } catch (\Throwable $error) {
+            $this->logger->error('Scheduler run failed', ['trigger' => Trigger::Manual->name, 'forced' => true, 'exception' => $error]);
             $this->pauseAfterFailure();
 
             return new RunReport(RunStatus::Failed);
