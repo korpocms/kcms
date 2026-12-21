@@ -91,6 +91,7 @@ export const membersMessages = defineCatalog({
       editTitle: "Status bearbeiten",
       duplicate: "Duplizieren",
       duplicateTitle: "Status duplizieren",
+      copyName: (name: string): string => `${name} (Kopie)`,
       delete: "Status löschen",
       deleteTitle: "Status löschen?",
       deleteConsequence: (name: string): string =>

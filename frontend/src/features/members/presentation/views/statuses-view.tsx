@@ -92,7 +92,8 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
-  onDuplicate: () => void;
+  /** Opens the duplicate with the name the copy gets at first. */
+  onDuplicate: (displayName: string) => void;
   onEdit: () => void;
   onDelete: () => void;
   onDisplayNameChange: (value: string) => void;
@@ -234,12 +235,18 @@ function dialog(props: Props, messages: Messages): ReactNode {
         messages,
       );
     case "duplicate":
-      return editDialog(
-        messages.statuses.duplicateTitle,
-        state.dialog.form,
-        undefined,
-        props,
-        messages,
+      return (
+        <OrgEditDialog
+          isOpen={true}
+          title={messages.statuses.duplicateTitle}
+          notice={notice(props.state.notice, messages)}
+          fields={nameField(state.dialog.form, props, messages)}
+          submitLabel={messages.common.save}
+          cancelLabel={messages.common.cancel}
+          submitState={props.state.busy}
+          onSubmit={props.onDialogSubmit}
+          onClose={props.onDialogClose}
+        />
       );
     case "edit":
       return editDialog(
@@ -279,14 +286,7 @@ function editDialog(
       notice={notice(props.state.notice, messages)}
       fields={
         <>
-          <MolTextField
-            label={messages.statuses.displayName}
-            value={form.displayName}
-            onChange={props.onDisplayNameChange}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(form.nameProblem, messages.statuses.nameMissing)}
-          />
+          {nameField(form, props, messages)}
           <AtomSelect
             label={messages.statuses.isMember}
             value={form.isMember}
@@ -304,6 +304,23 @@ function editDialog(
       deleteAction={deleteAction}
       onSubmit={props.onDialogSubmit}
       onClose={props.onDialogClose}
+    />
+  );
+}
+
+function nameField(
+  form: StatusForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <MolTextField
+      label={messages.statuses.displayName}
+      value={form.displayName}
+      onChange={props.onDisplayNameChange}
+      autoComplete="off"
+      isRequired={true}
+      error={fieldError(form.nameProblem, messages.statuses.nameMissing)}
     />
   );
 }
@@ -374,9 +391,14 @@ function duplicateAction(
   switch (props.state.detail.kind) {
     case "none":
       return [];
-    case "existing":
+    case "existing": {
+      const name = messages.statuses.copyName(props.state.detail.displayName);
       return [
-        { label: messages.statuses.duplicate, onPress: props.onDuplicate },
+        {
+          label: messages.statuses.duplicate,
+          onPress: () => props.onDuplicate(name),
+        },
       ];
+    }
   }
 }

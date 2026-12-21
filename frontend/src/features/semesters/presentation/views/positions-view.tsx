@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -48,12 +48,14 @@ export type PositionListState =
 
 /**
  * A new or existing position as typed: a Charge or an Amt ("office").
+ * Only a Charge has a Kürzel.
  */
 export type PositionForm = {
   readonly displayName: string;
   readonly abbreviation: string;
   readonly kind: "charge" | "office";
   readonly nameProblem: FieldProblem;
+  readonly abbreviationProblem: FieldProblem;
 };
 
 /**
@@ -70,8 +72,8 @@ export type PositionDetailState =
 
 /**
  * The open dialog: none, creating, duplicating, or renaming a position,
- * or confirming
- * that it is deleted.
+ * or confirming that it is deleted. A duplicate asks only for its name
+ * and keeps the rest of the position it copies.
  */
 export type PositionDialogState =
   | { readonly kind: "none" }
@@ -95,22 +97,20 @@ export type PositionsState = {
 
 type Messages = (typeof semestersMessages)["de-DE"];
 
-const CHARGE: PositionForm["kind"] = "charge";
-const OFFICE: PositionForm["kind"] = "office";
-
 type Props = {
   state: PositionsState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
-  onDuplicate: () => void;
+  /** Opens the duplicate with the name the copy gets at first. */
+  onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
   onMove: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
   onAbbreviationChange: (value: string) => void;
-  onKindChange: (value: string) => void;
+  onChargeChange: (isCharge: boolean) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -287,7 +287,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.positions.duplicateTitle}
-          fields={formFields(state.dialog.form, props, messages)}
+          fields={nameField(state.dialog.form, props, messages)}
         />
       );
     case "rename":
@@ -314,6 +314,23 @@ function dialog(props: Props, messages: Messages): ReactNode {
   }
 }
 
+function nameField(
+  form: PositionForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <MolTextField
+      label={messages.common.displayName}
+      value={form.displayName}
+      onChange={props.onDisplayNameChange}
+      autoComplete="off"
+      isRequired={true}
+      error={fieldError(form.nameProblem, messages.common.nameMissing)}
+    />
+  );
+}
+
 function formFields(
   form: PositionForm,
   props: Props,
@@ -321,32 +338,51 @@ function formFields(
 ): ReactNode {
   return (
     <>
-      <MolTextField
-        label={messages.common.displayName}
-        value={form.displayName}
-        onChange={props.onDisplayNameChange}
-        autoComplete="off"
-        isRequired={true}
-        error={fieldError(form.nameProblem, messages.common.nameMissing)}
+      {nameField(form, props, messages)}
+      <MolCheckboxField
+        label={messages.positions.charge}
+        hint={messages.positions.chargeHint}
+        isSelected={isCharge(form.kind)}
+        onChange={props.onChargeChange}
       />
-      <MolTextField
-        label={messages.positions.abbreviation}
-        value={form.abbreviation}
-        onChange={props.onAbbreviationChange}
-        autoComplete="off"
-        hint={messages.positions.abbreviationHint}
-      />
-      <AtomSelect
-        label={messages.positions.kind}
-        value={form.kind}
-        options={[
-          { value: CHARGE, label: messages.positions.charge },
-          { value: OFFICE, label: messages.positions.office },
-        ]}
-        onChange={props.onKindChange}
-      />
+      {abbreviationField(form, props, messages)}
     </>
   );
+}
+
+function isCharge(kind: PositionForm["kind"]): boolean {
+  switch (kind) {
+    case "charge":
+      return true;
+    case "office":
+      return false;
+  }
+}
+
+function abbreviationField(
+  form: PositionForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (form.kind) {
+    case "office":
+      return null;
+    case "charge":
+      return (
+        <MolTextField
+          label={messages.positions.abbreviation}
+          value={form.abbreviation}
+          onChange={props.onAbbreviationChange}
+          autoComplete="off"
+          isRequired={true}
+          hint={messages.positions.abbreviationHint}
+          error={fieldError(
+            form.abbreviationProblem,
+            messages.positions.abbreviationMissing,
+          )}
+        />
+      );
+  }
 }
 
 function summary(
@@ -387,9 +423,14 @@ function duplicateAction(
   switch (props.state.detail.kind) {
     case "none":
       return [];
-    case "existing":
+    case "existing": {
+      const name = messages.positions.copyName(props.state.detail.displayName);
       return [
-        { label: messages.positions.duplicate, onPress: props.onDuplicate },
+        {
+          label: messages.positions.duplicate,
+          onPress: () => props.onDuplicate(name),
+        },
       ];
+    }
   }
 }

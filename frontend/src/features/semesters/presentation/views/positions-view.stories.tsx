@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
@@ -40,6 +40,7 @@ const form = {
   abbreviation: "x",
   kind: "charge",
   nameProblem: "none",
+  abbreviationProblem: "none",
 } as const;
 
 const meta = preview.meta({
@@ -61,7 +62,7 @@ const meta = preview.meta({
     permissionsSection: () => null,
     onDisplayNameChange: fn(),
     onAbbreviationChange: fn(),
-    onKindChange: fn(),
+    onChargeChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -86,7 +87,7 @@ export const Existing = meta.story({
     await expect(args.onRename).toHaveBeenCalledTimes(1);
     const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
     await userEvent.click(duplicate);
-    await expect(args.onDuplicate).toHaveBeenCalledTimes(1);
+    await expect(args.onDuplicate).toHaveBeenCalledWith("Senior (Kopie)");
     const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
     await userEvent.click(deleteButton);
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
@@ -105,9 +106,63 @@ export const Create = meta.story({
           abbreviation: "",
           kind: "charge",
           nameProblem: "invalid",
+          abbreviationProblem: "invalid",
         },
       },
     },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // The dialog of the dark copy opened last, so only it takes input.
+    const dialog = within(
+      body
+        .getAllByRole("dialog", { name: "Neue Funktion" })
+        .at(-1) as HTMLElement,
+    );
+    await expect(dialog.getByText("Bitte gib ein Kürzel an.")).toBeVisible();
+    await userEvent.click(dialog.getByRole("checkbox", { name: /Charge/ }));
+    await expect(args.onChargeChange).toHaveBeenCalledWith(false);
+  },
+});
+
+export const CreateOffice = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      dialog: {
+        kind: "create",
+        form: { ...form, displayName: "Kassenwart", kind: "office" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.queryAllByRole("textbox", { name: /Kürzel/ }),
+    ).toHaveLength(0);
+  },
+});
+
+export const Duplicate = meta.story({
+  args: {
+    state: {
+      ...existing,
+      dialog: {
+        kind: "duplicate",
+        form: { ...form, displayName: "Senior (Kopie)" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = within(
+      body
+        .getAllByRole("dialog", { name: "Funktion duplizieren" })
+        .at(-1) as HTMLElement,
+    );
+    await expect(dialog.getAllByRole("textbox")).toHaveLength(1);
+    await expect(dialog.getByRole("textbox")).toHaveValue("Senior (Kopie)");
+    await expect(dialog.queryAllByRole("checkbox")).toHaveLength(0);
   },
 });
 

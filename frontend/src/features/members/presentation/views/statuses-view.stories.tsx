@@ -72,7 +72,7 @@ export const Existing = meta.story({
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
     const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
     await userEvent.click(duplicate as HTMLElement);
-    await expect(args.onDuplicate).toHaveBeenCalledTimes(1);
+    await expect(args.onDuplicate).toHaveBeenCalledWith("Fux (Kopie)");
   },
 });
 
@@ -134,6 +134,31 @@ export const Loading = meta.story({
 
 export const Failed = meta.story({
   args: { state: { ...loaded, list: { kind: "failed" } } },
+});
+
+export const Duplicate = meta.story({
+  args: {
+    state: {
+      ...fux,
+      dialog: {
+        kind: "duplicate",
+        form: { ...form, displayName: "Fux (Kopie)" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = within(
+      body
+        .getAllByRole("dialog", { name: "Status duplizieren" })
+        .at(-1) as HTMLElement,
+    );
+    await expect(dialog.getByRole("textbox")).toHaveValue("Fux (Kopie)");
+    await expect(dialog.queryAllByRole("combobox")).toHaveLength(0);
+    await expect(
+      dialog.queryAllByRole("button", { name: /Mitglied/ }),
+    ).toHaveLength(0);
+  },
 });
 
 export const WithPermissionsSection = meta.story({

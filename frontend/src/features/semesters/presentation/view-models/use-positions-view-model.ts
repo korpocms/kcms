@@ -16,6 +16,7 @@ const EMPTY_FORM: PositionForm = {
   abbreviation: "",
   kind: "charge",
   nameProblem: "none",
+  abbreviationProblem: "none",
 };
 
 /**
@@ -81,15 +82,20 @@ export function usePositionsViewModel(
       change.clearNotice();
     },
     onCreate: () => open("create", EMPTY_FORM),
-    onDuplicate: () => open("duplicate", selectedForm()),
+    onDuplicate: (displayName: string) =>
+      open("duplicate", { ...selectedForm(), displayName }),
     onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
     onAbbreviationChange: (abbreviation: string) =>
-      setForm({ ...form, abbreviation }),
-    onKindChange: (kind: string) =>
-      setForm({ ...form, kind: kind === "office" ? "office" : "charge" }),
+      setForm({ ...form, abbreviation, abbreviationProblem: "none" }),
+    onChargeChange: (isCharge: boolean) =>
+      setForm({
+        ...form,
+        kind: isCharge ? "charge" : "office",
+        abbreviationProblem: "none",
+      }),
     onMove: (id: string, toIndex: number) => {
       const list = positions.data ?? [];
       const moved = list.find((position) => position.id === id);
@@ -109,9 +115,10 @@ export function usePositionsViewModel(
         case "none":
           return;
         case "create":
-        case "rename":
-          if (form.displayName.trim() === "") {
-            setForm({ ...form, nameProblem: "invalid" });
+        case "rename": {
+          const problems = formProblems(form);
+          if (problems !== null) {
+            setForm({ ...form, ...problems });
             return;
           }
           change.run(
@@ -120,13 +127,15 @@ export function usePositionsViewModel(
                 await facade.savePosition(
                   dialog === "rename" ? (selectedId ?? null) : null,
                   form.displayName,
-                  form.abbreviation,
+                  // An Amt has no Kürzel, so leaving the Charge clears it.
+                  form.kind === "charge" ? form.abbreviation : "",
                   form.kind === "charge",
                 )
               ).outcome,
             { toast: "saved", onDone: close },
           );
           return;
+        }
         case "duplicate": {
           const sourceId = selectedId;
           if (form.displayName.trim() === "") {
@@ -190,4 +199,21 @@ function dialogState(
     case "delete":
       return { kind: "delete", name };
   }
+}
+
+/**
+ * What keeps the form from being saved: a missing name, or a Charge
+ * without Kürzel; null when it can be saved.
+ */
+function formProblems(
+  form: PositionForm,
+): Pick<PositionForm, "nameProblem" | "abbreviationProblem"> | null {
+  const nameProblem = form.displayName.trim() === "" ? "invalid" : "none";
+  const abbreviationProblem =
+    form.kind === "charge" && form.abbreviation.trim() === ""
+      ? "invalid"
+      : "none";
+  return nameProblem === "none" && abbreviationProblem === "none"
+    ? null
+    : { nameProblem, abbreviationProblem };
 }

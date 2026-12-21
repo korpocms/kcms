@@ -64,11 +64,13 @@ include today; between semesters there is none.
 
 ### Positions are held per semester
 
-Positions are configured by administrators with a display name, an
-optional abbreviation, a sort order, and permissions. A position is
-either a Charge or an Amt: Chargen, such as Senior (x) or Fuchsmajor
-(FM), are discharged by the Convent and their abbreviations are written
-behind their holders' names; Ämter, such as Fotowart, are not. The app
+Positions are configured by administrators with a display name, a sort
+order, and permissions. A position is either a Charge or an Amt:
+Chargen, such as Senior (x) or Fuchsmajor (FM), are discharged by the
+Convent and their abbreviations are written behind their holders'
+names; Ämter, such as Fotowart, are not. The form has a "Charge"
+checkbox: ticked, it shows the "Kürzel" field, which must be filled;
+unticked, the field is hidden and saving removes the Kürzel. The app
 calls the positions "Funktionen" and their holders "Funktionsträger".
 In each semester any number of members can
 hold a position, and a member can hold any number of positions. The
@@ -103,8 +105,9 @@ move with the position to its next holder. A status grants its
 permissions to every member who currently has it.
 
 "Duplizieren" next to the button that creates a new position or status
-copies the selected one: a popup opens filled with its values, and
-saving creates the copy with the same permissions. An administrator who
+copies the selected one: a popup asks only for the name, filled with
+the original's name followed by "(Kopie)", and saving creates the copy
+with the original's other values and the same permissions. An administrator who
 sets up a "Kassenwart" like the "Fuchsmajor" thus only renames the copy
 instead of ticking every permission again. Whoever may not change
 permissions gets the copy without them.

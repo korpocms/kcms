@@ -90,8 +90,11 @@ export const semestersMessages = defineCatalog({
       duplicateTitle: "Funktion duplizieren",
       details: "Funktion",
       abbreviation: "Kürzel",
-      abbreviationHint:
-        "Steht bei Chargen hinter dem Namen, etwa x für den Senior.",
+      abbreviationHint: "Steht hinter dem Namen, etwa x für den Senior.",
+      abbreviationMissing: "Bitte gib ein Kürzel an.",
+      chargeHint:
+        "Chargen entlastet der Convent; ihr Kürzel steht hinter dem Namen.",
+      copyName: (name: string): string => `${name} (Kopie)`,
       abbreviationValue: (abbreviation: string | null): string =>
         abbreviation ?? "Keins",
       summary: (kind: string, abbreviation: string | null): string =>

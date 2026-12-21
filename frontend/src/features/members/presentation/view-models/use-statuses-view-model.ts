@@ -118,7 +118,8 @@ export function useStatusesViewModel(
       setSelectedId(id);
     },
     onCreate: () => open({ kind: "create", form: EMPTY_FORM }),
-    onDuplicate: () => open({ kind: "duplicate", form: selectedForm() }),
+    onDuplicate: (displayName: string) =>
+      open({ kind: "duplicate", form: { ...selectedForm(), displayName } }),
     onEdit: () => open({ kind: "edit", form: selectedForm() }),
     onDelete: () => open({ kind: "delete" }),
     onDisplayNameChange: (displayName: string) =>
