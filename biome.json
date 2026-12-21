@@ -18,6 +18,13 @@
       "packages/ui/src/**",
       "packages/ui/tsconfig.json",
       "packages/ui/package.json",
+      "packages/plugin-api-ts/src/**",
+      "packages/plugin-api-ts/tsconfig.json",
+      "packages/plugin-api-ts/package.json",
+      "plugins/example/frontend/src/**",
+      "plugins/example/frontend/vite.config.ts",
+      "plugins/example/frontend/tsconfig.json",
+      "plugins/example/frontend/package.json",
       "biome.json"
     ]
   },
