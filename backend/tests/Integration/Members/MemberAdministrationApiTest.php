@@ -32,6 +32,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     private const string PASSWORD = 'correct horse battery staple';
 
+    private const string UNKNOWN = '00000000-0000-4000-8000-000000000000';
+
     private string $dataDirectory;
 
     private string $token = '';
@@ -187,6 +189,100 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/members.list', [])->status);
         self::assertSame(401, $this->call('v1/semesters.list', [])->status);
         self::assertSame(401, $this->call('v1/access.users.list', [])->status);
+    }
+
+    public function testEveryMembersOperationNeedsASession(): void
+    {
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $calls = [
+            'v1/members.list' => [],
+            'v1/members.get' => ['id' => self::UNKNOWN],
+            'v1/members.save' => ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'],
+            'v1/members.delete' => ['id' => self::UNKNOWN],
+            'v1/members.statusChanges.add' => ['memberId' => self::UNKNOWN, 'statusId' => self::UNKNOWN, 'since' => '2020-01-01'],
+            'v1/members.statusChanges.update' => ['memberId' => self::UNKNOWN, 'changeId' => self::UNKNOWN, 'statusId' => self::UNKNOWN, 'since' => '2020-01-01'],
+            'v1/members.statusChanges.remove' => ['memberId' => self::UNKNOWN, 'changeId' => self::UNKNOWN],
+            'v1/members.accounts.list' => [],
+            'v1/members.account.set' => ['memberId' => self::UNKNOWN, 'accountId' => null],
+            'v1/members.statuses.list' => [],
+            'v1/members.statuses.save' => ['id' => null, 'displayName' => 'Fux', 'isMember' => true],
+            'v1/members.statuses.reorder' => ['ids' => [self::UNKNOWN]],
+            'v1/members.statuses.delete' => ['id' => self::UNKNOWN],
+            'v1/members.fields.get' => ['id' => self::UNKNOWN],
+            'v1/members.fields.save' => ['memberId' => self::UNKNOWN, 'groupKey' => 'kartellverband', 'values' => []],
+        ];
+
+        foreach ($calls as $operation => $body) {
+            self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
+        }
+    }
+
+    public function testUnknownMembersStatusesAndChangesAreRefused(): void
+    {
+        $status = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Probestatus', 'isMember' => true], $this->token));
+        $this->created[] = ['members_status', $status];
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $unknownMember = self::problem(1, 'No member has this ID.');
+        $unknownStatus = self::problem(2, 'No status has this ID.');
+
+        self::assertSame($unknownMember, self::body($this->call('v1/members.get', ['id' => self::UNKNOWN], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.save', ['id' => self::UNKNOWN, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.delete', ['id' => self::UNKNOWN], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.statusChanges.add', ['memberId' => self::UNKNOWN, 'statusId' => $status, 'since' => '2020-01-01'], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.statusChanges.update', ['memberId' => self::UNKNOWN, 'changeId' => self::UNKNOWN, 'statusId' => $status, 'since' => '2020-01-01'], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.statusChanges.remove', ['memberId' => self::UNKNOWN, 'changeId' => self::UNKNOWN], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.account.set', ['memberId' => self::UNKNOWN, 'accountId' => null], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.fields.get', ['id' => self::UNKNOWN], $this->token)));
+        self::assertSame($unknownMember, self::body($this->call('v1/members.fields.save', ['memberId' => self::UNKNOWN, 'groupKey' => 'kartellverband', 'values' => []], $this->token)));
+        self::assertSame($unknownStatus, self::body($this->call('v1/members.statusChanges.add', ['memberId' => $member, 'statusId' => self::UNKNOWN, 'since' => '2020-01-01'], $this->token)));
+        self::assertSame($unknownStatus, self::body($this->call('v1/members.statusChanges.update', ['memberId' => $member, 'changeId' => self::UNKNOWN, 'statusId' => self::UNKNOWN, 'since' => '2020-01-01'], $this->token)));
+        self::assertSame($unknownStatus, self::body($this->call('v1/members.statuses.save', ['id' => self::UNKNOWN, 'displayName' => 'Fux', 'isMember' => true], $this->token)));
+        self::assertSame($unknownStatus, self::body($this->call('v1/members.statuses.delete', ['id' => self::UNKNOWN], $this->token)));
+        self::assertSame(self::problem(8, 'The member has no status change with this ID.'), self::body($this->call('v1/members.statusChanges.update', ['memberId' => $member, 'changeId' => self::UNKNOWN, 'statusId' => $status, 'since' => '2020-01-01'], $this->token)));
+
+        $changes = self::entries($this->call('v1/members.statusChanges.add', ['memberId' => $member, 'statusId' => $status, 'since' => '2020-01-01'], $this->token), 'statusChanges');
+        $this->call('v1/members.statusChanges.add', ['memberId' => $member, 'statusId' => $status, 'since' => '2021-01-01'], $this->token);
+
+        self::assertSame(self::problem(9, 'The member has another status change on this date.'), self::body($this->call('v1/members.statusChanges.update', ['memberId' => $member, 'changeId' => $changes[0]['id'], 'statusId' => $status, 'since' => '2021-01-01'], $this->token)));
+        self::assertSame(self::problem(3, 'A status change uses this status.'), self::body($this->call('v1/members.statuses.delete', ['id' => $status], $this->token)));
+    }
+
+    public function testAnAccountBelongsToOneMember(): void
+    {
+        $first = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
+        $this->created[] = ['members_member', $first];
+        $second = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Moritz', 'lastName' => 'Muster'], $this->token));
+        $this->created[] = ['members_member', $second];
+        $account = self::entries($this->call('v1/members.accounts.list', [], $this->token), 'accounts')[0]['id'];
+
+        self::assertSame($account, self::body($this->call('v1/members.account.set', ['memberId' => $first, 'accountId' => $account], $this->token))['accountId']);
+        self::assertSame(self::problem(6, 'No account has this ID.'), self::body($this->call('v1/members.account.set', ['memberId' => $second, 'accountId' => self::UNKNOWN], $this->token)));
+        self::assertSame(self::problem(7, 'The account is linked to another member.'), self::body($this->call('v1/members.account.set', ['memberId' => $second, 'accountId' => $account], $this->token)));
+    }
+
+    public function testRefusedFieldsAnswerWithTheReasonOfTheirFeature(): void
+    {
+        $first = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $first];
+        $this->created[] = ['kartellverband_member', $first];
+        $second = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Kurt', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $second];
+        $this->created[] = ['kartellverband_member', $second];
+        $kvNumber = static fn (string $member, string $value): array => ['memberId' => $member, 'groupKey' => 'kartellverband', 'values' => [['key' => 'kvNumber', 'value' => $value]]];
+
+        self::assertSame(200, $this->call('v1/members.fields.save', $kvNumber($first, 'K9998'), $this->token)->status);
+        self::assertSame(self::problem(5, 'A KV number is one capital letter followed by one to four digits.'), self::body($this->call('v1/members.fields.save', $kvNumber($second, 'a12'), $this->token)));
+        self::assertSame(self::problem(5, 'Another member has this KV number.'), self::body($this->call('v1/members.fields.save', $kvNumber($second, 'K9998'), $this->token)));
+        self::assertSame(self::problem(4, 'No field group has this key.'), self::body($this->call('v1/members.fields.save', ['memberId' => $second, 'groupKey' => 'unknown', 'values' => []], $this->token)));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function problem(int $code, string $detail): array
+    {
+        return ['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => $detail, 'code' => $code];
     }
 
     /**
