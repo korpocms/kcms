@@ -149,3 +149,10 @@ services:
         class: Kcms\Tests\Architecture\Rules\Failures\ThrowOnlyUnrecoverable
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Failures\CatchOnlyVendorExceptions
+        arguments:
+            crashHandlerClass: %kcms.failures.crashHandlerClass%
+            crashHandlerMethod: %kcms.failures.crashHandlerMethod%
+        tags:
+            - phpstan.rules.rule

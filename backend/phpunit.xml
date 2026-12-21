@@ -32,6 +32,7 @@
             <exclude>tests/Architecture/Rules/Tooling/ApplicationDoesNotUseTools.php</exclude>
             <exclude>tests/Architecture/Rules/Plugins/PluginNamespacesStayInDiscovery.php</exclude>
             <exclude>tests/Architecture/Rules/Failures/ThrowOnlyUnrecoverable.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/CatchOnlyVendorExceptions.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
