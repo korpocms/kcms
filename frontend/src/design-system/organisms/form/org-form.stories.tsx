@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { MolNotice } from "../../molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
 import { OrgForm } from "./org-form.tsx";
@@ -127,5 +128,16 @@ export const TitleElementSpan: Story = {
   args: { titleElement: "span" },
   play: async ({ canvas }) => {
     await expect(canvas.queryAllByRole("heading")).toHaveLength(0);
+  },
+};
+
+export const WithFooter: Story = {
+  args: {
+    footer: <AtomLink label="Zur Anmeldung" href="/app/login" />,
+  },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Zur Anmeldung" })) {
+      await expect(link).toHaveAttribute("href", "/app/login");
+    }
   },
 };

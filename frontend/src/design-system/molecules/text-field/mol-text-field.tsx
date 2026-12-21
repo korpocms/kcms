@@ -20,10 +20,13 @@ export function MolTextField(props: {
   hint?: string;
   error?: string;
   isRequired?: boolean;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "date";
   autoComplete?:
     | "off"
     | "name"
+    | "given-name"
+    | "family-name"
+    | "bday"
     | "email"
     | "username"
     | "current-password"

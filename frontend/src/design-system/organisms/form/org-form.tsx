@@ -13,6 +13,7 @@ import { fields, form, heading } from "./org-form.css.ts";
  * errors to the fields, so the browser's own validation messages never
  * appear. The notice, such as why the last submission failed, sits between
  * the title and the fields, where it is read before the fields again.
+ * The footer, such as a link to another page, sits below the button.
  */
 export function OrgForm(props: {
   title: string;
@@ -23,6 +24,7 @@ export function OrgForm(props: {
   submitLabel: string;
   submitState?: ButtonState;
   onSubmit: () => void;
+  footer?: ReactNode;
 }): ReactElement {
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -53,6 +55,7 @@ export function OrgForm(props: {
         appearance="primary"
         state={props.submitState ?? "enabled"}
       />
+      {props.footer}
     </Form>
   );
 }

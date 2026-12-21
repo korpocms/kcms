@@ -26,6 +26,7 @@ const roleStyles: Record<LinkRole, StyleRule> = {
   navigation: {
     display: "inline-flex",
     alignItems: "center",
+    gap: vars.space.element.compact,
     minHeight: vars.size.interaction.regular,
     paddingInline: vars.space.element.regular,
     borderRadius: vars.radius.m,
