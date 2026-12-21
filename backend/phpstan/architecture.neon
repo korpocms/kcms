@@ -156,3 +156,7 @@ services:
             crashHandlerMethod: %kcms.failures.crashHandlerMethod%
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Failures\NoThrowsTags
+        tags:
+            - phpstan.rules.rule
