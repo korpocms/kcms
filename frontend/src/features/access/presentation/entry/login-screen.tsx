@@ -5,9 +5,13 @@ import { useAccessFacade } from "./access-facade-context";
 
 /**
  * The login screen. onSignedIn is called once the new session is in the
- * query cache, so the app can leave the screen.
+ * query cache, so the app can leave the screen. registerHref leads to the
+ * registration.
  */
-export function LoginScreen(props: { onSignedIn: () => void }): ReactElement {
+export function LoginScreen(props: {
+  onSignedIn: () => void;
+  registerHref: string;
+}): ReactElement {
   const viewModel = useLoginViewModel(useAccessFacade(), props.onSignedIn);
   return (
     <LoginView
@@ -15,6 +19,7 @@ export function LoginScreen(props: { onSignedIn: () => void }): ReactElement {
       onEmailChange={viewModel.onEmailChange}
       onPasswordChange={viewModel.onPasswordChange}
       onSubmit={viewModel.onSubmit}
+      registerHref={props.registerHref}
     />
   );
 }

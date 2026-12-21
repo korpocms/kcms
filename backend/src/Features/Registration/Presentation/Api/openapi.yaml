@@ -1,0 +1,342 @@
+# Operations and business error codes of the Registration feature:
+# requests for an account from the login page and the decisions on them.
+paths:
+  /v1/registration.submit:
+    post:
+      operationId: v1/registration.submit
+      summary: Send a registration request.
+      description: >-
+        Stores a request for an account. Every principal may send it. The
+        website property is a honeypot that people never see: a request
+        that fills it is dropped with the same answer. The answer never
+        reveals whether an account exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestDraft"
+      responses:
+        "200":
+          description: The request was received.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            RegistrationErrorCode InvalidRequest: the e-mail address, a
+            name, or the birthday is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/registration.requests.list:
+    post:
+      operationId: v1/registration.requests.list
+      summary: List the open or the archived registration requests.
+      description: >-
+        The requests on which nothing is decided yet, oldest first, or
+        with archived true the archived ones, most recently archived
+        first. Needs registration.requests.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                archived:
+                  type: boolean
+                  description: Whether to list the archived requests instead of the open ones.
+              additionalProperties: false
+      responses:
+        "200":
+          description: The requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/RegistrationForbiddenOrNotPermitted"
+  /v1/registration.requests.create:
+    post:
+      operationId: v1/registration.requests.create
+      summary: Create an account from a request, with a new or an existing member.
+      description: >-
+        Creates an account without a password and either a new member with
+        the request's names or a link to an existing member without an
+        account, all or nothing. Needs registration.requests.manage and
+        access.users.create, and members.create for a new member or
+        members.manage and access.users.manage to link an existing one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestCreation"
+      responses:
+        "200":
+          description: The pending requests after the decision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/RegistrationForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            RegistrationErrorCode UnknownRequest: no pending request has
+            this ID. EmailTaken: an account has its e-mail address already.
+            CreationRefused: the account or the member was refused.
+            MemberHasAccount: the chosen member has an account already.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/registration.memberChoices:
+    post:
+      operationId: v1/registration.memberChoices
+      summary: List the members an account can be linked to.
+      description: >-
+        The members without a linked account, for linking a request's
+        account to an existing member instead of creating one. Needs registration.requests.manage
+        and members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkableMemberList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/RegistrationForbiddenOrNotPermitted"
+  /v1/registration.requests.archive:
+    post:
+      operationId: v1/registration.requests.archive
+      summary: Archive a registration request.
+      description: >-
+        Puts the request aside without creating anything. Needs
+        registration.requests.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestDecision"
+      responses:
+        "200":
+          description: The pending requests after the decision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/RegistrationForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            RegistrationErrorCode UnknownRequest: no pending request has
+            this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: The Origin header is missing or foreign (ADR 030).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    RegistrationForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks a permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    RegistrationErrorCode:
+      type: integer
+      description: The business error codes of the Registration feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+      x-enum-varnames:
+        - InvalidRequest
+        - UnknownRequest
+        - EmailTaken
+        - CreationRefused
+        - MemberHasAccount
+    RequestDraft:
+      type: object
+      description: A registration request as a visitor sends it.
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 49
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 49
+        birthday:
+          type: string
+          format: date
+        website:
+          type: string
+          maxLength: 254
+          description: The honeypot; people leave it empty.
+      required:
+        - email
+        - firstName
+        - lastName
+        - birthday
+        - website
+      additionalProperties: false
+    RequestList:
+      type: object
+      description: Registration requests.
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestEntry"
+      required:
+        - requests
+      additionalProperties: false
+    RequestEntry:
+      type: object
+      description: A registration request, open or archived.
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        birthday:
+          type: string
+          format: date
+        submittedAt:
+          type: string
+          format: date-time
+        archivedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When it was archived, or null while it is open.
+      required:
+        - id
+        - email
+        - firstName
+        - lastName
+        - birthday
+        - submittedAt
+        - archivedAt
+      additionalProperties: false
+    RequestDecision:
+      type: object
+      description: The registration request to decide on.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    RequestCreation:
+      type: object
+      description: >-
+        The registration request to create an account from, and the
+        existing member to link it to, or null for a new member.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+        - memberId
+      additionalProperties: false
+    LinkableMemberList:
+      type: object
+      description: The members an account can be linked to.
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkableMember"
+      required:
+        - members
+      additionalProperties: false
+    LinkableMember:
+      type: object
+      description: A member an account can be linked to.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      additionalProperties: false

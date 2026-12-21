@@ -5,6 +5,9 @@ import { CookiesRefusedPage } from "./cookies-refused-page";
 
 const login = getRouteApi("/login");
 
+/** The address of the registration. */
+const REGISTER_HREF = "/app/register";
+
 /**
  * The login at /app/login. After signing in it shows the overview.
  */
@@ -18,6 +21,8 @@ export function LoginRoute(): ReactElement {
     case "refused":
       return <CookiesRefusedPage />;
     case "kept":
-      return <LoginScreen onSignedIn={showOverview} />;
+      return (
+        <LoginScreen onSignedIn={showOverview} registerHref={REGISTER_HREF} />
+      );
   }
 }

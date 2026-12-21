@@ -1,3 +1,4 @@
+import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
@@ -36,10 +37,12 @@ export type LoginState = {
 type LoginMessages = (typeof accessMessages)["de-DE"]["login"];
 
 /**
- * The login form: e-mail address and password, centred on the page.
+ * The login form: e-mail address and password, centred on the page,
+ * with a link to the registration for visitors without an account.
  */
 export function LoginView(props: {
   state: LoginState;
+  registerHref: string;
   onEmailChange: (email: string) => void;
   onPasswordChange: (password: string) => void;
   onSubmit: () => void;
@@ -84,6 +87,9 @@ export function LoginView(props: {
           submitLabel={messages.submit}
           submitState={submitState(props.state.status)}
           onSubmit={props.onSubmit}
+          footer={
+            <AtomLink label={messages.register} href={props.registerHref} />
+          }
         />
       }
     />

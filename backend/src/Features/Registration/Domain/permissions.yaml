@@ -1,0 +1,8 @@
+# The permissions of the Registration feature (ADR 027). npm run
+# api:generate turns this catalog into the PHP enum RegistrationPermission
+# and the TypeScript constants of the frontend feature (ADR 029).
+Submit:
+  name: registration.requests.submit
+  alwaysGranted: true
+Manage:
+  name: registration.requests.manage

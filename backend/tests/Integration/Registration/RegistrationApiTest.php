@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Integration\Registration;
+
+use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Core\Security\PublicApi\UserReference;
+use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
+use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationProblem;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Psr\Log\NullLogger;
+
+/**
+ * Registration requests through the kernel against the database: a
+ * visitor submits one, an administrator creates an account and a member
+ * from it. Every response is checked against the bundled spec.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class RegistrationApiTest extends DatabaseTestCase
+{
+    private const string EMAIL = 'anna@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
+
+    /** The last name of the test's members, by which tearDown() removes them. */
+    private const string LAST_NAME = 'Registrierungstest';
+
+    private const string COOKIE = '__Host-kcms-session';
+
+    private string $dataDirectory;
+
+    /** @var list<Kernel> */
+    private array $kernels = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->setAsideAccessRows();
+        $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
+        // A finished setup (ADR 025): only then are the Access operations routed.
+        new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']);
+        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM members_member WHERE last_name = ?', [self::LAST_NAME]);
+        $this->restoreAccessRows();
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
+        }
+        @unlink($this->dataDirectory.'/config/installation.php');
+        @rmdir($this->dataDirectory.'/config');
+        @rmdir($this->dataDirectory);
+        parent::tearDown();
+    }
+
+    public function testAVisitorsRequestBecomesAnAccountAndAMember(): void
+    {
+        $request = ['email' => 'Ben@Verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => ''];
+        self::assertSame(200, $this->call('v1/registration.submit', $request)->status);
+        self::assertSame(200, $this->call('v1/registration.submit', ['website' => 'https://spam.example'] + $request)->status);
+        self::assertSame(401, $this->call('v1/registration.requests.list', [])->status);
+
+        $token = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $requests = self::body($this->call('v1/registration.requests.list', [], $token))['requests'];
+        self::assertIsArray($requests);
+        self::assertCount(1, $requests, 'The request with a filled honeypot is dropped.');
+        self::assertIsArray($requests[0]);
+        self::assertSame(['ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06'], [$requests[0]['email'], $requests[0]['firstName'], $requests[0]['lastName'], $requests[0]['birthday']]);
+        self::assertIsString($requests[0]['id']);
+
+        self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token)));
+        $accounts = $this->persistence->fetchAll('SELECT id, display_name, password_hash FROM access_user WHERE email = ?', ['ben@verein.example']);
+        self::assertCount(1, $accounts);
+        self::assertSame(['Ben '.self::LAST_NAME, null], [$accounts[0]['display_name'], $accounts[0]['password_hash']]);
+        self::assertSame([['user_ref' => $accounts[0]['id']]], $this->persistence->fetchAll('SELECT user_ref FROM members_member WHERE first_name = ? AND last_name = ?', ['Ben', self::LAST_NAME]));
+        self::assertSame(422, $this->call('v1/registration.requests.archive', ['id' => $requests[0]['id']], $token)->status);
+        self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.list', ['archived' => true], $token)), 'A created request is not archived.');
+    }
+
+    public function testArchivedRequestsAreListedSeparately(): void
+    {
+        $token = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $this->call('v1/registration.submit', ['email' => 'dora@verein.example', 'firstName' => 'Dora', 'lastName' => self::LAST_NAME, 'birthday' => '2001-02-03', 'website' => '']);
+        $requests = self::body($this->call('v1/registration.requests.list', [], $token))['requests'];
+        self::assertIsArray($requests);
+        self::assertIsArray($requests[0]);
+        self::assertNull($requests[0]['archivedAt']);
+
+        $this->call('v1/registration.requests.archive', ['id' => $requests[0]['id']], $token);
+
+        $archived = self::body($this->call('v1/registration.requests.list', ['archived' => true], $token))['requests'];
+        self::assertIsArray($archived);
+        self::assertCount(1, $archived);
+        self::assertIsArray($archived[0]);
+        self::assertSame('dora@verein.example', $archived[0]['email']);
+        self::assertIsString($archived[0]['archivedAt']);
+    }
+
+    public function testARequestCanBeLinkedToAnExistingMemberOnce(): void
+    {
+        $token = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $this->call('v1/registration.submit', ['email' => 'carla@verein.example', 'firstName' => 'Carla', 'lastName' => self::LAST_NAME, 'birthday' => '2001-02-03', 'website' => ''], $token);
+        $this->call('v1/registration.submit', ['email' => 'carla2@verein.example', 'firstName' => 'Carla', 'lastName' => self::LAST_NAME, 'birthday' => '2001-02-03', 'website' => ''], $token);
+        $memberId = 'a1b2c3d4-0000-4000-8000-000000000001';
+        $this->persistence->executeStatement('INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)', [$memberId, 'Carla', self::LAST_NAME, '2026-12-21 12:00:00']);
+        $choices = self::body($this->call('v1/registration.memberChoices', [], $token))['members'];
+        self::assertIsArray($choices);
+        self::assertContains(['id' => $memberId, 'name' => 'Carla '.self::LAST_NAME], $choices);
+        $requests = self::body($this->call('v1/registration.requests.list', [], $token))['requests'];
+        self::assertIsArray($requests);
+        self::assertIsArray($requests[0]);
+        self::assertIsArray($requests[1]);
+
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => $memberId], $token)->status);
+        $choicesAfter = self::body($this->call('v1/registration.memberChoices', [], $token))['members'];
+        self::assertIsArray($choicesAfter);
+        self::assertNotContains(['id' => $memberId, 'name' => 'Carla '.self::LAST_NAME], $choicesAfter, 'Members with an account are not offered.');
+        $again = $this->call('v1/registration.requests.create', ['id' => $requests[1]['id'], 'memberId' => $memberId], $token);
+
+        self::assertSame(5, self::body($again)['code'], 'A member keeps its account.');
+        self::assertCount(1, $this->persistence->fetchAll('SELECT id FROM access_user WHERE email IN (?, ?)', ['carla@verein.example', 'carla2@verein.example']), 'The refused account is rolled back.');
+    }
+
+    public function testInvalidRequestsAreABusinessError(): void
+    {
+        $response = $this->call('v1/registration.submit', ['email' => 'not-an-address', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+
+        self::assertSame(422, $response->status);
+        self::assertSame(1, self::body($response)['code']);
+    }
+
+    public function testARefusedMemberRollsTheAccountBack(): void
+    {
+        $kernel = $this->kernel();
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['access.users.create', 'registration.requests.manage', 'registration.requests.submit']));
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::CreateUsers], []);
+        $refusingMembers = new class implements Memberships {
+            public function members(): array
+            {
+                return [];
+            }
+
+            public function createMember(string $firstName, string $lastName, string $accountId): void
+            {
+                throw new CreationRejected('Refused for the test.');
+            }
+
+            public function linkMember(string $memberId, string $accountId): void {}
+        };
+        $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access), $refusingMembers);
+        $registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', '');
+        $id = $registration->requests()[0]->id;
+
+        try {
+            $registration->create($id, null);
+            self::fail('The creation was accepted.');
+        } catch (RegistrationRejected $rejected) {
+            self::assertSame(RegistrationProblem::CreationRefused, $rejected->problem);
+        }
+
+        self::assertSame([], $this->persistence->fetchAll('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
+        self::assertCount(1, $registration->requests(), 'The request stays pending.');
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function call(string $operation, array $body, ?string $token = null, string $origin = 'https://kcms.test'): Response
+    {
+        $headers = ['host' => 'kcms.test', 'origin' => $origin, 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = 'theme=dark; '.self::COOKIE.'='.$token;
+        }
+        $kernel = $this->kernel();
+        $response = $kernel->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));
+
+        ApiSpecification::bundled()->assertResponseMatches($operation, $response);
+
+        return $response;
+    }
+
+    private function kernel(): Kernel
+    {
+        $kernel = new Kernel(
+            new InstallationPaths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
+            array_filter(getenv(), is_string(...)),
+        );
+        // Its log is flushed and removed in tearDown(), before shutdown.
+        $this->kernels[] = $kernel;
+
+        return $kernel;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function body(Response $response): array
+    {
+        $body = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        return $body;
+    }
+
+    private static function token(string $setCookie): string
+    {
+        self::assertSame(1, preg_match('/^__Host-kcms-session=([A-Za-z0-9_-]{43});/', $setCookie, $match));
+
+        return $match[1];
+    }
+}
