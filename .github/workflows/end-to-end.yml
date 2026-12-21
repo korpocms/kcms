@@ -43,6 +43,19 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # The PHP container mounts backend/ read-only, so its Composer
+      # dependencies are installed on the runner first.
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: curl, dom, mbstring, pdo_mysql, sodium, xml, xmlwriter, zip
+          coverage: none
+
+      - name: Install PHP dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
       - name: Run isolated Docker end-to-end environment
         run: docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
 
