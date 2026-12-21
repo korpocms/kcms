@@ -157,11 +157,32 @@ export function useGroupPermissionsViewModel(
   };
 }
 
-/** The labels of the granted permissions the catalog lists, in its order. */
+/**
+ * The labels of the granted permissions the catalog lists, with those they
+ * include, in its order.
+ */
 function granted(data: AccessGroupPermissions): readonly string[] {
   return data.catalog
-    .filter((entry) => data.permissions.includes(entry.name))
+    .filter(
+      (entry) =>
+        data.permissions.includes(entry.name) ||
+        includedIn(data, data.permissions, entry.name).kind === "included",
+    )
     .map((entry) => entry.label);
+}
+
+/** Whether a selected permission includes the named one, the first. */
+function includedIn(
+  data: AccessGroupPermissions,
+  selected: readonly string[],
+  name: string,
+): PermissionSection["permissions"][number]["inclusion"] {
+  const including = data.catalog.find(
+    (entry) => selected.includes(entry.name) && entry.implies.includes(name),
+  );
+  return including === undefined
+    ? { kind: "none" }
+    : { kind: "included", by: including.label };
 }
 
 /** The catalog grouped by source, both in catalog order. */
@@ -180,6 +201,7 @@ function sections(
       label: entry.label,
       description: entry.description,
       isSelected: selected.includes(entry.name),
+      inclusion: includedIn(data, selected, entry.name),
     });
     bySource.set(entry.source, list);
   }

@@ -21,12 +21,14 @@ const panel: OpenPanel = {
             label: "Mitglieder ansehen",
             description: "Sieht die Mitgliederliste und ihre Daten.",
             isSelected: true,
+            inclusion: { kind: "none" },
           },
           {
             name: "members.edit",
             label: "Mitglieder bearbeiten",
             description: "Legt Mitglieder an und ändert ihre Daten.",
             isSelected: false,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -38,6 +40,7 @@ const panel: OpenPanel = {
             label: "Registrierungsanträge bearbeiten",
             description: "Nimmt Registrierungen an oder lehnt sie ab.",
             isSelected: true,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -49,6 +52,7 @@ const panel: OpenPanel = {
             label: "Beispiel nutzen",
             description: "Ein Recht eines Plugins.",
             isSelected: false,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -153,6 +157,54 @@ export const PanelOpen = meta.story({
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
     await userEvent.click(inPanel.getByRole("button", { name: "Abbrechen" }));
     await expect(args.onClose).toHaveBeenCalled();
+  },
+});
+
+const includedPanel: OpenPanel = {
+  ...panel,
+  content: {
+    kind: "loaded",
+    sections: [
+      {
+        source: "members",
+        permissions: [
+          {
+            name: "members.view",
+            label: "Mitglieder ansehen",
+            description: "Sieht die Mitgliederliste und ihre Daten.",
+            isSelected: false,
+            inclusion: { kind: "included", by: "Mitglieder bearbeiten" },
+          },
+          {
+            name: "members.edit",
+            label: "Mitglieder bearbeiten",
+            description: "Legt Mitglieder an und ändert ihre Daten.",
+            isSelected: true,
+            inclusion: { kind: "none" },
+          },
+        ],
+      },
+    ],
+  },
+};
+
+export const PanelIncluded = meta.story({
+  args: { state: { ...section, panel: includedPanel } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const panel = body
+      .getAllByRole("dialog", { name: "Rechte: Fuchsmajor" })
+      .at(-1);
+    const included = within(panel as HTMLElement).getByRole("checkbox", {
+      name: "Mitglieder ansehen",
+    });
+    await expect(included).toBeChecked();
+    await expect(included).toBeDisabled();
+    await expect(
+      within(panel as HTMLElement).getByText(
+        /Enthalten in „Mitglieder bearbeiten“/,
+      ),
+    ).toBeVisible();
   },
 });
 

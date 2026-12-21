@@ -182,6 +182,8 @@ export interface components {
       readonly description: string;
       /** @description The feature or plugin that declares it, the part of the name before the first dot. */
       readonly source: string;
+      /** @description The names of the grantable permissions that granting it includes. */
+      readonly implies: readonly string[];
     };
     /** @description The permissions a group grants its members. */
     readonly GroupPermissions: {

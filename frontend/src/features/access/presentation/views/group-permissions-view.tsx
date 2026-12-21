@@ -22,6 +22,10 @@ export type PermissionSection = {
     readonly label: string;
     readonly description: string;
     readonly isSelected: boolean;
+    /** Whether a selected permission includes it, which one. */
+    readonly inclusion:
+      | { readonly kind: "none" }
+      | { readonly kind: "included"; readonly by: string };
   }[];
 };
 
@@ -162,16 +166,44 @@ function fields(
           font="label"
           element="h3"
         />,
-        ...section.permissions.map((permission) => (
-          <MolCheckboxField
-            key={permission.name}
-            label={permission.label}
-            hint={permission.description}
-            isSelected={permission.isSelected}
-            onChange={(isSelected) => onToggle(permission.name, isSelected)}
-          />
-        )),
+        ...section.permissions.map((permission) =>
+          checkbox(permission, onToggle, messages),
+        ),
       ]);
+  }
+}
+
+/** An included permission shows as selected, and only its includer unselects it. */
+function checkbox(
+  permission: PermissionSection["permissions"][number],
+  onToggle: Props["onToggle"],
+  messages: Messages,
+): ReactElement {
+  switch (permission.inclusion.kind) {
+    case "none":
+      return (
+        <MolCheckboxField
+          key={permission.name}
+          label={permission.label}
+          hint={permission.description}
+          isSelected={permission.isSelected}
+          onChange={(isSelected) => onToggle(permission.name, isSelected)}
+        />
+      );
+    case "included":
+      return (
+        <MolCheckboxField
+          key={permission.name}
+          label={permission.label}
+          hint={messages.includedIn(
+            permission.description,
+            permission.inclusion.by,
+          )}
+          isSelected={true}
+          isDisabled={true}
+          onChange={(isSelected) => onToggle(permission.name, isSelected)}
+        />
+      );
   }
 }
 

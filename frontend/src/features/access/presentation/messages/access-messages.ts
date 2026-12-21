@@ -107,6 +107,8 @@ export const accessMessages = defineCatalog({
       cancel: "Abbrechen",
       saved: (name: string): string =>
         `Die Rechte von ${name} sind gespeichert.`,
+      includedIn: (description: string, label: string): string =>
+        `${description} Enthalten in „${label}“.`,
       unknownPermission:
         "Ein Recht gibt es nicht mehr. Die Liste ist neu geladen, bitte prüfe sie und speichere erneut.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",

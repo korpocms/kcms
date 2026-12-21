@@ -326,12 +326,11 @@ final class AccessFacade
     private function grantablePermissions(): array
     {
         $alwaysGranted = self::names($this->alwaysGrantedPermissions);
+        $isGrantable = static fn (Permission $permission): bool => !$permission->isAdminOnly() && !in_array($permission->permissionName(), $alwaysGranted, true);
         $catalog = [];
-        foreach ($this->permissions as $permission) {
+        foreach (array_filter($this->permissions, $isGrantable) as $permission) {
             $name = $permission->permissionName();
-            if (!$permission->isAdminOnly() && !in_array($name, $alwaysGranted, true)) {
-                $catalog[$name] ??= new GrantablePermission($name, $permission->label(), $permission->description(), explode('.', $name)[0]);
-            }
+            $catalog[$name] ??= new GrantablePermission($name, $permission->label(), $permission->description(), explode('.', $name)[0], self::names(array_values(array_filter($permission->implies(), $isGrantable))));
         }
 
         return array_values($catalog);
