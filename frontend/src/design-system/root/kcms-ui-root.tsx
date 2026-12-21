@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useRef } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { UNSAFE_PortalProvider } from "react-aria/PortalProvider";
 import { I18nProvider } from "react-aria-components";
 import "./fonts.ts";
@@ -21,11 +21,17 @@ export function KcmsUiRoot(props: {
   locale: string;
   children: ReactNode;
 }): ReactElement {
-  const element = useRef<HTMLDivElement>(null);
+  // State, not a ref: an overlay open on the first render asks for its
+  // container before the ref is set and would fall back to the body, outside
+  // the theme. The state change renders it again, inside the root.
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
   return (
     <I18nProvider locale={props.locale}>
-      <div ref={element} className={`${root} ${themeClass(props.colorScheme)}`}>
-        <UNSAFE_PortalProvider getContainer={() => element.current}>
+      <div
+        ref={setElement}
+        className={`${root} ${themeClass(props.colorScheme)}`}
+      >
+        <UNSAFE_PortalProvider getContainer={() => element}>
           {props.children}
         </UNSAFE_PortalProvider>
       </div>

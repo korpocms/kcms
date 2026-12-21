@@ -4,8 +4,8 @@
 View:
   name: semesters.view
   label: Semester ansehen
-  description: Semester, Chargen und Ämter und ihre Besetzung ansehen.
+  description: Semester, Posten und ihre Besetzung ansehen.
 Manage:
   name: semesters.manage
   label: Semester verwalten
-  description: Semester, Chargen und Ämter anlegen, ändern, besetzen und löschen.
+  description: Semester und Posten anlegen, ändern, besetzen und löschen.

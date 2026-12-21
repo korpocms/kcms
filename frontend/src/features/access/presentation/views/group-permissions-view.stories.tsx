@@ -59,7 +59,7 @@ const panel: OpenPanel = {
 };
 
 const description =
-  "Wer dieses Amt im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Ämtern.";
+  "Wer diesen Posten im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Posten.";
 
 const section: GroupPermissionsState = {
   granted: {

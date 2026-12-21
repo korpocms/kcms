@@ -55,7 +55,7 @@ const meta = preview.meta({
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
     await userEvent.click(
-      canvas.getAllByRole("button", { name: "Neue Charge oder neues Amt" })[0],
+      canvas.getAllByRole("button", { name: "Neuer Posten" })[0],
     );
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
   },

@@ -21,7 +21,7 @@ export const appMessages = defineCatalog({
       members: "Mitglieder",
       statuses: "Status",
       semesters: "Semester",
-      positions: "Chargen und Ämter",
+      positions: "Posten",
       users: "Benutzer",
       registrations: "Anträge",
       registrationsOpen: (count: number): string => `Anträge, ${count} offen`,

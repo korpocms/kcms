@@ -31,12 +31,11 @@ export const semestersMessages = defineCatalog({
     semesters: {
       title: "Semester",
       description:
-        "Semester mit Beginn und Ende, und wer darin welche Charge oder welches Amt hält.",
+        "Semester mit Beginn und Ende, und wer darin welchen Posten hält.",
       list: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
-      emptyMessage:
-        "Lege das erste Semester an, um seine Chargen und Ämter zu besetzen.",
+      emptyMessage: "Lege das erste Semester an, um seine Posten zu besetzen.",
       create: "Neues Semester",
       newTitle: "Neues Semester",
       editTitle: "Semester bearbeiten",
@@ -50,18 +49,17 @@ export const semestersMessages = defineCatalog({
         `${startsOn} bis ${endsOn}`,
       delete: "Semester löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange darin keine Charge und kein Amt besetzt ist.",
+        "Lässt sich nur löschen, solange darin kein Posten besetzt ist.",
       deleteTitle: "Semester löschen?",
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
-      assignments: "Chargen und Ämter",
-      assignmentsEmpty:
-        "In diesem Semester ist noch keine Charge und kein Amt besetzt.",
+      assignments: "Posten",
+      assignmentsEmpty: "In diesem Semester ist noch kein Posten besetzt.",
       assignment: (position: string, member: string): string =>
         `${position}: ${member}`,
       unknown: "Unbekannt",
-      addAssignmentTitle: "Charge oder Amt besetzen",
-      position: "Charge oder Amt",
+      addAssignmentTitle: "Posten besetzen",
+      position: "Posten",
       member: "Mitglied",
       addAssignment: "Besetzen",
       removeTitle: "Besetzung entfernen?",
@@ -69,26 +67,26 @@ export const semestersMessages = defineCatalog({
         `${member} hält „${position}“ in diesem Semester dann nicht mehr.`,
     },
     positions: {
-      title: "Chargen und Ämter",
+      title: "Posten",
       description:
-        "Die Chargen und Ämter, die Mitglieder in einem Semester halten können, in ihrer Reihenfolge.",
-      list: "Chargen und Ämter, zum Sortieren ziehen",
-      empty: "Noch keine Chargen und Ämter.",
-      emptyTitle: "Noch keine Chargen und Ämter",
+        "Die Posten, die Mitglieder in einem Semester halten können, in ihrer Reihenfolge.",
+      list: "Posten, zum Sortieren ziehen",
+      empty: "Noch keine Posten.",
+      emptyTitle: "Noch keine Posten",
       emptyMessage:
-        "Lege die Chargen und Ämter an, die Mitglieder in einem Semester halten können.",
-      create: "Neue Charge oder neues Amt",
-      newTitle: "Neue Charge oder neues Amt",
-      editTitle: "Charge oder Amt umbenennen",
-      details: "Charge oder Amt",
-      delete: "Charge oder Amt löschen",
+        "Lege die Posten an, die Mitglieder in einem Semester halten können.",
+      create: "Neuer Posten",
+      newTitle: "Neuer Posten",
+      editTitle: "Posten umbenennen",
+      details: "Posten",
+      delete: "Posten löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",
-      deleteTitle: "Charge oder Amt löschen?",
+        "Lässt sich nur löschen, solange er in keinem Semester besetzt ist.",
+      deleteTitle: "Posten löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       permissionsDescription:
-        "Wer dieses Amt im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Ämtern.",
+        "Wer diesen Posten im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Posten.",
     },
   },
 });
