@@ -25,6 +25,7 @@ use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\Job;
+use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
 use Kcms\Core\Security\PublicApi\Permission;
@@ -223,6 +224,31 @@ final class Kernel
         }
 
         return $this->access;
+    }
+
+    /**
+     * Runs due scheduled work for the cron script (ADR 033), with the same
+     * lock and budget as the request triggers, and writes the log.
+     *
+     * @return int the exit code: 0, or 1 if the scheduler failed
+     */
+    public function runCron(): int
+    {
+        $log = $this->log();
+
+        try {
+            if (!$this->installation()->isInstalled()) {
+                return 0;
+            }
+
+            return RunStatus::Failed === $this->scheduler()?->runDueWork(Trigger::Cron)->status ? 1 : 0;
+        } catch (\Throwable $error) {
+            $log->channel('scheduler')->critical('Cron run failed', ['exception' => $error]);
+
+            return 1;
+        } finally {
+            $log->flush();
+        }
     }
 
     /**

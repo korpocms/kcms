@@ -9,6 +9,7 @@ parameters:
     phpVersion: 80500
     paths:
         - ../public
+        - bin
         - bootstrap.php
         - src
         - migrations
