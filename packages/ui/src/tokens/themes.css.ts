@@ -25,7 +25,7 @@ export const darkTheme = style({
  * Follows the operating system: the light theme, or the dark theme when
  * the user prefers a dark colour scheme.
  */
-export const systemTheme = style({
+export const adaptiveTheme = style({
   vars: assignVars(vars, light),
   colorScheme: "light dark",
   "@media": {

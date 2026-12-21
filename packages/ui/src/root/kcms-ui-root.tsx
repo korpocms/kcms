@@ -3,7 +3,7 @@ import { UNSAFE_PortalProvider } from "react-aria/PortalProvider";
 import { I18nProvider } from "react-aria-components";
 import "./fonts.ts";
 import "../tokens/global.css.ts";
-import { darkTheme, lightTheme, systemTheme } from "../tokens/themes.css.ts";
+import { darkTheme, lightTheme, adaptiveTheme } from "../tokens/themes.css.ts";
 import { root } from "./kcms-ui-root.css.ts";
 
 /**
@@ -36,7 +36,7 @@ export function KcmsUiRoot(props: {
 function themeClass(colorScheme: ColorScheme): string {
   switch (colorScheme) {
     case "system":
-      return systemTheme;
+      return adaptiveTheme;
     case "light":
       return lightTheme;
     case "dark":
