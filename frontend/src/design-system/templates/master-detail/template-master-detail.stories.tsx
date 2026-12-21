@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
-import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
+import { expect, fn } from "storybook/test";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
 import { OrgItemList } from "../../organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "./template-master-detail.tsx";
 
 const meta = {
@@ -13,21 +15,36 @@ const meta = {
   },
   args: {
     navigation: (
-      <MolTitleMessage
-        title="Verwaltung"
-        message="Mitglieder, Semester und Chargen."
-        titleElement="h1"
+      <OrgPageHeader
+        title="Mitglieder"
+        description="Die Mitglieder der Verbindung und ihre Daten."
       />
     ),
     master: (
       <OrgItemList
         label="Mitglieder"
         emptyText="Noch keine Mitglieder."
-        items={[{ id: "m-1", label: "Max Muster" }]}
+        items={[
+          { id: "m-1", label: "Max Muster", detail: "Bursch" },
+          { id: "m-2", label: "Erika Beispiel", detail: "Fux" },
+          { id: "m-3", label: "Hans Probe", detail: "Alter Herr" },
+        ]}
+        selectedId="m-1"
+        onSelect={fn()}
       />
     ),
     detail: (
-      <MolTitleMessage title="Max Muster" message="Bursch seit 2021-06-20." />
+      <>
+        <AtomText text="Max Muster" font="title" element="h2" />
+        <OrgDataSection
+          title="Stammdaten"
+          rows={[
+            { label: "Vorname", value: "Max" },
+            { label: "Nachname", value: "Muster" },
+          ]}
+          action={{ label: "Bearbeiten", onPress: fn() }}
+        />
+      </>
     ),
   },
 } satisfies Meta<typeof TemplateMasterDetail>;
@@ -40,7 +57,7 @@ export const WithContent: Story = {
   play: async ({ canvas }) => {
     for (const heading of canvas.getAllByRole("heading", {
       level: 1,
-      name: "Verwaltung",
+      name: "Mitglieder",
     })) {
       await expect(heading).toBeVisible();
     }

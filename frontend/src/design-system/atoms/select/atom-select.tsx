@@ -1,5 +1,13 @@
 import type { ReactElement } from "react";
-import { field, labelText, select } from "./atom-select.css.ts";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
+import { glyphs } from "../../icons/glyphs.ts";
+import {
+  chevron,
+  control,
+  field,
+  labelText,
+  select,
+} from "./atom-select.css.ts";
 
 /**
  * One choice of a select: the value it stands for and the text it shows.
@@ -21,17 +29,20 @@ export function AtomSelect(props: {
   return (
     <label className={field}>
       <span className={labelText}>{props.label}</span>
-      <select
-        className={select}
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-      >
-        {props.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <span className={control}>
+        <select
+          className={select}
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+        >
+          {props.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
+      </span>
     </label>
   );
 }

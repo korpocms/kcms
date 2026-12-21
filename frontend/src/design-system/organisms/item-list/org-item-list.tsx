@@ -2,7 +2,14 @@ import { type ReactElement, useState } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
-import { dropTarget, entry, item, list } from "./org-item-list.css.ts";
+import {
+  dropTarget,
+  empty,
+  entry,
+  item,
+  selectableList,
+  staticList,
+} from "./org-item-list.css.ts";
 
 /**
  * One entry of an item list: what it shows and the ID it reports.
@@ -35,13 +42,20 @@ export function OrgItemList(props: {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   if (props.items.length === 0) {
-    return <AtomText text={props.emptyText} font="body" color="muted" />;
+    return (
+      <div className={empty}>
+        <AtomText text={props.emptyText} font="body" color="muted" />
+      </div>
+    );
   }
   const { onSelect, action, secondaryAction, onMove } = props;
   const canMove = onSelect !== undefined && onMove !== undefined;
   const lastIndex = props.items.length - 1;
   return (
-    <ul className={list} aria-label={props.label}>
+    <ul
+      className={onSelect === undefined ? staticList : selectableList}
+      aria-label={props.label}
+    >
       {props.items.map((listItem, index) => (
         <li
           key={listItem.id}

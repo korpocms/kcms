@@ -5,9 +5,11 @@ import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   header,
   linkList,
+  row,
   rowList,
   section,
   term,
+  value,
 } from "./org-data-section.css.ts";
 
 /**
@@ -27,9 +29,9 @@ export type DataSectionLink = {
 };
 
 /**
- * A titled section that shows values read-only, as label and value, with
- * links below them. With action, a button next to the title starts
- * editing, for example in a popup.
+ * A titled card that shows values read-only, as label and value, with
+ * links below them. With action, a quiet button at the end of the title
+ * row starts editing, for example in a popup.
  */
 export function OrgDataSection(props: {
   title: string;
@@ -41,27 +43,29 @@ export function OrgDataSection(props: {
   return (
     <section className={section}>
       <div className={header}>
-        <AtomText text={props.title} font="title" element="h2" />
+        <AtomText text={props.title} font="label" element="h2" />
         {props.action !== undefined && (
           <AtomButton
             label={props.action.label}
-            appearance="secondary"
+            appearance="quiet"
             onPress={props.action.onPress}
           />
         )}
       </div>
-      <dl className={rowList}>
-        {props.rows.map((row) => (
-          <div key={row.label}>
-            <dt className={term}>
-              <AtomText text={row.label} font="label" color="muted" />
-            </dt>
-            <dd>
-              <AtomText text={row.value} font="body" />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {props.rows.length > 0 && (
+        <dl className={rowList}>
+          {props.rows.map((entry) => (
+            <div key={entry.label} className={row}>
+              <dt className={term}>
+                <AtomText text={entry.label} font="body" color="muted" />
+              </dt>
+              <dd className={value}>
+                <AtomText text={entry.value} font="body" />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {links.length > 0 && (
         <ul className={linkList}>
           {links.map((link) => (

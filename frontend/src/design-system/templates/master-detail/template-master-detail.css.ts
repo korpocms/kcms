@@ -1,25 +1,35 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-// List and details sit side by side while both fit their narrow content
-// width, and stack otherwise, without a breakpoint of their own.
 export const page = style({
-  display: "grid",
-  gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${vars.size.content.narrow}), 1fr))`,
-  alignItems: "start",
-  gap: vars.space.stack.loose,
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.screen.regular,
 });
 
-export const navigation = style({ gridColumn: "1 / -1" });
+// The list keeps a fixed, comfortable width beside the details, which
+// take the rest. Once the details would be narrower than a narrow column,
+// they wrap below the list, and the list takes the full width; no
+// breakpoint of its own is needed.
+export const columns = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "flex-start",
+  gap: vars.space.screen.regular,
+});
 
 export const master = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.regular,
+  flex: `1 1 calc(${vars.size.content.sidebar} * 4 / 3)`,
+  gap: vars.space.stack.loose,
+  minWidth: 0,
 });
 
 export const detail = style({
   display: "flex",
   flexDirection: "column",
+  flex: `999 1 ${vars.size.content.narrow}`,
   gap: vars.space.stack.loose,
+  minWidth: 0,
 });

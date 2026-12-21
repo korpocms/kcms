@@ -5,28 +5,37 @@ export const option = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
+  justifyContent: "center",
   width: "100%",
+  minWidth: 0,
   minHeight: vars.size.interaction.regular,
-  paddingBlock: vars.space.element.compact,
+  margin: 0,
+  paddingBlock: vars.space.stack.regular,
   paddingInline: vars.space.element.regular,
-  border: `${vars.border.width.regular} solid ${vars.color.surface}`,
+  // A transparent border keeps the edge visible in forced colours modes.
+  border: `${vars.border.width.regular} solid transparent`,
   borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
+  backgroundColor: "transparent",
   color: vars.color.onSurface,
   fontFamily: vars.font.family.text,
   textAlign: "start",
   cursor: "pointer",
+  outline: "none",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
     "&:hover": { backgroundColor: vars.color.surfaceHover },
+    // Drawn inside the edge, so the next entry does not cover it.
     "&:focus-visible": {
       outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
-      outlineOffset: vars.focus.offset,
+      outlineOffset: `calc(${vars.focus.width} * -1)`,
     },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
 });
 
 export const selected = style({
-  borderColor: vars.color.outline,
   backgroundColor: vars.color.selected,
   color: vars.color.onSelected,
   selectors: {
@@ -35,13 +44,27 @@ export const selected = style({
 });
 
 export const label = style({
-  fontSize: vars.font.size.body,
-  fontWeight: vars.font.weight.body,
-  lineHeight: vars.font.lineHeight.body,
+  maxWidth: "100%",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  fontSize: vars.font.size.label,
+  fontWeight: vars.font.weight.label,
+  lineHeight: vars.font.lineHeight.label,
 });
 
+// Muted, except on the selected entry, which keeps one colour so its
+// text stays readable on the tint.
 export const detail = style({
+  maxWidth: "100%",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  color: vars.color.onSurfaceMuted,
   fontSize: vars.font.size.bodySmall,
   fontWeight: vars.font.weight.bodySmall,
   lineHeight: vars.font.lineHeight.bodySmall,
+  selectors: {
+    [`${selected} &`]: { color: "inherit" },
+  },
 });
