@@ -6,9 +6,10 @@ namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationProblem;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
 use Kcms\Features\Registration\Domain\PublicApi\RequestEntry;
+use Kcms\Features\Registration\Domain\PublicApi\RequestsDenied;
+use Kcms\Features\Registration\Domain\PublicApi\RequestsFailure;
+use Kcms\Features\Registration\Domain\PublicApi\RequestsUnavailable;
 use Kcms\Features\Registration\Presentation\Api\Models\RegistrationErrorCode;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestEntry as RequestEntryModel;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestList;
@@ -21,24 +22,50 @@ final class RequestsModel
 {
     private function __construct() {}
 
-    public static function list(RegistrationFacade $registration, bool $archived = false): RequestList
+    /**
+     * The open or the archived requests, or the problem that answers why
+     * they cannot be read.
+     */
+    public static function list(RegistrationFacade $registration, bool $archived = false): Problem|RequestList
     {
+        $requests = $registration->requests($archived);
+        if ($requests instanceof RequestsFailure) {
+            return match (true) {
+                $requests instanceof RequestsDenied => Problem::permissionDenied($requests->principalIsAnonymous),
+                $requests instanceof RequestsUnavailable => match ($requests) {
+                    RequestsUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+        }
+
         return new RequestList(array_map(
             static fn (RequestEntry $request): RequestEntryModel => new RequestEntryModel($request->id, $request->email, $request->firstName, $request->lastName, $request->birthday, $request->submittedAt, $request->archivedAt),
-            $registration->requests($archived),
+            $requests,
         ));
     }
 
-    public static function problem(RegistrationRejected $rejected): Problem
+    public static function invalidRequest(): Problem
     {
-        $code = match ($rejected->problem) {
-            RegistrationProblem::InvalidData => RegistrationErrorCode::InvalidRequest,
-            RegistrationProblem::UnknownRequest => RegistrationErrorCode::UnknownRequest,
-            RegistrationProblem::EmailTaken => RegistrationErrorCode::EmailTaken,
-            RegistrationProblem::CreationRefused => RegistrationErrorCode::CreationRefused,
-            RegistrationProblem::MemberHasAccount => RegistrationErrorCode::MemberHasAccount,
-        };
+        return Problem::businessError(RegistrationErrorCode::InvalidRequest->value, 'The e-mail address, a name, or the birthday is invalid.');
+    }
 
-        return Problem::businessError($code->value, $rejected->getMessage());
+    public static function unknownRequest(): Problem
+    {
+        return Problem::businessError(RegistrationErrorCode::UnknownRequest->value, 'No pending registration request has this ID.');
+    }
+
+    public static function emailTaken(): Problem
+    {
+        return Problem::businessError(RegistrationErrorCode::EmailTaken->value, 'An account with this e-mail address exists already.');
+    }
+
+    public static function creationRefused(): Problem
+    {
+        return Problem::businessError(RegistrationErrorCode::CreationRefused->value, 'The account or the member could not be created.');
+    }
+
+    public static function memberHasAccount(): Problem
+    {
+        return Problem::businessError(RegistrationErrorCode::MemberHasAccount->value, 'The member has an account already.');
     }
 }

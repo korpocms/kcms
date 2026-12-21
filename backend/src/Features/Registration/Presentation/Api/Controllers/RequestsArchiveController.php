@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Registration\Domain\PublicApi\ArchiveDenied;
+use Kcms\Features\Registration\Domain\PublicApi\ArchiveFailure;
+use Kcms\Features\Registration\Domain\PublicApi\ArchiveRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
 use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestDecisionFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestDecisionHydrator;
 
@@ -32,13 +34,20 @@ final readonly class RequestsArchiveController implements OperationHandler
             return Problem::fromViolations($decision->violations)->toResponse();
         }
 
-        try {
-            $this->registration->archive($decision->id);
-        } catch (RegistrationRejected $rejected) {
-            // Transitional (ADR 037): Registration is migrated in a later slice.
-            return RequestsModel::problem($rejected)->toResponse();
-        }
+        $refused = $this->registration->archive($decision->id);
+        if ($refused instanceof ArchiveFailure) {
+            $problem = match (true) {
+                $refused instanceof ArchiveDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof ArchiveRefused => match ($refused) {
+                    ArchiveRefused::UnknownRequest => RequestsModel::unknownRequest(),
+                    ArchiveRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
 
-        return Response::model(RequestsModel::list($this->registration));
+            return $problem->toResponse();
+        }
+        $list = RequestsModel::list($this->registration);
+
+        return $list instanceof Problem ? $list->toResponse() : Response::model($list);
     }
 }

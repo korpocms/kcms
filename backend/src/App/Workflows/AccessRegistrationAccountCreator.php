@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
@@ -13,8 +12,9 @@ use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
 use Kcms\Features\Access\Domain\PublicApi\CreateUserFailure;
 use Kcms\Features\Access\Domain\PublicApi\CreateUserRefused;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
-use Kcms\Features\Registration\Domain\Extensions\CreationProblem;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 
 /**
@@ -30,25 +30,20 @@ final readonly class AccessRegistrationAccountCreator implements AccountCreator
         private Security $security,
     ) {}
 
-    public function createAccount(string $email, string $displayName): string
+    #[\NoDiscard]
+    public function createAccount(string $email, string $displayName): CreateAccountFailure|string
     {
         $id = $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::CreateUsers], fn (): CreateUserFailure|string => $this->access->createUser($email, $displayName));
-        if ($id instanceof DelegateFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw AuthorizationFailed::fromDelegateFailure($id);
-        }
-        if ($id instanceof CreateUserFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw match (true) {
-                $id instanceof CreateUserDenied => new AuthorizationFailed(AccessPermission::CreateUsers->permissionName(), $id->principalIsAnonymous),
-                $id instanceof CreateUserRefused => match ($id) {
-                    CreateUserRefused::InvalidData => new CreationRejected('The e-mail address or the display name is invalid.'),
-                    CreateUserRefused::EmailTaken => new CreationRejected('An account with this e-mail address exists already.', CreationProblem::EmailTaken),
-                    CreateUserRefused::RandomnessFailed, CreateUserRefused::DatabaseFailed => new \RuntimeException(sprintf('Cannot create the account: %s.', $id->name)),
-                },
-            };
-        }
 
-        return $id;
+        return match (true) {
+            $id instanceof DelegateFailure => new CreateAccountDenied($id->principalIsAnonymous),
+            $id instanceof CreateUserDenied => new CreateAccountDenied($id->principalIsAnonymous),
+            $id instanceof CreateUserRefused => match ($id) {
+                CreateUserRefused::InvalidData => CreateAccountRefused::InvalidData,
+                CreateUserRefused::EmailTaken => CreateAccountRefused::EmailTaken,
+                CreateUserRefused::RandomnessFailed, CreateUserRefused::DatabaseFailed => CreateAccountRefused::Failed,
+            },
+            default => $id,
+        };
     }
 }

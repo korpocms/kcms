@@ -31,6 +31,8 @@ final readonly class RequestsListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        return Response::model(RequestsModel::list($this->registration, true === $input->archived));
+        $list = RequestsModel::list($this->registration, true === $input->archived);
+
+        return $list instanceof Problem ? $list->toResponse() : Response::model($list);
     }
 }

@@ -5,13 +5,28 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Registration\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Registration\Domain\PublicApi\ArchiveDenied;
+use Kcms\Features\Registration\Domain\PublicApi\ArchiveRefused;
+use Kcms\Features\Registration\Domain\PublicApi\CreateDenied;
+use Kcms\Features\Registration\Domain\PublicApi\CreateRefused;
+use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesDenied;
+use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
+use Kcms\Features\Registration\Domain\PublicApi\RequestsDenied;
+use Kcms\Features\Registration\Domain\PublicApi\RequestsUnavailable;
+use Kcms\Features\Registration\Domain\PublicApi\RestoreDenied;
+use Kcms\Features\Registration\Domain\PublicApi\RestoreRefused;
+use Kcms\Features\Registration\Domain\PublicApi\SubmitDenied;
+use Kcms\Features\Registration\Domain\PublicApi\SubmitRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
@@ -20,8 +35,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method is called without its
- * permission and must fail with AuthorizationFailed.
+ * The facade test of ARCH-17: every method is protected, and each returns
+ * its denied failure for a user without the feature's permissions, before
+ * it touches the database.
  *
  * @internal
  *
@@ -42,13 +58,53 @@ final class RegistrationFacadeTest extends TestCase
     }
 
     /**
-     * @param \Closure(RegistrationFacade): void $call
+     * @param \Closure(RegistrationFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
      */
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
+        self::assertFalse($call(self::facade([])));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(RegistrationFacade): ?bool}>
+     */
+    public static function protectedCalls(): iterable
+    {
+        yield 'submit' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '')) instanceof SubmitDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'requests' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->requests()) instanceof RequestsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'create' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->create('r-1', null)) instanceof CreateDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'memberChoices' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->memberChoices()) instanceof MemberChoicesDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'archive' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->archive('r-1')) instanceof ArchiveDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'restore' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->restore('r-1')) instanceof RestoreDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testAnUnreachableDatabaseIsAFailure(): void
+    {
+        $facade = self::facade([RegistrationPermission::Submit->value, RegistrationPermission::Manage->value]);
+
+        self::assertSame(SubmitRefused::DatabaseFailed, $facade->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        self::assertSame(SubmitRefused::InvalidData, $facade->submit('not-an-address', 'Ben', 'Berg', '2004-05-06', ''));
+        self::assertSame(RequestsUnavailable::DatabaseFailed, $facade->requests());
+        self::assertSame(RequestsUnavailable::DatabaseFailed, $facade->requests(true));
+        self::assertSame(CreateRefused::DatabaseFailed, $facade->create('r-1', null));
+        self::assertSame(ArchiveRefused::DatabaseFailed, $facade->archive('r-1'));
+        self::assertSame(RestoreRefused::DatabaseFailed, $facade->restore('r-1'));
+        self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $facade->memberChoices());
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private static function facade(array $permissions): RegistrationFacade
+    {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
         $accounts = new class implements AccountCreator {
             public function createAccount(string $email, string $displayName): string
             {
@@ -56,38 +112,23 @@ final class RegistrationFacadeTest extends TestCase
             }
         };
         $members = new class implements Memberships {
-            public function members(): array
+            public function members(): MembersUnavailable
             {
-                return [];
+                return MembersUnavailable::Failed;
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): void {}
+            public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
+            {
+                return null;
+            }
 
-            public function linkMember(string $memberId, string $accountId): void {}
+            public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
+            {
+                return null;
+            }
         };
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
-        $facade = new RegistrationFacade($persistence, new FrozenClock(), $security, new NullLogger(), $accounts, $members);
 
-        $this->expectException(AuthorizationFailed::class);
-
-        $call($facade);
-    }
-
-    /**
-     * @return iterable<string, array{\Closure(RegistrationFacade): void}>
-     */
-    public static function protectedCalls(): iterable
-    {
-        yield 'submit' => [static function (RegistrationFacade $facade): void { $facade->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''); }];
-
-        yield 'requests' => [static function (RegistrationFacade $facade): void { $facade->requests(); }];
-
-        yield 'create' => [static function (RegistrationFacade $facade): void { $facade->create('r-1', null); }];
-
-        yield 'memberChoices' => [static function (RegistrationFacade $facade): void { $facade->memberChoices(); }];
-
-        yield 'archive' => [static function (RegistrationFacade $facade): void { $facade->archive('r-1'); }];
-
-        yield 'restore' => [static function (RegistrationFacade $facade): void { $facade->restore('r-1'); }];
+        return new RegistrationFacade($persistence, new FrozenClock(), $security, new NullLogger(), $accounts, $members);
     }
 }

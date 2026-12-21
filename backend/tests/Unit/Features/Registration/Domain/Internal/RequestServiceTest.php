@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Registration\Domain\Internal;
 
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\Internal\ArchiveFailure;
+use Kcms\Features\Registration\Domain\Internal\CreateRefused;
 use Kcms\Features\Registration\Domain\Internal\RequestService;
-use Kcms\Features\Registration\Domain\Model\RequestProblem;
-use Kcms\Features\Registration\Domain\Model\RequestRejected;
+use Kcms\Features\Registration\Domain\Internal\RestoreFailure;
+use Kcms\Features\Registration\Domain\Internal\SubmitFailure;
+use Kcms\Features\Registration\Domain\Model\RegistrationRequest;
+use Kcms\Features\Registration\Domain\Ports\BeginTransactionFailure;
+use Kcms\Features\Registration\Domain\Ports\CommitTransactionFailure;
 use Kcms\Features\Registration\Domain\Ports\Transaction;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Registration\Fakes\InMemoryRequests;
@@ -29,6 +36,9 @@ final class RequestServiceTest extends TestCase
     private array $created = [];
 
     private bool $refuseMember = false;
+
+    /** @var list<string> the calls on the transaction */
+    private array $transaction = [];
 
     private RequestService $service;
 
@@ -54,58 +64,83 @@ final class RequestServiceTest extends TestCase
                 return [];
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): void
+            public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
             {
+                if ($this->test->refusesMembers()) {
+                    return CreateMemberRefused::AccountLinked;
+                }
                 $this->test->record('member '.$firstName.' '.$lastName.' for '.$accountId);
+
+                return null;
             }
 
-            public function linkMember(string $memberId, string $accountId): void
+            public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
             {
                 $this->test->record('member link '.$memberId.' to '.$accountId);
+
+                return null;
             }
         };
-        $transaction = new class implements Transaction {
-            public function run(\Closure $work): mixed
+        $transaction = new class($test) implements Transaction {
+            public function __construct(private RequestServiceTest $test) {}
+
+            public function begin(): ?BeginTransactionFailure
             {
-                return $work();
+                $this->test->transacted('begin');
+
+                return null;
+            }
+
+            public function commit(): ?CommitTransactionFailure
+            {
+                $this->test->transacted('commit');
+
+                return null;
+            }
+
+            public function rollBack(): void
+            {
+                $this->test->transacted('rollBack');
             }
         };
         $this->service = new RequestService($this->requests, $transaction, $accounts, $members, new FrozenClock());
     }
 
-    /**
-     * @throws CreationRejected while the test refuses members
-     */
     public function record(string $creation): void
     {
-        if ($this->refuseMember && str_starts_with($creation, 'member')) {
-            throw new CreationRejected('Refused for the test.');
-        }
         $this->created[] = $creation;
+    }
+
+    public function refusesMembers(): bool
+    {
+        return $this->refuseMember;
+    }
+
+    public function transacted(string $call): void
+    {
+        $this->transaction[] = $call;
     }
 
     public function testASubmittedRequestIsPendingWithItsDataTidied(): void
     {
-        $this->service->submit(' Ben@Verein.example ', ' Ben ', 'Berg', '2004-05-06', '');
+        self::assertNull($this->service->submit(' Ben@Verein.example ', ' Ben ', 'Berg', '2004-05-06', ''));
 
-        $pending = $this->service->pending();
+        $pending = $this->pending();
         self::assertCount(1, $pending);
         self::assertSame(['ben@verein.example', 'Ben', 'Berg', '2004-05-06'], [$pending[0]->email, $pending[0]->firstName, $pending[0]->lastName, $pending[0]->birthday->format('Y-m-d')]);
     }
 
     public function testAFilledHoneypotDropsTheRequestSilently(): void
     {
-        $this->service->submit('bot@spam.example', 'Bot', 'Spam', '2000-01-01', 'https://spam.example');
+        self::assertNull($this->service->submit('bot@spam.example', 'Bot', 'Spam', '2000-01-01', 'https://spam.example'));
 
-        self::assertSame([], $this->service->pending());
+        self::assertSame([], $this->pending());
     }
 
     #[DataProvider('invalidRequests')]
     public function testInvalidRequestsAreRejected(string $email, string $firstName, string $lastName, string $birthday): void
     {
-        $this->expectExceptionObject(new RequestRejected(RequestProblem::InvalidData));
-
-        $this->service->submit($email, $firstName, $lastName, $birthday, '');
+        self::assertSame(SubmitFailure::InvalidData, $this->service->submit($email, $firstName, $lastName, $birthday, ''));
     }
 
     /**
@@ -128,64 +163,88 @@ final class RequestServiceTest extends TestCase
 
     public function testCreatingMakesTheAccountThenTheMember(): void
     {
-        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
-        $id = $this->service->pending()[0]->id;
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
 
-        $this->service->create($id, null);
+        self::assertInstanceOf(RegistrationRequest::class, $this->service->create($id, null));
 
         self::assertSame(['account ben@verein.example Ben Berg', 'member Ben Berg for u-new'], $this->created);
         self::assertSame([$id => 'accepted'], $this->requests->decided);
+        self::assertSame(['begin', 'commit'], $this->transaction);
     }
 
     public function testCreatingCanLinkAnExistingMember(): void
     {
-        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
-        $id = $this->service->pending()[0]->id;
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
 
-        $this->service->create($id, 'm-7');
+        self::assertInstanceOf(RegistrationRequest::class, $this->service->create($id, 'm-7'));
 
         self::assertSame(['account ben@verein.example Ben Berg', 'member link m-7 to u-new'], $this->created);
     }
 
     public function testARefusedMemberLeavesTheRequestPending(): void
     {
-        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
-        $id = $this->service->pending()[0]->id;
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
         $this->refuseMember = true;
 
-        try {
-            $this->service->create($id, null);
-            self::fail('The creation was accepted.');
-        } catch (CreationRejected) {
-        }
+        self::assertSame(CreateRefused::AccountLinked, $this->service->create($id, null));
 
         self::assertSame([], $this->requests->decided);
+        self::assertSame(['begin', 'rollBack'], $this->transaction);
     }
 
     public function testArchivingOnlyWorksOnPendingRequests(): void
     {
-        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
-        $id = $this->service->pending()[0]->id;
-        $this->service->archive($id);
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
+        self::assertNull($this->service->archive($id));
 
-        self::assertSame([], $this->service->pending());
-        self::assertSame([$id], array_map(static fn ($request): string => $request->id, $this->service->archived()));
-        $this->expectExceptionObject(new RequestRejected(RequestProblem::UnknownRequest));
-
-        $this->service->archive($id);
+        self::assertSame([], $this->pending());
+        self::assertSame([$id], array_map(static fn ($request): string => $request->id, $this->archived()));
+        self::assertSame(ArchiveFailure::UnknownRequest, $this->service->archive($id));
     }
 
     public function testRestoringOnlyWorksOnArchivedRequests(): void
     {
-        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
-        $id = $this->service->pending()[0]->id;
-        $this->service->archive($id);
-        $this->service->restore($id);
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
+        self::assertNull($this->service->archive($id));
+        self::assertNull($this->service->restore($id));
 
-        self::assertSame([], $this->service->archived());
-        self::assertSame([$id], array_map(static fn ($request): string => $request->id, $this->service->pending()));
-        $this->expectExceptionObject(new RequestRejected(RequestProblem::UnknownRequest));
+        self::assertSame([], $this->archived());
+        self::assertSame([$id], array_map(static fn ($request): string => $request->id, $this->pending()));
+        self::assertSame(RestoreFailure::UnknownRequest, $this->service->restore($id));
+    }
 
-        $this->service->restore($id);
+    public function testAnUnknownRequestIsNotCreated(): void
+    {
+        self::assertSame(CreateRefused::UnknownRequest, $this->service->create('r-unknown', null));
+
+        self::assertSame([], $this->created);
+        self::assertSame(['begin', 'rollBack'], $this->transaction);
+    }
+
+    /**
+     * @return list<RegistrationRequest>
+     */
+    private function pending(): array
+    {
+        $pending = $this->service->pending();
+        self::assertIsList($pending);
+
+        return $pending;
+    }
+
+    /**
+     * @return list<RegistrationRequest>
+     */
+    private function archived(): array
+    {
+        $archived = $this->service->archived();
+        self::assertIsList($archived);
+
+        return $archived;
     }
 }

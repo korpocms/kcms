@@ -9,6 +9,9 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesDenied;
+use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesFailure;
+use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\MemberOption;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Presentation\Api\Models\HydrateMemberChoicesRequestFailure;
@@ -34,9 +37,21 @@ final readonly class MemberChoicesController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
+        $members = $this->registration->memberChoices();
+        if ($members instanceof MemberChoicesFailure) {
+            $problem = match (true) {
+                $members instanceof MemberChoicesDenied => Problem::permissionDenied($members->principalIsAnonymous),
+                $members instanceof MemberChoicesUnavailable => match ($members) {
+                    MemberChoicesUnavailable::MembersUnavailable => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
         return Response::model(new LinkableMemberList(array_map(
             static fn (MemberOption $member): LinkableMember => new LinkableMember($member->id, $member->name),
-            $this->registration->memberChoices(),
+            $members,
         )));
     }
 }

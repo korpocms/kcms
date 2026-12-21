@@ -10,7 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Domain\PublicApi\SubmitDenied;
+use Kcms\Features\Registration\Domain\PublicApi\SubmitFailure;
+use Kcms\Features\Registration\Domain\PublicApi\SubmitRefused;
 use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestDraftFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestDraftHydrator;
 use Kcms\Features\Registration\Presentation\Api\Models\SubmitResponse;
@@ -33,11 +35,18 @@ final readonly class SubmitController implements OperationHandler
             return Problem::fromViolations($draft->violations)->toResponse();
         }
 
-        try {
-            $this->registration->submit($draft->email, $draft->firstName, $draft->lastName, $draft->birthday, $draft->website);
-        } catch (RegistrationRejected $rejected) {
-            // Transitional (ADR 037): Registration is migrated in a later slice.
-            return RequestsModel::problem($rejected)->toResponse();
+        $refused = $this->registration->submit($draft->email, $draft->firstName, $draft->lastName, $draft->birthday, $draft->website);
+        if ($refused instanceof SubmitFailure) {
+            $problem = match (true) {
+                $refused instanceof SubmitDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof SubmitRefused => match ($refused) {
+                    SubmitRefused::InvalidData => RequestsModel::invalidRequest(),
+                    SubmitRefused::RandomnessFailed,
+                    SubmitRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
 
         return Response::model(new SubmitResponse());

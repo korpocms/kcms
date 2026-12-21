@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Domain\Ports;
 
+/**
+ * One database transaction, which every feature's writes of this request
+ * join while it is open. The caller commits it after a success and rolls
+ * it back otherwise, also when a bug unwinds the work.
+ */
 interface Transaction
 {
+    #[\NoDiscard]
+    public function begin(): ?BeginTransactionFailure;
+
+    #[\NoDiscard]
+    public function commit(): ?CommitTransactionFailure;
+
     /**
-     * Runs the work in one database transaction, which every feature's
-     * writes of this request join. Any exception rolls all of it back and
-     * is rethrown.
-     *
-     * @template T
-     *
-     * @param \Closure(): T $work
-     *
-     * @return T
+     * Undoes the writes since begin(), if the transaction is still open.
+     * A failure is logged, as the caller can do nothing about it.
      */
-    public function run(\Closure $work): mixed;
+    public function rollBack(): void;
 }

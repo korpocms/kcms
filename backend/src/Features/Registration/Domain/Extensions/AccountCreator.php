@@ -11,9 +11,8 @@ namespace Kcms\Features\Registration\Domain\Extensions;
 interface AccountCreator
 {
     /**
-     * @return string the ID of the new account
-     *
-     * @throws CreationRejected if the data is refused or an account has the e-mail address
+     * @return CreateAccountFailure|string the ID of the new account
      */
-    public function createAccount(string $email, string $displayName): string;
+    #[\NoDiscard]
+    public function createAccount(string $email, string $displayName): CreateAccountFailure|string;
 }

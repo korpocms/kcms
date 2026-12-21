@@ -29,9 +29,4 @@ final class AuthorizationFailed extends \RuntimeException
             throw new self($failure->permission->permissionName(), $failure->principalIsAnonymous);
         }
     }
-
-    public static function fromDelegateFailure(DelegateFailure $failure): self
-    {
-        return new self($failure->permission->permissionName(), $failure->principalIsAnonymous);
-    }
 }

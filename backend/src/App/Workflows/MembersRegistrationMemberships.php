@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
-use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied;
-use Kcms\Features\Members\Domain\PublicApi\CreateMemberFailure;
-use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied as MembersCreateMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberFailure as MembersCreateMemberFailure;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused as MembersCreateMemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\LinkAccountDenied;
 use Kcms\Features\Members\Domain\PublicApi\LinkAccountFailure;
 use Kcms\Features\Members\Domain\PublicApi\LinkAccountRefused;
@@ -23,10 +22,17 @@ use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
-use Kcms\Features\Registration\Domain\Extensions\CreationProblem;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberRefused;
 use Kcms\Features\Registration\Domain\Extensions\MemberChoice;
+use Kcms\Features\Registration\Domain\Extensions\MembersDenied;
+use Kcms\Features\Registration\Domain\Extensions\MembersFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 
 /**
@@ -39,27 +45,22 @@ use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
  */
 final readonly class MembersRegistrationMemberships implements Memberships
 {
-    private const string UNKNOWN_MEMBER = 'No member has this ID.';
-
-    private const string ACCOUNT_LINKED = 'The account is linked to another member.';
-
     public function __construct(
         private MembersFacade $members,
         private Security $security,
     ) {}
 
-    public function members(): array
+    #[\NoDiscard]
+    public function members(): array|MembersFailure
     {
         $names = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View], fn (): array|MemberNamesFailure => $this->members->memberNames());
         if ($names instanceof DelegateFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw AuthorizationFailed::fromDelegateFailure($names);
+            return new MembersDenied($names->principalIsAnonymous);
         }
         if ($names instanceof MemberNamesFailure) {
-            // Transitional (ADR 037): Registration is migrated in a later slice.
-            throw match (true) {
-                $names instanceof MemberNamesDenied => new AuthorizationFailed(MembersPermission::View->permissionName(), $names->principalIsAnonymous),
-                $names instanceof MemberNamesUnavailable => new \RuntimeException(sprintf('Cannot list the members: %s.', $names->name)),
+            return match (true) {
+                $names instanceof MemberNamesDenied => new MembersDenied($names->principalIsAnonymous),
+                $names instanceof MemberNamesUnavailable => MembersUnavailable::Failed,
             };
         }
 
@@ -69,66 +70,71 @@ final readonly class MembersRegistrationMemberships implements Memberships
         ));
     }
 
-    public function createMember(string $firstName, string $lastName, string $accountId): void
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
     {
         $created = $this->security->delegate(
             RegistrationPermission::Manage,
             [MembersPermission::Create],
-            fn (): CreateMemberFailure|string => $this->members->createMember($firstName, $lastName, $accountId),
+            fn (): MembersCreateMemberFailure|string => $this->members->createMember($firstName, $lastName, $accountId),
         );
-        if ($created instanceof DelegateFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw AuthorizationFailed::fromDelegateFailure($created);
-        }
-        if ($created instanceof CreateMemberFailure) {
-            // Transitional (ADR 037): Registration is migrated in a later slice.
-            throw match (true) {
-                $created instanceof CreateMemberDenied => new AuthorizationFailed(MembersPermission::Create->permissionName(), $created->principalIsAnonymous),
-                $created instanceof CreateMemberRefused => match ($created) {
-                    CreateMemberRefused::UnknownMember => new CreationRejected(self::UNKNOWN_MEMBER),
-                    CreateMemberRefused::AccountLinked => new CreationRejected(self::ACCOUNT_LINKED),
-                    CreateMemberRefused::RandomnessFailed, CreateMemberRefused::DatabaseFailed => new \RuntimeException(sprintf('Cannot create the member: %s.', $created->name)),
+
+        return match (true) {
+            $created instanceof DelegateFailure => new CreateMemberDenied($created->principalIsAnonymous),
+            $created instanceof MembersCreateMemberDenied => new CreateMemberDenied($created->principalIsAnonymous),
+            $created instanceof MembersCreateMemberRefused => match ($created) {
+                MembersCreateMemberRefused::UnknownMember => CreateMemberRefused::UnknownMember,
+                MembersCreateMemberRefused::AccountLinked => CreateMemberRefused::AccountLinked,
+                MembersCreateMemberRefused::RandomnessFailed, MembersCreateMemberRefused::DatabaseFailed => CreateMemberRefused::Failed,
+            },
+            default => null,
+        };
+    }
+
+    #[\NoDiscard]
+    public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
+    {
+        $linked = $this->security->delegate(
+            RegistrationPermission::Manage,
+            [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers],
+            fn (): ?LinkMemberFailure => $this->link($memberId, $accountId),
+        );
+
+        return $linked instanceof DelegateFailure ? new LinkMemberDenied($linked->principalIsAnonymous) : $linked;
+    }
+
+    /**
+     * The steps of linkMember(), which run with the lent permissions.
+     */
+    private function link(string $memberId, string $accountId): ?LinkMemberFailure
+    {
+        $member = $this->members->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match (true) {
+                $member instanceof MemberDenied => new LinkMemberDenied($member->principalIsAnonymous),
+                $member instanceof MemberRefused => match ($member) {
+                    MemberRefused::UnknownMember => LinkMemberRefused::UnknownMember,
+                    MemberRefused::DatabaseFailed => LinkMemberRefused::Failed,
                 },
             };
         }
-    }
-
-    public function linkMember(string $memberId, string $accountId): void
-    {
-        $delegated = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers], function () use ($memberId, $accountId): void {
-            $member = $this->members->member($memberId);
-            if ($member instanceof MemberFailure) {
-                // Transitional (ADR 037): Registration is migrated in a later slice.
-                throw match (true) {
-                    $member instanceof MemberDenied => new AuthorizationFailed(MembersPermission::View->permissionName(), $member->principalIsAnonymous),
-                    $member instanceof MemberRefused => match ($member) {
-                        MemberRefused::UnknownMember => new CreationRejected(self::UNKNOWN_MEMBER),
-                        MemberRefused::DatabaseFailed => new \RuntimeException('Cannot read the member: DatabaseFailed.'),
-                    },
-                };
-            }
-            // linkAccount() would move the member's link, so a member with an account is refused here.
-            if (null !== $member->accountId) {
-                // Transitional (ADR 037): Registration is migrated in a later slice.
-                throw new CreationRejected('The member has an account already.', CreationProblem::MemberHasAccount);
-            }
-            $linked = $this->members->linkAccount($memberId, $accountId);
-            if ($linked instanceof LinkAccountFailure) {
-                // Transitional (ADR 037): Registration is migrated in a later slice.
-                throw match (true) {
-                    $linked instanceof LinkAccountDenied => new AuthorizationFailed(MembersPermission::Manage->permissionName(), $linked->principalIsAnonymous),
-                    $linked instanceof LinkAccountRefused => match ($linked) {
-                        LinkAccountRefused::UnknownMember => new CreationRejected(self::UNKNOWN_MEMBER),
-                        LinkAccountRefused::UnknownAccount => new CreationRejected('No account has this ID.'),
-                        LinkAccountRefused::AccountLinked => new CreationRejected(self::ACCOUNT_LINKED),
-                        LinkAccountRefused::AccountsUnavailable, LinkAccountRefused::DatabaseFailed => new \RuntimeException(sprintf('Cannot link the account: %s.', $linked->name)),
-                    },
-                };
-            }
-        });
-        if ($delegated instanceof DelegateFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw AuthorizationFailed::fromDelegateFailure($delegated);
+        // linkAccount() would move the member's link, so a member with an account is refused here.
+        if (null !== $member->accountId) {
+            return LinkMemberRefused::MemberHasAccount;
         }
+        $linked = $this->members->linkAccount($memberId, $accountId);
+        if ($linked instanceof LinkAccountFailure) {
+            return match (true) {
+                $linked instanceof LinkAccountDenied => new LinkMemberDenied($linked->principalIsAnonymous),
+                $linked instanceof LinkAccountRefused => match ($linked) {
+                    LinkAccountRefused::UnknownMember => LinkMemberRefused::UnknownMember,
+                    LinkAccountRefused::UnknownAccount => LinkMemberRefused::UnknownAccount,
+                    LinkAccountRefused::AccountLinked => LinkMemberRefused::AccountLinked,
+                    LinkAccountRefused::AccountsUnavailable, LinkAccountRefused::DatabaseFailed => LinkMemberRefused::Failed,
+                },
+            };
+        }
+
+        return null;
     }
 }

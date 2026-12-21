@@ -16,11 +16,12 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\PublicApi\CreateRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationProblem;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Domain\PublicApi\RequestEntry;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -178,26 +179,27 @@ final class RegistrationApiTest extends DatabaseTestCase
                 return [];
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): void
+            public function createMember(string $firstName, string $lastName, string $accountId): CreateMemberRefused
             {
-                throw new CreationRejected('Refused for the test.');
+                return CreateMemberRefused::AccountLinked;
             }
 
-            public function linkMember(string $memberId, string $accountId): void {}
+            public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
+            {
+                return null;
+            }
         };
         $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access, $security), $refusingMembers);
-        $registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', '');
-        $id = $registration->requests()[0]->id;
+        self::assertNull($registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', ''));
+        $requests = $registration->requests();
+        self::assertIsList($requests);
 
-        try {
-            $registration->create($id, null);
-            self::fail('The creation was accepted.');
-        } catch (RegistrationRejected $rejected) {
-            self::assertSame(RegistrationProblem::CreationRefused, $rejected->problem);
-        }
+        self::assertSame(CreateRefused::AccountLinked, $registration->create($requests[0]->id, null));
 
         self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
-        self::assertCount(1, $registration->requests(), 'The request stays pending.');
+        $pending = $registration->requests();
+        self::assertIsList($pending);
+        self::assertSame([$requests[0]->id], array_map(static fn (RequestEntry $request): string => $request->id, $pending), 'The request stays pending.');
     }
 
     public function testAMemberWhoseGroupMayHandleRequestsCreatesAndLinksWithThatPermissionAlone(): void
