@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { MolNotice } from "../../molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
 import { OrgEditDialog } from "./org-edit-dialog.tsx";
@@ -102,7 +102,8 @@ export const SidePanel: Story = {
     const body = within(canvasElement.ownerDocument.body);
     // The footer stays in view while the fields scroll.
     for (const save of body.getAllByRole("button", { name: "Speichern" })) {
-      await expect(save).toBeVisible();
+      // The overlay fades in, so wait for the enter animation.
+      await waitFor(() => expect(save).toBeVisible());
     }
     await userEvent.keyboard("{Escape}");
     await expect(args.onClose).toHaveBeenCalled();

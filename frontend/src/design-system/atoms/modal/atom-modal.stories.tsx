@@ -1,7 +1,27 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { TextField } from "react-aria-components";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AtomButton } from "../button/atom-button.tsx";
+import { AtomInput } from "../input/atom-input.tsx";
 import { AtomModal } from "./atom-modal.tsx";
+
+const LONG_FORM = [
+  "Vorname",
+  "Nachname",
+  "Biername",
+  "Straße",
+  "Postleitzahl",
+  "Ort",
+  "Telefon",
+  "E-Mail-Adresse",
+  "Studienfach",
+  "Hochschule",
+  "Geburtsdatum",
+  "Geburtsort",
+  "Eintrittsdatum",
+  "Bundesbruder",
+  "Bemerkung",
+];
 
 const meta = {
   title: "Atoms/Modal",
@@ -32,7 +52,8 @@ export const Dialog: Story = {
     for (const dialog of body.getAllByRole("dialog", {
       name: "Mitglied bearbeiten",
     })) {
-      await expect(dialog).toBeVisible();
+      // The overlay fades in, so wait for the enter animation.
+      await waitFor(() => expect(dialog).toBeVisible());
       await expect(dialog).toHaveAccessibleDescription(
         "Die Änderungen gelten ab sofort für alle Listen.",
       );
@@ -54,7 +75,8 @@ export const Alert: Story = {
     for (const dialog of body.getAllByRole("alertdialog", {
       name: "Mitglied löschen?",
     })) {
-      await expect(dialog).toBeVisible();
+      // The overlay fades in, so wait for the enter animation.
+      await waitFor(() => expect(dialog).toBeVisible());
     }
   },
 };
@@ -62,13 +84,19 @@ export const Alert: Story = {
 export const SidePanel: Story = {
   args: {
     presentation: "side-panel",
-    children: "Ein langer Inhalt, der den Platz überschreitet. ".repeat(120),
+    // More fields than fit, so the body scrolls.
+    children: LONG_FORM.map((label) => (
+      <TextField key={label} aria-label={label}>
+        <AtomInput />
+      </TextField>
+    )),
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     // The footer stays in view while the long body scrolls.
     for (const button of body.getAllByRole("button", { name: "Schließen" })) {
-      await expect(button).toBeVisible();
+      // The overlay fades in, so wait for the enter animation.
+      await waitFor(() => expect(button).toBeVisible());
     }
   },
 };
