@@ -1,20 +1,23 @@
-import type { FormEvent, ReactElement, ReactNode } from "react";
-import { Form } from "react-aria-components";
+import type { ReactElement, ReactNode } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../atoms/button/state/button-state.ts";
 import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
-import { AtomText } from "../../atoms/text/atom-text.tsx";
-import { actions, fieldList, form } from "./org-edit-dialog.css.ts";
+import { fieldList } from "./org-edit-dialog.css.ts";
+import type { EditDialogPresentationRole } from "./roles/edit-dialog-presentation-role.ts";
 
 /**
- * A popup that edits a few fields: a title, an optional notice, the
- * fields, and Save next to Cancel. The caller opens and closes it, and
- * validates. Submitting by button or by Enter calls onSubmit once;
- * Cancel, Escape, or a press outside call onClose.
+ * A dialog or side panel that edits a record: a title, an optional
+ * description, an optional notice, the fields, and Cancel next to the
+ * primary Save at the end. The caller opens and closes it, and validates.
+ * Submitting by button or by Enter calls onSubmit once; Cancel, Escape, or
+ * a press outside call onClose. While Save is pending, the fields keep
+ * their input.
  */
 export function OrgEditDialog(props: {
   isOpen: boolean;
   title: string;
+  description?: string;
+  presentation?: EditDialogPresentationRole;
   notice?: ReactNode;
   fields: ReactNode;
   submitLabel: string;
@@ -23,21 +26,16 @@ export function OrgEditDialog(props: {
   onSubmit: () => void;
   onClose: () => void;
 }): ReactElement {
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    props.onSubmit();
-  };
   return (
     <AtomModal
       isOpen={props.isOpen}
-      label={props.title}
+      title={props.title}
+      description={props.description}
+      presentation={props.presentation ?? "dialog"}
+      onSubmit={props.onSubmit}
       onClose={props.onClose}
-    >
-      <Form className={form} validationBehavior="aria" onSubmit={submit}>
-        <AtomText text={props.title} font="title" element="h2" />
-        {props.notice}
-        <div className={fieldList}>{props.fields}</div>
-        <div className={actions}>
+      footer={
+        <>
           <AtomButton
             label={props.cancelLabel}
             appearance="secondary"
@@ -49,8 +47,13 @@ export function OrgEditDialog(props: {
             appearance="primary"
             state={props.submitState ?? "enabled"}
           />
-        </div>
-      </Form>
+        </>
+      }
+    >
+      <div className={fieldList}>
+        {props.notice}
+        {props.fields}
+      </div>
     </AtomModal>
   );
 }

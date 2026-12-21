@@ -92,6 +92,8 @@ export type ThemeValues = {
       readonly compact: string;
       readonly regular: string;
       readonly relaxed: string;
+      /** The inner padding of overlays, such as dialogs and side panels. */
+      readonly spacious: string;
     };
     readonly stack: {
       readonly tight: string;
@@ -203,7 +205,12 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
   },
   space: {
     screen: { compact: space[16], regular: space[24], expanded: space[48] },
-    element: { compact: space[8], regular: space[12], relaxed: space[16] },
+    element: {
+      compact: space[8],
+      regular: space[12],
+      relaxed: space[16],
+      spacious: space[24],
+    },
     stack: { tight: space[4], regular: space[8], loose: space[16] },
   },
   // One small radius for controls, cards, and notices (m); s for small
