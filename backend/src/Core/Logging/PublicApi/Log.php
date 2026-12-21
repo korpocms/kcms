@@ -206,6 +206,12 @@ final class Log
     {
         $time = $this->clock->now();
 
+        try {
+            $expiresAt = $time->modify(sprintf('+%d days', $this->retentionDays));
+        } catch (\DateMalformedStringException $e) {
+            throw new Unrecoverable('a whole number of days is a valid relative date', $e);
+        }
+
         return new LogEntry(
             time: $time,
             level: $level,
@@ -216,7 +222,7 @@ final class Log
             params: ContextNormalizer::normalize($params),
             actor: $this->actor,
             correlation: $this->correlationId,
-            expiresAt: $time->modify(sprintf('+%d days', $this->retentionDays)),
+            expiresAt: $expiresAt,
         );
     }
 }

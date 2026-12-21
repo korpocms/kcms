@@ -80,10 +80,6 @@ final readonly class DatabaseSnapshot
 
         try {
             return $this->writeTables($handle, $tables);
-        } catch (DbalException $e) {
-            $this->logger->error('Taking the snapshot failed', ['exception' => $e]);
-
-            return TakeSnapshotFailure::DatabaseFailed;
         } finally {
             fclose($handle);
         }
@@ -116,9 +112,7 @@ final readonly class DatabaseSnapshot
                 $connection->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
             }
         } catch (DbalException $e) {
-            $this->logger->critical('Restoring the snapshot failed', ['exception' => $e]);
-
-            return RestoreSnapshotFailure::DatabaseFailed;
+            return $this->restoreFailed($e);
         } finally {
             fclose($handle);
         }
@@ -128,37 +122,45 @@ final readonly class DatabaseSnapshot
      * @param resource     $handle
      * @param list<string> $tables
      */
+    #[\NoDiscard]
     private function writeTables(mixed $handle, array $tables): ?TakeSnapshotFailure
     {
         if (!self::write($handle, self::GUARD)) {
             return TakeSnapshotFailure::FileNotWritten;
         }
         $connection = $this->persistence->connection();
-        foreach ($tables as $table) {
-            if (!self::isName($table)) {
-                return TakeSnapshotFailure::InvalidTableName;
-            }
-            $create = $connection->fetchNumeric('SHOW CREATE TABLE '.self::quote($table));
-            if (false === $create || !is_string($create[1] ?? null)) {
-                return TakeSnapshotFailure::DefinitionMissing;
-            }
-            $columns = [];
-            foreach ($connection->fetchAllAssociative('SHOW COLUMNS FROM '.self::quote($table)) as $column) {
-                if (!is_string($column['Field'] ?? null)) {
-                    return TakeSnapshotFailure::UnexpectedColumnList;
+
+        try {
+            foreach ($tables as $table) {
+                if (!self::isName($table)) {
+                    return TakeSnapshotFailure::InvalidTableName;
                 }
-                $columns[] = $column['Field'];
-            }
-            $failure = self::writeLine($handle, ['table' => $table, 'create' => $create[1], 'columns' => $columns]);
-            if (null !== $failure) {
-                return $failure;
-            }
-            foreach ($connection->iterateNumeric('SELECT * FROM '.self::quote($table)) as $row) {
-                $failure = self::writeLine($handle, ['row' => array_map(self::encode(...), $row)]);
+                $create = $connection->fetchNumeric('SHOW CREATE TABLE '.self::quote($table));
+                if (false === $create || !is_string($create[1] ?? null)) {
+                    return TakeSnapshotFailure::DefinitionMissing;
+                }
+                $columns = [];
+                foreach ($connection->fetchAllAssociative('SHOW COLUMNS FROM '.self::quote($table)) as $column) {
+                    if (!is_string($column['Field'] ?? null)) {
+                        return TakeSnapshotFailure::UnexpectedColumnList;
+                    }
+                    $columns[] = $column['Field'];
+                }
+                $failure = self::writeLine($handle, ['table' => $table, 'create' => $create[1], 'columns' => $columns]);
                 if (null !== $failure) {
                     return $failure;
                 }
+                foreach ($connection->iterateNumeric('SELECT * FROM '.self::quote($table)) as $row) {
+                    $failure = self::writeLine($handle, ['row' => array_map(self::encode(...), $row)]);
+                    if (null !== $failure) {
+                        return $failure;
+                    }
+                }
             }
+        } catch (DbalException $e) {
+            $this->logger->error('Taking the snapshot failed', ['exception' => $e]);
+
+            return TakeSnapshotFailure::DatabaseFailed;
         }
 
         return self::writeLine($handle, ['end' => count($tables)]);
@@ -168,13 +170,18 @@ final readonly class DatabaseSnapshot
      * @param resource     $handle
      * @param list<string> $dropTables
      */
+    #[\NoDiscard]
     private function restoreTables(Connection $connection, mixed $handle, array $dropTables): ?RestoreSnapshotFailure
     {
-        foreach ($dropTables as $table) {
-            if (!self::isName($table)) {
-                return RestoreSnapshotFailure::InvalidTableName;
+        try {
+            foreach ($dropTables as $table) {
+                if (!self::isName($table)) {
+                    return RestoreSnapshotFailure::InvalidTableName;
+                }
+                $connection->executeStatement('DROP TABLE IF EXISTS '.self::quote($table));
             }
-            $connection->executeStatement('DROP TABLE IF EXISTS '.self::quote($table));
+        } catch (DbalException $e) {
+            return $this->restoreFailed($e);
         }
         $table = null;
         $columns = [];
@@ -199,14 +206,20 @@ final readonly class DatabaseSnapshot
                 }
                 $rows[] = $row;
                 if (count($rows) >= self::ROWS_PER_INSERT) {
-                    $this->insert($connection, $table, $columns, $rows);
+                    $failure = $this->insert($connection, $table, $columns, $rows);
+                    if (null !== $failure) {
+                        return $failure;
+                    }
                     $rows = [];
                 }
 
                 continue;
             }
             if (null !== $table) {
-                $this->insert($connection, $table, $columns, $rows);
+                $failure = $this->insert($connection, $table, $columns, $rows);
+                if (null !== $failure) {
+                    return $failure;
+                }
                 $rows = [];
             }
             if (isset($entry['end'])) {
@@ -225,8 +238,13 @@ final readonly class DatabaseSnapshot
                     return RestoreSnapshotFailure::InvalidColumnName;
                 }
             }
-            $connection->executeStatement('DROP TABLE IF EXISTS '.self::quote($table));
-            $connection->executeStatement($entry['create']);
+
+            try {
+                $connection->executeStatement('DROP TABLE IF EXISTS '.self::quote($table));
+                $connection->executeStatement($entry['create']);
+            } catch (DbalException $e) {
+                return $this->restoreFailed($e);
+            }
         }
 
         return RestoreSnapshotFailure::Incomplete;
@@ -236,21 +254,36 @@ final readonly class DatabaseSnapshot
      * @param list<string>                      $columns valid names
      * @param list<list<null|float|int|string>> $rows
      */
-    private function insert(Connection $connection, string $table, array $columns, array $rows): void
+    #[\NoDiscard]
+    private function insert(Connection $connection, string $table, array $columns, array $rows): ?RestoreSnapshotFailure
     {
         if ([] === $rows) {
-            return;
+            return null;
         }
         $placeholders = '('.implode(', ', array_fill(0, count($columns), '?')).')';
-        $connection->executeStatement(
-            sprintf(
-                'INSERT INTO %s (%s) VALUES %s',
-                self::quote($table),
-                implode(', ', array_map(self::quote(...), $columns)),
-                implode(', ', array_fill(0, count($rows), $placeholders)),
-            ),
-            array_merge(...$rows),
-        );
+
+        try {
+            $connection->executeStatement(
+                sprintf(
+                    'INSERT INTO %s (%s) VALUES %s',
+                    self::quote($table),
+                    implode(', ', array_map(self::quote(...), $columns)),
+                    implode(', ', array_fill(0, count($rows), $placeholders)),
+                ),
+                array_merge(...$rows),
+            );
+        } catch (DbalException $e) {
+            return $this->restoreFailed($e);
+        }
+
+        return null;
+    }
+
+    private function restoreFailed(DbalException $e): RestoreSnapshotFailure
+    {
+        $this->logger->critical('Restoring the snapshot failed', ['exception' => $e]);
+
+        return RestoreSnapshotFailure::DatabaseFailed;
     }
 
     /**

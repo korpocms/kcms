@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Database\PublicApi;
 
-use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\ParameterType;
@@ -43,14 +42,25 @@ final readonly class DatabaseLogSink implements LogSink
                 $connection->rollBack();
             }
 
-            $connection->transactional(static function (Connection $connection) use ($rows): void {
+            // Not Connection::transactional(): it rethrows any Throwable,
+            // which would hide the DBAL exceptions caught here.
+            $connection->beginTransaction();
+            $committed = false;
+
+            try {
                 foreach ($rows as $row) {
                     $connection->insert(self::TABLE, $row, [
                         'context' => ParameterType::STRING,
                         'params' => ParameterType::STRING,
                     ]);
                 }
-            });
+                $connection->commit();
+                $committed = true;
+            } finally {
+                if (!$committed && $connection->isTransactionActive()) {
+                    $connection->rollBack();
+                }
+            }
         } catch (ConnectionException) {
             return WriteLogFailure::StoreUnreachable;
         } catch (DbalException) {

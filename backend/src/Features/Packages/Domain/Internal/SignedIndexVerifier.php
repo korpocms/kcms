@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\Domain\Internal;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 
@@ -52,7 +53,7 @@ final class SignedIndexVerifier
         }
 
         $certificateMessage = self::CERTIFICATE_PURPOSE."\n".$envelope['keyVersion']."\n".$envelope['publicKeyBase64'];
-        if (!sodium_crypto_sign_verify_detached($envelope['certificateSignature'], $certificateMessage, $rootKey)) {
+        if (!self::signatureIsValid($envelope['certificateSignature'], $certificateMessage, $rootKey)) {
             return IndexRejected::InvalidCertificate;
         }
 
@@ -60,7 +61,7 @@ final class SignedIndexVerifier
             return new IndexKeyVersionRollback($envelope['keyVersion'], $trust->highestKeyVersion);
         }
 
-        if (!sodium_crypto_sign_verify_detached($envelope['indexSignature'], $indexBytes, $envelope['publicKey'])) {
+        if (!self::signatureIsValid($envelope['indexSignature'], $indexBytes, $envelope['publicKey'])) {
             return IndexRejected::InvalidSignature;
         }
 
@@ -90,6 +91,19 @@ final class SignedIndexVerifier
             $document['packages'],
             new SourceTrust($trust->rootPublicKey, $document['sequence'], $envelope['keyVersion']),
         );
+    }
+
+    /**
+     * @param non-empty-string $signature
+     * @param non-empty-string $publicKey
+     */
+    private static function signatureIsValid(string $signature, string $message, string $publicKey): bool
+    {
+        try {
+            return sodium_crypto_sign_verify_detached($signature, $message, $publicKey);
+        } catch (\SodiumException $e) {
+            throw new Unrecoverable('decode() returns signatures and keys of their exact sodium lengths', $e);
+        }
     }
 
     private static function rejectedDocument(ParseIndexFailure $failure): VerifyIndexFailure

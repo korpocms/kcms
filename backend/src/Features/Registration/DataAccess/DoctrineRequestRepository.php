@@ -7,6 +7,7 @@ namespace Kcms\Features\Registration\DataAccess;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\Common\Collections\Order;
 use Doctrine\ORM\EntityManagerInterface;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Registration\DataAccess\Entities\RequestEntity;
 use Kcms\Features\Registration\Domain\Model\RegistrationRequest;
 use Kcms\Features\Registration\Domain\Ports\AddRequestFailure;
@@ -144,14 +145,18 @@ final readonly class DoctrineRequestRepository implements RequestRepository
     {
         $utc = new \DateTimeZone('UTC');
 
-        return new RegistrationRequest(
-            $entity->id,
-            $entity->email,
-            $entity->firstName,
-            $entity->lastName,
-            new \DateTimeImmutable($entity->birthday->format('Y-m-d'), $utc),
-            new \DateTimeImmutable($entity->createdAt->format('Y-m-d H:i:s'), $utc),
-            null === $entity->archivedAt ? null : new \DateTimeImmutable($entity->archivedAt->format('Y-m-d H:i:s'), $utc),
-        );
+        try {
+            return new RegistrationRequest(
+                $entity->id,
+                $entity->email,
+                $entity->firstName,
+                $entity->lastName,
+                new \DateTimeImmutable($entity->birthday->format('Y-m-d'), $utc),
+                new \DateTimeImmutable($entity->createdAt->format('Y-m-d H:i:s'), $utc),
+                null === $entity->archivedAt ? null : new \DateTimeImmutable($entity->archivedAt->format('Y-m-d H:i:s'), $utc),
+            );
+        } catch (\DateMalformedStringException $e) {
+            throw new Unrecoverable('a date formatted by DateTimeInterface::format() parses again', $e);
+        }
     }
 }
