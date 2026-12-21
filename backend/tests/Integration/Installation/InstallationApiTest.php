@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 
 /**
@@ -169,7 +170,7 @@ final class InstallationApiTest extends DatabaseTestCase
             $headers['cookie'] = self::CLAIM_COOKIE.'='.$claimToken;
         }
         $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 4), $this->dataDirectory->path, InstallationPaths::DEVELOPMENT_RELEASE),
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
             $this->documentRoot->path,
         );

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Database;
 
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -40,7 +40,7 @@ abstract class DatabaseTestCase extends TestCase
         }
 
         $this->persistence = new Persistence(
-            new DatabaseSettings(
+            ConfigurationFixtures::database(
                 host: $host,
                 port: (int) (getenv('DB_PORT') ?: '3306'),
                 name: (string) getenv('DB_NAME'),
@@ -62,7 +62,7 @@ abstract class DatabaseTestCase extends TestCase
      */
     protected static function checkoutPaths(): InstallationPaths
     {
-        return new InstallationPaths(dirname(__DIR__, 4), sys_get_temp_dir().'/kcms-integration', InstallationPaths::DEVELOPMENT_RELEASE);
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), sys_get_temp_dir().'/kcms-integration', InstallationPaths::DEVELOPMENT_RELEASE);
     }
 
     protected function tableExists(string $table): bool

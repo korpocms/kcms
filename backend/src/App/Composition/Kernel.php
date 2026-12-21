@@ -13,6 +13,7 @@ use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -110,7 +111,13 @@ final class Kernel
      */
     public static function fromPathsFile(mixed $paths, string $documentRoot): self
     {
-        return new self(InstallationPaths::fromPathsFile($paths), getenv(), $documentRoot);
+        $installationPaths = InstallationPaths::parsePathsFile($paths);
+        if ($installationPaths instanceof ParsePathsFileFailure) {
+            // Transitional (ADR 036): the front controllers get a failure to answer in a later slice.
+            throw new \InvalidArgumentException(sprintf('Invalid paths file: %s.', $installationPaths->name));
+        }
+
+        return new self($installationPaths, getenv(), $documentRoot);
     }
 
     /**

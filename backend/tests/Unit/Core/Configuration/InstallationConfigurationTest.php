@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Core\Configuration;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -45,7 +43,7 @@ final class InstallationConfigurationTest extends TestCase
     {
         $settings = $this->configuration('development', self::ENVIRONMENT)->database();
 
-        self::assertEquals(new DatabaseSettings('database', 3307, 'kcms', 'kcms', 'local'), $settings);
+        self::assertEquals(ConfigurationFixtures::database('database', 3307, 'kcms', 'kcms', 'local'), $settings);
     }
 
     public function testOtherReleasesNeverReadTheEnvironment(): void
@@ -55,7 +53,7 @@ final class InstallationConfigurationTest extends TestCase
 
     public function testWrittenDatabaseSettingsWinOverTheEnvironment(): void
     {
-        $settings = new DatabaseSettings('db.example', 3306, 'verein', 'verein', 'secret');
+        $settings = ConfigurationFixtures::database('db.example', 3306, 'verein', 'verein', 'secret');
         $this->configuration('development', self::ENVIRONMENT)->writeDatabase($settings);
 
         self::assertEquals($settings, $this->configuration('development', self::ENVIRONMENT)->database());
@@ -111,24 +109,12 @@ final class InstallationConfigurationTest extends TestCase
         $this->configuration('1.0.0')->debug();
     }
 
-    public function testThePathsFileIsValidated(): void
-    {
-        $paths = InstallationPaths::fromPathsFile(['code' => '/srv/kcms/releases/1.0.0/', 'data' => '/srv/kcms/data', 'release' => '1.0.0']);
-
-        self::assertSame('/srv/kcms/releases/1.0.0', $paths->codeDirectory);
-        self::assertSame('/srv/kcms/data/config', $paths->configDirectory());
-        self::assertFalse($paths->isDevelopmentRelease());
-
-        $this->expectException(\InvalidArgumentException::class);
-        InstallationPaths::fromPathsFile(['code' => 'relative/path', 'data' => '/srv/kcms/data', 'release' => '1.0.0']);
-    }
-
     /**
      * @param array<string, string> $environment
      */
     private function configuration(string $release, array $environment = []): InstallationConfiguration
     {
-        $paths = new InstallationPaths('/srv/kcms/code', $this->directory.'/data', $release);
+        $paths = ConfigurationFixtures::paths('/srv/kcms/code', $this->directory.'/data', $release);
 
         return new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()), $environment);
     }

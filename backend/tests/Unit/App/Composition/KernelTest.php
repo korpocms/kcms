@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\App\Composition;
 
 use Kcms\App\Composition\Kernel;
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +42,7 @@ final class KernelTest extends TestCase
         // Without a database the log falls back to the PHP error log.
         file_put_contents($this->data->path.'/config/installation.php', 'not a configuration file');
         $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 5), $this->data->path, 'test-release'),
+            ConfigurationFixtures::paths(dirname(__DIR__, 5), $this->data->path, 'test-release'),
             documentRoot: $this->data->path,
         );
 

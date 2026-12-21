@@ -7,6 +7,7 @@ namespace Kcms\Features\Packages\DataAccess;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Configuration\PublicApi\ParseInstallationPathsFailure;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
 
@@ -61,10 +62,14 @@ final readonly class PathsFileInstallation implements ActiveInstallation
             throw new UpdateRejected('The development release is never replaced by an update.');
         }
 
-        try {
-            $paths = new InstallationPaths($codeDirectory, $this->configuration->paths->dataDirectory, $releaseId);
-        } catch (\InvalidArgumentException $invalid) {
-            throw new UpdateRejected($invalid->getMessage(), 0, $invalid);
+        $paths = InstallationPaths::parse($codeDirectory, $this->configuration->paths->dataDirectory, $releaseId);
+        if ($paths instanceof ParseInstallationPathsFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new UpdateRejected(match ($paths) {
+                ParseInstallationPathsFailure::InvalidCodeDirectory => sprintf('The code directory must be an absolute path without "..": "%s".', $codeDirectory),
+                ParseInstallationPathsFailure::InvalidDataDirectory => sprintf('The data directory must be an absolute path without "..": "%s".', $this->configuration->paths->dataDirectory),
+                ParseInstallationPathsFailure::InvalidReleaseId => sprintf('Invalid release ID "%s".', $releaseId),
+            });
         }
         if (!is_dir($codeDirectory.'/backend') || !is_dir($codeDirectory.'/public')) {
             throw new UpdateRejected(sprintf('%s is not a release directory.', $codeDirectory));

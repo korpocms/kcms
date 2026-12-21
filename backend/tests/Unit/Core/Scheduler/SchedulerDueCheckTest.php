@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Core\Scheduler;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\Internal\Schedule;
 use Kcms\Core\Scheduler\PublicApi\ExpiryJob;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use PHPUnit\Framework\TestCase;
@@ -99,10 +98,10 @@ final class SchedulerDueCheckTest extends TestCase
     private function scheduler(): Scheduler
     {
         return new Scheduler(
-            new Persistence(new DatabaseSettings('unreachable.invalid', 3306, 'kcms', 'kcms', ''), $this->temporary->path, false),
+            new Persistence(ConfigurationFixtures::database('unreachable.invalid', 3306, 'kcms', 'kcms', ''), $this->temporary->path, false),
             $this->clock,
             new NullLogger(),
-            new InstallationPaths('/code', $this->temporary->path, 'test'),
+            ConfigurationFixtures::paths('/code', $this->temporary->path, 'test'),
         );
     }
 

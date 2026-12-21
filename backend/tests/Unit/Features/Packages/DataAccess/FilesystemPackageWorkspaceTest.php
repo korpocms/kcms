@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\DataAccess;
 
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
 use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +32,7 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         $this->directory = new TemporaryDirectory();
         mkdir($this->directory->path.'/kcms/data', 0o777, true);
         mkdir($this->directory->path.'/kcms/releases/0.1.0/backend', 0o777, true);
-        $this->workspace = new FilesystemPackageWorkspace(new InstallationPaths($this->directory->path.'/kcms/releases/0.1.0', $this->directory->path.'/kcms/data', '0.1.0'));
+        $this->workspace = new FilesystemPackageWorkspace(ConfigurationFixtures::paths($this->directory->path.'/kcms/releases/0.1.0', $this->directory->path.'/kcms/data', '0.1.0'));
     }
 
     protected function tearDown(): void

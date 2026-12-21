@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Installation;
 
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -28,7 +28,7 @@ final readonly class RestrictedDatabaseUser
             Assert::fail('The test needs DB_ROOT_PASSWORD to create a database user: run it with `docker compose run --rm php composer test:integration`.');
         }
         $this->root = new Persistence(
-            new DatabaseSettings(self::host(), self::port(), self::database(), 'root', $rootPassword),
+            ConfigurationFixtures::database(self::host(), self::port(), self::database(), 'root', $rootPassword),
             sys_get_temp_dir(),
             developmentMode: true,
         );

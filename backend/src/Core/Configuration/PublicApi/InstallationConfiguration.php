@@ -52,13 +52,13 @@ final class InstallationConfiguration
     {
         $values = $this->file(self::DATABASE);
         if (null !== $values) {
-            return new DatabaseSettings(
+            return self::settings(DatabaseSettings::parse(
                 host: self::string($values, 'host', self::DATABASE),
                 port: self::int($values, 'port', self::DATABASE),
                 name: self::string($values, 'name', self::DATABASE),
                 user: self::string($values, 'user', self::DATABASE),
                 password: self::string($values, 'password', self::DATABASE),
-            );
+            ));
         }
 
         return $this->paths->isDevelopmentRelease() ? $this->developmentDatabase() : null;
@@ -228,13 +228,18 @@ final class InstallationConfiguration
             return null;
         }
 
-        return new DatabaseSettings(
+        return self::settings(DatabaseSettings::parse(
             host: $host,
             port: (int) ($this->environment['DB_PORT'] ?? '3306'),
             name: $this->environment['DB_NAME'] ?? 'kcms',
             user: $this->environment['DB_USER'] ?? 'kcms',
             password: $this->environment['DB_PASSWORD'] ?? '',
-        );
+        ));
+    }
+
+    private static function settings(DatabaseSettings|ParseDatabaseSettingsFailure $settings): DatabaseSettings
+    {
+        return $settings instanceof DatabaseSettings ? $settings : throw new \InvalidArgumentException(sprintf('Invalid database settings: %s.', $settings->name));
     }
 
     /**

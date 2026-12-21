@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRecovery;
@@ -19,6 +18,7 @@ use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Packages\Fakes\FakeBackup;
@@ -446,6 +446,6 @@ final class UpdateRunTest extends TestCase
 
     private function workspace(): FilesystemPackageWorkspace
     {
-        return new FilesystemPackageWorkspace(new InstallationPaths($this->installation->code, $this->directory->path.'/kcms/data', $this->installation->release));
+        return new FilesystemPackageWorkspace(ConfigurationFixtures::paths($this->installation->code, $this->directory->path.'/kcms/data', $this->installation->release));
     }
 }

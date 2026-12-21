@@ -18,36 +18,59 @@ final readonly class InstallationPaths
      */
     public const string DEVELOPMENT_RELEASE = 'development';
 
-    public function __construct(
+    private function __construct(
         public string $codeDirectory,
         public string $dataDirectory,
         public string $releaseId,
-    ) {
-        foreach (['code' => $codeDirectory, 'data' => $dataDirectory] as $key => $directory) {
-            if (!str_starts_with($directory, '/') || str_contains($directory, '/../') || str_ends_with($directory, '/..')) {
-                throw new \InvalidArgumentException(sprintf('The %s directory must be an absolute path without "..": "%s".', $key, $directory));
-            }
-        }
-        if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $releaseId)) {
-            throw new \InvalidArgumentException(sprintf('Invalid release ID "%s".', $releaseId));
-        }
+    ) {}
+
+    /**
+     * Checks the directories and the release ID: from the paths file, or
+     * of a release that an update switches to.
+     */
+    #[\NoDiscard]
+    public static function parse(string $codeDirectory, string $dataDirectory, string $releaseId): ParseInstallationPathsFailure|self
+    {
+        return match (true) {
+            !self::isAbsoluteDirectory($codeDirectory) => ParseInstallationPathsFailure::InvalidCodeDirectory,
+            !self::isAbsoluteDirectory($dataDirectory) => ParseInstallationPathsFailure::InvalidDataDirectory,
+            1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $releaseId) => ParseInstallationPathsFailure::InvalidReleaseId,
+            default => new self($codeDirectory, $dataDirectory, $releaseId),
+        };
     }
 
     /**
      * Reads the array the paths file returns.
-     *
-     * @throws \InvalidArgumentException if the array is not a valid paths file
      */
-    public static function fromPathsFile(mixed $paths): self
+    #[\NoDiscard]
+    public static function parsePathsFile(mixed $paths): ParsePathsFileFailure|self
     {
         if (!is_array($paths)) {
-            throw new \InvalidArgumentException('The paths file must return an array.');
+            return ParsePathsFileFailure::NotAnArray;
         }
-        $value = static fn (string $key): string => is_string($paths[$key] ?? null) && '' !== $paths[$key]
-            ? rtrim($paths[$key], '/')
-            : throw new \InvalidArgumentException(sprintf('The paths file has no "%s" entry.', $key));
+        $entry = static fn (string $key): ?string => is_string($paths[$key] ?? null) && '' !== $paths[$key] ? rtrim($paths[$key], '/') : null;
+        $code = $entry('code');
+        $data = $entry('data');
+        $release = $entry('release');
+        if (null === $code) {
+            return ParsePathsFileFailure::MissingCodeEntry;
+        }
+        if (null === $data) {
+            return ParsePathsFileFailure::MissingDataEntry;
+        }
+        if (null === $release) {
+            return ParsePathsFileFailure::MissingReleaseEntry;
+        }
+        $parsed = self::parse($code, $data, $release);
+        if (!$parsed instanceof ParseInstallationPathsFailure) {
+            return $parsed;
+        }
 
-        return new self($value('code'), $value('data'), $value('release'));
+        return match ($parsed) {
+            ParseInstallationPathsFailure::InvalidCodeDirectory => ParsePathsFileFailure::InvalidCodeDirectory,
+            ParseInstallationPathsFailure::InvalidDataDirectory => ParsePathsFileFailure::InvalidDataDirectory,
+            ParseInstallationPathsFailure::InvalidReleaseId => ParsePathsFileFailure::InvalidReleaseId,
+        };
     }
 
     public function isDevelopmentRelease(): bool
@@ -90,5 +113,10 @@ final readonly class InstallationPaths
     public function packagesDirectory(): string
     {
         return $this->isDevelopmentRelease() ? $this->dataDirectory.'/packages' : dirname($this->dataDirectory);
+    }
+
+    private static function isAbsoluteDirectory(string $directory): bool
+    {
+        return str_starts_with($directory, '/') && !str_contains($directory, '/../') && !str_ends_with($directory, '/..');
     }
 }

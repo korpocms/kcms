@@ -6,6 +6,7 @@ namespace Kcms\Features\Installation\DataAccess;
 
 use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
+use Kcms\Core\Configuration\PublicApi\ParseDatabaseSettingsFailure;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -80,6 +81,17 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
 
     private static function settings(DatabaseConnection $connection): DatabaseSettings
     {
-        return new DatabaseSettings($connection->host, $connection->port, $connection->name, $connection->user, $connection->password);
+        $settings = DatabaseSettings::parse($connection->host, $connection->port, $connection->name, $connection->user, $connection->password);
+        if ($settings instanceof DatabaseSettings) {
+            return $settings;
+        }
+
+        // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+        throw new \InvalidArgumentException(match ($settings) {
+            ParseDatabaseSettingsFailure::EmptyHost,
+            ParseDatabaseSettingsFailure::EmptyName,
+            ParseDatabaseSettingsFailure::EmptyUser => 'Host, database name, and user must not be empty.',
+            ParseDatabaseSettingsFailure::InvalidPort => sprintf('Invalid database port %d.', $connection->port),
+        });
     }
 }

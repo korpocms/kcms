@@ -13,6 +13,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Psr\Log\NullLogger;
 
@@ -150,7 +151,7 @@ final class SystemApiTest extends DatabaseTestCase
     private function kernel(): Kernel
     {
         $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
         );
         // Its log is flushed and removed in tearDown(), before shutdown.

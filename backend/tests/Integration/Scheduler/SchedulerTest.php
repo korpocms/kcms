@@ -21,6 +21,7 @@ use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Psr\Log\NullLogger;
@@ -213,7 +214,7 @@ final class SchedulerTest extends DatabaseTestCase
             $this->persistence,
             $clock,
             new NullLogger(),
-            new InstallationPaths('/code', $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
+            ConfigurationFixtures::paths('/code', $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_values($jobs),
             [new ExpiringTable('access_session'), new ExpiringTable('access_login_attempt'), new ExpiringTable('core_log')],
         );
