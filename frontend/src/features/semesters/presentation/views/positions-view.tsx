@@ -207,12 +207,7 @@ function detail(props: Props, messages: Messages): ReactNode {
                 label: messages.common.displayName,
                 value: state.detail.displayName,
               },
-              {
-                label: messages.positions.abbreviation,
-                value: messages.positions.abbreviationValue(
-                  state.detail.abbreviation,
-                ),
-              },
+              ...abbreviationRows(state.detail.abbreviation, messages),
               {
                 label: messages.positions.kind,
                 value: kindLabel(state.detail.isCharge, messages),
@@ -393,6 +388,16 @@ function summary(
     kindLabel(position.isCharge, messages),
     position.abbreviation,
   );
+}
+
+/** The Kürzel row, left out for a position without one. */
+function abbreviationRows(
+  abbreviation: string | null,
+  messages: Messages,
+): { label: string; value: string }[] {
+  return [abbreviation]
+    .filter((value) => value !== null)
+    .map((value) => ({ label: messages.positions.abbreviation, value }));
 }
 
 function kindLabel(isCharge: boolean, messages: Messages): string {

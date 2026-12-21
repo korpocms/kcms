@@ -95,8 +95,6 @@ export const semestersMessages = defineCatalog({
       chargeHint:
         "Chargen entlastet der Convent; ihr Kürzel steht hinter dem Namen.",
       copyName: (name: string): string => `${name} (Kopie)`,
-      abbreviationValue: (abbreviation: string | null): string =>
-        abbreviation ?? "Keins",
       summary: (kind: string, abbreviation: string | null): string =>
         abbreviation === null ? kind : `${kind} · ${abbreviation}`,
       kind: "Art",
