@@ -172,3 +172,11 @@ services:
         class: Kcms\Tests\Architecture\Rules\Failures\FailureResultsCannotBeDiscarded
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tools\Architecture\PhpStan\FailureOwners
+        tags:
+            - phpstan.collector
+    -
+        class: Kcms\Tests\Architecture\Rules\Failures\EachFailureBelongsToOneFunction
+        tags:
+            - phpstan.rules.rule

@@ -39,11 +39,14 @@ abstract readonly class MessageRule implements Rule, ArchitectureRule
         $ruleName = substr(static::class, (int) strrpos(static::class, '\\') + 1);
         $errors = [];
         foreach ($this->violations($node, $scope) as $violation) {
-            $errors[] = RuleErrorBuilder::message($violation->text)
+            $error = RuleErrorBuilder::message($violation->text)
                 ->identifier('kcms.'.lcfirst($ruleName))
                 ->tip(PhpStanTip::fromMessage($this->message()->format($ruleName, $this->matrixId(), $violation->facts)))
-                ->build()
             ;
+            if (null !== $violation->file) {
+                $error = $error->file($violation->file)->line($violation->line ?? 1);
+            }
+            $errors[] = $error->build();
         }
 
         return $errors;

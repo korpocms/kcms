@@ -37,6 +37,7 @@
             <exclude>tests/Architecture/Rules/Failures/FailureReturnShapesAreAllowed.php</exclude>
             <exclude>tests/Architecture/Rules/Failures/FailureTypesAreSealedValues.php</exclude>
             <exclude>tests/Architecture/Rules/Failures/FailureResultsCannotBeDiscarded.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/EachFailureBelongsToOneFunction.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
