@@ -58,6 +58,10 @@ use Kcms\Features\System\Presentation\Api\SystemApiEntry;
  *
  * After the response, where the runtime can finish it early, the kernel
  * runs due scheduled work (ADR 033); never before the setup is finished.
+ *
+ * Its crash handler, guard(), is the only place in KCMS that catches
+ * \Throwable (ADR 036): every entry point runs through it, so a bug or an
+ * unhandled error is logged once and ends the request or cron run.
  */
 final class Kernel
 {
@@ -280,16 +284,21 @@ final class Kernel
         $log = $this->log();
 
         try {
-            if (!$this->installation()->isInstalled()) {
-                return 0;
-            }
-            $this->settleUpdate();
+            return $this->guard(
+                function (): int {
+                    if (!$this->installation()->isInstalled()) {
+                        return 0;
+                    }
+                    $this->settleUpdate();
 
-            return RunStatus::Failed === $this->scheduler()?->runDueWork(Trigger::Cron)->status ? 1 : 0;
-        } catch (\Throwable $error) {
-            $log->channel('scheduler')->critical('Cron run failed', ['exception' => $error]);
+                    return RunStatus::Failed === $this->scheduler()?->runDueWork(Trigger::Cron)->status ? 1 : 0;
+                },
+                static function (\Throwable $error) use ($log): int {
+                    $log->channel('scheduler')->critical('Cron run failed', ['exception' => $error]);
 
-            return 1;
+                    return 1;
+                },
+            );
         } finally {
             $log->flush();
         }
@@ -506,29 +515,36 @@ final class Kernel
      * Runs the handler, sends its response, runs due scheduled work if the
      * runtime can finish the response first, and writes the log after the
      * response has reached the client. Errors that escape the handler,
-     * such as an unreadable configuration file, become a bare 500.
+     * such as an unreadable configuration file, become a bare 500; when
+     * not even the log can be created, they go to the PHP error log.
      *
      * @param \Closure(Request): Response $handler
      */
     private function handle(\Closure $handler): void
     {
         $request = Request::fromGlobals();
-        $log = null;
-
-        try {
-            $log = $this->log();
-            $response = $this->isLoopback($request, $log)
-                ? new Problem(508, 'Loop Detected', 'The instance sent this request to itself.')->toResponse()
-                : $handler($request);
-            $response = $response->withHeader(self::CORRELATION_HEADER, $log->correlationId());
-        } catch (\Throwable $error) {
-            if (null === $log) {
+        $log = $this->guard(
+            fn (): Log => $this->log(),
+            static function (\Throwable $error): ?Log {
                 error_log('kcms '.$error::class.': '.$error->getMessage());
-            } else {
+
+                return null;
+            },
+        );
+        $response = null === $log ? Problem::internalError()->toResponse() : $this->guard(
+            function () use ($handler, $request, $log): Response {
+                $response = $this->isLoopback($request, $log)
+                    ? new Problem(508, 'Loop Detected', 'The instance sent this request to itself.')->toResponse()
+                    : $handler($request);
+
+                return $response->withHeader(self::CORRELATION_HEADER, $log->correlationId());
+            },
+            static function (\Throwable $error) use ($log): Response {
                 $log->channel('kernel')->critical('Request failed', ['exception' => $error]);
-            }
-            $response = Problem::internalError()->toResponse();
-        }
+
+                return Problem::internalError()->toResponse();
+            },
+        );
 
         $response->send('HEAD' !== $request->method);
         if (self::finishResponse() && null !== $log) {
@@ -576,12 +592,42 @@ final class Kernel
      */
     private function runDueWorkAfterResponse(Log $log): void
     {
+        $this->guard(
+            function (): null {
+                if ($this->installation()->isInstalled()) {
+                    $this->scheduler()?->runDueWork(Trigger::Request);
+                }
+
+                return null;
+            },
+            static function (\Throwable $error) use ($log): null {
+                $log->channel('scheduler')->critical('Scheduled work failed', ['exception' => $error]);
+
+                return null;
+            },
+        );
+    }
+
+    /**
+     * The crash handler: runs the work and, if anything escapes it, hands
+     * the error to the crash callback, which logs it and returns what the
+     * entry point answers instead. This is the only place in KCMS that
+     * catches \Throwable (ADR 036): an Unrecoverable, a bug in KCMS's own
+     * code, and every error nothing else handles end here.
+     *
+     * @template T
+     *
+     * @param \Closure(): T           $work
+     * @param \Closure(\Throwable): T $crashed
+     *
+     * @return T
+     */
+    private function guard(\Closure $work, \Closure $crashed): mixed
+    {
         try {
-            if ($this->installation()->isInstalled()) {
-                $this->scheduler()?->runDueWork(Trigger::Request);
-            }
+            return $work();
         } catch (\Throwable $error) {
-            $log->channel('scheduler')->critical('Scheduled work failed', ['exception' => $error]);
+            return $crashed($error);
         }
     }
 }
