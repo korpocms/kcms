@@ -9,3 +9,4 @@ Manage:
   name: kartellverband.manage
   label: KV-Daten bearbeiten
   description: Die Kartellverbands-Angaben der Mitglieder ändern.
+  implies: [View]

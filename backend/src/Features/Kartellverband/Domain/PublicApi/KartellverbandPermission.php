@@ -66,4 +66,17 @@ enum KartellverbandPermission: string implements Permission
     {
         return false;
     }
+
+    /**
+     * The permissions of the same feature that holding it includes (ADR 027).
+     *
+     * @return list<self>
+     */
+    public function implies(): array
+    {
+        return match ($this) {
+            self::Manage => [self::View],
+            default => [],
+        };
+    }
 }

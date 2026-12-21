@@ -9,3 +9,4 @@ Manage:
   name: semesters.manage
   label: Semester verwalten
   description: Semester und Posten anlegen, ändern, besetzen und löschen.
+  implies: [View]

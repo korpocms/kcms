@@ -42,4 +42,9 @@ final readonly class PluginPermission implements Permission
     {
         return false;
     }
+
+    public function implies(): array
+    {
+        return [];
+    }
 }

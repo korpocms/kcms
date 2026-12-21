@@ -85,6 +85,10 @@ final class Security
             }
             $names[] = $grant->permissionName();
         }
+        foreach ($grants as $grant) {
+            $names = [...$names, ...array_map(static fn (Permission $implied): string => $implied->permissionName(), $grant->implies())];
+        }
+        $names = array_values(array_unique($names));
 
         $principal = $this->principal;
         $this->principal = $this->principal()->withPermissions($names);

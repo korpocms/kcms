@@ -9,6 +9,7 @@ Manage:
   name: members.manage
   label: Mitglieder bearbeiten
   description: Mitgliedsdaten und Status ändern und Mitglieder löschen.
+  implies: [View]
 Create:
   name: members.create
   label: Mitglieder anlegen

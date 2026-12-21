@@ -18,6 +18,9 @@ permission catalog `backend/src/Features/<Feature>/Domain/permissions.yaml`
 SubmitApplication:              # the case name in PHP and TypeScript
   name: access.applications.submit
   alwaysGranted: true           # optional; every principal holds it (ADR 027)
+ManageApplications:
+  name: access.applications.manage
+  implies: [ViewApplications]   # optional; cases of this catalog it includes
 ```
 
 The generator is development tooling outside the backend and frontend

@@ -148,6 +148,7 @@ Edit:
   name: members.edit
   label: Mitglieder bearbeiten
   description: Die Daten jedes Mitglieds ändern.
+  implies: [EditOwnProfile] # holding Edit includes EditOwnProfile
 EditOwnProfile:
   name: members.profile.edit-own
   label: Eigenes Profil bearbeiten
@@ -173,6 +174,13 @@ Delete:
     which permission are marked, for example `access.users.manage` and
     `access.groupPermissions.manage`. Plugin permissions are never
     admin-only.
+-   `implies` lists cases of the same catalog that holding the
+    permission includes, typically viewing for managing. The generated
+    enum returns them, followed transitively, through `implies()`. The
+    principal holds what its granted permissions imply, and delegation
+    lends it too. A permission cannot imply itself or an `adminOnly`
+    one unless it is `adminOnly` as well. Plugin permissions imply
+    nothing.
 -   A catalog names only its own feature's permissions. No permission
     includes or requires one of another feature; where a use case spans
     features, `app` lends the steps their permissions (see Delegation in
@@ -446,6 +454,8 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Let a permission imply  Project stakeholders
+                          others of its catalog
   2026-12-22              Let groups grant        Project stakeholders
                           permissions, stored in
                           Access; add labels and

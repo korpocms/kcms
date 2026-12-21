@@ -68,6 +68,19 @@ final class PrincipalFactoryTest extends TestCase
         self::assertSame(['members.status:2', 'semesters.position:1'], $principal->groupReferences);
     }
 
+    public function testUsersAlsoHoldWhatTheirGrantsImply(): void
+    {
+        $factory = new PrincipalFactory(
+            [...self::REGISTERED, 'members.view'],
+            ['access.applications.submit'],
+            self::groupPermissions(['members.status:2' => ['members.edit']]),
+            [self::source(new SourceGrants([], [new NamedGroup('members.status:2', 'aktiv', 'Status')]))],
+            ['members.edit' => ['members.view']],
+        );
+
+        self::assertSame(['access.applications.submit', 'members.edit', 'members.view'], $factory->user(self::user(null))->permissionNames);
+    }
+
     public function testUsersAddWhatTheirGroupsGrantButNeverPermissionsReservedForAdministrators(): void
     {
         $factory = new PrincipalFactory(

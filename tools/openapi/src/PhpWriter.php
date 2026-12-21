@@ -56,6 +56,29 @@ final class PhpWriter
             ->open('{')
         ;
         $code = $this->flagMatch($code, $permissions->adminOnly, count($permissions->cases));
+        $code->close()
+            ->line()
+            ->line('/**')
+            ->line(' * The permissions of the same feature that holding it includes (ADR 027).')
+            ->line(' *')
+            ->line(' * @return list<self>')
+            ->line(' */')
+            ->line('public function implies(): array')
+            ->open('{')
+        ;
+        $implying = array_filter($permissions->implies, static fn (array $implied): bool => [] !== $implied);
+        if ([] === $implying) {
+            $code->line('return [];');
+        } else {
+            $code->open('return match ($this) {');
+            foreach ($implying as $case => $implied) {
+                $code->line("self::{$case} => [".implode(', ', array_map(static fn (string $other): string => "self::{$other}", $implied)).'],');
+            }
+            if (count($implying) < count($permissions->cases)) {
+                $code->line('default => [],');
+            }
+            $code->close('};');
+        }
 
         return $code->close()->close()->toString();
     }

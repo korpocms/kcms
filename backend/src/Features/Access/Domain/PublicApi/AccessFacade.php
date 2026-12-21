@@ -303,7 +303,21 @@ final class AccessFacade
             self::names($this->alwaysGrantedPermissions),
             $this->permissionSources,
             array_map(static fn (GrantablePermission $permission): string => $permission->name, $this->grantablePermissions()),
+            $this->impliedPermissions(),
         );
+    }
+
+    /**
+     * @return array<string, list<string>> the names each permission implies, by name
+     */
+    private function impliedPermissions(): array
+    {
+        $implied = [];
+        foreach ($this->permissions as $permission) {
+            $implied[$permission->permissionName()] ??= self::names($permission->implies());
+        }
+
+        return $implied;
     }
 
     /**

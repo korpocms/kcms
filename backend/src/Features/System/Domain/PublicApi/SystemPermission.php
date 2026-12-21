@@ -66,4 +66,14 @@ enum SystemPermission: string implements Permission
     {
         return true;
     }
+
+    /**
+     * The permissions of the same feature that holding it includes (ADR 027).
+     *
+     * @return list<self>
+     */
+    public function implies(): array
+    {
+        return [];
+    }
 }
