@@ -1,3 +1,6 @@
+# Never list directory contents (ADR 025).
+Options -Indexes
+
 RewriteEngine On
 
 # Keep the API and React application on their own entry points.
