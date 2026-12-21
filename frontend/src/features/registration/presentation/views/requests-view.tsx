@@ -7,7 +7,7 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomTabs } from "../../../../design-system/atoms/tabs/atom-tabs.tsx";
+import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -143,16 +143,20 @@ export function RequestsView(props: Props): ReactElement {
         </>
       }
       master={
-        <AtomTabs
-          label={messages.show}
-          selectedId={props.state.shown}
-          onSelectionChange={props.onShowChange}
-          items={shownOptions(messages).map((option) => ({
-            id: option.value,
-            label: option.label,
-            content: requestList(props.state, messages, format, props.onSelect),
-          }))}
-        />
+        <>
+          <AtomMenu
+            label={messages.showing(shownLabel(props.state.shown, messages))}
+            appearance="button"
+            groups={[
+              shownOptions(messages).map((option) => ({
+                id: option.value,
+                label: option.label,
+                onAction: () => props.onShowChange(option.value),
+              })),
+            ]}
+          />
+          {requestList(props.state, messages, format, props.onSelect)}
+        </>
       }
       detail={
         <>
@@ -429,6 +433,15 @@ function shownOptions(
     { value: "open", label: messages.showOpen },
     { value: "archived", label: messages.showArchived },
   ];
+}
+
+function shownLabel(shown: RequestsShown, messages: Messages): string {
+  switch (shown) {
+    case "open":
+      return messages.showOpen;
+    case "archived":
+      return messages.showArchived;
+  }
 }
 
 function emptyTitle(shown: RequestsShown, messages: Messages): string {
