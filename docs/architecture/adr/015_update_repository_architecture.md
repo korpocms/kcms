@@ -104,6 +104,37 @@ between them on its own:
 -   The core package is taken only from the official repository, whose
     key the installer contains (ADR 025).
 
+### Official repository
+
+The project publishes its packages through the GitHub organization of
+the source code, `korpocms/kcms`:
+
+-   **Location:** GitHub Pages serves the official repository at
+    `https://korpocms.github.io/kcms/`. Its name in the index and in
+    the source configuration is `kcms-official`. The Pages source is
+    "GitHub Actions"; there is no `gh-pages` branch.
+-   **Release records:** The authoritative copy of the index entries
+    (ADR 016) lives on the orphan branch `release-records` of
+    `korpocms/kcms`. Only the publish job of the signing workflow writes
+    to it. The pages are always built from this branch, never from the
+    published site.
+-   **Archives:** Every release tag's archives are attached to its
+    GitHub Release. GitHub Releases are the durable store. The pages
+    carry a copy of every archive the index lists, because the updater
+    follows redirects only within one origin.
+-   **Retention:** For each package, the index lists the newest version
+    that is not a pre-release in every major.minor line. It also lists
+    every version among the newest 10, pre-releases included.
+    Pre-releases appear only through this second rule. Pruned versions
+    stay downloadable from GitHub Releases.
+
+The updater installs the newest candidate directly, so an installation
+that lags behind needs no intermediate versions. Keeping one version
+per major.minor line still serves installations held back on an older
+line, for example by a compatibility requirement: they find the best
+version of their line even after 10 newer releases. The newest 10 keep
+recent pre-releases available for testing.
+
 ## Rationale
 
 A static repository is inexpensive and sufficient for version discovery
@@ -176,6 +207,13 @@ protection.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Host the official       Project stakeholders
+                          repository on GitHub
+                          Pages; keep release
+                          records on an orphan
+                          branch; define the
+                          retention rule
+
   2026-12-20              Bind packages to their  Project stakeholders
                           source repository; keep
                           repositories public
