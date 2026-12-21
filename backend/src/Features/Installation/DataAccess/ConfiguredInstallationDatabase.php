@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Installation\DataAccess;
+
+use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
+use Kcms\Features\Installation\Domain\Model\DatabaseSuggestion;
+use Kcms\Features\Installation\Domain\Ports\InstallationDatabase;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The database connection in config/database.php (ADR 019) and the core
+ * migrations of the active release (ADR 007). Each step connects on its
+ * own, because the application's database handle exists only once the
+ * setup is finished.
+ */
+final readonly class ConfiguredInstallationDatabase implements InstallationDatabase
+{
+    public function __construct(
+        private InstallationConfiguration $configuration,
+        private LoggerInterface $logger,
+    ) {}
+
+    public function test(DatabaseConnection $connection): ?string
+    {
+        try {
+            $persistence = $this->persistence(self::settings($connection));
+            $persistence->connection()->executeQuery('SELECT 1')->fetchOne();
+            $persistence->connection()->close();
+
+            return null;
+        } catch (\Throwable $error) {
+            return $error->getMessage();
+        }
+    }
+
+    public function save(DatabaseConnection $connection): void
+    {
+        $this->configuration->writeDatabase(self::settings($connection));
+    }
+
+    public function suggestion(): ?DatabaseSuggestion
+    {
+        if (!$this->configuration->paths->isDevelopmentRelease()) {
+            return null;
+        }
+        $settings = $this->configuration->database();
+
+        return null === $settings ? null : new DatabaseSuggestion($settings->host, $settings->port, $settings->name, $settings->user);
+    }
+
+    public function migrate(): array
+    {
+        $settings = $this->configuration->database() ?? throw new \LogicException('No database is configured.');
+        $persistence = $this->persistence($settings);
+
+        try {
+            return new MigrationRunner($persistence, $this->logger)->migrate(MigrationSet::core($this->configuration->paths));
+        } finally {
+            $persistence->connection()->close();
+        }
+    }
+
+    private function persistence(DatabaseSettings $settings): Persistence
+    {
+        return new Persistence($settings, $this->configuration->cacheDirectory(), $this->configuration->paths->isDevelopmentRelease());
+    }
+
+    private static function settings(DatabaseConnection $connection): DatabaseSettings
+    {
+        return new DatabaseSettings($connection->host, $connection->port, $connection->name, $connection->user, $connection->password);
+    }
+}
