@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Core\Security;
 
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\Group;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -73,6 +74,20 @@ final class SecurityTest extends TestCase
 
         self::assertSame(['a', 'b'], $principal->permissionNames);
         self::assertTrue($principal->isAnonymous());
+    }
+
+    public function testPrincipalsBelongToTheirGroupsOnly(): void
+    {
+        $group = new class implements Group {
+            public function groupReference(): string
+            {
+                return 'semesters.position:p-1';
+            }
+        };
+
+        self::assertTrue(Principal::user(new UserReference('u-1'), [], ['semesters.position:p-1'])->belongsTo($group));
+        self::assertFalse(Principal::user(new UserReference('u-1'), [])->belongsTo($group));
+        self::assertSame([], Principal::anonymous()->groupReferences);
     }
 
     public function testUserReferencesAreOpaqueComparableValues(): void

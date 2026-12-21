@@ -6,43 +6,49 @@ namespace Kcms\Core\Security\PublicApi;
 
 /**
  * The caller of a request (ADR 027): a user, or an anonymous visitor, with
- * the names of the permissions granted to it. It knows nothing about
- * roles; the feature that owns users computes the names.
+ * the names of the permissions granted to it and the references of the
+ * groups it belongs to (ADR 036). It knows nothing about where they come
+ * from; the feature that owns users computes them.
  */
 final readonly class Principal
 {
     /** @var list<string> */
     public array $permissionNames;
 
+    /** @var list<string> */
+    public array $groupReferences;
+
     /**
      * @param list<string> $permissionNames
+     * @param list<string> $groupReferences
      */
     private function __construct(
         public ?UserReference $user,
         array $permissionNames,
+        array $groupReferences,
     ) {
-        $names = array_values(array_unique($permissionNames));
-        sort($names);
-        $this->permissionNames = $names;
+        $this->permissionNames = self::sorted($permissionNames);
+        $this->groupReferences = self::sorted($groupReferences);
     }
 
     /**
      * A visitor without a session, holding the given permissions, which
-     * are those of the Visitor role (ADR 030).
+     * are those always granted (ADR 027). It belongs to no group.
      *
      * @param list<string> $permissionNames
      */
     public static function anonymous(array $permissionNames = []): self
     {
-        return new self(null, $permissionNames);
+        return new self(null, $permissionNames, []);
     }
 
     /**
      * @param list<string> $permissionNames
+     * @param list<string> $groupReferences
      */
-    public static function user(UserReference $user, array $permissionNames): self
+    public static function user(UserReference $user, array $permissionNames, array $groupReferences = []): self
     {
-        return new self($user, $permissionNames);
+        return new self($user, $permissionNames, $groupReferences);
     }
 
     public function isAnonymous(): bool
@@ -53,5 +59,23 @@ final readonly class Principal
     public function holds(Permission $permission): bool
     {
         return in_array($permission->permissionName(), $this->permissionNames, true);
+    }
+
+    public function belongsTo(Group $group): bool
+    {
+        return in_array($group->groupReference(), $this->groupReferences, true);
+    }
+
+    /**
+     * @param list<string> $values
+     *
+     * @return list<string>
+     */
+    private static function sorted(array $values): array
+    {
+        $values = array_values(array_unique($values));
+        sort($values);
+
+        return $values;
     }
 }
