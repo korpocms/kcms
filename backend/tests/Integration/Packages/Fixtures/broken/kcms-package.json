@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "broken-fixture",
+  "type": "plugin",
+  "version": "1.0.0",
+  "name": "Broken fixture",
+  "publisher": "KCMS tests",
+  "requires": { "php": ">=8.5", "contract": "^0.1" },
+  "backend": { "entry": "KcmsPlugin\\BrokenFixture\\BrokenPlugin", "autoload": "backend/src" }
+}
