@@ -2,15 +2,21 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
+import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
 
@@ -44,9 +50,18 @@ export type AccountChoiceOption =
     };
 
 /**
- * What the last change brought.
+ * A change that went wrong and stays in place until the next one:
+ * refused by the server, or failed.
  */
-export type ChangeNotice = "none" | "saved" | "refused" | "failed";
+export type ChangeNotice = "none" | "refused" | "failed";
+
+/**
+ * The success toast of the last change that was done: what it did, and a
+ * key that is new for every success.
+ */
+export type ChangeToast =
+  | { readonly kind: "none" }
+  | { readonly kind: "saved" | "deleted"; readonly key: number };
 
 /**
  * Whether the buttons that change data can be pressed, or a change is
@@ -68,11 +83,13 @@ export type FieldValue =
   | { readonly kind: "value"; readonly text: string };
 
 /**
- * The member list: loading, failed, or the members with their status.
+ * The member list: loading, failed, empty, or the members with their
+ * status.
  */
 export type MemberListState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
+  | { readonly kind: "empty" }
   | {
       readonly kind: "loaded";
       readonly members: readonly {
@@ -159,6 +176,7 @@ export type MemberDialogState =
   | {
       readonly kind: "fields";
       readonly title: string;
+      readonly presentation: EditDialogPresentationRole;
       readonly fields: readonly {
         readonly key: string;
         readonly label: string;
@@ -175,6 +193,14 @@ export type MemberDialogState =
        */
       readonly choices: readonly AccountChoiceOption[];
       readonly accountId: string;
+    }
+  /** Asks before the chosen member is deleted. */
+  | { readonly kind: "delete"; readonly name: string }
+  /** Asks before a recorded status change is removed. */
+  | {
+      readonly kind: "remove-status";
+      readonly status: StatusLabel;
+      readonly since: string;
     };
 
 /**
@@ -185,8 +211,9 @@ export type MembersState = {
   readonly selectedId: string | undefined;
   readonly detail: MemberDetailState;
   readonly dialog: MemberDialogState;
-  /** How the last change ended, shown in the open popup or on the page. */
+  /** A change that went wrong, shown in the open popup or on the page. */
   readonly notice: ChangeNotice;
+  readonly toast: ChangeToast;
   readonly busy: BusyState;
 };
 
@@ -223,38 +250,55 @@ export function MembersView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   return (
     <TemplateMasterDetail
-      navigation={props.navigation}
-      master={
+      navigation={
         <>
-          <AtomButton
-            label={messages.members.create}
-            appearance="secondary"
-            onPress={props.onCreate}
+          {props.navigation}
+          <OrgPageHeader
+            title={messages.members.list}
+            description={messages.members.description}
+            primaryAction={{
+              label: messages.members.create,
+              onPress: props.onCreate,
+            }}
           />
-          {memberList(props.state, messages, props.onSelect)}
         </>
       }
+      master={memberList(props, messages)}
       detail={
         <>
           {pageNotice(props.state, messages)}
           {detail(props, messages)}
           {dialog(props, messages)}
+          <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
 }
 
-function memberList(
-  state: MembersState,
-  messages: Messages,
-  onSelect: (id: string) => void,
-): ReactNode {
+function memberList(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
   switch (state.list.kind) {
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
+      return (
+        <OrgItemList
+          label={messages.members.list}
+          emptyText={messages.members.empty}
+          items={[]}
+          loadingLabel={messages.common.loading}
+        />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "empty":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.info}
+          title={messages.members.empty}
+          message={messages.members.emptyMessage}
+          action={{ label: messages.members.create, onPress: props.onCreate }}
+        />
+      );
     case "loaded":
       return (
         <OrgItemList
@@ -266,7 +310,7 @@ function memberList(
             detail: statusText(member.status, messages),
           }))}
           selectedId={state.selectedId}
-          onSelect={onSelect}
+          onSelect={props.onSelect}
         />
       );
   }
@@ -284,13 +328,19 @@ function detail(props: Props, messages: Messages): ReactNode {
         />
       );
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
+      return (
+        <>
+          <AtomSkeleton shape="line" label={messages.common.loading} />
+          <AtomSkeleton shape="block" />
+          <AtomSkeleton shape="block" />
+        </>
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
     case "existing":
       return (
         <>
-          <AtomText text={state.detail.title} font="title" element="h1" />
+          <AtomText text={state.detail.title} font="title" element="h2" />
           <OrgDataSection
             title={messages.members.names}
             rows={[
@@ -364,7 +414,7 @@ function fieldGroups(
 ): ReactNode {
   switch (groups.kind) {
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
+      return <AtomSkeleton shape="block" label={messages.common.loading} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
     case "loaded":
@@ -445,6 +495,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...common}
           title={messages.members.editGroup(state.dialog.title)}
+          presentation={state.dialog.presentation}
           notice={fieldsNotice(state.notice, messages)}
           fields={state.dialog.fields.map((field) => (
             <MolTextField
@@ -476,6 +527,37 @@ function dialog(props: Props, messages: Messages): ReactNode {
               onChange={props.onAccountChange}
             />
           }
+        />
+      );
+    case "delete":
+      return (
+        <OrgConfirmDialog
+          isOpen={true}
+          title={messages.members.deleteTitle}
+          description={messages.members.deleteConsequence(state.dialog.name)}
+          confirmLabel={messages.common.delete}
+          cancelLabel={messages.common.cancel}
+          confirmState={state.busy}
+          onConfirm={props.onDialogSubmit}
+          onClose={props.onDialogClose}
+        />
+      );
+    case "remove-status":
+      return (
+        <OrgConfirmDialog
+          isOpen={true}
+          title={messages.members.removeStatusTitle}
+          description={messages.members.removeStatusConsequence(
+            messages.members.since(
+              statusText(state.dialog.status, messages),
+              state.dialog.since,
+            ),
+          )}
+          confirmLabel={messages.common.remove}
+          cancelLabel={messages.common.cancel}
+          confirmState={state.busy}
+          onConfirm={props.onDialogSubmit}
+          onClose={props.onDialogClose}
         />
       );
   }
@@ -549,12 +631,14 @@ function valueText(value: FieldValue, messages: Messages): string {
 }
 
 /**
- * The page shows only that a change was saved; refusals and failures
- * appear in the popup that caused them.
+ * Refusals and failures of an edit popup appear in it; those of a
+ * confirmation, which closes, and of other changes appear on the page.
  */
 function pageNotice(state: MembersState, messages: Messages): ReactNode {
   switch (state.dialog.kind) {
     case "none":
+    case "delete":
+    case "remove-status":
       return changeNotice(state.notice, messages);
     case "create":
     case "rename":
@@ -569,8 +653,6 @@ function changeNotice(notice: ChangeNotice, messages: Messages): ReactNode {
   switch (notice) {
     case "none":
       return null;
-    case "saved":
-      return <MolNotice tone="info" text={messages.common.saved} />;
     case "refused":
       return <MolNotice tone="danger" text={messages.common.refused} />;
     case "failed":
@@ -587,7 +669,6 @@ function fieldsNotice(notice: ChangeNotice, messages: Messages): ReactNode {
     case "refused":
       return <MolNotice tone="danger" text={messages.members.fieldsRefused} />;
     case "none":
-    case "saved":
     case "failed":
       return changeNotice(notice, messages);
   }
@@ -601,7 +682,6 @@ function accountNotice(notice: ChangeNotice, messages: Messages): ReactNode {
     case "refused":
       return <MolNotice tone="danger" text={messages.members.accountRefused} />;
     case "none":
-    case "saved":
     case "failed":
       return changeNotice(notice, messages);
   }
@@ -645,5 +725,27 @@ function statusTitle(mode: "new" | "correct", messages: Messages): string {
       return messages.members.addStatusTitle;
     case "correct":
       return messages.members.editStatusTitle;
+  }
+}
+
+/**
+ * The toast of the last success, worded for what it did.
+ */
+export function toastState(toast: ChangeToast, messages: Messages): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "saved":
+      return {
+        status: "shown",
+        key: String(toast.key),
+        message: messages.common.saved,
+      };
+    case "deleted":
+      return {
+        status: "shown",
+        key: String(toast.key),
+        message: messages.common.deleted,
+      };
   }
 }

@@ -22,6 +22,7 @@ const loaded: MembersState = {
   detail: { kind: "none" },
   dialog: { kind: "none" },
   notice: "none",
+  toast: { kind: "none" },
   busy: "enabled",
 };
 
@@ -108,7 +109,12 @@ export const Loading = meta.story({
 
 export const DataRecord = meta.story({
   args: {
-    state: { ...loaded, selectedId: "m-1", notice: "saved", detail: maxMuster },
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      toast: { kind: "saved", key: 1 },
+      detail: maxMuster,
+    },
   },
   play: async ({ args, canvas }) => {
     const [history] = canvas.getAllByRole("list", { name: "Statusverlauf" });
@@ -258,6 +264,7 @@ export const FieldsDialog = meta.story({
       dialog: {
         kind: "fields",
         title: "Kartellverband",
+        presentation: "dialog",
         fields: [
           {
             key: "kvNumber",
@@ -312,6 +319,82 @@ export const AccountDialog = meta.story({
     await userEvent.selectOptions(select as HTMLElement, "u-2");
     await expect(args.onAccountChange).toHaveBeenCalledWith("u-2");
   },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...loaded, list: { kind: "empty" } } },
+  play: async ({ args, canvas }) => {
+    const buttons = canvas.getAllByRole("button", { name: "Mitglied anlegen" });
+    await userEvent.click(buttons[buttons.length - 1] as HTMLElement);
+    await expect(args.onCreate).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const LongFieldsPanel = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      dialog: {
+        kind: "fields",
+        title: "Kontakt",
+        presentation: "side-panel",
+        fields: [
+          "Straße",
+          "PLZ",
+          "Ort",
+          "Land",
+          "Telefon",
+          "Mobil",
+          "E-Mail",
+        ].map((label) => ({
+          key: label,
+          label,
+          value: "",
+          hint: undefined,
+          problem: "none" as const,
+        })),
+      },
+    },
+  },
+});
+
+export const DeleteConfirm = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      dialog: { kind: "delete", name: "Max Muster" },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [confirm] = body.getAllByRole("button", { name: "Löschen" });
+    await userEvent.click(confirm as HTMLElement);
+    await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const RemoveStatusConfirm = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      busy: "pending",
+      dialog: {
+        kind: "remove-status",
+        status: { kind: "status", name: "Fux" },
+        since: "2020-10-15",
+      },
+    },
+  },
+});
+
+export const Deleted = meta.story({
+  args: { state: { ...loaded, toast: { kind: "deleted", key: 1 } } },
 });
 
 export const Failed = meta.story({

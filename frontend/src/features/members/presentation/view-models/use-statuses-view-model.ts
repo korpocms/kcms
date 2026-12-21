@@ -5,10 +5,16 @@ import type { StatusesState, StatusForm } from "../views/statuses-view";
 import { statusesQuery } from "./member-queries";
 import { useChange } from "./use-change";
 
-type Selection =
+/**
+ * The popup being edited: none, a new status, the chosen one, or the
+ * question before deleting it.
+ */
+type Dialog =
   | { readonly kind: "none" }
-  | { readonly kind: "new" }
-  | { readonly kind: "existing"; readonly id: string };
+  | { readonly kind: "create" | "edit"; readonly form: StatusForm }
+  | { readonly kind: "delete" };
+
+const NO_DIALOG: Dialog = { kind: "none" };
 
 const EMPTY_FORM: StatusForm = {
   displayName: "",
@@ -20,18 +26,22 @@ const EMPTY_FORM: StatusForm = {
  * The state and actions of the status administration.
  */
 export function useStatusesViewModel(facade: MembersFacade) {
-  const [selection, setSelection] = useState<Selection>({ kind: "none" });
-  const [form, setForm] = useState<StatusForm>(EMPTY_FORM);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
   const change = useChange();
   const queryClient = useQueryClient();
   const statuses = useQuery(statusesQuery(facade));
-  const selectedId = selection.kind === "existing" ? selection.id : undefined;
   const selected = statuses.data?.find((status) => status.id === selectedId);
 
-  const select = (next: Selection, nextForm: StatusForm): void => {
-    setSelection(next);
-    setForm(nextForm);
+  const open = (next: Dialog): void => {
     change.clearNotice();
+    setDialog(next);
+  };
+  const close = (): void => setDialog(NO_DIALOG);
+  const setForm = (update: (form: StatusForm) => StatusForm): void => {
+    if (dialog.kind === "create" || dialog.kind === "edit") {
+      setDialog({ ...dialog, form: update(dialog.form) });
+    }
   };
 
   const state: StatusesState = {
@@ -39,55 +49,83 @@ export function useStatusesViewModel(facade: MembersFacade) {
       ? { kind: "loading" }
       : statuses.isError
         ? { kind: "failed" }
-        : { kind: "loaded", statuses: statuses.data },
+        : statuses.data.length === 0
+          ? { kind: "empty" }
+          : { kind: "loaded", statuses: statuses.data },
     selectedId,
     detail:
-      selection.kind === "none"
+      selected === undefined
         ? { kind: "none" }
-        : selection.kind === "new"
-          ? { kind: "new", form }
-          : { kind: "existing", title: selected?.displayName ?? "", form },
+        : {
+            kind: "existing",
+            displayName: selected.displayName,
+            isMember: selected.isMember,
+          },
+    dialog:
+      dialog.kind === "delete"
+        ? { kind: "delete", name: selected?.displayName ?? "" }
+        : dialog,
     notice: change.notice,
+    toast: change.toast,
     busy: change.busy,
   };
 
   return {
     state,
     onSelect: (id: string) => {
-      const status = statuses.data?.find((candidate) => candidate.id === id);
-      select(
-        { kind: "existing", id },
-        {
+      close();
+      change.clearNotice();
+      setSelectedId(id);
+    },
+    onCreate: () => open({ kind: "create", form: EMPTY_FORM }),
+    onEdit: () =>
+      open({
+        kind: "edit",
+        form: {
           ...EMPTY_FORM,
-          displayName: status?.displayName ?? "",
-          isMember: status?.isMember === false ? "no" : "yes",
+          displayName: selected?.displayName ?? "",
+          isMember: selected?.isMember === false ? "no" : "yes",
         },
-      );
-    },
-    onCreate: () => select({ kind: "new" }, EMPTY_FORM),
+      }),
+    onDelete: () => open({ kind: "delete" }),
     onDisplayNameChange: (displayName: string) =>
-      setForm({ ...form, displayName, nameProblem: "none" }),
+      setForm((form) => ({ ...form, displayName, nameProblem: "none" })),
     onIsMemberChange: (value: string) =>
-      setForm({ ...form, isMember: value === "no" ? "no" : "yes" }),
-    onSave: () => {
-      if (form.displayName.trim() === "") {
-        setForm({ ...form, nameProblem: "invalid" });
-        return;
-      }
-      change.run(
-        () =>
-          facade.saveStatus(
-            selectedId ?? null,
-            form.displayName,
-            form.isMember === "yes",
-          ),
-        () => {
-          if (selection.kind === "new") {
-            setSelection({ kind: "none" });
+      setForm((form) => ({ ...form, isMember: value === "no" ? "no" : "yes" })),
+    onDialogSubmit: () => {
+      switch (dialog.kind) {
+        case "none":
+          return;
+        case "delete":
+          if (selectedId !== undefined) {
+            change.run(() => facade.deleteStatus(selectedId), {
+              onDone: () => setSelectedId(undefined),
+              onEnd: close,
+              toast: "deleted",
+            });
           }
-        },
-      );
+          return;
+        case "create":
+        case "edit": {
+          const form = dialog.form;
+          if (form.displayName.trim() === "") {
+            setDialog({ ...dialog, form: { ...form, nameProblem: "invalid" } });
+            return;
+          }
+          change.run(
+            () =>
+              facade.saveStatus(
+                dialog.kind === "edit" ? (selectedId ?? null) : null,
+                form.displayName,
+                form.isMember === "yes",
+              ),
+            { onDone: close },
+          );
+          return;
+        }
+      }
     },
+    onDialogClose: close,
     onMove: (id: string, toIndex: number) => {
       const list = statuses.data ?? [];
       const moved = list.find((status) => status.id === id);
@@ -101,14 +139,6 @@ export function useStatusesViewModel(facade: MembersFacade) {
       change.run(() =>
         facade.reorderStatuses(order.map((status) => status.id)),
       );
-    },
-    onDelete: () => {
-      if (selectedId !== undefined) {
-        change.run(
-          () => facade.deleteStatus(selectedId),
-          () => setSelection({ kind: "none" }),
-        );
-      }
     },
   };
 }

@@ -9,6 +9,7 @@ export const membersMessages = defineCatalog({
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
       saved: "Gespeichert.",
+      deleted: "Gelöscht.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
@@ -23,8 +24,12 @@ export const membersMessages = defineCatalog({
     },
     members: {
       list: "Mitglieder",
+      description:
+        "Stammdaten, Statusverlauf und Benutzerkonto der Mitglieder.",
       empty: "Noch keine Mitglieder.",
-      create: "Neues Mitglied",
+      emptyMessage:
+        "Lege das erste Mitglied an, um seine Stammdaten und seinen Status zu pflegen.",
+      create: "Mitglied anlegen",
       newTitle: "Neues Mitglied",
       firstName: "Vorname",
       lastName: "Nachname",
@@ -33,6 +38,12 @@ export const membersMessages = defineCatalog({
       editGroup: (group: string): string => `${group} bearbeiten`,
       emptyValue: "Nicht angegeben",
       delete: "Mitglied löschen",
+      deleteTitle: "Mitglied löschen?",
+      deleteConsequence: (name: string): string =>
+        `${name} wird mit Statusverlauf und allen Angaben gelöscht. Das lässt sich nicht rückgängig machen.`,
+      removeStatusTitle: "Status entfernen?",
+      removeStatusConsequence: (change: string): string =>
+        `„${change}“ wird aus dem Statusverlauf entfernt.`,
       fieldMissing: "Bitte fülle dieses Feld aus.",
       fieldTooLong: "Die Eingabe ist zu lang.",
       fieldInvalid: "Die Eingabe hat nicht die erwartete Form.",
@@ -59,9 +70,19 @@ export const membersMessages = defineCatalog({
         "Das ging nicht: Das Konto gehört schon zu einem anderen Mitglied oder existiert nicht mehr.",
     },
     statuses: {
+      title: "Mitgliedsstatus",
+      description:
+        "Die Status, die ein Mitglied haben kann, in ihrer Reihenfolge.",
       list: "Status, zum Sortieren ziehen",
       empty: "Noch keine Status.",
-      create: "Neuer Status",
+      emptyMessage:
+        "Lege Status wie Fux oder Bursch an, um sie Mitgliedern einzutragen.",
+      create: "Status anlegen",
+      editTitle: "Status bearbeiten",
+      delete: "Status löschen",
+      deleteTitle: "Status löschen?",
+      deleteConsequence: (name: string): string =>
+        `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       newTitle: "Neuer Status",
       displayName: "Bezeichnung",
       nameMissing: "Bitte gib eine Bezeichnung an.",

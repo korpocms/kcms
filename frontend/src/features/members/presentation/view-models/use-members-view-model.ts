@@ -55,7 +55,9 @@ type Dialog =
       /** The chosen account, or NO_ACCOUNT. */
       readonly accountId: string;
       readonly checked: boolean;
-    };
+    }
+  | { readonly kind: "delete" }
+  | { readonly kind: "remove-status"; readonly changeId: string };
 
 const NO_DIALOG: Dialog = { kind: "none" };
 
@@ -109,14 +111,16 @@ export function useMembersViewModel(
       ? { kind: "loading" }
       : members.isError
         ? { kind: "failed" }
-        : {
-            kind: "loaded",
-            members: members.data.map((entry) => ({
-              id: entry.id,
-              name: `${entry.firstName} ${entry.lastName}`,
-              status: statusLabel(entry.statusId, statusList),
-            })),
-          },
+        : members.data.length === 0
+          ? { kind: "empty" }
+          : {
+              kind: "loaded",
+              members: members.data.map((entry) => ({
+                id: entry.id,
+                name: `${entry.firstName} ${entry.lastName}`,
+                status: statusLabel(entry.statusId, statusList),
+              })),
+            },
     selectedId,
     detail: detailState(
       selectedId,
@@ -125,8 +129,16 @@ export function useMembersViewModel(
       statusList,
       accountList,
     ),
-    dialog: dialogState(dialog, statusList, groups, accountList, selectedId),
+    dialog: dialogState(
+      dialog,
+      statusList,
+      groups,
+      accountList,
+      selectedId,
+      member.data,
+    ),
     notice: change.notice,
+    toast: change.toast,
     busy: change.busy,
   };
 
@@ -146,11 +158,7 @@ export function useMembersViewModel(
         lastName: member.data?.lastName ?? "",
         checked: false,
       }),
-    onDelete: () => {
-      if (selectedId !== undefined) {
-        change.run(() => facade.deleteMember(selectedId), onDeselect);
-      }
-    },
+    onDelete: () => open({ kind: "delete" }),
     onAddStatusChange: () =>
       open({
         kind: "status",
@@ -173,12 +181,8 @@ export function useMembersViewModel(
         });
       }
     },
-    onRemoveStatusChange: (changeId: string) => {
-      if (selectedId !== undefined) {
-        change.clearNotice();
-        change.run(() => facade.removeStatusChange(selectedId, changeId));
-      }
-    },
+    onRemoveStatusChange: (changeId: string) =>
+      open({ kind: "remove-status", changeId }),
     onEditFields: (groupKey: string) => {
       const group = groups.find((candidate) => candidate.key === groupKey);
       open({
@@ -230,11 +234,44 @@ export function useMembersViewModel(
       if (dialog.kind === "none") {
         return;
       }
+      switch (dialog.kind) {
+        case "delete":
+          if (selectedId !== undefined) {
+            change.run(() => facade.deleteMember(selectedId), {
+              onDone: onDeselect,
+              onEnd: close,
+              toast: "deleted",
+            });
+          }
+          return;
+        case "remove-status":
+          if (selectedId !== undefined) {
+            const changeId = dialog.changeId;
+            change.run(() => facade.removeStatusChange(selectedId, changeId), {
+              onEnd: close,
+              toast: "deleted",
+            });
+          }
+          return;
+        case "create":
+        case "rename":
+        case "status":
+        case "fields":
+        case "account":
+          break;
+      }
       const checked: Dialog = { ...dialog, checked: true };
       setDialog(checked);
       if (
         hasProblems(
-          dialogState(checked, statusList, groups, accountList, selectedId),
+          dialogState(
+            checked,
+            statusList,
+            groups,
+            accountList,
+            selectedId,
+            member.data,
+          ),
         )
       ) {
         return;
@@ -243,7 +280,7 @@ export function useMembersViewModel(
         case "create":
           change.run(
             () => facade.saveMember(null, dialog.firstName, dialog.lastName),
-            close,
+            { onDone: close },
           );
           return;
         case "rename":
@@ -255,7 +292,7 @@ export function useMembersViewModel(
                   dialog.firstName,
                   dialog.lastName,
                 ),
-              close,
+              { onDone: close },
             );
           }
           return;
@@ -276,7 +313,7 @@ export function useMembersViewModel(
                       dialog.statusId,
                       dialog.since,
                     ),
-              close,
+              { onDone: close },
             );
           }
           return;
@@ -291,7 +328,7 @@ export function useMembersViewModel(
             change.run(
               () =>
                 facade.saveMemberFields(selectedId, dialog.groupKey, values),
-              close,
+              { onDone: close },
             );
           }
           return;
@@ -303,7 +340,7 @@ export function useMembersViewModel(
                   selectedId,
                   dialog.accountId === NO_ACCOUNT ? null : dialog.accountId,
                 ),
-              close,
+              { onDone: close },
             );
           }
           return;
@@ -402,6 +439,7 @@ function dialogState(
   groups: readonly MemberFieldGroupView[],
   accounts: readonly MemberAccountChoice[],
   selectedId: string | undefined,
+  member: MemberDetails | undefined,
 ): MemberDialogState {
   switch (dialog.kind) {
     case "none":
@@ -439,6 +477,8 @@ function dialogState(
       return {
         kind: "fields",
         title: group?.title ?? "",
+        // A long form gets more room than a dialog.
+        presentation: (group?.fields.length ?? 0) > 6 ? "side-panel" : "dialog",
         fields: (group?.fields ?? []).map((field) => {
           const value = dialog.values[field.key] ?? "";
           return {
@@ -472,6 +512,21 @@ function dialogState(
         ],
         accountId: dialog.accountId,
       };
+    case "delete":
+      return {
+        kind: "delete",
+        name: `${member?.firstName ?? ""} ${member?.lastName ?? ""}`,
+      };
+    case "remove-status": {
+      const recorded = member?.statusChanges.find(
+        (candidate) => candidate.id === dialog.changeId,
+      );
+      return {
+        kind: "remove-status",
+        status: statusLabel(recorded?.statusId ?? null, statuses),
+        since: recorded?.since ?? "",
+      };
+    }
   }
 }
 
@@ -508,6 +563,8 @@ function hasProblems(dialog: MemberDialogState): boolean {
     case "fields":
       return dialog.fields.some((field) => field.problem !== "none");
     case "account":
+    case "delete":
+    case "remove-status":
       return false;
   }
 }

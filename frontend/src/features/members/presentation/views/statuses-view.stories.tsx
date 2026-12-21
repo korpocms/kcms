@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { type StatusesState, StatusesView } from "./statuses-view";
 
@@ -12,8 +12,16 @@ const loaded: StatusesState = {
   },
   selectedId: undefined,
   detail: { kind: "none" },
+  dialog: { kind: "none" },
   notice: "none",
+  toast: { kind: "none" },
   busy: "enabled",
+};
+
+const fux: StatusesState = {
+  ...loaded,
+  selectedId: "s-1",
+  detail: { kind: "existing", displayName: "Fux", isMember: true },
 };
 
 const form = {
@@ -27,6 +35,7 @@ const meta = preview.meta({
   component: StatusesView,
   parameters: {
     layout: "fullscreen",
+    overlay: true,
     screenshot: { widths: [390, 1280] },
   },
   args: {
@@ -34,31 +43,35 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onCreate: fn(),
-    onDisplayNameChange: fn(),
-    onMove: fn(),
-    onIsMemberChange: fn(),
-    onSave: fn(),
+    onEdit: fn(),
     onDelete: fn(),
+    onDisplayNameChange: fn(),
+    onIsMemberChange: fn(),
+    onMove: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
   },
 });
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
-    const [create] = canvas.getAllByRole("button", { name: "Neuer Status" });
-    await userEvent.click(create);
+    const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
+    await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
   },
 });
 
 export const Existing = meta.story({
-  args: {
-    state: {
-      ...loaded,
-      selectedId: "s-1",
-      notice: "saved",
-      detail: { kind: "existing", title: "Fux", form },
-    },
+  args: { state: { ...fux, toast: { kind: "saved", key: 1 } } },
+  play: async ({ args, canvas }) => {
+    const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    await userEvent.click(edit as HTMLElement);
+    await expect(args.onEdit).toHaveBeenCalledTimes(1);
   },
+});
+
+export const EditDialog = meta.story({
+  args: { state: { ...fux, dialog: { kind: "edit", form } } },
 });
 
 export const NewWithProblems = meta.story({
@@ -66,8 +79,9 @@ export const NewWithProblems = meta.story({
     state: {
       ...loaded,
       notice: "refused",
-      detail: {
-        kind: "new",
+      busy: "pending",
+      dialog: {
+        kind: "create",
         form: {
           ...form,
           displayName: "",
@@ -77,6 +91,26 @@ export const NewWithProblems = meta.story({
       },
     },
   },
+});
+
+export const DeleteConfirm = meta.story({
+  args: { state: { ...fux, dialog: { kind: "delete", name: "Fux" } } },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [confirm] = body.getAllByRole("button", { name: "Löschen" });
+    await userEvent.click(confirm as HTMLElement);
+    await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const Deleted = meta.story({
+  args: {
+    state: { ...loaded, notice: "none", toast: { kind: "deleted", key: 1 } },
+  },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...loaded, list: { kind: "empty" } } },
 });
 
 export const Loading = meta.story({

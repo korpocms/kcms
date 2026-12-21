@@ -1,24 +1,34 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
-import type { BusyState, ChangeNotice, FieldProblem } from "./members-view";
+import {
+  type BusyState,
+  type ChangeNotice,
+  type ChangeToast,
+  type FieldProblem,
+  toastState,
+} from "./members-view";
 
 /**
- * The status list: loading, failed, or the statuses.
+ * The status list: loading, failed, empty, or the statuses.
  */
 export type StatusListState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
+  | { readonly kind: "empty" }
   | {
       readonly kind: "loaded";
       readonly statuses: readonly {
@@ -38,16 +48,25 @@ export type StatusForm = {
 };
 
 /**
- * The details: nothing chosen, a new status, or an existing one.
+ * The details: nothing chosen, or the chosen status.
  */
 export type StatusDetailState =
   | { readonly kind: "none" }
-  | { readonly kind: "new"; readonly form: StatusForm }
   | {
       readonly kind: "existing";
-      readonly title: string;
-      readonly form: StatusForm;
+      readonly displayName: string;
+      readonly isMember: boolean;
     };
+
+/**
+ * The popup that is open: none, a new status, the chosen one, or the
+ * question before deleting it.
+ */
+export type StatusDialogState =
+  | { readonly kind: "none" }
+  | { readonly kind: "create"; readonly form: StatusForm }
+  | { readonly kind: "edit"; readonly form: StatusForm }
+  | { readonly kind: "delete"; readonly name: string };
 
 /**
  * What the status administration shows.
@@ -56,64 +75,87 @@ export type StatusesState = {
   readonly list: StatusListState;
   readonly selectedId: string | undefined;
   readonly detail: StatusDetailState;
+  readonly dialog: StatusDialogState;
   readonly notice: ChangeNotice;
+  readonly toast: ChangeToast;
   readonly busy: BusyState;
 };
 
 type Messages = (typeof membersMessages)["de-DE"];
 
-const YES: StatusForm["isMember"] = "yes";
-const NO: StatusForm["isMember"] = "no";
-
-/**
- * The membership statuses next to the form of the chosen one.
- */
-export function StatusesView(props: {
+type Props = {
   state: StatusesState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
-  onDisplayNameChange: (value: string) => void;
-  onMove: (id: string, toIndex: number) => void;
-  onIsMemberChange: (value: string) => void;
-  onSave: () => void;
+  onEdit: () => void;
   onDelete: () => void;
-}): ReactElement {
+  onDisplayNameChange: (value: string) => void;
+  onIsMemberChange: (value: string) => void;
+  onMove: (id: string, toIndex: number) => void;
+  onDialogSubmit: () => void;
+  onDialogClose: () => void;
+};
+
+const YES: StatusForm["isMember"] = "yes";
+const NO: StatusForm["isMember"] = "no";
+
+/**
+ * The membership statuses next to the chosen one, edited in a popup.
+ */
+export function StatusesView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   return (
     <TemplateMasterDetail
-      navigation={props.navigation}
-      master={
+      navigation={
         <>
-          <AtomButton
-            label={messages.statuses.create}
-            appearance="secondary"
-            onPress={props.onCreate}
+          {props.navigation}
+          <OrgPageHeader
+            title={messages.statuses.title}
+            description={messages.statuses.description}
+            primaryAction={{
+              label: messages.statuses.create,
+              onPress: props.onCreate,
+            }}
           />
-          {statusList(props.state, messages, props.onSelect, props.onMove)}
         </>
       }
+      master={statusList(props, messages)}
       detail={
         <>
-          {notice(props.state.notice, messages)}
+          {pageNotice(props.state, messages)}
           {detail(props, messages)}
+          {dialog(props, messages)}
+          <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
 }
 
-function statusList(
-  state: StatusesState,
-  messages: Messages,
-  onSelect: (id: string) => void,
-  onMove: (id: string, toIndex: number) => void,
-): ReactNode {
+function statusList(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
   switch (state.list.kind) {
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
+      return (
+        <OrgItemList
+          label={messages.statuses.list}
+          emptyText={messages.statuses.empty}
+          items={[]}
+          loadingLabel={messages.common.loading}
+        />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "empty":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.info}
+          title={messages.statuses.empty}
+          message={messages.statuses.emptyMessage}
+          action={{ label: messages.statuses.create, onPress: props.onCreate }}
+        />
+      );
     case "loaded":
       return (
         <OrgItemList
@@ -125,17 +167,14 @@ function statusList(
             detail: membership(status.isMember, messages),
           }))}
           selectedId={state.selectedId}
-          onSelect={onSelect}
-          onMove={onMove}
+          onSelect={props.onSelect}
+          onMove={props.onMove}
         />
       );
   }
 }
 
-function detail(
-  props: Parameters<typeof StatusesView>[0],
-  messages: Messages,
-): ReactNode {
+function detail(props: Props, messages: Messages): ReactNode {
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
@@ -146,21 +185,26 @@ function detail(
           message={messages.common.nothingSelectedMessage}
         />
       );
-    case "new":
-      return form(
-        messages.statuses.newTitle,
-        state.detail.form,
-        props,
-        messages,
-      );
     case "existing":
       return (
         <>
-          {form(state.detail.title, state.detail.form, props, messages)}
+          <OrgDataSection
+            title={state.detail.displayName}
+            rows={[
+              {
+                label: messages.statuses.displayName,
+                value: state.detail.displayName,
+              },
+              {
+                label: messages.statuses.isMember,
+                value: yesNo(state.detail.isMember, messages),
+              },
+            ]}
+            action={{ label: messages.common.edit, onPress: props.onEdit }}
+          />
           <AtomButton
-            label={messages.common.delete}
+            label={messages.statuses.delete}
             appearance="danger"
-            state={state.busy}
             onPress={props.onDelete}
           />
         </>
@@ -168,16 +212,52 @@ function detail(
   }
 }
 
-function form(
+function dialog(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
+  switch (state.dialog.kind) {
+    case "none":
+      return null;
+    case "create":
+      return editDialog(
+        messages.statuses.newTitle,
+        state.dialog.form,
+        props,
+        messages,
+      );
+    case "edit":
+      return editDialog(
+        messages.statuses.editTitle,
+        state.dialog.form,
+        props,
+        messages,
+      );
+    case "delete":
+      return (
+        <OrgConfirmDialog
+          isOpen={true}
+          title={messages.statuses.deleteTitle}
+          description={messages.statuses.deleteConsequence(state.dialog.name)}
+          confirmLabel={messages.common.delete}
+          cancelLabel={messages.common.cancel}
+          confirmState={state.busy}
+          onConfirm={props.onDialogSubmit}
+          onClose={props.onDialogClose}
+        />
+      );
+  }
+}
+
+function editDialog(
   title: string,
   form: StatusForm,
-  props: Parameters<typeof StatusesView>[0],
+  props: Props,
   messages: Messages,
 ): ReactNode {
   return (
-    <OrgForm
+    <OrgEditDialog
+      isOpen={true}
       title={title}
-      titleElement="h2"
+      notice={notice(props.state.notice, messages)}
       fields={
         <>
           <MolTextField
@@ -200,8 +280,10 @@ function form(
         </>
       }
       submitLabel={messages.common.save}
+      cancelLabel={messages.common.cancel}
       submitState={props.state.busy}
-      onSubmit={props.onSave}
+      onSubmit={props.onDialogSubmit}
+      onClose={props.onDialogClose}
     />
   );
 }
@@ -215,12 +297,34 @@ function membership(isMember: boolean, messages: Messages): string {
   }
 }
 
+function yesNo(value: boolean, messages: Messages): string {
+  switch (value) {
+    case true:
+      return messages.statuses.yes;
+    case false:
+      return messages.statuses.no;
+  }
+}
+
+/**
+ * Refusals and failures of an edit popup appear in it; the others on the
+ * page.
+ */
+function pageNotice(state: StatusesState, messages: Messages): ReactNode {
+  switch (state.dialog.kind) {
+    case "none":
+    case "delete":
+      return notice(state.notice, messages);
+    case "create":
+    case "edit":
+      return null;
+  }
+}
+
 function notice(notice: ChangeNotice, messages: Messages): ReactNode {
   switch (notice) {
     case "none":
       return null;
-    case "saved":
-      return <MolNotice tone="info" text={messages.common.saved} />;
     case "refused":
       return <MolNotice tone="danger" text={messages.common.refused} />;
     case "failed":
@@ -235,6 +339,8 @@ function fieldError(
   switch (problem) {
     case "none":
       return undefined;
+    case "missing":
+    case "too-long":
     case "invalid":
       return message;
   }
