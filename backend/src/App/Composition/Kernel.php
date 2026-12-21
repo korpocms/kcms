@@ -377,7 +377,7 @@ final class Kernel
             $persistence,
             $this->clock(),
             $this->security(),
-            [new KartellverbandMemberFields(new KartellverbandFacade($persistence, $this->security()))],
+            [new KartellverbandMemberFields(new KartellverbandFacade($persistence, $this->security()), $this->security())],
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
         );

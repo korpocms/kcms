@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Members;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Core\Security\PublicApi\UserReference;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Psr\Log\NullLogger;
@@ -148,6 +154,38 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame('K9999', $saved['fields'][0]['value']);
         self::assertSame([['label' => 'Profil im KV-Intern', 'url' => 'https://kv-intern.example/bundesbrueder/K9999']], $saved['links']);
         self::assertSame(422, $this->call('v1/members.fields.save', ['memberId' => $member, 'groupKey' => 'unknown', 'values' => []], $this->token)->status);
+    }
+
+    public function testManagingMembersIncludesTheirKvNumbers(): void
+    {
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $this->created[] = ['kartellverband_member', $member];
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.manage', 'members.view']));
+        $fields = new KartellverbandMemberFields(new KartellverbandFacade($this->persistence, $security), $security);
+
+        $fields->save($member, ['kvNumber' => 'K9998']);
+
+        self::assertSame('K9998', $fields->group($member)?->fields[0]->value);
+        self::assertSame(['members.manage', 'members.view'], $security->principal()->permissionNames, 'The KV permissions are lent for the call only.');
+    }
+
+    public function testTheOwnKvNumberNeedsOnlyTheOwnPermission(): void
+    {
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $other = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Kurt', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $this->created[] = ['members_member', $other];
+        $this->created[] = ['kartellverband_member', $member];
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['kartellverband.own.manage', 'kartellverband.own.view'], ['members.member:'.$member]));
+        $kartellverband = new KartellverbandFacade($this->persistence, $security);
+
+        self::assertSame('K9997', $kartellverband->setKvNumber($member, 'K9997')->kvNumber);
+
+        $this->expectException(AuthorizationFailed::class);
+        $kartellverband->kvNumber($other);
     }
 
     public function testLinkedAccountsBelongToTheGroupsOfTheirMember(): void

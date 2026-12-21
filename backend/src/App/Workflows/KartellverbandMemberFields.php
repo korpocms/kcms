@@ -5,19 +5,25 @@ declare(strict_types=1);
 namespace Kcms\App\Workflows;
 
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberFailed;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberView;
 use Kcms\Features\Members\Domain\Extensions\MemberField;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldsRejected;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldType;
+use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 
 /**
  * The KV number of the Kartellverband feature as a field of the member's
- * data record in the management area (ADR 036). Callers without
- * kartellverband.view do not see the group.
+ * data record in the management area (ADR 036). Whoever may view or
+ * manage members may view or manage their KV numbers too, so members.view
+ * lends kartellverband.view and members.manage lends
+ * kartellverband.manage.
  */
 final readonly class KartellverbandMemberFields implements MemberFieldProvider
 {
@@ -25,7 +31,10 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
 
     private const string KV_NUMBER = 'kvNumber';
 
-    public function __construct(private KartellverbandFacade $kartellverband) {}
+    public function __construct(
+        private KartellverbandFacade $kartellverband,
+        private Security $security,
+    ) {}
 
     public function key(): string
     {
@@ -35,7 +44,7 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
     public function group(string $memberRef): ?MemberFieldGroup
     {
         try {
-            $kv = $this->kartellverband->kvNumber($memberRef);
+            $kv = $this->security->delegate(MembersPermission::View, [KartellverbandPermission::View], fn (): KvNumberView => $this->kartellverband->kvNumber($memberRef));
         } catch (AuthorizationFailed) {
             return null;
         }
@@ -59,10 +68,12 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
 
     public function save(string $memberRef, array $values): void
     {
-        try {
-            $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null);
-        } catch (KvNumberFailed $failed) {
-            throw new MemberFieldsRejected($failed->getMessage(), 0, $failed);
-        }
+        $this->security->delegate(MembersPermission::Manage, [KartellverbandPermission::Manage], function () use ($memberRef, $values): void {
+            try {
+                $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null);
+            } catch (KvNumberFailed $failed) {
+                throw new MemberFieldsRejected($failed->getMessage(), 0, $failed);
+            }
+        });
     }
 }
