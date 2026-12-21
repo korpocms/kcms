@@ -123,7 +123,7 @@ final class Scheduler
                 return new RunReport(RunStatus::NotDue);
             }
 
-            return $this->run($budget ?? $this->defaultBudget());
+            return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states));
         } catch (\Throwable $error) {
             $this->logger->error('Scheduler run failed', ['trigger' => $trigger->name, 'exception' => $error]);
             $this->pauseAfterFailure();
@@ -156,7 +156,10 @@ final class Scheduler
         return $isDue;
     }
 
-    private function run(TimeBudget $budget): RunReport
+    /**
+     * @param \Closure(array<string, JobState>): list<Job> $select picks the jobs to run from the job states
+     */
+    private function run(TimeBudget $budget, Trigger $trigger, \Closure $select, bool $forced = false): RunReport
     {
         $token = $this->lock->acquire($this->now(), (int) ceil($budget->remainingSeconds()) + self::LOCK_MARGIN_SECONDS);
         if (null === $token) {
@@ -166,11 +169,11 @@ final class Scheduler
         try {
             $states = $this->states->all();
             $runs = [];
-            foreach ($this->dueJobs($states) as $job) {
+            foreach ($select($states) as $job) {
                 if ($budget->isExhausted()) {
                     break;
                 }
-                [$states[$job->id()], $runs[]] = $this->runJob($job, $budget, $states[$job->id()] ?? null);
+                [$states[$job->id()], $runs[]] = $this->runJob($job, $budget, $states[$job->id()] ?? null, $trigger, $forced);
             }
             $now = $this->now();
             $this->dueFile->write(Schedule::nextDueAt($this->intervals(), $states, $now), Schedule::fingerprint($this->intervals()), $this->dueFile->read()['cronSeenAt'] ?? null);
@@ -184,7 +187,7 @@ final class Scheduler
     /**
      * @return array{JobState, JobRun}
      */
-    private function runJob(Job $job, TimeBudget $budget, ?JobState $state): array
+    private function runJob(Job $job, TimeBudget $budget, ?JobState $state, Trigger $trigger, bool $forced): array
     {
         $started = hrtime(true);
 
@@ -195,6 +198,8 @@ final class Scheduler
             $delay = RetryDelay::afterFailures($failures);
             $this->logger->error('Scheduled job failed', [
                 'job' => $job->id(),
+                'trigger' => $trigger->name,
+                ...($forced ? ['forced' => true] : []),
                 'failures' => $failures,
                 'retryInSeconds' => $delay,
                 'exception' => $error,
@@ -210,6 +215,8 @@ final class Scheduler
         $outcome = JobResult::Done === $result ? JobOutcome::Done : JobOutcome::MoreWork;
         $this->logger->info('Scheduled job ran', [
             'job' => $job->id(),
+            'trigger' => $trigger->name,
+            ...($forced ? ['forced' => true] : []),
             'outcome' => $outcome->name,
             'durationMs' => intdiv(hrtime(true) - $started, 1_000_000),
         ]);
