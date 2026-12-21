@@ -56,9 +56,10 @@ const withThemes: Decorator = (Story, context) => {
 
 /**
  * A copy that contains fixed overlays: a transform makes it their
- * containing block.
+ * containing block. A 2D transform, because a 3D one forces a compositing
+ * layer, which Chromium rasterises differently on x86 and ARM.
  */
-const OVERLAY_COPY = { transform: "translateZ(0)", minHeight: "100vh" };
+const OVERLAY_COPY = { transform: "translate(0)", minHeight: "100vh" };
 
 /**
  * Whether the story's screenshot parameter lists widths instead of
