@@ -33,6 +33,10 @@ paths:
     $ref: features/installation.yaml#/paths/~1v1~1installation.migrate
   /v1/installation.administrator.create:
     $ref: features/installation.yaml#/paths/~1v1~1installation.administrator.create
+  /v1/system.tick:
+    $ref: features/system.yaml#/paths/~1v1~1system.tick
+  /v1/system.jobs.run:
+    $ref: features/system.yaml#/paths/~1v1~1system.jobs.run
 components:
   securitySchemes:
     sessionCookie:
@@ -48,6 +52,8 @@ components:
       $ref: features/access.yaml#/components/schemas/AccessErrorCode
     InstallationErrorCode:
       $ref: features/installation.yaml#/components/schemas/InstallationErrorCode
+    SystemPermission:
+      $ref: features/system.yaml#/components/schemas/SystemPermission
     ProblemDetails:
       type: object
       description: >-
