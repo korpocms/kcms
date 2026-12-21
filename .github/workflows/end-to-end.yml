@@ -56,6 +56,11 @@ jobs:
         working-directory: backend
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # PHP-FPM runs as another user than the runner and writes the setup
+      # code file into the mounted document root (ADR 025).
+      - name: Let PHP write the document root
+        run: chmod a+w public
+
       - name: Run isolated Docker end-to-end environment
         run: docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
 
