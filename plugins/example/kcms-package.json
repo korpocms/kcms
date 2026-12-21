@@ -16,5 +16,8 @@
       "directory": "backend/migrations",
       "namespace": "KcmsPlugin\\Example\\Migrations"
     }
+  },
+  "frontend": {
+    "entry": "entry.js"
   }
 }
