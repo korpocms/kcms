@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Access\Presentation\Api;
+
+use Kcms\Core\Http\PublicApi\ApiRoutes;
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\OperationRegistry;
+use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Presentation\Api\Controllers\LoginController;
+use Kcms\Features\Access\Presentation\Api\Controllers\LogoutController;
+use Kcms\Features\Access\Presentation\Api\Controllers\SessionCookie;
+use Kcms\Features\Access\Presentation\Api\Controllers\SessionGetController;
+
+/**
+ * The API operations of the Access feature (api/features/access.yaml).
+ */
+final readonly class AccessApiEntry implements ApiRoutes
+{
+    /**
+     * The cookie that carries the session token. App/Composition reads it
+     * to resolve the request's principal.
+     */
+    public const string SESSION_COOKIE = SessionCookie::NAME;
+
+    public function __construct(private AccessFacade $access) {}
+
+    public function registerRoutes(OperationRegistry $operations): void
+    {
+        $operations->register('v1/access.login', fn (): OperationHandler => new LoginController($this->access));
+        $operations->register('v1/access.logout', fn (): OperationHandler => new LogoutController($this->access));
+        $operations->register('v1/access.session.get', fn (): OperationHandler => new SessionGetController($this->access));
+    }
+}

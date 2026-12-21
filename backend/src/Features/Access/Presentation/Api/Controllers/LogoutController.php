@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Access\Presentation\Api\Controllers;
+
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Presentation\Api\Models\LogoutRequestHydrator;
+use Kcms\Features\Access\Presentation\Api\Models\LogoutResponse;
+
+/**
+ * v1/access.logout: ends the session and clears the cookie.
+ */
+final readonly class LogoutController implements OperationHandler
+{
+    public function __construct(private AccessFacade $access) {}
+
+    public function handle(Request $request): Response
+    {
+        LogoutRequestHydrator::hydrate($request->jsonObject());
+        $this->access->logout($request->cookie(SessionCookie::NAME));
+
+        return Response::model(new LogoutResponse())->withCookie(SessionCookie::cleared());
+    }
+}
