@@ -71,6 +71,28 @@ services:
       - .:/workspace
       - node-modules:/workspace/node_modules
       - frontend-workspace-node-modules:/workspace/frontend/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/app/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+
+  storybook:
+    image: node:${NODE_VERSION:-26}-alpine
+    working_dir: /workspace/frontend
+    command: npm run storybook -- --host 0.0.0.0 --no-open --ci
+    ports:
+      - "6006:6006"
+    volumes:
+      - .:/workspace
+      - node-modules:/workspace/node_modules
+      - frontend-workspace-node-modules:/workspace/frontend/node_modules
+    # Shares the frontend's node_modules volumes, so it waits until the
+    # frontend has installed packages instead of running a second install.
+    depends_on:
+      frontend:
+        condition: service_healthy
 
 volumes:
   database-data:

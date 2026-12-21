@@ -8,17 +8,19 @@ reservations. Each association runs its own instance on ordinary,
 inexpensive web hosting, keeps its data in its own hands, and can add
 features through plugins.
 
-## Getting Started
+## Local Development
 
-You need [Docker](https://docs.docker.com/get-docker/).
+Docker runs a local development environment only. A KCMS instance itself
+runs on ordinary PHP hosting without Docker. You need
+[Docker](https://docs.docker.com/get-docker/).
 
 ```sh
 cp .env.example .env
 docker compose up --build
 ```
 
-Open the public site at <http://localhost:5173/> and the application at
-<http://localhost:5173/app/>.
+Open the public site at <http://localhost:5173/>, the application at
+<http://localhost:5173/app/>, and Storybook at <http://localhost:6006/>.
 
 ## Contributing
 

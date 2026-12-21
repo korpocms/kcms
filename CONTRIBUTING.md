@@ -21,7 +21,7 @@ These guidelines are a first draft and will grow with the project.
 
 ## Local Manual Environment
 
-The Docker Compose setup is for long-lived manual use. Its database and installation storage persist between sessions. Automated tests should use a separate disposable environment so they cannot affect manual work.
+The Docker Compose setup is for local development only; production runs on ordinary PHP hosting without Docker or Node.js ([ADR 005](docs/architecture/adr/005_shared_hosting_deployment_architecture.md)). It is meant for long-lived manual use. Its database and installation storage persist between sessions. Automated tests should use a separate disposable environment so they cannot affect manual work.
 
 1. Copy `.env.example` to `.env`.
 2. Run `docker compose up --build`.
@@ -29,6 +29,7 @@ The Docker Compose setup is for long-lived manual use. Its database and installa
 4. Open the logged-in React app at [http://localhost:5173/app/](http://localhost:5173/app/). Apache proxies that path to Vite during manual development, including hot reload; `/api/` remains on PHP.
 5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`. Plugin frontends run only in the built app; build the example plugin's with `docker compose exec frontend npm run build --workspace kcms-plugin-example-frontend` (see `plugins/example/frontend/README.md`).
 6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
+7. Storybook, the design system's component workshop, is served at [http://localhost:6006/](http://localhost:6006/).
 
 By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=mysql` and `DB_IMAGE=mysql:8.0` in `.env`, then run `docker compose up --build`. The two engines use separate named database volumes. `docker compose down -v` removes the selected engine's database and the persistent installation storage, so use it only when you want to delete that local data.
 
