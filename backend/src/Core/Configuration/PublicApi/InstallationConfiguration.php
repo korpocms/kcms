@@ -28,6 +28,8 @@ final class InstallationConfiguration
 
     private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
 
+    private const string LINKED_PLUGINS = 'KCMS_LINKED_PLUGINS';
+
     /** @var array<string, null|array<mixed>> */
     private array $files = [];
 
@@ -39,6 +41,38 @@ final class InstallationConfiguration
         private readonly ConfigurationStore $store,
         private readonly array $environment = [],
     ) {}
+
+    /**
+     * The plugin directories that the development release treats as
+     * installed plugins without packaging (ADR 013): the comma-separated
+     * paths of the environment variable KCMS_LINKED_PLUGINS, relative to
+     * the code directory, such as "plugins/example". Any other release
+     * ignores the variable, so a production installation never loads
+     * plugin code past the package path.
+     *
+     * @return list<string> absolute directories
+     *
+     * @throws \UnexpectedValueException for a path that is absolute or contains ".."
+     */
+    public function linkedPluginDirectories(): array
+    {
+        if (!$this->paths->isDevelopmentRelease()) {
+            return [];
+        }
+        $directories = [];
+        foreach (explode(',', $this->environment[self::LINKED_PLUGINS] ?? '') as $path) {
+            $path = rtrim(trim($path), '/');
+            if ('' === $path) {
+                continue;
+            }
+            if (str_starts_with($path, '/') || in_array('..', explode('/', $path), true)) {
+                throw new \UnexpectedValueException(sprintf('%s may only name directories inside the code directory: "%s".', self::LINKED_PLUGINS, $path));
+            }
+            $directories[] = $this->paths->codeDirectory.'/'.$path;
+        }
+
+        return $directories;
+    }
 
     /**
      * The database settings, or null while no database is configured.
