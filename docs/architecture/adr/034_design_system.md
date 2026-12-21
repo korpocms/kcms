@@ -34,6 +34,13 @@ The structure follows the atomic design system of the
 [woof demo app](https://github.com/perrystreetsoftware/woof-demo), a
 Jetpack Compose project, adapted to React.
 
+The rules above keep screens consistent, but none of them makes a screen
+look good. The app will have many management screens that list, show,
+and edit records. Each screen that solves this on its own drifts in
+layout, density, and feedback, and screenshot baselines only freeze
+whatever was built. The design system needs a quality bar that reviews
+can apply and a small set of patterns that screens must use.
+
 ## Decision Drivers
 
 -   Every visual value has one source, so themes and a later colour
@@ -44,6 +51,8 @@ Jetpack Compose project, adapted to React.
 -   No runtime cost or server requirement beyond static files (ADR 005).
 -   A stable public API for plugins.
 -   Libraries that are maintained and do not dictate the folder layout.
+-   Screens look at least as good as a current, well-made component
+    kit, and a reviewer can tell whether they do.
 
 ## Considered Options
 
@@ -177,6 +186,59 @@ A typed object of German messages per feature, read through the core
 
 -   Runtime size and untyped message IDs for a single language.
 
+### Visual quality bar
+
+#### Option 1: shadcn/ui as a benchmark, rebuilt on our own
+
+[shadcn/ui](https://ui.shadcn.com/) is a widely used, well-made set of
+components and page examples. It serves as the benchmark that reviews
+compare our components and patterns against. We build our own versions
+on our tokens and React Aria. No code, token values, styles, or assets
+are copied.
+
+**Advantages:**
+
+-   A concrete, public reference that a reviewer can open next to a
+    story.
+-   Its examples cover the management screens the app needs: data
+    tables, forms, dialogs, side panels, and settings pages.
+-   Nothing is copied, so the app carries no third-party design code
+    and owes no attribution for it.
+-   Keeps the decisions on styling and building blocks above.
+
+**Disadvantages:**
+
+-   Rebuilding takes more work than copying.
+-   "As good as" is a review judgement, not an automatic check.
+
+#### Option 2: Use shadcn/ui directly
+
+Copy its components into the design system, as the kit intends.
+
+**Advantages:**
+
+-   The look is there at once.
+
+**Disadvantages:**
+
+-   Needs Tailwind and Radix, which the styling and building-block
+    decisions above rejected, and `className` on every component.
+-   Copied code is third-party code that must be credited and kept in
+    sync by hand.
+
+#### Option 3: No benchmark
+
+Keep the structural rules and judge the look case by case.
+
+**Advantages:**
+
+-   No extra work.
+
+**Disadvantages:**
+
+-   Nothing raises the quality; screenshot baselines freeze whatever
+    is built first.
+
 ## Decision
 
 ### Layers
@@ -260,6 +322,66 @@ Files are kebab-case, components PascalCase.
 -   Overlays render inside the `KcmsUiRoot` element, so they keep the
     theme.
 
+### Visual quality bar
+
+-   Every component and every screen pattern looks at least as good as
+    its counterpart in shadcn/ui, in both themes and at both screenshot
+    widths. shadcn/ui is only the benchmark: we build our own components
+    on our tokens and React Aria.
+-   Nothing is copied from shadcn/ui: no code, token values, styles,
+    class names, or assets. shadcn/ui is named only in this ADR, not in
+    code, stories, or messages, so the app neither uses nor credits it.
+-   Our own token values aim at the qualities that make such kits look
+    calm and readable:
+    -   a cool neutral grey ramp for surfaces, borders, and secondary
+        text;
+    -   thin borders and soft, low shadows instead of strong outlines;
+    -   a small, uniform corner radius;
+    -   a compact type scale for app screens, with a muted tone for
+        secondary text;
+    -   a dense, regular spacing scale.
+-   The purple primary colour stays and is used sparingly: for the one
+    primary action of a view, the selection, and the focus ring.
+
+### Screen patterns
+
+-   Screens are built from a fixed set of patterns. A pattern is a
+    template together with the organisms that fill it. The templates are:
+    -   `TemplateAppShell`: the frame with the navigation around every
+        logged-in screen.
+    -   `TemplateCenteredContent`: one task on its own, such as login or
+        setup.
+    -   `TemplateCollection`: a list of records. A header with title,
+        short description, and the primary action; a toolbar with
+        search and filters; a data table with sortable columns and a
+        menu of actions per row; pages once the list is longer than one
+        page.
+    -   `TemplateMasterDetail`: one record next to its list. The record
+        is shown in titled sections of label and value rows; each
+        section has its own edit action.
+    -   `TemplateSettings`: settings in sections, each with title and
+        description beside its fields.
+-   Within the patterns, these interactions are the same on every
+    screen:
+    -   **Editing:** a dialog for up to about six fields, a side panel
+        for longer forms. Every field has a label, an optional hint, and
+        its error below it. The footer holds Cancel and the primary
+        Save, aligned to the end. Saving disables Save and keeps the
+        input. Closing with unsaved input asks first.
+    -   **Destructive actions:** a confirm dialog that names the record
+        and the consequence, with the destructive button appearance and
+        the focus on Cancel.
+    -   **Feedback:** success is a short toast; a failure the user must
+        act on is a notice in place; field errors stay in their fields.
+    -   **Loading:** placeholders in the shape of the content, so the
+        layout does not jump; no page-wide spinner.
+    -   **Empty:** an empty state that explains the list and offers its
+        primary action.
+-   A new template or a new interaction pattern is added to this list
+    first, in the change that builds it.
+-   Plugins use the same templates and interactions. The architecture
+    rules check only first-party code.
+
 ### Messages
 
 -   UI text lives in the message catalogues of a feature's
@@ -292,7 +414,7 @@ Files are kebab-case, components PascalCase.
 
 ### Rules
 
-The rules of this ADR are rows ARCH-22 to ARCH-27 of the
+The rules of this ADR are rows ARCH-22 to ARCH-28 of the
 [architecture enforcement matrix](../architecture-enforcement.md), each
 added with the change that implements it. ARCH-27 requires WCAG 2.2 AA
 wherever it can be checked automatically: the token contrast pairs, axe
@@ -345,6 +467,28 @@ and messages:
     layers, every view, and every page has a sibling stories file that
     uses every value of its role and state props.
 
+ARCH-28 keeps screens on the screen patterns. Its TypeScript
+architecture rule is:
+
+-   `TemplatesAreListed`: the `templates/` layer holds only the
+    templates listed under Screen patterns. Together with
+    `ScreensUseTemplates`, every screen uses one of them.
+
+The visual quality bar is a review rule. A change that adds or changes
+a component, a template, or a token is reviewed in Storybook next to
+the shadcn/ui counterpart named in the Implementation Notes, in both
+themes and at both widths, against this checklist:
+
+-   One primary action per view; everything else is secondary.
+-   Edges line up on the spacing scale; nothing is placed by eye.
+-   Secondary information is muted, so the main content stands out.
+-   Numbers and dates are aligned to the end in tables and formatted
+    with `useFormat`.
+-   Loading, empty, and failed states are designed, not left blank.
+-   The dark theme is as calm as the light one, not an inverted copy.
+
+Once approved, the screenshot baselines of ARCH-26 hold the result.
+
 ### Out of scope
 
 -   A configurable primary colour.
@@ -369,6 +513,13 @@ screens consistent and let a theme or colour change touch one layer.
 Rendering every story in both themes makes the dark theme as visible as
 the light one, for people and for axe.
 
+The structural rules keep screens consistent but cannot judge their
+look. A public benchmark gives reviews a concrete reference, and a
+fixed set of screen patterns means the bar is met once per pattern
+instead of once per screen. Rebuilding instead of copying keeps the
+styling and building-block decisions intact and the app free of
+third-party design code.
+
 ## Consequences
 
 ### Positive Consequences
@@ -383,6 +534,9 @@ the light one, for people and for axe.
 -   A vanilla-extract build plugin in Vite, Storybook, and Vitest.
 -   Every new variation needs a role; one-off styling is not possible.
 -   Import paths carry file extensions.
+-   Reaching the visual quality bar means rebuilding components and
+    tuning tokens by hand; it is reviewed, not checked automatically.
+-   A screen that fits no pattern needs a change to this ADR first.
 
 ### Neutral Consequences
 
@@ -392,6 +546,28 @@ the light one, for people and for axe.
 
 ## Implementation Notes
 
+The shadcn/ui counterparts that reviews compare against:
+
+| Ours | shadcn/ui counterpart |
+| --- | --- |
+| `TemplateAppShell` | Sidebar blocks |
+| `TemplateCenteredContent` | Login blocks |
+| `TemplateCollection` | Tasks example, Data Table |
+| `TemplateMasterDetail` | Mail example |
+| `TemplateSettings` | Forms example |
+| Editing in a dialog or side panel | Dialog, Sheet, Field |
+| Destructive actions | Alert Dialog |
+| Feedback | Sonner, Alert |
+| Loading and empty | Skeleton, Empty |
+| Atoms and molecules | The component of the same purpose |
+
+-   Components still missing for the patterns, each built on React Aria
+    when it is first needed: data table, menu, side panel, confirm
+    dialog, toast, badge, loading placeholder, page header, breadcrumbs,
+    pagination, checkbox, switch, radio group, date picker, combo box,
+    tabs, and tooltip. React Aria widgets whose parts are not in the
+    container list, such as `Table`, `Menu`, and `Tabs`, are wrapped
+    whole by one atom.
 -   Theme values in `tokens/light.ts` and `tokens/dark.ts` are plain
     objects without vanilla-extract, so tests in Node can import them.
 -   `tokens/contrast.ts` lists every colour pair drawn on top of each
@@ -437,6 +613,7 @@ sends no requests to font services.
 -   [vanilla-extract](https://vanilla-extract.style/)
 -   [React Aria Components](https://react-spectrum.adobe.com/react-aria/)
 -   [UI SDK](https://ui-sdk.dev/)
+-   [shadcn/ui](https://ui.shadcn.com/), the visual benchmark
 -   [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 -   [Storybook accessibility testing](https://storybook.js.org/docs/writing-tests/accessibility-testing)
 -   002_frontend_technology_stack.md
@@ -448,6 +625,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Set shadcn/ui as the    Project stakeholders
+                          visual benchmark; fix
+                          the screen patterns
   2026-12-21              Keep every UI library   Project stakeholders
                           inside the design
                           system
