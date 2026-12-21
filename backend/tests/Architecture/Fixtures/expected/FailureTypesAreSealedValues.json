@@ -1,0 +1,10 @@
+{
+  "matrixId": "ARCH-35",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/ImportFailed.php", "message": "Failure Kcms\\Features\\Gamma\\Domain\\Internal\\ImportFailed holds free text in $message." },
+    { "file": "Features/Gamma/Domain/Internal/ImportFailed.php", "message": "Failure Kcms\\Features\\Gamma\\Domain\\Internal\\ImportFailed nests a failure in $cause." },
+    { "file": "Features/Gamma/Domain/Internal/ImportFailed.php", "message": "Failure class Kcms\\Features\\Gamma\\Domain\\Internal\\ImportFailed is not final readonly." },
+    { "file": "Features/Gamma/Domain/Internal/ImportRejected.php", "message": "Failure Kcms\\Features\\Gamma\\Domain\\Internal\\ImportRejected nests a failure in $causes." },
+    { "file": "Features/Gamma/Domain/Internal/OpenItemFailure.php", "message": "Failure interface Kcms\\Features\\Gamma\\Domain\\Internal\\OpenItemFailure is not marked @phpstan-sealed." }
+  ]
+}

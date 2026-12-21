@@ -164,3 +164,7 @@ services:
         class: Kcms\Tests\Architecture\Rules\Failures\FailureReturnShapesAreAllowed
         tags:
             - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Failures\FailureTypesAreSealedValues
+        tags:
+            - phpstan.rules.rule

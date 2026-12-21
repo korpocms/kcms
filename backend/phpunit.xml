@@ -35,6 +35,7 @@
             <exclude>tests/Architecture/Rules/Failures/CatchOnlyVendorExceptions.php</exclude>
             <exclude>tests/Architecture/Rules/Failures/NoThrowsTags.php</exclude>
             <exclude>tests/Architecture/Rules/Failures/FailureReturnShapesAreAllowed.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/FailureTypesAreSealedValues.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
