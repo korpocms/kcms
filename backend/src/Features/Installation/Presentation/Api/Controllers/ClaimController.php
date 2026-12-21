@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Installation\Presentation\Api\Controllers;
+
+use Kcms\Core\Http\PublicApi\HttpProblem;
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
+use Kcms\Features\Installation\Domain\PublicApi\InstallationFailed;
+use Kcms\Features\Installation\Domain\PublicApi\SetupCodeThrottled;
+use Kcms\Features\Installation\Presentation\Api\Models\ClaimRequestHydrator;
+
+/**
+ * v1/installation.claim: sets the claim cookie for the correct setup code.
+ */
+final readonly class ClaimController implements OperationHandler
+{
+    public function __construct(private InstallationFacade $installation) {}
+
+    public function handle(Request $request): Response
+    {
+        $input = ClaimRequestHydrator::hydrate($request->jsonObject());
+
+        try {
+            $claimed = $this->installation->claim($input->code);
+        } catch (SetupCodeThrottled $throttled) {
+            throw new HttpProblem(Problem::tooManyRequests($throttled->retryAfterSeconds), $throttled);
+        } catch (InstallationFailed $failed) {
+            throw FailureProblem::of($failed);
+        }
+
+        return Response::model(StatusModel::of($claimed->status))->withCookie(ClaimCookie::carrying($claimed->claimToken));
+    }
+}
