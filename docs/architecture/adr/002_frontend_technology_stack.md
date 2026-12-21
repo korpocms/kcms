@@ -120,6 +120,14 @@ application to create their initial page content.
     view, such as React Hook Form or TanStack Form's field components,
     would break the rule that views only render a state.
 
+-   **UI libraries: only inside the design system.** Code outside
+    `frontend/src/design-system/` imports only `react`, `react-dom`,
+    `@tanstack/react-query`, `@tanstack/react-router`, and
+    `@kcms/plugin-api`, and stories also Storybook. A UI library, such
+    as a date picker or a component kit like Radix, is wrapped by a
+    design system component (ADR 034). A new library that renders no UI
+    is added to that list with its reason here (ARCH-24).
+
 ## Rationale
 
 This matches the desired modern UI and permits static hosting of the
@@ -188,6 +196,9 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Allow UI libraries only Project stakeholders
+                          inside the design
+                          system
   2026-12-21              Refer to the design     Project stakeholders
                           system by name
   2026-12-20              Keep form state in view Project stakeholders

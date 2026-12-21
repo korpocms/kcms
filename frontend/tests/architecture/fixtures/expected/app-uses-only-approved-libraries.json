@@ -1,0 +1,26 @@
+[
+  {
+    "file": "app/plugins/plugin-routes.ts",
+    "detail": "line 2: imports @kcms-plugin/gallery, which is no approved library; use it through the design system"
+  },
+  {
+    "file": "core/plugin-loader/internal/bundle-loader.ts",
+    "detail": "line 2: imports @kcms-plugin/gallery, which is no approved library; use it through the design system"
+  },
+  {
+    "file": "core/plugin-loader/internal/bundle-loader.ts",
+    "detail": "line 7: imports @kcms-plugin/gallery, which is no approved library; use it through the design system"
+  },
+  {
+    "file": "features/alpha/data-access/alpha-calendar.ts",
+    "detail": "line 2: imports react-day-picker, which is no approved library; use it through the design system"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 5: imports @vanilla-extract/css, which is no approved library; use it through the design system"
+  },
+  {
+    "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
+    "detail": "line 6: imports react-aria-components, which is no approved library; use it through the design system"
+  }
+]

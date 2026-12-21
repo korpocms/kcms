@@ -218,6 +218,10 @@ Files are kebab-case, components PascalCase.
     primitives or literal values.
 -   Atoms wrap the visual parts of React Aria Components. React Aria
     types never appear in our props.
+-   Every UI library, such as a date picker or a component kit like
+    Radix, is used only inside the design system and only by atoms; its
+    types never appear in our props. The rest of the app uses only the
+    libraries ADR 002 approves (ARCH-24).
 -   From molecules up, only these React Aria containers may be used,
     because they connect several atoms: `TextField`, `NumberField`,
     `SearchField`, `Select`, `ComboBox`, `DatePicker`,
@@ -444,6 +448,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Keep every UI library   Project stakeholders
+                          inside the design
+                          system
   2026-12-21              Move the design system  Project stakeholders
                           to frontend/src/design-
                           system

@@ -22,5 +22,9 @@
   {
     "file": "design-system/root/ui-root.tsx",
     "detail": "line 4: imports Button from react-aria-components, which root may not use"
+  },
+  {
+    "file": "design-system/molecules/chip-pair/chip-pair-popover.ts",
+    "detail": "line 2: imports Popover from radix-ui, which molecules may not use"
   }
 ]

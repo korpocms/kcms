@@ -36,7 +36,8 @@ export const LAYER_PREFIXES: ReadonlyMap<string, string> = new Map([
 
 /**
  * Library modules whose API the design system hides from its consumers:
- * React Aria with the packages it is built from, and vanilla-extract.
+ * React Aria with the packages it is built from, Radix, and vanilla-extract.
+ * Only atoms may import a component library.
  */
 const HIDDEN_LIBRARY = [
   "react-aria",
@@ -45,6 +46,8 @@ const HIDDEN_LIBRARY = [
   "@react-aria",
   "@react-stately",
   "@react-types",
+  "radix-ui",
+  "@radix-ui",
   "@vanilla-extract",
 ];
 
@@ -358,8 +361,8 @@ export function isHiddenLibraryDeclaration(declaration: ts.Node): boolean {
 }
 
 /**
- * Whether a module specifier or package name belongs to React Aria or
- * vanilla-extract.
+ * Whether a module specifier or package name belongs to React Aria, Radix,
+ * or vanilla-extract.
  */
 export function isHiddenLibrary(specifier: string): boolean {
   return HIDDEN_LIBRARY.some(
