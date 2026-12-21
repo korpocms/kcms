@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-29",
+  "violations": [
+    { "file": "Features/Alpha/Domain/PublicApi/SelfGrantingService.php", "message": "Kcms\\Core\\Security\\PublicApi\\Security::delegate() is called outside App/Workflows." }
+  ]
+}

@@ -51,6 +51,16 @@ final readonly class Principal
         return new self($user, $permissionNames, $groupReferences);
     }
 
+    /**
+     * The same caller, also holding the given permissions.
+     *
+     * @param list<string> $permissionNames
+     */
+    public function withPermissions(array $permissionNames): self
+    {
+        return new self($this->user, [...$this->permissionNames, ...$permissionNames], $this->groupReferences);
+    }
+
     public function isAnonymous(): bool
     {
         return null === $this->user;

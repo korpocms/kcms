@@ -12,10 +12,12 @@ parameters:
     kcms:
         repositoryRoot: ../..
         # The permission check of the core Security module and the
-        # attribute for facade methods without one (ARCH-17, ADR 027).
+        # attribute for facade methods without one (ARCH-17), and the
+        # method that lends permissions (ARCH-29, ADR 027).
         permissionCheck:
             class: Kcms\Core\Security\PublicApi\Security
             method: require
+            delegateMethod: delegate
             unprotectedAttribute: Kcms\Core\Security\PublicApi\Unprotected
 
 parametersSchema:
@@ -25,6 +27,7 @@ parametersSchema:
         permissionCheck: structure([
             class: string(),
             method: string(),
+            delegateMethod: string(),
             unprotectedAttribute: string(),
         ]),
     ])
@@ -59,6 +62,13 @@ services:
             checkClass: %kcms.permissionCheck.class%
             checkMethod: %kcms.permissionCheck.method%
             unprotectedAttribute: %kcms.permissionCheck.unprotectedAttribute%
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Kcms\Tests\Architecture\Rules\Security\OnlyWorkflowsDelegatePermissions
+        arguments:
+            checkClass: %kcms.permissionCheck.class%
+            delegateMethod: %kcms.permissionCheck.delegateMethod%
         tags:
             - phpstan.rules.rule
     -

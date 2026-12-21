@@ -56,4 +56,48 @@ final class Security
 
         throw new AuthorizationFailed($permission->permissionName(), $principal->isAnonymous());
     }
+
+    /**
+     * Runs the call while the principal also holds the granted
+     * permissions, if it holds the required one (ADR 027). Only app
+     * workflows delegate (ARCH-29): a use case that one permission
+     * authorizes lends the steps in other features exactly the
+     * permissions they check. A step that needs a permission not granted
+     * here fails as usual. The grants end when the call returns or throws.
+     *
+     * @template T
+     *
+     * @param list<Permission> $grants never reserved for administrators
+     * @param \Closure(): T    $call
+     *
+     * @return T
+     *
+     * @throws AuthorizationFailed if the principal lacks the required permission
+     * @throws \LogicException     if a granted permission is reserved for administrators
+     */
+    public function delegate(Permission $requires, array $grants, \Closure $call): mixed
+    {
+        $this->require($requires);
+        $names = [];
+        foreach ($grants as $grant) {
+            if ($grant->isAdminOnly()) {
+                throw new \LogicException("The permission {$grant->permissionName()} is reserved for administrators and cannot be delegated.");
+            }
+            $names[] = $grant->permissionName();
+        }
+
+        $principal = $this->principal;
+        $this->principal = $this->principal()->withPermissions($names);
+        $this->logger->info('Permissions delegated', [
+            'requires' => $requires->permissionName(),
+            'grants' => $names,
+            'user' => $principal?->user?->value,
+        ]);
+
+        try {
+            return $call();
+        } finally {
+            $this->principal = $principal;
+        }
+    }
 }
