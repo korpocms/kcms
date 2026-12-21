@@ -82,7 +82,11 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            // Reduced motion skips the enter animations, which a slow CI
+            // runner may still be playing when the screenshot is taken.
+            provider: playwright({
+              contextOptions: { reducedMotion: "reduce" },
+            }),
             instances: [{ browser: "chromium" }],
             expect: {
               toMatchScreenshot: {
