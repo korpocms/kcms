@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\System\Domain\PublicApi;
 
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
 use Kcms\Core\Scheduler\PublicApi\RunReport;
@@ -17,13 +18,15 @@ use Kcms\Core\Security\PublicApi\Unprotected;
 /**
  * The triggers of the scheduled work that callers reach through the API
  * (ADR 033): the browser's tick and, for administrators, running the due
- * or the listed jobs now.
+ * or the listed jobs now. Administrators also read information about the
+ * installation here.
  */
 final readonly class SystemFacade
 {
     public function __construct(
         private Scheduler $scheduler,
         private Security $security,
+        private InstallationPaths $paths,
     ) {}
 
     /**
@@ -63,6 +66,16 @@ final readonly class SystemFacade
         } catch (UnknownJobs $unknown) {
             throw new SystemFailed(SystemProblem::UnknownJob, $unknown->getMessage(), $unknown);
         }
+    }
+
+    /**
+     * Information about the installation, by group.
+     */
+    public function info(): SystemInfo
+    {
+        $this->security->require(SystemPermission::ReadInfo);
+
+        return new SystemInfo(new KcmsInfo($this->paths->releaseId, $this->paths->isDevelopmentRelease()));
     }
 
     private static function report(RunReport $report): JobsRunReport

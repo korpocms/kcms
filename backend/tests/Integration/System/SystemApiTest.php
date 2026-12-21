@@ -145,6 +145,27 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(400, $this->call('v1/system.jobs.run', ['jobs' => []], $this->login())->status);
     }
 
+    public function testAnAdministratorReadsTheInstalledVersion(): void
+    {
+        $response = $this->call('v1/system.info.get', token: $this->login());
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['kcms' => [
+            'version' => $this->paths()->releaseId,
+            'development' => $this->paths()->isDevelopmentRelease(),
+        ]], self::body($response));
+    }
+
+    public function testReadingTheInformationNeedsThePermission(): void
+    {
+        self::assertSame(401, $this->call('v1/system.info.get')->status);
+
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('DELETE FROM access_user_role');
+
+        self::assertSame(403, $this->call('v1/system.info.get', token: $token)->status);
+    }
+
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
     {
         $token = $this->login();
@@ -153,6 +174,7 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/system.tick')->status);
         self::assertSame(self::JOBS, $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job ORDER BY job_id'));
         self::assertSame(503, $this->call('v1/system.jobs.run', token: $token)->status);
+        self::assertSame(503, $this->call('v1/system.info.get', token: $token)->status);
         self::assertSame(503, $this->call('v1/access.session.get', token: $token)->status);
     }
 
@@ -191,14 +213,16 @@ final class SystemApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
-            array_filter(getenv(), is_string(...)),
-        );
+        $kernel = new Kernel($this->paths(), array_filter(getenv(), is_string(...)));
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
 
         return $kernel;
+    }
+
+    private function paths(): InstallationPaths
+    {
+        return new InstallationPaths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE);
     }
 
     /**
