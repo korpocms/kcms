@@ -161,6 +161,46 @@ recommendation in the publisher documentation:
 -   **Rotation:** the signing key is rotated once a year, so the
     procedure is practised before an emergency needs it.
 
+### Official signing workflow
+
+The workflow `.github/workflows/release.yml` of `korpocms/kcms`
+implements the signing workflow for the official repository (ADR 015).
+It runs for pushed `v*` tags, weekly on Monday at 03:00 UTC, and on
+manual start. Scheduled and manual runs only re-sign the index. Runs
+never overlap. GitHub gives each job only one environment, so the
+workflow has three jobs:
+
+-   **Build:** runs only for tags. It checks that the tag is `v`
+    followed by a valid SemVer version and that the tagged commit is
+    part of `main`. It builds the archives from a clean export of the
+    tagged commit, with no access to secrets.
+-   **Publish:** runs in the environment `release`, which allows only
+    the branch `main` and `v*` tags. Its secret `KCMS_SIGNING_KEY` is
+    the only copy of the signing key. The job attaches new archives to
+    the GitHub Release, adds the new entry to the release records,
+    builds the index with an expiry of 14 days, and signs it. It writes
+    the key to a private temporary file only for signing and deletes it
+    right after. It verifies the signed index with the root key before
+    handing the site on.
+-   **Deploy:** runs in the environment `github-pages` and publishes the
+    site. Then it downloads the published index and signature, compares
+    them with what the publish job built, and verifies them with the root
+    key.
+
+The environment `release` has no required reviewer, because the weekly
+re-signing runs unattended. The public root key and the current
+certificate lie in `release/keys/` of the source repository.
+
+### Alpha deviation for the root key
+
+Decided on 2026-12-21, valid only during the alpha. Until shortly
+before the first real installation goes live, one maintainer keeps the
+official root key in a password manager. This does not meet Official
+keys, which asks for offline storage by two maintainers. Before the
+first real installation, the root key moves offline as Official keys
+requires. No real installation trusts the root key before then, so the
+weaker storage protects only test installations.
+
 Out of scope for this ADR:
 
 -   The index format beyond the fields above, defined in ADR 015.
@@ -294,7 +334,8 @@ index expiry detects it for repositories that use one.
 -   [x] Should official signing keys be kept offline, away from the
     machines that build packages? The root key is offline with two
     holders; the signing key lives only in a separate signing workflow
-    (see Official keys).
+    (see Official keys). During the alpha, the root key may be kept in
+    a password manager (see Alpha deviation for the root key).
 
 ## References
 
@@ -308,6 +349,12 @@ index expiry detects it for repositories that use one.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Describe the official   Project stakeholders
+                          signing workflow;
+                          allow the root key in
+                          a password manager
+                          during the alpha
+
   2026-12-21              Describe the            Project stakeholders
                           provisional envelope
                           format 1 and the
