@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
 /**
  * The smoke test of the first request on new code after an update
  * (ADR 017), in-process and without HTTP requests to the instance
- * (ADR 024): the database connects, the migration versions of the core
+ * (ADR 024): a kernel of the new code opens, the database connects, the migration versions of the core
  * match the code, an API operation dispatches, and the public page
  * renders.
  *
@@ -33,11 +33,11 @@ final readonly class UpdateSmokeTest implements SmokeTest
     private const string OPERATION = 'v1/installation.status';
 
     /**
-     * @param Kernel                                                                                                      $kernel the kernel of the new code
-     * @param \Closure(\Closure(): ?RunSmokeTestFailure, \Closure(\Throwable): RunSmokeTestFailure): ?RunSmokeTestFailure $guard  the crash handler of the kernel that runs the test
+     * @param \Closure(): (Kernel|OpenKernelFailure)                                                                      $openKernel opens a kernel of the new code
+     * @param \Closure(\Closure(): ?RunSmokeTestFailure, \Closure(\Throwable): RunSmokeTestFailure): ?RunSmokeTestFailure $guard      the crash handler of the kernel that runs the test
      */
     public function __construct(
-        private Kernel $kernel,
+        private \Closure $openKernel,
         private \Closure $guard,
         private LoggerInterface $logger,
     ) {}
@@ -62,12 +62,19 @@ final readonly class UpdateSmokeTest implements SmokeTest
 
     private function check(): ?RunSmokeTestFailure
     {
-        $persistence = $this->kernel->persistence();
+        $kernel = ($this->openKernel)();
+        if ($kernel instanceof OpenKernelFailure) {
+            return match ($kernel) {
+                OpenKernelFailure::ConfigurationInvalid => SmokeTestError::ConfigurationInvalid,
+                OpenKernelFailure::RandomnessUnavailable => SmokeTestError::RandomnessUnavailable,
+            };
+        }
+        $persistence = $kernel->persistence();
         if (null === $persistence || !$persistence->isReachable()) {
             return SmokeTestError::DatabaseUnreachable;
         }
 
-        $pending = $this->kernel->migrationRunner()?->pending(MigrationSet::core($this->kernel->configuration()->paths)) ?? [];
+        $pending = $kernel->migrationRunner()?->pending(MigrationSet::core($kernel->configuration()->paths)) ?? [];
         if ($pending instanceof PendingMigrationsFailure) {
             return match ($pending) {
                 PendingMigrationsFailure::DirectoryMissing => SmokeTestError::MigrationsDirectoryMissing,
@@ -79,7 +86,7 @@ final readonly class UpdateSmokeTest implements SmokeTest
             return new SmokeTestMigrationsPending($pending);
         }
 
-        $origins = $this->kernel->configuration()->instanceOrigins();
+        $origins = $kernel->configuration()->instanceOrigins();
         if ($origins instanceof InstanceOriginsFailure) {
             return match ($origins) {
                 InstanceOriginsFailure::FileUnreadable => SmokeTestError::OriginsFileUnreadable,
@@ -88,7 +95,8 @@ final readonly class UpdateSmokeTest implements SmokeTest
             };
         }
         $origin = $origins[0] ?? 'https://kcms.invalid';
-        $response = $this->kernel->apiRouter()->handle(new Request(
+        // An update runs only after the setup is finished (ADR 025).
+        $response = $kernel->apiRouter(true)->handle(new Request(
             'POST',
             '/api/'.self::OPERATION,
             ['host' => (string) parse_url($origin, PHP_URL_HOST), 'origin' => $origin, 'content-type' => 'application/json'],

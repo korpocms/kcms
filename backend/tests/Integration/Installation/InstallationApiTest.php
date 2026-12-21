@@ -179,11 +179,12 @@ final class InstallationApiTest extends DatabaseTestCase
         if (null !== $claimToken) {
             $headers['cookie'] = self::CLAIM_COOKIE.'='.$claimToken;
         }
-        $kernel = new Kernel(
+        $kernel = Kernel::open(
             ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
             $this->documentRoot->path,
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
         $response = $kernel->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));

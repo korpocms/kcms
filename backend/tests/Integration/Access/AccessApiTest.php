@@ -209,10 +209,11 @@ final class AccessApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel(
+        $kernel = Kernel::open(
             ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
 

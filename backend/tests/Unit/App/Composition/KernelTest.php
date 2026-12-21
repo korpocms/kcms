@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\App\Composition;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Composition\OpenKernelFailure;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
@@ -41,12 +45,48 @@ final class KernelTest extends TestCase
     {
         // Without a database the log falls back to the PHP error log.
         file_put_contents($this->data->path.'/config/installation.php', 'not a configuration file');
-        $kernel = new Kernel(
+        $kernel = Kernel::open(
             ConfigurationFixtures::paths(dirname(__DIR__, 5), $this->data->path, 'test-release'),
             documentRoot: $this->data->path,
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
 
         self::assertSame(1, $kernel->runCron());
         self::assertStringContainsString('"message":"Cron run failed"', (string) file_get_contents($this->errorLog));
+    }
+
+    public function testAnInvalidConfigurationKeepsTheKernelClosed(): void
+    {
+        file_put_contents($this->data->path.'/config/instance.php', 'not a configuration file');
+
+        self::assertSame(OpenKernelFailure::ConfigurationInvalid, Kernel::open($this->paths(), documentRoot: $this->data->path));
+        self::assertStringContainsString('kcms Invalid installation configuration: Kcms\Core\Configuration\PublicApi\DebugFailure::FileMalformed.', (string) file_get_contents($this->errorLog));
+    }
+
+    public function testAnInvalidPathsFileEndsTheCronRunWithExitCodeOne(): void
+    {
+        self::assertSame(1, Kernel::fromPathsFile(['code' => '/var/www/html'], $this->data->path)->runCron());
+        self::assertStringContainsString('kcms Invalid paths file: MissingDataEntry.', (string) file_get_contents($this->errorLog));
+    }
+
+    public function testAnUnreadableUpdatePauseFailsTheRequest(): void
+    {
+        mkdir($this->data->path.'/tmp');
+        file_put_contents($this->data->path.'/tmp/update-pause.php', 'not a configuration file');
+        $kernel = Kernel::open($this->paths(), documentRoot: $this->data->path);
+        self::assertInstanceOf(Kernel::class, $kernel);
+
+        $api = $kernel->respondToApi(new Request('POST', '/api/v1/system.tick', ['content-type' => 'application/json'], '{}'));
+        $page = $kernel->respondToPublicPage(new Request('GET', '/'));
+        $kernel->log()->flush();
+
+        self::assertSame([500, 500], [$api->status, $page->status]);
+        self::assertSame(Problem::internalError()->toResponse()->body, $api->body);
+        self::assertSame(2, substr_count((string) file_get_contents($this->errorLog), '"message":"Request failed"'));
+    }
+
+    private function paths(): InstallationPaths
+    {
+        return ConfigurationFixtures::paths(dirname(__DIR__, 5), $this->data->path, 'test-release');
     }
 }

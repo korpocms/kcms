@@ -12,6 +12,12 @@ enum SmokeTestError implements RunSmokeTestFailure
     /** The new code crashed; the error is logged where it happens. */
     case Crashed;
 
+    /** The configuration of the installation is invalid; the reason is in the PHP error log. */
+    case ConfigurationInvalid;
+
+    /** The system has no randomness to start the new code with. */
+    case RandomnessUnavailable;
+
     /** The database is not configured or does not answer. */
     case DatabaseUnreachable;
 

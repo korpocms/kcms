@@ -82,6 +82,8 @@ final class PackagesFacade
         return match (true) {
             $failure instanceof SmokeTestError => match ($failure) {
                 SmokeTestError::Crashed => 'The health check failed with an unexpected error; see the log.',
+                SmokeTestError::ConfigurationInvalid => 'The configuration of the installation is invalid; see the PHP error log.',
+                SmokeTestError::RandomnessUnavailable => 'The system has no randomness.',
                 SmokeTestError::DatabaseUnreachable => 'The database does not answer.',
                 SmokeTestError::MigrationsDirectoryMissing => 'The state of the core migrations cannot be read: DirectoryMissing.',
                 SmokeTestError::MigrationsInvalid => 'The state of the core migrations cannot be read: MigrationFailed.',

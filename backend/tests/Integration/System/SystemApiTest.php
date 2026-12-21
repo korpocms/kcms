@@ -236,7 +236,8 @@ final class SystemApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel($this->paths(), array_filter(getenv(), is_string(...)));
+        $kernel = Kernel::open($this->paths(), array_filter(getenv(), is_string(...)));
+        self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
 

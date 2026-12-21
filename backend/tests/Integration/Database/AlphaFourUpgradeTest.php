@@ -163,10 +163,11 @@ final class AlphaFourUpgradeTest extends DatabaseTestCase
     {
         // A finished setup (ADR 025): only then are the Access operations routed.
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
-        $kernel = new Kernel(
+        $kernel = Kernel::open(
             ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
             ['DB_NAME' => $this->database] + array_filter(getenv(), is_string(...)),
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         $this->kernels[] = $kernel;
         $body = json_encode(['email' => $email, 'password' => self::PASSWORD], JSON_THROW_ON_ERROR);
         $response = $kernel->respondToApi(new Request('POST', '/api/v1/access.login', ['host' => 'kcms.test', 'origin' => 'https://kcms.test', 'content-type' => 'application/json'], $body, remoteAddress: '192.0.2.10'));

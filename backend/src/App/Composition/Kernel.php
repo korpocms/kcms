@@ -78,9 +78,11 @@ use Kcms\Features\System\Presentation\Api\SystemApiEntry;
  * controllers in public/ call it after reading the paths file; nothing
  * else depends on Composition (ADR 026).
  *
- * Core modules and facades are wired by hand through memoized methods, so
- * a request builds only what it uses. The database, for example, is
- * connected only when an operation or the log sink needs it.
+ * Opening the kernel reads the configuration of the installation and
+ * opens the log; an invalid configuration fails there, before any request
+ * is handled. Core modules and facades are wired by hand through memoized
+ * methods, so a request builds only what it uses. The database, for
+ * example, is connected only when an operation or the log sink needs it.
  *
  * Until the setup is finished (ADR 025), only the setup operations and
  * the health check are routed, and every caller is anonymous: the session
@@ -93,19 +95,9 @@ use Kcms\Features\System\Presentation\Api\SystemApiEntry;
  * \Throwable (ADR 037): every entry point runs through it, so a bug or an
  * unhandled error is logged once and ends the request or cron run.
  */
-final class Kernel
+final class Kernel implements Entry
 {
     private const string CORRELATION_HEADER = 'X-Correlation-Id';
-
-    private ?Clock $clock = null;
-
-    private ?InstallationConfiguration $configuration = null;
-
-    private ?Log $log = null;
-
-    private bool $persistenceResolved = false;
-
-    private ?Persistence $persistence = null;
 
     private ?Security $security = null;
 
@@ -131,28 +123,102 @@ final class Kernel
 
     /**
      * @param array<string, string> $environment
-     * @param null|string           $documentRoot the directory of the front controllers; public/ of the code directory if null
+     * @param list<string>          $instanceOrigins
      */
-    public function __construct(
+    private function __construct(
         private readonly InstallationPaths $paths,
-        private readonly array $environment = [],
-        private readonly ?string $documentRoot = null,
+        private readonly array $environment,
+        private readonly ?string $documentRoot,
+        private readonly Clock $clock,
+        private readonly InstallationConfiguration $configuration,
+        private readonly Log $log,
+        private readonly ?Persistence $persistence,
+        private readonly array $instanceOrigins,
+        private readonly HttpClient $http,
     ) {}
 
     /**
-     * The kernel for the array the paths file returned.
+     * The entry for the array the paths file returned. If the paths file
+     * or the configuration is invalid, the reason goes to the PHP error
+     * log, and the entry answers with 500 or exit code 1.
      *
      * @param string $documentRoot the directory of the front controllers and the paths file
      */
-    public static function fromPathsFile(mixed $paths, string $documentRoot): self
+    public static function fromPathsFile(mixed $paths, string $documentRoot): Entry
     {
         $installationPaths = InstallationPaths::parsePathsFile($paths);
         if ($installationPaths instanceof ParsePathsFileFailure) {
-            // Transitional (ADR 037): the front controllers get a failure to answer in a later slice.
-            throw new \InvalidArgumentException(sprintf('Invalid paths file: %s.', $installationPaths->name));
-        }
+            error_log(sprintf('kcms Invalid paths file: %s.', $installationPaths->name));
 
-        return new self($installationPaths, getenv(), $documentRoot);
+            return new FailedBoot();
+        }
+        $kernel = self::open($installationPaths, getenv(), $documentRoot);
+
+        return $kernel instanceof OpenKernelFailure ? new FailedBoot() : $kernel;
+    }
+
+    /**
+     * Reads the configuration of the installation and opens the log of
+     * the request or cron run. Why it failed goes to the PHP error log.
+     *
+     * @param array<string, string> $environment
+     * @param null|string           $documentRoot the directory of the front controllers; public/ of the code directory if null
+     */
+    #[\NoDiscard]
+    public static function open(InstallationPaths $paths, array $environment = [], ?string $documentRoot = null): OpenKernelFailure|self
+    {
+        $clock = new SystemClock();
+        $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()), $environment);
+        $debug = $configuration->debug();
+        if ($debug instanceof DebugFailure) {
+            return self::invalidConfiguration($debug);
+        }
+        $retentionDays = $configuration->logRetentionDays();
+        if ($retentionDays instanceof LogRetentionDaysFailure) {
+            return self::invalidConfiguration($retentionDays);
+        }
+        $database = $configuration->database();
+        if ($database instanceof DatabaseFailure) {
+            return self::invalidConfiguration($database);
+        }
+        $persistence = null;
+        if (null !== $database->settings) {
+            $cacheDirectory = $configuration->cacheDirectory();
+            if ($cacheDirectory instanceof CacheDirectoryFailure) {
+                return self::invalidConfiguration($cacheDirectory);
+            }
+            $persistence = new Persistence(
+                $database->settings,
+                $cacheDirectory,
+                $paths->isDevelopmentRelease(),
+                // The directories with the Doctrine entities of the
+                // features (ADR 006), each in its feature's DataAccess.
+                glob($paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [],
+            );
+        }
+        $origins = $configuration->instanceOrigins();
+        if ($origins instanceof InstanceOriginsFailure) {
+            return self::invalidConfiguration($origins);
+        }
+        $http = HttpClient::forInstallation($configuration);
+        if ($http instanceof ForInstallationFailure) {
+            return self::invalidConfiguration($http);
+        }
+        $log = Log::open(
+            clock: $clock,
+            sink: null === $persistence ? null : new DatabaseLogSink($persistence),
+            fallbackSink: new ErrorLogSink(),
+            debug: $debug,
+            retentionDays: $retentionDays,
+        );
+        if ($log instanceof OpenLogFailure) {
+            error_log(sprintf('kcms Cannot open the log: %s.', $log->name));
+
+            return OpenKernelFailure::RandomnessUnavailable;
+        }
+        $log->flushOnShutdown();
+
+        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $persistence, $origins, $http);
     }
 
     /**
@@ -169,19 +235,30 @@ final class Kernel
      */
     public function respondToApi(Request $request): Response
     {
-        $retryAfter = $this->updatePause()->retryAfter;
-        if (null !== $retryAfter && $this->settleUpdate()) {
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        $retryAfter = $pause->retryAfter;
+        if (null !== $retryAfter && $this->settleUpdate($pause)) {
             $retryAfter = null;
         }
+        // The pause notice triggers the next update step (ADR 018,
+        // ADR 033), so the tick stays available during the pause.
+        if (null !== $retryAfter && SystemApiEntry::TICK_OPERATION !== OperationRegistry::operationId($request)) {
+            return Problem::maintenance($retryAfter)->toResponse();
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
         if (null !== $retryAfter) {
-            // The pause notice triggers the next update step (ADR 018,
-            // ADR 033), so the tick stays available during the pause.
-            $system = SystemApiEntry::TICK_OPERATION === OperationRegistry::operationId($request) ? $this->system() : null;
+            $system = $installed ? $this->system() : null;
 
             return null === $system ? Problem::maintenance($retryAfter)->toResponse() : $this->pauseRouter($system)->handle($request);
         }
 
-        return $this->apiRouter()->handle($request);
+        return $this->apiRouter($installed)->handle($request);
     }
 
     /**
@@ -198,78 +275,29 @@ final class Kernel
      */
     public function respondToPublicPage(Request $request): Response
     {
-        $retryAfter = $this->updatePause()->retryAfter;
-        if (null !== $retryAfter && !$this->settleUpdate()) {
-            return new UpdateNoticePage()->render($retryAfter);
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        if (null !== $pause->retryAfter && !$this->settleUpdate($pause)) {
+            return new UpdateNoticePage()->render($pause->retryAfter);
         }
 
         return new PublicPlaceholderPage()->render();
     }
 
-    /**
-     * Settles an update whose new code is active (ADR 017), if the pause
-     * names one: this request runs on the new code, so it runs the smoke
-     * test, which completes the update or rolls it back.
-     *
-     * @return bool whether the pause has ended with the new code active
-     */
-    public function settleUpdate(): bool
-    {
-        $updateId = $this->updatePause()->verifying;
-        $packages = null === $updateId ? null : $this->packages();
-        if (null === $updateId || null === $packages) {
-            return false;
-        }
-
-        // The smoke test dispatches an API operation, which authenticates
-        // its own principal; a kernel of its own keeps this request's
-        // Security unset for the request that follows.
-        return $packages->settleUpdate($updateId, new UpdateSmokeTest(
-            new self($this->paths, $this->environment, $this->documentRoot),
-            $this->guard(...),
-            $this->log()->channel('packages'),
-        ));
-    }
-
     public function clock(): Clock
     {
-        return $this->clock ??= new SystemClock();
+        return $this->clock;
     }
 
     public function configuration(): InstallationConfiguration
     {
-        return $this->configuration ??= new InstallationConfiguration(
-            $this->paths,
-            new ConfigurationStore($this->paths->configDirectory()),
-            $this->environment,
-        );
+        return $this->configuration;
     }
 
     public function log(): Log
     {
-        if (null === $this->log) {
-            $debug = $this->configuration()->debug();
-            $retentionDays = $this->configuration()->logRetentionDays();
-            if ($debug instanceof DebugFailure || $retentionDays instanceof LogRetentionDaysFailure) {
-                // Transitional (ADR 037): App/Composition is migrated in a later slice.
-                throw self::invalidConfiguration($debug instanceof DebugFailure ? $debug : $retentionDays);
-            }
-            $persistence = $this->persistence();
-            $log = Log::open(
-                clock: $this->clock(),
-                sink: null === $persistence ? null : new DatabaseLogSink($persistence),
-                fallbackSink: new ErrorLogSink(),
-                debug: $debug,
-                retentionDays: $retentionDays,
-            );
-            if ($log instanceof OpenLogFailure) {
-                // Transitional (ADR 037): App/Composition is migrated in a later slice.
-                throw new \RuntimeException(sprintf('Cannot open the log: %s.', $log->name));
-            }
-            $this->log = $log;
-            $this->log->flushOnShutdown();
-        }
-
         return $this->log;
     }
 
@@ -278,28 +306,6 @@ final class Kernel
      */
     public function persistence(): ?Persistence
     {
-        if (!$this->persistenceResolved) {
-            $database = $this->configuration()->database();
-            if ($database instanceof DatabaseFailure) {
-                // Transitional (ADR 037): App/Composition is migrated in a later slice.
-                throw self::invalidConfiguration($database);
-            }
-            if (null !== $database->settings) {
-                $cacheDirectory = $this->configuration()->cacheDirectory();
-                if ($cacheDirectory instanceof CacheDirectoryFailure) {
-                    // Transitional (ADR 037): App/Composition is migrated in a later slice.
-                    throw self::invalidConfiguration($cacheDirectory);
-                }
-                $this->persistence = new Persistence(
-                    $database->settings,
-                    $cacheDirectory,
-                    $this->paths->isDevelopmentRelease(),
-                    $this->entityDirectories(),
-                );
-            }
-            $this->persistenceResolved = true;
-        }
-
         return $this->persistence;
     }
 
@@ -350,19 +356,31 @@ final class Kernel
      * Runs due scheduled work for the cron script (ADR 033), with the same
      * lock and budget as the request triggers, and writes the log.
      *
-     * @return int the exit code: 0, or 1 if the scheduler failed
+     * @return int the exit code: 0, or 1 if the run failed
      */
     public function runCron(): int
     {
-        $log = $this->log();
+        $log = $this->log;
 
         try {
             return $this->guard(
-                function (): int {
-                    if (!$this->isInstalled()) {
+                function () use ($log): int {
+                    $installed = $this->installation()->isInstalled();
+                    if ($installed instanceof IsInstalledFailure) {
+                        $log->channel('scheduler')->critical('Cron run failed', ['failure' => $installed]);
+
+                        return 1;
+                    }
+                    if (!$installed) {
                         return 0;
                     }
-                    $this->settleUpdate();
+                    $pause = $this->configuration->updatePause();
+                    if ($pause instanceof UpdatePauseFailure) {
+                        $log->channel('scheduler')->critical('Cron run failed', ['failure' => $pause]);
+
+                        return 1;
+                    }
+                    $this->settleUpdate($pause);
 
                     return RunStatus::Failed === $this->scheduler()?->runDueWork(Trigger::Cron)->status ? 1 : 0;
                 },
@@ -396,17 +414,6 @@ final class Kernel
         }
 
         return $this->scheduler;
-    }
-
-    /**
-     * The System facade, or null while the setup is not finished or no
-     * database is configured.
-     */
-    public function system(): ?SystemFacade
-    {
-        $scheduler = $this->isInstalled() ? $this->scheduler() : null;
-
-        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security(), $this->paths);
     }
 
     /**
@@ -478,7 +485,7 @@ final class Kernel
                 $this->log()->channel('packages'),
                 $this->configuration(),
                 $this->documentRoot(),
-                $this->httpClient(),
+                $this->http,
             );
             $this->packagesResolved = true;
         }
@@ -510,14 +517,14 @@ final class Kernel
 
     /**
      * The API router of this request, also for the smoke test of an update.
+     *
+     * @param bool $installed whether the setup is finished
      */
-    public function apiRouter(): ApiRouter
+    public function apiRouter(bool $installed): ApiRouter
     {
-        $installed = $this->isInstalled();
-
         return new ApiRouter(
             $this->operations($installed),
-            new OriginCheck($this->instanceOrigins()),
+            new OriginCheck($this->instanceOrigins),
             new HealthCheck($this->persistence()),
             new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
@@ -525,17 +532,50 @@ final class Kernel
     }
 
     /**
-     * Whether the setup is finished.
+     * Settles an update whose new code is active (ADR 017), if the pause
+     * names one: this request runs on the new code, so it runs the smoke
+     * test, which completes the update or rolls it back.
+     *
+     * @return bool whether the pause has ended with the new code active
      */
-    private function isInstalled(): bool
+    private function settleUpdate(UpdatePause $pause): bool
     {
-        $installed = $this->installation()->isInstalled();
-        if ($installed instanceof IsInstalledFailure) {
-            // Transitional (ADR 037): App/Composition is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Cannot read the setup record: %s.', $installed->name));
+        $updateId = $pause->verifying;
+        $packages = null === $updateId ? null : $this->packages();
+        if (null === $updateId || null === $packages) {
+            return false;
         }
 
-        return $installed;
+        // The smoke test dispatches an API operation, which authenticates
+        // its own principal; a kernel of its own keeps this request's
+        // Security unset for the request that follows.
+        return $packages->settleUpdate($updateId, new UpdateSmokeTest(
+            fn (): OpenKernelFailure|self => self::open($this->paths, $this->environment, $this->documentRoot),
+            $this->guard(...),
+            $this->log->channel('packages'),
+        ));
+    }
+
+    /**
+     * The System facade, or null while no database is configured. Only
+     * a finished setup routes it.
+     */
+    private function system(): ?SystemFacade
+    {
+        $scheduler = $this->scheduler();
+
+        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security(), $this->paths);
+    }
+
+    /**
+     * Logs why the request cannot be answered and answers it with 500
+     * without details, as the crash handler does.
+     */
+    private function requestFailed(Failure $failure): Response
+    {
+        $this->log->channel('kernel')->critical('Request failed', ['failure' => $failure]);
+
+        return Problem::internalError()->toResponse();
     }
 
     /**
@@ -583,17 +623,6 @@ final class Kernel
     }
 
     /**
-     * The directories with the Doctrine entities of the features
-     * (ADR 006), each in its feature's DataAccess.
-     *
-     * @return list<string>
-     */
-    private function entityDirectories(): array
-    {
-        return glob($this->paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [];
-    }
-
-    /**
      * The Access facade, created on first use: building Access needs
      * the Members facade, which needs Access.
      */
@@ -602,20 +631,6 @@ final class Kernel
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
             fn (): AccessFacade => $this->access() ?? throw new Unrecoverable('the Access facade exists whenever the Members facade does: both need only the database'),
         );
-    }
-
-    /**
-     * The guarded HTTP client of this installation (ADR 024).
-     */
-    private function httpClient(): HttpClient
-    {
-        $http = HttpClient::forInstallation($this->configuration());
-        if ($http instanceof ForInstallationFailure) {
-            // Transitional (ADR 037): App/Composition is migrated in a later slice.
-            throw self::invalidConfiguration($http);
-        }
-
-        return $http;
     }
 
     /**
@@ -629,47 +644,23 @@ final class Kernel
 
         return new ApiRouter(
             $operations,
-            new OriginCheck($this->instanceOrigins()),
+            new OriginCheck($this->instanceOrigins),
             new HealthCheck($this->persistence()),
             new SessionAuthenticator(null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
     }
 
-    private function updatePause(): UpdatePause
-    {
-        $pause = $this->configuration()->updatePause();
-        if ($pause instanceof UpdatePauseFailure) {
-            // Transitional (ADR 037): App/Composition is migrated in a later slice.
-            throw self::invalidConfiguration($pause);
-        }
-
-        return $pause;
-    }
-
     /**
-     * @return list<string>
+     * Writes an invalid configuration to the PHP error log: there is no
+     * log of the request yet.
      */
-    private function instanceOrigins(): array
+    #[\NoDiscard]
+    private static function invalidConfiguration(Failure&\UnitEnum $failure): OpenKernelFailure
     {
-        $origins = $this->configuration()->instanceOrigins();
-        if ($origins instanceof InstanceOriginsFailure) {
-            // Transitional (ADR 037): App/Composition is migrated in a later slice.
-            throw self::invalidConfiguration($origins);
-        }
+        error_log(sprintf('kcms Invalid installation configuration: %s::%s.', $failure::class, $failure->name));
 
-        return $origins;
-    }
-
-    /**
-     * The error that ends the request or cron run through guard() when the
-     * installation's configuration cannot be read.
-     *
-     * Transitional (ADR 037): App/Composition is migrated in a later slice.
-     */
-    private static function invalidConfiguration(Failure&\UnitEnum $failure): \UnexpectedValueException
-    {
-        return new \UnexpectedValueException(sprintf('Invalid installation configuration: %s::%s.', $failure::class, $failure->name));
+        return OpenKernelFailure::ConfigurationInvalid;
     }
 
     private function operations(bool $installed): OperationRegistry
@@ -718,24 +709,16 @@ final class Kernel
     /**
      * Runs the handler, sends its response, runs due scheduled work if the
      * runtime can finish the response first, and writes the log after the
-     * response has reached the client. Errors that escape the handler,
-     * such as an unreadable configuration file, become a bare 500; when
-     * not even the log can be created, they go to the PHP error log.
+     * response has reached the client. A crash of the handler is logged
+     * and answered with a 500 problem without details.
      *
      * @param \Closure(Request): Response $handler
      */
     private function handle(\Closure $handler): void
     {
         $request = Request::fromGlobals();
-        $log = $this->guard(
-            fn (): Log => $this->log(),
-            static function (\Throwable $error): ?Log {
-                error_log('kcms '.$error::class.': '.$error->getMessage());
-
-                return null;
-            },
-        );
-        $response = null === $log ? Problem::internalError()->toResponse() : $this->guard(
+        $log = $this->log;
+        $response = $this->guard(
             function () use ($handler, $request, $log): Response {
                 $response = $this->isLoopback($request, $log)
                     ? new Problem(508, 'Loop Detected', 'The instance sent this request to itself.')->toResponse()
@@ -751,10 +734,10 @@ final class Kernel
         );
 
         $response->send('HEAD' !== $request->method);
-        if (self::finishResponse() && null !== $log) {
+        if (self::finishResponse()) {
             $this->runDueWorkAfterResponse($log);
         }
-        $log?->flush();
+        $log->flush();
     }
 
     /**
@@ -797,8 +780,11 @@ final class Kernel
     private function runDueWorkAfterResponse(Log $log): void
     {
         $this->guard(
-            function (): null {
-                if ($this->isInstalled()) {
+            function () use ($log): null {
+                $installed = $this->installation()->isInstalled();
+                if ($installed instanceof IsInstalledFailure) {
+                    $log->channel('scheduler')->critical('Scheduled work failed', ['failure' => $installed]);
+                } elseif ($installed) {
                     $this->scheduler()?->runDueWork(Trigger::Request);
                 }
 

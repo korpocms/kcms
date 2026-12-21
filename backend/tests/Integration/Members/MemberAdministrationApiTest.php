@@ -362,10 +362,11 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel(
+        $kernel = Kernel::open(
             ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         $this->kernels[] = $kernel;
 
         return $kernel;
