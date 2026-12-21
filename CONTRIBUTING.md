@@ -35,6 +35,8 @@ By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=m
 
 Only the web server is published to the host, on port 5173. PHP and the database communicate over Docker's private network; use `docker compose exec database` for database CLI access.
 
+After the setup, `docker/dev/sample-data.sql` adds four sample members with linked accounts: a Fux, a Bursch, the Senior, and the Fuchsmajor of the current semester. The file lists their logins. It reuses statuses, positions, and the current semester by name, and running it again changes nothing. With MariaDB, load it with `docker compose exec -T database sh -c 'mariadb -ukcms -p"$MYSQL_PASSWORD" kcms' < docker/dev/sample-data.sql`; with MySQL, use `mysql` instead of `mariadb`.
+
 ## Frontend Quality Checks
 
 The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/`, `packages/plugin-api-ts/`, and `plugins/example/frontend/`, and a single `package-lock.json` at the repository root locks them all. Install the dependencies once from the repository root:
