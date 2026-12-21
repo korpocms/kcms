@@ -21,7 +21,8 @@
     "phpstan/phpstan-phpunit": "^2.0",
     "friendsofphp/php-cs-fixer": "^3.95",
     "phpat/phpat": "^0.12",
-    "phpstan/phpstan-doctrine": "^2.1"
+    "phpstan/phpstan-doctrine": "^2.1",
+    "opis/json-schema": "^2.6"
   },
   "autoload": {
     "psr-4": {
