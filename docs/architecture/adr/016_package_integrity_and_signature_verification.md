@@ -277,8 +277,8 @@ usually reach the key as well.
 
 -   Store the signature next to the index, for example as
     `index.json.sig`, encoded in Base64.
--   **Envelope, provisional format 1** (proposed overnight, pending
-    review): `index.json.sig` is a JSON object with exactly the fields
+-   **Envelope, format 1** (approved on 2026-12-21; it may still change
+    before the first real installation goes live): `index.json.sig` is a JSON object with exactly the fields
     `format` (1), `certificate`, and `signature`. The certificate has
     exactly `keyVersion` (a positive integer), `publicKey`, and
     `signature`. Keys and signatures are canonical Base64. The root key
@@ -349,6 +349,10 @@ index expiry detects it for repositories that use one.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Approve envelope format Project stakeholders
+                          1 until the first real
+                          installation
+
   2026-12-21              Describe the official   Project stakeholders
                           signing workflow;
                           allow the root key in
