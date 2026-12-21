@@ -68,8 +68,7 @@ const meta = preview.meta({
     state: loaded,
     navigation: null,
     onSelect: fn(),
-    onAdministratorChange: fn(),
-    onBlockedChange: fn(),
+    onRequest: fn(),
     onConfirm: fn(),
     onCancel: fn(),
   },
@@ -82,7 +81,7 @@ export const NothingSelected = meta.story({
     await expect(args.onSelect).toHaveBeenCalledWith("u-2");
     const [anna] = canvas.getAllByRole("button", { name: /Anna/ });
     await expect(anna).toHaveTextContent("anna@verein.example");
-    await expect(anna).not.toHaveTextContent("Administrator");
+    await expect(within(anna).getAllByText("Administrator")).toHaveLength(1);
     await expect(canvas.getAllByText("Noch ohne Passwort")).toHaveLength(2);
   },
 });
@@ -101,11 +100,12 @@ export const Administrator = meta.story({
     },
   },
   play: async ({ args, canvas }) => {
-    const [administrator] = canvas.getAllByRole("switch", {
-      name: "Administrator",
-    });
-    await userEvent.click(administrator);
-    await expect(args.onAdministratorChange).toHaveBeenCalledWith(false);
+    const [revoke] = canvas.getAllByRole("button", { name: "Entziehen" });
+    await userEvent.click(revoke);
+    await expect(args.onRequest).toHaveBeenCalledWith("administrator-revoked");
+    const [block] = canvas.getAllByRole("button", { name: "Sperren" });
+    await userEvent.click(block);
+    await expect(args.onRequest).toHaveBeenCalledWith("blocked");
     const [groups] = canvas.getAllByRole("list", { name: "Gruppen" });
     await expect(groups).toHaveTextContent(
       "Anna MusterMitgliedBurschStatusSeniorCharge oder Amt",
@@ -122,7 +122,7 @@ export const ConfirmRevoke = meta.story({
     state: {
       ...loaded,
       selected: { kind: "user", user: anna },
-      confirm: "revoke-administrator",
+      confirm: "administrator-revoked",
     },
   },
   play: async ({ args, canvasElement }) => {
@@ -142,7 +142,7 @@ export const ConfirmBlock = meta.story({
     state: {
       ...loaded,
       selected: { kind: "user", user: { ...anna, administrator: false } },
-      confirm: "block",
+      confirm: "blocked",
       busy: "pending",
     },
   },
@@ -157,6 +157,34 @@ export const Blocked = meta.story({
       toast: { kind: "saved", key: "2", change: "blocked", name: "Ben" },
     },
   },
+  play: async ({ args, canvas }) => {
+    const [grant] = canvas.getAllByRole("button", { name: "Vergeben" });
+    await userEvent.click(grant);
+    await expect(args.onRequest).toHaveBeenCalledWith("administrator-granted");
+    const [unblock] = canvas.getAllByRole("button", { name: "Entsperren" });
+    await userEvent.click(unblock);
+    await expect(args.onRequest).toHaveBeenCalledWith("unblocked");
+  },
+});
+
+export const ConfirmGrant = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: ben },
+      confirm: "administrator-granted",
+    },
+  },
+});
+
+export const ConfirmUnblock = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: ben },
+      confirm: "unblocked",
+    },
+  },
 });
 
 export const Refused = meta.story({
@@ -168,6 +196,10 @@ export const Refused = meta.story({
       busy: "disabled",
       toast: { kind: "saved", key: "3", change: "unblocked", name: "Ben" },
     },
+  },
+  play: async ({ canvas }) => {
+    const [unblock] = canvas.getAllByRole("button", { name: "Entsperren" });
+    await expect(unblock).toBeDisabled();
   },
 });
 

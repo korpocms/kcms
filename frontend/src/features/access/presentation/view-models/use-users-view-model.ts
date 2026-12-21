@@ -11,8 +11,8 @@ const USERS_QUERY_KEY = ["access", "users"] as const;
 
 /**
  * The state and actions of the user administration: the accounts and
- * switching the chosen one's administration and block. Revoking
- * administration and blocking wait for confirmation first.
+ * changing the chosen one's administration and block, each after
+ * confirmation.
  */
 export function useUsersViewModel(facade: AccessFacade) {
   const queryClient = useQueryClient();
@@ -82,17 +82,10 @@ export function useUsersViewModel(facade: AccessFacade) {
       setNotice("none");
       setConfirm("none");
     },
-    onAdministratorChange: (administrator: boolean) =>
-      administrator
-        ? run("administrator-granted")
-        : setConfirm("revoke-administrator"),
-    onBlockedChange: (blocked: boolean) =>
-      blocked ? setConfirm("block") : run("unblocked"),
+    onRequest: (userChange: UserChange) => setConfirm(userChange),
     onConfirm: () => {
-      if (confirm === "revoke-administrator") {
-        run("administrator-revoked");
-      } else if (confirm === "block") {
-        run("blocked");
+      if (confirm !== "none") {
+        run(confirm);
       }
     },
     onCancel: () => {

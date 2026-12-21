@@ -34,9 +34,7 @@ export const accessMessages = defineCatalog({
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage: "Wähle links einen Benutzer.",
       administrator: "Administrator",
-      administratorHint: "Hat alle Rechte, unabhängig von den Gruppen.",
       blocked: "Gesperrt",
-      blockedHint: "Kann sich nicht anmelden.",
       noPassword: "Noch ohne Passwort",
       active: "Aktiv",
       groups: "Gruppen",
@@ -44,14 +42,41 @@ export const accessMessages = defineCatalog({
       permissions: "Rechte",
       noPermissions: "Keine Rechte.",
       cancel: "Abbrechen",
-      revokeTitle: "Administrator entziehen?",
-      revokeDescription: (name: string): string =>
-        `${name} hat danach nur noch die Rechte der eigenen Gruppen.`,
-      revoke: "Entziehen",
-      blockTitle: "Benutzer sperren?",
-      blockDescription: (name: string): string =>
-        `${name} kann sich danach nicht mehr anmelden, bis jemand das Konto entsperrt.`,
-      block: "Sperren",
+      dangerZone: "Gefahrenbereich",
+      changes: {
+        "administrator-granted": {
+          title: "Administratorrechte vergeben",
+          hint: "Hat danach alle Rechte, unabhängig von den Gruppen.",
+          question: "Administratorrechte vergeben?",
+          description: (name: string): string =>
+            `${name} hat danach alle Rechte, unabhängig von den Gruppen.`,
+          action: "Vergeben",
+        },
+        "administrator-revoked": {
+          title: "Administratorrechte entziehen",
+          hint: "Hat danach nur noch die Rechte der eigenen Gruppen.",
+          question: "Administratorrechte entziehen?",
+          description: (name: string): string =>
+            `${name} hat danach nur noch die Rechte der eigenen Gruppen.`,
+          action: "Entziehen",
+        },
+        blocked: {
+          title: "Konto sperren",
+          hint: "Kann sich danach nicht mehr anmelden, bis jemand das Konto entsperrt.",
+          question: "Konto sperren?",
+          description: (name: string): string =>
+            `${name} kann sich danach nicht mehr anmelden, bis jemand das Konto entsperrt.`,
+          action: "Sperren",
+        },
+        unblocked: {
+          title: "Konto entsperren",
+          hint: "Kann sich danach wieder anmelden.",
+          question: "Konto entsperren?",
+          description: (name: string): string =>
+            `${name} kann sich danach wieder anmelden.`,
+          action: "Entsperren",
+        },
+      },
       administratorGranted: (name: string): string =>
         `${name} ist jetzt Administrator.`,
       administratorRevoked: (name: string): string =>

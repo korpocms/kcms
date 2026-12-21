@@ -6,9 +6,9 @@ import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx"
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolSwitchField } from "../../../../design-system/molecules/switch-field/mol-switch-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
@@ -63,8 +63,8 @@ export type UsersState = {
     | { readonly kind: "user"; readonly user: UserEntry };
   /** A failed change, shown in place until the next change or selection. */
   readonly notice: "none" | "last-administrator" | "refused" | "failed";
-  /** The consequential change of the selected account that waits for confirmation. */
-  readonly confirm: "none" | "revoke-administrator" | "block";
+  /** The change of the selected account that waits for confirmation. */
+  readonly confirm: "none" | UserChange;
   readonly toast:
     | { readonly kind: "none" }
     | {
@@ -82,16 +82,15 @@ type Props = {
   state: UsersState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
-  onAdministratorChange: (administrator: boolean) => void;
-  onBlockedChange: (blocked: boolean) => void;
+  onRequest: (change: UserChange) => void;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
 /**
- * The accounts next to the chosen one, where an administrator grants or
- * revokes administration and blocks or unblocks it. Revoking and
- * blocking ask first.
+ * The accounts next to the chosen one. Granting or revoking
+ * administration and blocking or unblocking sit in a danger zone, and
+ * each asks first.
  */
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
@@ -184,20 +183,6 @@ function record(props: Props, messages: Messages): ReactNode {
             titleElement="h2"
             badges={badges(selected.user, messages)}
           />
-          <MolSwitchField
-            label={messages.administrator}
-            description={messages.administratorHint}
-            isSelected={selected.user.administrator}
-            isDisabled={isBusy(props.state.busy)}
-            onChange={props.onAdministratorChange}
-          />
-          <MolSwitchField
-            label={messages.blocked}
-            description={messages.blockedHint}
-            isSelected={selected.user.blocked}
-            isDisabled={isBusy(props.state.busy)}
-            onChange={props.onBlockedChange}
-          />
           <OrgNameList
             title={messages.groups}
             items={selected.user.groups.map((group) => ({
@@ -211,9 +196,49 @@ function record(props: Props, messages: Messages): ReactNode {
             items={selected.user.permissions.map((name) => ({ name }))}
             emptyText={messages.noPermissions}
           />
+          <OrgDangerZone
+            title={messages.dangerZone}
+            rows={changes(selected.user).map((change) => ({
+              title: messages.changes[change].title,
+              description: messages.changes[change].hint,
+              action: {
+                label: messages.changes[change].action,
+                onPress: () => props.onRequest(change),
+                state: actionState(props.state.busy),
+              },
+            }))}
+          />
           {confirmDialog(props, selected.user.displayName, messages)}
         </>
       );
+  }
+}
+
+/**
+ * The changes the account allows: the opposite of its administration and
+ * of its block.
+ */
+function changes(user: UserEntry): readonly UserChange[] {
+  return [
+    ...opposite(
+      user.administrator,
+      "administrator-revoked",
+      "administrator-granted",
+    ),
+    ...opposite(user.blocked, "unblocked", "blocked"),
+  ];
+}
+
+function opposite(
+  isSet: boolean,
+  unset: UserChange,
+  set: UserChange,
+): readonly UserChange[] {
+  switch (isSet) {
+    case true:
+      return [unset];
+    case false:
+      return [set];
   }
 }
 
@@ -222,45 +247,39 @@ function confirmDialog(
   name: string,
   messages: Messages,
 ): ReactNode {
-  const shared = {
-    cancelLabel: messages.cancel,
-    confirmState: props.state.busy,
-    onConfirm: props.onConfirm,
-    onClose: props.onCancel,
-  };
-  switch (props.state.confirm) {
+  const change = props.state.confirm;
+  switch (change) {
     case "none":
       return null;
-    case "revoke-administrator":
+    case "administrator-granted":
+    case "administrator-revoked":
+    case "blocked":
+    case "unblocked":
       return (
         <OrgConfirmDialog
-          {...shared}
           isOpen={true}
-          title={messages.revokeTitle}
-          description={messages.revokeDescription(name)}
-          confirmLabel={messages.revoke}
-        />
-      );
-    case "block":
-      return (
-        <OrgConfirmDialog
-          {...shared}
-          isOpen={true}
-          title={messages.blockTitle}
-          description={messages.blockDescription(name)}
-          confirmLabel={messages.block}
+          title={messages.changes[change].question}
+          description={messages.changes[change].description(name)}
+          confirmLabel={messages.changes[change].action}
+          cancelLabel={messages.cancel}
+          confirmState={props.state.busy}
+          onConfirm={props.onConfirm}
+          onClose={props.onCancel}
         />
       );
   }
 }
 
-function isBusy(busy: UsersBusyState): boolean {
+/**
+ * While a change runs, no other can start.
+ */
+function actionState(busy: UsersBusyState): ButtonState {
   switch (busy) {
     case "enabled":
-      return false;
+      return "enabled";
     case "disabled":
     case "pending":
-      return true;
+      return "disabled";
   }
 }
 
