@@ -6,9 +6,11 @@ namespace Kcms\Tests\Unit\Core\Logging;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Logging\PublicApi\ActivityEvent;
+use Kcms\Core\Logging\PublicApi\FallbackLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
+use Kcms\Core\Logging\PublicApi\WriteLogFailure;
 use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
@@ -22,12 +24,12 @@ final class LogTest extends TestCase
 {
     private MemorySink $sink;
 
-    private MemorySink $fallback;
+    private MemoryFallbackSink $fallback;
 
     protected function setUp(): void
     {
         $this->sink = new MemorySink();
-        $this->fallback = new MemorySink();
+        $this->fallback = new MemoryFallbackSink();
     }
 
     public function testEntriesAreWrittenInOneBatchWhenFlushed(): void
@@ -195,6 +197,7 @@ final class LogTest extends TestCase
         [$entry, $failure] = $this->fallback->batches[0];
         self::assertSame('API request handled', $entry->message);
         self::assertSame(['error', 'logging', 'Log sink failed'], [$failure->level, $failure->channel, $failure->message]);
+        self::assertSame(['failure' => ['type' => WriteLogFailure::class, 'case' => 'StoreUnreachable']], $failure->context);
     }
 
     public function testEntriesGoToTheFallbackWithoutASink(): void
@@ -300,11 +303,24 @@ final class MemorySink implements LogSink
         return count($this->batches);
     }
 
-    public function write(array $entries): void
+    public function write(array $entries): ?WriteLogFailure
     {
         if ($this->fail) {
-            throw new \RuntimeException('Database gone');
+            return WriteLogFailure::StoreUnreachable;
         }
+        $this->batches[] = $entries;
+
+        return null;
+    }
+}
+
+final class MemoryFallbackSink implements FallbackLogSink
+{
+    /** @var list<list<LogEntry>> */
+    public array $batches = [];
+
+    public function write(array $entries): void
+    {
         $this->batches[] = $entries;
     }
 }

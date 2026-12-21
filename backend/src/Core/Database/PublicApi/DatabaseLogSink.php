@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Database\PublicApi;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DbalException;
+use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\ParameterType;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
+use Kcms\Core\Logging\PublicApi\WriteLogFailure;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 
 /**
  * Stores log entries in the table core_log (ADR 035). App/Composition
@@ -20,29 +25,39 @@ final readonly class DatabaseLogSink implements LogSink
 
     public function __construct(private Persistence $persistence) {}
 
-    public function write(array $entries): void
+    #[\NoDiscard]
+    public function write(array $entries): ?WriteLogFailure
     {
         if ([] === $entries) {
-            return;
+            return null;
         }
+        $rows = array_map(self::row(...), $entries);
         $connection = $this->persistence->connection();
 
-        // Entries are written outside the request's transactions, so a
-        // rollback cannot remove them. A transaction still open at the end
-        // of a request would be rolled back anyway when PHP closes the
-        // connection.
-        while ($connection->isTransactionActive()) {
-            $connection->rollBack();
+        try {
+            // Entries are written outside the request's transactions, so a
+            // rollback cannot remove them. A transaction still open at the
+            // end of a request would be rolled back anyway when PHP closes
+            // the connection.
+            while ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            $connection->transactional(static function (Connection $connection) use ($rows): void {
+                foreach ($rows as $row) {
+                    $connection->insert(self::TABLE, $row, [
+                        'context' => ParameterType::STRING,
+                        'params' => ParameterType::STRING,
+                    ]);
+                }
+            });
+        } catch (ConnectionException) {
+            return WriteLogFailure::StoreUnreachable;
+        } catch (DbalException) {
+            return WriteLogFailure::EntriesRefused;
         }
 
-        $connection->transactional(static function ($connection) use ($entries): void {
-            foreach ($entries as $entry) {
-                $connection->insert(self::TABLE, self::row($entry), [
-                    'context' => ParameterType::STRING,
-                    'params' => ParameterType::STRING,
-                ]);
-            }
-        });
+        return null;
     }
 
     /**
@@ -71,9 +86,13 @@ final readonly class DatabaseLogSink implements LogSink
      */
     private static function json(array $values): string
     {
-        return json_encode(
-            [] === $values ? new \stdClass() : $values,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
-        );
+        try {
+            return json_encode(
+                [] === $values ? new \stdClass() : $values,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
+            );
+        } catch (\JsonException $e) {
+            throw new Unrecoverable('the log normalizes context and parameters to values JSON can encode', $e);
+        }
     }
 }

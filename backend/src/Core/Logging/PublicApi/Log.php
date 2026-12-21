@@ -47,7 +47,7 @@ final class Log
     public function __construct(
         private readonly Clock $clock,
         private readonly ?LogSink $sink,
-        private readonly LogSink $fallbackSink,
+        private readonly FallbackLogSink $fallbackSink,
         private readonly bool $debug = false,
         private readonly int $retentionDays = 90,
         ?string $correlationId = null,
@@ -129,12 +129,11 @@ final class Log
                 return;
             }
 
-            try {
-                $this->sink->write($entries);
-            } catch (\Throwable $error) {
+            $failure = $this->sink->write($entries);
+            if (null !== $failure) {
                 $this->fallbackSink->write([
                     ...$entries,
-                    $this->entry('logging', LogLevel::ERROR, 'Log sink failed', ['exception' => $error]),
+                    $this->entry('logging', LogLevel::ERROR, 'Log sink failed', ['failure' => $failure]),
                 ]);
             }
         } finally {

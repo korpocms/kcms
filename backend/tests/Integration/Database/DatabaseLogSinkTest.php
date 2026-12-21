@@ -7,9 +7,9 @@ namespace Kcms\Tests\Integration\Database;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Logging\PublicApi\ActivityEvent;
+use Kcms\Core\Logging\PublicApi\FallbackLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
-use Kcms\Core\Logging\PublicApi\LogSink;
 
 /**
  * @internal
@@ -91,7 +91,7 @@ enum IntegrationActivity: string implements ActivityEvent
     case PluginEnabled = 'plugin.enabled';
 }
 
-final class FailingSink implements LogSink
+final class FailingSink implements FallbackLogSink
 {
     public function write(array $entries): void
     {

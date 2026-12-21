@@ -9,7 +9,7 @@ namespace Kcms\Core\Logging\PublicApi;
  * the fallback while no database is configured or reachable, for example
  * during the installation (ADR 035).
  */
-final readonly class ErrorLogSink implements LogSink
+final readonly class ErrorLogSink implements FallbackLogSink
 {
     public function write(array $entries): void
     {
