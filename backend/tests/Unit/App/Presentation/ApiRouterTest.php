@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\App\Presentation;
 
 use Kcms\App\Presentation\ApiRouter;
+use Kcms\App\Presentation\AuthenticateFailure;
 use Kcms\App\Presentation\RequestAuthenticator;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
@@ -66,6 +67,17 @@ final class ApiRouterTest extends TestCase
         self::assertSame(1, $this->authenticator->calls);
     }
 
+    public function testAnUnresolvedPrincipalIsLoggedButNotShown(): void
+    {
+        $this->authenticator->failure = AuthenticateFailure::DatabaseFailed;
+
+        $response = $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, '{}'));
+
+        self::assertSame(500, $response->status);
+        self::assertSame('{"type":"about:blank","title":"Internal Server Error","status":500,"detail":"An unexpected error occurred."}', $response->body);
+        self::assertSame(['error', 'API request failed', ['failure' => AuthenticateFailure::DatabaseFailed]], $this->logger->records[0]);
+    }
+
     public function testTooLargeBodiesAreRejected(): void
     {
         self::assertSame(413, $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, bodyTooLarge: true))->status);
@@ -123,9 +135,13 @@ final class CountingAuthenticator implements RequestAuthenticator
 {
     public int $calls = 0;
 
-    public function authenticate(Request $request): void
+    public ?AuthenticateFailure $failure = null;
+
+    public function authenticate(Request $request): ?AuthenticateFailure
     {
         ++$this->calls;
+
+        return $this->failure;
     }
 }
 

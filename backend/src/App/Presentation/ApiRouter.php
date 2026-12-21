@@ -71,7 +71,12 @@ final readonly class ApiRouter
         }
 
         // The principal is known before any feature code runs (ADR 027).
-        $this->authenticator->authenticate($request);
+        $unauthenticated = $this->authenticator->authenticate($request);
+        if (null !== $unauthenticated) {
+            $this->logger->error('API request failed', ['failure' => $unauthenticated]);
+
+            return Problem::internalError()->toResponse();
+        }
 
         return $this->operations->dispatch($request);
     }
