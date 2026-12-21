@@ -37,7 +37,7 @@ final class AccessFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
+        self::assertSame(['expiringTables', 'resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
         self::assertSame([], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
     }
 }

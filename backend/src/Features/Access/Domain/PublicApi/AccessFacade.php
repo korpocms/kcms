@@ -6,6 +6,7 @@ namespace Kcms\Features\Access\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -42,6 +43,18 @@ final class AccessFacade
         private readonly array $permissions,
         private readonly array $visitorGrantablePermissions,
     ) {}
+
+    /**
+     * The expiring tables of the feature, which App/Composition declares
+     * to the scheduler's expiry job (ADR 033). It names tables, not data.
+     *
+     * @return list<ExpiringTable>
+     */
+    #[Unprotected]
+    public static function expiringTables(): array
+    {
+        return AccessAssembly::expiringTables();
+    }
 
     /**
      * The principal of a request with this session token, or the

@@ -6,10 +6,13 @@ namespace Kcms\Features\Access\Domain\Internal\Assembly;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
 use Kcms\Features\Access\DataAccess\DoctrineRoleRepository;
 use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
+use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
+use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\LoginService;
 use Kcms\Features\Access\Domain\Internal\LoginThrottle;
@@ -49,6 +52,17 @@ final class AccessAssembly
         private readonly array $registeredPermissions,
         private readonly array $visitorGrantablePermissions,
     ) {}
+
+    /**
+     * The expiring tables of the feature (ADR 033): sessions and login
+     * throttling records. Their reads already ignore expired rows.
+     *
+     * @return list<ExpiringTable>
+     */
+    public static function expiringTables(): array
+    {
+        return [new ExpiringTable(SessionEntity::TABLE), new ExpiringTable(LoginAttemptEntity::TABLE)];
+    }
 
     public function sessions(): SessionService
     {
