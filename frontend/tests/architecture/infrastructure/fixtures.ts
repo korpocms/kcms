@@ -10,8 +10,9 @@ import { kebabCase } from "./rules";
 
 /**
  * The fixture tree mirrors the repository: src/ is the source root,
- * packages/ holds stand-ins for the @kcms packages, api/ holds a spec, and
- * rules/ holds rules for the meta rules to check.
+ * packages/ holds stand-ins for the @kcms packages, tools/openapi/dist/
+ * holds a composed spec, and rules/ holds rules for the meta rules to
+ * check.
  */
 export const FIXTURE_ROOT = path.resolve(import.meta.dirname, "../fixtures");
 

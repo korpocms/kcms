@@ -38,8 +38,7 @@ marked as proposed. Do not work around them; propose an ADR change instead.
 ## Repository Map
 
 ```text
-api/              OpenAPI spec of the first-party API
-backend/          PHP application code, tests, and Composer/PHPStan config
+backend/          PHP application code, its OpenAPI spec, tests, and Composer/PHPStan config
 frontend/         React app, design system, Storybook stories, and e2e tests
 public/           Web root: public and API front controllers, .htaccess rules
 docker/           Images for Apache, PHP-FPM, and the e2e runner

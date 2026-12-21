@@ -59,7 +59,7 @@ export type SetupActions = {
 /** The port of MariaDB and MySQL unless the host says otherwise. */
 const DEFAULT_PORT = "3306";
 const MAXIMUM_PORT = 65535;
-/** The limits of api/features/installation.yaml and ADR 030. */
+/** The limits of the Installation API spec and ADR 030. */
 const MINIMUM_PASSWORD_LENGTH = 12;
 const MAXIMUM_PASSWORD_LENGTH = 128;
 const MAXIMUM_DISPLAY_NAME_LENGTH = 100;

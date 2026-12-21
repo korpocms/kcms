@@ -1,8 +1,17 @@
 # OpenAPI Code Generator
 
-Generates code from the first-party OpenAPI spec in `api/` as described in
-[ADR 029](../../docs/architecture/adr/029_spec_first_api.md). It is
-development tooling outside the backend and frontend module graphs:
+Generates code from the first-party OpenAPI spec as described in
+[ADR 029](../../docs/architecture/adr/029_spec_first_api.md). The spec lives
+next to the PHP code that implements it:
+
+```text
+backend/src/App/Presentation/openapi.yaml                       info, servers, default security
+backend/src/Core/Http/PublicApi/openapi.yaml                    ProblemDetails
+backend/src/Features/<Feature>/Presentation/Api/openapi.yaml    one feature
+```
+
+The generator is development tooling outside the backend and frontend
+module graphs:
 application code never imports it, and it is never part of a release
 package (ARCH-14). The generated code has no runtime dependency.
 
@@ -11,18 +20,21 @@ package (ARCH-14). The generated code has no runtime dependency.
 From `frontend/`:
 
 ```sh
-npm run api:generate   # bundle, generate PHP and TypeScript, write the files
+npm run api:generate   # compose, bundle, generate PHP and TypeScript, write the files
 npm run api:check      # the same in memory; fails if committed files differ
 ```
 
 `api:generate` runs three steps, which can also run on their own:
 
-1. `npm run api:bundle` bundles `api/openapi.yaml` and the feature files with
-   Redocly CLI into `api/dist/openapi.json` (gitignored).
+1. `npm run api:bundle` runs `npm run api:compose`, which writes the root
+   `dist/openapi.yaml` from the App header and a reference to every feature
+   path, `<Feature>Permission` and `<Feature>ErrorCode` schema, and security
+   scheme. It then bundles that root with Redocly CLI into
+   `dist/openapi.json`. `dist/` is gitignored.
 2. `php ../tools/openapi/bin/generate.php [--check]`, run through the PHP
    container, reads the bundled spec with `json_decode` and writes the PHP
    code and the TypeScript permission constants. It also writes one spec per
-   feature and `targets.json` to `api/dist/features/` for the next step.
+   feature and `targets.json` to `dist/features/` for the next step.
 3. `npm run api:types [-- --check]` runs `openapi-typescript` on each
    feature spec and formats the result with Biome.
 
@@ -33,10 +45,10 @@ check in the `API generated code` workflow (ARCH-18).
 
 ## Feature Mapping
 
-Each `api/features/<feature>.yaml` maps by name, in lower camel case, to
-the PHP feature `backend/src/Features/<Feature>` and the TypeScript feature
-`frontend/src/features/<feature-in-kebab-case>`. Generation fails if one of
-them is missing. A feature without a frontend part is listed in
+Each `backend/src/Features/<Feature>/Presentation/Api/openapi.yaml` belongs
+to its PHP feature and maps by name, in lower camel case, to the TypeScript
+feature `frontend/src/features/<feature-in-kebab-case>`. Generation fails if
+the TypeScript feature is missing. A feature without a frontend part is listed in
 `features.json`:
 
 ```json
@@ -45,9 +57,7 @@ them is missing. A feature without a frontend part is listed in
 
 The list lives here and not in the spec file, because ADR 029 allows no
 other vendor extension and bundling keeps only the parts of a feature file
-that `api/openapi.yaml` references. `api/openapi.yaml` references every path
-of a feature file, and its `<Feature>Permission` and `<Feature>ErrorCode`
-schemas, so they are part of the bundle.
+that the composed root references.
 
 Operations belong to the feature named in their path,
 `/v<n>/<feature>.<operation>`. A component schema used by two features fails
@@ -82,8 +92,9 @@ values stay strings in their checked form.
 
 ## Tests
 
-`backend/tests/Unit/Tools/OpenApi` generates code from the fixture spec in
-`Fixtures/api` and compares it with the committed result in `Generated/`
+`backend/tests/Unit/Tools/OpenApi` generates code from the fixture root in
+`Fixtures/api` and the feature specs in
+`Generated/<Feature>/Presentation/Api/openapi.yaml` and compares it with the committed result in `Generated/`
 and `Fixtures/frontend/`, which PHPStan and PHP-CS-Fixer check like other
 test code. `HydratorTest` runs the generated hydrators. After a deliberate
 change to the generator or the fixture spec, bundle the fixture spec as

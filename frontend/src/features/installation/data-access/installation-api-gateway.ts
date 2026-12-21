@@ -8,7 +8,7 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type ApiStatus = components["schemas"]["InstallationStatus"];
 
-/** The InstallationErrorCode values of api/features/installation.yaml. */
+/** The InstallationErrorCode values of the Installation API spec. */
 const WRONG_CODE = 1;
 const CLAIM_MISSING = 2;
 const CONNECTION_FAILED = 3;

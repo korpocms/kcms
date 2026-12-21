@@ -8,7 +8,7 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type ApiSession = components["schemas"]["Session"];
 
-/** AccessErrorCode InvalidCredentials of api/features/access.yaml. */
+/** AccessErrorCode InvalidCredentials of the Access API spec. */
 const INVALID_CREDENTIALS = 1;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;

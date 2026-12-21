@@ -1,0 +1,23 @@
+# The root of the first-party API spec (ADR 029). Paths and components
+# stay in the specs of the features and of Core/Http; npm run api:compose
+# adds a reference to every feature path, permission, error code, and
+# security scheme and writes the composed spec to tools/openapi/dist/.
+openapi: 3.1.1
+info:
+  title: KCMS API
+  version: 0.1.0
+  description: >-
+    The first-party JSON API of KCMS. Every operation is a POST to
+    /api/v<n>/<feature>.<operation> (ADR 032). Plugin operations are
+    documented in each plugin's own spec (ADR 029).
+  license:
+    name: GNU Affero General Public License v3.0 or later
+    identifier: AGPL-3.0-or-later
+servers:
+  - url: /api
+# The session cookie of ADR 030, defined by the Access feature. Every
+# operation also accepts requests without a session; facades decide per
+# permission (ADR 027).
+security:
+  - sessionCookie: []
+  - {}

@@ -16,7 +16,7 @@ use Kcms\Features\Installation\Presentation\Api\Controllers\StatusController;
 
 /**
  * The API operations of the Installation feature
- * (api/features/installation.yaml).
+ * (Presentation/Api/openapi.yaml).
  */
 final readonly class InstallationApiEntry implements ApiRoutes
 {

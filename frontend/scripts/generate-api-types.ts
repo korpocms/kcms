@@ -1,7 +1,7 @@
 /**
  * Generates the TypeScript request and response types of every feature
  * with openapi-typescript (ADR 029). It reads the per-feature specs and
- * targets that tools/openapi/bin/generate.php writes to api/dist/features/
+ * targets that tools/openapi/bin/generate.php writes to tools/openapi/dist/features/
  * and formats the result with Biome.
  *
  * Usage: node scripts/generate-api-types.ts [--check]
@@ -30,7 +30,10 @@ interface Target {
 }
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
-const targetsFile = path.join(repositoryRoot, "api/dist/features/targets.json");
+const targetsFile = path.join(
+  repositoryRoot,
+  "tools/openapi/dist/features/targets.json",
+);
 const featuresDirectory = path.join(repositoryRoot, "frontend/src/features");
 const biome = path.join(repositoryRoot, "node_modules/.bin/biome");
 
@@ -38,7 +41,7 @@ const check = process.argv.includes("--check");
 
 if (!existsSync(targetsFile)) {
   console.error(
-    "error: api/dist/features/targets.json is missing; run npm run api:generate.",
+    "error: tools/openapi/dist/features/targets.json is missing; run npm run api:generate.",
   );
   process.exit(1);
 }

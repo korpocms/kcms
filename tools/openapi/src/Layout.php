@@ -11,11 +11,13 @@ final readonly class Layout
 {
     public const string GENERATOR = 'tools/openapi/bin/generate.php';
 
+    /** A feature's spec, relative to its PHP feature directory. */
+    public const string FEATURE_SPEC = 'Presentation/Api/openapi.yaml';
+
     /**
      * @param string       $repositoryRoot   paths in file headers are relative to it
      * @param string       $bundledSpec      the spec bundled by npm run api:bundle
-     * @param string       $featureSpecs     the directory with one <feature>.yaml per feature
-     * @param string       $backendFeatures  the PHP feature directories, Features/<Feature>
+     * @param string       $backendFeatures  the PHP feature directories, Features/<Feature>, each with its spec at FEATURE_SPEC
      * @param string       $phpNamespace     the namespace of the PHP feature directories
      * @param string       $frontendFeatures the TypeScript feature directories, features/<feature>
      * @param string       $typeScriptSpecs  where the per-feature specs for openapi-typescript are written
@@ -24,7 +26,6 @@ final readonly class Layout
     public function __construct(
         public string $repositoryRoot,
         public string $bundledSpec,
-        public string $featureSpecs,
         public string $backendFeatures,
         public string $phpNamespace,
         public string $frontendFeatures,
@@ -54,12 +55,11 @@ final readonly class Layout
 
         return new self(
             repositoryRoot: $root,
-            bundledSpec: $root.'/api/dist/openapi.json',
-            featureSpecs: $root.'/api/features',
+            bundledSpec: $root.'/tools/openapi/dist/openapi.json',
             backendFeatures: $root.'/backend/src/Features',
             phpNamespace: 'Kcms\Features',
             frontendFeatures: $root.'/frontend/src/features',
-            typeScriptSpecs: $root.'/api/dist/features',
+            typeScriptSpecs: $root.'/tools/openapi/dist/features',
             backendOnly: $names,
         );
     }

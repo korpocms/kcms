@@ -8,17 +8,17 @@ info:
   version: 0.1.0
 paths:
   /v1/members.create:
-    $ref: features/members.yaml#/paths/~1v1~1members.create
+    $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/paths/~1v1~1members.create
   /v2/members.applications.submit:
-    $ref: features/members.yaml#/paths/~1v2~1members.applications.submit
+    $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/paths/~1v2~1members.applications.submit
   /v1/system.tick:
-    $ref: features/system.yaml#/paths/~1v1~1system.tick
+    $ref: ../../Generated/System/Presentation/Api/openapi.yaml#/paths/~1v1~1system.tick
 components:
   schemas:
     MembersPermission:
-      $ref: features/members.yaml#/components/schemas/MembersPermission
+      $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/components/schemas/MembersPermission
     MembersErrorCode:
-      $ref: features/members.yaml#/components/schemas/MembersErrorCode
+      $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/components/schemas/MembersErrorCode
     ProblemDetails:
       type: object
       properties:

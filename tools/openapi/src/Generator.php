@@ -31,7 +31,7 @@ final readonly class Generator
         $operations = [];
         foreach ($specification->operations() as $operation) {
             if (!isset($features[$operation->feature])) {
-                throw new GenerationFailed("The operation {$operation->operationId()} belongs to the feature {$operation->feature}, which has no spec file api/features/{$operation->feature}.yaml.");
+                throw new GenerationFailed("The operation {$operation->operationId()} belongs to the feature {$operation->feature}, which has no spec file {$this->specPath(new Feature($operation->feature, false))}.");
             }
             $operations[$operation->feature][] = $operation;
         }
@@ -77,7 +77,7 @@ final readonly class Generator
      */
     private function featureFiles(Specification $specification, Feature $feature, ModelCatalog $catalog): array
     {
-        $header = self::MARKER." from api/features/{$feature->name}.yaml. Do not edit; change the spec and run npm run api:generate.";
+        $header = self::MARKER." from {$this->specPath($feature)}. Do not edit; change the spec and run npm run api:generate.";
         $php = new PhpWriter($specification, $feature, $catalog, $this->layout->phpNamespace, $header);
         $backend = $this->layout->backendFeatures.'/'.$feature->phpName();
         $frontend = $this->layout->frontendFeatures.'/'.$feature->typeScriptName();
@@ -107,34 +107,35 @@ final readonly class Generator
     }
 
     /**
-     * One feature per api/features/<feature>.yaml; its target directories must exist.
+     * One feature per Features/<Feature> with a spec file; its TypeScript feature must exist.
      *
      * @return array<string, Feature> by name
      */
     private function features(): array
     {
         $features = [];
-        foreach (glob($this->layout->featureSpecs.'/*.yaml') ?: [] as $file) {
-            $name = basename($file, '.yaml');
+        foreach (glob($this->layout->backendFeatures.'/*/'.Layout::FEATURE_SPEC) ?: [] as $file) {
+            $name = lcfirst(basename(dirname($file, 3)));
             $feature = new Feature($name, in_array($name, $this->layout->backendOnly, true));
-            $backend = $this->layout->backendFeatures.'/'.$feature->phpName();
-            if (!is_dir($backend)) {
-                throw new GenerationFailed("The spec file api/features/{$name}.yaml has no PHP feature {$this->layout->relative($backend)}; create the feature first (ADR 029).");
-            }
             $frontend = $this->layout->frontendFeatures.'/'.$feature->typeScriptName();
             if (!$feature->backendOnly && !is_dir($frontend)) {
-                throw new GenerationFailed("The spec file api/features/{$name}.yaml has no TypeScript feature {$this->layout->relative($frontend)}; create the feature first, or list it as backend-only in tools/openapi/features.json (ADR 029).");
+                throw new GenerationFailed("The spec file {$this->specPath($feature)} has no TypeScript feature {$this->layout->relative($frontend)}; create the feature first, or list it as backend-only in tools/openapi/features.json (ADR 029).");
             }
             $features[$name] = $feature;
         }
         foreach ($this->layout->backendOnly as $name) {
             if (!isset($features[$name])) {
-                throw new GenerationFailed("tools/openapi/features.json lists the backend-only feature {$name}, which has no spec file api/features/{$name}.yaml.");
+                throw new GenerationFailed("tools/openapi/features.json lists the backend-only feature {$name}, which has no spec file {$this->specPath(new Feature($name, true))}.");
             }
         }
         ksort($features);
 
         return $features;
+    }
+
+    private function specPath(Feature $feature): string
+    {
+        return $this->layout->relative($this->layout->backendFeatures.'/'.$feature->phpName().'/'.Layout::FEATURE_SPEC);
     }
 
     /**
@@ -272,7 +273,7 @@ final readonly class Generator
             $files[$path] = json_encode($spec, $flags)."\n";
             $targets[] = [
                 'feature' => $name,
-                'source' => "api/features/{$name}.yaml",
+                'source' => $this->specPath($feature),
                 'spec' => $this->layout->relative($path),
                 'output' => $this->layout->relative("{$this->layout->frontendFeatures}/{$feature->typeScriptName()}/data-access/{$feature->typeScriptName()}-api-types.ts"),
             ];

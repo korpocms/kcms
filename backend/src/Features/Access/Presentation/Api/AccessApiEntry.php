@@ -14,7 +14,7 @@ use Kcms\Features\Access\Presentation\Api\Controllers\SessionCookie;
 use Kcms\Features\Access\Presentation\Api\Controllers\SessionGetController;
 
 /**
- * The API operations of the Access feature (api/features/access.yaml).
+ * The API operations of the Access feature (Presentation/Api/openapi.yaml).
  */
 final readonly class AccessApiEntry implements ApiRoutes
 {

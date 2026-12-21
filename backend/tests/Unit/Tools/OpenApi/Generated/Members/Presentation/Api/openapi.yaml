@@ -20,7 +20,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "../openapi.yaml#/components/schemas/ProblemDetails"
+                $ref: "../../../../Fixtures/api/openapi.yaml#/components/schemas/ProblemDetails"
   /v2/members.applications.submit:
     post:
       operationId: v2/members.applications.submit

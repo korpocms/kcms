@@ -38,8 +38,7 @@ services:
       - ./backend:/var/www/html/backend
       - ./public:/var/www/html/public
       - ./tools:/var/www/html/tools
-      # The OpenAPI generator reads api/ and writes into frontend/src (ADR 029).
-      - ./api:/var/www/html/api
+      # The OpenAPI generator writes into frontend/src (ADR 029).
       - ./frontend/src:/var/www/html/frontend/src
       - ./docs:/var/www/html/docs:ro
       # The plugin contract is a Composer path package (ADR 011), and the

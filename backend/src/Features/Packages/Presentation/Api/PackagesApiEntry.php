@@ -14,7 +14,7 @@ use Kcms\Features\Packages\Presentation\Api\Controllers\PluginsFrontendControlle
 use Kcms\Features\Packages\Presentation\Api\Controllers\PluginsListController;
 
 /**
- * The API operations of the Packages feature (api/features/packages.yaml).
+ * The API operations of the Packages feature (Presentation/Api/openapi.yaml).
  */
 final readonly class PackagesApiEntry implements ApiRoutes
 {

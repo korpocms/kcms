@@ -12,7 +12,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The generator turns the fixture spec in Fixtures/api into the files in
+ * The generator turns the fixture spec in Fixtures/api and the feature
+ * specs in Generated/<Feature>/Presentation/Api into the files in
  * Generated/ and Fixtures/frontend. After a deliberate change to the
  * generator or the fixture spec, regenerate them with
  * KCMS_UPDATE_OPENAPI_FIXTURES=1 composer test and review the diff.
@@ -57,7 +58,7 @@ final class GeneratorTest extends TestCase
 
         self::assertNotEmpty($output->files);
         foreach ($output->files as $path => $content) {
-            self::assertStringContainsString(Generator::MARKER.' from api/features/', $content, $path);
+            self::assertStringContainsString(Generator::MARKER.' from Generated/', $content, $path);
         }
     }
 
@@ -78,7 +79,7 @@ final class GeneratorTest extends TestCase
         $targets = self::decode($output->intermediates[$this->directory.'/specs/targets.json']);
 
         self::assertSame(
-            [['feature' => 'members', 'source' => 'api/features/members.yaml', 'spec' => $this->directory.'/specs/members.json', 'output' => 'frontend/features/members/data-access/members-api-types.ts']],
+            [['feature' => 'members', 'source' => 'Generated/Members/Presentation/Api/openapi.yaml', 'spec' => $this->directory.'/specs/members.json', 'output' => 'Fixtures/frontend/features/members/data-access/members-api-types.ts']],
             $targets['targets'] ?? null,
         );
         self::assertArrayNotHasKey($this->directory.'/specs/system.json', $output->intermediates);
@@ -97,7 +98,7 @@ final class GeneratorTest extends TestCase
 
         file_put_contents($models.'/Note.php', "// edited\n", FILE_APPEND);
         unlink($models.'/NoteHydrator.php');
-        file_put_contents($models.'/Stale.php', "<?php\n\n// ".Generator::MARKER." from api/features/members.yaml.\n");
+        file_put_contents($models.'/Stale.php', "<?php\n\n// ".Generator::MARKER." from backend/Members/Presentation/Api/openapi.yaml.\n");
         file_put_contents($models.'/HandWritten.php', "<?php\n");
 
         self::assertSame([
@@ -111,16 +112,6 @@ final class GeneratorTest extends TestCase
         self::assertSame([], $sync->check($output));
         self::assertFileDoesNotExist($models.'/Stale.php');
         self::assertFileExists($models.'/HandWritten.php');
-    }
-
-    public function testMissingPhpFeatureFails(): void
-    {
-        $layout = $this->temporaryLayout(self::spec(), ['members']);
-        rmdir($this->directory.'/backend/Members');
-
-        $this->expectExceptionMessage('has no PHP feature backend/Members');
-
-        (new Generator($layout))->generate();
     }
 
     public function testMissingTypeScriptFeatureFailsUnlessBackendOnly(): void
@@ -176,7 +167,7 @@ final class GeneratorTest extends TestCase
 
         yield 'operation of a feature without spec file' => [
             self::with($spec, ['paths', '/v1/events.list'], self::operation('v1/events.list', ['$ref' => '#/components/schemas/Note'])),
-            'which has no spec file api/features/events.yaml',
+            'which has no spec file backend/Events/Presentation/Api/openapi.yaml',
         ];
 
         yield 'path outside the RPC conventions' => [
@@ -281,9 +272,8 @@ final class GeneratorTest extends TestCase
     private function fixtureLayout(): Layout
     {
         return new Layout(
-            repositoryRoot: __DIR__.'/Fixtures',
+            repositoryRoot: __DIR__,
             bundledSpec: __DIR__.'/Fixtures/api/dist/openapi.json',
-            featureSpecs: __DIR__.'/Fixtures/api/features',
             backendFeatures: __DIR__.'/Generated',
             phpNamespace: self::NAMESPACE,
             frontendFeatures: __DIR__.'/Fixtures/frontend/features',
@@ -301,25 +291,24 @@ final class GeneratorTest extends TestCase
      */
     private function temporaryLayout(array $spec, array $features, array $backendOnly = []): Layout
     {
-        foreach (['api/features', 'backend', 'frontend', 'specs'] as $directory) {
+        foreach (['api', 'backend', 'frontend', 'specs'] as $directory) {
             if (!is_dir($this->directory.'/'.$directory)) {
                 mkdir($this->directory.'/'.$directory, 0o777, true);
             }
         }
         file_put_contents($this->directory.'/api/openapi.json', json_encode($spec, JSON_THROW_ON_ERROR));
         foreach ($features as $feature) {
-            touch($this->directory."/api/features/{$feature}.yaml");
-            foreach (['backend/'.ucfirst($feature), 'frontend/'.$feature] as $directory) {
+            foreach (['backend/'.ucfirst($feature).'/Presentation/Api', 'frontend/'.$feature] as $directory) {
                 if (!is_dir($this->directory.'/'.$directory)) {
-                    mkdir($this->directory.'/'.$directory);
+                    mkdir($this->directory.'/'.$directory, 0o777, true);
                 }
             }
+            touch($this->directory.'/backend/'.ucfirst($feature).'/'.Layout::FEATURE_SPEC);
         }
 
         return new Layout(
             repositoryRoot: $this->directory,
             bundledSpec: $this->directory.'/api/openapi.json',
-            featureSpecs: $this->directory.'/api/features',
             backendFeatures: $this->directory.'/backend',
             phpNamespace: self::NAMESPACE,
             frontendFeatures: $this->directory.'/frontend',

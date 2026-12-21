@@ -29,7 +29,7 @@ final class ApiSpecification
     public static function bundled(): self
     {
         if (null === self::$instance) {
-            $path = dirname(__DIR__, 3).'/api/dist/openapi.json';
+            $path = dirname(__DIR__, 3).'/tools/openapi/dist/openapi.json';
             if (!is_file($path)) {
                 Assert::fail('The bundled spec is missing: run `npm run api:bundle` in frontend/ first.');
             }

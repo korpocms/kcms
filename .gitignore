@@ -20,7 +20,7 @@ frontend/test-results/
 !.agents/skills/
 
 # Bundled OpenAPI spec and per-feature specs, written by npm run api:generate
-/api/dist/
+/tools/openapi/dist/
 
 # Repository secret keys from tools/release/bin/generate-key.php
 root_key

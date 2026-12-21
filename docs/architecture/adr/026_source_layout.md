@@ -101,7 +101,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 │   └── Internal/
 └── Features/<Feature>/
     ├── Presentation/
-    │   ├── Api/              <Feature>ApiEntry at the root, internals below
+    │   ├── Api/              <Feature>ApiEntry and openapi.yaml at the root (ADR 029)
     │   ├── Media/            <Feature>MediaEntry at the root (only Files)
     │   └── Html/             <Feature>HtmlEntry at the root,
     │       ├── ViewModels/       block renderers: facade → state
@@ -132,8 +132,6 @@ frontend/src/                 TypeScript, kebab-case
 packages/                     outside both module graphs
 ├── plugin-api-php/           plugin contract, Kcms\PluginApi
 └── plugin-api-ts/            plugin contract and host API, @kcms/plugin-api
-
-api/                          OpenAPI spec, outside both module graphs (ADR 029)
 ```
 
 Each directory above is a **unit**. A source file belongs to the unit
@@ -277,6 +275,7 @@ private to the feature:
 Features/Members/Presentation/
 ├── Api/
 │   ├── MembersApiEntry.php
+│   ├── openapi.yaml          the feature's API spec (ADR 029)
 │   ├── Controllers/
 │   └── Models/
 └── Html/
@@ -542,6 +541,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Move the API spec into  Project stakeholders
+                          the feature Api
+                          directories (ADR 029)
   2026-12-21              Move the design system  Project stakeholders
                           into frontend/src as
                           design-system units;

@@ -12,7 +12,7 @@ use Kcms\Features\System\Presentation\Api\Controllers\JobsRunController;
 use Kcms\Features\System\Presentation\Api\Controllers\TickController;
 
 /**
- * The API operations of the System feature (api/features/system.yaml).
+ * The API operations of the System feature (Presentation/Api/openapi.yaml).
  */
 final readonly class SystemApiEntry implements ApiRoutes
 {

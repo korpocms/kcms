@@ -79,24 +79,37 @@ Adopt option 2.
 
 ### Spec
 
--   The spec lives in a top-level `api/` directory, outside both module
-    graphs:
+-   The spec lives next to the PHP code that implements it. The backend
+    owns the contract; the frontend receives generated types only and
+    never reads the spec files:
 
 ```text
-api/
-├── openapi.yaml          info, servers, shared components such as errors
-└── features/
-    ├── members.yaml      paths, schemas, and permissions of one feature
-    └── pages.yaml
+backend/src/
+├── App/Presentation/openapi.yaml           info, servers, default security
+├── Core/Http/PublicApi/openapi.yaml        shared components such as errors
+└── Features/<Feature>/Presentation/Api/
+    └── openapi.yaml                        paths, schemas, permissions,
+                                            and security schemes of one feature
 ```
+
+-   The root of the spec is composed, never written by hand: the App
+    header plus a reference to every feature path, `<Feature>Permission`
+    and `<Feature>ErrorCode` schema, and security scheme. Composition
+    fails if two features define the same path or component. The
+    composed root, the bundle, and the per-feature specs are build output
+    in `tools/openapi/dist/` and are not committed.
+-   The spec files are development sources. They are not part of a
+    release package.
 
 -   The spec uses OpenAPI 3.1, whose schemas are standard JSON Schema
     (draft 2020-12).
--   One file per feature keeps the feature boundary visible. The files
-    are bundled into one document for tools.
+-   One file per feature, inside the feature, keeps the feature boundary
+    visible: a feature's code and its contract are added, renamed, and
+    removed together. The files are bundled into one document for tools.
 -   The spec covers all first-party endpoints under `/api/`. Plugin
     endpoints under `/api/plugins/<plugin-id>/` are out of scope; plugins
-    document their own API.
+    document their own API. Following the same rule, a plugin's spec
+    lives in the plugin package next to the code that implements it.
 
 ### Workflow
 
@@ -163,9 +176,10 @@ api/
     named `<Feature>ErrorCode`, an integer enum with `x-enum-varnames`.
     Each operation lists the codes it can return; the TypeScript types
     narrow the code per operation (ADR 032).
--   **Feature mapping:** a feature's spec file maps by name to the PHP
-    feature and the TypeScript feature. Generation fails if a target
-    feature is missing, unless the feature is marked as backend-only.
+-   **Feature mapping:** a feature's spec file belongs to the PHP feature
+    it lives in and maps by name to the TypeScript feature. Generation
+    fails if the TypeScript feature is missing, unless the feature is
+    marked as backend-only.
     *(Proposed overnight, pending review:)* the mark is the list
     `backendOnly` in `tools/openapi/features.json`, not the spec file:
     bundling keeps only the referenced parts of a feature file, and a
@@ -201,8 +215,12 @@ release.
 
 ## Rationale
 
-A separate spec keeps the contract independent of either runtime and
-lets both be checked against it. OpenAPI is the established format for
+A separate spec keeps the contract independent of either runtime's code
+and lets both be checked against it. It lives with the backend because
+the backend provides the API and enforces it: permissions, error codes,
+and request validation are PHP concerns, and the frontend is one of its
+clients. The frontend still never depends on PHP: it reads generated
+types, and its tooling reads the composed spec with Node only. OpenAPI is the established format for
 HTTP APIs, and version 3.1 uses standard JSON Schema, which keeps our
 generators and the validator simple.
 
@@ -234,15 +252,18 @@ Schema validator and a small helper instead.
 ### Neutral Consequences
 
 -   The bundled spec can later be served as API documentation.
+-   A frontend contributor who needs an API change edits a spec file in
+    `backend/src/`.
 
 ## Implementation Notes
 
 -   Provide one command that bundles, lints, and regenerates, and one
     that checks generated files are current, for local use and CI.
     *(Proposed overnight, pending review:)* `npm run api:generate` and
-    `npm run api:check` in `frontend/` bundle the spec, run the PHP
-    generator, and run `openapi-typescript`; linting stays
-    `npm run api:lint`. The PHP generator also writes one spec per
+    `npm run api:check` in `frontend/` compose and bundle the spec, run
+    the PHP generator, and run `openapi-typescript`; linting stays
+    `npm run api:lint`. `npm run api:compose` writes the composed root
+    to `tools/openapi/dist/openapi.yaml`. The PHP generator also writes one spec per
     feature for `openapi-typescript`, so the feature mapping exists only
     in the PHP generator ([tools/openapi](../../../tools/openapi/README.md)).
 -   Generated files carry a header naming their source and the command
@@ -289,6 +310,10 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Move the spec from      Project stakeholders
+                          `api/` into the backend
+                          modules that implement
+                          it; compose the root
   2026-12-21              Define the backend-only Project stakeholders
                           mark, the visitor mark,
                           and the generation
