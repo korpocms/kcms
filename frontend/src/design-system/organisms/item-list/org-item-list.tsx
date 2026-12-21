@@ -1,0 +1,121 @@
+import { type ReactElement, useState } from "react";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { dropTarget, entry, item, list } from "./org-item-list.css.ts";
+
+/**
+ * One entry of an item list: what it shows and the ID it reports.
+ */
+export type ItemListItem = {
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+};
+
+/**
+ * A list of entries with an optional second line each. With onSelect,
+ * every entry can be chosen and the selected one is marked as current, as
+ * the master list of a master-detail page. With action, every entry gets
+ * a quiet button, such as Edit, and secondaryAction a second one, such as
+ * Remove. With onMove, selectable entries can be
+ * dragged to a new place, or moved with Alt and the arrow keys; onMove
+ * gets the entry and its new index. emptyText shows while there are none.
+ */
+export function OrgItemList(props: {
+  label: string;
+  items: readonly ItemListItem[];
+  emptyText: string;
+  selectedId?: string;
+  onSelect?: (id: string) => void;
+  action?: { label: string; onPress: (id: string) => void };
+  secondaryAction?: { label: string; onPress: (id: string) => void };
+  onMove?: (id: string, toIndex: number) => void;
+}): ReactElement {
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  if (props.items.length === 0) {
+    return <AtomText text={props.emptyText} font="body" color="muted" />;
+  }
+  const { onSelect, action, secondaryAction, onMove } = props;
+  const canMove = onSelect !== undefined && onMove !== undefined;
+  const lastIndex = props.items.length - 1;
+  return (
+    <ul className={list} aria-label={props.label}>
+      {props.items.map((listItem, index) => (
+        <li
+          key={listItem.id}
+          className={`${item} ${overIndex === index ? dropTarget : ""}`}
+          draggable={canMove}
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = "move";
+            setDraggedId(listItem.id);
+          }}
+          onDragOver={(event) => {
+            if (draggedId !== null) {
+              event.preventDefault();
+              setOverIndex(index);
+            }
+          }}
+          onDragLeave={() => setOverIndex(null)}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (draggedId !== null && draggedId !== listItem.id) {
+              onMove?.(draggedId, index);
+            }
+            setDraggedId(null);
+            setOverIndex(null);
+          }}
+          onDragEnd={() => {
+            setDraggedId(null);
+            setOverIndex(null);
+          }}
+        >
+          {onSelect === undefined ? (
+            <div className={entry}>
+              <AtomText text={listItem.label} font="body" />
+              {listItem.detail !== undefined && (
+                <AtomText
+                  text={listItem.detail}
+                  font="body-small"
+                  color="muted"
+                />
+              )}
+            </div>
+          ) : (
+            <AtomListOption
+              label={listItem.label}
+              detail={listItem.detail}
+              isSelected={listItem.id === props.selectedId}
+              onPress={() => onSelect(listItem.id)}
+              onMove={
+                onMove === undefined
+                  ? undefined
+                  : (direction) => {
+                      const target = direction === "up" ? index - 1 : index + 1;
+                      if (target >= 0 && target <= lastIndex) {
+                        onMove(listItem.id, target);
+                      }
+                    }
+              }
+            />
+          )}
+          {action !== undefined && (
+            <AtomButton
+              label={action.label}
+              appearance="quiet"
+              onPress={() => action.onPress(listItem.id)}
+            />
+          )}
+          {secondaryAction !== undefined && (
+            <AtomButton
+              label={secondaryAction.label}
+              appearance="quiet"
+              onPress={() => secondaryAction.onPress(listItem.id)}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
