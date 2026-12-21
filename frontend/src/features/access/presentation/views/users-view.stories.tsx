@@ -11,7 +11,7 @@ const anna: UserEntry = {
   groups: [
     { name: "Anna Muster", kind: "Mitglied" },
     { name: "Bursch", kind: "Status" },
-    { name: "Senior", kind: "Posten" },
+    { name: "Senior", kind: "Funktion" },
   ],
   permissions: ["access.users.manage", "members.edit"],
   standing: "administrator",
@@ -108,7 +108,7 @@ export const Administrator = meta.story({
     await expect(args.onRequest).toHaveBeenCalledWith("blocked");
     const [groups] = canvas.getAllByRole("list", { name: "Gruppen" });
     await expect(groups).toHaveTextContent(
-      "Anna MusterMitgliedBurschStatusSeniorPosten",
+      "Anna MusterMitgliedBurschStatusSeniorFunktion",
     );
     const [permissions] = canvas.getAllByRole("list", { name: "Rechte" });
     await expect(permissions).toHaveTextContent(

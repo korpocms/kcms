@@ -37,7 +37,7 @@ final readonly class MemberPermissionSource implements PermissionSource
             new NamedGroup('members.member:'.$member->id, $member->name, 'Mitglied'),
             ...null === $member->status ? [] : [new NamedGroup('members.status:'.$member->status->id, $member->status->displayName, 'Status')],
             ...array_map(
-                static fn (PositionView $position): NamedGroup => new NamedGroup('semesters.position:'.$position->id, $position->displayName, 'Posten'),
+                static fn (PositionView $position): NamedGroup => new NamedGroup('semesters.position:'.$position->id, $position->displayName, 'Funktion'),
                 $this->semesters->positionsHeldOn($member->id, $this->clock->now()->format('Y-m-d')),
             ),
         ]);

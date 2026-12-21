@@ -61,7 +61,7 @@ enum AccessPermission: string implements Permission
             self::ManageUsers => 'Konten ansehen, sperren und Administratorrechte vergeben.',
             self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
             self::CreateUsers => 'Konten ohne Passwort anlegen.',
-            self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder ein Posten gewährt.',
+            self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Funktion gewährt.',
         };
     }
 

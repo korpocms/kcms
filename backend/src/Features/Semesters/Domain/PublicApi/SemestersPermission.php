@@ -54,8 +54,8 @@ enum SemestersPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Semester, Posten und ihre Besetzung ansehen.',
-            self::Manage => 'Semester und Posten anlegen, ändern, besetzen und löschen.',
+            self::View => 'Semester, Funktionen und ihre Besetzung ansehen.',
+            self::Manage => 'Semester und Funktionen anlegen, ändern, besetzen und löschen.',
         };
     }
 
