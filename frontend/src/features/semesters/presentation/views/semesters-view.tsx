@@ -126,6 +126,8 @@ export type SemesterDetailState =
         readonly member: KnownName;
         /** An Amt has none; a Charge is pending until discharged. */
         readonly charge: "none" | "pending" | "discharged";
+        /** Whether the caller may discharge the Charge or take that back. */
+        readonly canDischarge: boolean;
       }[];
     };
 
@@ -569,6 +571,7 @@ function assignmentItem(
                 id: "discharge",
                 label: messages.semesters.discharge,
                 onAction: () => props.onDischarge(assignment.id, true),
+                isDisabled: !assignment.canDischarge,
               },
             ],
             [remove],
@@ -588,6 +591,7 @@ function assignmentItem(
                 id: "undo-discharge",
                 label: messages.semesters.undoDischarge,
                 onAction: () => props.onDischarge(assignment.id, false),
+                isDisabled: !assignment.canDischarge,
               },
             ],
             [remove],

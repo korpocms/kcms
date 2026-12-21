@@ -34,7 +34,7 @@ final class SemestersModel
     {
         return new SemesterDetailsModel(
             self::semester($details->semester),
-            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName, $assignment->isDischarged), $details->assignments),
+            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName, $assignment->isDischarged, $assignment->canDischarge), $details->assignments),
         );
     }
 

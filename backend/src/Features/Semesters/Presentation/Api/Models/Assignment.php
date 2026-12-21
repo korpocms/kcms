@@ -16,6 +16,7 @@ final readonly class Assignment implements \JsonSerializable
         public string $memberId,
         public string $memberName,
         public bool $isDischarged,
+        public bool $canDischarge,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -25,6 +26,7 @@ final readonly class Assignment implements \JsonSerializable
         $data->memberId = $this->memberId;
         $data->memberName = $this->memberName;
         $data->isDischarged = $this->isDischarged;
+        $data->canDischarge = $this->canDischarge;
 
         return $data;
     }

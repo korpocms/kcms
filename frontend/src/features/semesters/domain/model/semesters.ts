@@ -18,6 +18,8 @@ export type Assignment = {
   readonly memberName: string;
   /** Whether the Convent discharged this Charge; false for an Amt. */
   readonly isDischarged: boolean;
+  /** Whether the caller may discharge this Charge or take that back. */
+  readonly canDischarge: boolean;
 };
 
 /**

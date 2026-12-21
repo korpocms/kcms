@@ -284,6 +284,7 @@ function detailState(
             : assignment.isDischarged
               ? "discharged"
               : "pending",
+        canDischarge: assignment.canDischarge,
       };
     }),
   };

@@ -119,7 +119,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $details = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => false]], self::body($details)['assignments']);
+        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => false, 'canDischarge' => true]], self::body($details)['assignments']);
         $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
         self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertFalse(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => false] + $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
@@ -227,6 +227,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $this->call('v1/semesters.positions.save', ['id' => $position, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token);
         $own = $this->call('v1/semesters.assignments.discharge', $discharge, $this->token);
         self::assertSame([422, 7], [$own->status, self::body($own)['code'] ?? null]);
+        self::assertFalse(self::entries($this->call('v1/semesters.get', ['id' => $semester], $this->token), 'assignments')[0]['canDischarge'] ?? null);
     }
 
     public function testVisitorsMayNotReadMembers(): void

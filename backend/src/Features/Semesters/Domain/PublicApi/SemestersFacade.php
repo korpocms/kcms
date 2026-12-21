@@ -193,11 +193,23 @@ final class SemestersFacade
         $semesters = $this->assembly()->semesters();
         $semester = self::attempt(fn (): Semester => $semesters->semester($id));
         $names = $semesters->memberNames();
+        $charges = array_column(array_map(
+            static fn (Position $position): array => [$position->id, $position->isCharge],
+            $semesters->positions(),
+        ), 1, 0);
+        $principal = $this->security->principal();
+        $discharges = $principal->holds(SemestersPermission::Discharge);
 
         return new SemesterDetails(
             self::semesterView($semester),
             array_map(
-                static fn (Assignment $assignment): AssignmentView => new AssignmentView($assignment->positionId, $assignment->memberId, $names[$assignment->memberId] ?? '', $assignment->isDischarged),
+                static fn (Assignment $assignment): AssignmentView => new AssignmentView(
+                    $assignment->positionId,
+                    $assignment->memberId,
+                    $names[$assignment->memberId] ?? '',
+                    $assignment->isDischarged,
+                    $discharges && ($charges[$assignment->positionId] ?? false) && !$principal->belongsTo(new OwnMember($assignment->memberId)),
+                ),
                 $semesters->assignments($id),
             ),
         );

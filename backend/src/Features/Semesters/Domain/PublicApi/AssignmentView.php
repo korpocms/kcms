@@ -6,7 +6,8 @@ namespace Kcms\Features\Semesters\Domain\PublicApi;
 
 /**
  * A member holds a position. The name is empty if the member is gone.
- * Only a Charge is ever discharged.
+ * Only a Charge is ever discharged; canDischarge says whether the caller
+ * may change that.
  */
 final readonly class AssignmentView
 {
@@ -15,5 +16,6 @@ final readonly class AssignmentView
         public string $memberId,
         public string $memberName,
         public bool $isDischarged,
+        public bool $canDischarge,
     ) {}
 }

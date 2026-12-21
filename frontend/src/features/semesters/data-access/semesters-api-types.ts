@@ -253,6 +253,8 @@ export interface components {
       readonly memberName: string;
       /** @description Whether the Convent discharged this Charge. Always false for an Amt. */
       readonly isDischarged: boolean;
+      /** @description Whether the caller may discharge this Charge or take that back. False for an Amt and for the caller's own Charge. */
+      readonly canDischarge: boolean;
     };
     /** @description A member and a position in a semester. */
     readonly AssignmentInput: {

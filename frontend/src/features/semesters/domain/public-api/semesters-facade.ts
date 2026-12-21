@@ -21,6 +21,7 @@ export type SemesterDetails = {
     readonly memberId: string;
     readonly memberName: string;
     readonly isDischarged: boolean;
+    readonly canDischarge: boolean;
   }[];
 };
 
