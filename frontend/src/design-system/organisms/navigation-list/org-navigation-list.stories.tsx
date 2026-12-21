@@ -44,11 +44,11 @@ export const WithBadge: Story = {
     items: [
       { label: "Übersicht", href: "#uebersicht", isCurrent: false },
       {
-        label: "Anträge",
+        label: "Registrierungen",
         href: "#antraege",
         isCurrent: true,
         badge: 3,
-        badgeLabel: "Anträge, 3 offen",
+        badgeLabel: "Registrierungen, 3 offen",
       },
       {
         label: "Termine",
@@ -61,7 +61,7 @@ export const WithBadge: Story = {
   },
   play: async ({ canvas }) => {
     for (const link of canvas.getAllByRole("link", {
-      name: "Anträge, 3 offen",
+      name: "Registrierungen, 3 offen",
     })) {
       await expect(link).toHaveAttribute("aria-current", "page");
     }

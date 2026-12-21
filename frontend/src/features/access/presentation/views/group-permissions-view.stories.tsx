@@ -37,7 +37,7 @@ const panel: OpenPanel = {
         permissions: [
           {
             name: "registration.manage",
-            label: "Registrierungsanträge bearbeiten",
+            label: "Registrierungen bearbeiten",
             description: "Nimmt Registrierungen an oder lehnt sie ab.",
             isSelected: true,
             inclusion: { kind: "none" },
@@ -68,7 +68,7 @@ const description =
 const section: GroupPermissionsState = {
   granted: {
     kind: "loaded",
-    labels: ["Mitglieder ansehen", "Registrierungsanträge bearbeiten"],
+    labels: ["Mitglieder ansehen", "Registrierungen bearbeiten"],
   },
   description,
   panel: { kind: "closed" },

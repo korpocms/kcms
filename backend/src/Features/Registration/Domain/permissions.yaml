@@ -4,9 +4,9 @@
 Submit:
   name: registration.requests.submit
   label: Registrierung beantragen
-  description: Einen Antrag auf ein Konto stellen.
+  description: Sich für ein Konto registrieren.
   alwaysGranted: true
 Manage:
   name: registration.requests.manage
-  label: Registrierungsanträge bearbeiten
-  description: Anträge ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.
+  label: Registrierungen bearbeiten
+  description: Registrierungen ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.

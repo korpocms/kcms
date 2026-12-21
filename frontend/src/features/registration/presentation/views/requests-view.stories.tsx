@@ -282,7 +282,9 @@ export const Restored = meta.story({
   },
   play: async ({ canvas }) => {
     for (const status of canvas.getAllByRole("status")) {
-      await expect(status).toHaveTextContent("Antrag wiederhergestellt.");
+      await expect(status).toHaveTextContent(
+        "Registrierung wiederhergestellt.",
+      );
     }
   },
 });
@@ -307,7 +309,7 @@ export const RestoreRefused = meta.story({
   },
   play: async ({ canvas }) => {
     for (const text of canvas.getAllByText(
-      "Das ging nicht: Den Antrag gibt es nicht mehr.",
+      "Das ging nicht: Die Registrierung gibt es nicht mehr.",
     )) {
       await expect(text).toBeVisible();
     }
@@ -319,7 +321,9 @@ export const ArchivedEmpty = meta.story({
     state: { ...archived, list: { kind: "loaded", requests: [] } },
   },
   play: async ({ canvas }) => {
-    for (const text of canvas.getAllByText("Keine archivierten Anträge")) {
+    for (const text of canvas.getAllByText(
+      "Keine archivierten Registrierungen",
+    )) {
       await expect(text).toBeVisible();
     }
   },

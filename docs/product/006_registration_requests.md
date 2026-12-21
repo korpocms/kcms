@@ -33,9 +33,9 @@ account with the address exists.
 
 ### Pending requests wait on their own management page
 
-The management area has the page "Anträge" with every open request,
-oldest first. A badge on "Anträge" and on "Verwaltung" shows how many are
-open, for those who may handle them. It shows the name, the e-mail address, the
+The management area has the page "Registrierungen" with every open
+request, oldest first. A badge on "Registrierungen" and on "Verwaltung"
+shows how many are open, for those who may handle them. It shows the name, the e-mail address, the
 birthday, and when the request was sent.
 
 ### Creating makes an account with a new or an existing member

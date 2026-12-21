@@ -42,7 +42,9 @@ export const Idle = meta.story({
     await expect(args.onChange).toHaveBeenCalledWith("firstName", "B");
     const [birthday] = canvas.getAllByLabelText(/Geburtstag/);
     await expect(birthday).toHaveAttribute("type", "date");
-    const [submit] = canvas.getAllByRole("button", { name: "Antrag senden" });
+    const [submit] = canvas.getAllByRole("button", {
+      name: "Registrierung senden",
+    });
     await userEvent.click(submit);
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
     const [login] = canvas.getAllByRole("link", {
@@ -86,7 +88,7 @@ export const Failed = meta.story({
 export const Sent = meta.story({
   args: { state: { ...filled, status: "sent" } },
   play: async ({ canvas }) => {
-    for (const heading of canvas.getAllByText("Antrag gesendet")) {
+    for (const heading of canvas.getAllByText("Registrierung gesendet")) {
       await expect(heading).toBeVisible();
     }
   },

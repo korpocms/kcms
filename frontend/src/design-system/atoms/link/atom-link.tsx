@@ -26,7 +26,7 @@ export function AtomLink(props: {
       aria-label={props.accessibleLabel}
     >
       {props.label}
-      {/* Keeps the visible text "Anträge 3" part of the accessible name. */}
+      {/* Keeps the visible text "Registrierungen 3" part of the accessible name. */}
       {props.trailing ? " " : null}
       {props.trailing}
     </Link>

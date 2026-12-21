@@ -7,7 +7,7 @@ import { item, list } from "./org-navigation-list.css.ts";
  * An entry of a navigation list: its label, where it leads, and whether
  * it is the page shown now. badge is a count shown inside it, such as
  * open items, hidden while it is 0; badgeLabel is then the link's name
- * for assistive technology, such as "Anträge, 3 offen".
+ * for assistive technology, such as "Registrierungen, 3 offen".
  */
 export type NavigationListItem = {
   readonly label: string;
