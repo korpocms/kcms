@@ -65,3 +65,16 @@ export const empty = style({
   borderRadius: vars.radius.m,
   textAlign: "center",
 });
+
+// A placeholder row has the size of a selectable entry: a label line and
+// a shorter detail line.
+export const placeholder = style({
+  display: "flex",
+  flexDirection: "column",
+  paddingBlock: vars.space.stack.regular,
+  paddingInline: vars.space.element.regular,
+});
+
+export const placeholderLabel = style({ display: "block", width: "60%" });
+
+export const placeholderDetail = style({ display: "block", width: "35%" });

@@ -55,3 +55,15 @@ export const Empty: Story = {
     await expect(canvas.getAllByText("Noch keine Mitglieder.")).toHaveLength(2);
   },
 };
+
+export const Loading: Story = {
+  args: { loadingLabel: "Mitglieder werden geladen" },
+  play: async ({ canvas }) => {
+    for (const list of canvas.getAllByRole("list", { name: "Mitglieder" })) {
+      await expect(list).toHaveAttribute("aria-busy", "true");
+    }
+    await expect(canvas.getAllByText("Mitglieder werden geladen")).toHaveLength(
+      2,
+    );
+  },
+};

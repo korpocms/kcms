@@ -1,5 +1,6 @@
 import { type ReactElement, useState } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
@@ -7,6 +8,9 @@ import {
   empty,
   entry,
   item,
+  placeholder,
+  placeholderDetail,
+  placeholderLabel,
   selectableList,
   staticList,
 } from "./org-item-list.css.ts";
@@ -28,6 +32,8 @@ export type ItemListItem = {
  * Remove. With onMove, selectable entries can be
  * dragged to a new place, or moved with Alt and the arrow keys; onMove
  * gets the entry and its new index. emptyText shows while there are none.
+ * With loadingLabel, the list shows placeholder rows instead of its
+ * entries and reads the label, such as "Lädt …", to assistive technology.
  */
 export function OrgItemList(props: {
   label: string;
@@ -38,9 +44,29 @@ export function OrgItemList(props: {
   action?: { label: string; onPress: (id: string) => void };
   secondaryAction?: { label: string; onPress: (id: string) => void };
   onMove?: (id: string, toIndex: number) => void;
+  loadingLabel?: string;
 }): ReactElement {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  if (props.loadingLabel !== undefined) {
+    return (
+      <ul className={selectableList} aria-label={props.label} aria-busy="true">
+        {placeholderRows.map((row) => (
+          <li key={row} className={placeholder}>
+            <div className={placeholderLabel}>
+              <AtomSkeleton
+                shape="line"
+                label={row === 0 ? props.loadingLabel : undefined}
+              />
+            </div>
+            <div className={placeholderDetail}>
+              <AtomSkeleton shape="line" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if (props.items.length === 0) {
     return (
       <div className={empty}>
@@ -133,3 +159,6 @@ export function OrgItemList(props: {
     </ul>
   );
 }
+
+// Enough rows to fill the list column on most screens while it loads.
+const placeholderRows = [0, 1, 2, 3, 4];
