@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\Domain\Internal;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * A SemVer 2.0 version ordered by precedence. Build metadata is kept out of
  * the comparison, as SemVer requires.
@@ -31,15 +33,30 @@ final readonly class SemanticVersion
         return 1 === preg_match(self::PATTERN, $version);
     }
 
-    public static function parse(string $version): self
+    #[\NoDiscard]
+    public static function parse(string $version): ParseSemanticVersionFailure|self
     {
         if (1 !== preg_match(self::PATTERN, $version, $matches)) {
-            throw new \InvalidArgumentException(sprintf('"%s" is not a SemVer 2.0 version.', $version));
+            return ParseSemanticVersionFailure::Malformed;
         }
 
         $prerelease = $matches[4] ?? '';
 
         return new self([$matches[1], $matches[2], $matches[3]], '' === $prerelease ? [] : explode('.', $prerelease));
+    }
+
+    /**
+     * A version that was checked before, such as the version of an index
+     * entry, which the index parser accepts only as SemVer 2.0.
+     */
+    public static function ofChecked(string $version): self
+    {
+        $parsed = self::parse($version);
+        if ($parsed instanceof ParseSemanticVersionFailure) {
+            throw new Unrecoverable(sprintf('the checked version "%s" is SemVer 2.0', $version));
+        }
+
+        return $parsed;
     }
 
     public function isPrerelease(): bool

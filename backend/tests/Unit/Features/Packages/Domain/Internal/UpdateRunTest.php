@@ -302,21 +302,21 @@ final class UpdateRunTest extends TestCase
         ];
         $this->signIndex($index, 1);
 
-        $found = $check->run();
+        $found = self::found($check);
 
         self::assertSame(['0.1.2'], array_map(static fn (PackageUpdate $update): string => $update->toVersion(), $found));
         self::assertSame(1, $this->repository->source->trust->highestSequence);
-        self::assertSame([], $check->run(), 'A known version is not recorded twice.');
+        self::assertSame([], self::found($check), 'A known version is not recorded twice.');
     }
 
     public function testThePendingUpdateGivesWayToANewerVersion(): void
     {
         $check = $this->check();
         $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 1);
-        [$older] = $check->run();
+        [$older] = self::found($check);
         $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1'), self::entry(PackageType::Core, 'kcms-core', '0.1.2')], 2);
 
-        $check->run();
+        self::found($check);
 
         self::assertSame(UpdateStatus::Superseded, $this->updates->find($older->id)?->status);
         self::assertCount(1, $this->updates->open());
@@ -326,12 +326,19 @@ final class UpdateRunTest extends TestCase
     {
         $check = $this->check();
         $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.1')], 2);
-        $check->run();
+        self::found($check);
         $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '0.1.5')], 1);
 
-        self::assertSame([], $check->run());
+        self::assertSame([], self::found($check));
         $checks = $this->repository->checks;
         self::assertStringContainsString('Sequence 1 is lower', (string) (array_pop($checks)[1] ?? ''));
+    }
+
+    public function testAnUnreachableIndexIsRecordedWithoutUpdates(): void
+    {
+        self::assertSame([], self::found($this->check()));
+
+        self::assertEquals([[new SourceTrust(''), 'Request failed: https://packages.example answered with status 404.']], $this->repository->checks);
     }
 
     public function testTheCheckOffersNoCoreUpdateToTheDevelopmentRelease(): void
@@ -339,7 +346,7 @@ final class UpdateRunTest extends TestCase
         $this->installation->development = true;
         $this->signIndex([self::entry(PackageType::Core, 'kcms-core', '9.0.0')], 1);
 
-        self::assertSame([], $this->check()->run());
+        self::assertSame([], self::found($this->check()));
     }
 
     private function coreUpdate(bool $tamper = false, string $manifestVersion = '0.1.1', string $kernel = '<?php final class Kernel {}'): PackageUpdate
@@ -411,6 +418,17 @@ final class UpdateRunTest extends TestCase
     private static function entry(PackageType $type, string $id, string $version): array
     {
         return ['id' => $id, 'type' => $type->value, 'version' => $version, 'requires' => ['php' => '>=8.5'], 'location' => "packages/{$id}/{$id}-{$version}.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)];
+    }
+
+    /**
+     * @return list<PackageUpdate>
+     */
+    private static function found(UpdateCheck $check): array
+    {
+        $found = $check->run();
+        self::assertIsArray($found);
+
+        return $found;
     }
 
     private function check(): UpdateCheck

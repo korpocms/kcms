@@ -13,10 +13,9 @@ interface RepositoryClient
 {
     /**
      * The raw bytes of the file, at most $maxBytes.
-     *
-     * @throws UpdateRejected
      */
-    public function fetch(string $url, int $maxBytes): string;
+    #[\NoDiscard]
+    public function fetch(string $url, int $maxBytes): FetchFailure|string;
 
     /**
      * Writes the file to $target, at most $maxBytes.

@@ -11,6 +11,7 @@ use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
+use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
 use Kcms\Features\Packages\Domain\Ports\CoreMigrations;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
@@ -153,8 +154,13 @@ final readonly class UpdateRunner
 
     private function download(PackageUpdate $update): PackageUpdate
     {
+        $sources = $this->sources->all();
+        if ($sources instanceof AllSourcesFailure) {
+            // Transitional (ADR 037): the update run is migrated in a later slice.
+            throw new UpdateRejected(sprintf('The repository sources cannot be read: %s.', $sources->name));
+        }
         $source = null;
-        foreach ($this->sources->all() as $candidate) {
+        foreach ($sources as $candidate) {
             if ($candidate->id === $update->sourceId) {
                 $source = $candidate;
             }
@@ -188,8 +194,16 @@ final readonly class UpdateRunner
             throw new UpdateRejected('The development release is never replaced by an update.');
         }
         $php = $update->entry->requires['php'] ?? null;
-        if (null !== $php && !Semver::satisfies(PHP_VERSION, $php)) {
-            throw new UpdateRejected(sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
+        if (null !== $php) {
+            try {
+                $satisfied = Semver::satisfies(PHP_VERSION, $php);
+            } catch (\UnexpectedValueException) {
+                // Transitional (ADR 037): the update run is migrated in a later slice.
+                throw new UpdateRejected(sprintf('The release requires PHP %s, which is no valid version constraint.', $php));
+            }
+            if (!$satisfied) {
+                throw new UpdateRejected(sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
+            }
         }
         $errors = $this->workspace->compileErrors($stage);
         if ([] !== $errors) {

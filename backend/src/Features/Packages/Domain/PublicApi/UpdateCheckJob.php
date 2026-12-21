@@ -8,9 +8,9 @@ use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobResult;
 use Kcms\Core\Scheduler\PublicApi\RunJobFailure;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
+use Kcms\Features\Packages\Domain\Internal\CheckUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Psr\Log\LoggerInterface;
-use Random\RandomException;
 
 /**
  * Checks the repository sources for updates every six hours (ADR 015,
@@ -43,11 +43,9 @@ final readonly class UpdateCheckJob implements Job
     #[\NoDiscard]
     public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
-        try {
-            ($this->check)()->run();
-        } catch (\InvalidArgumentException|\JsonException|RandomException|\RuntimeException|\ValueError $error) {
-            // Transitional (ADR 037): Packages is migrated in a later slice.
-            $this->logger->error('Update check failed', ['exception' => $error]);
+        $checked = ($this->check)()->run();
+        if ($checked instanceof CheckUpdatesFailure) {
+            $this->logger->error('Update check failed', ['failure' => $checked]);
 
             return RunJobFailure::Failed;
         }

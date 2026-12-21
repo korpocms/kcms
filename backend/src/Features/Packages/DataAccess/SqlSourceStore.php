@@ -13,8 +13,11 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
+use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
+use Kcms\Features\Packages\Domain\Ports\RecordCheckFailure;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 use Psr\Log\LoggerInterface;
+use Random\RandomException;
 
 /**
  * The rows of packages_source, read and written with plain SQL.
@@ -45,26 +48,38 @@ final readonly class SqlSourceStore implements SourceStore
         private LoggerInterface $logger,
     ) {}
 
-    public function all(): array
+    #[\NoDiscard]
+    public function all(): AllSourcesFailure|array
     {
-        $this->addConfiguredSources();
+        $failure = $this->addConfiguredSources();
+        if (null !== $failure) {
+            return $failure;
+        }
 
-        return array_map(
-            static fn (array $row): RepositorySource => new RepositorySource(
-                self::string($row, 'id'),
-                self::string($row, 'url'),
-                self::string($row, 'repository'),
-                (bool) $row['official'],
-                new SourceTrust(self::string($row, 'root_public_key'), (int) self::scalar($row, 'highest_sequence'), (int) self::scalar($row, 'highest_key_version')),
-            ),
-            $this->fetchAll('SELECT * FROM '.self::TABLE.' ORDER BY official DESC, url'),
-        );
+        $rows = $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' ORDER BY official DESC, url');
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Repository sources not read', ['failure' => $rows]);
+
+            return AllSourcesFailure::DatabaseFailed;
+        }
+
+        $sources = [];
+        foreach ($rows as $row) {
+            $source = $this->source($row);
+            if (null === $source) {
+                return AllSourcesFailure::CorruptRecord;
+            }
+            $sources[] = $source;
+        }
+
+        return $sources;
     }
 
-    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): void
+    #[\NoDiscard]
+    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): ?RecordCheckFailure
     {
         // GREATEST keeps the accepted state from going back, whatever a caller passes.
-        $this->executeStatement(
+        $updated = $this->persistence->executeStatement(
             'UPDATE '.self::TABLE.' SET highest_sequence = GREATEST(highest_sequence, ?), highest_key_version = GREATEST(highest_key_version, ?),'
             .' checked_at = ?, last_error = ? WHERE id = ? AND root_public_key = ?',
             [
@@ -76,53 +91,93 @@ final readonly class SqlSourceStore implements SourceStore
                 $trust->rootPublicKey,
             ],
         );
+        if ($updated instanceof ExecuteStatementFailure) {
+            $this->logger->error('Repository check not recorded', ['source' => $sourceId, 'failure' => $updated]);
+
+            return RecordCheckFailure::DatabaseFailed;
+        }
+
+        return null;
     }
 
-    private function addConfiguredSources(): void
+    private function addConfiguredSources(): ?AllSourcesFailure
     {
         $read = $this->configuration->read(self::CONFIGURATION);
         if ($read instanceof ReadConfigurationFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw match (true) {
-                $read instanceof ConfigurationFileError => new \RuntimeException('Cannot read the configuration file repositories.php.'),
-                $read instanceof ConfigurationMalformed => new \UnexpectedValueException(sprintf('Invalid configuration file repositories.php: %s at line %d.', $read->error->name, $read->line)),
+            $this->logger->error('Repository sources not configured', ['failure' => $read]);
+
+            return match (true) {
+                $read instanceof ConfigurationFileError => AllSourcesFailure::ConfigurationUnreadable,
+                $read instanceof ConfigurationMalformed => AllSourcesFailure::ConfigurationInvalid,
             };
         }
         $sources = $read->values['sources'] ?? [];
         if (!is_array($sources)) {
-            throw new \UnexpectedValueException('The configuration file repositories.php has no valid "sources" entry.');
-        }
-        foreach ($sources as $source) {
-            if (!is_array($source) || !is_string($source['url'] ?? null) || !is_string($source['repository'] ?? null) || !is_string($source['rootPublicKey'] ?? null)) {
-                throw new \UnexpectedValueException('Each source in repositories.php needs "url", "repository", and "rootPublicKey".');
-            }
-            $official = (bool) ($source['official'] ?? false);
-            $rows = $this->fetchAll('SELECT id, root_public_key FROM '.self::TABLE.' WHERE url = ?', [$source['url']]);
-            if ([] === $rows) {
-                $this->executeStatement(
-                    'INSERT INTO '.self::TABLE.' (id, url, repository, root_public_key, official, highest_sequence, highest_key_version) VALUES (?, ?, ?, ?, ?, 0, 0)',
-                    [self::newId(), $source['url'], $source['repository'], $source['rootPublicKey'], $official ? 1 : 0],
-                );
+            $this->logger->error('Repository sources not configured', ['failure' => AllSourcesFailure::ConfigurationInvalid, 'entry' => 'sources']);
 
-                continue;
-            }
-            if (($rows[0]['root_public_key'] ?? null) !== $source['rootPublicKey']) {
-                $this->logger->warning('Repository root key replaced from the configuration', ['url' => $source['url']]);
-                $this->executeStatement(
-                    'UPDATE '.self::TABLE.' SET root_public_key = ?, highest_sequence = 0, highest_key_version = 0 WHERE url = ?',
-                    [$source['rootPublicKey'], $source['url']],
-                );
-            }
-            $this->executeStatement(
-                'UPDATE '.self::TABLE.' SET repository = ?, official = ? WHERE url = ?',
-                [$source['repository'], $official ? 1 : 0, $source['url']],
-            );
+            return AllSourcesFailure::ConfigurationInvalid;
         }
+        foreach ($sources as $position => $source) {
+            if (!is_array($source) || !is_string($source['url'] ?? null) || !is_string($source['repository'] ?? null) || !is_string($source['rootPublicKey'] ?? null)) {
+                // Each source needs "url", "repository", and "rootPublicKey".
+                $this->logger->error('Repository sources not configured', ['failure' => AllSourcesFailure::ConfigurationInvalid, 'entry' => 'sources', 'position' => $position]);
+
+                return AllSourcesFailure::ConfigurationInvalid;
+            }
+            $failure = $this->addConfiguredSource($source['url'], $source['repository'], $source['rootPublicKey'], (bool) ($source['official'] ?? false));
+            if (null !== $failure) {
+                return $failure;
+            }
+        }
+
+        return null;
     }
 
-    private static function newId(): string
+    private function addConfiguredSource(string $url, string $repository, string $rootPublicKey, bool $official): ?AllSourcesFailure
     {
-        $bytes = random_bytes(16);
+        $rows = $this->persistence->fetchAll('SELECT id, root_public_key FROM '.self::TABLE.' WHERE url = ?', [$url]);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Repository source not read', ['url' => $url, 'failure' => $rows]);
+
+            return AllSourcesFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            $id = $this->newId();
+            if (null === $id) {
+                return AllSourcesFailure::RandomnessFailed;
+            }
+
+            return $this->execute(
+                'INSERT INTO '.self::TABLE.' (id, url, repository, root_public_key, official, highest_sequence, highest_key_version) VALUES (?, ?, ?, ?, ?, 0, 0)',
+                [$id, $url, $repository, $rootPublicKey, $official ? 1 : 0],
+            );
+        }
+        if (($rows[0]['root_public_key'] ?? null) !== $rootPublicKey) {
+            $this->logger->warning('Repository root key replaced from the configuration', ['url' => $url]);
+            $failure = $this->execute(
+                'UPDATE '.self::TABLE.' SET root_public_key = ?, highest_sequence = 0, highest_key_version = 0 WHERE url = ?',
+                [$rootPublicKey, $url],
+            );
+            if (null !== $failure) {
+                return $failure;
+            }
+        }
+
+        return $this->execute(
+            'UPDATE '.self::TABLE.' SET repository = ?, official = ? WHERE url = ?',
+            [$repository, $official ? 1 : 0, $url],
+        );
+    }
+
+    private function newId(): ?string
+    {
+        try {
+            $bytes = random_bytes(16);
+        } catch (RandomException $e) {
+            $this->logger->error('Repository source id not generated', ['exception' => $e]);
+
+            return null;
+        }
         $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
         $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
 
@@ -132,48 +187,42 @@ final readonly class SqlSourceStore implements SourceStore
     /**
      * @param array<string, mixed> $row
      */
-    private static function string(array $row, string $column): string
+    private function source(array $row): ?RepositorySource
     {
-        return is_string($row[$column] ?? null) ? $row[$column] : throw new \UnexpectedValueException(sprintf('Invalid column %s in %s.', $column, self::TABLE));
-    }
+        $id = $row['id'] ?? null;
+        $url = $row['url'] ?? null;
+        $repository = $row['repository'] ?? null;
+        $rootPublicKey = $row['root_public_key'] ?? null;
+        $sequence = $row['highest_sequence'] ?? null;
+        $keyVersion = $row['highest_key_version'] ?? null;
+        if (!is_string($id) || !is_string($url) || !is_string($repository) || !is_string($rootPublicKey)
+            || !(is_int($sequence) || is_string($sequence)) || !(is_int($keyVersion) || is_string($keyVersion))) {
+            $this->logger->error('Repository source not read', ['failure' => AllSourcesFailure::CorruptRecord, 'table' => self::TABLE, 'id' => is_string($id) ? $id : null]);
 
-    /**
-     * @param array<string, mixed> $row
-     */
-    private static function scalar(array $row, string $column): int|string
-    {
-        $value = $row[$column] ?? null;
+            return null;
+        }
 
-        return is_int($value) || is_string($value) ? $value : throw new \UnexpectedValueException(sprintf('Invalid column %s in %s.', $column, self::TABLE));
+        return new RepositorySource(
+            $id,
+            $url,
+            $repository,
+            (bool) ($row['official'] ?? false),
+            new SourceTrust($rootPublicKey, (int) $sequence, (int) $keyVersion),
+        );
     }
 
     /**
      * @param list<null|int|string> $parameters
      */
-    private function executeStatement(string $sql, array $parameters = []): int
+    private function execute(string $sql, array $parameters): ?AllSourcesFailure
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);
         if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+            $this->logger->error('Repository source not saved', ['failure' => $affected]);
+
+            return AllSourcesFailure::DatabaseFailed;
         }
 
-        return $affected;
-    }
-
-    /**
-     * @param list<null|int|string> $parameters
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function fetchAll(string $sql, array $parameters = []): array
-    {
-        $rows = $this->persistence->fetchAll($sql, $parameters);
-        if ($rows instanceof FetchAllFailure) {
-            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
-        }
-
-        return $rows;
+        return null;
     }
 }

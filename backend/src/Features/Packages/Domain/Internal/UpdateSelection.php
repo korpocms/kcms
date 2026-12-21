@@ -37,11 +37,11 @@ final class UpdateSelection
             if ($package->sourceId !== $sourceId || !$officialSource) {
                 continue;
             }
-            if (!SemanticVersion::isValid($package->version)) {
+            $installedVersion = SemanticVersion::parse($package->version);
+            if ($installedVersion instanceof ParseSemanticVersionFailure) {
                 // Without a comparable installed version, nothing is provably newer.
                 continue;
             }
-            $installedVersion = SemanticVersion::parse($package->version);
 
             $newer = array_filter(
                 $index->packages,
@@ -57,7 +57,7 @@ final class UpdateSelection
 
             return 0 !== $byId
                 ? $byId
-                : SemanticVersion::parse($a->entry->version)->compareTo(SemanticVersion::parse($b->entry->version));
+                : SemanticVersion::ofChecked($a->entry->version)->compareTo(SemanticVersion::ofChecked($b->entry->version));
         });
 
         return $candidates;
@@ -68,7 +68,7 @@ final class UpdateSelection
         if ($entry->id !== $package->id) {
             return false;
         }
-        $version = SemanticVersion::parse($entry->version);
+        $version = SemanticVersion::ofChecked($entry->version);
         if ($version->isPrerelease() && !$installedVersion->isPrerelease()) {
             return false;
         }

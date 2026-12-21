@@ -13,13 +13,16 @@ use Kcms\Features\Packages\Domain\Model\SourceTrust;
 interface SourceStore
 {
     /**
-     * @return list<RepositorySource>
+     * @return AllSourcesFailure|list<RepositorySource>
      */
-    public function all(): array;
+    #[\NoDiscard]
+    public function all(): AllSourcesFailure|array;
 
     /**
      * Records the outcome of an update check: the trust state of an
-     * accepted index, which never goes back, or the error that rejected it.
+     * accepted index, which never goes back, or the error that rejected it,
+     * as the text administrators read. Null on success.
      */
-    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): void;
+    #[\NoDiscard]
+    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): ?RecordCheckFailure;
 }

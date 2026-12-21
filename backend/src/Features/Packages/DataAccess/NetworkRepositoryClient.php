@@ -12,6 +12,10 @@ use Kcms\Core\Network\PublicApi\GetFailure;
 use Kcms\Core\Network\PublicApi\GetUnexpectedStatus;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\FetchError;
+use Kcms\Features\Packages\Domain\Ports\FetchFailure;
+use Kcms\Features\Packages\Domain\Ports\FetchTooManyRedirects;
+use Kcms\Features\Packages\Domain\Ports\FetchUnexpectedStatus;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 
 /**
@@ -24,12 +28,12 @@ final readonly class NetworkRepositoryClient implements RepositoryClient
 
     public function __construct(private HttpClient $http) {}
 
-    public function fetch(string $url, int $maxBytes): string
+    #[\NoDiscard]
+    public function fetch(string $url, int $maxBytes): FetchFailure|string
     {
         $body = $this->http->get($url, $maxBytes);
         if ($body instanceof GetFailure) {
-            // Transitional (ADR 037): Packages is migrated in a later slice.
-            throw new UpdateRejected(self::fetchReason($body, $url, $maxBytes));
+            return self::fetchFailure($body);
         }
 
         return $body;
@@ -44,27 +48,25 @@ final readonly class NetworkRepositoryClient implements RepositoryClient
         }
     }
 
-    private static function fetchReason(GetFailure $failure, string $url, int $maxBytes): string
+    private static function fetchFailure(GetFailure $failure): FetchFailure
     {
-        $origin = self::origin($url);
-
         return match (true) {
             $failure instanceof GetError => match ($failure) {
-                GetError::InvalidUrl => self::refused(self::INVALID_URL),
-                GetError::NotHttps => self::refused(sprintf('Only HTTPS is allowed, not %s.', self::scheme($url))),
-                GetError::OwnOrigin => self::refused('The target is this instance itself (ADR 024).'),
-                GetError::NonPublicAddress => self::refused(sprintf('The host %s resolves to a non-public address (ADR 024).', self::host($url))),
-                GetError::CrossOriginRedirect => self::refused(sprintf('%s redirected to another origin.', $origin)),
-                GetError::InvalidRedirect => self::refused(sprintf('%s redirected to an invalid target.', $origin)),
-                GetError::HostNotResolved => self::failed(sprintf('The host %s does not resolve.', self::host($url))),
-                GetError::TooManyRedirects => self::failed(sprintf('%s redirected more than %d times.', $origin, HttpClient::MAX_REDIRECTS)),
-                GetError::ConnectionFailed => self::failed(sprintf('%s: The connection could not be opened.', $origin)),
-                GetError::TlsFailed => self::failed(sprintf('%s: The TLS handshake or the certificate check failed.', $origin)),
-                GetError::TimedOut => self::failed(sprintf('%s: The request timed out.', $origin)),
-                GetError::TransferFailed => self::failed(sprintf('%s: The transfer broke off.', $origin)),
-                GetError::TooLarge => self::failed(sprintf('The response of %s is larger than %d bytes.', $origin, $maxBytes)),
+                GetError::InvalidUrl => FetchError::InvalidUrl,
+                GetError::NotHttps => FetchError::NotHttps,
+                GetError::OwnOrigin => FetchError::OwnOrigin,
+                GetError::NonPublicAddress => FetchError::NonPublicAddress,
+                GetError::CrossOriginRedirect => FetchError::CrossOriginRedirect,
+                GetError::InvalidRedirect => FetchError::InvalidRedirect,
+                GetError::HostNotResolved => FetchError::HostNotResolved,
+                GetError::TooManyRedirects => new FetchTooManyRedirects(HttpClient::MAX_REDIRECTS),
+                GetError::ConnectionFailed => FetchError::ConnectionFailed,
+                GetError::TlsFailed => FetchError::TlsFailed,
+                GetError::TimedOut => FetchError::TimedOut,
+                GetError::TransferFailed => FetchError::TransferFailed,
+                GetError::TooLarge => FetchError::TooLarge,
             },
-            $failure instanceof GetUnexpectedStatus => self::failed(sprintf('%s answered with status %d.', $origin, $failure->status)),
+            $failure instanceof GetUnexpectedStatus => new FetchUnexpectedStatus($failure->status),
         };
     }
 

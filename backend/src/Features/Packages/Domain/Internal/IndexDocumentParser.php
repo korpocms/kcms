@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
-use Kcms\Features\Packages\Domain\Model\IndexRejected;
-use Kcms\Features\Packages\Domain\Model\IndexRejection;
 use Kcms\Features\Packages\Domain\Model\PackageType;
 
 /**
@@ -39,120 +37,141 @@ final class IndexDocumentParser
     private const array SKIPPED_TYPES = ['plugin'];
 
     /**
-     * @return array{repository: string, sequence: int, expires: ?\DateTimeImmutable, packages: list<IndexEntry>}
-     *
-     * @throws IndexRejected
+     * @return array{repository: string, sequence: int, expires: ?\DateTimeImmutable, packages: list<IndexEntry>}|ParseIndexFailure
      */
-    public function parse(string $bytes): array
+    #[\NoDiscard]
+    public function parse(string $bytes): array|ParseIndexFailure
     {
         try {
             $index = json_decode($bytes, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
-            throw self::malformed('The index is not valid JSON: %s', $e->getMessage());
+        } catch (\JsonException) {
+            return IndexMalformed::NotJson;
         }
         if (!$index instanceof \stdClass) {
-            throw self::malformed('The index must be a JSON object.');
+            return IndexMalformed::NotObject;
         }
 
         $fields = get_object_vars($index);
         if (self::FORMAT !== ($fields['format'] ?? null)) {
-            throw new IndexRejected(IndexRejection::UnsupportedIndexFormat, sprintf('The index format must be %d.', self::FORMAT));
+            return IndexMalformed::UnsupportedFormat;
         }
-        self::requireFields($fields, self::INDEX_FIELDS, self::INDEX_OPTIONAL_FIELDS, 'index');
+        $wrongFields = self::checkFields($fields, self::INDEX_FIELDS, self::INDEX_OPTIONAL_FIELDS, null);
+        if (null !== $wrongFields) {
+            return $wrongFields;
+        }
 
         $repository = $fields['repository'];
         if (!is_string($repository) || '' === trim($repository)) {
-            throw self::malformed('The repository must be a non-empty string.');
+            return IndexMalformed::InvalidRepository;
         }
         $sequence = $fields['sequence'];
         if (!is_int($sequence) || $sequence <= 0) {
-            throw self::malformed('The sequence must be a positive integer.');
+            return IndexMalformed::InvalidSequence;
         }
         $packages = $fields['packages'];
         if (!is_array($packages) || !array_is_list($packages)) {
-            throw self::malformed('The packages must be a list.');
+            return IndexMalformed::PackagesNotList;
         }
 
         $entries = [];
         foreach ($packages as $position => $package) {
             $entry = $this->entry($package, $position);
+            if ($entry instanceof ParseIndexFailure) {
+                return $entry;
+            }
             if (null !== $entry) {
-                $entries[] = $entry;
+                $entries[$position] = $entry;
             }
         }
-        self::rejectDuplicates($entries);
+        $duplicate = self::findDuplicate($entries);
+        if (null !== $duplicate) {
+            return $duplicate;
+        }
+
+        $expires = null;
+        if (array_key_exists('expires', $fields)) {
+            $expires = self::utcTime($fields['expires']);
+            if (null === $expires) {
+                return IndexMalformed::InvalidExpiry;
+            }
+        }
 
         return [
             'repository' => $repository,
             'sequence' => $sequence,
-            'expires' => array_key_exists('expires', $fields) ? self::utcTime($fields['expires']) : null,
-            'packages' => $entries,
+            'expires' => $expires,
+            'packages' => array_values($entries),
         ];
     }
 
     /**
-     * @return null|IndexEntry null for a type this application does not install
-     *
-     * @throws IndexRejected
+     * @return null|IndexEntry|ParseIndexFailure null for a type this application does not install
      */
-    private function entry(mixed $package, int $position): ?IndexEntry
+    private function entry(mixed $package, int $position): IndexEntry|ParseIndexFailure|null
     {
         if (!$package instanceof \stdClass) {
-            throw self::malformed('Package %d must be a JSON object.', $position);
+            return new IndexPackageMalformed(IndexPackageDefect::NotObject, $position);
         }
         $fields = get_object_vars($package);
-        self::requireFields($fields, self::ENTRY_FIELDS, self::ENTRY_OPTIONAL_FIELDS, 'package '.$position);
+        $wrongFields = self::checkFields($fields, self::ENTRY_FIELDS, self::ENTRY_OPTIONAL_FIELDS, $position);
+        if (null !== $wrongFields) {
+            return $wrongFields;
+        }
 
         $id = $fields['id'];
         if (!is_string($id) || 1 !== preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/D', $id)) {
-            throw self::malformed('Package %d has an invalid id.', $position);
+            return new IndexPackageMalformed(IndexPackageDefect::InvalidId, $position);
         }
         $type = is_string($fields['type']) ? PackageType::tryFrom($fields['type']) : null;
         $skipped = in_array($fields['type'], self::SKIPPED_TYPES, true);
         if (null === $type && !$skipped) {
-            throw self::malformed('Package %s has an unknown type.', $id);
+            return new IndexPackageMalformed(IndexPackageDefect::UnknownType, $position, $id);
         }
         $version = $fields['version'];
         if (!is_string($version) || !SemanticVersion::isValid($version)) {
-            throw self::malformed('Package %s has a version that is not SemVer 2.0.', $id);
+            return new IndexPackageMalformed(IndexPackageDefect::InvalidVersion, $position, $id);
         }
         $location = $fields['location'];
         if (!is_string($location) || !self::isSafeLocation($location)) {
-            throw self::malformed('Package %s %s must have a relative location without ".." segments.', $id, $version);
+            return new IndexPackageMalformed(IndexPackageDefect::UnsafeLocation, $position, $id, $version);
         }
         $size = $fields['size'];
         if (!is_int($size) || $size <= 0) {
-            throw self::malformed('Package %s %s must have a positive integer size.', $id, $version);
+            return new IndexPackageMalformed(IndexPackageDefect::InvalidSize, $position, $id, $version);
         }
         $sha256 = $fields['sha256'];
         if (!is_string($sha256) || 1 !== preg_match('/^[0-9a-f]{64}$/D', $sha256)) {
-            throw self::malformed('Package %s %s must have a lowercase hexadecimal SHA-256 digest.', $id, $version);
+            return new IndexPackageMalformed(IndexPackageDefect::InvalidDigest, $position, $id, $version);
         }
 
-        $providedContracts = array_key_exists('provides', $fields) ? self::providedContracts($fields['provides'], $id) : [];
-        if ([] !== $providedContracts && null === $type) {
-            throw self::malformed('Package %s is not core and cannot provide contracts.', $id);
+        $providedContracts = array_key_exists('provides', $fields) ? self::providedContracts($fields['provides']) : [];
+        if ($providedContracts instanceof IndexPackageDefect) {
+            return new IndexPackageMalformed($providedContracts, $position, $id, $version);
         }
-        $requires = self::requires($fields['requires'], $id);
+        if ([] !== $providedContracts && null === $type) {
+            return new IndexPackageMalformed(IndexPackageDefect::ContractsNotFromCore, $position, $id, $version);
+        }
+        $requires = self::requires($fields['requires']);
+        if ($requires instanceof IndexPackageDefect) {
+            return new IndexPackageMalformed($requires, $position, $id, $version);
+        }
 
         return null === $type ? null : new IndexEntry($id, $type, $version, $requires, $providedContracts, $location, $size, $sha256);
     }
 
     /**
-     * @return array<string, string>
-     *
-     * @throws IndexRejected
+     * @return array<string, string>|IndexPackageDefect
      */
-    private static function requires(mixed $requires, string $id): array
+    private static function requires(mixed $requires): array|IndexPackageDefect
     {
         if (!$requires instanceof \stdClass) {
-            throw self::malformed('Package %s must have a "requires" object.', $id);
+            return IndexPackageDefect::RequiresNotObject;
         }
 
         $result = [];
         foreach (get_object_vars($requires) as $name => $constraint) {
             if (!is_string($name) || '' === $name || !is_string($constraint) || '' === $constraint) {
-                throw self::malformed('Package %s must map requirement names to constraint strings.', $id);
+                return IndexPackageDefect::InvalidRequirement;
             }
             $result[$name] = $constraint;
         }
@@ -161,27 +180,25 @@ final class IndexDocumentParser
     }
 
     /**
-     * @return list<string>
-     *
-     * @throws IndexRejected
+     * @return IndexPackageDefect|list<string>
      */
-    private static function providedContracts(mixed $provides, string $id): array
+    private static function providedContracts(mixed $provides): array|IndexPackageDefect
     {
         $fields = $provides instanceof \stdClass ? get_object_vars($provides) : null;
         $contracts = $fields['contracts'] ?? null;
         if (null === $fields || ['contracts'] !== array_keys($fields) || !is_array($contracts) || !array_is_list($contracts)) {
-            throw self::malformed('Package %s must have a "provides" object with only a "contracts" list.', $id);
+            return IndexPackageDefect::InvalidProvides;
         }
 
         $result = [];
         foreach ($contracts as $contract) {
             if (!is_string($contract) || !SemanticVersion::isValid($contract)) {
-                throw self::malformed('Package %s lists a provided contract that is not SemVer 2.0.', $id);
+                return IndexPackageDefect::InvalidProvidedContract;
             }
             $result[] = $contract;
         }
         if (count(array_unique($result)) !== count($result)) {
-            throw self::malformed('Package %s lists a provided contract twice.', $id);
+            return IndexPackageDefect::DuplicateProvidedContract;
         }
 
         return $result;
@@ -197,16 +214,13 @@ final class IndexDocumentParser
             && 1 !== preg_match('/[\x00-\x1F\x7F]/', $location);
     }
 
-    /**
-     * @throws IndexRejected
-     */
-    private static function utcTime(mixed $value): \DateTimeImmutable
+    private static function utcTime(mixed $value): ?\DateTimeImmutable
     {
         $time = is_string($value)
             ? \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $value, new \DateTimeZone('UTC'))
             : false;
         if (false === $time || $time->format('Y-m-d\TH:i:s\Z') !== $value) {
-            throw self::malformed('The expiry must be an RFC 3339 UTC time such as 2027-01-04T00:00:00Z.');
+            return null;
         }
 
         return $time;
@@ -216,46 +230,39 @@ final class IndexDocumentParser
      * Versions of one package must differ in precedence, or nobody could
      * tell which is newer.
      *
-     * @param list<IndexEntry> $entries
-     *
-     * @throws IndexRejected
+     * @param array<int, IndexEntry> $entries by position in the index
      */
-    private static function rejectDuplicates(array $entries): void
+    private static function findDuplicate(array $entries): ?IndexPackageMalformed
     {
         $versionsById = [];
-        foreach ($entries as $entry) {
-            $version = SemanticVersion::parse($entry->version);
+        foreach ($entries as $position => $entry) {
+            $version = SemanticVersion::ofChecked($entry->version);
             foreach ($versionsById[$entry->id] ?? [] as $seen) {
                 if (0 === $seen->compareTo($version)) {
-                    throw self::malformed('Package %s %s is listed twice.', $entry->id, $entry->version);
+                    return new IndexPackageMalformed(IndexPackageDefect::DuplicateVersion, $position, $entry->id, $entry->version);
                 }
             }
             $versionsById[$entry->id][] = $version;
         }
+
+        return null;
     }
 
     /**
      * @param array<array-key, mixed> $fields
      * @param list<string>            $required
      * @param list<string>            $optional
-     *
-     * @throws IndexRejected
+     * @param null|int                $package  the position of the package, null for the index itself
      */
-    private static function requireFields(array $fields, array $required, array $optional, string $label): void
+    private static function checkFields(array $fields, array $required, array $optional, ?int $package): ?IndexFieldsMalformed
     {
         $names = array_map(strval(...), array_keys($fields));
-        $missing = array_diff($required, $names);
-        if ([] !== $missing) {
-            throw self::malformed('The %s is missing: %s.', $label, implode(', ', $missing));
+        $missing = array_values(array_diff($required, $names));
+        $unknown = array_values(array_diff($names, $required, $optional));
+        if ([] !== $missing || [] !== $unknown) {
+            return new IndexFieldsMalformed($package, $missing, $unknown);
         }
-        $unknown = array_diff($names, $required, $optional);
-        if ([] !== $unknown) {
-            throw self::malformed('The %s has unknown fields: %s.', $label, implode(', ', $unknown));
-        }
-    }
 
-    private static function malformed(string $format, int|string ...$values): IndexRejected
-    {
-        return new IndexRejected(IndexRejection::MalformedIndex, sprintf($format, ...$values));
+        return null;
     }
 }

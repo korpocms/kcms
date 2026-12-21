@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
+use Kcms\Features\Packages\Domain\Internal\IndexExpired;
+use Kcms\Features\Packages\Domain\Internal\IndexFieldsRejected;
+use Kcms\Features\Packages\Domain\Internal\IndexKeyVersionRollback;
+use Kcms\Features\Packages\Domain\Internal\IndexPackageDefect;
+use Kcms\Features\Packages\Domain\Internal\IndexPackageRejected;
+use Kcms\Features\Packages\Domain\Internal\IndexRejected;
+use Kcms\Features\Packages\Domain\Internal\IndexRepositoryMismatch;
+use Kcms\Features\Packages\Domain\Internal\IndexSequenceRollback;
 use Kcms\Features\Packages\Domain\Internal\SignedIndexVerifier;
-use Kcms\Features\Packages\Domain\Model\IndexRejected;
-use Kcms\Features\Packages\Domain\Model\IndexRejection;
+use Kcms\Features\Packages\Domain\Internal\VerifyIndexFailure;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
 use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,8 +39,6 @@ final class SignedIndexVerifierTest extends TestCase
     private string $signingSecret;
 
     private string $signingPublic;
-
-    private ?IndexRejection $expectedReason = null;
 
     protected function setUp(): void
     {
@@ -75,9 +80,7 @@ final class SignedIndexVerifierTest extends TestCase
         $tampered = str_replace('"size": 1024', '"size": 1025', $index);
         self::assertNotSame($index, $tampered);
 
-        $this->expectRejection(IndexRejection::InvalidSignature);
-
-        $this->verify($tampered, $envelope);
+        self::assertEquals(IndexRejected::InvalidSignature, $this->reject($tampered, $envelope));
     }
 
     public function testTamperedCertificateIsRejected(): void
@@ -88,9 +91,7 @@ final class SignedIndexVerifierTest extends TestCase
         self::assertIsArray($envelope['certificate']);
         $envelope['certificate']['keyVersion'] = 9;
 
-        $this->expectRejection(IndexRejection::InvalidCertificate);
-
-        $this->verify($index, json_encode($envelope, JSON_THROW_ON_ERROR));
+        self::assertEquals(IndexRejected::InvalidCertificate, $this->reject($index, json_encode($envelope, JSON_THROW_ON_ERROR)));
     }
 
     public function testCertificateFromAnotherRootIsRejected(): void
@@ -98,9 +99,7 @@ final class SignedIndexVerifierTest extends TestCase
         $index = self::index();
         [, $otherRoot] = self::keyPair();
 
-        $this->expectRejection(IndexRejection::InvalidCertificate);
-
-        $this->verify($index, $this->envelope($index), new SourceTrust(base64_encode($otherRoot)));
+        self::assertEquals(IndexRejected::InvalidCertificate, $this->reject($index, $this->envelope($index), new SourceTrust(base64_encode($otherRoot))));
     }
 
     public function testUncertifiedSigningKeyIsRejected(): void
@@ -111,36 +110,28 @@ final class SignedIndexVerifierTest extends TestCase
         self::assertIsArray($envelope);
         $envelope['signature'] = base64_encode(sodium_crypto_sign_detached($index, $otherSecret));
 
-        $this->expectRejection(IndexRejection::InvalidSignature);
-
-        $this->verify($index, json_encode($envelope, JSON_THROW_ON_ERROR));
+        self::assertEquals(IndexRejected::InvalidSignature, $this->reject($index, json_encode($envelope, JSON_THROW_ON_ERROR)));
     }
 
     public function testLowerKeyVersionIsRejected(): void
     {
         $index = self::index();
 
-        $this->expectRejection(IndexRejection::KeyVersionRollback);
-
-        $this->verify($index, $this->envelope($index, keyVersion: 2), new SourceTrust(base64_encode($this->rootPublic), 0, 3));
+        self::assertEquals(new IndexKeyVersionRollback(2, 3), $this->reject($index, $this->envelope($index, keyVersion: 2), new SourceTrust(base64_encode($this->rootPublic), 0, 3)));
     }
 
     public function testLowerSequenceIsRejected(): void
     {
         $index = self::index(['sequence' => 6]);
 
-        $this->expectRejection(IndexRejection::SequenceRollback);
-
-        $this->verify($index, $this->envelope($index), new SourceTrust(base64_encode($this->rootPublic), 7, 0));
+        self::assertEquals(new IndexSequenceRollback(6, 7), $this->reject($index, $this->envelope($index), new SourceTrust(base64_encode($this->rootPublic), 7, 0)));
     }
 
     public function testExpiredIndexIsRejected(): void
     {
         $index = self::index(['expires' => '2027-01-01T11:59:59Z']);
 
-        $this->expectRejection(IndexRejection::Expired);
-
-        $this->verify($index, $this->envelope($index));
+        self::assertEquals(new IndexExpired(new \DateTimeImmutable('2027-01-01T11:59:59Z')), $this->reject($index, $this->envelope($index)));
     }
 
     public function testIndexIsAcceptedUntilTheMomentItExpires(): void
@@ -154,176 +145,172 @@ final class SignedIndexVerifierTest extends TestCase
     {
         $index = self::index(['repository' => 'someone-else']);
 
-        $this->expectRejection(IndexRejection::RepositoryMismatch);
-
-        $this->verify($index, $this->envelope($index));
+        self::assertEquals(new IndexRepositoryMismatch('someone-else', self::REPOSITORY), $this->reject($index, $this->envelope($index)));
     }
 
     public function testInvalidTrustedRootKeyIsRejected(): void
     {
         $index = self::index();
 
-        $this->expectRejection(IndexRejection::InvalidTrustedRootKey);
-
-        $this->verify($index, $this->envelope($index), new SourceTrust('not a key'));
+        self::assertEquals(IndexRejected::InvalidTrustedRootKey, $this->reject($index, $this->envelope($index), new SourceTrust('not a key')));
     }
 
     /**
      * @param \Closure(array<mixed>): array<mixed> $change
      */
     #[DataProvider('malformedEnvelopes')]
-    public function testMalformedEnvelopeIsRejected(\Closure $change, IndexRejection $reason): void
+    public function testMalformedEnvelopeIsRejected(\Closure $change, VerifyIndexFailure $failure): void
     {
         $index = self::index();
         $envelope = json_decode($this->envelope($index), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($envelope);
-        $this->expectRejection($reason);
-
-        $this->verify($index, json_encode($change($envelope), JSON_THROW_ON_ERROR));
+        self::assertEquals($failure, $this->reject($index, json_encode($change($envelope), JSON_THROW_ON_ERROR)));
     }
 
     /**
-     * @return iterable<string, array{\Closure(array<mixed>): array<mixed>, IndexRejection}>
+     * @return iterable<string, array{\Closure(array<mixed>): array<mixed>, VerifyIndexFailure}>
      */
     public static function malformedEnvelopes(): iterable
     {
-        yield 'format 2' => [static fn (array $e): array => ['format' => 2] + $e, IndexRejection::UnsupportedEnvelopeFormat];
+        yield 'format 2' => [static fn (array $e): array => ['format' => 2] + $e, IndexRejected::UnsupportedEnvelopeFormat];
 
-        yield 'format as string' => [static fn (array $e): array => ['format' => '1'] + $e, IndexRejection::UnsupportedEnvelopeFormat];
+        yield 'format as string' => [static fn (array $e): array => ['format' => '1'] + $e, IndexRejected::UnsupportedEnvelopeFormat];
 
-        yield 'unknown field' => [static fn (array $e): array => $e + ['expires' => 'never'], IndexRejection::MalformedEnvelope];
+        yield 'unknown field' => [static fn (array $e): array => $e + ['expires' => 'never'], IndexRejected::InvalidEnvelopeFields];
 
-        yield 'missing certificate' => [static fn (array $e): array => array_diff_key($e, ['certificate' => true]), IndexRejection::MalformedEnvelope];
+        yield 'missing certificate' => [static fn (array $e): array => array_diff_key($e, ['certificate' => true]), IndexRejected::InvalidEnvelopeFields];
 
-        yield 'certificate as list' => [static fn (array $e): array => ['certificate' => [1, 2, 3]] + $e, IndexRejection::MalformedEnvelope];
+        yield 'certificate as list' => [static fn (array $e): array => ['certificate' => [1, 2, 3]] + $e, IndexRejected::CertificateNotObject];
 
-        yield 'unknown certificate field' => [static fn (array $e): array => ['certificate' => (array) $e['certificate'] + ['note' => 'x']] + $e, IndexRejection::MalformedEnvelope];
+        yield 'unknown certificate field' => [static fn (array $e): array => ['certificate' => (array) $e['certificate'] + ['note' => 'x']] + $e, IndexRejected::InvalidCertificateFields];
 
-        yield 'zero key version' => [static fn (array $e): array => ['certificate' => ['keyVersion' => 0] + (array) $e['certificate']] + $e, IndexRejection::MalformedEnvelope];
+        yield 'zero key version' => [static fn (array $e): array => ['certificate' => ['keyVersion' => 0] + (array) $e['certificate']] + $e, IndexRejected::InvalidKeyVersion];
 
-        yield 'short signature' => [static fn (array $e): array => ['signature' => base64_encode('short')] + $e, IndexRejection::MalformedEnvelope];
+        yield 'short signature' => [static fn (array $e): array => ['signature' => base64_encode('short')] + $e, IndexRejected::InvalidIndexSignatureEncoding];
 
-        yield 'signature with trailing newline' => [static fn (array $e): array => ['signature' => (is_string($e['signature'] ?? null) ? $e['signature'] : '')."\n"] + $e, IndexRejection::MalformedEnvelope];
+        yield 'signature with trailing newline' => [static fn (array $e): array => ['signature' => (is_string($e['signature'] ?? null) ? $e['signature'] : '')."\n"] + $e, IndexRejected::InvalidIndexSignatureEncoding];
 
-        yield 'long public key' => [static fn (array $e): array => ['certificate' => ['publicKey' => base64_encode(str_repeat('k', 33))] + (array) $e['certificate']] + $e, IndexRejection::MalformedEnvelope];
+        yield 'long public key' => [static fn (array $e): array => ['certificate' => ['publicKey' => base64_encode(str_repeat('k', 33))] + (array) $e['certificate']] + $e, IndexRejected::InvalidCertifiedKey];
     }
 
     #[DataProvider('unparsableEnvelopes')]
-    public function testUnparsableEnvelopeIsRejected(string $envelope): void
+    public function testUnparsableEnvelopeIsRejected(string $envelope, IndexRejected $failure): void
     {
-        $this->expectRejection(IndexRejection::MalformedEnvelope);
-
-        $this->verify(self::index(), $envelope);
+        self::assertSame($failure, $this->reject(self::index(), $envelope));
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, IndexRejected}>
      */
     public static function unparsableEnvelopes(): iterable
     {
-        yield 'bare Base64 signature' => [base64_encode(str_repeat('s', 64))];
+        yield 'bare Base64 signature' => [base64_encode(str_repeat('s', 64)), IndexRejected::EnvelopeNotJson];
 
-        yield 'empty' => [''];
+        yield 'empty' => ['', IndexRejected::EnvelopeNotJson];
 
-        yield 'list' => ['[1]'];
+        yield 'list' => ['[1]', IndexRejected::EnvelopeNotObject];
 
-        yield 'too deep' => ['{"format":1,"certificate":{"keyVersion":{"a":1}},"signature":""}'];
+        yield 'too deep' => ['{"format":1,"certificate":{"keyVersion":{"a":1}},"signature":""}', IndexRejected::EnvelopeNotJson];
 
-        yield 'too large' => [str_repeat(' ', 5000).'{}'];
+        yield 'too large' => [str_repeat(' ', 5000).'{}', IndexRejected::EnvelopeTooLarge];
     }
 
     /**
      * @param array<string, mixed> $override
      */
     #[DataProvider('malformedIndexes')]
-    public function testMalformedSignedIndexIsRejected(array $override, IndexRejection $reason): void
+    public function testMalformedSignedIndexIsRejected(array $override, VerifyIndexFailure $failure): void
     {
         $index = self::index($override);
 
-        $this->expectRejection($reason);
-
-        $this->verify($index, $this->envelope($index));
+        self::assertEquals($failure, $this->reject($index, $this->envelope($index)));
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, IndexRejection}>
+     * @return iterable<string, array{array<string, mixed>, VerifyIndexFailure}>
      */
     public static function malformedIndexes(): iterable
     {
         $entry = self::plugin();
 
-        yield 'format 2' => [['format' => 2], IndexRejection::UnsupportedIndexFormat];
+        yield 'format 2' => [['format' => 2], IndexRejected::UnsupportedIndexFormat];
 
-        yield 'unknown field' => [['mirror' => 'https://example.org'], IndexRejection::MalformedIndex];
+        yield 'unknown field' => [['mirror' => 'https://example.org'], new IndexFieldsRejected(null, [], ['mirror'])];
 
-        yield 'zero sequence' => [['sequence' => 0], IndexRejection::MalformedIndex];
+        yield 'zero sequence' => [['sequence' => 0], IndexRejected::InvalidSequence];
 
-        yield 'string sequence' => [['sequence' => '5'], IndexRejection::MalformedIndex];
+        yield 'string sequence' => [['sequence' => '5'], IndexRejected::InvalidSequence];
 
-        yield 'expiry with offset' => [['expires' => '2027-01-14T00:00:00+01:00'], IndexRejection::MalformedIndex];
+        yield 'expiry with offset' => [['expires' => '2027-01-14T00:00:00+01:00'], IndexRejected::InvalidExpiry];
 
-        yield 'packages as object' => [['packages' => ['a' => $entry]], IndexRejection::MalformedIndex];
+        yield 'packages as object' => [['packages' => ['a' => $entry]], IndexRejected::PackagesNotList];
 
-        yield 'absolute location' => [['packages' => [['location' => '/etc/passwd'] + $entry]], IndexRejection::MalformedIndex];
+        yield 'absolute location' => [['packages' => [['location' => '/etc/passwd'] + $entry]], new IndexPackageRejected(IndexPackageDefect::UnsafeLocation, 0, 'example', '1.0.0')];
 
-        yield 'dot-dot location' => [['packages' => [['location' => 'packages/../../x.zip'] + $entry]], IndexRejection::MalformedIndex];
+        yield 'dot-dot location' => [['packages' => [['location' => 'packages/../../x.zip'] + $entry]], new IndexPackageRejected(IndexPackageDefect::UnsafeLocation, 0, 'example', '1.0.0')];
 
-        yield 'url location' => [['packages' => [['location' => 'https://evil.example/x.zip'] + $entry]], IndexRejection::MalformedIndex];
+        yield 'url location' => [['packages' => [['location' => 'https://evil.example/x.zip'] + $entry]], new IndexPackageRejected(IndexPackageDefect::UnsafeLocation, 0, 'example', '1.0.0')];
 
-        yield 'zero size' => [['packages' => [['size' => 0] + $entry]], IndexRejection::MalformedIndex];
+        yield 'zero size' => [['packages' => [['size' => 0] + $entry]], new IndexPackageRejected(IndexPackageDefect::InvalidSize, 0, 'example', '1.0.0')];
 
-        yield 'uppercase digest' => [['packages' => [['sha256' => strtoupper(str_repeat('ab', 32))] + $entry]], IndexRejection::MalformedIndex];
+        yield 'uppercase digest' => [['packages' => [['sha256' => strtoupper(str_repeat('ab', 32))] + $entry]], new IndexPackageRejected(IndexPackageDefect::InvalidDigest, 0, 'example', '1.0.0')];
 
-        yield 'invalid version' => [['packages' => [['version' => '1.0'] + $entry]], IndexRejection::MalformedIndex];
+        yield 'invalid version' => [['packages' => [['version' => '1.0'] + $entry]], new IndexPackageRejected(IndexPackageDefect::InvalidVersion, 0, 'example')];
 
-        yield 'unknown type' => [['packages' => [['type' => 'theme'] + $entry]], IndexRejection::MalformedIndex];
+        yield 'unknown type' => [['packages' => [['type' => 'theme'] + $entry]], new IndexPackageRejected(IndexPackageDefect::UnknownType, 0, 'example')];
 
-        yield 'unknown entry field' => [['packages' => [$entry + ['signature' => 'x']]], IndexRejection::MalformedIndex];
+        yield 'unknown entry field' => [['packages' => [$entry + ['signature' => 'x']]], new IndexFieldsRejected(0, [], ['signature'])];
 
-        yield 'missing digest' => [['packages' => [array_diff_key($entry, ['sha256' => true])]], IndexRejection::MalformedIndex];
+        yield 'missing digest' => [['packages' => [array_diff_key($entry, ['sha256' => true])]], new IndexFieldsRejected(0, ['sha256'], [])];
 
-        yield 'requires as list' => [['packages' => [['requires' => ['>=8.5']] + $entry]], IndexRejection::MalformedIndex];
+        yield 'requires as list' => [['packages' => [['requires' => ['>=8.5']] + $entry]], new IndexPackageRejected(IndexPackageDefect::RequiresNotObject, 0, 'example', '1.0.0')];
 
-        yield 'plugin providing contracts' => [['packages' => [$entry + ['provides' => ['contracts' => ['0.1.0']]]]], IndexRejection::MalformedIndex];
+        yield 'plugin providing contracts' => [['packages' => [$entry + ['provides' => ['contracts' => ['0.1.0']]]]], new IndexPackageRejected(IndexPackageDefect::ContractsNotFromCore, 0, 'example', '1.0.0')];
 
         $core = self::core();
 
-        yield 'duplicate version' => [['packages' => [$core, ['version' => '1.2.0+build'] + $core]], IndexRejection::MalformedIndex];
+        yield 'duplicate version' => [['packages' => [$core, ['version' => '1.2.0+build'] + $core]], new IndexPackageRejected(IndexPackageDefect::DuplicateVersion, 1, 'kcms-core', '1.2.0+build')];
     }
 
     public function testInvalidJsonIndexIsRejectedAfterTheSignatureCheck(): void
     {
         $index = '{"format": 1,';
 
-        $this->expectRejection(IndexRejection::MalformedIndex);
-
-        $this->verify($index, $this->envelope($index));
+        self::assertEquals(IndexRejected::IndexNotJson, $this->reject($index, $this->envelope($index)));
     }
 
     public function testInvalidJsonIndexWithoutValidSignatureIsNeverParsed(): void
     {
         $envelope = $this->envelope(self::index());
 
-        $this->expectRejection(IndexRejection::InvalidSignature);
-
-        $this->verify('{"format": 1,', $envelope);
+        self::assertEquals(IndexRejected::InvalidSignature, $this->reject('{"format": 1,', $envelope));
     }
 
     private function verify(string $index, string $envelope, ?SourceTrust $trust = null): VerifiedIndex
     {
-        try {
-            return (new SignedIndexVerifier())->verify(
-                $index,
-                $envelope,
-                $trust ?? new SourceTrust(base64_encode($this->rootPublic)),
-                self::REPOSITORY,
-                new \DateTimeImmutable(self::NOW),
-            );
-        } catch (IndexRejected $rejected) {
-            self::assertSame($this->expectedReason, $rejected->reason, $rejected->getMessage());
+        $verified = $this->verifyWithAnyOutcome($index, $envelope, $trust);
+        self::assertInstanceOf(VerifiedIndex::class, $verified);
 
-            throw $rejected;
-        }
+        return $verified;
+    }
+
+    private function reject(string $index, string $envelope, ?SourceTrust $trust = null): VerifyIndexFailure
+    {
+        $verified = $this->verifyWithAnyOutcome($index, $envelope, $trust);
+        self::assertInstanceOf(VerifyIndexFailure::class, $verified);
+
+        return $verified;
+    }
+
+    private function verifyWithAnyOutcome(string $index, string $envelope, ?SourceTrust $trust): VerifiedIndex|VerifyIndexFailure
+    {
+        return (new SignedIndexVerifier())->verify(
+            $index,
+            $envelope,
+            $trust ?? new SourceTrust(base64_encode($this->rootPublic)),
+            self::REPOSITORY,
+            new \DateTimeImmutable(self::NOW),
+        );
     }
 
     private function envelope(string $index, int $keyVersion = 1): string
@@ -339,12 +326,6 @@ final class SignedIndexVerifierTest extends TestCase
             ],
             'signature' => base64_encode(sodium_crypto_sign_detached($index, $this->signingSecret)),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
-    }
-
-    private function expectRejection(IndexRejection $reason): void
-    {
-        $this->expectedReason = $reason;
-        $this->expectException(IndexRejected::class);
     }
 
     /**

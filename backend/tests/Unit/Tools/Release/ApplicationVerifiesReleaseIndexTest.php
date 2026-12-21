@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\Release;
 
+use Kcms\Features\Packages\Domain\Internal\IndexKeyVersionRollback;
 use Kcms\Features\Packages\Domain\Internal\SignedIndexVerifier;
-use Kcms\Features\Packages\Domain\Model\IndexRejected;
-use Kcms\Features\Packages\Domain\Model\IndexRejection;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
+use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 use Kcms\Tools\Release\IndexSignature;
 use Kcms\Tools\Release\KeyCertificate;
 use Kcms\Tools\Release\PackageEntry;
@@ -64,6 +64,7 @@ final class ApplicationVerifiesReleaseIndexTest extends TestCase
             'kcms-official',
             new \DateTimeImmutable('2027-01-07T00:00:00Z'),
         );
+        self::assertInstanceOf(VerifiedIndex::class, $verified);
 
         self::assertSame(9, $verified->trust->highestSequence);
         self::assertSame(4, $verified->trust->highestKeyVersion);
@@ -79,19 +80,20 @@ final class ApplicationVerifiesReleaseIndexTest extends TestCase
         $now = new \DateTimeImmutable('2027-01-01T00:00:00Z');
 
         $first = $this->signedIndex(1, $leaked, KeyCertificate::issue(1, $leaked['public'], $root['secret']));
-        $trust = $verifier->verify($first['index'], $first['envelope'], new SourceTrust($root['public']), 'kcms-official', $now)->trust;
+        $accepted = $verifier->verify($first['index'], $first['envelope'], new SourceTrust($root['public']), 'kcms-official', $now);
+        self::assertInstanceOf(VerifiedIndex::class, $accepted);
 
         $second = $this->signedIndex(2, $rotated, KeyCertificate::issue(2, $rotated['public'], $root['secret']));
-        $trust = $verifier->verify($second['index'], $second['envelope'], $trust, 'kcms-official', $now)->trust;
+        $accepted = $verifier->verify($second['index'], $second['envelope'], $accepted->trust, 'kcms-official', $now);
+        self::assertInstanceOf(VerifiedIndex::class, $accepted);
 
         $forged = $this->signedIndex(3, $leaked, KeyCertificate::issue(1, $leaked['public'], $root['secret']));
 
-        try {
-            $verifier->verify($forged['index'], $forged['envelope'], $trust, 'kcms-official', $now);
-            self::fail('An index signed with the replaced key was accepted.');
-        } catch (IndexRejected $rejected) {
-            self::assertSame(IndexRejection::KeyVersionRollback, $rejected->reason);
-        }
+        self::assertEquals(
+            new IndexKeyVersionRollback(1, 2),
+            $verifier->verify($forged['index'], $forged['envelope'], $accepted->trust, 'kcms-official', $now),
+            'An index signed with the replaced key was accepted.',
+        );
     }
 
     /**
