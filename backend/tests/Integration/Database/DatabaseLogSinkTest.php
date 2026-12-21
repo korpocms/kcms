@@ -57,18 +57,35 @@ final class DatabaseLogSinkTest extends DatabaseTestCase
 
         self::assertCount(2, $rows);
         self::assertSame(['info', 'http', 'API request handled'], [$rows[0]['level'], $rows[0]['channel'], $rows[0]['message']]);
-        self::assertSame(['operation' => 'v1/members.get', 'status' => 200, 'password' => '[redacted]'], self::json($rows[0]['context']));
+        self::assertSame(['operation' => 'v1/members.get', 'password' => '[redacted]', 'status' => 200], self::json($rows[0]['context']));
         self::assertNull($rows[0]['event']);
         self::assertSame(['plugin.enabled', ['pluginId' => 'gallery']], [$rows[1]['event'], self::json($rows[1]['params'])]);
         self::assertSame('3f1c2a9e-0000-4000-8000-000000000001', $rows[1]['actor']);
         self::assertEquals(90, $rows[0]['retention']);
     }
 
+    /**
+     * The decoded JSON column with its keys sorted: MySQL stores JSON in
+     * its own key order, MariaDB keeps the text as written.
+     */
     private static function json(mixed $column): mixed
     {
         self::assertIsString($column);
 
-        return json_decode($column, true);
+        return self::sortKeys(json_decode($column, true));
+    }
+
+    private static function sortKeys(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $value = array_map(self::sortKeys(...), $value);
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 }
 
