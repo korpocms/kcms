@@ -8,6 +8,7 @@ use Kcms\App\Plugins\DiscoveryPluginInspector;
 use Kcms\App\Plugins\PluginRuntime;
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
+use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -25,6 +26,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
+use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\Job;
@@ -132,6 +134,9 @@ final class Kernel
     public function respondToApi(Request $request): Response
     {
         $retryAfter = $this->configuration()->updatePauseRetryAfter();
+        if (null !== $retryAfter && $this->settleUpdate()) {
+            $retryAfter = null;
+        }
         if (null !== $retryAfter) {
             // The pause notice triggers the next update step (ADR 018,
             // ADR 033), so the tick stays available during the pause.
@@ -148,7 +153,39 @@ final class Kernel
      */
     public function handlePublicPage(): void
     {
-        $this->handle(static fn (): Response => new PublicPlaceholderPage()->render());
+        $this->handle($this->respondToPublicPage(...));
+    }
+
+    /**
+     * The response to a request for a public page: during an update pause
+     * the notice page (ADR 018), which triggers the next update step.
+     */
+    public function respondToPublicPage(Request $request): Response
+    {
+        $retryAfter = $this->configuration()->updatePauseRetryAfter();
+        if (null !== $retryAfter && !$this->settleUpdate()) {
+            return new UpdateNoticePage()->render($retryAfter);
+        }
+
+        return new PublicPlaceholderPage()->render();
+    }
+
+    /**
+     * Settles an update whose new code is active (ADR 017), if the pause
+     * names one: this request runs on the new code, so it runs the smoke
+     * test, which completes the update or rolls it back.
+     *
+     * @return bool whether the pause has ended with the new code active
+     */
+    public function settleUpdate(): bool
+    {
+        $updateId = $this->configuration()->updatePauseVerifying();
+        $packages = null === $updateId ? null : $this->packages();
+        if (null === $updateId || null === $packages) {
+            return false;
+        }
+
+        return $packages->settleUpdate($updateId, fn (): ?string => new UpdateSmokeTest($this)->problem());
     }
 
     public function clock(): Clock
@@ -256,6 +293,7 @@ final class Kernel
             if (!$this->installation()->isInstalled()) {
                 return 0;
             }
+            $this->settleUpdate();
 
             return RunStatus::Failed === $this->scheduler()?->runDueWork(Trigger::Cron)->status ? 1 : 0;
         } catch (\Throwable $error) {
@@ -314,7 +352,9 @@ final class Kernel
                 new DiscoveryPluginInspector(),
                 new LazyPluginFrontends($this->pluginRuntime(...)),
                 $this->configuration()->linkedPluginDirectories(),
-                $this->paths->isDevelopmentRelease(),
+                $this->configuration(),
+                $this->documentRoot(),
+                HttpClient::forInstallation($this->configuration()),
             );
             $this->packagesResolved = true;
         }
@@ -357,10 +397,34 @@ final class Kernel
     {
         return $this->installation ??= new InstallationFacade(
             $this->configuration(),
-            $this->documentRoot ?? $this->paths->codeDirectory.'/public',
+            $this->documentRoot(),
             $this->clock(),
             $this->log()->channel('installation'),
             new AccessFirstAdministratorCreator($this->lazyAccess()),
+        );
+    }
+
+    /**
+     * The directory of the front controllers and the paths file.
+     */
+    public function documentRoot(): string
+    {
+        return $this->documentRoot ?? $this->paths->codeDirectory.'/public';
+    }
+
+    /**
+     * The API router of this request, also for the smoke test of an update.
+     */
+    public function apiRouter(): ApiRouter
+    {
+        $installed = $this->installation()->isInstalled();
+
+        return new ApiRouter(
+            $this->operations($installed),
+            new OriginCheck($this->configuration()->instanceOrigins()),
+            new HealthCheck($this->persistence()),
+            new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
+            $this->log()->channel('http'),
         );
     }
 
@@ -402,7 +466,7 @@ final class Kernel
      */
     private function jobs(): array
     {
-        return [];
+        return $this->packages()?->jobs() ?? [];
     }
 
     /**
@@ -436,19 +500,6 @@ final class Kernel
     {
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
             fn (): AccessFacade => $this->access() ?? throw new \LogicException('No database is configured.'),
-        );
-    }
-
-    private function apiRouter(): ApiRouter
-    {
-        $installed = $this->installation()->isInstalled();
-
-        return new ApiRouter(
-            $this->operations($installed),
-            new OriginCheck($this->configuration()->instanceOrigins()),
-            new HealthCheck($this->persistence()),
-            new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
-            $this->log()->channel('http'),
         );
     }
 
