@@ -49,6 +49,13 @@ export const contrastPairs: readonly ContrastPair[] = [
   // The selected item, such as the current page of a navigation.
   pair("onSelected", "selected", 4.5),
   pair("focusRing", "selected", 3),
+  // A selected table row keeps the text and checkboxes of its cells,
+  // also while it is hovered.
+  pair("onSurface", "selected", 4.5),
+  pair("onSurfaceMuted", "selected", 4.5),
+  pair("outline", "selected", 3),
+  pair("onSurface", "selectedHover", 4.5),
+  pair("onSurfaceMuted", "selectedHover", 4.5),
   // Notices and badges on a tinted background, with an icon in the tone.
   pair("onDangerContainer", "dangerContainer", 4.5),
   pair("onSurface", "dangerContainer", 4.5),
@@ -61,6 +68,8 @@ export const contrastPairs: readonly ContrastPair[] = [
   pair("onPrimary", "primaryHover", 4.5),
   pair("onDanger", "dangerHover", 4.5),
   pair("onSelected", "selectedHover", 4.5),
+  // Tooltips, in inverted colours.
+  pair("surface", "onSurface", 4.5),
   // onDisabled on disabled is deliberately not listed: WCAG 1.4.3 and
   // 1.4.11 exempt inactive user interface components from the minimum.
 ];

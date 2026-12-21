@@ -1,0 +1,161 @@
+import { type StyleRule, style, styleVariants } from "@vanilla-extract/css";
+import { vars } from "../../tokens/contract.css.ts";
+import type { TableAlignRole } from "./roles/table-align-role.ts";
+
+// Rows and cells draw their focus ring inside their own edge, so the
+// container that clips the corners does not cut it off.
+const insetFocusRing: StyleRule = {
+  outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+  outlineOffset: `calc(${vars.focus.width} * -1)`,
+};
+
+// The table scrolls sideways inside its frame on narrow screens instead
+// of widening the page.
+export const container = style({
+  width: "100%",
+  overflowX: "auto",
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surface,
+});
+
+export const table = style({
+  width: "100%",
+  borderCollapse: "collapse",
+  fontFamily: vars.font.family.text,
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": insetFocusRing,
+  },
+});
+
+export const header = style({
+  backgroundColor: vars.color.surfaceMuted,
+});
+
+export const column = style({
+  height: vars.size.interaction.regular,
+  paddingInline: vars.space.element.regular,
+  borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  color: vars.color.onSurfaceMuted,
+  fontSize: vars.font.size.label,
+  fontWeight: vars.font.weight.label,
+  lineHeight: vars.font.lineHeight.label,
+  whiteSpace: "nowrap",
+  outline: "none",
+  transition: `color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&[data-allows-sorting]": { cursor: "pointer" },
+    "&[data-allows-sorting][data-hovered], &[data-sort-direction]": {
+      color: vars.color.onSurface,
+    },
+    "&[data-focus-visible]": insetFocusRing,
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+export const columnContent = style({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
+});
+
+export const sortGlyph = style({
+  display: "block",
+  flexShrink: 0,
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+});
+
+export const row = style({
+  color: vars.color.onSurface,
+  outline: "none",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&:not(:last-child)": {
+      borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+    },
+    // Every row lights up under the pointer, so the eye can follow a
+    // row across wide tables; only rows that react show the hand.
+    "&:hover": { backgroundColor: vars.color.surfaceHover },
+    "&[data-hovered]": { cursor: "pointer" },
+    "&[data-selected]": {
+      backgroundColor: vars.color.selected,
+      color: vars.color.onSelected,
+    },
+    "&[data-selected]:hover": { backgroundColor: vars.color.selectedHover },
+    "&[data-focus-visible]": insetFocusRing,
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+export const cell = style({
+  paddingBlock: vars.space.element.compact,
+  paddingInline: vars.space.element.regular,
+  fontSize: vars.font.size.body,
+  fontWeight: vars.font.weight.body,
+  lineHeight: vars.font.lineHeight.body,
+  verticalAlign: "middle",
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": insetFocusRing,
+  },
+});
+
+const alignStyles: Record<TableAlignRole, StyleRule> = {
+  start: { textAlign: "start" },
+  // Tabular figures give every digit the same width, so numbers line up.
+  end: { textAlign: "end", fontVariantNumeric: "tabular-nums" },
+};
+
+export const aligns = styleVariants(alignStyles);
+
+// The checkbox column is only as wide as its checkbox.
+export const selectionCell = style({
+  width: "1%",
+  paddingInlineEnd: 0,
+});
+
+export const checkbox = style({
+  display: "flex",
+  alignItems: "center",
+  cursor: "pointer",
+  outline: "none",
+});
+
+export const checkboxBox = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  border: `${vars.border.width.regular} solid ${vars.color.outline}`,
+  borderRadius: vars.radius.s,
+  backgroundColor: vars.color.surface,
+  color: vars.color.onPrimary,
+  selectors: {
+    [`${checkbox}[data-selected] &, ${checkbox}[data-indeterminate] &`]: {
+      borderColor: vars.color.primary,
+      backgroundColor: vars.color.primary,
+    },
+    [`${checkbox}[data-focus-visible] &`]: {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+      outlineOffset: vars.focus.offset,
+    },
+  },
+});
+
+export const checkboxGlyph = style({
+  display: "block",
+  width: "100%",
+  height: "100%",
+});
+
+export const empty = style({
+  paddingBlock: vars.space.stack.loose,
+  paddingInline: vars.space.element.relaxed,
+});
