@@ -90,7 +90,18 @@ final readonly class Problem
      */
     public static function fromAuthorizationFailure(AuthorizationFailed $failure): self
     {
-        return $failure->principalIsAnonymous ? self::unauthorized() : self::forbidden();
+        return self::permissionDenied($failure->principalIsAnonymous);
+    }
+
+    /**
+     * A failed permission check (ADR 027), as the facade failure of
+     * Security::require() reports it: 401 for an anonymous principal,
+     * which a session might give the permission, 403 for a user. The
+     * permission name is not revealed.
+     */
+    public static function permissionDenied(bool $principalIsAnonymous): self
+    {
+        return $principalIsAnonymous ? self::unauthorized() : self::forbidden();
     }
 
     public static function notFound(string $detail = 'This operation does not exist.'): self
