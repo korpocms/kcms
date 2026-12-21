@@ -116,7 +116,8 @@ Use Option 2. The following rules are mandatory:
     defined in ADR 016 before extracting anything.
 -   **Outgoing HTTPS required:** The installer always downloads the
     package and refuses hosts without outgoing HTTPS (ADR 005). There
-    is no local fallback and no offline installer.
+    is no local fallback and no offline installer. The only exception
+    is the interim install zip for the alpha (see Interim install zip).
 -   **One layout:** Everything lies inside the document root. The front
     controllers, `.htaccess`, and the React app sit at its top; code
     releases and the data directory sit in a `kcms/` directory that
@@ -156,6 +157,48 @@ the installer and the setup flow.
 A claim by the first visitor was rejected because a bot can be faster
 than the administrator. A password set in a file before uploading was
 rejected because it is fiddly and often left at a default.
+
+### Interim install zip
+
+Decided on 2026-12-21, valid only during the alpha and only until the
+PHAR installer exists. Until then, a first installation starts from an
+install zip that the official signing workflow builds for every release
+tag (ADR 016). It is not a second installer and has no logic of its
+own.
+
+-   **Distribution:** `kcms-install-<version>.zip` is attached to the
+    release's GitHub Release, together with a `SHA256SUMS` file. It is
+    not part of the official repository on GitHub Pages (ADR 015).
+-   **Content:** the release's `public/` directory without
+    `kcms-paths.php` lies at the top of the zip. `kcms-paths.php` points
+    at `kcms/releases/<version>` and `kcms/data`. `kcms/releases/<version>/`
+    holds the content of the core package. `kcms/data/config/repositories.php`
+    configures the official repository as the only source, with its root
+    key. `kcms/.htaccess` denies all HTTP access, and every directory
+    below `kcms/` carries an empty `index.php`.
+-   **Use:** the administrator compares the zip with `SHA256SUMS`,
+    extracts it, uploads its content into the document root, and opens
+    `/app/`. The application writes the setup code file and runs the
+    setup flow, as after the PHAR installer.
+-   **Reproducible:** the zip is built like the core package, with fixed
+    times and sorted entries, so the same tag gives the same bytes.
+
+The zip lacks what the PHAR installer adds:
+
+-   No verification on the server. The administrator checks the digest
+    by hand, and only HTTPS protects the download of `SHA256SUMS`.
+-   No preflight. The administrator checks the PHP version and the
+    required extensions (ADR 005) by hand.
+-   No probes. The administrator checks by hand that the HTTP block of
+    `kcms/` works. For example, requesting
+    `kcms/releases/<version>/kcms-package.json` in the browser must not
+    show its content.
+-   Many files to upload instead of one.
+
+These gaps are acceptable for test installations run by people who
+know the project. Updates already go through the official repository
+and its signatures, so an alpha installation still needs outgoing
+HTTPS. The zip is removed once the PHAR installer exists.
 
 Out of scope for this ADR:
 
@@ -361,7 +404,9 @@ and retried at the next check.
 -   [x] Should there be a single offline installer that embeds the
     package and its signed index, instead of separate files next to
     the installer? No. Outgoing HTTPS is required, and there is no
-    offline installation at all (see Rationale).
+    offline installation at all (see Rationale). The interim install
+    zip of the alpha is a temporary exception (see Interim install
+    zip).
 -   [x] Is a browser-side probe reliable enough to confirm that a deny
     rule in the document root is effective? Yes, when it judges the
     content rather than the status code and never treats a missing
@@ -382,6 +427,10 @@ and retried at the next check.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Allow an interim        Project stakeholders
+                          install zip during the
+                          alpha
+
   2026-12-21              Describe the setup      Project stakeholders
                           screens (proposed
                           overnight, pending
