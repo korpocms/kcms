@@ -419,6 +419,11 @@ Files are kebab-case, components PascalCase.
     instead, one image per width and theme.
     Screenshots are rendered in the Playwright Docker image, so they are
     the same locally and in CI.
+-   For now, only stories of the design system are compared with their
+    screenshot baselines. Feature views and pages still have stories,
+    play functions, and axe checks, but their screens change too often
+    during early development for baselines to catch more than intended
+    changes. Comparing them again is a later revision of this ADR.
 -   Storybook runs axe on every story in both themes and fails on any
     violation.
 
@@ -643,6 +648,9 @@ sends no requests to font services.
                           for sections one
                           feature places into
                           another's screen
+  2026-12-21              Compare screenshots     Project stakeholders
+                          only for the design
+                          system for now
   2026-12-21              Share one glyph drawing Project stakeholders
                           helper among atoms
   2026-12-21              Allow the CheckboxField Project stakeholders

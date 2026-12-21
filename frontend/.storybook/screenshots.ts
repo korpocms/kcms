@@ -20,6 +20,10 @@ export type ScreenshotParameter = {
 
 const VIEWPORT_HEIGHT = 900;
 
+// Screens change too often during early development for pixel baselines
+// to catch more than intended changes.
+const DESIGN_SYSTEM = "/src/design-system/";
+
 /**
  * The story the Storybook Vitest plugin ran in this test, which it stores
  * on the test context.
@@ -43,13 +47,19 @@ const THEMES = ["light", "dark"] as const;
  * decorator stacks the two themes, each as tall as the viewport, so each
  * copy, kcms-story-light and kcms-story-dark, is captured on its own.
  * Skips stories that already failed, so a broken story reports its own
- * error, not a screenshot diff.
+ * error, not a screenshot diff. Only stories of the design system are
+ * compared (ADR 034); feature and page stories still run their play
+ * functions and axe.
  */
 export async function captureScreenshots(
   context: StoryTestContext,
 ): Promise<void> {
   const story = context.story;
-  if (story === undefined || context.task.result?.state === "fail") {
+  if (
+    story === undefined ||
+    context.task.result?.state === "fail" ||
+    !context.task.file.filepath.includes(DESIGN_SYSTEM)
+  ) {
     return;
   }
   const widths = screenshotWidths(story.id, story.parameters.screenshot);
