@@ -45,8 +45,8 @@ type AdministratorMessages =
   (typeof installationMessages)["de-DE"]["administrator"];
 
 /**
- * The last setup step: the first account, which gets the Administrator
- * role. The password rule is shown before anyone breaks it.
+ * The last setup step: the first account, which becomes an
+ * administrator. The password rule is shown before anyone breaks it.
  */
 export function AdministratorView(props: {
   state: AdministratorState;

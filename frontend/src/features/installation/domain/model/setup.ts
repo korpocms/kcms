@@ -43,7 +43,7 @@ export type DatabaseConnection = {
 };
 
 /**
- * The first user, who gets the Administrator role.
+ * The first user, who becomes an administrator.
  */
 export type FirstAdministrator = {
   readonly email: string;
