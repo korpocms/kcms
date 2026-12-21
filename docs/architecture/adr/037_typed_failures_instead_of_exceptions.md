@@ -244,34 +244,41 @@ throws `Unrecoverable`.
 
 ### Enforcement
 
-The rules are switched on at the end of the migration; their ARCH IDs
-in the [architecture enforcement matrix](../architecture-enforcement.md)
-are assigned then.
+The PHP rules are switched on since the migration of the backend is
+complete. The [architecture enforcement matrix](../architecture-enforcement.md)
+lists them as ARCH-31 to ARCH-37.
 
--   **PHPStan checked exceptions:** every exception is checked except
-    `Unrecoverable` and `\Error`, with `missingCheckedExceptionInThrows`
-    and `tooWideThrowType` enabled.
--   **No `@throws` in KCMS code.** Together with checked exceptions this
-    forces every declared vendor exception to be caught in the function
-    that triggers it.
--   **Stubs:** Doctrine ORM methods declare no `@throws`. Stub files add
-    them. A probe confirmed that DBAL, `json_decode()`, and
-    `DateTimeImmutable` are reported without stubs, while
-    `EntityManager::persist()` and `flush()` are not.
+-   **PHPStan checked exceptions (ARCH-33):** every exception is checked
+    except `Unrecoverable` and `\Error`, with
+    `missingCheckedExceptionInThrows` and `tooWideThrowType` enabled.
+    `implicitThrows` keeps its default: libraries declare too few
+    exceptions for PHPStan to judge which catches are dead.
+-   **No `@throws` in KCMS code (ARCH-33).** Together with checked
+    exceptions this forces every declared vendor exception to be caught
+    in the function that triggers it.
+-   **No ORM stubs:** phpstan-doctrine already stubs
+    `EntityManagerInterface`, and a second stub of the same interface is
+    rejected as a duplicate declaration. `flush()` and `getReference()`
+    are reported through phpstan-doctrine's stubs, `persist()`,
+    `remove()`, and `find()` are not. All ORM calls run in closures that
+    the `DoctrineWork` classes catch, and PHPStan does not check closures
+    for escaping exceptions, so stubs would add nothing there.
 -   **Custom rules:**
-    -   `throw` only `Unrecoverable` or a subclass;
+    -   `throw` only `Unrecoverable` or a subclass (ARCH-31);
     -   `catch` only PHP and vendor exception types, except in
-        `Kernel::guard`;
-    -   no `@throws`;
-    -   only the allowed return shapes;
+        `Kernel::guard` (ARCH-32);
+    -   no `@throws` (ARCH-33);
+    -   only the allowed return shapes (ARCH-34);
     -   failure classes are `final readonly`, interfaces that extend
-        `Failure` are sealed, and failures have no string message or
-        detail properties;
+        `Failure` are sealed, and failures have no string `message`,
+        `detail`, `details`, or `reason` properties and nest no failure
+        (ARCH-35);
     -   `#[\NoDiscard]` on failure-returning functions, and no `(void)`
-        outside tests;
-    -   one failure type per function.
+        outside tests (ARCH-36);
+    -   one failure type per function (ARCH-37).
 -   **Scope:** `backend/src`, `backend/bin`, `backend/bootstrap.php`,
-    `backend/migrations`, `public/`, and `frontend/src`.
+    `backend/migrations`, and `public/`. `frontend/src` follows once the
+    TypeScript details are decided (see Open Questions).
 -   **Not covered:** tests, which may throw, catch, and use `(void)`
     freely, and `tools/`.
 
@@ -341,10 +348,9 @@ keeps them from crossing modules, and checked exceptions without
 -   Many more types: a failure type per public function, often with
     variant classes.
 -   More mapping code in every layer.
--   Stub files for Doctrine ORM must be maintained as Doctrine changes.
 -   Residual risk: a library that throws without declaring it is not
-    reported by PHPStan. Such an exception ends in the crash handler as
-    a logged `500`.
+    reported by PHPStan, nor is an exception that escapes a closure.
+    Such an exception ends in the crash handler as a logged `500`.
 -   KCMS's logger deviates from PSR-3 for invalid levels.
 
 ### Neutral Consequences
@@ -356,9 +362,13 @@ keeps them from crossing modules, and checked exceptions without
 
 ## Implementation Notes
 
--   The migration replaces the 18 exception classes feature by feature
-    and core module by core module; the enforcement rules are switched
-    on when it is complete.
+-   The migration replaced the 18 exception classes feature by feature
+    and core module by core module; the PHP enforcement rules
+    (ARCH-31 to ARCH-37) were switched on when it was complete.
+-   A migration has no failure return: Doctrine Migrations signals a
+    failed `up()` by an exception. A migration reports an environment
+    failure, such as missing random bytes, with `abortIf()`, whose
+    `AbortMigration` the migration runner turns into a failure.
 -   The practical guide with examples is
     [docs/code-style.md](../../code-style.md).
 
@@ -408,5 +418,10 @@ keeps them from crossing modules, and checked exceptions without
   2026-12-21              Renumber from 036,      Project stakeholders
                           which the groups ADR
                           took
+
+  2026-12-22              Switch on the PHP       Project stakeholders
+                          enforcement as
+                          ARCH-31 to ARCH-37;
+                          no ORM stubs
 
   -----------------------------------------------------------------------

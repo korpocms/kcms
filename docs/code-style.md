@@ -13,6 +13,9 @@ are not covered.
 ## Errors
 
 Decision: [ADR 037](architecture/adr/037_typed_failures_instead_of_exceptions.md).
+The architecture rules ARCH-31 to ARCH-37 of the
+[enforcement matrix](architecture/architecture-enforcement.md) check
+these rules in the PHP application code.
 
 ### Rules
 
