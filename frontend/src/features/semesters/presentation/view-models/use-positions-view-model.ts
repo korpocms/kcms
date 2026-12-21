@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
-import type { PositionForm, PositionsState } from "../views/positions-view";
+import type {
+  PositionDialogState,
+  PositionForm,
+  PositionsState,
+} from "../views/positions-view";
 import { positionsQuery } from "./semester-queries";
 import { useChange } from "./use-change";
 
-type Selection =
-  | { readonly kind: "none" }
-  | { readonly kind: "new" }
-  | { readonly kind: "existing"; readonly id: string };
+type Dialog = "none" | "create" | "rename" | "delete";
 
 const EMPTY_FORM: PositionForm = {
   displayName: "",
@@ -19,68 +20,57 @@ const EMPTY_FORM: PositionForm = {
  * The state and actions of the position administration.
  */
 export function usePositionsViewModel(facade: SemestersFacade) {
-  const [selection, setSelection] = useState<Selection>({ kind: "none" });
+  const [selectedId, setSelectedId] = useState<string>();
+  const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
   const change = useChange();
   const queryClient = useQueryClient();
   const positions = useQuery(positionsQuery(facade));
-  const selectedId = selection.kind === "existing" ? selection.id : undefined;
   const selected = positions.data?.find(
     (position) => position.id === selectedId,
   );
 
-  const select = (next: Selection, nextForm: PositionForm): void => {
-    setSelection(next);
+  const open = (next: Dialog, nextForm: PositionForm): void => {
+    setDialog(next);
     setForm(nextForm);
     change.clearNotice();
   };
+  const close = (): void => setDialog("none");
 
   const state: PositionsState = {
     list: positions.isPending
       ? { kind: "loading" }
       : positions.isError
         ? { kind: "failed" }
-        : { kind: "loaded", positions: positions.data },
+        : positions.data.length === 0
+          ? { kind: "empty" }
+          : { kind: "loaded", positions: positions.data },
     selectedId,
     detail:
-      selection.kind === "none"
+      selected === undefined
         ? { kind: "none" }
-        : selection.kind === "new"
-          ? { kind: "new", form }
-          : { kind: "existing", title: selected?.displayName ?? "", form },
+        : { kind: "existing", displayName: selected.displayName },
+    dialog: dialogState(dialog, form, selected?.displayName ?? ""),
     notice: change.notice,
+    toast: change.toast,
     busy: change.busy,
   };
 
   return {
     state,
     onSelect: (id: string) => {
-      const position = positions.data?.find((candidate) => candidate.id === id);
-      select(
-        { kind: "existing", id },
-        {
-          ...EMPTY_FORM,
-          displayName: position?.displayName ?? "",
-        },
-      );
+      setSelectedId(id);
+      change.clearNotice();
     },
-    onCreate: () => select({ kind: "new" }, EMPTY_FORM),
+    onCreate: () => open("create", EMPTY_FORM),
+    onRename: () =>
+      open("rename", {
+        ...EMPTY_FORM,
+        displayName: selected?.displayName ?? "",
+      }),
+    onDelete: () => open("delete", form),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
-    onSave: () => {
-      if (form.displayName.trim() === "") {
-        setForm({ ...form, nameProblem: "invalid" });
-        return;
-      }
-      change.run(
-        () => facade.savePosition(selectedId ?? null, form.displayName),
-        () => {
-          if (selection.kind === "new") {
-            setSelection({ kind: "none" });
-          }
-        },
-      );
-    },
     onMove: (id: string, toIndex: number) => {
       const list = positions.data ?? [];
       const moved = list.find((position) => position.id === id);
@@ -95,13 +85,52 @@ export function usePositionsViewModel(facade: SemestersFacade) {
         facade.reorderPositions(order.map((position) => position.id)),
       );
     },
-    onDelete: () => {
-      if (selectedId !== undefined) {
-        change.run(
-          () => facade.deletePosition(selectedId),
-          () => setSelection({ kind: "none" }),
-        );
+    onDialogSubmit: () => {
+      switch (dialog) {
+        case "none":
+          return;
+        case "create":
+        case "rename":
+          if (form.displayName.trim() === "") {
+            setForm({ ...form, nameProblem: "invalid" });
+            return;
+          }
+          change.run(
+            () =>
+              facade.savePosition(
+                dialog === "rename" ? (selectedId ?? null) : null,
+                form.displayName,
+              ),
+            { toast: "saved", onDone: close },
+          );
+          return;
+        case "delete":
+          if (selectedId !== undefined) {
+            change.run(() => facade.deletePosition(selectedId), {
+              toast: "deleted",
+              onDone: () => setSelectedId(undefined),
+              onEnd: close,
+            });
+          }
+          return;
       }
     },
+    onDialogClose: close,
   };
+}
+
+function dialogState(
+  dialog: Dialog,
+  form: PositionForm,
+  name: string,
+): PositionDialogState {
+  switch (dialog) {
+    case "none":
+      return { kind: "none" };
+    case "create":
+    case "rename":
+      return { kind: dialog, form };
+    case "delete":
+      return { kind: "delete", name };
+  }
 }

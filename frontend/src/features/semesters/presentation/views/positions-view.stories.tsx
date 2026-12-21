@@ -12,8 +12,16 @@ const loaded: PositionsState = {
   },
   selectedId: undefined,
   detail: { kind: "none" },
+  dialog: { kind: "none" },
   notice: "none",
+  toast: { kind: "none" },
   busy: "enabled",
+};
+
+const existing: PositionsState = {
+  ...loaded,
+  selectedId: "p-1",
+  detail: { kind: "existing", displayName: "Senior" },
 };
 
 const form = {
@@ -33,62 +41,82 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onCreate: fn(),
-    onDisplayNameChange: fn(),
-    onMove: fn(),
-    onSave: fn(),
+    onRename: fn(),
     onDelete: fn(),
+    onMove: fn(),
+    onDisplayNameChange: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
   },
 });
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
-    const [create] = canvas.getAllByRole("button", {
-      name: "Neue Charge oder neues Amt",
-    });
-    await userEvent.click(create);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Neue Charge oder neues Amt" }),
+    );
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
   },
 });
 
 export const Existing = meta.story({
   args: {
-    state: {
-      ...loaded,
-      selectedId: "p-1",
-      notice: "saved",
-      detail: { kind: "existing", title: "Senior", form },
-    },
+    state: { ...existing, toast: { kind: "shown", key: 1, change: "deleted" } },
+  },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Bearbeiten" }));
+    await expect(args.onRename).toHaveBeenCalledTimes(1);
   },
 });
 
-export const NewWithProblems = meta.story({
+export const Create = meta.story({
   args: {
     state: {
       ...loaded,
       notice: "refused",
-      detail: {
-        kind: "new",
-        form: {
-          displayName: "",
-          nameProblem: "invalid",
-        },
+      dialog: {
+        kind: "create",
+        form: { displayName: "", nameProblem: "invalid" },
       },
     },
   },
 });
 
-export const Loading = meta.story({
+export const Rename = meta.story({
   args: {
     state: {
-      ...loaded,
-      list: { kind: "loading" },
+      ...existing,
+      busy: "pending",
       notice: "invalid-period",
+      dialog: { kind: "rename", form },
     },
   },
 });
 
-export const Failed = meta.story({
+export const ConfirmDelete = meta.story({
   args: {
-    state: { ...loaded, list: { kind: "failed" }, notice: "failed" },
+    state: { ...existing, dialog: { kind: "delete", name: "Senior" } },
   },
+});
+
+export const ChangeFailed = meta.story({
+  args: {
+    state: {
+      ...existing,
+      notice: "failed",
+      toast: { kind: "shown", key: 2, change: "removed" },
+    },
+  },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...loaded, list: { kind: "empty" } } },
+});
+
+export const Loading = meta.story({
+  args: { state: { ...loaded, list: { kind: "loading" } } },
+});
+
+export const Failed = meta.story({
+  args: { state: { ...loaded, list: { kind: "failed" } } },
 });

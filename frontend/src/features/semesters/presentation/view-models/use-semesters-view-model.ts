@@ -3,12 +3,16 @@ import { useState } from "react";
 import type {
   PositionEntry,
   SemesterDetails,
+  SemesterEntry,
   SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
   Choice,
+  KnownName,
   SemesterDetailState,
+  SemesterDialogState,
   SemesterForm,
+  SemesterItem,
   SemestersState,
 } from "../views/semesters-view";
 import {
@@ -19,10 +23,13 @@ import {
 } from "./semester-queries";
 import { useChange } from "./use-change";
 
-type Selection =
+type Dialog =
   | { readonly kind: "none" }
-  | { readonly kind: "new" }
-  | { readonly kind: "existing"; readonly id: string };
+  | { readonly kind: "create" }
+  | { readonly kind: "edit" }
+  | { readonly kind: "assign" }
+  | { readonly kind: "delete" }
+  | { readonly kind: "remove"; readonly assignmentId: string };
 
 const EMPTY_FORM: SemesterForm = {
   displayName: "",
@@ -40,17 +47,17 @@ const SEPARATOR = "|";
 
 /**
  * The state and actions of the semester administration: the semesters,
- * the chosen one's dates, and who holds which position in it.
+ * the chosen one's period, and who holds which position in it.
  */
 export function useSemestersViewModel(facade: SemestersFacade) {
-  const [selection, setSelection] = useState<Selection>({ kind: "none" });
+  const [selectedId, setSelectedId] = useState<string>();
+  const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [form, setForm] = useState<SemesterForm>(EMPTY_FORM);
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
   const semesters = useQuery(semestersQuery(facade));
   const positions = useQuery(positionsQuery(facade));
-  const selectedId = selection.kind === "existing" ? selection.id : undefined;
   const members = useQuery({
     ...memberChoicesQuery(facade),
     enabled: selectedId !== undefined,
@@ -59,115 +66,171 @@ export function useSemestersViewModel(facade: SemestersFacade) {
     ...semesterQuery(facade, selectedId ?? ""),
     enabled: selectedId !== undefined,
   });
+  const today = localToday();
   const positionList = positions.data ?? [];
+  const positionOptions: readonly Choice[] = positionList.map((position) => ({
+    value: position.id,
+    label: position.displayName,
+  }));
   const memberOptions: readonly Choice[] = (members.data ?? []).map(
     (member) => ({ value: member.id, label: member.name }),
   );
   const positionId =
-    newPositionId === "" ? (positionList[0]?.id ?? "") : newPositionId;
+    newPositionId === "" ? (positionOptions[0]?.value ?? "") : newPositionId;
   const memberId =
     newMemberId === "" ? (memberOptions[0]?.value ?? "") : newMemberId;
+  const detail = detailState(
+    selectedId,
+    semester.isPending
+      ? "loading"
+      : semester.isError
+        ? "failed"
+        : semester.data,
+    positionList,
+    today,
+  );
 
-  const select = (next: Selection, nextForm: SemesterForm): void => {
-    setSelection(next);
-    setForm(nextForm);
+  const open = (next: Dialog): void => {
+    setDialog(next);
     change.clearNotice();
   };
+  const close = (): void => setDialog({ kind: "none" });
 
   const state: SemestersState = {
     list: semesters.isPending
       ? { kind: "loading" }
       : semesters.isError
         ? { kind: "failed" }
-        : { kind: "loaded", semesters: semesters.data },
+        : semesters.data.length === 0
+          ? { kind: "empty" }
+          : {
+              kind: "loaded",
+              semesters: semesters.data.map((entry) => item(entry, today)),
+            },
     selectedId,
-    detail: detailState(
-      selection,
-      form,
-      semester.isPending
-        ? "loading"
-        : semester.isError
-          ? "failed"
-          : semester.data,
-      positionList,
+    detail,
+    dialog: dialogState(dialog, form, detail, {
+      kind: "assign",
+      positionOptions,
       memberOptions,
       positionId,
       memberId,
-    ),
+    }),
     notice: change.notice,
+    toast: change.toast,
     busy: change.busy,
+  };
+
+  const save = (): void => {
+    const checked: SemesterForm = {
+      ...form,
+      nameProblem: form.displayName.trim() === "" ? "invalid" : "none",
+      startsOnProblem: DATE.test(form.startsOn) ? "none" : "invalid",
+      endsOnProblem: DATE.test(form.endsOn) ? "none" : "invalid",
+    };
+    if (hasProblem(checked)) {
+      setForm(checked);
+      return;
+    }
+    change.run(
+      () =>
+        facade.saveSemester(
+          dialog.kind === "edit" ? (selectedId ?? null) : null,
+          form.displayName,
+          form.startsOn,
+          form.endsOn,
+        ),
+      { toast: "saved", onDone: close },
+    );
   };
 
   return {
     state,
     onSelect: (id: string) => {
-      const entry = semesters.data?.find((candidate) => candidate.id === id);
-      select(
-        { kind: "existing", id },
-        {
-          ...EMPTY_FORM,
-          displayName: entry?.displayName ?? "",
-          startsOn: entry?.startsOn ?? "",
-          endsOn: entry?.endsOn ?? "",
-        },
-      );
+      setSelectedId(id);
+      change.clearNotice();
     },
-    onCreate: () => select({ kind: "new" }, EMPTY_FORM),
+    onCreate: () => {
+      setForm(EMPTY_FORM);
+      open({ kind: "create" });
+    },
+    onEdit: () => {
+      const entry = semesters.data?.find(
+        (candidate) => candidate.id === selectedId,
+      );
+      setForm({
+        ...EMPTY_FORM,
+        displayName: entry?.displayName ?? "",
+        startsOn: entry?.startsOn ?? "",
+        endsOn: entry?.endsOn ?? "",
+      });
+      open({ kind: "edit" });
+    },
+    onDelete: () => open({ kind: "delete" }),
+    onAssign: () => open({ kind: "assign" }),
+    onRemoveAssignment: (assignmentId: string) =>
+      open({ kind: "remove", assignmentId }),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
     onStartsOnChange: (startsOn: string) =>
       setForm({ ...form, startsOn, startsOnProblem: "none" }),
     onEndsOnChange: (endsOn: string) =>
       setForm({ ...form, endsOn, endsOnProblem: "none" }),
-    onSave: () => {
-      const checked: SemesterForm = {
-        ...form,
-        nameProblem: form.displayName.trim() === "" ? "invalid" : "none",
-        startsOnProblem: DATE.test(form.startsOn) ? "none" : "invalid",
-        endsOnProblem: DATE.test(form.endsOn) ? "none" : "invalid",
-      };
-      if (hasProblem(checked)) {
-        setForm(checked);
+    onPositionChange: setNewPositionId,
+    onMemberChange: setNewMemberId,
+    onDialogSubmit: () => {
+      if (selectedId === undefined && dialog.kind !== "create") {
         return;
       }
-      change.run(
-        () =>
-          facade.saveSemester(
-            selectedId ?? null,
-            form.displayName,
-            form.startsOn,
-            form.endsOn,
-          ),
-        () => {
-          if (selection.kind === "new") {
-            setSelection({ kind: "none" });
+      const id = selectedId ?? "";
+      switch (dialog.kind) {
+        case "none":
+          return;
+        case "create":
+        case "edit":
+          save();
+          return;
+        case "assign":
+          if (positionId !== "" && memberId !== "") {
+            change.run(() => facade.addAssignment(id, positionId, memberId), {
+              toast: "saved",
+              onDone: close,
+            });
           }
-        },
-      );
-    },
-    onDelete: () => {
-      if (selectedId !== undefined) {
-        change.run(
-          () => facade.deleteSemester(selectedId),
-          () => setSelection({ kind: "none" }),
-        );
+          return;
+        case "delete":
+          change.run(() => facade.deleteSemester(id), {
+            toast: "deleted",
+            onDone: () => setSelectedId(undefined),
+            onEnd: close,
+          });
+          return;
+        case "remove": {
+          const [position = "", member = ""] =
+            dialog.assignmentId.split(SEPARATOR);
+          change.run(() => facade.removeAssignment(id, position, member), {
+            toast: "removed",
+            onEnd: close,
+          });
+          return;
+        }
       }
     },
-    onNewPositionChange: setNewPositionId,
-    onNewMemberChange: setNewMemberId,
-    onAddAssignment: () => {
-      if (selectedId !== undefined && positionId !== "" && memberId !== "") {
-        change.run(() =>
-          facade.addAssignment(selectedId, positionId, memberId),
-        );
-      }
-    },
-    onRemoveAssignment: (assignmentId: string) => {
-      const [position = "", member = ""] = assignmentId.split(SEPARATOR);
-      if (selectedId !== undefined) {
-        change.run(() => facade.removeAssignment(selectedId, position, member));
-      }
-    },
+    onDialogClose: close,
+  };
+}
+
+/** Today where the user is, as YYYY-MM-DD. */
+function localToday(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function item(entry: SemesterEntry, today: string): SemesterItem {
+  return {
+    ...entry,
+    isCurrent: entry.startsOn <= today && today <= entry.endsOn,
   };
 }
 
@@ -178,50 +241,71 @@ function hasProblem(form: SemesterForm): boolean {
 }
 
 function detailState(
-  selection: Selection,
-  form: SemesterForm,
+  selectedId: string | undefined,
   semester: SemesterDetails | "loading" | "failed",
   positions: readonly PositionEntry[],
-  memberOptions: readonly Choice[],
-  newPositionId: string,
-  newMemberId: string,
+  today: string,
 ): SemesterDetailState {
-  switch (selection.kind) {
+  if (selectedId === undefined) {
+    return { kind: "none" };
+  }
+  if (semester === "loading" || semester === "failed") {
+    return { kind: semester };
+  }
+  return {
+    kind: "existing",
+    semester: item(semester.semester, today),
+    assignments: semester.assignments.map((assignment) => {
+      const position = positions.find(
+        (candidate) => candidate.id === assignment.positionId,
+      );
+      return {
+        id: `${assignment.positionId}${SEPARATOR}${assignment.memberId}`,
+        position:
+          position === undefined
+            ? { kind: "unknown" }
+            : { kind: "known", name: position.displayName },
+        member:
+          assignment.memberName === ""
+            ? { kind: "unknown" }
+            : { kind: "known", name: assignment.memberName },
+      };
+    }),
+  };
+}
+
+function dialogState(
+  dialog: Dialog,
+  form: SemesterForm,
+  detail: SemesterDetailState,
+  assign: SemesterDialogState,
+): SemesterDialogState {
+  switch (dialog.kind) {
     case "none":
       return { kind: "none" };
-    case "new":
-      return { kind: "new", form };
-    case "existing":
-      if (semester === "loading" || semester === "failed") {
-        return { kind: semester };
-      }
+    case "assign":
+      return assign;
+    case "create":
+    case "edit":
+      return { kind: dialog.kind, form };
+    case "delete":
       return {
-        kind: "existing",
-        title: semester.semester.displayName,
-        form,
-        assignments: semester.assignments.map((assignment) => {
-          const position = positions.find(
-            (candidate) => candidate.id === assignment.positionId,
-          );
-          return {
-            id: `${assignment.positionId}${SEPARATOR}${assignment.memberId}`,
-            position:
-              position === undefined
-                ? { kind: "unknown" }
-                : { kind: "known", name: position.displayName },
-            member:
-              assignment.memberName === ""
-                ? { kind: "unknown" }
-                : { kind: "known", name: assignment.memberName },
-          };
-        }),
-        positionOptions: positions.map((position) => ({
-          value: position.id,
-          label: position.displayName,
-        })),
-        memberOptions,
-        newPositionId,
-        newMemberId,
+        kind: "delete",
+        name: detail.kind === "existing" ? detail.semester.displayName : "",
       };
+    case "remove": {
+      const unknown: KnownName = { kind: "unknown" };
+      const assignment =
+        detail.kind === "existing"
+          ? detail.assignments.find(
+              (candidate) => candidate.id === dialog.assignmentId,
+            )
+          : undefined;
+      return {
+        kind: "remove",
+        position: assignment?.position ?? unknown,
+        member: assignment?.member ?? unknown,
+      };
+    }
   }
 }

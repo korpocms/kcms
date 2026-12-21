@@ -1,23 +1,60 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { type SemestersState, SemestersView } from "./semesters-view";
+import {
+  type SemesterItem,
+  type SemestersState,
+  SemestersView,
+} from "./semesters-view";
+
+const current: SemesterItem = {
+  id: "sem-1",
+  displayName: "WS 2026/27",
+  startsOn: "2026-10-01",
+  endsOn: "2027-03-31",
+  isCurrent: true,
+};
 
 const loaded: SemestersState = {
   list: {
     kind: "loaded",
     semesters: [
+      current,
       {
-        id: "sem-1",
-        displayName: "WS 2026/27",
-        startsOn: "2026-10-01",
-        endsOn: "2027-03-31",
+        id: "sem-2",
+        displayName: "SS 2026",
+        startsOn: "2026-04-01",
+        endsOn: "2026-09-30",
+        isCurrent: false,
       },
     ],
   },
   selectedId: undefined,
   detail: { kind: "none" },
+  dialog: { kind: "none" },
   notice: "none",
+  toast: { kind: "none" },
   busy: "enabled",
+};
+
+const existing: SemestersState = {
+  ...loaded,
+  selectedId: "sem-1",
+  detail: {
+    kind: "existing",
+    semester: current,
+    assignments: [
+      {
+        id: "p-1|m-1",
+        position: { kind: "known", name: "Senior" },
+        member: { kind: "known", name: "Max Muster" },
+      },
+      {
+        id: "p-2|m-2",
+        position: { kind: "unknown" },
+        member: { kind: "unknown" },
+      },
+    ],
+  },
 };
 
 const form = {
@@ -41,15 +78,17 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onCreate: fn(),
+    onEdit: fn(),
+    onDelete: fn(),
+    onAssign: fn(),
+    onRemoveAssignment: fn(),
     onDisplayNameChange: fn(),
     onStartsOnChange: fn(),
     onEndsOnChange: fn(),
-    onSave: fn(),
-    onDelete: fn(),
-    onNewPositionChange: fn(),
-    onNewMemberChange: fn(),
-    onAddAssignment: fn(),
-    onRemoveAssignment: fn(),
+    onPositionChange: fn(),
+    onMemberChange: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
   },
 });
 
@@ -63,47 +102,23 @@ export const NothingSelected = meta.story({
 
 export const Existing = meta.story({
   args: {
-    state: {
-      ...loaded,
-      selectedId: "sem-1",
-      notice: "saved",
-      detail: {
-        kind: "existing",
-        title: "WS 2026/27",
-        form,
-        assignments: [
-          {
-            id: "p-1|m-1",
-            position: { kind: "known", name: "Senior" },
-            member: { kind: "known", name: "Max Muster" },
-          },
-          {
-            id: "p-2|m-2",
-            position: { kind: "unknown" },
-            member: { kind: "unknown" },
-          },
-        ],
-        positionOptions: [{ value: "p-1", label: "Senior" }],
-        memberOptions: [{ value: "m-1", label: "Max Muster" }],
-        newPositionId: "p-1",
-        newMemberId: "m-1",
-      },
-    },
+    state: { ...existing, toast: { kind: "shown", key: 1, change: "saved" } },
   },
   play: async ({ args, canvas }) => {
+    await expect(canvas.getByText("Aktuelles Semester")).toBeVisible();
     const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
     await userEvent.click(remove);
     await expect(args.onRemoveAssignment).toHaveBeenCalledWith("p-1|m-1");
   },
 });
 
-export const NewWithProblems = meta.story({
+export const Create = meta.story({
   args: {
     state: {
       ...loaded,
       notice: "invalid-period",
-      detail: {
-        kind: "new",
+      dialog: {
+        kind: "create",
         form: {
           ...form,
           displayName: "",
@@ -117,13 +132,74 @@ export const NewWithProblems = meta.story({
   },
 });
 
+export const Edit = meta.story({
+  args: {
+    state: { ...existing, busy: "pending", dialog: { kind: "edit", form } },
+  },
+});
+
+export const Assign = meta.story({
+  args: {
+    state: {
+      ...existing,
+      notice: "refused",
+      dialog: {
+        kind: "assign",
+        positionOptions: [{ value: "p-1", label: "Senior" }],
+        memberOptions: [{ value: "m-1", label: "Max Muster" }],
+        positionId: "p-1",
+        memberId: "m-1",
+      },
+    },
+  },
+});
+
+export const ConfirmDelete = meta.story({
+  args: {
+    state: { ...existing, dialog: { kind: "delete", name: "WS 2026/27" } },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    await userEvent.click(dialog.getByRole("button", { name: "Löschen" }));
+    await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const ConfirmRemove = meta.story({
+  args: {
+    state: {
+      ...existing,
+      dialog: {
+        kind: "remove",
+        position: { kind: "known", name: "Senior" },
+        member: { kind: "known", name: "Max Muster" },
+      },
+    },
+  },
+});
+
+export const ChangeFailed = meta.story({
+  args: { state: { ...existing, notice: "failed" } },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...loaded, list: { kind: "empty" } } },
+  play: async ({ args, canvas }) => {
+    const [, create] = canvas.getAllByRole("button", {
+      name: "Neues Semester",
+    });
+    await userEvent.click(create);
+    await expect(args.onCreate).toHaveBeenCalledTimes(1);
+  },
+});
+
 export const Loading = meta.story({
   args: {
     state: {
       ...loaded,
+      selectedId: "sem-1",
       list: { kind: "loading" },
       detail: { kind: "loading" },
-      notice: "refused",
     },
   },
 });
@@ -132,9 +208,9 @@ export const Failed = meta.story({
   args: {
     state: {
       ...loaded,
+      selectedId: "sem-1",
       list: { kind: "failed" },
       detail: { kind: "failed" },
-      notice: "failed",
     },
   },
 });

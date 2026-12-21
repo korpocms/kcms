@@ -1,27 +1,47 @@
 import type { ReactElement, ReactNode } from "react";
+import { useFormat } from "../../../../core/i18n/public-api/format";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 
 /**
- * What the last change brought, shown above the details.
+ * Why the last change was not done, shown in the open dialog or on the
+ * page.
  */
-export type ChangeNotice =
-  | "none"
-  | "saved"
-  | "invalid-period"
-  | "refused"
-  | "failed";
+export type ChangeNotice = "none" | "invalid-period" | "refused" | "failed";
+
+/**
+ * What a change that was done did, told by a short toast.
+ */
+export type DoneChange = "saved" | "deleted" | "removed";
+
+/**
+ * The toast of the last change that was done; a new key shows it again.
+ */
+export type DoneToast =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "shown";
+      readonly key: number;
+      readonly change: DoneChange;
+    };
 
 /**
  * Whether the buttons that change data can be pressed, or a change is
@@ -48,20 +68,24 @@ export type KnownName =
 export type Choice = { readonly value: string; readonly label: string };
 
 /**
- * The semester list: loading, failed, or the semesters.
+ * A semester of the list, its dates YYYY-MM-DD.
+ */
+export type SemesterItem = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly isCurrent: boolean;
+};
+
+/**
+ * The semester list: loading, failed, empty, or the semesters.
  */
 export type SemesterListState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
-  | {
-      readonly kind: "loaded";
-      readonly semesters: readonly {
-        readonly id: string;
-        readonly displayName: string;
-        readonly startsOn: string;
-        readonly endsOn: string;
-      }[];
-    };
+  | { readonly kind: "empty" }
+  | { readonly kind: "loaded"; readonly semesters: readonly SemesterItem[] };
 
 /**
  * A new or existing semester as typed.
@@ -76,27 +100,44 @@ export type SemesterForm = {
 };
 
 /**
- * The details: nothing chosen, loading, failed, a new semester, or an
- * existing one with its assignments and the form for a new assignment.
+ * The details: nothing chosen, loading, failed, or the chosen semester
+ * with who holds which position.
  */
 export type SemesterDetailState =
   | { readonly kind: "none" }
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
-  | { readonly kind: "new"; readonly form: SemesterForm }
   | {
       readonly kind: "existing";
-      readonly title: string;
-      readonly form: SemesterForm;
+      readonly semester: SemesterItem;
       readonly assignments: readonly {
         readonly id: string;
         readonly position: KnownName;
         readonly member: KnownName;
       }[];
+    };
+
+/**
+ * The open dialog: none, creating or editing a semester, filling a
+ * position, or confirming that a semester is deleted or an assignment
+ * removed.
+ */
+export type SemesterDialogState =
+  | { readonly kind: "none" }
+  | { readonly kind: "create"; readonly form: SemesterForm }
+  | { readonly kind: "edit"; readonly form: SemesterForm }
+  | {
+      readonly kind: "assign";
       readonly positionOptions: readonly Choice[];
       readonly memberOptions: readonly Choice[];
-      readonly newPositionId: string;
-      readonly newMemberId: string;
+      readonly positionId: string;
+      readonly memberId: string;
+    }
+  | { readonly kind: "delete"; readonly name: string }
+  | {
+      readonly kind: "remove";
+      readonly position: KnownName;
+      readonly member: KnownName;
     };
 
 /**
@@ -106,7 +147,9 @@ export type SemestersState = {
   readonly list: SemesterListState;
   readonly selectedId: string | undefined;
   readonly detail: SemesterDetailState;
+  readonly dialog: SemesterDialogState;
   readonly notice: ChangeNotice;
+  readonly toast: DoneToast;
   readonly busy: BusyState;
 };
 
@@ -117,112 +160,167 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onAssign: () => void;
+  onRemoveAssignment: (assignmentId: string) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
   onEndsOnChange: (value: string) => void;
-  onSave: () => void;
-  onDelete: () => void;
-  onNewPositionChange: (positionId: string) => void;
-  onNewMemberChange: (memberId: string) => void;
-  onAddAssignment: () => void;
-  onRemoveAssignment: (assignmentId: string) => void;
+  onPositionChange: (positionId: string) => void;
+  onMemberChange: (memberId: string) => void;
+  onDialogSubmit: () => void;
+  onDialogClose: () => void;
 };
 
 /**
- * The semesters next to the details of the chosen one: its name and
- * dates, who holds which position, and a form to fill a position.
+ * The semesters next to the chosen one: its period, who holds which
+ * position, and the dialogs that change them.
  */
 export function SemestersView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
+  const format = useFormat();
+  const period = (semester: SemesterItem): string =>
+    messages.semesters.periodText(
+      format.date(day(semester.startsOn), "short"),
+      format.date(day(semester.endsOn), "short"),
+    );
   return (
     <TemplateMasterDetail
-      navigation={props.navigation}
-      master={
+      navigation={
         <>
-          <AtomButton
-            label={messages.semesters.create}
-            appearance="secondary"
-            onPress={props.onCreate}
+          {props.navigation}
+          <OrgPageHeader
+            title={messages.semesters.title}
+            description={messages.semesters.description}
+            primaryAction={{
+              label: messages.semesters.create,
+              onPress: props.onCreate,
+            }}
           />
-          {semesterList(props.state, messages, props.onSelect)}
         </>
       }
+      master={semesterList(props, messages, period)}
       detail={
         <>
-          {notice(props.state.notice, messages)}
-          {detail(props, messages)}
+          {pageNotice(props.state, messages)}
+          {detail(props, messages, period)}
+          {dialog(props, messages)}
+          <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
 }
 
+/** A date of the form YYYY-MM-DD as the start of that day where the reader is. */
+function day(date: string): Date {
+  return new Date(`${date}T00:00`);
+}
+
 function semesterList(
-  state: SemestersState,
+  props: Props,
   messages: Messages,
-  onSelect: (id: string) => void,
+  period: (semester: SemesterItem) => string,
 ): ReactNode {
-  switch (state.list.kind) {
+  const list = props.state.list;
+  switch (list.kind) {
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
+      return (
+        <OrgItemList
+          label={messages.semesters.list}
+          emptyText={messages.semesters.empty}
+          items={[]}
+          loadingLabel={messages.common.loading}
+        />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "empty":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.info}
+          title={messages.semesters.emptyTitle}
+          message={messages.semesters.emptyMessage}
+          action={{ label: messages.semesters.create, onPress: props.onCreate }}
+        />
+      );
     case "loaded":
       return (
         <OrgItemList
           label={messages.semesters.list}
           emptyText={messages.semesters.empty}
-          items={state.list.semesters.map((semester) => ({
+          items={list.semesters.map((semester) => ({
             id: semester.id,
             label: semester.displayName,
-            detail: messages.semesters.period(
-              semester.startsOn,
-              semester.endsOn,
-            ),
+            detail: periodText(semester, messages, period),
           }))}
-          selectedId={state.selectedId}
-          onSelect={onSelect}
+          selectedId={props.state.selectedId}
+          onSelect={props.onSelect}
         />
       );
   }
 }
 
-function detail(props: Props, messages: Messages): ReactNode {
+function periodText(
+  semester: SemesterItem,
+  messages: Messages,
+  period: (semester: SemesterItem) => string,
+): string {
+  switch (semester.isCurrent) {
+    case true:
+      return messages.semesters.currentPeriodText(period(semester));
+    case false:
+      return period(semester);
+  }
+}
+
+function detail(
+  props: Props,
+  messages: Messages,
+  period: (semester: SemesterItem) => string,
+): ReactNode {
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
+      return nothingSelected(state.list, messages);
     case "loading":
-      return <AtomText text={messages.common.loading} font="body" />;
-    case "failed":
-      return <MolNotice tone="danger" text={messages.common.loadFailed} />;
-    case "new":
-      return form(
-        messages.semesters.newTitle,
-        state.detail.form,
-        props,
-        messages,
-      );
-    case "existing":
       return (
         <>
-          {form(state.detail.title, state.detail.form, props, messages)}
-          <AtomButton
-            label={messages.common.delete}
-            appearance="danger"
-            state={state.busy}
-            onPress={props.onDelete}
+          <AtomSkeleton shape="line" label={messages.common.loading} />
+          <AtomSkeleton shape="block" />
+          <AtomSkeleton shape="block" />
+        </>
+      );
+    case "failed":
+      return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "existing": {
+      const semester = state.detail.semester;
+      return (
+        <>
+          <AtomText text={semester.displayName} font="title" element="h2" />
+          {currentBadge(semester, messages)}
+          <OrgDataSection
+            title={messages.semesters.list}
+            rows={[
+              {
+                label: messages.common.displayName,
+                value: semester.displayName,
+              },
+              {
+                label: messages.semesters.period,
+                value: period(semester),
+              },
+            ]}
+            action={{ label: messages.common.edit, onPress: props.onEdit }}
           />
-          <AtomText
-            text={messages.semesters.assignments}
-            font="title"
-            element="h2"
+          <OrgDataSection
+            title={messages.semesters.assignments}
+            rows={[]}
+            action={{
+              label: messages.semesters.addAssignment,
+              onPress: props.onAssign,
+            }}
           />
           <OrgItemList
             label={messages.semesters.assignments}
@@ -239,82 +337,163 @@ function detail(props: Props, messages: Messages): ReactNode {
               onPress: props.onRemoveAssignment,
             }}
           />
-          <OrgForm
-            title={messages.semesters.addAssignmentTitle}
-            titleElement="h2"
-            fields={
-              <>
-                <AtomSelect
-                  label={messages.semesters.position}
-                  value={state.detail.newPositionId}
-                  options={state.detail.positionOptions}
-                  onChange={props.onNewPositionChange}
-                />
-                <AtomSelect
-                  label={messages.semesters.member}
-                  value={state.detail.newMemberId}
-                  options={state.detail.memberOptions}
-                  onChange={props.onNewMemberChange}
-                />
-              </>
-            }
-            submitLabel={messages.semesters.addAssignment}
-            submitState={state.busy}
-            onSubmit={props.onAddAssignment}
+          <AtomButton
+            label={messages.semesters.delete}
+            appearance="danger"
+            onPress={props.onDelete}
           />
         </>
+      );
+    }
+  }
+}
+
+function nothingSelected(
+  list: SemesterListState,
+  messages: Messages,
+): ReactNode {
+  switch (list.kind) {
+    case "empty":
+    case "failed":
+      return null;
+    case "loading":
+    case "loaded":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.info}
+          title={messages.common.nothingSelectedTitle}
+          message={messages.common.nothingSelectedMessage}
+        />
       );
   }
 }
 
-function form(
-  title: string,
+function currentBadge(semester: SemesterItem, messages: Messages): ReactNode {
+  switch (semester.isCurrent) {
+    case true:
+      return <AtomBadge label={messages.semesters.current} tone="primary" />;
+    case false:
+      return null;
+  }
+}
+
+function dialog(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
+  const edit = {
+    isOpen: true,
+    notice: changeNotice(state.notice, messages),
+    submitLabel: messages.common.save,
+    cancelLabel: messages.common.cancel,
+    submitState: state.busy,
+    onSubmit: props.onDialogSubmit,
+    onClose: props.onDialogClose,
+  };
+  const confirm = {
+    isOpen: true,
+    cancelLabel: messages.common.cancel,
+    confirmState: state.busy,
+    onConfirm: props.onDialogSubmit,
+    onClose: props.onDialogClose,
+  };
+  switch (state.dialog.kind) {
+    case "none":
+      return null;
+    case "create":
+      return (
+        <OrgEditDialog
+          {...edit}
+          title={messages.semesters.newTitle}
+          fields={semesterFields(state.dialog.form, props, messages)}
+        />
+      );
+    case "edit":
+      return (
+        <OrgEditDialog
+          {...edit}
+          title={messages.semesters.editTitle}
+          fields={semesterFields(state.dialog.form, props, messages)}
+        />
+      );
+    case "assign":
+      return (
+        <OrgEditDialog
+          {...edit}
+          title={messages.semesters.addAssignmentTitle}
+          submitLabel={messages.semesters.addAssignment}
+          fields={
+            <>
+              <AtomSelect
+                label={messages.semesters.position}
+                value={state.dialog.positionId}
+                options={state.dialog.positionOptions}
+                onChange={props.onPositionChange}
+              />
+              <AtomSelect
+                label={messages.semesters.member}
+                value={state.dialog.memberId}
+                options={state.dialog.memberOptions}
+                onChange={props.onMemberChange}
+              />
+            </>
+          }
+        />
+      );
+    case "delete":
+      return (
+        <OrgConfirmDialog
+          {...confirm}
+          title={messages.semesters.deleteTitle}
+          description={messages.semesters.deleteDescription(state.dialog.name)}
+          confirmLabel={messages.common.delete}
+        />
+      );
+    case "remove":
+      return (
+        <OrgConfirmDialog
+          {...confirm}
+          title={messages.semesters.removeTitle}
+          description={messages.semesters.removeDescription(
+            name(state.dialog.position, messages),
+            name(state.dialog.member, messages),
+          )}
+          confirmLabel={messages.common.remove}
+        />
+      );
+  }
+}
+
+function semesterFields(
   form: SemesterForm,
   props: Props,
   messages: Messages,
 ): ReactNode {
   return (
-    <OrgForm
-      title={title}
-      titleElement="h2"
-      fields={
-        <>
-          <MolTextField
-            label={messages.common.displayName}
-            value={form.displayName}
-            onChange={props.onDisplayNameChange}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(form.nameProblem, messages.common.nameMissing)}
-          />
-          <MolTextField
-            label={messages.semesters.startsOn}
-            value={form.startsOn}
-            onChange={props.onStartsOnChange}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(
-              form.startsOnProblem,
-              messages.semesters.dateInvalid,
-            )}
-          />
-          <MolTextField
-            label={messages.semesters.endsOn}
-            value={form.endsOn}
-            onChange={props.onEndsOnChange}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(
-              form.endsOnProblem,
-              messages.semesters.dateInvalid,
-            )}
-          />
-        </>
-      }
-      submitLabel={messages.common.save}
-      submitState={props.state.busy}
-      onSubmit={props.onSave}
-    />
+    <>
+      <MolTextField
+        label={messages.common.displayName}
+        value={form.displayName}
+        onChange={props.onDisplayNameChange}
+        autoComplete="off"
+        isRequired={true}
+        error={fieldError(form.nameProblem, messages.common.nameMissing)}
+      />
+      <MolTextField
+        label={messages.semesters.startsOn}
+        value={form.startsOn}
+        onChange={props.onStartsOnChange}
+        autoComplete="off"
+        isRequired={true}
+        error={fieldError(form.startsOnProblem, messages.semesters.dateInvalid)}
+      />
+      <MolTextField
+        label={messages.semesters.endsOn}
+        value={form.endsOn}
+        onChange={props.onEndsOnChange}
+        autoComplete="off"
+        isRequired={true}
+        error={fieldError(form.endsOnProblem, messages.semesters.dateInvalid)}
+      />
+    </>
   );
 }
 
@@ -327,12 +506,29 @@ function name(knownName: KnownName, messages: Messages): string {
   }
 }
 
-function notice(notice: ChangeNotice, messages: Messages): ReactNode {
+function pageNotice(state: SemestersState, messages: Messages): ReactNode {
+  switch (state.dialog.kind) {
+    case "none":
+    case "delete":
+    case "remove":
+      return changeNotice(state.notice, messages);
+    case "create":
+    case "edit":
+    case "assign":
+      return null;
+  }
+}
+
+/**
+ * The notice of a change that was not done.
+ */
+export function changeNotice(
+  notice: ChangeNotice,
+  messages: Messages,
+): ReactNode {
   switch (notice) {
     case "none":
       return null;
-    case "saved":
-      return <MolNotice tone="info" text={messages.common.saved} />;
     case "invalid-period":
       return <MolNotice tone="danger" text={messages.common.invalidPeriod} />;
     case "refused":
@@ -342,7 +538,37 @@ function notice(notice: ChangeNotice, messages: Messages): ReactNode {
   }
 }
 
-function fieldError(
+/**
+ * The toast of the last change that was done.
+ */
+export function toastState(toast: DoneToast, messages: Messages): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "shown":
+      return {
+        status: "shown",
+        key: String(toast.key),
+        message: doneText(toast.change, messages),
+      };
+  }
+}
+
+function doneText(change: DoneChange, messages: Messages): string {
+  switch (change) {
+    case "saved":
+      return messages.common.saved;
+    case "deleted":
+      return messages.common.deleted;
+    case "removed":
+      return messages.common.removed;
+  }
+}
+
+/**
+ * The error of a field, if it has a problem.
+ */
+export function fieldError(
   problem: FieldProblem,
   message: string,
 ): string | undefined {

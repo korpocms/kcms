@@ -9,12 +9,16 @@ export const semestersMessages = defineCatalog({
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
       saved: "Gespeichert.",
+      deleted: "Gelöscht.",
+      removed: "Entfernt.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
       invalidPeriod:
         "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",
+      cancel: "Abbrechen",
+      edit: "Bearbeiten",
       delete: "Löschen",
       remove: "Entfernen",
       nothingSelectedTitle: "Nichts ausgewählt",
@@ -24,15 +28,29 @@ export const semestersMessages = defineCatalog({
       nameMissing: "Bitte gib eine Bezeichnung an.",
     },
     semesters: {
+      title: "Semester",
+      description:
+        "Semester mit Beginn und Ende, und wer darin welche Charge oder welches Amt hält.",
       list: "Semester",
       empty: "Noch keine Semester.",
+      emptyTitle: "Noch keine Semester",
+      emptyMessage:
+        "Lege das erste Semester an, um seine Chargen und Ämter zu besetzen.",
       create: "Neues Semester",
       newTitle: "Neues Semester",
+      editTitle: "Semester bearbeiten",
+      current: "Aktuelles Semester",
+      period: "Zeitraum",
       startsOn: "Beginn (JJJJ-MM-TT)",
       endsOn: "Ende (JJJJ-MM-TT)",
       dateInvalid: "Bitte gib ein Datum in der Form JJJJ-MM-TT an.",
-      period: (startsOn: string, endsOn: string): string =>
+      periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
+      currentPeriodText: (period: string): string => `${period} · aktuell`,
+      delete: "Semester löschen",
+      deleteTitle: "Semester löschen?",
+      deleteDescription: (name: string): string =>
+        `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       assignments: "Chargen und Ämter",
       assignmentsEmpty:
         "In diesem Semester ist noch keine Charge und kein Amt besetzt.",
@@ -43,12 +61,27 @@ export const semestersMessages = defineCatalog({
       position: "Charge oder Amt",
       member: "Mitglied",
       addAssignment: "Besetzen",
+      removeTitle: "Besetzung entfernen?",
+      removeDescription: (position: string, member: string): string =>
+        `${member} hält „${position}“ in diesem Semester dann nicht mehr.`,
     },
     positions: {
+      title: "Chargen und Ämter",
+      description:
+        "Die Chargen und Ämter, die Mitglieder in einem Semester halten können, in ihrer Reihenfolge.",
       list: "Chargen und Ämter, zum Sortieren ziehen",
       empty: "Noch keine Chargen und Ämter.",
+      emptyTitle: "Noch keine Chargen und Ämter",
+      emptyMessage:
+        "Lege die Chargen und Ämter an, die Mitglieder in einem Semester halten können.",
       create: "Neue Charge oder neues Amt",
       newTitle: "Neue Charge oder neues Amt",
+      editTitle: "Charge oder Amt umbenennen",
+      details: "Charge oder Amt",
+      delete: "Charge oder Amt löschen",
+      deleteTitle: "Charge oder Amt löschen?",
+      deleteDescription: (name: string): string =>
+        `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
     },
   },
 });
