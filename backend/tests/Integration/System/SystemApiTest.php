@@ -167,6 +167,28 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(403, $this->call('v1/system.info.get', token: $token)->status);
     }
 
+    public function testTheProtectedOperationsAnswerWithTheirProblems(): void
+    {
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $forbidden = ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'];
+        $calls = [
+            'v1/system.jobs.run' => [],
+            'v1/system.jobs.run with jobs' => ['jobs' => ['packages.update-check']],
+            'v1/system.info.get' => [],
+        ];
+        foreach ($calls as $name => $body) {
+            self::assertSame($unauthorized, self::body($this->call(explode(' ', $name)[0], $body)), $name);
+        }
+
+        $token = $this->login();
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'Unknown jobs: a.unknown, b.unknown.', 'code' => 1], self::body($this->call('v1/system.jobs.run', ['jobs' => ['a.unknown', 'core.expiry', 'b.unknown']], $token)));
+
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+        foreach ($calls as $name => $body) {
+            self::assertSame($forbidden, self::body($this->call(explode(' ', $name)[0], $body, $token)), $name);
+        }
+    }
+
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
     {
         $token = $this->login();
