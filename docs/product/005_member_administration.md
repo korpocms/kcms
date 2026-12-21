@@ -74,14 +74,32 @@ semesters show who holds which position.
 ### Members see their profile with sections of other features
 
 Every member has a profile page: the member's name and current status,
-followed by sections that other features add. The member edits their own
-sections; others with the right permission see them read-only, and those
-who manage the data edit them for everyone. A logged-in member reaches
+followed by sections. The name is a section of its own, and other
+features add further sections. The member edits their own sections;
+others with the right permission see them read-only, and those who
+manage the data edit them for everyone. A logged-in member reaches
 their own profile through "My profile".
+
+The page shows the profile as others see it, without edit buttons. On
+their own profile, and for those who manage members, "Profil
+bearbeiten" switches the page to editing: each section the person may
+change shows "Bearbeiten", which opens a popup with its fields. Saving
+changes only that section. "Fertig" ends editing.
 
 The first section is the Kartellverband section: a member can enter
 their optional KV number and then sees a link to their page in the KV's
 internal area. The link is mocked until the real address is known.
+
+### The management area edits a member as a data record
+
+Besides the profile, the management area has a details page for each
+member. It shows the member as a data record: the names, the status
+history, and the fields that other features keep about members, grouped
+by feature, all in one place for those who manage members. Features
+describe their fields, such as the KV number as an optional text field;
+the page shows and saves them the same way for every feature. Whether a
+field must be filled is decided by the feature only for its own data,
+not as a rule for all members.
 
 ## Alternative Solutions Considered
 
@@ -99,8 +117,10 @@ internal area. The link is mocked until the real address is known.
 -   In scope: members with names, statuses with history and
     permissions, semesters, positions with permissions, and their
     assignment per semester.
--   Later step, once the member administration is approved: the profile
-    page, "My profile", and the Kartellverband section.
+-   Later step, once the member administration is approved: popups in
+    the design system, the member details page in the management area,
+    the profile page with its viewing and editing states, "My profile",
+    and the Kartellverband section.
 -   Out of scope for now: contact data, applications (a later step),
     file and calendar access per group (ADR 036), and automatic creation
     of semesters.
