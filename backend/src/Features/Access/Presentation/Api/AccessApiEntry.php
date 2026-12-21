@@ -12,6 +12,9 @@ use Kcms\Features\Access\Presentation\Api\Controllers\LoginController;
 use Kcms\Features\Access\Presentation\Api\Controllers\LogoutController;
 use Kcms\Features\Access\Presentation\Api\Controllers\SessionCookie;
 use Kcms\Features\Access\Presentation\Api\Controllers\SessionGetController;
+use Kcms\Features\Access\Presentation\Api\Controllers\UsersListController;
+use Kcms\Features\Access\Presentation\Api\Controllers\UsersSetAdministratorController;
+use Kcms\Features\Access\Presentation\Api\Controllers\UsersSetBlockedController;
 
 /**
  * The API operations of the Access feature (Presentation/Api/openapi.yaml).
@@ -31,5 +34,8 @@ final readonly class AccessApiEntry implements ApiRoutes
         $operations->register('v1/access.login', fn (): OperationHandler => new LoginController($this->access));
         $operations->register('v1/access.logout', fn (): OperationHandler => new LogoutController($this->access));
         $operations->register('v1/access.session.get', fn (): OperationHandler => new SessionGetController($this->access));
+        $operations->register('v1/access.users.list', fn (): OperationHandler => new UsersListController($this->access));
+        $operations->register('v1/access.users.setAdministrator', fn (): OperationHandler => new UsersSetAdministratorController($this->access));
+        $operations->register('v1/access.users.setBlocked', fn (): OperationHandler => new UsersSetBlockedController($this->access));
     }
 }
