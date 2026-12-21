@@ -69,9 +69,10 @@ const meta = preview.meta({
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
-    const [shown] = canvas.getAllByRole("combobox", { name: "Anzeigen" });
-    await expect(shown).toHaveValue("open");
-    await userEvent.selectOptions(shown, "archived");
+    const [open] = canvas.getAllByRole("tab", { name: "Offen" });
+    await expect(open).toHaveAttribute("aria-selected", "true");
+    const [archived] = canvas.getAllByRole("tab", { name: "Archiviert" });
+    await userEvent.click(archived);
     await expect(args.onShowChange).toHaveBeenCalledWith("archived");
     const [request] = canvas.getAllByRole("button", { name: /Carla/ });
     await userEvent.click(request);

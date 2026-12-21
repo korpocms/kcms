@@ -36,7 +36,7 @@ export const registrationMessages = defineCatalog({
         "Neue Registrierungen aus dem Registrierungsformular erscheinen hier.",
       emptyArchived: "Keine archivierten Registrierungen",
       emptyArchivedMessage: "Archivierte Registrierungen erscheinen hier.",
-      show: "Anzeigen",
+      show: "Status",
       showOpen: "Offen",
       showArchived: "Archiviert",
       statusOpen: "Offen",

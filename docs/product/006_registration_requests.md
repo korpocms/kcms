@@ -54,8 +54,8 @@ member page.
 ### Archiving puts a request aside
 
 "Archivieren" moves the request out of the open list without creating
-anything. A switch on the page shows the archived requests instead,
-most recently archived first, with the date each was archived. Requests
+anything. Tabs above the list switch between the open and the archived
+requests, the archived ones most recently archived first, with the date each was archived. Requests
 an account was created from stay in the database but are not listed.
 
 ### Restoring opens an archived request again

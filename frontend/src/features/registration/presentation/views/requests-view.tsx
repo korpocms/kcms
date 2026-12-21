@@ -7,6 +7,7 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import { AtomTabs } from "../../../../design-system/atoms/tabs/atom-tabs.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
@@ -130,15 +131,16 @@ export function RequestsView(props: Props): ReactElement {
         </>
       }
       master={
-        <>
-          <AtomSelect
-            label={messages.show}
-            value={props.state.shown}
-            options={shownOptions(messages)}
-            onChange={props.onShowChange}
-          />
-          {requestList(props.state, messages, format, props.onSelect)}
-        </>
+        <AtomTabs
+          label={messages.show}
+          selectedId={props.state.shown}
+          onSelectionChange={props.onShowChange}
+          items={shownOptions(messages).map((option) => ({
+            id: option.value,
+            label: option.label,
+            content: requestList(props.state, messages, format, props.onSelect),
+          }))}
+        />
       }
       detail={
         <>
