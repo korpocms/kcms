@@ -23,8 +23,8 @@ const LISTED_TEMPLATES: readonly string[] = [
   "TemplateAppShell",
   "TemplateCenteredContent",
   "TemplateCollection",
+  "TemplateEmbedded",
   "TemplateMasterDetail",
-  "TemplateOverlay",
   "TemplateSettings",
 ];
 

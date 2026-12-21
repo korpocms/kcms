@@ -11,13 +11,34 @@ export const section = style({
   backgroundColor: vars.color.surfaceRaised,
 });
 
+// The title, with its description below it, and the action at the end of
+// the row, which wraps below the title once both no longer fit.
 export const header = style({
   display: "flex",
   alignItems: "center",
+  justifyContent: "space-between",
+  flexWrap: "wrap",
+  gap: vars.space.element.compact,
   minHeight: vars.size.interaction.regular,
   paddingBlock: vars.space.element.compact,
   paddingInline: vars.space.element.relaxed,
   borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+});
+
+// The quiet button brings its own inline padding, as in a data section.
+export const actionHeader = style([
+  header,
+  { paddingInlineEnd: vars.space.element.compact },
+]);
+
+// The action wraps below the title only once the title would be
+// narrower than a narrow column, as in a page header.
+export const heading = style({
+  display: "flex",
+  flexDirection: "column",
+  flex: `1 1 ${vars.size.content.narrow}`,
+  gap: vars.space.stack.tight,
+  minWidth: 0,
 });
 
 // A grid, so every detail starts in one column after the longest name.
@@ -49,4 +70,11 @@ export const entry = style({
 export const empty = style({
   paddingBlock: vars.space.element.regular,
   paddingInline: vars.space.element.relaxed,
+});
+
+// A line in place of a name, as wide as a typical one.
+export const placeholder = style({
+  display: "block",
+  gridColumn: "1 / -1",
+  width: "40%",
 });

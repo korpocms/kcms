@@ -12,12 +12,14 @@ import type {
 } from "../views/group-permissions-view";
 
 /**
- * The group being edited: its reference, such as
- * semesters.position:<id>, and its name for display.
+ * The group whose permissions are shown: its reference, such as
+ * semesters.position:<id>, its name for display, and the host's
+ * description of who gets the permissions in addition to their others.
  */
 export type GroupPermissionsTarget = {
   readonly group: string;
   readonly name: string;
+  readonly description: string;
 };
 
 type Notice = "none" | "unknown-permission" | "failed";
@@ -26,16 +28,18 @@ const queryKey = (group: string) =>
   ["access", "groupPermissions", group] as const;
 
 /**
- * The state and actions of the editor of a group's permissions. The
- * ticked permissions start as the group's and are saved all at once.
- * After saving, the editor closes through onClose and shows a toast.
+ * The state and actions of a group's permissions: the granted ones as a
+ * list, and the panel that edits them. The ticked permissions start as
+ * the group's and are saved all at once. After saving, the panel closes
+ * and a toast shows.
  */
 export function useGroupPermissionsViewModel(
   facade: AccessFacade,
-  target: GroupPermissionsTarget | null,
-  onClose: () => void,
+  target: GroupPermissionsTarget,
 ) {
   const queryClient = useQueryClient();
+  // The group the panel is open for; it closes when the group changes.
+  const [openGroup, setOpenGroup] = useState<string>();
   // The ticks as changed, for the group they were changed for.
   const [draft, setDraft] = useState<{
     readonly group: string;
@@ -45,11 +49,10 @@ export function useGroupPermissionsViewModel(
   const [toast, setToast] = useState<GroupPermissionsState["toast"]>({
     kind: "none",
   });
-  const group = target?.group;
+  const group = target.group;
   const permissions = useQuery({
-    queryKey: queryKey(group ?? ""),
-    queryFn: () => facade.groupPermissions(group ?? ""),
-    enabled: group !== undefined,
+    queryKey: queryKey(group),
+    queryFn: () => facade.groupPermissions(group),
   });
   const selected =
     draft !== undefined && draft.group === group
@@ -59,7 +62,7 @@ export function useGroupPermissionsViewModel(
   const close = (): void => {
     setDraft(undefined);
     setNotice("none");
-    onClose();
+    setOpenGroup(undefined);
   };
 
   const save = useMutation({
@@ -95,8 +98,14 @@ export function useGroupPermissionsViewModel(
       ? { kind: "failed" }
       : { kind: "loaded", sections: sections(permissions.data, selected) };
   const state: GroupPermissionsState = {
+    granted: permissions.isPending
+      ? { kind: "loading" }
+      : permissions.isError
+        ? { kind: "failed" }
+        : { kind: "loaded", labels: granted(permissions.data) },
+    description: target.description,
     panel:
-      target === null
+      openGroup !== group
         ? { kind: "closed" }
         : {
             kind: "open",
@@ -114,10 +123,13 @@ export function useGroupPermissionsViewModel(
 
   return {
     state,
+    onEdit: () => {
+      // A notice or ticks left from another group start afresh.
+      setDraft(undefined);
+      setNotice("none");
+      setOpenGroup(group);
+    },
     onToggle: (name: string, isSelected: boolean) => {
-      if (group === undefined) {
-        return;
-      }
       setDraft({
         group,
         permissions: isSelected
@@ -126,7 +138,7 @@ export function useGroupPermissionsViewModel(
       });
     },
     onSubmit: () => {
-      if (target !== null && permissions.isSuccess && !save.isPending) {
+      if (permissions.isSuccess && !save.isPending) {
         // Only names the catalog still lists; the server refuses others.
         const catalog = new Set(
           permissions.data.catalog.map((entry) => entry.name),
@@ -143,6 +155,13 @@ export function useGroupPermissionsViewModel(
       }
     },
   };
+}
+
+/** The labels of the granted permissions the catalog lists, in its order. */
+function granted(data: AccessGroupPermissions): readonly string[] {
+  return data.catalog
+    .filter((entry) => data.permissions.includes(entry.name))
+    .map((entry) => entry.label);
 }
 
 /** The catalog grouped by source, both in catalog order. */

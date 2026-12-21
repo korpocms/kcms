@@ -8,9 +8,9 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgNavigationList } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
 import {
-  GroupPermissionsEditor,
+  GroupPermissionsSection,
   type GroupPermissionsTarget,
-} from "../../features/access/presentation/entry/group-permissions-editor";
+} from "../../features/access/presentation/entry/group-permissions-section";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
@@ -90,20 +90,18 @@ export function ManageMembersRoute(): ReactElement {
 }
 
 /**
- * The editor of a group's permissions for the statuses and positions,
+ * The section of a group's permissions for the statuses and positions,
  * only for users who may change them.
  */
-function usePermissionsEditor():
-  | ((target: GroupPermissionsTarget | null, onClose: () => void) => ReactNode)
+function usePermissionsSection():
+  | ((target: GroupPermissionsTarget) => ReactNode)
   | undefined {
   const { user } = shell.useRouteContext();
   switch (user.managesGroupPermissions) {
     case false:
       return undefined;
     case true:
-      return (target, onClose) => (
-        <GroupPermissionsEditor target={target} onClose={onClose} />
-      );
+      return (target) => <GroupPermissionsSection {...target} />;
   }
 }
 
@@ -112,7 +110,7 @@ export function ManageStatusesRoute(): ReactElement {
   return (
     <StatusesScreen
       navigation={<ManageNavigation />}
-      permissionsEditor={usePermissionsEditor()}
+      permissionsSection={usePermissionsSection()}
     />
   );
 }
@@ -127,7 +125,7 @@ export function ManagePositionsRoute(): ReactElement {
   return (
     <PositionsScreen
       navigation={<ManageNavigation />}
-      permissionsEditor={usePermissionsEditor()}
+      permissionsSection={usePermissionsSection()}
     />
   );
 }

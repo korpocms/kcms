@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { OrgNameList } from "./org-name-list.tsx";
 
 const meta = {
@@ -35,5 +35,33 @@ export const Empty: Story = {
       await expect(message).toBeVisible();
     }
     await expect(canvas.queryByRole("list")).toBeNull();
+  },
+};
+
+export const WithAction: Story = {
+  args: {
+    title: "Zusätzliche Rechte",
+    description:
+      "Wer dieses Amt innehat, erhält diese Rechte zusätzlich zu seinen übrigen.",
+    items: [{ name: "Mitglieder ansehen" }, { name: "Semester bearbeiten" }],
+    emptyText: "Keine Rechte.",
+    action: { label: "Bearbeiten", onPress: fn() },
+  },
+  play: async ({ args, canvas }) => {
+    const lists = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
+    await expect(lists).toHaveLength(2);
+    const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    await userEvent.click(edit as HTMLElement);
+    await expect(args.action?.onPress).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const Loading: Story = {
+  args: { loadingLabel: "Lädt …" },
+  play: async ({ canvas }) => {
+    for (const list of canvas.getAllByRole("list", { name: "Gruppen" })) {
+      await expect(list).toHaveAttribute("aria-busy", "true");
+      await expect(list).toHaveTextContent("Lädt …");
+    }
   },
 };

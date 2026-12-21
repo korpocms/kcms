@@ -72,11 +72,14 @@ held.
 
 ### Rights are ticked on statuses and positions
 
-On the positions page and the statuses page, an administrator opens
-"Rechte" on a position or a status and ticks what it allows, from a
-list of every permission grouped by area, such as Mitglieder, Semester,
-or Registrierung. Each entry has a short name and a sentence saying
-what it allows. Ticking "Registrierungsanträge bearbeiten" on
+When an administrator selects a position or a status, its details show
+a section "Zusätzliche Rechte" with the permissions it grants, listed
+like the permissions on the user page. A short text says that holders
+get them in addition to the rights of their status and their other
+positions. "Bearbeiten" opens the list of every
+permission it can grant, grouped by area, such as Mitglieder, Semester,
+or Registrierung, to tick what it allows. Each entry has a short name
+and a sentence saying what it allows. Ticking "Registrierungsanträge bearbeiten" on
 "Fuchsmajor" lets whoever holds that position in the current semester
 handle registration requests; at the turn of the semester the rights
 move with the position to its next holder. A status grants its

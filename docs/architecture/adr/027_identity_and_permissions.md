@@ -234,10 +234,11 @@ out of a group's permissions.
 Only administrators change what a group grants: the operations
 `v1/access.groupPermissions.get` and `.set` need
 `access.groupPermissions.manage`, which is admin-only, so no group can
-grant itself the right to grant. The features that define groups offer
-the editing on their own pages, such as positions and statuses, but
-the dialog belongs to `Access`; `app` places it into those pages, so
-the features stay unaware of permissions.
+grant itself the right to grant. The features that define groups show
+a group's permissions in the details of the group on their own pages,
+such as positions and statuses, but the section and its editing panel
+belong to `Access`; `app` places them into those pages, so the
+features stay unaware of permissions.
 
 ### Delegation in workflows
 

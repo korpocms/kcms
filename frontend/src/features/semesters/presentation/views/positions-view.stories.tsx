@@ -1,5 +1,6 @@
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
 
 const loaded: PositionsState = {
@@ -29,8 +30,6 @@ const form = {
   nameProblem: "none",
 } as const;
 
-const openPermissions = fn();
-
 const meta = preview.meta({
   title: "Features/Semesters/Positions",
   component: PositionsView,
@@ -46,7 +45,7 @@ const meta = preview.meta({
     onRename: fn(),
     onDelete: fn(),
     onMove: fn(),
-    permissions: { kind: "hidden" },
+    permissionsSection: () => null,
     onDisplayNameChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
@@ -55,9 +54,6 @@ const meta = preview.meta({
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
-    await expect(
-      canvas.queryAllByRole("button", { name: /^Aktionen für/ }),
-    ).toHaveLength(0);
     await userEvent.click(
       canvas.getAllByRole("button", { name: "Neue Charge oder neues Amt" })[0],
     );
@@ -139,20 +135,22 @@ export const Failed = meta.story({
   args: { state: { ...loaded, list: { kind: "failed" } } },
 });
 
-export const WithPermissions = meta.story({
-  args: { permissions: { kind: "offered", onOpen: openPermissions } },
+export const WithPermissionsSection = meta.story({
+  args: {
+    state: existing,
+    permissionsSection: (description: string) => (
+      <OrgNameList
+        title="Zusätzliche Rechte"
+        description={description}
+        items={[{ name: "Mitglieder ansehen" }]}
+        emptyText="Keine zusätzlichen Rechte."
+      />
+    ),
+  },
   play: async ({ canvas }) => {
-    const [actions] = canvas.getAllByRole("button", {
-      name: "Aktionen für Senior",
-    });
-    await userEvent.click(actions as HTMLElement);
-    const menu = await screen.findByRole("menu");
-    await userEvent.click(
-      within(menu).getByRole("menuitem", { name: "Rechte" }),
-    );
-    await expect(openPermissions).toHaveBeenCalledWith("p-1");
-    await waitFor(() =>
-      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
-    );
+    const lists = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
+    for (const list of lists) {
+      await expect(list).toHaveTextContent("Mitglieder ansehen");
+    }
   },
 });

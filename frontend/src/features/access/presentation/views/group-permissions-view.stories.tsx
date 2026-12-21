@@ -58,7 +58,20 @@ const panel: OpenPanel = {
   submitState: "enabled",
 };
 
-const loaded: GroupPermissionsState = { panel, toast: { kind: "none" } };
+const description =
+  "Wer dieses Amt im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Ämtern.";
+
+const section: GroupPermissionsState = {
+  granted: {
+    kind: "loaded",
+    labels: ["Mitglieder ansehen", "Registrierungsanträge bearbeiten"],
+  },
+  description,
+  panel: { kind: "closed" },
+  toast: { kind: "none" },
+};
+
+const loaded: GroupPermissionsState = { ...section, panel };
 
 const meta = preview.meta({
   title: "Features/Access/GroupPermissions",
@@ -69,14 +82,56 @@ const meta = preview.meta({
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    state: loaded,
+    state: section,
+    onEdit: fn(),
     onToggle: fn(),
     onSubmit: fn(),
     onClose: fn(),
   },
 });
 
-export const Loaded = meta.story({
+export const Section = meta.story({
+  play: async ({ args, canvas }) => {
+    const [list] = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
+    await expect(list).toHaveTextContent("Mitglieder ansehen");
+    await expect(canvas.getAllByText(description)[0]).toBeVisible();
+    const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    await userEvent.click(edit as HTMLElement);
+    await expect(args.onEdit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const Empty = meta.story({
+  args: { state: { ...section, granted: { kind: "loaded", labels: [] } } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine zusätzlichen Rechte.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const Loading = meta.story({
+  args: { state: { ...section, granted: { kind: "loading" } } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Bearbeiten" }),
+    ).toHaveLength(0);
+  },
+});
+
+export const LoadFailed = meta.story({
+  args: { state: { ...section, granted: { kind: "failed" } } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Die Rechte konnten nicht geladen werden. Bitte versuche es erneut.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+export const PanelOpen = meta.story({
+  args: { state: loaded },
   play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     // The panel of the dark copy opened last, so only it takes input.
@@ -101,7 +156,7 @@ export const Loaded = meta.story({
   },
 });
 
-export const Loading = meta.story({
+export const PanelLoading = meta.story({
   args: {
     state: {
       ...loaded,
@@ -122,7 +177,7 @@ export const Loading = meta.story({
   },
 });
 
-export const LoadFailed = meta.story({
+export const PanelLoadFailed = meta.story({
   args: {
     state: {
       ...loaded,
@@ -158,7 +213,7 @@ export const UnknownPermission = meta.story({
 export const Saved = meta.story({
   args: {
     state: {
-      panel: { kind: "closed" },
+      ...section,
       toast: { kind: "saved", key: 1, name: "Fuchsmajor" },
     },
   },

@@ -95,8 +95,8 @@ export const membersMessages = defineCatalog({
       no: "Nein",
       countsAsMember: "Zählt als Mitglied",
       countsNotAsMember: "Zählt nicht als Mitglied",
-      actions: (name: string): string => `Aktionen für ${name}`,
-      permissions: "Rechte",
+      permissionsDescription:
+        "Mitglieder mit diesem Status erhalten diese Rechte zusätzlich zu den Rechten aus ihren Ämtern.",
     },
   },
 });

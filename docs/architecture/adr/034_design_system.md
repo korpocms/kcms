@@ -362,10 +362,10 @@ Files are kebab-case, components PascalCase.
     -   `TemplateMasterDetail`: one record next to its list. The record
         is shown in titled sections of label and value rows; each
         section has its own edit action.
-    -   `TemplateOverlay`: what one feature lays over another feature's
-        screen, such as a side panel that edits a record of the screen
-        below, and the toast that stays after the panel closes. It adds
-        no layout of its own.
+    -   `TemplateEmbedded`: what one feature places into another
+        feature's screen: a section within the host's layout, the dialog
+        or side panel that edits it, and its toast. It adds no layout of
+        its own; the host screen places the section.
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
 -   Within the patterns, these interactions are the same on every
@@ -561,7 +561,7 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateCenteredContent` | Login blocks |
 | `TemplateCollection` | Tasks example, Data Table |
 | `TemplateMasterDetail` | Mail example |
-| `TemplateOverlay` | Sheet over a page |
+| `TemplateEmbedded` | A card section with its Sheet |
 | `TemplateSettings` | Forms example |
 | Editing in a dialog or side panel | Dialog, Sheet, Field |
 | Destructive actions | Alert Dialog |
@@ -633,10 +633,10 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
-  2026-12-22              Add TemplateOverlay for Project stakeholders
-                          panels one feature
-                          lays over another's
-                          screen
+  2026-12-22              Add TemplateEmbedded    Project stakeholders
+                          for sections one
+                          feature places into
+                          another's screen
   2026-12-21              Share one glyph drawing Project stakeholders
                           helper among atoms
   2026-12-21              Allow the CheckboxField Project stakeholders

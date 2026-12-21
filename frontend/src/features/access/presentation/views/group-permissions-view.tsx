@@ -7,7 +7,8 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
-import { TemplateOverlay } from "../../../../design-system/templates/overlay/template-overlay.tsx";
+import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
+import { TemplateEmbedded } from "../../../../design-system/templates/embedded/template-embedded.tsx";
 import { accessMessages } from "../messages/access-messages";
 
 /**
@@ -36,11 +37,23 @@ export type PermissionsContent =
     };
 
 /**
- * What the editor of a group's permissions shows: the panel while a group
- * is chosen, and the toast of the last save, which stays after the panel
- * closed.
+ * The labels of the permissions a group grants, in catalog order, while
+ * they load, or that they failed to load.
+ */
+export type GrantedPermissions =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "loaded"; readonly labels: readonly string[] };
+
+/**
+ * What a group's permissions show: the granted ones, the host's
+ * description of who gets them in addition to their others, the panel
+ * while it is open, and the toast of the last save, which stays after
+ * the panel closed.
  */
 export type GroupPermissionsState = {
+  readonly granted: GrantedPermissions;
+  readonly description: string;
   readonly panel:
     | { readonly kind: "closed" }
     | {
@@ -59,23 +72,52 @@ type Messages = (typeof accessMessages)["de-DE"]["groupPermissions"];
 
 type Props = {
   state: GroupPermissionsState;
+  onEdit: () => void;
   onToggle: (name: string, isSelected: boolean) => void;
   onSubmit: () => void;
   onClose: () => void;
 };
 
 /**
- * A side panel with one checkbox per permission a group can grant, grouped
- * by the feature that declares it, and the toast after saving.
+ * The permissions a group grants in addition to its holders' others, as
+ * a section of the host's screen, a side panel with one checkbox per
+ * permission it can grant, grouped by the feature that declares it, and
+ * the toast after saving.
  */
 export function GroupPermissionsView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).groupPermissions;
   return (
-    <TemplateOverlay
+    <TemplateEmbedded
+      content={section(props, messages)}
       overlay={panel(props, messages)}
       toast={<AtomToast state={toastState(props.state.toast, messages)} />}
     />
   );
+}
+
+function section(props: Props, messages: Messages): ReactNode {
+  const list = {
+    title: messages.section,
+    description: props.state.description,
+    emptyText: messages.none,
+  };
+  const granted = props.state.granted;
+  switch (granted.kind) {
+    case "loading":
+      return (
+        <OrgNameList {...list} items={[]} loadingLabel={messages.loading} />
+      );
+    case "failed":
+      return <MolNotice tone="danger" text={messages.loadFailed} />;
+    case "loaded":
+      return (
+        <OrgNameList
+          {...list}
+          items={granted.labels.map((name) => ({ name }))}
+          action={{ label: messages.edit, onPress: props.onEdit }}
+        />
+      );
+  }
 }
 
 function panel(props: Props, messages: Messages): ReactNode {
@@ -89,7 +131,7 @@ function panel(props: Props, messages: Messages): ReactNode {
           isOpen={true}
           presentation="side-panel"
           title={messages.title(panelState.groupName)}
-          description={messages.description}
+          description={props.state.description}
           notice={notice(panelState.notice, messages)}
           fields={fields(panelState.content, props.onToggle, messages)}
           submitLabel={messages.save}

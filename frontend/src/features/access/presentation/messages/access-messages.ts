@@ -89,9 +89,10 @@ export const accessMessages = defineCatalog({
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },
     groupPermissions: {
+      section: "Zusätzliche Rechte",
+      none: "Keine zusätzlichen Rechte.",
+      edit: "Bearbeiten",
       title: (name: string): string => `Rechte: ${name}`,
-      description:
-        "Wer diesen Status hat oder dieses Amt im aktuellen Semester innehat, erhält diese Rechte.",
       sources: {
         members: "Mitglieder",
         semesters: "Semester",
