@@ -366,6 +366,9 @@ Files are kebab-case, components PascalCase.
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
         its own; the host screen places the section.
+    -   `TemplateProfile`: a page about one person. A header with the
+        name and the action that switches to editing, then the sections
+        about them, each placed by the feature it belongs to (ADR 036).
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
 -   Within the patterns, these interactions are the same on every
@@ -562,6 +565,7 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateCollection` | Tasks example, Data Table |
 | `TemplateMasterDetail` | Mail example |
 | `TemplateEmbedded` | A card section with its Sheet |
+| `TemplateProfile` | Card stack of the Cards example |
 | `TemplateSettings` | Forms example |
 | Editing in a dialog or side panel | Dialog, Sheet, Field |
 | Destructive actions | Alert Dialog |
@@ -633,6 +637,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Add TemplateProfile for Project stakeholders
+                          the profile page
   2026-12-22              Add TemplateEmbedded    Project stakeholders
                           for sections one
                           feature places into
