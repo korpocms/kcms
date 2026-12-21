@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Installation\Domain\Internal;
 
 use Kcms\Features\Installation\Domain\Internal\SetupCodes;
+use Kcms\Features\Installation\Domain\Model\SetupCode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,8 +19,12 @@ final class SetupCodesTest extends TestCase
     public function testGeneratedCodesDiffer(): void
     {
         $codes = new SetupCodes();
+        $first = $codes->generate();
+        $second = $codes->generate();
 
-        self::assertNotSame($codes->generate()->value, $codes->generate()->value);
+        self::assertInstanceOf(SetupCode::class, $first);
+        self::assertInstanceOf(SetupCode::class, $second);
+        self::assertNotSame($first->value, $second->value);
     }
 
     #[DataProvider('inputs')]

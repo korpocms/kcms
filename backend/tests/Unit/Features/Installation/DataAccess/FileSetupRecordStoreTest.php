@@ -9,8 +9,11 @@ use Kcms\Features\Installation\DataAccess\FileSetupRecordStore;
 use Kcms\Features\Installation\Domain\Model\SetupClaim;
 use Kcms\Features\Installation\Domain\Model\SetupProgress;
 use Kcms\Features\Installation\Domain\Model\SetupRecord;
+use Kcms\Features\Installation\Domain\Ports\LockSetupRecordFailure;
+use Kcms\Features\Installation\Domain\Ports\ReadSetupRecordFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * @internal
@@ -27,7 +30,7 @@ final class FileSetupRecordStoreTest extends TestCase
     {
         $this->directory = new TemporaryDirectory();
         $config = $this->directory->path.'/config';
-        $this->store = new FileSetupRecordStore(new ConfigurationStore($config), $config);
+        $this->store = new FileSetupRecordStore(new ConfigurationStore($config), $config, new NullLogger());
     }
 
     protected function tearDown(): void
@@ -49,7 +52,7 @@ final class FileSetupRecordStoreTest extends TestCase
             new \DateTimeImmutable('2026-12-21T12:00:00+00:00'),
         );
 
-        $this->store->exclusively(fn () => $this->store->write($record));
+        self::assertNull($this->store->exclusively(fn () => $this->store->write($record)));
 
         self::assertEquals($record, $this->store->read());
         self::assertFileExists($this->directory->path.'/config/installation.php');
@@ -57,22 +60,38 @@ final class FileSetupRecordStoreTest extends TestCase
 
     public function testTheLockIsReentrant(): void
     {
-        $runs = 0;
-        $this->store->exclusively(function () use (&$runs): void {
-            $this->store->exclusively(static function () use (&$runs): void {
-                ++$runs;
-            });
+        $inner = null;
+        $outer = $this->store->exclusively(function () use (&$inner): string {
+            $inner = $this->store->exclusively(static fn (): string => 'inner');
+
+            return 'outer';
         });
 
-        self::assertSame(1, $runs);
+        self::assertSame('outer', $outer);
+        self::assertSame('inner', $inner);
     }
 
     public function testAnInvalidFileIsReported(): void
     {
         self::assertNull(new ConfigurationStore($this->directory->path.'/config')->write('installation', ['progress' => 'finished']));
 
-        $this->expectException(\UnexpectedValueException::class);
+        self::assertSame(ReadSetupRecordFailure::FileInvalid, $this->store->read());
+    }
 
-        $this->store->read();
+    public function testAMalformedFileIsReported(): void
+    {
+        mkdir($this->directory->path.'/config', 0o777, true);
+        file_put_contents($this->directory->path.'/config/installation.php', "<?php\n\nreturn strtolower('X');\n");
+
+        self::assertSame(ReadSetupRecordFailure::FileInvalid, $this->store->read());
+    }
+
+    public function testAnUncreatableDirectoryIsReported(): void
+    {
+        mkdir($this->directory->path);
+        touch($this->directory->path.'/file');
+        $store = new FileSetupRecordStore(new ConfigurationStore($this->directory->path.'/file/config'), $this->directory->path.'/file/config', new NullLogger());
+
+        self::assertSame(LockSetupRecordFailure::DirectoryNotCreated, $store->exclusively(static fn (): int => 1));
     }
 }

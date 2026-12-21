@@ -10,7 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
-use Kcms\Features\Installation\Domain\PublicApi\InstallationFailed;
+use Kcms\Features\Installation\Domain\PublicApi\MigrateFailure;
 use Kcms\Features\Installation\Presentation\Api\Models\HydrateMigrateRequestFailure;
 use Kcms\Features\Installation\Presentation\Api\Models\MigrateRequestHydrator;
 
@@ -32,11 +32,16 @@ final readonly class MigrateController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            $status = $this->installation->migrate($request->cookie(ClaimCookie::NAME));
-        } catch (InstallationFailed $failed) {
-            // Transitional (ADR 037): Installation is migrated in a later slice.
-            return FailureProblem::of($failed)->toResponse();
+        $status = $this->installation->migrate($request->cookie(ClaimCookie::NAME));
+        if ($status instanceof MigrateFailure) {
+            $problem = match ($status) {
+                MigrateFailure::ClaimMissing => FailureProblem::claimMissing(),
+                MigrateFailure::SetupFinished => FailureProblem::setupFinished(),
+                MigrateFailure::DatabaseNotConfigured => FailureProblem::wrongState('Configure the database first.'),
+                MigrateFailure::StorageFailed, MigrateFailure::MigrationFailed => Problem::internalError(),
+            };
+
+            return $problem->toResponse();
         }
 
         return Response::model(StatusModel::of($status));

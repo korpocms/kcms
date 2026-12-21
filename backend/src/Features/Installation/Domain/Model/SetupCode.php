@@ -12,11 +12,16 @@ final readonly class SetupCode
 {
     public const string PATTERN = '/^[A-Z0-9]{4}(?:-[A-Z0-9]{4})+$/';
 
-    public function __construct(#[\SensitiveParameter] public string $value)
+    private function __construct(#[\SensitiveParameter] public string $value) {}
+
+    #[\NoDiscard]
+    public static function parse(#[\SensitiveParameter] string $value): ParseSetupCodeFailure|self
     {
         if (1 !== preg_match(self::PATTERN, $value)) {
-            throw new \InvalidArgumentException('A setup code consists of dash-separated groups of four upper-case letters and digits.');
+            return ParseSetupCodeFailure::Malformed;
         }
+
+        return new self($value);
     }
 
     /**

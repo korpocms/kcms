@@ -9,9 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Installation\Domain\PublicApi\ClaimFailure;
+use Kcms\Features\Installation\Domain\PublicApi\ClaimRefused;
+use Kcms\Features\Installation\Domain\PublicApi\ClaimThrottled;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
-use Kcms\Features\Installation\Domain\PublicApi\InstallationFailed;
-use Kcms\Features\Installation\Domain\PublicApi\SetupCodeThrottled;
 use Kcms\Features\Installation\Presentation\Api\Models\ClaimRequestHydrator;
 use Kcms\Features\Installation\Presentation\Api\Models\HydrateClaimRequestFailure;
 
@@ -33,14 +34,18 @@ final readonly class ClaimController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            $claimed = $this->installation->claim($input->code);
-        } catch (SetupCodeThrottled $throttled) {
-            // Transitional (ADR 037): Installation is migrated in a later slice.
-            return Problem::tooManyRequests($throttled->retryAfterSeconds)->toResponse();
-        } catch (InstallationFailed $failed) {
-            // Transitional (ADR 037): Installation is migrated in a later slice.
-            return FailureProblem::of($failed)->toResponse();
+        $claimed = $this->installation->claim($input->code);
+        if ($claimed instanceof ClaimFailure) {
+            $problem = match (true) {
+                $claimed instanceof ClaimThrottled => Problem::tooManyRequests($claimed->retryAfterSeconds),
+                $claimed instanceof ClaimRefused => match ($claimed) {
+                    ClaimRefused::WrongCode => FailureProblem::wrongCode(),
+                    ClaimRefused::SetupFinished => FailureProblem::setupFinished(),
+                    ClaimRefused::StorageFailed, ClaimRefused::RandomnessFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
 
         return Response::model(StatusModel::of($claimed->status))->withCookie(ClaimCookie::carrying($claimed->claimToken));

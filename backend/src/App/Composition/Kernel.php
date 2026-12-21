@@ -54,6 +54,7 @@ use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
+use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
@@ -353,7 +354,7 @@ final class Kernel
         try {
             return $this->guard(
                 function (): int {
-                    if (!$this->installation()->isInstalled()) {
+                    if (!$this->isInstalled()) {
                         return 0;
                     }
                     $this->settleUpdate();
@@ -398,7 +399,7 @@ final class Kernel
      */
     public function system(): ?SystemFacade
     {
-        $scheduler = $this->installation()->isInstalled() ? $this->scheduler() : null;
+        $scheduler = $this->isInstalled() ? $this->scheduler() : null;
 
         return null === $scheduler ? null : new SystemFacade($scheduler, $this->security(), $this->paths);
     }
@@ -488,7 +489,7 @@ final class Kernel
             $this->documentRoot(),
             $this->clock(),
             $this->log()->channel('installation'),
-            new AccessFirstAdministratorCreator($this->lazyAccess()),
+            new AccessFirstAdministratorCreator($this->access(...)),
         );
     }
 
@@ -505,7 +506,7 @@ final class Kernel
      */
     public function apiRouter(): ApiRouter
     {
-        $installed = $this->installation()->isInstalled();
+        $installed = $this->isInstalled();
 
         return new ApiRouter(
             $this->operations($installed),
@@ -514,6 +515,20 @@ final class Kernel
             new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
+    }
+
+    /**
+     * Whether the setup is finished.
+     */
+    private function isInstalled(): bool
+    {
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            // Transitional (ADR 037): App/Composition is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot read the setup record: %s.', $installed->name));
+        }
+
+        return $installed;
     }
 
     /**
@@ -572,8 +587,8 @@ final class Kernel
     }
 
     /**
-     * The Access facade, created on first use. The setup needs it only for
-     * its last step, when the database is configured and migrated.
+     * The Access facade, created on first use: building Access needs
+     * the Members facade, which needs Access.
      */
     private function lazyAccess(): AccessFacade
     {
@@ -776,7 +791,7 @@ final class Kernel
     {
         $this->guard(
             function (): null {
-                if ($this->installation()->isInstalled()) {
+                if ($this->isInstalled()) {
                     $this->scheduler()?->runDueWork(Trigger::Request);
                 }
 

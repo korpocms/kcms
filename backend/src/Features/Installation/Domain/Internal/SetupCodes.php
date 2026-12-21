@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\Domain\Internal;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Installation\Domain\Model\SetupCode;
+use Random\RandomException;
 
 /**
  * Generates setup codes and normalizes what people enter. A code has
@@ -20,14 +22,25 @@ final readonly class SetupCodes
 
     private const int GROUP_LENGTH = 4;
 
-    public function generate(): SetupCode
+    #[\NoDiscard]
+    public function generate(): GenerateSetupCodeFailure|SetupCode
     {
         $characters = '';
-        for ($i = 0; $i < self::GROUPS * self::GROUP_LENGTH; ++$i) {
-            $characters .= self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)];
+
+        try {
+            for ($i = 0; $i < self::GROUPS * self::GROUP_LENGTH; ++$i) {
+                $characters .= self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)];
+            }
+        } catch (RandomException) {
+            return GenerateSetupCodeFailure::RandomnessFailed;
         }
 
-        return new SetupCode(implode('-', str_split($characters, self::GROUP_LENGTH)));
+        $code = SetupCode::parse(implode('-', str_split($characters, self::GROUP_LENGTH)));
+        if (!$code instanceof SetupCode) {
+            throw new Unrecoverable('groups of four characters from the alphabet form a valid setup code');
+        }
+
+        return $code;
     }
 
     /**

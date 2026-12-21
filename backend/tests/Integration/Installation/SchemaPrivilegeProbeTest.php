@@ -9,7 +9,8 @@ use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Features\Installation\DataAccess\ConfiguredInstallationDatabase;
 use Kcms\Features\Installation\DataAccess\SchemaPrivilegeProbe;
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
-use Kcms\Features\Installation\Domain\Model\DatabaseTestProblem;
+use Kcms\Features\Installation\Domain\Model\SchemaStep;
+use Kcms\Features\Installation\Domain\Ports\TestPrivilegeMissing;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Psr\Log\NullLogger;
 
@@ -65,17 +66,19 @@ final class SchemaPrivilegeProbeTest extends DatabaseTestCase
             new NullLogger(),
         );
 
-        $failure = $database->test(new DatabaseConnection(
+        $connection = DatabaseConnection::parse(
             RestrictedDatabaseUser::host(),
             RestrictedDatabaseUser::port(),
             RestrictedDatabaseUser::database(),
             RestrictedDatabaseUser::USER,
             $this->restricted->password,
-        ));
+        );
+        self::assertInstanceOf(DatabaseConnection::class, $connection);
 
-        self::assertNotNull($failure, 'The user connects, but the test fails.');
-        self::assertSame(DatabaseTestProblem::PrivilegeMissing, $failure->problem, $failure->reason);
-        self::assertStringStartsWith('The database user may not create tables: ', $failure->reason);
+        $failure = $database->test($connection);
+
+        self::assertInstanceOf(TestPrivilegeMissing::class, $failure, 'The user connects, but the test fails.');
+        self::assertSame(SchemaStep::CreateTables, $failure->step, $failure->serverMessage);
         self::assertSame([], $this->probeTables());
     }
 

@@ -84,11 +84,17 @@ final class InstallationApiTest extends DatabaseTestCase
         self::assertSame(['host', 'port', 'name', 'user'], array_keys((array) $status['database']), 'A development release suggests the connection, without the password.');
         self::assertSame(['state' => 'claimed-by-other', 'database' => null], self::body($this->call('v1/installation.status', [])));
 
+        $early = $this->call('v1/installation.migrate', [], $token);
+        self::assertSame([422, 4, 'Configure the database first.'], [$early->status, self::body($early)['code'], self::body($early)['detail']]);
+
         $wrongPassword = $this->call('v1/installation.database.configure', [...self::connection(), 'password' => 'wrong password'], $token);
         self::assertSame([422, 3], [$wrongPassword->status, self::body($wrongPassword)['code']]);
+        self::assertMatchesRegularExpression('/^The database does not accept the connection: ./', self::detail($wrongPassword));
         self::assertFileDoesNotExist($this->dataDirectory->path.'/config/database.php');
 
         self::assertSame('database-configured', self::body($this->call('v1/installation.database.configure', self::connection(), $token))['state']);
+        $early = $this->call('v1/installation.administrator.create', ['email' => self::EMAIL, 'displayName' => 'Anna', 'password' => self::PASSWORD], $token);
+        self::assertSame([422, 4, 'Run the migrations first.'], [$early->status, self::body($early)['code'], self::body($early)['detail']]);
         self::assertSame('migrated', self::body($this->call('v1/installation.migrate', [], $token))['state']);
         self::assertSame('migrated', self::body($this->call('v1/installation.migrate', [], $token))['state'], 'Migrating again changes nothing.');
 
@@ -99,7 +105,7 @@ final class InstallationApiTest extends DatabaseTestCase
 
         self::assertSame(['state' => 'installed', 'database' => null], self::body($this->call('v1/installation.status', [], $token)));
         $again = $this->call('v1/installation.claim', ['code' => $code]);
-        self::assertSame([422, 4], [$again->status, self::body($again)['code']]);
+        self::assertSame([422, 4, 'The setup is finished.'], [$again->status, self::body($again)['code'], self::body($again)['detail']]);
         self::assertFileDoesNotExist($this->codeFile(), 'No new code once installed.');
 
         $login = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
@@ -122,6 +128,7 @@ final class InstallationApiTest extends DatabaseTestCase
         }
 
         self::assertSame([422, 6], [$response->status, self::body($response)['code']]);
+        self::assertMatchesRegularExpression('/^The database user may not create tables: ./', self::detail($response));
         self::assertFileDoesNotExist($this->dataDirectory->path.'/config/database.php');
     }
 
@@ -132,7 +139,7 @@ final class InstallationApiTest extends DatabaseTestCase
         $withoutClaim = $this->call('v1/installation.migrate', []);
         $forgedClaim = $this->call('v1/installation.database.configure', self::connection(), str_repeat('A', 43));
 
-        self::assertSame([422, 2], [$withoutClaim->status, self::body($withoutClaim)['code']]);
+        self::assertSame([422, 2, 'Claim the setup with the setup code first.'], [$withoutClaim->status, self::body($withoutClaim)['code'], self::body($withoutClaim)['detail']]);
         self::assertSame([422, 2], [$forgedClaim->status, self::body($forgedClaim)['code']]);
         self::assertFileDoesNotExist($this->dataDirectory->path.'/config/database.php');
     }
@@ -143,7 +150,7 @@ final class InstallationApiTest extends DatabaseTestCase
 
         for ($i = 0; $i < 6; ++$i) {
             $wrong = $this->call('v1/installation.claim', ['code' => 'AAAA-AAAA-AAAA']);
-            self::assertSame([422, 1], [$wrong->status, self::body($wrong)['code']]);
+            self::assertSame([422, 1, 'The setup code is wrong.'], [$wrong->status, self::body($wrong)['code'], self::body($wrong)['detail']]);
             self::assertNull($wrong->header('Set-Cookie'));
         }
 
@@ -226,6 +233,14 @@ final class InstallationApiTest extends DatabaseTestCase
         self::assertIsArray($body);
 
         return $body;
+    }
+
+    private static function detail(Response $response): string
+    {
+        $detail = self::body($response)['detail'] ?? null;
+        self::assertIsString($detail);
+
+        return $detail;
     }
 
     private static function claimToken(Response $response): string

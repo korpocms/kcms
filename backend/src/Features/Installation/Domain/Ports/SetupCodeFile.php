@@ -18,7 +18,15 @@ interface SetupCodeFile
      */
     public function read(): ?SetupCode;
 
-    public function write(SetupCode $code): void;
+    /**
+     * Null on success.
+     */
+    #[\NoDiscard]
+    public function write(SetupCode $code): ?WriteSetupCodeFailure;
 
-    public function delete(): void;
+    /**
+     * Null on success, also if the file is missing.
+     */
+    #[\NoDiscard]
+    public function delete(): ?DeleteSetupCodeFailure;
 }

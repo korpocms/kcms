@@ -36,8 +36,8 @@ final class InstallationAssembly
         $paths = $this->configuration->paths;
 
         return $this->setup ??= new SetupService(
-            new FileSetupRecordStore(new ConfigurationStore($paths->configDirectory()), $paths->configDirectory()),
-            new DocumentRootSetupCodeFile($this->documentRoot, $paths->backendDirectory().'/bootstrap.php'),
+            new FileSetupRecordStore(new ConfigurationStore($paths->configDirectory()), $paths->configDirectory(), $this->logger),
+            new DocumentRootSetupCodeFile($this->documentRoot, $paths->backendDirectory().'/bootstrap.php', $this->logger),
             new ConfiguredInstallationDatabase($this->configuration, $this->logger),
             $this->administrators,
             new SetupCodes(),

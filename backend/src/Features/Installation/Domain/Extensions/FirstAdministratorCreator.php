@@ -11,7 +11,8 @@ namespace Kcms\Features\Installation\Domain\Extensions;
 interface FirstAdministratorCreator
 {
     /**
-     * @throws FirstAdministratorRejected if the data is invalid or users exist already
+     * Null on success.
      */
-    public function create(string $email, string $displayName, #[\SensitiveParameter] string $password): void;
+    #[\NoDiscard]
+    public function create(string $email, string $displayName, #[\SensitiveParameter] string $password): ?CreateFirstAdministratorFailure;
 }

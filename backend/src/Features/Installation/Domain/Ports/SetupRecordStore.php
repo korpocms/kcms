@@ -15,19 +15,26 @@ interface SetupRecordStore
     /**
      * The stored record, or a new one while nothing is stored.
      */
-    public function read(): SetupRecord;
+    #[\NoDiscard]
+    public function read(): ReadSetupRecordFailure|SetupRecord;
 
-    public function write(SetupRecord $record): void;
+    /**
+     * Null on success.
+     */
+    #[\NoDiscard]
+    public function write(SetupRecord $record): ?WriteSetupRecordFailure;
 
     /**
      * Runs the work while holding an exclusive lock, so that concurrent
      * requests cannot interleave their reads and writes of the record.
+     * The work does not run if the lock cannot be taken.
      *
      * @template T
      *
      * @param \Closure(): T $work
      *
-     * @return T
+     * @return LockSetupRecordFailure|T
      */
+    #[\NoDiscard]
     public function exclusively(\Closure $work): mixed;
 }
