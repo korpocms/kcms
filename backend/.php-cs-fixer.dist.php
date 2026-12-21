@@ -14,6 +14,7 @@ $finder = Finder::create()
     ->in(__DIR__ . '/tests')
     ->in(__DIR__ . '/../tools')
     ->in(__DIR__ . '/../packages/plugin-api-php/src')
+    ->in(__DIR__ . '/../plugins')
     ->append([__DIR__ . '/bootstrap.php']);
 
 return (new Config())

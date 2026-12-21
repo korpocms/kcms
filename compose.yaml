@@ -31,6 +31,9 @@ services:
       DB_NAME: ${DB_NAME:-kcms}
       DB_USER: ${DB_USER:-kcms}
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
+      # Plugin directories, relative to the checkout, that the development
+      # release treats as installed plugins without packaging (ADR 013).
+      KCMS_LINKED_PLUGINS: ${KCMS_LINKED_PLUGINS-plugins/example}
     volumes:
       - ./backend:/var/www/html/backend
       - ./public:/var/www/html/public
@@ -39,8 +42,10 @@ services:
       - ./api:/var/www/html/api
       - ./frontend/src:/var/www/html/frontend/src
       - ./docs:/var/www/html/docs:ro
-      # The plugin contract is a Composer path package (ADR 011).
+      # The plugin contract is a Composer path package (ADR 011), and the
+      # reference plugin is linked as an installed plugin (KCMS_LINKED_PLUGINS).
       - ./packages/plugin-api-php:/var/www/html/packages/plugin-api-php
+      - ./plugins:/var/www/html/plugins
       - installation-storage:/var/www/html/storage
     depends_on:
       database:
