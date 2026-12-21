@@ -8,7 +8,7 @@ import { field, options } from "./mol-radio-group.css.ts";
 
 /**
  * A labelled choice of exactly one of a few options, listed one below the
- * other, with an optional hint and error. value is the value of the
+ * other, each with an optional description, with an optional hint and error. value is the value of the
  * selected option, or null while none is selected. The group is invalid
  * exactly while an error is set; the caller validates. Hint and error
  * describe the group and each option for assistive technology.
@@ -18,6 +18,7 @@ export function MolRadioGroup(props: {
   options: readonly {
     value: string;
     label: string;
+    description?: string;
     isDisabled?: boolean;
   }[];
   value: string | null;
@@ -43,6 +44,7 @@ export function MolRadioGroup(props: {
           <AtomRadio
             key={option.value}
             label={option.label}
+            description={option.description}
             value={option.value}
             isDisabled={option.isDisabled}
           />

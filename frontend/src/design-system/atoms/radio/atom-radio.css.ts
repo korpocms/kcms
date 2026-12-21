@@ -78,3 +78,17 @@ export const dot = style({
     [`${radio}[data-selected] &`]: { visibility: "visible" },
   },
 });
+
+export const label = style({
+  display: "flex",
+  flexDirection: "column",
+});
+
+export const description = style({
+  fontSize: vars.font.size.bodySmall,
+  lineHeight: vars.font.lineHeight.bodySmall,
+  color: vars.color.onSurfaceMuted,
+  selectors: {
+    [`${radio}[data-disabled] &`]: { color: vars.color.onDisabled },
+  },
+});

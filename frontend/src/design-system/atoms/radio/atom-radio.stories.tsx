@@ -101,3 +101,19 @@ export const Focused: Story = {
     await expect(option).toHaveFocus();
   },
 };
+
+export const WithDescription: Story = {
+  args: { description: "Nimmt an Veranstaltungen und Conventen teil." },
+  render: (args) => (
+    <RadioGroup aria-label="Status">
+      <AtomRadio {...args} />
+    </RadioGroup>
+  ),
+  play: async ({ canvas }) => {
+    for (const text of canvas.getAllByText(
+      "Nimmt an Veranstaltungen und Conventen teil.",
+    )) {
+      await expect(text).toBeVisible();
+    }
+  },
+};
