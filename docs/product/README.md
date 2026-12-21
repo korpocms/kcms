@@ -37,3 +37,4 @@ technical choices and their consequences.
 - [003 — Software and Plugin Updates](003_software_and_plugin_updates.md)
 - [004 — Backup and Restore](004_backup_and_restore.md)
 - [005 — Member Administration](005_member_administration.md)
+- [006 — Registration Requests](006_registration_requests.md)

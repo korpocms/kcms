@@ -1,0 +1,92 @@
+# Registration Requests
+
+## Problem to Solve
+
+People who want an account, such as new members, have no way to ask for
+one in the CMS. Someone has to collect their e-mail address, name, and
+birthday by hand and create the account and the member record in two
+places. A public form invites spam, so it needs protection that real
+people do not notice.
+
+## Success
+
+A person asks for an account from the login page without help, and an
+authorized member turns the request into an account and a member, or
+puts it aside, in one step.
+
+## Proposed Solution
+
+The login page links to a registration form. Its requests wait on a
+management page, where a member with the right permissions creates an
+account and a member from a request or archives it.
+
+## Solution Details
+
+### Anyone can send a request from the login page
+
+The login page links to the form "Registrieren". It asks for the e-mail
+address, first name, last name, and birthday. All four are required; the
+birthday must be a real date between 1900 and today. A hidden honeypot
+field catches bots: a request that fills it is dropped, but the answer is
+the same, so bots learn nothing. The answer never reveals whether an
+account with the address exists.
+
+### Pending requests wait on their own management page
+
+The management area has the page "Anträge" with every open request,
+oldest first. A badge on "Anträge" and on "Verwaltung" shows how many are
+open, for those who may handle them. It shows the name, the e-mail address, the
+birthday, and when the request was sent.
+
+### Creating makes an account with a new or an existing member
+
+"Anlegen" creates an account without a password, named "first name last
+name". A choice next to it decides the member: by default a new member
+with the request's names, or an existing member without an account, for
+people who are already in the member list. The account is linked to that
+member. Everything happens or nothing does: if a step is refused,
+nothing is kept and the request stays pending. If an account has the
+e-mail address already, or the chosen member has an account, the page
+says so. The account cannot log in until a password is set. Links
+between accounts and members can also be set and removed later on the
+member page.
+
+### Archiving puts a request aside
+
+"Archivieren" moves the request out of the open list without creating
+anything. A switch on the page shows the archived requests instead,
+most recently archived first, with the date each was archived; they can
+only be read there. Requests an account was created from stay in the
+database but are not listed.
+
+### Handling requests does not allow editing users or members
+
+Viewing, creating, and archiving requests need
+`registration.requests.manage`. Creating also needs `access.users.create`
+and, for a new member, `members.create`; both only create and never change
+existing users or members. Linking an existing member changes that member,
+so it needs `members.manage` and `access.users.manage` like linking on the
+member page, and the list of members needs `members.view`. Without them,
+creating fails and nothing is kept.
+
+## Alternative Solutions Considered
+
+- **Requests inside the Access feature:** rejected; creating a member
+  belongs to Members, and features never call each other directly.
+- **Checking permissions only in the API handlers:** rejected; every
+  facade checks its own permissions (ADR 027, ARCH-17), so a workflow
+  cannot create members without `members.create`.
+- **Undoing a half-done creation by deleting the account:** rejected;
+  deleting needs a permission the request handler should not hold. One
+  database transaction over both features is atomic instead.
+
+## Scope
+
+- The birthday stays on the request; members have no birthday yet.
+- No e-mail is sent: neither a confirmation nor an invitation to set a
+  password.
+- The form has no throttling beyond the honeypot.
+
+## Deferred to TDD
+
+- How the password of a created account is set (ADR 031).
