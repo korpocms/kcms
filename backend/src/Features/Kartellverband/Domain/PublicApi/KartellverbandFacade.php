@@ -8,12 +8,15 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\Internal\Assembly\KartellverbandAssembly;
 use Kcms\Features\Kartellverband\Domain\Internal\KvNumbers;
+use Kcms\Features\Kartellverband\Domain\Internal\OwnMember;
 use Kcms\Features\Kartellverband\Domain\Model\KvNumberRejected;
 
 /**
  * The members' numbers in the Kartellverband (PRD 005). Members are
  * references to the feature that owns them. Reading needs
- * kartellverband.view, changing kartellverband.manage.
+ * kartellverband.view, changing kartellverband.manage; for the caller's
+ * own member, kartellverband.own.view and kartellverband.own.manage
+ * suffice.
  */
 final class KartellverbandFacade
 {
@@ -32,7 +35,7 @@ final class KartellverbandFacade
 
     public function kvNumber(string $memberRef): KvNumberView
     {
-        $this->security->require(KartellverbandPermission::View);
+        $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
 
         return self::view($this->assembly()->numbers()->numberOf($memberRef));
     }
@@ -44,7 +47,7 @@ final class KartellverbandFacade
      */
     public function setKvNumber(string $memberRef, ?string $kvNumber): KvNumberView
     {
-        $this->security->require(KartellverbandPermission::Manage);
+        $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
         $numbers = $this->assembly()->numbers();
 
         try {

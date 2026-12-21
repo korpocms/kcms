@@ -15,6 +15,8 @@ enum KartellverbandPermission: string implements Permission
 {
     case View = 'kartellverband.view';
     case Manage = 'kartellverband.manage';
+    case OwnView = 'kartellverband.own.view';
+    case OwnManage = 'kartellverband.own.manage';
 
     public function permissionName(): string
     {
@@ -45,6 +47,8 @@ enum KartellverbandPermission: string implements Permission
         return match ($this) {
             self::View => 'KV-Daten ansehen',
             self::Manage => 'KV-Daten bearbeiten',
+            self::OwnView => 'Eigene KV-Daten ansehen',
+            self::OwnManage => 'Eigene KV-Daten bearbeiten',
         };
     }
 
@@ -56,6 +60,8 @@ enum KartellverbandPermission: string implements Permission
         return match ($this) {
             self::View => 'Die Kartellverbands-Angaben der Mitglieder ansehen.',
             self::Manage => 'Die Kartellverbands-Angaben der Mitglieder ändern.',
+            self::OwnView => 'Die eigenen Kartellverbands-Angaben sehen.',
+            self::OwnManage => 'Die eigenen Kartellverbands-Angaben ändern.',
         };
     }
 
@@ -75,7 +81,9 @@ enum KartellverbandPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::Manage => [self::View],
+            self::View => [self::OwnView],
+            self::Manage => [self::View, self::OwnManage, self::OwnView],
+            self::OwnManage => [self::OwnView],
             default => [],
         };
     }

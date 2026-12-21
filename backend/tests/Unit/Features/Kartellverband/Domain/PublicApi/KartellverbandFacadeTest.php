@@ -64,4 +64,15 @@ final class KartellverbandFacadeTest extends TestCase
 
         yield 'setKvNumber' => [static function (KartellverbandFacade $facade): void { $facade->setKvNumber('m-1', 'A12'); }];
     }
+
+    public function testTheOwnPermissionCoversOnlyTheOwnMember(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['kartellverband.own.manage', 'kartellverband.own.view'], ['members.member:m-1']));
+        $facade = new KartellverbandFacade(new Persistence(new DatabaseSettings('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), $security);
+
+        $this->expectException(AuthorizationFailed::class);
+
+        $facade->setKvNumber('m-2', 'A12');
+    }
 }
