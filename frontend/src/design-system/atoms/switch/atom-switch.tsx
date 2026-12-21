@@ -1,47 +1,21 @@
 import type { ReactElement } from "react";
-import { SwitchButton, SwitchField, Text } from "react-aria-components";
-import {
-  control,
-  description,
-  field,
-  line,
-  thumb,
-  track,
-} from "./atom-switch.css.ts";
+import { SwitchButton } from "react-aria-components";
+import { control, label, line, thumb, track } from "./atom-switch.css.ts";
 
 /**
- * A switch that turns a setting on or off at once, with its label beside
- * it and an optional muted description below the label. The description
- * describes the switch for assistive technology. Without a description it
- * renders none.
+ * A switch with its label at the start and the track at the end, as in a
+ * settings row. It must be placed in a switch field, which controls
+ * selection and connects a description to the switch.
  */
-export function AtomSwitch(props: {
-  label: string;
-  isSelected: boolean;
-  onChange: (isSelected: boolean) => void;
-  description?: string;
-  isDisabled?: boolean;
-}): ReactElement {
+export function AtomSwitch(props: { label: string }): ReactElement {
   return (
-    <SwitchField
-      className={field}
-      isSelected={props.isSelected}
-      onChange={props.onChange}
-      isDisabled={props.isDisabled ?? false}
-    >
-      <SwitchButton className={control}>
-        <span className={line}>
-          <span className={track}>
-            <span className={thumb} />
-          </span>
+    <SwitchButton className={control}>
+      <span className={label}>{props.label}</span>
+      <span className={line}>
+        <span className={track}>
+          <span className={thumb} />
         </span>
-        {props.label}
-      </SwitchButton>
-      {props.description !== undefined && (
-        <Text slot="description" className={description}>
-          {props.description}
-        </Text>
-      )}
-    </SwitchField>
+      </span>
+    </SwitchButton>
   );
 }

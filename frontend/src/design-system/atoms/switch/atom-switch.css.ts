@@ -3,20 +3,14 @@ import { vars } from "../../tokens/contract.css.ts";
 
 const transition = `${vars.motion.duration.short} ${vars.motion.easing.standard}`;
 
-export const field = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: vars.space.stack.tight,
-});
-
 export const control = style({
-  display: "inline-flex",
+  display: "flex",
   alignItems: "flex-start",
-  gap: vars.space.element.compact,
+  gap: vars.space.element.regular,
   fontFamily: vars.font.family.text,
-  fontSize: vars.font.size.body,
-  fontWeight: vars.font.weight.body,
-  lineHeight: vars.font.lineHeight.body,
+  fontSize: vars.font.size.label,
+  fontWeight: vars.font.weight.label,
+  lineHeight: vars.font.lineHeight.label,
   color: vars.color.onSurface,
   cursor: "pointer",
   selectors: {
@@ -25,6 +19,11 @@ export const control = style({
       cursor: "not-allowed",
     },
   },
+});
+
+export const label = style({
+  flexGrow: 1,
+  minWidth: 0,
 });
 
 // As tall as one line of the label, so the track stays centred on the
@@ -92,14 +91,4 @@ export const thumb = style({
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
-});
-
-export const description = style({
-  // Lines the description up with the label, past the track and the gap.
-  paddingInlineStart: `calc(${vars.size.icon.s} + ${vars.size.icon.s} + ${vars.border.width.strong} + ${vars.border.width.strong} + ${vars.space.element.compact})`,
-  fontFamily: vars.font.family.text,
-  fontSize: vars.font.size.bodySmall,
-  fontWeight: vars.font.weight.bodySmall,
-  lineHeight: vars.font.lineHeight.bodySmall,
-  color: vars.color.onSurfaceMuted,
 });

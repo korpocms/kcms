@@ -287,8 +287,9 @@ Files are kebab-case, components PascalCase.
 -   From molecules up, only these React Aria containers may be used,
     because they connect several atoms: `TextField`, `NumberField`,
     `SearchField`, `Select`, `ComboBox`, `DatePicker`,
-    `DateRangePicker`, `CheckboxGroup`, `RadioGroup`, `DialogTrigger`,
-    `MenuTrigger`, `TooltipTrigger`, and `Form`.
+    `DateRangePicker`, `CheckboxField`, `CheckboxGroup`, `SwitchField`,
+    `RadioGroup`, `DialogTrigger`, `MenuTrigger`, `TooltipTrigger`, and
+    `Form`.
 
 ### Public API
 
@@ -625,6 +626,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Allow the CheckboxField Project stakeholders
+                          and SwitchField
+                          containers
   2026-12-21              Set shadcn/ui as the    Project stakeholders
                           visual benchmark; fix
                           the screen patterns
