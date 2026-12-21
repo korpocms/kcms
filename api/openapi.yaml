@@ -33,6 +33,14 @@ paths:
     $ref: features/installation.yaml#/paths/~1v1~1installation.migrate
   /v1/installation.administrator.create:
     $ref: features/installation.yaml#/paths/~1v1~1installation.administrator.create
+  /v1/packages.plugins.list:
+    $ref: features/packages.yaml#/paths/~1v1~1packages.plugins.list
+  /v1/packages.plugins.enable:
+    $ref: features/packages.yaml#/paths/~1v1~1packages.plugins.enable
+  /v1/packages.plugins.disable:
+    $ref: features/packages.yaml#/paths/~1v1~1packages.plugins.disable
+  /v1/packages.plugins.frontend:
+    $ref: features/packages.yaml#/paths/~1v1~1packages.plugins.frontend
   /v1/system.tick:
     $ref: features/system.yaml#/paths/~1v1~1system.tick
   /v1/system.jobs.run:
@@ -52,6 +60,10 @@ components:
       $ref: features/access.yaml#/components/schemas/AccessErrorCode
     InstallationErrorCode:
       $ref: features/installation.yaml#/components/schemas/InstallationErrorCode
+    PackagesPermission:
+      $ref: features/packages.yaml#/components/schemas/PackagesPermission
+    PackagesErrorCode:
+      $ref: features/packages.yaml#/components/schemas/PackagesErrorCode
     SystemPermission:
       $ref: features/system.yaml#/components/schemas/SystemPermission
     ProblemDetails:
