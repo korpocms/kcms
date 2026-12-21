@@ -8,10 +8,11 @@ import type { ButtonState } from "./state/button-state.ts";
  * A button that starts an action. It responds to pointer, touch, and
  * keyboard alike. While pending it shows a spinner, tells assistive
  * technology that it is busy, and cannot be pressed, but keeps its focus.
+ * A submit button needs no onPress: its form handles the submission.
  */
 export function AtomButton(props: {
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
   appearance?: ButtonRole;
   state?: ButtonState;
   type?: "button" | "submit";
