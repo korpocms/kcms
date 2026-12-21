@@ -247,6 +247,48 @@ confirms the address.
     so the fallback should not occur; if it does, the 72-byte limit must
     be handled rather than silently truncating passwords.
 
+### Implementation details
+
+Proposed overnight, pending review:
+
+-   **Wrong credentials:** `v1/access.login` answers `422` with the
+    business error code `InvalidCredentials`, not `401`: ADR 032
+    reserves `401` for operations that need a session. Unknown
+    addresses, wrong passwords, blocked accounts, and accounts without a
+    password give the same answer. For unknown accounts a stored dummy
+    hash is verified, so the response time is the same too.
+-   **Throttling:** five failures per account and per client address
+    are free; after the n-th failure the next attempt is accepted
+    2^(n-5) seconds later, at most 15 minutes, otherwise `429` with
+    `Retry-After`. A successful login clears the account's failures.
+    Failures are expiring rows kept for 24 hours, keyed by the SHA-256
+    hash of the lower-cased e-mail address as entered, whether or not
+    the account exists, and of the client address.
+-   **Client address:** only `REMOTE_ADDR`. Proxy headers such as
+    `X-Forwarded-For` are never read, because any client can send them.
+    Behind a reverse proxy, all clients therefore share one address.
+-   **Cookie lifetime:** the session cookie has no `Max-Age` and ends
+    with the browser session; the server-side timeouts above apply.
+-   **Last activity:** written at most every 5 minutes.
+-   **bcrypt fallback:** passwords are pre-hashed with SHA-384 into 64
+    Base64 characters before bcrypt, so nothing beyond 72 bytes is
+    dropped.
+-   **Login identifier:** the e-mail address, stored lower-cased and
+    compared case-insensitively.
+-   **Built-in roles:** the core migration creates Visitor, holding
+    `access.applications.submit`, and Administrator. Administrator
+    cannot be deleted and stores no permissions: it holds every
+    registered permission, including those of plugins installed later.
+    The last active administrator can be neither blocked
+    nor lose the role; the rule is enforced in `Access/Domain/Internal`
+    and applies once user administration exists.
+-   **Not yet:** the leaked-password blocklist, configurable timeouts,
+    and the declaration of the expiring tables for the expiry job
+    (ADR 033) follow in later changes. Reads already ignore expired
+    rows.
+-   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
+    the development setup needs Chrome or Firefox.
+
 ## Security Considerations
 
 -   Tokens are never logged and never stored in plain text.
@@ -286,6 +328,12 @@ confirms the address.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record implementation   Project stakeholders
+                          details of login,
+                          throttling, and
+                          sessions (proposed
+                          overnight, pending
+                          review)
   2026-12-20              Limit applications to   Project stakeholders
                           name and e-mail; delete
                           rejected applications

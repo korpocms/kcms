@@ -105,6 +105,10 @@ Adopt option 3.
 -   **A check** that takes a `Permission` and fails with a defined
     authorization error if the principal lacks it. It never accepts a bare
     string. `Http` maps the error to `403`.
+    *(Proposed overnight, pending review:)* for an anonymous principal
+    `Http` answers `401` instead, because a session might grant the
+    permission (ADR 032). `Security` is created per request; `app`
+    sets the principal once, and a second attempt fails.
 
 `Security` knows nothing about users, roles, or the permissions that
 exist. It uses `Logging` to record denied checks.
@@ -307,6 +311,11 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Answer failed checks of Project stakeholders
+                          anonymous principals
+                          with 401 (proposed
+                          overnight, pending
+                          review)
   2026-12-20              Check facade permission Project stakeholders
                           calls statically
   2026-12-20              Refer to the Visitor    Project stakeholders
