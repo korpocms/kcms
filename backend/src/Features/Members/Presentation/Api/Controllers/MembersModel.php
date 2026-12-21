@@ -44,7 +44,7 @@ final class MembersModel
 
     public static function profile(MemberProfileView $profile): MemberProfile
     {
-        return new MemberProfile($profile->id, $profile->name, $profile->status, $profile->isOwn, $profile->canEdit);
+        return new MemberProfile($profile->id, $profile->name, $profile->status, $profile->isOwn);
     }
 
     public static function status(StatusView $status): Status

@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the frame of a member's profile page.
-     * @description The member's name and status today, whether it is the caller's own member, and whether the caller may switch the page to editing (ADR 036). A null ID names the caller's own member. The own member needs only a session, any other members.view.
+     * @description The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member needs only a session, any other members.view.
      */
     readonly post: operations["v1/members.profile.get"];
     readonly delete?: never;
@@ -411,8 +411,6 @@ export interface components {
       readonly status: string | null;
       /** @description Whether it is the member linked to the caller's account. */
       readonly isOwn: boolean;
-      /** @description Whether the caller may switch the page to editing; each section still decides what it lets the caller change. */
-      readonly canEdit: boolean;
     };
     /** @description Names one member. */
     readonly MemberReference: {

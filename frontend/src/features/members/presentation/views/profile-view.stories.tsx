@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { type ProfileState, ProfileView } from "./profile-view";
@@ -7,7 +7,6 @@ const viewing: ProfileState = {
   kind: "loaded",
   name: "Bernd Bauer",
   status: { kind: "named", name: "Bursch" },
-  action: { kind: "edit" },
 };
 
 const meta = preview.meta({
@@ -23,40 +22,25 @@ const meta = preview.meta({
       <OrgDataSection
         title="Kartellverband"
         rows={[{ label: "KV-Nummer", value: "B1234" }]}
+        action={{ label: "Bearbeiten", onPress: () => {} }}
       />
     ),
-    onEdit: fn(),
-    onDone: fn(),
   },
 });
 
-export const Viewing = meta.story({
-  play: async ({ args, canvas }) => {
+export const Loaded = meta.story({
+  play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Bursch")[0]).toBeVisible();
-    const [edit] = canvas.getAllByRole("button", { name: "Profil bearbeiten" });
-    await userEvent.click(edit as HTMLElement);
-    await expect(args.onEdit).toHaveBeenCalledTimes(1);
+    await expect(
+      canvas.getAllByRole("button", { name: "Bearbeiten" })[0],
+    ).toBeVisible();
   },
 });
 
-export const Editing = meta.story({
-  args: { state: { ...viewing, action: { kind: "done" } } },
-  play: async ({ args, canvas }) => {
-    const [done] = canvas.getAllByRole("button", { name: "Fertig" });
-    await userEvent.click(done as HTMLElement);
-    await expect(args.onDone).toHaveBeenCalledTimes(1);
-  },
-});
-
-export const ReadOnly = meta.story({
-  args: {
-    state: { ...viewing, status: { kind: "none" }, action: { kind: "none" } },
-  },
+export const WithoutStatus = meta.story({
+  args: { state: { ...viewing, status: { kind: "none" } } },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Ohne Status")[0]).toBeVisible();
-    await expect(
-      canvas.queryAllByRole("button", { name: "Profil bearbeiten" }),
-    ).toHaveLength(0);
   },
 });
 

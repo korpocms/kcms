@@ -178,9 +178,7 @@ final class MembersFacade
     /**
      * The profile frame of the member, or of the caller's own member when
      * the ID is null. The own member needs no permission, any other
-     * members.view. The caller may edit the own profile and, with
-     * members.manage, every profile; its sections check their own
-     * permissions.
+     * members.view; its sections check their own permissions.
      *
      * @throws MembersFailed if the member does not exist, or the caller has no own member
      */
@@ -214,7 +212,7 @@ final class MembersFacade
             }
         }
 
-        return new MemberProfile($id, self::name($member), $status, $isOwn, $isOwn || $principal->holds(MembersPermission::Manage));
+        return new MemberProfile($id, self::name($member), $status, $isOwn);
     }
 
     /**

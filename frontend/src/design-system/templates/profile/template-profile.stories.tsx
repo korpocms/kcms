@@ -12,19 +12,14 @@ const meta = {
     screenshot: { widths: [390, 1280] },
   },
   args: {
-    header: (
-      <OrgPageHeader
-        title="Bernd Bauer"
-        description="Bursch"
-        primaryAction={{ label: "Profil bearbeiten", onPress: fn() }}
-      />
-    ),
+    header: <OrgPageHeader title="Bernd Bauer" description="Bursch" />,
     sections: (
       <>
         <OrgDataSection
           title="Kartellverband"
           rows={[{ label: "KV-Nummer", value: "B1234" }]}
           links={[{ label: "Profil im KV-Intern", href: "#" }]}
+          action={{ label: "Bearbeiten", onPress: fn() }}
         />
         <OrgDataSection
           title="Kontakt"

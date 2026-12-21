@@ -64,7 +64,7 @@ paths:
       operationId: v1/members.profile.get
       summary: Get the frame of a member's profile page.
       description: >-
-        The member's name and status today, whether it is the caller's own member, and whether the caller may switch the page to editing (ADR 036). A null ID names the caller's own member. The own member needs only a session, any other members.view.
+        The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member needs only a session, any other members.view.
       requestBody:
         required: true
         content:
@@ -588,15 +588,11 @@ components:
         isOwn:
           type: boolean
           description: Whether it is the member linked to the caller's account.
-        canEdit:
-          type: boolean
-          description: Whether the caller may switch the page to editing; each section still decides what it lets the caller change.
       required:
         - id
         - name
         - status
         - isOwn
-        - canEdit
       additionalProperties: false
     MemberInput:
       type: object

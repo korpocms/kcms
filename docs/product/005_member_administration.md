@@ -131,11 +131,10 @@ others with the right permission see them read-only, and those who
 manage the data edit them for everyone. A logged-in member reaches
 their own profile through "My profile".
 
-The page shows the profile as others see it, without edit buttons. On
-their own profile, and for those who manage members, "Profil
-bearbeiten" switches the page to editing: each section the person may
-change shows "Bearbeiten", which opens a popup with its fields. Saving
-changes only that section. "Fertig" ends editing.
+Each section the person may change shows "Bearbeiten", which opens a
+popup with its fields. Saving changes only that section. Each section
+has its own popup, so sections can differ from each other and from the
+data entry in the management area.
 
 The first section is the Kartellverband section: a member can enter
 their optional KV number and then sees a link to their page in the KV's
@@ -174,7 +173,7 @@ not as a rule for all members.
     assignment per semester.
 -   Later step, once the member administration is approved: popups in
     the design system, the member details page in the management area,
-    the profile page with its viewing and editing states, "My profile",
+    the profile page with an edit popup per section, "My profile",
     and the Kartellverband section.
 -   Out of scope for now: contact data, applications (a later step),
     file and calendar access per group (ADR 036), and automatic creation

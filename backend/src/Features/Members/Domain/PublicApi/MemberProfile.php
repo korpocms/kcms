@@ -6,8 +6,7 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 /**
  * The frame of a member's profile page (ADR 036): the name, the status
- * today, whether it is the caller's own member, and whether the caller
- * may switch the page to editing.
+ * today, and whether it is the caller's own member.
  */
 final readonly class MemberProfile
 {
@@ -16,6 +15,5 @@ final readonly class MemberProfile
         public string $name,
         public ?string $status,
         public bool $isOwn,
-        public bool $canEdit,
     ) {}
 }

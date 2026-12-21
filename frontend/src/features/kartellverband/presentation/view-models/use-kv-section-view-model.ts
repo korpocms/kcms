@@ -21,13 +21,11 @@ const queryKey = (memberId: string) =>
 
 /**
  * The state and actions of the KV section on a member's profile. It shows
- * its edit button only while the page is in editing and the API allows
- * the caller to change the number.
+ * its edit button if the API allows the caller to change the number.
  */
 export function useKvSectionViewModel(
   facade: KartellverbandFacade,
   memberId: string,
-  isPageEditing: boolean,
 ) {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(CLOSED);
@@ -82,7 +80,7 @@ export function useKvSectionViewModel(
             data.kvNumber === null || data.link === null
               ? { kind: "none" }
               : { kind: "set", kvNumber: data.kvNumber, link: data.link },
-          isEditable: isPageEditing && data.canEdit,
+          isEditable: data.canEdit,
         };
       }
     }

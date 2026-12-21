@@ -13,16 +13,13 @@ export type MemberListEntry = {
 
 /**
  * The frame of a member's profile page: the name, the display name of the
- * status today, whether it is the caller's own member, and whether the
- * caller may switch the page to editing. Each section still decides what
- * it lets the caller change.
+ * status today, and whether it is the caller's own member.
  */
 export type MemberProfileView = {
   readonly id: string;
   readonly name: string;
   readonly status: string | null;
   readonly isOwn: boolean;
-  readonly canEdit: boolean;
 };
 
 /**

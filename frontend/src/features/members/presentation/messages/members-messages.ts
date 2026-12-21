@@ -24,8 +24,6 @@ export const membersMessages = defineCatalog({
         "Wähle links einen Eintrag oder lege einen neuen an.",
     },
     profile: {
-      edit: "Profil bearbeiten",
-      done: "Fertig",
       noStatus: "Ohne Status",
       notLinkedTitle: "Kein Mitglied verknüpft",
       notLinkedMessage:

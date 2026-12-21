@@ -367,8 +367,8 @@ Files are kebab-case, components PascalCase.
         or side panel that edits it, and its toast. It adds no layout of
         its own; the host screen places the section.
     -   `TemplateProfile`: a page about one person. A header with the
-        name and the action that switches to editing, then the sections
-        about them, each placed by the feature it belongs to (ADR 036).
+        name, then the sections about them, each placed by the feature
+        it belongs to with its own edit button (ADR 036).
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
 -   Within the patterns, these interactions are the same on every

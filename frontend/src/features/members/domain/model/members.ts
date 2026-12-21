@@ -1,14 +1,12 @@
 /**
  * The frame of a member's profile page: the name, the display name of the
- * status today, whether it is the caller's own member, and whether the
- * caller may switch the page to editing.
+ * status today, and whether it is the caller's own member.
  */
 export type MemberProfile = {
   readonly id: string;
   readonly name: string;
   readonly status: string | null;
   readonly isOwn: boolean;
-  readonly canEdit: boolean;
 };
 
 /**

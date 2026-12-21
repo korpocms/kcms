@@ -64,15 +64,14 @@ final class MemberProfileTest extends DatabaseTestCase
 
         $profile = $members->profile(null);
 
-        self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true, true], [$profile->id, $profile->name, $profile->status, $profile->isOwn, $profile->canEdit]);
+        self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true], [$profile->id, $profile->name, $profile->status, $profile->isOwn]);
         $this->expectException(AuthorizationFailed::class);
         $members->profile($this->other);
     }
 
-    public function testOthersSeeAProfileReadOnlyUnlessTheyManageMembers(): void
+    public function testOthersNeedToViewMembers(): void
     {
-        self::assertFalse($this->members($this->caller(['members.view']))->profile($this->other)->canEdit);
-        self::assertTrue($this->members($this->caller(['members.manage', 'members.view']))->profile($this->other)->canEdit);
+        self::assertFalse($this->members($this->caller(['members.view']))->profile($this->other)->isOwn);
     }
 
     public function testAnAccountWithoutMemberHasNoOwnProfile(): void

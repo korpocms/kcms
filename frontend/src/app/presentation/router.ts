@@ -156,24 +156,15 @@ const homeRoute = createRoute({
   component: HomeRoute,
 });
 
-/**
- * The profile page keeps whether it shows edit buttons in the address.
- */
-function profileSearch(search: Record<string, unknown>): { mode?: "edit" } {
-  return search.mode === "edit" ? { mode: "edit" } : {};
-}
-
 const profileRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/profile",
-  validateSearch: profileSearch,
   component: ProfileRoute,
 });
 
 const memberProfileRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/profile/$memberId",
-  validateSearch: profileSearch,
   component: ProfileRoute,
 });
 

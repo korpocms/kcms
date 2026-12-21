@@ -1,16 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MembersFacade } from "../../domain/public-api/members-facade";
-import type { PageMode, ProfileState } from "../views/profile-view";
+import type { ProfileState } from "../views/profile-view";
 import { profileQuery } from "./member-queries";
 
 /**
  * The state of a member's profile page, or with an undefined ID of the
- * caller's own. The page offers editing only to whom the API allows it.
+ * caller's own, and the ID of the member it shows once loaded.
  */
 export function useProfileViewModel(
   facade: MembersFacade,
   memberId: string | undefined,
-  pageMode: PageMode,
 ): { readonly state: ProfileState; readonly memberId: string | undefined } {
   const profile = useQuery(profileQuery(facade, memberId ?? null));
   if (profile.isPending) {
@@ -32,11 +31,6 @@ export function useProfileViewModel(
             outcome.profile.status === null
               ? { kind: "none" }
               : { kind: "named", name: outcome.profile.status },
-          action: outcome.profile.canEdit
-            ? pageMode === "editing"
-              ? { kind: "done" }
-              : { kind: "edit" }
-            : { kind: "none" },
         },
         memberId: outcome.profile.id,
       };

@@ -16,7 +16,6 @@ final readonly class MemberProfile implements \JsonSerializable
         public string $name,
         public ?string $status,
         public bool $isOwn,
-        public bool $canEdit,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -26,7 +25,6 @@ final readonly class MemberProfile implements \JsonSerializable
         $data->name = $this->name;
         $data->status = $this->status;
         $data->isOwn = $this->isOwn;
-        $data->canEdit = $this->canEdit;
 
         return $data;
     }

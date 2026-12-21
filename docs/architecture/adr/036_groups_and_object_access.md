@@ -173,23 +173,17 @@ feature renders and checks its own part:
     Plugins contribute sections through their frontend contributions
     (ADR 012).
 -   A design-system organism for profile sections shows values as text,
-    lists links, and offers an edit button; a design-system edit dialog
-    holds the form, so every section looks alike.
+    lists links, and offers an edit button. The button opens the
+    section's own popup, built on the design-system edit dialog. Unlike
+    the generic member fields of the management area, each section owns
+    its popup, so sections can grow apart.
 -   The caller's own profile is the same page with the member linked to
     the account.
 
-The page has two states, which the frame holds and passes to every
-section as `pageMode`:
-
--   **Viewing,** the default: the page looks as others see it, without
-    edit buttons.
--   **Editing:** a section that its API marked as editable shows its edit
-    button, which opens its edit dialog. Saving changes only that
-    section. The state is kept in the address, so a reload keeps it.
-
-The frame offers the switch to the editing state on the caller's own
-profile and to holders of the permission to manage members. Sections
-load on their own, so the frame does not know what each one allows.
+The page has no editing state of its own. A section that its API marked
+as editable always shows its edit button, which opens its popup; saving
+changes only that section. Sections load on their own, so the frame
+does not know what each one allows.
 
 ### Member fields in the management area
 
@@ -285,6 +279,10 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Drop the page-wide      Project stakeholders
+                          editing state; each
+                          section shows its own
+                          edit button and popup
   2026-12-22              Name own-member         Project stakeholders
                           permissions; let member
                           permissions cover the
