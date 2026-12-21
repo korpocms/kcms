@@ -10,7 +10,9 @@
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
     [026_source_layout.md](./026_source_layout.md);
-    [029_spec_first_api.md](./029_spec_first_api.md)
+    [029_spec_first_api.md](./029_spec_first_api.md);
+    [030_session_and_login.md](./030_session_and_login.md);
+    [036_groups_and_object_access.md](./036_groups_and_object_access.md)
 
 ## Context
 
@@ -19,8 +21,8 @@ every feature therefore needs to check whether the caller may perform an
 action. The module rules make this hard to place:
 
 -   Core modules hold technical capabilities, never business concepts
-    (ADR 001). Users and roles are business data: members, offices, and
-    the role model of a student association.
+    (ADR 001). Users, members, membership statuses, and offices are
+    business data of a student association.
 -   Features never depend on another feature, so a feature cannot ask a
     users feature for permissions directly.
 
@@ -99,9 +101,10 @@ Adopt option 3.
 
 -   **`Permission`:** an interface with a single method returning the
     permission's stable name.
--   **`Principal`:** the caller, with a user reference and the set of
-    granted permission names. An anonymous principal holds no user and
-    only the permissions of the Visitor role (ADR 030).
+-   **`Principal`:** the caller, with a user reference, the set of
+    granted permission names, and the groups it belongs to (ADR 036). An
+    anonymous principal holds no user, no groups, and only the
+    permissions that are always granted.
 -   **A check** that takes a `Permission` and fails with a defined
     authorization error if the principal lacks it. It never accepts a bare
     string. `Http` maps the error to `403`.
@@ -110,8 +113,8 @@ Adopt option 3.
     permission (ADR 032). `Security` is created per request; `app`
     sets the principal once, and a second attempt fails.
 
-`Security` knows nothing about users, roles, or the permissions that
-exist. It uses `Logging` to record denied checks.
+`Security` knows nothing about users, members, what a group stands for,
+or the permissions that exist. It uses `Logging` to record denied checks.
 
 ### Permissions as enums
 
@@ -147,13 +150,13 @@ EditOwnProfile:
   name: members.profile.edit-own
 SubmitApplication:
   name: members.applications.submit
-  visitorGrantable: true    # ADR 030
+  alwaysGranted: true       # held by every principal
 ```
 
 -   The backing value is the stable name, in the form
     `<feature>.<action>`. It is stored in the database and sent to the
     frontend. Renaming a case changes nothing; changing a value requires
-    a migration of stored role assignments.
+    a migration of the stored grants.
 -   Plugin permissions use the plugin identifier as prefix,
     `<plugin-id>.<action>`, so they cannot collide with first-party
     names. Plugins declare them through the plugin contract; `app`
@@ -162,17 +165,35 @@ SubmitApplication:
 There is no global enum. Core cannot list feature permissions, and the
 set is open to plugins.
 
-### Feature `Access`
+### Feature `Access` and permission sources
 
-The `Access` feature owns users, roles, role assignment, login, and their
-administration UI. Roles bundle permission names.
+The `Access` feature owns accounts, login, sessions, and their
+administration UI. There are no roles. A principal's permissions come
+from three sources and add up:
+
+-   **Administrator:** an account whose `admin_at` is set holds every
+    registered permission, including those of plugins installed later.
+-   **Always granted:** a permission marked `alwaysGranted` in its
+    feature's catalog, or by a plugin through the plugin contract, is
+    held by every principal, anonymous or not. A member therefore never
+    has fewer rights than a visitor. Only actions meant for everyone,
+    such as submitting an application, are marked.
+-   **Further sources:** `Access` declares the extension port
+    `PermissionSource`. It returns the permission names and the groups
+    (ADR 036) of a user. `app` implements it with the facades of the
+    features that grant permissions, for example through a member's
+    status or the offices the member holds in the current semester.
+    `Access` knows none of these features.
+
+No source withdraws a permission. Blocking an account is the only way to
+take a user's permissions away: a blocked user is anonymous.
 
 `App/Composition` collects the cases of every feature's permission enum
-and the adapted plugin permissions and passes them to the `Access` facade
-as a list of `Permission`. `Access` uses this list for its administration
-UI. Stored names that no longer exist, for example from a removed plugin,
-are ignored when building a principal and shown as stale in the
-administration UI.
+and the adapted plugin permissions and passes them as a list of
+`Permission` to `Access` and to every feature that grants permissions,
+so their administration UIs can offer them. Stored names that no longer
+exist, for example from a removed plugin, are ignored when building a
+principal and shown as stale in the administration UI.
 
 ### Request flow
 
@@ -187,8 +208,8 @@ code runs. Features never see sessions or users, only the principal.
     HTML pages, and workflows alike.
 -   A rule about a single record is a comparison in the facade, followed
     by a check of a plain permission. Editing one's own profile is its
-    own permission, granted to the normal member role, so administrators
-    can withdraw it:
+    own permission, granted through the membership statuses that should
+    hold it, so administrators can withdraw it:
 
 ```php
 $isOwn = $principal->userReference()->equals($this->ownerOf($id));
@@ -311,8 +332,8 @@ features.
     from the feature's permission catalog (ADR 029).
 -   [x] Which session and login mechanism does `Access` use? Database
     sessions with an HttpOnly cookie (ADR 030).
--   [x] Which permissions do anonymous visitors hold by default? Those of
-    the Visitor role (ADR 030).
+-   [x] Which permissions do anonymous visitors hold by default? Those
+    marked `alwaysGranted`; there is no Visitor role any more.
 
 ## References
 
@@ -325,6 +346,14 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Replace roles with      Project stakeholders
+                          permission sources:
+                          administrator flag,
+                          always-granted
+                          permissions, and the
+                          PermissionSource port;
+                          add groups to the
+                          principal (ADR 036)
   2026-12-21              Generate permissions    Project stakeholders
                           from a catalog in the
                           feature domain instead

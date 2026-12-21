@@ -15,7 +15,7 @@
 
 ## Context
 
-ADR 027 assigns users, roles, and login to the `Access` feature and has
+ADR 027 assigns accounts and login to the `Access` feature and has
 `app` resolve a principal for every request. This ADR defines how
 accounts are created, how users log in, and how sessions work.
 
@@ -96,8 +96,9 @@ Adopt option 3.
     rate limiting per IP address and a hidden honeypot field. No external
     CAPTCHA service is used.
 -   Applications are listed in the SPA for users holding the
-    `Access` permission to review applications. Roles decide who holds
-    it, for example administrators or office holders.
+    `Access` permission to review applications. The permission sources
+    of ADR 027 decide who holds it, for example administrators, a
+    membership status, or an office.
 -   **Acceptance** creates the account without a password and sends an
     e-mail with a single-use link to set it (ADR 031). Using the link
     confirms the e-mail address.
@@ -135,8 +136,10 @@ Adopt option 3.
     sessions.
 -   The token travels in a cookie with `HttpOnly`, `Secure`,
     `SameSite=Lax`, `Path=/`, and the `__Host-` name prefix.
--   Login creates a new session; changes to the user's roles or password
-    replace it, which prevents session fixation.
+-   Login creates a new session; a password change replaces it, which
+    prevents session fixation. Permissions are computed for every
+    request, so a changed status or office applies without a new
+    session.
 -   Sessions expire after **1 day of inactivity** and **30 days** at most.
     Both are configurable. The last-activity time is written at most
     every few minutes, not on every request.
@@ -179,21 +182,18 @@ delays before the next attempt is accepted.
 -   Login, password reset, and account activation require no permission.
     They only make sense without a session and are protected by
     throttling.
--   Everything else a visitor may do is a permission held by a built-in
-    **Visitor** role. The `Access` feature gives the anonymous principal
-    the Visitor role's permissions. Logged-in users hold them as well, in
-    addition to their own roles, so a member never has fewer rights than
-    a visitor.
--   Only permissions marked `visitorGrantable` in their feature's
-    permission catalog (ADR 027, ADR 029) can be added to the Visitor
-    role. Plugins mark theirs
-    through the plugin contract. This prevents granting, for example,
-    member editing to visitors by mistake.
--   By default the Visitor role holds only the permission to submit an
-    application. Administrators can remove it to close applications.
+-   Everything else a visitor may do is a permission marked
+    `alwaysGranted` in its feature's permission catalog (ADR 027,
+    ADR 029); plugins mark theirs through the plugin contract. Every
+    principal holds these permissions, anonymous or logged in, so a
+    member never has fewer rights than a visitor. They are fixed in code
+    and cannot be granted or withdrawn at runtime.
+-   Today only submitting an application is always granted. Whether
+    applications are open is a setting of the feature that owns them,
+    not a permission.
 -   Published pages that are not restricted are public by definition and
     need no permission; restricted pages require a permission held
-    through a member role (ADR 021).
+    through a permission source of ADR 027 (ADR 021).
 
 ### Out of scope
 
@@ -270,13 +270,15 @@ Proposed overnight, pending review:
 -   **Last activity:** written at most every 5 minutes.
 -   **Login identifier:** the e-mail address, stored lower-cased and
     compared case-insensitively.
--   **Built-in roles:** the core migration creates Visitor, holding
-    `access.applications.submit`, and Administrator. Administrator
-    cannot be deleted and stores no permissions: it holds every
-    registered permission, including those of plugins installed later.
-    The last active administrator can be neither blocked
-    nor lose the role; the rule is enforced in `Access/Domain/Internal`
-    and applies once user administration exists.
+-   **Administrators:** `access_user.admin_at` records when an account
+    became an administrator; NULL means it is none. An administrator
+    holds every registered permission, including those of plugins
+    installed later. The last active administrator can be neither
+    blocked nor lose the flag; the rule is enforced in
+    `Access/Domain/Internal` and applies once user administration
+    exists.
+-   **Blocked accounts:** `access_user.blocked_at` records when an
+    account was blocked; NULL means it is not.
 -   **Expiring tables:** `access_session` and `access_login_attempt`
     are declared to the expiry job of ADR 033 through
     `AccessFacade::expiringTables()`. Reads ignore expired rows, so
@@ -314,8 +316,12 @@ Proposed overnight, pending review:
 -   [x] Which minimum password length applies? 12 characters, with a
     blocklist of common passwords instead of composition rules.
 -   [x] Which permissions do anonymous visitors hold by default
-    (ADR 027)? Those of the built-in Visitor role; by default only
-    submitting an application.
+    (ADR 027)? Those marked `alwaysGranted`; today only submitting an
+    application.
+-   [ ] Applications are to be archived instead of deleted, so an
+    archived application can still be accepted later, and acceptance is
+    to create a member as well. This section is revised together with
+    the applications feature.
 
 ## References
 
@@ -330,6 +336,13 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Replace the Visitor and Project stakeholders
+                          Administrator roles
+                          with always-granted
+                          permissions and an
+                          administrator flag;
+                          record block and admin
+                          times
   2026-12-21              Require Argon2id; drop  Project stakeholders
                           the bcrypt fallback
   2026-12-21              Mark visitor-grantable  Project stakeholders

@@ -141,8 +141,8 @@ the domain enforces, lands in `Domain/PublicApi`.
 
 -   **Permissions:** each feature with permissions has a catalog
     `Features/<Feature>/Domain/permissions.yaml` that maps case names to
-    permission names. Permissions that may be granted to the Visitor role
-    set `visitorGrantable: true` (ADR 030); the mark is generated into
+    permission names. Permissions held by every principal set
+    `alwaysGranted: true` (ADR 027, ADR 030); the mark is generated into
     both runtimes. The generator rejects names without the feature
     prefix, duplicate names, and unknown keys. The current user's
     permissions in API responses are typed as first-party names or
@@ -321,6 +321,9 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Replace the visitor     Project stakeholders
+                          mark with the
+                          always-granted mark
   2026-12-21              Move permissions into a Project stakeholders
                           catalog in the feature
                           domain; generate error
