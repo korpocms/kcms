@@ -14,3 +14,5 @@ parameters:
     tmpDir: ../../../var/phpstan-architecture-fixtures
     kcms:
         sourceRoot: src
+        applicationPaths:
+            - src

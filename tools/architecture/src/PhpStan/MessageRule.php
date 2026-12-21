@@ -15,7 +15,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Base class of every custom PHPStan architecture rule. Rules report only
  * through violations(), so every error carries the rule's formatted
  * message as its tip and the identifier "kcms.<ruleName>". Only files in
- * the checked source tree are analysed.
+ * the checked source tree are analysed, unless a rule checks other files.
  *
  * @template TNode of Node
  *
@@ -32,7 +32,7 @@ abstract readonly class MessageRule implements Rule, ArchitectureRule
      */
     final public function processNode(Node $node, Scope $scope): array
     {
-        if (!$this->sourceTree->contains($scope->getFile())) {
+        if (!$this->checks($scope->getFile())) {
             return [];
         }
 
@@ -47,6 +47,15 @@ abstract readonly class MessageRule implements Rule, ArchitectureRule
         }
 
         return $errors;
+    }
+
+    /**
+     * Whether the rule checks a file: by default, whether it lies in the
+     * checked source tree.
+     */
+    protected function checks(string $file): bool
+    {
+        return $this->sourceTree->contains($file);
     }
 
     /**

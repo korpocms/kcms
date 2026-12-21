@@ -1,11 +1,14 @@
 # Architecture checks (ADR 026) shared by the real source tree and the
 # architecture fixtures. A config including this file sets
-# kcms.sourceRoot to the tree whose units the rules check.
+# kcms.sourceRoot to the tree whose units the rules check, and
+# kcms.applicationPaths to the application code that the failure rules
+# of ADR 037 check.
 includes:
     - ../vendor/phpat/phpat/extension.neon
 
 expandRelativePaths:
     - '[parameters][kcms][sourceRoot]'
+    - '[parameters][kcms][applicationPaths][]'
     - '[parameters][kcms][repositoryRoot]'
 
 parameters:
@@ -19,16 +22,30 @@ parameters:
             method: require
             delegateMethod: delegate
             unprotectedAttribute: Kcms\Core\Security\PublicApi\Unprotected
+        # The types of ADR 037 and the crash handler, the only place that
+        # catches everything (ARCH-31 to ARCH-37).
+        failures:
+            failure: Kcms\Core\Result\PublicApi\Failure
+            unrecoverable: Kcms\Core\Result\PublicApi\Unrecoverable
+            crashHandlerClass: Kcms\App\Composition\Kernel
+            crashHandlerMethod: guard
 
 parametersSchema:
     kcms: structure([
         sourceRoot: string(),
+        applicationPaths: listOf(string()),
         repositoryRoot: string(),
         permissionCheck: structure([
             class: string(),
             method: string(),
             delegateMethod: string(),
             unprotectedAttribute: string(),
+        ]),
+        failures: structure([
+            failure: string(),
+            unrecoverable: string(),
+            crashHandlerClass: string(),
+            crashHandlerMethod: string(),
         ]),
     ])
 
@@ -119,3 +136,16 @@ services:
             allowListPath: %kcms.repositoryRoot%/docs/architecture/dependencies.json
         tags:
             - phpat.test
+    -
+        class: Kcms\Tools\Architecture\PhpStan\ApplicationCode
+        arguments:
+            paths: %kcms.applicationPaths%
+    -
+        class: Kcms\Tools\Architecture\PhpStan\FailureTypes
+        arguments:
+            failure: %kcms.failures.failure%
+            unrecoverable: %kcms.failures.unrecoverable%
+    -
+        class: Kcms\Tests\Architecture\Rules\Failures\ThrowOnlyUnrecoverable
+        tags:
+            - phpstan.rules.rule

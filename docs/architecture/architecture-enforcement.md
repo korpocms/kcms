@@ -85,6 +85,7 @@ exact.
 | ARCH-28 | Screens are built from the screen patterns ([ADR 034](./adr/034_design_system.md)). The `templates` layer of the design system holds only the templates listed under Screen patterns: `TemplateAppShell`, `TemplateCenteredContent`, `TemplateCollection`, `TemplateMasterDetail`, `TemplateEmbedded`, and `TemplateSettings`. A new template is added to that list first, in the change that builds it. | Design system | The architecture rule `TemplatesAreListed` reads the files of `frontend/src/design-system/templates` and requires every file to lie in the folder of a listed template, its name in kebab-case without the prefix, such as `centered-content/`, and every exported component of its `.tsx` files to be a listed template. Not every listed template has to exist. Together with `ScreensUseTemplates` (ARCH-24), every screen uses one of them. Whether a template's layout matches its pattern is a review rule. | TypeScript |
 | ARCH-29 | Only app workflows lend permissions ([ADR 027](./adr/027_identity_and_permissions.md)). `Security::delegate()` of `Core/Security/PublicApi` is called only in `App/Workflows`. It lends the caller of one use case the permissions that the steps in other features check, only if the caller holds the permission of the use case, never a permission reserved for administrators, and only for the duration of the call. | PHP | The architecture rule `OnlyWorkflowsDelegatePermissions` reports every call of `delegate()` on a `Security` value outside the unit `app:workflows`. `Security` refuses permissions marked `adminOnly` at runtime, which its unit test covers. An integration test per delegating workflow runs the use case with only the permission of the use case. That each lent permission belongs to a step of the use case is a review rule. | PHP |
 | ARCH-30 | Nothing is called a role ([ADR 027](./adr/027_identity_and_permissions.md)). Permissions come from administrators, always granted permissions, and groups; application code, comments, messages, and API specs never speak of roles. | PHP, React/TypeScript, and the API specs | The architecture rule `NothingIsCalledARole` reads the files of `backend/src`, `public`, and `frontend/src` except `frontend/src/design-system` and `public/app`, splits words at camel case, and reports the words `role` and `roles` and every word containing the German `Rolle`. It allows Testing Library queries (`…ByRole`), the types declared in the `roles/` folders of the design system and import paths into it, `role` before `directory` or `directories` (the role directories of ADR 014), the German idiom `keine Rolle`, and words such as `rolled`, `scroller`, and `Kontrolle`. The design system keeps its own meaning of role (ARCH-22). ADRs and PRDs are not checked, so they can record that roles were removed. | PHP |
+| ARCH-31 | Only bugs are thrown ([ADR 037](./adr/037_typed_failures_instead_of_exceptions.md)). Application code throws only `Unrecoverable` from `Core/Result/PublicApi` or a subclass of it; everything a caller could react to is returned as a typed failure. | PHP application code: `backend/src`, `backend/bin`, `backend/bootstrap.php`, `backend/migrations`, and `public` | The architecture rule `ThrowOnlyUnrecoverable` checks the type of every `throw` expression, rethrows included. Whether an error is really a bug and not a failure is a review rule. Tests and `tools/` may throw freely. | PHP |
 
 ## Tool Fit
 
@@ -109,8 +110,12 @@ exact.
   checks. They extend `MessageRule` from `tools/architecture/src/PhpStan`,
   which reports every error with the rule's full message and the
   identifier `kcms.<ruleName>`, and checks only the configured source
-  tree. URLs in filesystem functions cannot be detected statically;
-  removing the URL stream wrappers at startup covers them at runtime
+  tree. The failure rules of ADR 037 (ARCH-31 to ARCH-37) extend
+  `ApplicationCodeRule` and check the application code in
+  `kcms.applicationPaths` instead: `backend/src`, `backend/bin`,
+  `backend/bootstrap.php`, `backend/migrations`, and `public`. URLs in
+  filesystem functions cannot be detected statically; removing the URL
+  stream wrappers at startup covers them at runtime
   ([ADR 024](./adr/024_no_loopback_requests.md)).
 - Checks of files, configuration, and runtime behavior rather than PHP
   source, such as the allow-list cycle check, are PHPUnit tests.

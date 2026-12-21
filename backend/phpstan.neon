@@ -37,3 +37,9 @@ parameters:
                 - ../tools/*
     kcms:
         sourceRoot: src
+        applicationPaths:
+            - src
+            - bin
+            - bootstrap.php
+            - migrations
+            - ../public
