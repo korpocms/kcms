@@ -1,4 +1,5 @@
-import { createElement, type ReactElement } from "react";
+import type { ReactElement } from "react";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import { base, colors, sizes } from "./atom-icon.css.ts";
 import type { IconColorRole } from "./roles/icon-color-role.ts";
@@ -17,27 +18,13 @@ export function AtomIcon(props: {
 }): ReactElement {
   const labelled = props.label !== undefined;
   return (
-    // The 24 × 24 grid and the round strokes of width 2 belong to the
-    // drawings of the glyphs; the size role scales them.
+    // The size role scales the drawing of the glyph.
     <svg
       className={`${base} ${sizes[props.size ?? "m"]} ${colors[props.color ?? "default"]}`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      focusable="false"
+      {...glyphSvgProps(props.glyph)}
       role={labelled ? "img" : undefined}
       aria-label={props.label}
       aria-hidden={labelled ? undefined : true}
-    >
-      {props.glyph.nodes.map(([element, attributes]) =>
-        createElement(element, {
-          key: JSON.stringify(attributes),
-          ...attributes,
-        }),
-      )}
-    </svg>
+    />
   );
 }

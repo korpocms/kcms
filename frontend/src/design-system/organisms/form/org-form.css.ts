@@ -5,7 +5,7 @@ export const form = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "stretch",
-  gap: vars.space.element.relaxed,
+  gap: vars.space.stack.loose,
   width: "100%",
   maxWidth: vars.size.content.narrow,
   marginInline: "auto",
@@ -14,7 +14,7 @@ export const form = style({
 export const heading = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.regular,
+  gap: vars.space.stack.tight,
 });
 
 export const fields = style({

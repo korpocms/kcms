@@ -1,15 +1,18 @@
 import type { ReactElement } from "react";
-import { badge } from "./atom-badge.css.ts";
+import { badge, tones } from "./atom-badge.css.ts";
+import type { BadgeToneRole } from "./roles/badge-tone-role.ts";
 
 /**
- * A small count on an entry, such as the open items of an area. It
- * is decoration: the entry it belongs to names the count for assistive
- * technology.
+ * A short label that marks a status or category, such as in a table cell.
+ * The tone only supports the label; the label itself says what it means.
  */
-export function AtomBadge(props: { count: number }): ReactElement {
+export function AtomBadge(props: {
+  label: string;
+  tone?: BadgeToneRole;
+}): ReactElement {
   return (
-    <span className={badge} aria-hidden="true">
-      {props.count}
+    <span className={`${badge} ${tones[props.tone ?? "neutral"]}`}>
+      {props.label}
     </span>
   );
 }

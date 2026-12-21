@@ -16,13 +16,22 @@ export type ContrastPair = {
   readonly minimum: 4.5 | 3;
 };
 
-const surfaces = ["background", "surface", "surfaceRaised"] as const;
+const surfaces = [
+  "background",
+  "surface",
+  "surfaceRaised",
+  "surfaceOverlay",
+  "surfaceMuted",
+  "surfaceHover",
+] as const;
 
 /**
  * Every pair of colour tokens that is drawn on top of each other. Every
  * theme must meet the minimum of each pair; the architecture rule
  * TokenPairsMeetContrast (ARCH-27) checks it. Add a pair here whenever a
  * component draws a colour on a background that is not listed yet.
+ * outlineSubtle and scrim are deliberately not listed: they only decorate,
+ * and every control they surround has an edge, text, or icon of its own.
  */
 export const contrastPairs: readonly ContrastPair[] = [
   ...surfaces.flatMap((background) => [
@@ -36,14 +45,25 @@ export const contrastPairs: readonly ContrastPair[] = [
     pair("focusRing", background, 3),
   ]),
   pair("onPrimary", "primary", 4.5),
-  pair("onPrimaryContainer", "primaryContainer", 4.5),
   pair("onDanger", "danger", 4.5),
+  // The selected item, such as the current page of a navigation, and the
+  // primary badge.
+  pair("onSelected", "selected", 4.5),
+  pair("focusRing", "selected", 3),
+  // Notices and badges on a tinted background, with an icon in the tone.
+  pair("onDangerContainer", "dangerContainer", 4.5),
+  pair("onSurface", "dangerContainer", 4.5),
+  pair("danger", "dangerContainer", 3),
+  pair("onSuccessContainer", "successContainer", 4.5),
+  pair("success", "successContainer", 3),
+  pair("onWarningContainer", "warningContainer", 4.5),
+  pair("warning", "warningContainer", 3),
   // Controls while they are hovered or pressed.
   pair("onPrimary", "primaryHover", 4.5),
-  pair("onPrimaryContainer", "primaryContainerHover", 4.5),
   pair("onDanger", "dangerHover", 4.5),
-  pair("primary", "surfaceHover", 4.5),
-  pair("onSurface", "surfaceHover", 4.5),
+  pair("onSelected", "selectedHover", 4.5),
+  // Tooltips, in inverted colours.
+  pair("surface", "onSurface", 4.5),
   // onDisabled on disabled is deliberately not listed: WCAG 1.4.3 and
   // 1.4.11 exempt inactive user interface components from the minimum.
 ];

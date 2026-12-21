@@ -13,7 +13,7 @@ export const base = style({
   justifyContent: "center",
   gap: vars.space.stack.regular,
   minHeight: vars.size.interaction.regular,
-  paddingBlock: vars.space.element.compact,
+  paddingBlock: vars.space.stack.tight,
   paddingInline: vars.space.element.relaxed,
   // A transparent border keeps the outline of the button visible in
   // forced colours modes, which drop background colours.
@@ -24,6 +24,7 @@ export const base = style({
   fontWeight: vars.font.weight.label,
   lineHeight: vars.font.lineHeight.label,
   cursor: "pointer",
+  whiteSpace: "nowrap",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   outline: "none",
   selectors: {
@@ -49,8 +50,10 @@ function colors(
   foreground: string,
   hovered: string,
   disabledBackground: string,
+  edge: Pick<StyleRule, "borderColor" | "boxShadow"> = {},
 ): StyleRule {
   return {
+    ...edge,
     backgroundColor: background,
     color: foreground,
     selectors: {
@@ -63,22 +66,26 @@ function colors(
   };
 }
 
+// Only the primary button is purple; further actions stay neutral, so the
+// one main action of a view stands out.
 const roleStyles: Record<ButtonRole, StyleRule> = {
   primary: colors(
     vars.color.primary,
     vars.color.onPrimary,
     vars.color.primaryHover,
     vars.color.disabled,
+    { boxShadow: vars.shadow.s },
   ),
   secondary: colors(
-    vars.color.primaryContainer,
-    vars.color.onPrimaryContainer,
-    vars.color.primaryContainerHover,
+    vars.color.surface,
+    vars.color.onSurface,
+    vars.color.surfaceHover,
     vars.color.disabled,
+    { borderColor: vars.color.outlineSubtle, boxShadow: vars.shadow.s },
   ),
   quiet: colors(
     "transparent",
-    vars.color.primary,
+    vars.color.onSurface,
     vars.color.surfaceHover,
     "transparent",
   ),
@@ -87,6 +94,7 @@ const roleStyles: Record<ButtonRole, StyleRule> = {
     vars.color.onDanger,
     vars.color.dangerHover,
     vars.color.disabled,
+    { boxShadow: vars.shadow.s },
   ),
 };
 

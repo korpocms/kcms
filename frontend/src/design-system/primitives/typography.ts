@@ -14,12 +14,12 @@ export const fontStacks = {
  */
 export const fontSizes = {
   12: "0.75rem",
+  13: "0.8125rem",
   14: "0.875rem",
   16: "1rem",
   20: "1.25rem",
   24: "1.5rem",
-  32: "2rem",
-  40: "2.5rem",
+  30: "1.875rem",
 } as const;
 
 export const fontWeights = {
@@ -32,5 +32,6 @@ export const fontWeights = {
 export const lineHeights = {
   tight: "1.2",
   snug: "1.35",
-  normal: "1.5",
+  /** 20 pixels on 14-pixel text: dense, but still easy to read. */
+  regular: "1.43",
 } as const;

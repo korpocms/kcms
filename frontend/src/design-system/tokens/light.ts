@@ -1,33 +1,56 @@
-import { amber, green, neutral, purple, red } from "../primitives/color.ts";
+import {
+  amber,
+  green,
+  neutral,
+  purple,
+  red,
+  scrim,
+} from "../primitives/color.ts";
+import { shadowLight } from "../primitives/shadow.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
 
 /**
- * The light theme.
+ * The light theme: white content on a white page, set apart by thin, light
+ * edges and soft shadows rather than by colour.
  */
 export const light: ThemeValues = {
   ...themeIndependentValues,
   color: {
-    background: neutral[50],
+    background: neutral[0],
     surface: neutral[0],
     surfaceRaised: neutral[0],
+    surfaceOverlay: neutral[0],
+    surfaceMuted: neutral[50],
     surfaceHover: neutral[100],
-    onSurface: neutral[900],
+    onSurface: neutral[950],
     onSurfaceMuted: neutral[600],
-    outline: neutral[500],
+    outline: neutral[450],
+    outlineSubtle: neutral[200],
     primary: purple[700],
     primaryHover: purple[800],
     onPrimary: neutral[0],
-    primaryContainer: purple[100],
-    primaryContainerHover: purple[200],
-    onPrimaryContainer: purple[900],
+    selected: purple[50],
+    selectedHover: purple[100],
+    onSelected: purple[800],
     danger: red[700],
     dangerHover: red[800],
     onDanger: neutral[0],
+    dangerContainer: red[50],
+    onDangerContainer: red[800],
     disabled: neutral[100],
-    onDisabled: neutral[500],
+    onDisabled: neutral[450],
     success: green[700],
+    successContainer: green[50],
+    onSuccessContainer: green[800],
     warning: amber[700],
+    warningContainer: amber[50],
+    onWarningContainer: amber[800],
     focusRing: purple[600],
-    scrim: `color-mix(in srgb, ${neutral[900]} 45%, transparent)`,
+    scrim: scrim.soft,
+  },
+  shadow: {
+    s: shadowLight.small,
+    m: shadowLight.medium,
+    l: shadowLight.large,
   },
 };

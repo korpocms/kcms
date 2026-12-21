@@ -27,10 +27,10 @@ export const option = style({
 
 export const selected = style({
   borderColor: vars.color.outline,
-  backgroundColor: vars.color.primaryContainer,
-  color: vars.color.onPrimaryContainer,
+  backgroundColor: vars.color.selected,
+  color: vars.color.onSelected,
   selectors: {
-    "&:hover": { backgroundColor: vars.color.primaryContainerHover },
+    "&:hover": { backgroundColor: vars.color.selectedHover },
   },
 });
 

@@ -1,0 +1,18 @@
+[
+  {
+    "file": "design-system/templates/page/template-page.css.ts",
+    "detail": "lies in templates/page/, which is no listed template folder"
+  },
+  {
+    "file": "design-system/templates/page/template-page.stories.tsx",
+    "detail": "lies in templates/page/, which is no listed template folder"
+  },
+  {
+    "file": "design-system/templates/page/template-page.tsx",
+    "detail": "lies in templates/page/, which is no listed template folder"
+  },
+  {
+    "file": "design-system/templates/page/template-page.tsx",
+    "detail": "line 6: exports TemplatePage, which is no listed template"
+  }
+]

@@ -18,6 +18,7 @@ function font(role: keyof typeof vars.font.size): StyleRule {
 
 const fontStyles: Record<TextFontRole, StyleRule> = {
   display: font("display"),
+  heading: font("heading"),
   title: font("title"),
   body: font("body"),
   "body-small": font("bodySmall"),

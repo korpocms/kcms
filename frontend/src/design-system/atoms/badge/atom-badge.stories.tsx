@@ -5,21 +5,32 @@ import { AtomBadge } from "./atom-badge.tsx";
 const meta = {
   title: "Atoms/Badge",
   component: AtomBadge,
-  args: { count: 3 },
+  args: { label: "Aktiv" },
 } satisfies Meta<typeof AtomBadge>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const SingleDigit: Story = {
+export const Neutral: Story = {
+  args: { tone: "neutral", label: "Entwurf" },
   play: async ({ canvas }) => {
-    for (const badge of canvas.getAllByText("3")) {
-      await expect(badge).toHaveAttribute("aria-hidden", "true");
-    }
+    await expect(canvas.getAllByText("Entwurf")).toHaveLength(2);
   },
 };
 
-export const ManyDigits: Story = {
-  args: { count: 128 },
+export const Primary: Story = {
+  args: { tone: "primary", label: "Neu" },
+};
+
+export const Success: Story = {
+  args: { tone: "success", label: "Aktiv" },
+};
+
+export const Warning: Story = {
+  args: { tone: "warning", label: "Ausstehend" },
+};
+
+export const Danger: Story = {
+  args: { tone: "danger", label: "Gesperrt" },
 };

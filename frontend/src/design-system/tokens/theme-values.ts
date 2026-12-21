@@ -17,34 +17,64 @@ import {
  */
 export type ThemeValues = {
   readonly color: {
+    /** The page behind everything. */
     readonly background: string;
+    /** Content areas and controls such as inputs and secondary buttons. */
     readonly surface: string;
+    /** Areas that stand out from the page: cards, bars, panels. */
     readonly surfaceRaised: string;
-    /** The background of a quiet control while it is hovered or pressed. */
+    /** Floating layers: dialogs, side panels, menus, popovers, toasts. */
+    readonly surfaceOverlay: string;
+    /** Quiet areas set back from the content: table heads, placeholders. */
+    readonly surfaceMuted: string;
+    /** A quiet control or a table row while it is hovered or pressed. */
     readonly surfaceHover: string;
     readonly onSurface: string;
+    /** Secondary text: descriptions, hints, meta data. */
     readonly onSurfaceMuted: string;
+    /** The edge of a control that must be seen to be found, such as an input. */
     readonly outline: string;
+    /** Decorative edges and dividers of cards, bars, tables, and menus. */
+    readonly outlineSubtle: string;
     readonly primary: string;
     /** primary while a control in it is hovered or pressed. */
     readonly primaryHover: string;
     readonly onPrimary: string;
-    readonly primaryContainer: string;
-    /** primaryContainer while a control in it is hovered or pressed. */
-    readonly primaryContainerHover: string;
-    readonly onPrimaryContainer: string;
+    /** The background of the selected item: the current page, a row. */
+    readonly selected: string;
+    /** selected while it is hovered or pressed. */
+    readonly selectedHover: string;
+    readonly onSelected: string;
+    /** Text and icons of errors and destructive actions. */
     readonly danger: string;
     /** danger while a control in it is hovered or pressed. */
     readonly dangerHover: string;
     readonly onDanger: string;
+    /** A quiet background for an error, such as a notice or a badge. */
+    readonly dangerContainer: string;
+    readonly onDangerContainer: string;
     /** The background of a disabled control. */
     readonly disabled: string;
     /** The text and icons of a disabled control. */
     readonly onDisabled: string;
     readonly success: string;
+    readonly successContainer: string;
+    readonly onSuccessContainer: string;
     readonly warning: string;
+    readonly warningContainer: string;
+    readonly onWarningContainer: string;
     readonly focusRing: string;
+    /** The translucent backdrop behind a dialog or side panel. */
     readonly scrim: string;
+  };
+  /**
+   * Elevations: s for controls and cards, m for menus and popovers, l for
+   * dialogs and side panels.
+   */
+  readonly shadow: {
+    readonly s: string;
+    readonly m: string;
+    readonly l: string;
   };
   readonly font: {
     readonly family: { readonly text: string };
@@ -86,9 +116,23 @@ export type ThemeValues = {
       readonly m: string;
       readonly l: string;
     };
-    readonly interaction: { readonly regular: string };
-    /** The widest a block of running text should be, to stay readable. */
-    readonly content: { readonly narrow: string };
+    /** The height of a control: compact in toolbars and table rows. */
+    readonly interaction: {
+      readonly compact: string;
+      readonly regular: string;
+    };
+    readonly content: {
+      /** The widest a block of running text should be, to stay readable. */
+      readonly narrow: string;
+      /** The widest a form or a settings page grows. */
+      readonly regular: string;
+      /** The widest a list of records grows, such as a table. */
+      readonly wide: string;
+      /** The width of the navigation beside the content. */
+      readonly sidebar: string;
+    };
+    /** The smallest width of a menu, so short menus do not look cramped. */
+    readonly menu: { readonly minWidth: string };
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -113,6 +157,9 @@ export type ThemeValues = {
  */
 type FontRoleValues = {
   readonly display: string;
+  /** The title of a page. */
+  readonly heading: string;
+  /** The title of a section or a dialog. */
   readonly title: string;
   readonly body: string;
   readonly bodySmall: string;
@@ -123,31 +170,34 @@ type FontRoleValues = {
 /**
  * The tokens that do not depend on the theme.
  */
-export const themeIndependentValues: Omit<ThemeValues, "color"> = {
+export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
   font: {
     family: { text: fontStacks.inter },
     size: {
-      display: fontSizes[40],
-      title: fontSizes[24],
-      body: fontSizes[16],
-      bodySmall: fontSizes[14],
+      display: fontSizes[30],
+      heading: fontSizes[24],
+      title: fontSizes[20],
+      body: fontSizes[14],
+      bodySmall: fontSizes[13],
       label: fontSizes[14],
       eyebrow: fontSizes[12],
     },
     weight: {
       display: fontWeights.bold,
+      heading: fontWeights.semibold,
       title: fontWeights.semibold,
       body: fontWeights.regular,
       bodySmall: fontWeights.regular,
       label: fontWeights.medium,
-      eyebrow: fontWeights.bold,
+      eyebrow: fontWeights.semibold,
     },
     lineHeight: {
       display: lineHeights.tight,
+      heading: lineHeights.tight,
       title: lineHeights.snug,
-      body: lineHeights.normal,
-      bodySmall: lineHeights.normal,
-      label: lineHeights.snug,
+      body: lineHeights.regular,
+      bodySmall: lineHeights.regular,
+      label: lineHeights.regular,
       eyebrow: lineHeights.snug,
     },
   },
@@ -156,13 +206,21 @@ export const themeIndependentValues: Omit<ThemeValues, "color"> = {
     element: { compact: space[8], regular: space[12], relaxed: space[16] },
     stack: { tight: space[4], regular: space[8], loose: space[16] },
   },
-  radius: { s: radius[4], m: radius[8], l: radius[12], full: radius.full },
+  // One small radius for controls, cards, and notices (m); s for small
+  // inner parts, l for overlays.
+  radius: { s: radius[4], m: radius[6], l: radius[8], full: radius.full },
   border: { width: { regular: borderWidth[1], strong: borderWidth[2] } },
   focus: { width: borderWidth[2], offset: borderWidth[2] },
   size: {
     icon: { s: size[16], m: size[20], l: size[24] },
-    interaction: { regular: size[44] },
-    content: { narrow: size[480] },
+    interaction: { compact: size[32], regular: size[36] },
+    content: {
+      narrow: size[400],
+      regular: size[768],
+      wide: size[1280],
+      sidebar: size[240],
+    },
+    menu: { minWidth: size[160] },
     page: { minHeight: viewport.fullHeight },
   },
   motion: {
