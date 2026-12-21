@@ -1,5 +1,6 @@
-import { createElement, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Checkbox } from "react-aria-components";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import { box, checkbox, line, mark } from "./atom-checkbox.css.ts";
 
@@ -47,27 +48,8 @@ export function AtomCheckbox(props: {
   );
 }
 
+// A stroke heavier than the icons' keeps the mark legible at the small
+// size of the box.
 function Mark(props: { glyph: "check" | "minus" }): ReactElement {
-  return (
-    // The glyphs are drawn on a 24 × 24 grid; a stroke heavier than the
-    // icons' keeps the mark legible at the small size of the box.
-    <svg
-      className={mark}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      focusable="false"
-      aria-hidden="true"
-    >
-      {glyphs[props.glyph].nodes.map(([element, attributes]) =>
-        createElement(element, {
-          key: JSON.stringify(attributes),
-          ...attributes,
-        }),
-      )}
-    </svg>
-  );
+  return <svg className={mark} {...glyphSvgProps(glyphs[props.glyph], "3")} />;
 }

@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Cell,
   Checkbox,
@@ -8,8 +8,8 @@ import {
   TableBody,
   TableHeader,
 } from "react-aria-components";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
-import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   aligns,
   cell,
@@ -131,15 +131,18 @@ export function AtomTable(props: AtomTableProps): ReactElement {
               {({ allowsSorting, sortDirection }) => (
                 <span className={columnContent}>
                   {entry.label}
-                  {allowsSorting &&
-                    glyphSvg(
-                      sortDirection === "ascending"
-                        ? glyphs.chevronUp
-                        : sortDirection === "descending"
-                          ? glyphs.chevronDown
-                          : glyphs.chevronUpDown,
-                      sortGlyph,
-                    )}
+                  {allowsSorting && (
+                    <svg
+                      className={sortGlyph}
+                      {...glyphSvgProps(
+                        sortDirection === "ascending"
+                          ? glyphs.chevronUp
+                          : sortDirection === "descending"
+                            ? glyphs.chevronDown
+                            : glyphs.chevronUpDown,
+                      )}
+                    />
+                  )}
                 </span>
               )}
             </Column>
@@ -180,39 +183,17 @@ function selectionCheckbox(): ReactElement {
     <Checkbox slot="selection" className={checkbox}>
       {({ isSelected, isIndeterminate }) => (
         <span className={checkboxBox}>
-          {isIndeterminate
-            ? glyphSvg(glyphs.minus, checkboxGlyph)
-            : isSelected && glyphSvg(glyphs.check, checkboxGlyph)}
+          {(isIndeterminate || isSelected) && (
+            <svg
+              className={checkboxGlyph}
+              {...glyphSvgProps(
+                isIndeterminate ? glyphs.minus : glyphs.check,
+                "3",
+              )}
+            />
+          )}
         </span>
       )}
     </Checkbox>
-  );
-}
-
-/**
- * A decorative glyph; the text or state next to it says what it means.
- */
-function glyphSvg(glyph: IconGlyph, className: string): ReactElement {
-  return (
-    // The 24 × 24 grid and the round strokes of width 2 belong to the
-    // drawings of the glyphs.
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      focusable="false"
-      aria-hidden="true"
-    >
-      {glyph.nodes.map(([element, attributes]) =>
-        createElement(element, {
-          key: JSON.stringify(attributes),
-          ...attributes,
-        }),
-      )}
-    </svg>
   );
 }

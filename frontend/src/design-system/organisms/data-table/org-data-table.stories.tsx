@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
-import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomMenu } from "../../atoms/menu/atom-menu.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgEmptyState } from "../empty-state/org-empty-state.tsx";
 import { OrgDataTable } from "./org-data-table.tsx";
@@ -38,7 +38,21 @@ const rows = [
     name,
     status,
     amount,
-    <AtomButton key="a" label="Bearbeiten" appearance="quiet" onPress={fn()} />,
+    <AtomMenu
+      key="a"
+      label={`Aktionen für ${name}`}
+      groups={[
+        [{ id: "bearbeiten", label: "Bearbeiten", onAction: fn() }],
+        [
+          {
+            id: "entfernen",
+            label: "Entfernen",
+            onAction: fn(),
+            appearance: "danger",
+          },
+        ],
+      ]}
+    />,
   ],
 }));
 

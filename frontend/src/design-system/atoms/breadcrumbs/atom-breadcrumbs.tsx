@@ -1,5 +1,6 @@
-import { createElement, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Breadcrumb, Breadcrumbs, Link } from "react-aria-components";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import { crumb, link, list, separator } from "./atom-breadcrumbs.css.ts";
 
@@ -30,26 +31,10 @@ export function AtomBreadcrumbs(props: {
                 {item.label}
               </Link>
               {!isCurrent && (
-                // The 24 × 24 grid and the round strokes of width 2
-                // belong to the drawings of the glyphs.
                 <svg
                   className={separator}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  focusable="false"
-                  aria-hidden="true"
-                >
-                  {glyphs.chevronRight.nodes.map(([element, attributes]) =>
-                    createElement(element, {
-                      key: JSON.stringify(attributes),
-                      ...attributes,
-                    }),
-                  )}
-                </svg>
+                  {...glyphSvgProps(glyphs.chevronRight)}
+                />
               )}
             </>
           )}

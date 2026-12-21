@@ -1,4 +1,4 @@
-import { createElement, Fragment, type ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import {
   Button,
   Menu,
@@ -7,8 +7,8 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
-import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   chevron,
   icon,
@@ -52,11 +52,11 @@ export function AtomMenu(props: {
         aria-label={appearance === "icon" ? props.label : undefined}
       >
         {appearance === "icon" ? (
-          <Glyph glyph={glyphs.more} className={icon} />
+          <svg className={icon} {...glyphSvgProps(glyphs.more)} />
         ) : (
           <>
             {props.label}
-            <Glyph glyph={glyphs.chevronDown} className={chevron} />
+            <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
           </>
         )}
       </Button>
@@ -80,33 +80,5 @@ export function AtomMenu(props: {
         </Menu>
       </Popover>
     </MenuTrigger>
-  );
-}
-
-/**
- * A decorative glyph in the colour of the text around it.
- */
-function Glyph(props: { glyph: IconGlyph; className: string }): ReactElement {
-  return (
-    // The 24 × 24 grid and the round strokes of width 2 belong to the
-    // drawings of the glyphs.
-    <svg
-      className={props.className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      focusable="false"
-      aria-hidden="true"
-    >
-      {props.glyph.nodes.map(([element, attributes]) =>
-        createElement(element, {
-          key: JSON.stringify(attributes),
-          ...attributes,
-        }),
-      )}
-    </svg>
   );
 }

@@ -81,11 +81,10 @@ export const row = style({
     // row across wide tables; only rows that react show the hand.
     "&:hover": { backgroundColor: vars.color.surfaceHover },
     "&[data-hovered]": { cursor: "pointer" },
-    "&[data-selected]": {
-      backgroundColor: vars.color.selected,
-      color: vars.color.onSelected,
-    },
-    "&[data-selected]:hover": { backgroundColor: vars.color.selectedHover },
+    // A selected row is only tinted: its checkbox carries the selection,
+    // and the text keeps its colour.
+    "&[data-selected]": { backgroundColor: vars.color.surfaceMuted },
+    "&[data-selected]:hover": { backgroundColor: vars.color.surfaceHover },
     "&[data-focus-visible]": insetFocusRing,
   },
   "@media": {
@@ -100,6 +99,9 @@ export const cell = style({
   fontWeight: vars.font.weight.body,
   lineHeight: vars.font.lineHeight.body,
   verticalAlign: "middle",
+  // Cells keep their content on one line, so amounts and dates never
+  // break; a wide table scrolls inside its frame instead.
+  whiteSpace: "nowrap",
   outline: "none",
   selectors: {
     "&[data-focus-visible]": insetFocusRing,

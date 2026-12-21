@@ -1,19 +1,40 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, userEvent } from "storybook/test";
+import { AtomBadge } from "../badge/atom-badge.tsx";
+import { AtomMenu } from "../menu/atom-menu.tsx";
 import { AtomTable, type TableSort } from "./atom-table.tsx";
 
 const columns = [
   { id: "name", label: "Name", isSortable: true },
   { id: "ort", label: "Ort" },
+  { id: "status", label: "Status" },
   { id: "datum", label: "Eingetreten", align: "end", isSortable: true },
+  { id: "aktionen", label: "Aktionen", align: "end" },
 ] as const;
 
 const rows = [
-  { id: "1", cells: ["Anna Becker", "Heidelberg", "01.10.2021"] },
-  { id: "2", cells: ["Jonas Weber", "Freiburg", "15.04.2022"] },
-  { id: "3", cells: ["Lea Hoffmann", "Tübingen", "03.11.2023"] },
-];
+  ["1", "Anna Becker", "Heidelberg", "Aktiv", "01.10.2021"],
+  ["2", "Jonas Weber", "Freiburg", "Ausstehend", "15.04.2022"],
+  ["3", "Lea Hoffmann", "Tübingen", "Aktiv", "03.11.2023"],
+].map(([id = "", name = "", place, status = "", date]) => ({
+  id,
+  cells: [
+    name,
+    place,
+    <AtomBadge
+      key="status"
+      label={status}
+      tone={status === "Aktiv" ? "success" : "warning"}
+    />,
+    date,
+    <AtomMenu
+      key="aktionen"
+      label={`Aktionen für ${name}`}
+      groups={[[{ id: "bearbeiten", label: "Bearbeiten", onAction: fn() }]]}
+    />,
+  ],
+}));
 
 const meta = {
   title: "Atoms/Table",
@@ -42,7 +63,9 @@ export const AlignedToTheStart: Story = {
     columns: [
       { id: "name", label: "Name", align: "start" },
       { id: "ort", label: "Ort", align: "start" },
+      { id: "status", label: "Status", align: "start" },
       { id: "datum", label: "Eingetreten", align: "start" },
+      { id: "aktionen", label: "Aktionen", align: "start" },
     ],
   },
 };
