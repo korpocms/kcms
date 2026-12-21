@@ -78,6 +78,9 @@ final class PluginsApiTest extends DatabaseTestCase
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
         }
         $connection->executeStatement('DELETE FROM packages_installed');
         foreach ($this->registry as $row) {
