@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Database;
 
 use Kcms\Core\Database\PublicApi\DatabaseSnapshot;
+use Kcms\Core\Database\PublicApi\RestoreSnapshotFailure;
+use Kcms\Core\Database\PublicApi\TakeSnapshotFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
 
 /**
  * Snapshots of the update window (ADR 018) against the database, with
@@ -45,18 +49,20 @@ final class DatabaseSnapshotTest extends DatabaseTestCase
 
     public function testARestoreBringsBackRowsWithDefinitionsAndDropsTablesCreatedSince(): void
     {
-        $snapshot = new DatabaseSnapshot($this->persistence);
+        $snapshot = new DatabaseSnapshot($this->persistence, new NullLogger());
         $file = $this->directory->path.'/snapshot.php';
         $before = $this->contents();
 
-        $snapshot->take(['snapshot_test_child', 'snapshot_test_parent'], $file);
+        self::assertNull($snapshot->take(['snapshot_test_child', 'snapshot_test_parent'], $file));
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM snapshot_test_parent WHERE id = 1');
         $connection->executeStatement('ALTER TABLE snapshot_test_parent ADD COLUMN added INT NULL');
         $connection->executeStatement("UPDATE snapshot_test_parent SET name = 'changed'");
         $connection->executeStatement('CREATE TABLE snapshot_test_added (id INT NOT NULL PRIMARY KEY)');
 
-        $snapshot->restore($file, array_values(array_filter($snapshot->tables(), static fn (string $table): bool => str_starts_with($table, 'snapshot_test_'))));
+        $tables = $snapshot->tables();
+        self::assertIsList($tables);
+        self::assertNull($snapshot->restore($file, array_values(array_filter($tables, static fn (string $table): bool => str_starts_with($table, 'snapshot_test_')))));
 
         self::assertSame($before, $this->contents());
         self::assertFalse($this->tableExists('snapshot_test_added'));
@@ -67,16 +73,66 @@ final class DatabaseSnapshotTest extends DatabaseTestCase
 
     public function testAnIncompleteSnapshotIsRefused(): void
     {
-        $snapshot = new DatabaseSnapshot($this->persistence);
+        $snapshot = new DatabaseSnapshot($this->persistence, new NullLogger());
         $file = $this->directory->path.'/snapshot.php';
-        $snapshot->take(['snapshot_test_parent'], $file);
+        self::assertNull($snapshot->take(['snapshot_test_parent'], $file));
         $lines = file($file) ?: [];
         file_put_contents($file, implode('', array_slice($lines, 0, -1)));
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('incomplete');
+        self::assertSame(RestoreSnapshotFailure::Incomplete, $snapshot->restore($file, []));
+    }
 
-        $snapshot->restore($file, []);
+    #[DataProvider('corruptSnapshots')]
+    public function testACorruptSnapshotIsAFailure(string $contents, RestoreSnapshotFailure $expected): void
+    {
+        $file = $this->directory->path.'/snapshot.php';
+        file_put_contents($file, $contents);
+
+        self::assertSame($expected, new DatabaseSnapshot($this->persistence, new NullLogger())->restore($file, []));
+        self::assertEquals(1, $this->persistence->connection()->fetchOne('SELECT @@FOREIGN_KEY_CHECKS'), 'Foreign key checks are on again.');
+    }
+
+    /**
+     * @return iterable<string, array{string, RestoreSnapshotFailure}>
+     */
+    public static function corruptSnapshots(): iterable
+    {
+        $guard = "<?php exit; ?>\n";
+        $table = '{"table":"snapshot_test_parent","create":"CREATE TABLE snapshot_test_parent (id INT NOT NULL PRIMARY KEY)","columns":["id"]}'."\n";
+
+        yield 'no guard line' => ['{"end":0}'."\n", RestoreSnapshotFailure::NotASnapshot];
+
+        yield 'a line that is no JSON' => [$guard.'{"table":'."\n", RestoreSnapshotFailure::InvalidLine];
+
+        yield 'a line that is no object' => [$guard.'"text"'."\n", RestoreSnapshotFailure::InvalidLine];
+
+        yield 'a table line without its definition' => [$guard.'{"table":"snapshot_test_parent"}'."\n", RestoreSnapshotFailure::InvalidTableLine];
+
+        yield 'an invalid table name' => [$guard.'{"table":"x; DROP","create":"","columns":[]}'."\n", RestoreSnapshotFailure::InvalidTableName];
+
+        yield 'an invalid column name' => [$guard.'{"table":"snapshot_test_parent","create":"","columns":["a b"]}'."\n", RestoreSnapshotFailure::InvalidColumnName];
+
+        yield 'invalid Base64' => [$guard.$table.'{"row":[{"b64":"!!"}]}'."\n", RestoreSnapshotFailure::InvalidValue];
+
+        yield 'a nested value' => [$guard.$table.'{"row":[[1]]}'."\n", RestoreSnapshotFailure::InvalidValue];
+
+        yield 'a refused definition' => [$guard.'{"table":"snapshot_test_parent","create":"CREATE NONSENSE","columns":[]}'."\n", RestoreSnapshotFailure::DatabaseFailed];
+    }
+
+    public function testAMissingFileIsAFailure(): void
+    {
+        $snapshot = new DatabaseSnapshot($this->persistence, new NullLogger());
+
+        self::assertSame(RestoreSnapshotFailure::FileNotOpened, $snapshot->restore($this->directory->path.'/missing.php', []));
+        self::assertSame(TakeSnapshotFailure::FileNotOpened, $snapshot->take([], $this->directory->path.'/missing/snapshot.php'));
+    }
+
+    public function testAnInvalidTableNameIsAFailure(): void
+    {
+        $snapshot = new DatabaseSnapshot($this->persistence, new NullLogger());
+
+        self::assertSame(TakeSnapshotFailure::InvalidTableName, $snapshot->take(['x; DROP'], $this->directory->path.'/snapshot.php'));
+        self::assertSame(TakeSnapshotFailure::DatabaseFailed, $snapshot->take(['snapshot_test_missing'], $this->directory->path.'/snapshot.php'));
     }
 
     /**

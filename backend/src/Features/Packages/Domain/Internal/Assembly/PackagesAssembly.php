@@ -64,7 +64,7 @@ final class PackagesAssembly
             new NetworkRepositoryClient($this->http),
             $this->workspace(),
             $this->installation(),
-            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence)),
+            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence, $this->logger)),
             new DatabaseCoreMigrations($this->migrationRunner()),
             $this->recovery(),
             $this->clock,
@@ -83,7 +83,7 @@ final class PackagesAssembly
             $this->updates(),
             $this->workspace(),
             $this->installation(),
-            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence)),
+            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence, $this->logger)),
             $this->clock,
             $this->logger,
         );
