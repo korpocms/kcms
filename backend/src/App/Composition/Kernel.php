@@ -25,6 +25,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
+use Kcms\Core\Network\PublicApi\LoopMarker;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
@@ -523,7 +524,10 @@ final class Kernel
 
         try {
             $log = $this->log();
-            $response = $handler($request)->withHeader(self::CORRELATION_HEADER, $log->correlationId());
+            $response = $this->isLoopback($request, $log)
+                ? new Problem(508, 'Loop Detected', 'The instance sent this request to itself.')->toResponse()
+                : $handler($request);
+            $response = $response->withHeader(self::CORRELATION_HEADER, $log->correlationId());
         } catch (\Throwable $error) {
             if (null === $log) {
                 error_log('kcms '.$error::class.': '.$error->getMessage());
@@ -538,6 +542,21 @@ final class Kernel
             $this->runDueWorkAfterResponse($log);
         }
         $log?->flush();
+    }
+
+    /**
+     * Whether the request carries this instance's loop marker, which only
+     * its own outgoing requests send (ADR 024). Such a request is
+     * answered with 508 and logged, so a loopback fails fast.
+     */
+    private function isLoopback(Request $request, Log $log): bool
+    {
+        if (!LoopMarker::isOwn($request->header(LoopMarker::HEADER), $this->paths->dataDirectory)) {
+            return false;
+        }
+        $log->channel('network')->error('Loopback request rejected', ['path' => $request->path]);
+
+        return true;
     }
 
     /**
