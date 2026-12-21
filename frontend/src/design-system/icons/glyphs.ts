@@ -1,6 +1,8 @@
 import {
+  Calendar,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   ChevronsUpDown,
@@ -31,17 +33,20 @@ const ELEMENTS: ReadonlySet<string> = new Set([
  * implementation detail of this file.
  */
 export const glyphs: {
+  readonly calendar: IconGlyph;
   readonly check: IconGlyph;
   readonly alertCircle: IconGlyph;
   readonly plus: IconGlyph;
   readonly info: IconGlyph;
   readonly more: IconGlyph;
+  readonly chevronLeft: IconGlyph;
   readonly chevronRight: IconGlyph;
   readonly chevronDown: IconGlyph;
   readonly chevronUp: IconGlyph;
   readonly chevronUpDown: IconGlyph;
   readonly minus: IconGlyph;
 } = {
+  calendar: glyph("calendar", Calendar),
   check: glyph("check", Check),
   chevronUp: glyph("chevron-up", ChevronUp),
   chevronUpDown: glyph("chevron-up-down", ChevronsUpDown),
@@ -50,6 +55,7 @@ export const glyphs: {
   plus: glyph("plus", Plus),
   info: glyph("info", Info),
   more: glyph("more", Ellipsis),
+  chevronLeft: glyph("chevron-left", ChevronLeft),
   chevronRight: glyph("chevron-right", ChevronRight),
   chevronDown: glyph("chevron-down", ChevronDown),
 };

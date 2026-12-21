@@ -53,7 +53,7 @@ const meta = preview.meta({
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
     await userEvent.click(
-      canvas.getByRole("button", { name: "Neue Charge oder neues Amt" }),
+      canvas.getAllByRole("button", { name: "Neue Charge oder neues Amt" })[0],
     );
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
   },
@@ -64,7 +64,8 @@ export const Existing = meta.story({
     state: { ...existing, toast: { kind: "shown", key: 1, change: "deleted" } },
   },
   play: async ({ args, canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Bearbeiten" }));
+    const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
+    await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
   },
 });

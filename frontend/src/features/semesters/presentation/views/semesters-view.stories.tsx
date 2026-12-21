@@ -105,7 +105,9 @@ export const Existing = meta.story({
     state: { ...existing, toast: { kind: "shown", key: 1, change: "saved" } },
   },
   play: async ({ args, canvas }) => {
-    await expect(canvas.getByText("Aktuelles Semester")).toBeVisible();
+    for (const badge of canvas.getAllByText("Aktuelles Semester")) {
+      await expect(badge).toBeVisible();
+    }
     const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
     await userEvent.click(remove);
     await expect(args.onRemoveAssignment).toHaveBeenCalledWith("p-1|m-1");
@@ -122,13 +124,21 @@ export const Create = meta.story({
         form: {
           ...form,
           displayName: "",
-          startsOn: "1.10.",
+          startsOn: "",
           nameProblem: "invalid",
           startsOnProblem: "invalid",
           endsOnProblem: "invalid",
         },
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    for (const day of dialog.getAllByRole("spinbutton", {
+      name: /Tag, Beginn/,
+    })) {
+      await expect(day).toHaveAttribute("aria-invalid", "true");
+    }
   },
 });
 
@@ -160,7 +170,8 @@ export const ConfirmDelete = meta.story({
   },
   play: async ({ args, canvasElement }) => {
     const dialog = within(canvasElement.ownerDocument.body);
-    await userEvent.click(dialog.getByRole("button", { name: "Löschen" }));
+    const [confirm] = dialog.getAllByRole("button", { name: "Löschen" });
+    await userEvent.click(confirm);
     await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
   },
 });

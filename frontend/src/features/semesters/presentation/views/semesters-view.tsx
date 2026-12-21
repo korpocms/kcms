@@ -1,17 +1,18 @@
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
@@ -253,25 +254,13 @@ function semesterList(
           items={list.semesters.map((semester) => ({
             id: semester.id,
             label: semester.displayName,
-            detail: periodText(semester, messages, period),
+            detail: period(semester),
+            badges: currentBadges(semester, messages.semesters.currentShort),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
         />
       );
-  }
-}
-
-function periodText(
-  semester: SemesterItem,
-  messages: Messages,
-  period: (semester: SemesterItem) => string,
-): string {
-  switch (semester.isCurrent) {
-    case true:
-      return messages.semesters.currentPeriodText(period(semester));
-    case false:
-      return period(semester);
   }
 }
 
@@ -298,8 +287,11 @@ function detail(
       const semester = state.detail.semester;
       return (
         <>
-          <AtomText text={semester.displayName} font="title" element="h2" />
-          {currentBadge(semester, messages)}
+          <MolTitleMessage
+            title={semester.displayName}
+            message={period(semester)}
+            badges={currentBadges(semester, messages.semesters.current)}
+          />
           <OrgDataSection
             title={messages.semesters.list}
             rows={[
@@ -368,12 +360,16 @@ function nothingSelected(
   }
 }
 
-function currentBadge(semester: SemesterItem, messages: Messages): ReactNode {
+/** The badge that marks the current semester, with the given text. */
+function currentBadges(
+  semester: SemesterItem,
+  label: string,
+): readonly { label: string; tone: BadgeToneRole }[] {
   switch (semester.isCurrent) {
     case true:
-      return <AtomBadge label={messages.semesters.current} tone="primary" />;
+      return [{ label, tone: "primary" }];
     case false:
-      return null;
+      return [];
   }
 }
 
@@ -477,19 +473,17 @@ function semesterFields(
         isRequired={true}
         error={fieldError(form.nameProblem, messages.common.nameMissing)}
       />
-      <MolTextField
+      <MolDateField
         label={messages.semesters.startsOn}
         value={form.startsOn}
         onChange={props.onStartsOnChange}
-        autoComplete="off"
         isRequired={true}
         error={fieldError(form.startsOnProblem, messages.semesters.dateInvalid)}
       />
-      <MolTextField
+      <MolDateField
         label={messages.semesters.endsOn}
         value={form.endsOn}
         onChange={props.onEndsOnChange}
-        autoComplete="off"
         isRequired={true}
         error={fieldError(form.endsOnProblem, messages.semesters.dateInvalid)}
       />

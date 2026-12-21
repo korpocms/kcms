@@ -40,13 +40,13 @@ export const semestersMessages = defineCatalog({
       newTitle: "Neues Semester",
       editTitle: "Semester bearbeiten",
       current: "Aktuelles Semester",
+      currentShort: "Aktuell",
       period: "Zeitraum",
-      startsOn: "Beginn (JJJJ-MM-TT)",
-      endsOn: "Ende (JJJJ-MM-TT)",
-      dateInvalid: "Bitte gib ein Datum in der Form JJJJ-MM-TT an.",
+      startsOn: "Beginn",
+      endsOn: "Ende",
+      dateInvalid: "Bitte gib ein vollständiges Datum an.",
       periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
-      currentPeriodText: (period: string): string => `${period} · aktuell`,
       delete: "Semester löschen",
       deleteTitle: "Semester löschen?",
       deleteDescription: (name: string): string =>
