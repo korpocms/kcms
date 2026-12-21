@@ -19,6 +19,6 @@ final readonly class DatabasePluginMigrations implements PluginMigrations
 
     public function migrate(string $pluginId, string $namespace, string $directory): array
     {
-        return $this->runner->migrate(new MigrationSet('plugin_'.str_replace('-', '_', $pluginId).'_migrations', $namespace, $directory));
+        return $this->runner->migrate(MigrationSet::plugin($pluginId, $namespace, $directory));
     }
 }

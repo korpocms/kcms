@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Network\PublicApi\HttpClient;
+use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Packages\Domain\Extensions\PluginFrontend;
@@ -13,6 +16,8 @@ use Kcms\Features\Packages\Domain\Extensions\PluginFrontends;
 use Kcms\Features\Packages\Domain\Extensions\PluginInspector;
 use Kcms\Features\Packages\Domain\Extensions\PluginNavigationEntry;
 use Kcms\Features\Packages\Domain\Internal\Assembly\PackagesAssembly;
+use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
+use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
 use Kcms\Features\Packages\Domain\Model\PluginRecord;
 use Kcms\Features\Packages\Domain\Model\PluginRejected;
 use Kcms\Features\Packages\Domain\Model\PluginState;
@@ -20,8 +25,10 @@ use Kcms\Features\Packages\Domain\Model\UnknownPlugin;
 use Psr\Log\LoggerInterface;
 
 /**
- * The installed plugins and their lifecycle (ADR 013). Administrators
- * list, enable, and disable plugins with the permission packages.manage.
+ * The installed plugins and their lifecycle (ADR 013), and the updates of
+ * the core and the plugins (ADR 017, ADR 018). Administrators list,
+ * enable, and disable plugins with the permission packages.manage; updates
+ * run as scheduled work without a caller.
  *
  * Two methods serve the plugin runtime in app and are unprotected on
  * purpose: which plugins are loaded must not depend on the caller,
@@ -34,8 +41,8 @@ final class PackagesFacade
     private ?PackagesAssembly $assembly = null;
 
     /**
-     * @param list<string> $linkedDirectories  the absolute plugin directories linked in the development release
-     * @param bool         $developmentRelease whether this is the development release, the only one that loads linked plugins
+     * @param list<string> $linkedDirectories the absolute plugin directories linked in the development release, the only one that loads them
+     * @param string       $documentRoot      the directory of the front controllers and the paths file, which updates switch
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -45,8 +52,45 @@ final class PackagesFacade
         private readonly PluginInspector $inspector,
         private readonly PluginFrontends $frontends,
         private readonly array $linkedDirectories,
-        private readonly bool $developmentRelease,
+        private readonly InstallationConfiguration $configuration,
+        private readonly string $documentRoot,
+        private readonly HttpClient $http,
     ) {}
+
+    /**
+     * The scheduled jobs of updates (ADR 018, ADR 033): the update check
+     * every six hours and the update run, which continues open updates
+     * step by step. Unprotected for the composition in app: scheduled work
+     * runs without a caller.
+     *
+     * @return list<Job>
+     */
+    #[Unprotected]
+    public function jobs(): array
+    {
+        return [
+            new UpdateCheckJob(fn (): UpdateCheck => $this->assembly()->updateCheck()),
+            new UpdateRunJob(fn (): UpdateRunner => $this->assembly()->updateRunner()),
+        ];
+    }
+
+    /**
+     * Settles the update whose new code is active (ADR 017): runs the smoke
+     * test in this first request on the new code and completes the update,
+     * or rolls it back. Unprotected for the kernel in app: the request that
+     * settles is any request, also an anonymous one, and it never returns
+     * data.
+     *
+     * @param string              $updateId  the update the pause names
+     * @param \Closure(): ?string $smokeTest the problem of the new code, or null if it is healthy
+     *
+     * @return bool whether the pause ended with the new code active
+     */
+    #[Unprotected]
+    public function settleUpdate(string $updateId, \Closure $smokeTest): bool
+    {
+        return $this->assembly()->updateVerification()->settle($updateId, $smokeTest);
+    }
 
     /**
      * The installed plugins and, in the development release, the linked
@@ -176,7 +220,9 @@ final class PackagesFacade
             $this->logger,
             $this->inspector,
             $this->linkedDirectories,
-            $this->developmentRelease,
+            $this->configuration,
+            $this->documentRoot,
+            $this->http,
         );
     }
 }
