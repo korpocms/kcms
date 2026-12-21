@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\Access;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
@@ -39,21 +40,22 @@ final class AccessApiTest extends DatabaseTestCase
     {
         parent::setUp();
         new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
-        mkdir($this->dataDirectory.'/config', 0o777, true);
+        // A finished setup (ADR 025): only then are the Access operations routed.
+        new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']);
         $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
     }
 
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
-        foreach (['access_session', 'access_login_attempt', 'access_user'] as $table) {
-            $connection->executeStatement('DELETE FROM '.$table);
-        }
+        $this->restoreAccessRows();
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
         }
+        @unlink($this->dataDirectory.'/config/installation.php');
         @rmdir($this->dataDirectory.'/config');
         @rmdir($this->dataDirectory);
         parent::tearDown();

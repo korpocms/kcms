@@ -7,6 +7,8 @@
 public/app/
 # Written per installation (ADR 019); in development by docker/php/dev-entrypoint.sh
 public/kcms-paths.php
+# The setup code of ADR 025, written by the setup and deleted when it ends
+public/kcms-setup-code.php
 backend/var/
 
 *storybook.log

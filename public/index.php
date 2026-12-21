@@ -19,4 +19,4 @@ if (!is_array($kcmsPaths) || !is_string($kcmsPaths['code'] ?? null)) {
 
 require $kcmsPaths['code'].'/backend/vendor/autoload.php';
 
-Kernel::fromPathsFile($kcmsPaths)->handlePublicPage();
+Kernel::fromPathsFile($kcmsPaths, __DIR__)->handlePublicPage();

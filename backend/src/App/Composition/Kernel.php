@@ -6,6 +6,7 @@ namespace Kcms\App\Composition;
 
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
+use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
@@ -27,6 +28,8 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
+use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
 
 /**
  * Builds the application for one request and handles it. The front
@@ -36,6 +39,10 @@ use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
  * Core modules and facades are wired by hand through memoized methods, so
  * a request builds only what it uses. The database, for example, is
  * connected only when an operation or the log sink needs it.
+ *
+ * Until the setup is finished (ADR 025), only the setup operations and
+ * the health check are routed, and every caller is anonymous: the session
+ * is not looked up, so no feature touches a database that may not exist.
  */
 final class Kernel
 {
@@ -57,20 +64,26 @@ final class Kernel
 
     private ?AccessFacade $access = null;
 
+    private ?InstallationFacade $installation = null;
+
     /**
      * @param array<string, string> $environment
+     * @param null|string           $documentRoot the directory of the front controllers; public/ of the code directory if null
      */
     public function __construct(
         private readonly InstallationPaths $paths,
         private readonly array $environment = [],
+        private readonly ?string $documentRoot = null,
     ) {}
 
     /**
      * The kernel for the array the paths file returned.
+     *
+     * @param string $documentRoot the directory of the front controllers and the paths file
      */
-    public static function fromPathsFile(mixed $paths): self
+    public static function fromPathsFile(mixed $paths, string $documentRoot): self
     {
-        return new self(InstallationPaths::fromPathsFile($paths), getenv());
+        return new self(InstallationPaths::fromPathsFile($paths), getenv(), $documentRoot);
     }
 
     /**
@@ -195,6 +208,20 @@ final class Kernel
     }
 
     /**
+     * The Installation facade: the setup flow and whether it is finished.
+     */
+    public function installation(): InstallationFacade
+    {
+        return $this->installation ??= new InstallationFacade(
+            $this->configuration(),
+            $this->documentRoot ?? $this->paths->codeDirectory.'/public',
+            $this->clock(),
+            $this->log()->channel('installation'),
+            new AccessFirstAdministratorCreator($this->lazyAccess()),
+        );
+    }
+
+    /**
      * Every registered permission: the cases of each feature's permission
      * enum (ADR 027). Plugin permissions are added with the plugin
      * contract.
@@ -228,21 +255,34 @@ final class Kernel
         return glob($this->paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [];
     }
 
+    /**
+     * The Access facade, created on first use. The setup needs it only for
+     * its last step, when the database is configured and migrated.
+     */
+    private function lazyAccess(): AccessFacade
+    {
+        return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
+            fn (): AccessFacade => $this->access() ?? throw new \LogicException('No database is configured.'),
+        );
+    }
+
     private function apiRouter(): ApiRouter
     {
+        $installed = $this->installation()->isInstalled();
+
         return new ApiRouter(
-            $this->operations(),
+            $this->operations($installed),
             new OriginCheck($this->configuration()->instanceOrigins()),
             new HealthCheck($this->persistence()),
-            new SessionAuthenticator($this->access(), $this->security(), $this->log()),
+            new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
     }
 
-    private function operations(): OperationRegistry
+    private function operations(bool $installed): OperationRegistry
     {
         $operations = new OperationRegistry();
-        foreach ($this->apiEntries() as $entry) {
+        foreach ($this->apiEntries($installed) as $entry) {
             $operations->registerRoutes($entry);
         }
 
@@ -250,15 +290,20 @@ final class Kernel
     }
 
     /**
-     * The API entries of the features, each created with its facade.
+     * The API entries of the features, each created with its facade. Until
+     * the setup is finished, only the setup operations exist.
      *
      * @return list<ApiRoutes>
      */
-    private function apiEntries(): array
+    private function apiEntries(bool $installed): array
     {
-        $access = $this->access();
+        $entries = [new InstallationApiEntry($this->installation())];
+        $access = $installed ? $this->access() : null;
+        if (null !== $access) {
+            $entries[] = new AccessApiEntry($access);
+        }
 
-        return null === $access ? [] : [new AccessApiEntry($access)];
+        return $entries;
     }
 
     /**
