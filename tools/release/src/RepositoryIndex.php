@@ -46,19 +46,21 @@ final readonly class RepositoryIndex
     }
 
     /**
-     * Adds a new entry to the publisher's release records. Packages are
-     * sorted by id, then by version precedence, so equal input always
-     * produces the same bytes.
+     * Builds the index from the publisher's release records, plus a new
+     * entry if one is being published. Packages are sorted by id, then by
+     * version precedence, so equal input always produces the same bytes.
+     * With $keepRecent, only the versions Retention selects are listed;
+     * duplicates are checked over all records before that.
      *
      * @param list<PackageEntry> $records
      */
-    public static function build(string $repository, array $records, PackageEntry $new, int $sequence, int $previousSequence, ?string $expires = null): self
+    public static function build(string $repository, array $records, ?PackageEntry $new, int $sequence, int $previousSequence, ?string $expires = null, ?int $keepRecent = null): self
     {
         if ($sequence <= $previousSequence) {
             throw new \InvalidArgumentException(sprintf('Sequence %d must be greater than the last published sequence %d.', $sequence, $previousSequence));
         }
 
-        $packages = [...$records, $new];
+        $packages = null === $new ? $records : [...$records, $new];
         usort($packages, static function (PackageEntry $a, PackageEntry $b): int {
             $byId = strcmp($a->id, $b->id);
 
@@ -73,6 +75,10 @@ final readonly class RepositoryIndex
             if ($previous->id === $current->id && 0 === SemVer::compare($previous->version, $current->version)) {
                 throw new \InvalidArgumentException(sprintf('Package %s %s already exists.', $current->id, $current->version));
             }
+        }
+
+        if (null !== $keepRecent) {
+            $packages = Retention::select($packages, $keepRecent);
         }
 
         return new self($repository, $sequence, $packages, $expires);
