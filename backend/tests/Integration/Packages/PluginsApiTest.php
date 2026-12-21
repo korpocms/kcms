@@ -83,9 +83,15 @@ final class PluginsApiTest extends DatabaseTestCase
         foreach ($this->registry as $row) {
             $connection->insert('packages_installed', $row);
         }
-        if ($this->tableExists(self::NOTES)) {
+        if (null !== $this->notes) {
+            // The notes table existed before; a test that never enabled
+            // the plugin leaves it dropped, so its migration recreates it.
+            if (!$this->tableExists(self::NOTES)) {
+                $connection->executeStatement('DROP TABLE IF EXISTS '.self::HISTORY);
+                new MigrationRunner($this->persistence, new NullLogger())->migrate(new MigrationSet(self::HISTORY, 'KcmsPlugin\Example\Migrations', dirname(__DIR__, 4).'/plugins/example/backend/migrations'));
+            }
             $connection->executeStatement('DELETE FROM '.self::NOTES);
-            foreach ($this->notes ?? [] as $row) {
+            foreach ($this->notes as $row) {
                 $connection->insert(self::NOTES, $row);
             }
         }
