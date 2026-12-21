@@ -107,9 +107,9 @@ final readonly class SqlSemesterStore implements SemesterStore
     public function assignments(string $semesterId): array
     {
         return array_map(
-            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref')),
+            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref'), '1' === self::string($row, 'is_discharged')),
             $this->persistence->fetchAll(
-                'SELECT a.position_id, a.member_ref FROM semesters_assignment a
+                'SELECT a.position_id, a.member_ref, a.is_discharged FROM semesters_assignment a
                 JOIN semesters_position p ON p.id = a.position_id
                 WHERE a.semester_id = ? ORDER BY p.sort_order, p.display_name, a.member_ref',
                 [$semesterId],
@@ -130,6 +130,14 @@ final readonly class SqlSemesterStore implements SemesterStore
         $this->persistence->executeStatement(
             'INSERT IGNORE INTO semesters_assignment (semester_id, position_id, member_ref) VALUES (?, ?, ?)',
             [$semesterId, $assignment->positionId, $assignment->memberId],
+        );
+    }
+
+    public function setDischarged(string $semesterId, Assignment $assignment): void
+    {
+        $this->persistence->executeStatement(
+            'UPDATE semesters_assignment SET is_discharged = ? WHERE semester_id = ? AND position_id = ? AND member_ref = ?',
+            [$assignment->isDischarged ? 1 : 0, $semesterId, $assignment->positionId, $assignment->memberId],
         );
     }
 

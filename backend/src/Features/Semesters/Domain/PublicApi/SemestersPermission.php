@@ -15,6 +15,7 @@ enum SemestersPermission: string implements Permission
 {
     case View = 'semesters.view';
     case Manage = 'semesters.manage';
+    case Discharge = 'semesters.discharge';
 
     public function permissionName(): string
     {
@@ -45,6 +46,7 @@ enum SemestersPermission: string implements Permission
         return match ($this) {
             self::View => 'Semester ansehen',
             self::Manage => 'Semester verwalten',
+            self::Discharge => 'Chargen dechargieren',
         };
     }
 
@@ -56,6 +58,7 @@ enum SemestersPermission: string implements Permission
         return match ($this) {
             self::View => 'Semester, Funktionen und ihre Besetzung ansehen.',
             self::Manage => 'Semester und Funktionen anlegen, ändern, besetzen und löschen.',
+            self::Discharge => 'Chargen als dechargiert eintragen oder das zurücknehmen, außer die eigenen.',
         };
     }
 
@@ -75,7 +78,8 @@ enum SemestersPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::Manage => [self::View],
+            self::Manage => [self::View, self::Discharge],
+            self::Discharge => [self::View],
             default => [],
         };
     }

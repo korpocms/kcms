@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type SemesterItem,
@@ -47,11 +47,19 @@ const existing: SemestersState = {
         id: "p-1|m-1",
         position: { kind: "known", name: "Senior" },
         member: { kind: "known", name: "Max Muster" },
+        charge: "pending",
+      },
+      {
+        id: "p-3|m-3",
+        position: { kind: "known", name: "Fuchsmajor" },
+        member: { kind: "known", name: "Erika Beispiel" },
+        charge: "discharged",
       },
       {
         id: "p-2|m-2",
         position: { kind: "unknown" },
         member: { kind: "unknown" },
+        charge: "none",
       },
     ],
   },
@@ -82,6 +90,7 @@ const meta = preview.meta({
     onDelete: fn(),
     onAssign: fn(),
     onRemoveAssignment: fn(),
+    onDischarge: fn(),
     onDisplayNameChange: fn(),
     onStartsOnChange: fn(),
     onEndsOnChange: fn(),
@@ -108,9 +117,17 @@ export const Existing = meta.story({
     for (const badge of canvas.getAllByText("Aktuelles Semester")) {
       await expect(badge).toBeVisible();
     }
-    const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
-    await userEvent.click(remove);
-    await expect(args.onRemoveAssignment).toHaveBeenCalledWith("p-1|m-1");
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Senior: Max Muster",
+    });
+    await userEvent.click(actions);
+    const menu = await screen.findByRole("menu", {
+      name: "Aktionen für Senior: Max Muster",
+    });
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Dechargieren" }),
+    );
+    await expect(args.onDischarge).toHaveBeenCalledWith("p-1|m-1", true);
     await expect(
       canvas.getAllByRole("heading", { name: "Gefahrenbereich" })[0],
     ).toBeVisible();

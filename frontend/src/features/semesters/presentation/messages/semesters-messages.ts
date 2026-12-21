@@ -16,6 +16,7 @@ export const semestersMessages = defineCatalog({
       invalidPeriod:
         "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      ownCharge: "Die eigene Charge kann nur jemand anderes dechargieren.",
       save: "Speichern",
       cancel: "Abbrechen",
       edit: "Bearbeiten",
@@ -59,6 +60,12 @@ export const semestersMessages = defineCatalog({
       assignment: (position: string, member: string): string =>
         `${position}: ${member}`,
       unknown: "Unbekannt",
+      discharged: "Dechargiert",
+      notDischarged: "Nicht dechargiert",
+      discharge: "Dechargieren",
+      undoDischarge: "Dechargierung zurücknehmen",
+      assignmentActions: (assignment: string): string =>
+        `Aktionen für ${assignment}`,
       addAssignmentTitle: "Funktion besetzen",
       position: "Funktion",
       member: "Mitglied",

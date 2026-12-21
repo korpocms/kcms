@@ -17,6 +17,8 @@ type Schemas = components["schemas"];
 const UNPROCESSABLE = 422;
 /** SemestersErrorCode InvalidPeriod of the Semesters API spec. */
 const INVALID_PERIOD = 4;
+/** SemestersErrorCode OwnCharge of the Semesters API spec. */
+const OWN_CHARGE = 7;
 
 /**
  * The SemestersGateway on the Semesters operations of the API (PRD 005).
@@ -32,7 +34,14 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
       return "done";
     } catch (error) {
       if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-        return error.code === INVALID_PERIOD ? "invalid-period" : "refused";
+        switch (error.code) {
+          case INVALID_PERIOD:
+            return "invalid-period";
+          case OWN_CHARGE:
+            return "own-charge";
+          default:
+            return "refused";
+        }
       }
       throw error;
     }
@@ -77,6 +86,9 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     },
     removeAssignment(assignment) {
       return change("v1/semesters.assignments.remove", { ...assignment });
+    },
+    discharge(discharge) {
+      return change("v1/semesters.assignments.discharge", { ...discharge });
     },
     async members(): Promise<readonly MemberChoice[]> {
       const body: Body<"v1/semesters.members.list"> = {};

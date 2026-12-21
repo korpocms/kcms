@@ -75,6 +75,18 @@ hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
 held.
 
+### The Convent discharges Chargen
+
+Each Charge held in a semester is either discharged ("dechargiert") or
+not; an Amt never is. In the semester's list of Funktionsträger, every
+Charge shows "Dechargiert" or "Nicht dechargiert", and its menu offers
+"Dechargieren" or "Dechargierung zurücknehmen". This needs the
+permission "Chargen dechargieren", which can be granted like any other,
+for example to the Senior or to an Amt "Dechargierungskommission"
+whose holders then discharge while they hold it. It covers every
+semester. Nobody discharges their own Charge, whatever their
+permissions. Whoever may manage semesters may also discharge.
+
 ### Rights are ticked on statuses and positions
 
 When an administrator selects a position or a status, its details show

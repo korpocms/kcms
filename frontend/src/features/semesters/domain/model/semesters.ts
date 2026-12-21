@@ -16,6 +16,8 @@ export type Assignment = {
   readonly positionId: string;
   readonly memberId: string;
   readonly memberName: string;
+  /** Whether the Convent discharged this Charge; false for an Amt. */
+  readonly isDischarged: boolean;
 };
 
 /**
@@ -51,4 +53,8 @@ export type MemberChoice = {
  * How a change ended: done, refused because the period is invalid or
  * overlaps another semester, or refused for another reason.
  */
-export type ChangeOutcome = "done" | "invalid-period" | "refused";
+export type ChangeOutcome =
+  | "done"
+  | "invalid-period"
+  | "own-charge"
+  | "refused";

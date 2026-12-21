@@ -10,6 +10,7 @@ use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Internal\Assembly\SemestersAssembly;
+use Kcms\Features\Semesters\Domain\Internal\OwnMember;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
@@ -18,7 +19,8 @@ use Kcms\Features\Semesters\Domain\Model\SemestersRejection;
 
 /**
  * Semesters, positions, and who holds which position in a semester
- * (PRD 005). Reading needs semesters.view, changing semesters.manage.
+ * (PRD 005). Reading needs semesters.view, changing semesters.manage,
+ * discharging Chargen semesters.discharge.
  * Member names come from the MemberDirectory, which may check
  * permissions of its own.
  */
@@ -159,6 +161,21 @@ final class SemestersFacade
     }
 
     /**
+     * Marks a held Charge as discharged by the Convent, or takes that back.
+     * Needs semesters.discharge; nobody changes their own.
+     *
+     * @throws SemestersFailed if the semester does not exist, the member does not hold the position in it, the position is no Charge, or the Charge is the caller's own
+     */
+    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged): SemesterDetails
+    {
+        $this->security->require(SemestersPermission::Discharge);
+        $own = $this->security->principal()->belongsTo(new OwnMember($memberId));
+        self::attempt(fn () => $this->assembly()->semesters()->discharge($semesterId, $positionId, $memberId, $discharged, $own));
+
+        return $this->details($semesterId);
+    }
+
+    /**
      * @return list<MemberChoice>
      */
     public function memberChoices(): array
@@ -180,7 +197,7 @@ final class SemestersFacade
         return new SemesterDetails(
             self::semesterView($semester),
             array_map(
-                static fn (Assignment $assignment): AssignmentView => new AssignmentView($assignment->positionId, $assignment->memberId, $names[$assignment->memberId] ?? ''),
+                static fn (Assignment $assignment): AssignmentView => new AssignmentView($assignment->positionId, $assignment->memberId, $names[$assignment->memberId] ?? '', $assignment->isDischarged),
                 $semesters->assignments($id),
             ),
         );
@@ -206,6 +223,8 @@ final class SemestersFacade
                 SemestersRejection::UnknownMember => SemestersProblem::UnknownMember,
                 SemestersRejection::InvalidPeriod => SemestersProblem::InvalidPeriod,
                 SemestersRejection::InUse => SemestersProblem::InUse,
+                SemestersRejection::NotACharge => SemestersProblem::NotACharge,
+                SemestersRejection::OwnCharge => SemestersProblem::OwnCharge,
             }, $rejected->getMessage(), $rejected);
         }
     }

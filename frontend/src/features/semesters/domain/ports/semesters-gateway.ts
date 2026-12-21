@@ -39,5 +39,11 @@ export type SemestersGateway = {
     readonly positionId: string;
     readonly memberId: string;
   }): Promise<ChangeOutcome>;
+  discharge(discharge: {
+    readonly semesterId: string;
+    readonly positionId: string;
+    readonly memberId: string;
+    readonly isDischarged: boolean;
+  }): Promise<ChangeOutcome>;
   members(): Promise<readonly MemberChoice[]>;
 };

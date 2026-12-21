@@ -20,6 +20,7 @@ export type SemesterDetails = {
     readonly positionId: string;
     readonly memberId: string;
     readonly memberName: string;
+    readonly isDischarged: boolean;
   }[];
 };
 
@@ -47,7 +48,11 @@ export type MemberChoiceEntry = {
 /**
  * How a change ended.
  */
-export type SemestersChangeOutcome = "done" | "invalid-period" | "refused";
+export type SemestersChangeOutcome =
+  | "done"
+  | "invalid-period"
+  | "own-charge"
+  | "refused";
 
 /**
  * The Semesters feature for the rest of the frontend (PRD 005):
@@ -88,6 +93,13 @@ export type SemestersFacade = {
     positionId: string,
     memberId: string,
   ): Promise<SemestersChangeOutcome>;
+  /** Marks a held Charge as discharged, or takes that back. */
+  discharge(
+    semesterId: string,
+    positionId: string,
+    memberId: string,
+    isDischarged: boolean,
+  ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
 };
 
@@ -122,6 +134,8 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
       gateway().addAssignment({ semesterId, positionId, memberId }),
     removeAssignment: (semesterId, positionId, memberId) =>
       gateway().removeAssignment({ semesterId, positionId, memberId }),
+    discharge: (semesterId, positionId, memberId, isDischarged) =>
+      gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
     members: () => gateway().members(),
   };
 }

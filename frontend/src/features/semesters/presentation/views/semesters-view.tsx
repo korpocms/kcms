@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
+import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
@@ -17,7 +18,10 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
@@ -26,7 +30,12 @@ import { semestersMessages } from "../messages/semesters-messages";
  * Why the last change was not done, shown in the open dialog or on the
  * page.
  */
-export type ChangeNotice = "none" | "invalid-period" | "refused" | "failed";
+export type ChangeNotice =
+  | "none"
+  | "invalid-period"
+  | "own-charge"
+  | "refused"
+  | "failed";
 
 /**
  * What a change that was done did, told by a short toast.
@@ -115,6 +124,8 @@ export type SemesterDetailState =
         readonly id: string;
         readonly position: KnownName;
         readonly member: KnownName;
+        /** An Amt has none; a Charge is pending until discharged. */
+        readonly charge: "none" | "pending" | "discharged";
       }[];
     };
 
@@ -165,6 +176,7 @@ type Props = {
   onDelete: () => void;
   onAssign: () => void;
   onRemoveAssignment: (assignmentId: string) => void;
+  onDischarge: (assignmentId: string, isDischarged: boolean) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
   onEndsOnChange: (value: string) => void;
@@ -317,17 +329,9 @@ function detail(
           <OrgItemList
             label={messages.semesters.assignments}
             emptyText={messages.semesters.assignmentsEmpty}
-            items={state.detail.assignments.map((assignment) => ({
-              id: assignment.id,
-              label: messages.semesters.assignment(
-                name(assignment.position, messages),
-                name(assignment.member, messages),
-              ),
-            }))}
-            action={{
-              label: messages.common.remove,
-              onPress: props.onRemoveAssignment,
-            }}
+            items={state.detail.assignments.map((assignment) =>
+              assignmentItem(assignment, props, messages),
+            )}
           />
           <OrgDangerZone
             title={messages.common.dangerZone}
@@ -522,6 +526,77 @@ function pageNotice(state: SemestersState, messages: Messages): ReactNode {
   }
 }
 
+type AssignmentEntry = Extract<
+  SemesterDetailState,
+  { kind: "existing" }
+>["assignments"][number];
+
+function assignmentItem(
+  assignment: AssignmentEntry,
+  props: Props,
+  messages: Messages,
+): ItemListItem {
+  const label = messages.semesters.assignment(
+    name(assignment.position, messages),
+    name(assignment.member, messages),
+  );
+  const remove: MenuAction = {
+    id: "remove",
+    label: messages.common.remove,
+    onAction: () => props.onRemoveAssignment(assignment.id),
+    appearance: "danger",
+  };
+  switch (assignment.charge) {
+    case "none":
+      return {
+        id: assignment.id,
+        label,
+        actions: {
+          label: messages.semesters.assignmentActions(label),
+          groups: [[remove]],
+        },
+      };
+    case "pending":
+      return {
+        id: assignment.id,
+        label,
+        badges: [{ label: messages.semesters.notDischarged, tone: "warning" }],
+        actions: {
+          label: messages.semesters.assignmentActions(label),
+          groups: [
+            [
+              {
+                id: "discharge",
+                label: messages.semesters.discharge,
+                onAction: () => props.onDischarge(assignment.id, true),
+              },
+            ],
+            [remove],
+          ],
+        },
+      };
+    case "discharged":
+      return {
+        id: assignment.id,
+        label,
+        badges: [{ label: messages.semesters.discharged, tone: "success" }],
+        actions: {
+          label: messages.semesters.assignmentActions(label),
+          groups: [
+            [
+              {
+                id: "undo-discharge",
+                label: messages.semesters.undoDischarge,
+                onAction: () => props.onDischarge(assignment.id, false),
+              },
+            ],
+            [remove],
+          ],
+        },
+      };
+  }
+}
+
 /**
  * The notice of a change that was not done.
  */
@@ -534,6 +609,8 @@ export function changeNotice(
       return null;
     case "invalid-period":
       return <MolNotice tone="danger" text={messages.common.invalidPeriod} />;
+    case "own-charge":
+      return <MolNotice tone="danger" text={messages.common.ownCharge} />;
     case "refused":
       return <MolNotice tone="danger" text={messages.common.refused} />;
     case "failed":

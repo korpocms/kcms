@@ -181,6 +181,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/semesters.assignments.discharge": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Discharge a Charge, or take that back.
+     * @description Records whether the Convent discharged the member from the Charge they hold in the semester. Nobody changes their own. Needs semesters.discharge.
+     */
+    readonly post: operations["v1/semesters.assignments.discharge"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/semesters.members.list": {
     readonly parameters: {
       readonly query?: never;
@@ -231,12 +251,21 @@ export interface components {
       readonly memberId: string;
       /** @description The member's name, or an empty string if it is gone. */
       readonly memberName: string;
+      /** @description Whether the Convent discharged this Charge. Always false for an Amt. */
+      readonly isDischarged: boolean;
     };
     /** @description A member and a position in a semester. */
     readonly AssignmentInput: {
       readonly semesterId: string;
       readonly positionId: string;
       readonly memberId: string;
+    };
+    /** @description A Charge held in a semester, and whether it is discharged. */
+    readonly DischargeInput: {
+      readonly semesterId: string;
+      readonly positionId: string;
+      readonly memberId: string;
+      readonly isDischarged: boolean;
     };
     /** @description The members that can hold a position. */
     readonly MemberChoiceList: {
@@ -662,6 +691,42 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
       /** @description SemestersErrorCode UnknownSemester: no semester has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/semesters.assignments.discharge": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DischargeInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The semester with its assignments. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SemesterDetails"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+      /** @description SemestersErrorCode UnknownSemester: no semester has this ID. UnknownMember: the member does not hold the position in it. NotACharge: the position is an Amt. OwnCharge: the Charge is the caller's own. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

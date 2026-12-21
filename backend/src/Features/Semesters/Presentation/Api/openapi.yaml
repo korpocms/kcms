@@ -278,6 +278,38 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.assignments.discharge:
+    post:
+      operationId: v1/semesters.assignments.discharge
+      summary: Discharge a Charge, or take that back.
+      description: >-
+        Records whether the Convent discharged the member from the Charge they hold in the semester. Nobody changes their own. Needs semesters.discharge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DischargeInput"
+      responses:
+        "200":
+          description: The semester with its assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester: no semester has this ID. UnknownMember: the member does not hold the position in it. NotACharge: the position is an Amt. OwnCharge: the Charge is the caller's own.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/semesters.members.list:
     post:
       operationId: v1/semesters.members.list
@@ -363,12 +395,16 @@ components:
         - 3
         - 4
         - 5
+        - 6
+        - 7
       x-enum-varnames:
         - UnknownSemester
         - UnknownPosition
         - UnknownMember
         - InvalidPeriod
         - InUse
+        - NotACharge
+        - OwnCharge
     SemestersDone:
       type: object
       description: The operation succeeded.
@@ -466,10 +502,14 @@ components:
         memberName:
           type: string
           description: The member's name, or an empty string if it is gone.
+        isDischarged:
+          type: boolean
+          description: Whether the Convent discharged this Charge. Always false for an Amt.
       required:
         - positionId
         - memberId
         - memberName
+        - isDischarged
       additionalProperties: false
     AssignmentInput:
       type: object
@@ -491,6 +531,30 @@ components:
         - semesterId
         - positionId
         - memberId
+      additionalProperties: false
+    DischargeInput:
+      type: object
+      description: A Charge held in a semester, and whether it is discharged.
+      properties:
+        semesterId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        positionId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        isDischarged:
+          type: boolean
+      required:
+        - semesterId
+        - positionId
+        - memberId
+        - isDischarged
       additionalProperties: false
     PositionReference:
       type: object

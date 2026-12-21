@@ -14,4 +14,6 @@ enum SemestersProblem
     case UnknownMember;
     case InvalidPeriod;
     case InUse;
+    case NotACharge;
+    case OwnCharge;
 }

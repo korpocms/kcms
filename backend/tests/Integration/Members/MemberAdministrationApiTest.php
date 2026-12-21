@@ -119,7 +119,10 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $details = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster']], self::body($details)['assignments']);
+        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => false]], self::body($details)['assignments']);
+        $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
+        self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
+        self::assertFalse(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => false] + $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertSame(422, $this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)->status);
         self::assertSame([], self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token))['assignments']);
     }
@@ -217,6 +220,13 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             [['members.member:'.$member, 'Max Muster'], ['semesters.position:'.$position, 'Probeamt'], ['members.status:'.$status, 'Probestatus']],
             array_map(static fn (mixed $group): array => is_array($group) ? [$group['reference'], $group['displayName']] : [], is_array($user['groups']) ? $user['groups'] : []),
         );
+
+        $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
+        $amt = $this->call('v1/semesters.assignments.discharge', $discharge, $this->token);
+        self::assertSame([422, 6], [$amt->status, self::body($amt)['code'] ?? null]);
+        $this->call('v1/semesters.positions.save', ['id' => $position, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token);
+        $own = $this->call('v1/semesters.assignments.discharge', $discharge, $this->token);
+        self::assertSame([422, 7], [$own->status, self::body($own)['code'] ?? null]);
     }
 
     public function testVisitorsMayNotReadMembers(): void

@@ -34,7 +34,7 @@ final class SemestersModel
     {
         return new SemesterDetailsModel(
             self::semester($details->semester),
-            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName), $details->assignments),
+            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName, $assignment->isDischarged), $details->assignments),
         );
     }
 
@@ -51,6 +51,8 @@ final class SemestersModel
             SemestersProblem::UnknownMember => SemestersErrorCode::UnknownMember,
             SemestersProblem::InvalidPeriod => SemestersErrorCode::InvalidPeriod,
             SemestersProblem::InUse => SemestersErrorCode::InUse,
+            SemestersProblem::NotACharge => SemestersErrorCode::NotACharge,
+            SemestersProblem::OwnCharge => SemestersErrorCode::OwnCharge,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);

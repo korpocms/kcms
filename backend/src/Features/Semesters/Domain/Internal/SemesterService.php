@@ -146,6 +146,28 @@ final readonly class SemesterService
     /**
      * @throws SemestersRejected if the semester does not exist
      */
+    /**
+     * @throws SemestersRejected if the semester does not exist, the member does not hold the position in it, the position is no Charge, or the Charge is the caller's own
+     */
+    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged, bool $own): void
+    {
+        $this->semester($semesterId);
+        $assignment = new Assignment($positionId, $memberId, $discharged);
+        if (!in_array($assignment->positionId.' '.$assignment->memberId, array_map(
+            static fn (Assignment $held): string => $held->positionId.' '.$held->memberId,
+            $this->store->assignments($semesterId),
+        ), true)) {
+            throw new SemestersRejected(SemestersRejection::UnknownMember, 'The member does not hold this position in the semester.');
+        }
+        if (!$this->position($positionId)->isCharge) {
+            throw new SemestersRejected(SemestersRejection::NotACharge, 'Only a Charge is discharged.');
+        }
+        if ($own) {
+            throw new SemestersRejected(SemestersRejection::OwnCharge, 'Nobody discharges their own Charge.');
+        }
+        $this->store->setDischarged($semesterId, $assignment);
+    }
+
     public function removeAssignment(string $semesterId, string $positionId, string $memberId): void
     {
         $this->semester($semesterId);

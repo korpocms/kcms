@@ -4,6 +4,7 @@
 export const SemestersPermission = {
   View: "semesters.view",
   Manage: "semesters.manage",
+  Discharge: "semesters.discharge",
 } as const;
 
 export type SemestersPermission =
@@ -13,4 +14,5 @@ export type SemestersPermission =
 export const semestersPermissionIsAlwaysGranted = {
   "semesters.view": false,
   "semesters.manage": false,
+  "semesters.discharge": false,
 } as const satisfies Record<SemestersPermission, boolean>;

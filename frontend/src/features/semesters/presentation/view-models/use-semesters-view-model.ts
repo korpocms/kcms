@@ -170,6 +170,15 @@ export function useSemestersViewModel(facade: SemestersFacade) {
     onAssign: () => open({ kind: "assign" }),
     onRemoveAssignment: (assignmentId: string) =>
       open({ kind: "remove", assignmentId }),
+    onDischarge: (assignmentId: string, isDischarged: boolean) => {
+      const [position = "", member = ""] = assignmentId.split(SEPARATOR);
+      change.clearNotice();
+      change.run(
+        () =>
+          facade.discharge(selectedId ?? "", position, member, isDischarged),
+        { toast: "saved" },
+      );
+    },
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
     onStartsOnChange: (startsOn: string) =>
@@ -269,6 +278,12 @@ function detailState(
           assignment.memberName === ""
             ? { kind: "unknown" }
             : { kind: "known", name: assignment.memberName },
+        charge:
+          position?.isCharge !== true
+            ? "none"
+            : assignment.isDischarged
+              ? "discharged"
+              : "pending",
       };
     }),
   };

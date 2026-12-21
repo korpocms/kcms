@@ -69,4 +69,9 @@ interface SemesterStore
     public function addAssignment(string $semesterId, Assignment $assignment): void;
 
     public function removeAssignment(string $semesterId, Assignment $assignment): void;
+
+    /**
+     * Stores whether the held assignment is discharged.
+     */
+    public function setDischarged(string $semesterId, Assignment $assignment): void;
 }

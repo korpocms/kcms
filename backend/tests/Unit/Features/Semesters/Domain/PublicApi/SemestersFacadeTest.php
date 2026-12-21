@@ -93,6 +93,8 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'removeAssignment' => [static function (SemestersFacade $facade): void { $facade->removeAssignment('sem-1', 'p-1', 'm-1'); }];
 
+        yield 'discharge' => [static function (SemestersFacade $facade): void { $facade->discharge('sem-1', 'p-1', 'm-1', true); }];
+
         yield 'memberChoices' => [static function (SemestersFacade $facade): void { $facade->memberChoices(); }];
     }
 }
