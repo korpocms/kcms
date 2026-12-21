@@ -60,3 +60,108 @@ detached Ed25519 signature over the raw bytes of `index.json`:
   "signature": "<Base64>"
 }
 ```
+
+## Official Pipeline
+
+The workflow `.github/workflows/release.yml` publishes the official
+repository at `https://korpocms.github.io/kcms/` under the repository name
+`kcms-official` ([ADR 015](../../docs/architecture/adr/015_update_repository_architecture.md)).
+It is the signing workflow of
+[ADR 016](../../docs/architecture/adr/016_package_integrity_and_signature_verification.md).
+
+### Triggers
+
+A pushed tag such as `v0.1.0-alpha.1` publishes a release. The tag is `v`
+followed by a SemVer version, and the tagged commit must be part of `main`.
+The weekly schedule on Monday at 03:00 UTC and a manual start of the
+workflow only re-sign the index, so it never reaches its 14-day expiry.
+Runs never overlap and never cancel each other.
+
+### Jobs
+
+GitHub gives each job only one environment, so the workflow has three
+jobs.
+
+The build job runs only for tags and has no secrets. `ci/build.sh <tag>`
+checks the tag, exports the tagged commit with `git archive`, and runs
+`package.sh` with the commit time as source date. It then writes the index
+entry with `make-entry.php`, builds the install zip with
+`install-archive.sh`, and writes `SHA256SUMS`. The files go to the next job
+as a workflow artifact.
+
+The publish job runs in the environment `release`, which allows the branch
+`main` and `v*` tags. For a tag, `ci/release.sh` creates the GitHub Release,
+marked as a pre-release if the version has one, and attaches the zips and
+`SHA256SUMS`. It does nothing that is already done, so a failed run can be
+started again. `ci/record.sh` adds the entry to the release records. It
+skips an entry that is already recorded with the same digest and fails on
+a different one. On every run, `ci/assemble-site.sh` builds the index with
+`build-index.php` and copies every listed archive from its GitHub Release
+into the site, checking size and digest. The job commits the release
+records, signs the index with `sign-index.php`, and checks it with
+`verify-index.php` before it hands the site on.
+
+The deploy job runs in the environment `github-pages` and publishes the
+site. `ci/check-published.sh <url> <root key>` then downloads the
+published index and signature, compares them with the built site, and
+verifies them.
+
+### Release Records
+
+The release records are the publisher's authoritative copy of the index
+(ADR 016). They live on the orphan branch `release-records`, which the
+publish job creates on its first run. Only the publish job writes to it.
+It holds `<package id>/<version>.json` for every published version and
+`sequence`, the last published sequence. The index is always built from
+this branch, never from the published site.
+
+### Retention
+
+`build-index.php --keep-recent <n>` limits the index. For each package it
+keeps every version among the newest `n`, pre-releases included. It also
+keeps the newest version that is not a pre-release of every major.minor
+line. The pipeline uses `--keep-recent 10`. Without the option, the index
+lists every recorded version.
+
+The updater installs the newest candidate directly, so an installation
+that lags behind needs no versions in between. An installation held back
+on an older line still finds the best version of that line. Pruned
+versions stay in their release records and remain downloadable from
+GitHub Releases.
+
+`--add <entry.json>` is optional. Without it, `build-index.php` builds the
+index from the records alone, which is what a re-signing run needs.
+
+### Install Zip
+
+During the alpha, a first installation starts from an interim install zip
+([ADR 025](../../docs/architecture/adr/025_installation_process.md)).
+`install-archive.sh` builds `kcms-install-<version>.zip` from the core
+package:
+
+```sh
+tools/release/install-archive.sh --core out/kcms-core-<version>.zip \
+    --url https://korpocms.github.io/kcms/ --repository kcms-official \
+    --root-key release/keys/root_key.pub --out out/
+```
+
+The zip holds the release's `public/` directory, a `kcms-paths.php` that
+points at `kcms/releases/<version>` and `kcms/data`, and the core package
+in `kcms/releases/<version>/`. `kcms/data/config/repositories.php`
+configures the official repository as the only source. `kcms/` carries a
+`.htaccess` that denies all HTTP access, and every directory below it
+carries an empty `index.php`. The zip is reproducible like the core package. It is attached
+to the GitHub Release with `SHA256SUMS` and is not part of the site.
+
+`bin/write-source-config.php` prints the `repositories.php` file for one
+source, with its URL, repository name, and root public key.
+
+### Keys
+
+`release/keys/` in the source repository holds `root_key.pub` and the
+current `certificate.json`. Both are public. To set up or rotate the
+signing key, create the keys and the certificate as described in Keys and
+Certificates. Store the content of `signing_key` as the secret
+`KCMS_SIGNING_KEY` of the environment `release`. Commit the new
+`certificate.json`, and delete the local copy of the signing key. Keep the
+root key as ADR 016 describes under Official keys and its alpha deviation.
