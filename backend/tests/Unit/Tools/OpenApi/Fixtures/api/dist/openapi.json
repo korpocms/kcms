@@ -122,22 +122,6 @@
   },
   "components": {
     "schemas": {
-      "MembersPermission": {
-        "type": "string",
-        "enum": [
-          "members.edit",
-          "members.profile.edit-own",
-          "members.applications.submit"
-        ],
-        "x-enum-varnames": [
-          "Edit",
-          "EditOwnProfile",
-          "SubmitApplication"
-        ],
-        "x-kcms-visitor-grantable": [
-          "members.applications.submit"
-        ]
-      },
       "MembersErrorCode": {
         "type": "integer",
         "enum": [
@@ -269,10 +253,10 @@
               "$ref": "#/components/schemas/Phone"
             }
           },
-          "permissions": {
+          "codes": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MembersPermission"
+              "$ref": "#/components/schemas/MembersErrorCode"
             }
           },
           "matrix": {
@@ -320,10 +304,10 @@
               "$ref": "#/components/schemas/Phone"
             }
           },
-          "permissions": {
+          "codes": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MembersPermission"
+              "$ref": "#/components/schemas/MembersErrorCode"
             }
           }
         },

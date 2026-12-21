@@ -1,4 +1,4 @@
-# Operations, permissions, and business error codes of the Packages
+# Operations and business error codes of the Packages
 # feature: the plugins of the installation, their lifecycle, and the
 # metadata the app needs to load their frontend bundles (ADR 011, ADR 013).
 paths:
@@ -157,13 +157,6 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
-    PackagesPermission:
-      type: string
-      description: The permissions of the Packages feature (ADR 027).
-      enum:
-        - packages.manage
-      x-enum-varnames:
-        - Manage
     PackagesErrorCode:
       type: integer
       description: The business error codes of the Packages feature (ADR 032).

@@ -20,19 +20,18 @@ final readonly class Schema
         'minLength', 'maxLength', 'pattern', 'minimum', 'maximum', 'exclusiveMinimum',
         'exclusiveMaximum', 'minItems', 'maxItems', 'format', '$ref',
         'title', 'description', 'deprecated', 'examples',
-        'x-enum-varnames', 'x-kcms-visitor-grantable',
+        'x-enum-varnames',
     ];
 
     private const array ANNOTATIONS = ['title', 'description', 'deprecated', 'examples'];
 
     /**
-     * @param string                           $pointer          where the schema is in the bundled spec
-     * @param null|string                      $reference        the component name a $ref points to
+     * @param string                           $pointer      where the schema is in the bundled spec
+     * @param null|string                      $reference    the component name a $ref points to
      * @param array<string, Schema>            $properties
      * @param list<string>                     $required
      * @param null|list<bool|float|int|string> $enum
-     * @param list<string>                     $enumVarNames     x-enum-varnames
-     * @param list<string>                     $visitorGrantable x-kcms-visitor-grantable
+     * @param list<string>                     $enumVarNames x-enum-varnames
      */
     public function __construct(
         public string $pointer,
@@ -54,7 +53,6 @@ final readonly class Schema
         public ?int $maxItems = null,
         public ?string $format = null,
         public array $enumVarNames = [],
-        public array $visitorGrantable = [],
     ) {}
 
     public static function parse(mixed $node, string $pointer): self
@@ -139,7 +137,6 @@ final readonly class Schema
             maxItems: self::integer($node, 'maxItems', $pointer),
             format: $format,
             enumVarNames: self::stringList($node, 'x-enum-varnames', $pointer) ?? [],
-            visitorGrantable: self::stringList($node, 'x-kcms-visitor-grantable', $pointer) ?? [],
         );
         $schema->checkKeywordsFitType();
 

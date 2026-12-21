@@ -133,9 +133,23 @@ enum MembersPermission: string implements Permission
 
 -   The enum lists all permissions of its feature. PHPStan checks that a
     `match` over it covers every case.
--   The enum is generated from the feature's permission schema in the
-    OpenAPI spec (ADR 029), never written by hand. The spec is the single
-    source for permission names in both runtimes.
+-   The enum is generated from the feature's permission catalog
+    `Domain/permissions.yaml` (ADR 029), never written by hand. The
+    catalog is the single source for permission names in both runtimes.
+    It lives in the domain because the domain enforces permissions; the
+    OpenAPI spec describes only HTTP and does not contain them:
+
+```yaml
+# Features/Members/Domain/permissions.yaml
+Edit:
+  name: members.edit
+EditOwnProfile:
+  name: members.profile.edit-own
+SubmitApplication:
+  name: members.applications.submit
+  visitorGrantable: true    # ADR 030
+```
+
 -   The backing value is the stable name, in the form
     `<feature>.<action>`. It is stored in the database and sent to the
     frontend. Renaming a case changes nothing; changing a value requires
@@ -193,7 +207,7 @@ $this->security->require(
 The API delivers the current user's permission names. They control UI
 visibility only and are never access control. Each frontend feature
 receives its permissions as a const object with a union type derived from
-it, generated from the same spec as the PHP enum (ADR 029):
+it, generated from the same catalog as the PHP enum (ADR 029):
 
 ```ts
 export const MembersPermission = {
@@ -294,7 +308,7 @@ features.
 
 -   [x] Are the TypeScript permission names generated from PHP, or
     compared by a contract test? Neither: both runtimes are generated
-    from the OpenAPI spec (ADR 029).
+    from the feature's permission catalog (ADR 029).
 -   [x] Which session and login mechanism does `Access` use? Database
     sessions with an HttpOnly cookie (ADR 030).
 -   [x] Which permissions do anonymous visitors hold by default? Those of
@@ -311,6 +325,10 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Generate permissions    Project stakeholders
+                          from a catalog in the
+                          feature domain instead
+                          of the OpenAPI spec
   2026-12-21              Answer failed checks of Project stakeholders
                           anonymous principals
                           with 401 (proposed

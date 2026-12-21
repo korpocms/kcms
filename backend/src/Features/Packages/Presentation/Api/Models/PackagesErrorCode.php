@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Packages\Domain\PublicApi;
+namespace Kcms\Features\Packages\Presentation\Api\Models;
 
 /**
  * The business error codes of the packages feature (ADR 032).

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Tools\OpenApi;
 
 /**
- * Generates the PHP code and the TypeScript permission constants of every
- * feature from the bundled spec (ADR 029), and the per-feature specs that
- * openapi-typescript turns into request and response types.
+ * Generates the PHP code of every feature from the bundled spec, the
+ * permission enums and TypeScript permission constants from the permission
+ * catalogs (ADR 029), and the per-feature specs that openapi-typescript
+ * turns into request and response types.
  */
 final readonly class Generator
 {
@@ -25,7 +26,8 @@ final readonly class Generator
             throw new GenerationFailed("Cannot read {$this->layout->relative($this->layout->bundledSpec)}; bundle the spec first with npm run api:bundle.");
         }
         $specification = Specification::fromJson($json, $this->layout->relative($this->layout->bundledSpec));
-        $features = $this->features();
+        $permissions = $this->permissionCatalogs();
+        $features = $this->features(array_keys($permissions));
         $this->checkExtensions($specification, $features);
 
         $operations = [];
@@ -38,10 +40,8 @@ final readonly class Generator
 
         $enumOwners = [];
         foreach ($features as $feature) {
-            foreach ([$feature->permissionSchema(), $feature->errorCodeSchema()] as $name) {
-                if (isset($specification->schemas()[$name])) {
-                    $enumOwners[$name] = $feature->name;
-                }
+            if (isset($specification->schemas()[$feature->errorCodeSchema()])) {
+                $enumOwners[$feature->errorCodeSchema()] = $feature->name;
             }
         }
 
@@ -62,7 +62,7 @@ final readonly class Generator
                     $componentOwners[$class] = $feature->name;
                 }
             }
-            $files += $this->featureFiles($specification, $feature, $catalog);
+            $files += $this->featureFiles($specification, $feature, $catalog, $permissions[$feature->name] ?? null);
             if (!$feature->backendOnly && isset($operations[$feature->name])) {
                 $typeScriptSpecs[$feature->name] = $this->typeScriptSpec($specification, $operations[$feature->name]);
             }
@@ -75,26 +75,26 @@ final readonly class Generator
     /**
      * @return array<string, string> file contents by absolute path
      */
-    private function featureFiles(Specification $specification, Feature $feature, ModelCatalog $catalog): array
+    private function featureFiles(Specification $specification, Feature $feature, ModelCatalog $catalog, ?PermissionCatalog $permissions): array
     {
-        $header = self::MARKER." from {$this->specPath($feature)}. Do not edit; change the spec and run npm run api:generate.";
-        $php = new PhpWriter($specification, $feature, $catalog, $this->layout->phpNamespace, $header);
         $backend = $this->layout->backendFeatures.'/'.$feature->phpName();
         $frontend = $this->layout->frontendFeatures.'/'.$feature->typeScriptName();
-        $schemas = $specification->schemas();
         $files = [];
 
-        $permission = $schemas[$feature->permissionSchema()] ?? null;
-        if (null !== $permission) {
-            $files["{$backend}/Domain/PublicApi/{$feature->permissionSchema()}.php"] = $php->permissionEnum($permission);
+        if (null !== $permissions) {
+            $header = self::header($permissions->source, 'catalog');
+            $php = new PhpWriter($specification, $feature, $catalog, $this->layout->phpNamespace, $header);
+            $files["{$backend}/Domain/PublicApi/{$feature->permissionSchema()}.php"] = $php->permissionEnum($permissions);
             if (!$feature->backendOnly) {
                 $typeScript = new TypeScriptWriter($feature, $header);
-                $files["{$frontend}/domain/public-api/{$feature->typeScriptName()}-permission.ts"] = $typeScript->permissions($permission);
+                $files["{$frontend}/domain/public-api/{$feature->typeScriptName()}-permission.ts"] = $typeScript->permissions($permissions);
             }
         }
-        $errorCode = $schemas[$feature->errorCodeSchema()] ?? null;
+
+        $php = new PhpWriter($specification, $feature, $catalog, $this->layout->phpNamespace, self::header($this->specPath($feature), 'spec'));
+        $errorCode = $specification->schemas()[$feature->errorCodeSchema()] ?? null;
         if (null !== $errorCode) {
-            $files["{$backend}/Domain/PublicApi/{$feature->errorCodeSchema()}.php"] = $php->errorCodeEnum($errorCode);
+            $files["{$backend}/Presentation/Api/Models/{$feature->errorCodeSchema()}.php"] = $php->errorCodeEnum($errorCode);
         }
         foreach ($catalog->classes() as $class => $schema) {
             $files["{$backend}/Presentation/Api/Models/{$class}.php"] = $php->model($class, $schema);
@@ -107,30 +107,65 @@ final readonly class Generator
     }
 
     /**
-     * One feature per Features/<Feature> with a spec file; its TypeScript feature must exist.
+     * One feature per Features/<Feature> with a spec file or a permission
+     * catalog; its TypeScript feature must exist.
+     *
+     * @param list<string> $withPermissions the features with a permission catalog
      *
      * @return array<string, Feature> by name
      */
-    private function features(): array
+    private function features(array $withPermissions): array
     {
-        $features = [];
+        $names = $withPermissions;
         foreach (glob($this->layout->backendFeatures.'/*/'.Layout::FEATURE_SPEC) ?: [] as $file) {
-            $name = lcfirst(basename(dirname($file, 3)));
+            $names[] = lcfirst(basename(dirname($file, 3)));
+        }
+        $features = [];
+        foreach (array_unique($names) as $name) {
             $feature = new Feature($name, in_array($name, $this->layout->backendOnly, true));
             $frontend = $this->layout->frontendFeatures.'/'.$feature->typeScriptName();
             if (!$feature->backendOnly && !is_dir($frontend)) {
-                throw new GenerationFailed("The spec file {$this->specPath($feature)} has no TypeScript feature {$this->layout->relative($frontend)}; create the feature first, or list it as backend-only in tools/openapi/features.json (ADR 029).");
+                throw new GenerationFailed("The feature {$name} has no TypeScript feature {$this->layout->relative($frontend)}; create the feature first, or list it as backend-only in tools/openapi/features.json (ADR 029).");
             }
             $features[$name] = $feature;
         }
         foreach ($this->layout->backendOnly as $name) {
             if (!isset($features[$name])) {
-                throw new GenerationFailed("tools/openapi/features.json lists the backend-only feature {$name}, which has no spec file {$this->specPath(new Feature($name, true))}.");
+                throw new GenerationFailed("tools/openapi/features.json lists the backend-only feature {$name}, which has neither a spec file {$this->specPath(new Feature($name, true))} nor a permission catalog.");
             }
         }
         ksort($features);
 
         return $features;
+    }
+
+    /**
+     * The permission catalogs that npm run api:compose compiled, by feature name.
+     *
+     * @return array<string, PermissionCatalog>
+     */
+    private function permissionCatalogs(): array
+    {
+        $json = @file_get_contents($this->layout->permissions);
+        if (false === $json) {
+            throw new GenerationFailed("Cannot read {$this->layout->relative($this->layout->permissions)}; compile the permission catalogs first with npm run api:compose.");
+        }
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            throw new GenerationFailed("{$this->layout->relative($this->layout->permissions)} is not a JSON object.");
+        }
+        $catalogs = [];
+        foreach ($decoded as $name => $entry) {
+            $source = is_array($entry) && is_string($entry['source'] ?? null) ? $entry['source'] : (string) $name;
+            $catalogs[(string) $name] = PermissionCatalog::parse(new Feature((string) $name, false), is_array($entry) ? ($entry['permissions'] ?? null) : null, $source);
+        }
+
+        return $catalogs;
+    }
+
+    private static function header(string $source, string $kind): string
+    {
+        return self::MARKER." from {$source}. Do not edit; change the {$kind} and run npm run api:generate.";
     }
 
     private function specPath(Feature $feature): string
@@ -139,16 +174,14 @@ final readonly class Generator
     }
 
     /**
-     * The vendor extensions belong only to the permission and error code schemas.
+     * x-enum-varnames belongs only to the error code schemas.
      *
      * @param array<string, Feature> $features
      */
     private function checkExtensions(Specification $specification, array $features): void
     {
-        $permissions = [];
         $errorCodes = [];
         foreach ($features as $feature) {
-            $permissions[] = $feature->permissionSchema();
             $errorCodes[] = $feature->errorCodeSchema();
         }
         $schemas = $specification->schemas();
@@ -157,25 +190,20 @@ final readonly class Generator
             $schemas["response {$index}"] = $operation->response;
         }
         foreach ($schemas as $name => $schema) {
-            $isPermission = in_array($name, $permissions, true);
-            $isEnum = $isPermission || in_array($name, $errorCodes, true);
-            self::checkSchemaExtensions($schema, $isEnum, $isPermission);
+            self::checkSchemaExtensions($schema, in_array($name, $errorCodes, true));
         }
     }
 
-    private static function checkSchemaExtensions(Schema $schema, bool $isEnum, bool $isPermission): void
+    private static function checkSchemaExtensions(Schema $schema, bool $isErrorCode): void
     {
-        if ([] !== $schema->enumVarNames && !$isEnum) {
-            throw new GenerationFailed("{$schema->pointer}/x-enum-varnames is allowed only on <Feature>Permission and <Feature>ErrorCode schemas (ADR 029).");
+        if ([] !== $schema->enumVarNames && !$isErrorCode) {
+            throw new GenerationFailed("{$schema->pointer}/x-enum-varnames is allowed only on <Feature>ErrorCode schemas (ADR 029).");
         }
-        if ($isEnum && [] === $schema->enumVarNames) {
+        if ($isErrorCode && [] === $schema->enumVarNames) {
             throw new GenerationFailed("{$schema->pointer} needs x-enum-varnames with a case name for every value (ADR 029).");
         }
-        if ([] !== $schema->visitorGrantable && !$isPermission) {
-            throw new GenerationFailed("{$schema->pointer}/x-kcms-visitor-grantable is allowed only on <Feature>Permission schemas (ADR 029).");
-        }
         foreach ([...array_values($schema->properties), ...(null === $schema->items ? [] : [$schema->items])] as $child) {
-            self::checkSchemaExtensions($child, false, false);
+            self::checkSchemaExtensions($child, false);
         }
     }
 

@@ -120,9 +120,9 @@ final class PackagesFacade
         try {
             return self::view($this->assembly()->plugins()->enable($id), null);
         } catch (UnknownPlugin $unknown) {
-            throw new PackagesFailed(PackagesErrorCode::UnknownPlugin, $unknown->getMessage(), $unknown);
+            throw new PackagesFailed(PackagesProblem::UnknownPlugin, $unknown->getMessage(), $unknown);
         } catch (PluginRejected $rejected) {
-            throw new PackagesFailed(PackagesErrorCode::PluginRejected, $rejected->getMessage(), $rejected);
+            throw new PackagesFailed(PackagesProblem::PluginRejected, $rejected->getMessage(), $rejected);
         }
     }
 
@@ -138,7 +138,7 @@ final class PackagesFacade
         try {
             return self::view($this->assembly()->plugins()->disable($id), null);
         } catch (UnknownPlugin $unknown) {
-            throw new PackagesFailed(PackagesErrorCode::UnknownPlugin, $unknown->getMessage(), $unknown);
+            throw new PackagesFailed(PackagesProblem::UnknownPlugin, $unknown->getMessage(), $unknown);
         }
     }
 

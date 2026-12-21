@@ -59,7 +59,7 @@ const TYPES = new Set([
 ]);
 
 /** The vendor extensions an ADR defines (ADR 029). */
-const EXTENSIONS = new Set(["x-enum-varnames", "x-kcms-visitor-grantable"]);
+const EXTENSIONS = new Set(["x-enum-varnames"]);
 
 const SCHEMA_REF = /^#\/components\/schemas\/[^/]+$/;
 

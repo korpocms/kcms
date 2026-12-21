@@ -1,4 +1,4 @@
-# Operations, permissions, and business error codes of the Access feature:
+# Operations and business error codes of the Access feature:
 # login, logout, and the current session (ADR 027, ADR 030).
 paths:
   /v1/access.login:
@@ -148,17 +148,6 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
-    AccessPermission:
-      type: string
-      description: The permissions of the Access feature (ADR 027).
-      enum:
-        - access.applications.submit
-        - access.users.manage
-      x-enum-varnames:
-        - SubmitApplication
-        - ManageUsers
-      x-kcms-visitor-grantable:
-        - access.applications.submit
     AccessErrorCode:
       type: integer
       description: The business error codes of the Access feature (ADR 032).

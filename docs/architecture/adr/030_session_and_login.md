@@ -184,8 +184,9 @@ delays before the next attempt is accepted.
     the Visitor role's permissions. Logged-in users hold them as well, in
     addition to their own roles, so a member never has fewer rights than
     a visitor.
--   Only permissions marked as grantable to visitors in the spec
-    (ADR 029) can be added to the Visitor role. Plugins mark theirs
+-   Only permissions marked `visitorGrantable` in their feature's
+    permission catalog (ADR 027, ADR 029) can be added to the Visitor
+    role. Plugins mark theirs
     through the plugin contract. This prevents granting, for example,
     member editing to visitors by mistake.
 -   By default the Visitor role holds only the permission to submit an
@@ -336,6 +337,9 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark visitor-grantable  Project stakeholders
+                          permissions in the
+                          permission catalog
   2026-12-21              Declare the expiring    Project stakeholders
                           tables to the expiry
                           job (proposed

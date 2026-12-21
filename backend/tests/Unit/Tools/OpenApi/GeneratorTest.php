@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\OpenApi;
 
+use Kcms\Tools\OpenApi\Feature;
 use Kcms\Tools\OpenApi\GenerationFailed;
 use Kcms\Tools\OpenApi\Generator;
 use Kcms\Tools\OpenApi\Layout;
 use Kcms\Tools\OpenApi\OutputSync;
+use Kcms\Tools\OpenApi\PermissionCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,7 +72,7 @@ final class GeneratorTest extends TestCase
         $schemas = self::member(self::member($spec, 'components'), 'schemas');
 
         self::assertSame(['/v1/members.create', '/v2/members.applications.submit'], array_keys($paths));
-        self::assertSame(['Member', 'MemberDraft', 'MembersPermission', 'Phone', 'ProblemDetails'], array_keys($schemas));
+        self::assertSame(['Member', 'MemberDraft', 'MembersErrorCode', 'Phone', 'ProblemDetails'], array_keys($schemas));
     }
 
     public function testBackendOnlyFeatureGetsNoTypeScript(): void
@@ -141,6 +143,33 @@ final class GeneratorTest extends TestCase
         (new Generator($layout))->generate();
     }
 
+    #[DataProvider('invalidPermissionCatalogs')]
+    public function testInvalidPermissionCatalogFails(mixed $permissions, string $message): void
+    {
+        $this->expectException(GenerationFailed::class);
+        $this->expectExceptionMessage($message);
+
+        PermissionCatalog::parse(new Feature('members', false), $permissions, 'permissions.yaml');
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function invalidPermissionCatalogs(): iterable
+    {
+        yield 'list instead of map' => [[['name' => 'members.edit']], 'must map case names to permissions'];
+
+        yield 'case name not PascalCase' => [['edit' => ['name' => 'members.edit']], 'must be PascalCase'];
+
+        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', 'grantable' => true]], 'may contain only name and visitorGrantable'];
+
+        yield 'permission of another feature' => [['Edit' => ['name' => 'pages.edit']], 'must start with "members."'];
+
+        yield 'name used twice' => [['Edit' => ['name' => 'members.edit'], 'Change' => ['name' => 'members.edit']], 'is used twice'];
+
+        yield 'visitorGrantable not boolean' => [['Edit' => ['name' => 'members.edit', 'visitorGrantable' => 'yes']], 'must be true or false'];
+    }
+
     /**
      * @param array<mixed> $spec
      */
@@ -195,19 +224,9 @@ final class GeneratorTest extends TestCase
             'format "uri" is not supported',
         ];
 
-        yield 'x-enum-varnames outside permissions and error codes' => [
+        yield 'x-enum-varnames outside error codes' => [
             self::with($spec, explode('/', $text), ['type' => 'string', 'enum' => ['a'], 'x-enum-varnames' => ['A']]),
             'x-enum-varnames is allowed only on',
-        ];
-
-        yield 'unknown visitor-grantable permission' => [
-            self::with($spec, ['components', 'schemas', 'MembersPermission', 'x-kcms-visitor-grantable'], ['members.delete']),
-            'lists "members.delete", which is not a permission',
-        ];
-
-        yield 'permission of another feature' => [
-            self::with($spec, ['components', 'schemas', 'MembersPermission', 'enum'], ['pages.edit']),
-            'permission names start with "members."',
         ];
 
         yield 'schema shared by two features' => [
@@ -274,6 +293,7 @@ final class GeneratorTest extends TestCase
         return new Layout(
             repositoryRoot: __DIR__,
             bundledSpec: __DIR__.'/Fixtures/api/dist/openapi.json',
+            permissions: __DIR__.'/Fixtures/api/dist/permissions.json',
             backendFeatures: __DIR__.'/Generated',
             phpNamespace: self::NAMESPACE,
             frontendFeatures: __DIR__.'/Fixtures/frontend/features',
@@ -297,6 +317,7 @@ final class GeneratorTest extends TestCase
             }
         }
         file_put_contents($this->directory.'/api/openapi.json', json_encode($spec, JSON_THROW_ON_ERROR));
+        file_put_contents($this->directory.'/api/permissions.json', '{}');
         foreach ($features as $feature) {
             foreach (['backend/'.ucfirst($feature).'/Presentation/Api', 'frontend/'.$feature] as $directory) {
                 if (!is_dir($this->directory.'/'.$directory)) {
@@ -309,6 +330,7 @@ final class GeneratorTest extends TestCase
         return new Layout(
             repositoryRoot: $this->directory,
             bundledSpec: $this->directory.'/api/openapi.json',
+            permissions: $this->directory.'/api/permissions.json',
             backendFeatures: $this->directory.'/backend',
             phpNamespace: self::NAMESPACE,
             frontendFeatures: $this->directory.'/frontend',
@@ -318,7 +340,7 @@ final class GeneratorTest extends TestCase
     }
 
     /**
-     * A small valid spec with one operation and a permission schema.
+     * A small valid spec with one operation.
      *
      * @return array<mixed>
      */
@@ -332,11 +354,6 @@ final class GeneratorTest extends TestCase
             ],
             'components' => [
                 'schemas' => [
-                    'MembersPermission' => [
-                        'type' => 'string',
-                        'enum' => ['members.edit'],
-                        'x-enum-varnames' => ['Edit'],
-                    ],
                     'Note' => [
                         'type' => 'object',
                         'properties' => ['text' => ['type' => 'string']],

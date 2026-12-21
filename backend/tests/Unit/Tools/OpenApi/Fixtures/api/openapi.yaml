@@ -15,8 +15,6 @@ paths:
     $ref: ../../Generated/System/Presentation/Api/openapi.yaml#/paths/~1v1~1system.tick
 components:
   schemas:
-    MembersPermission:
-      $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/components/schemas/MembersPermission
     MembersErrorCode:
       $ref: ../../Generated/Members/Presentation/Api/openapi.yaml#/components/schemas/MembersErrorCode
     ProblemDetails:

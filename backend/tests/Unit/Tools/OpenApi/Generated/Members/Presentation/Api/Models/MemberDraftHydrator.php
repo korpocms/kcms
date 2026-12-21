@@ -8,7 +8,6 @@ namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Model
 
 use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
-use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPermission;
 
 /**
  * Validates request data against #/components/schemas/MemberDraft
@@ -16,7 +15,7 @@ use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPerm
  */
 final class MemberDraftHydrator
 {
-    private const array PROPERTIES = ['name', 'email', 'active', 'status', 'tags', 'birthday', 'joinedAt', 'nickname', 'age', 'score', 'address', 'primaryPhone', 'phones', 'permissions', 'matrix'];
+    private const array PROPERTIES = ['name', 'email', 'active', 'status', 'tags', 'birthday', 'joinedAt', 'nickname', 'age', 'score', 'address', 'primaryPhone', 'phones', 'codes', 'matrix'];
 
     /**
      * @throws RequestValidationFailed with every violation when the data does not match the schema
@@ -278,28 +277,28 @@ final class MemberDraftHydrator
             }
         }
 
-        $permissionsValue = null;
-        if (array_key_exists('permissions', $input)) {
-            if (is_array($input['permissions']) && array_is_list($input['permissions'])) {
-                $permissionsValue = [];
-                foreach ($input['permissions'] as $index5 => $item5) {
+        $codesValue = null;
+        if (array_key_exists('codes', $input)) {
+            if (is_array($input['codes']) && array_is_list($input['codes'])) {
+                $codesValue = [];
+                foreach ($input['codes'] as $index5 => $item5) {
                     $element5 = null;
-                    if (is_string($item5)) {
-                        $element5 = MembersPermission::tryFrom($item5);
+                    if (is_int($item5)) {
+                        $element5 = MembersErrorCode::tryFrom($item5);
                         if (null === $element5) {
-                            $violations[] = new RequestViolation($pointer.'/permissions/'.$index5, 'must be one of: members.edit, members.profile.edit-own, members.applications.submit');
+                            $violations[] = new RequestViolation($pointer.'/codes/'.$index5, 'must be one of: 1, 2');
                             $valid = false;
                         }
                     } else {
-                        $violations[] = new RequestViolation($pointer.'/permissions/'.$index5, 'must be a string');
+                        $violations[] = new RequestViolation($pointer.'/codes/'.$index5, 'must be an integer');
                         $valid = false;
                     }
                     if (null !== $element5) {
-                        $permissionsValue[] = $element5;
+                        $codesValue[] = $element5;
                     }
                 }
             } else {
-                $violations[] = new RequestViolation($pointer.'/permissions', 'must be an array');
+                $violations[] = new RequestViolation($pointer.'/codes', 'must be an array');
                 $valid = false;
             }
         }
@@ -354,7 +353,7 @@ final class MemberDraftHydrator
             score: $scoreValue,
             address: $addressValue,
             phones: $phonesValue,
-            permissions: $permissionsValue,
+            codes: $codesValue,
             matrix: $matrixValue,
         );
     }

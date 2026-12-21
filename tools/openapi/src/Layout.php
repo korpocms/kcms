@@ -17,6 +17,7 @@ final readonly class Layout
     /**
      * @param string       $repositoryRoot   paths in file headers are relative to it
      * @param string       $bundledSpec      the spec bundled by npm run api:bundle
+     * @param string       $permissions      the permission catalogs compiled by npm run api:compose
      * @param string       $backendFeatures  the PHP feature directories, Features/<Feature>, each with its spec at FEATURE_SPEC
      * @param string       $phpNamespace     the namespace of the PHP feature directories
      * @param string       $frontendFeatures the TypeScript feature directories, features/<feature>
@@ -26,6 +27,7 @@ final readonly class Layout
     public function __construct(
         public string $repositoryRoot,
         public string $bundledSpec,
+        public string $permissions,
         public string $backendFeatures,
         public string $phpNamespace,
         public string $frontendFeatures,
@@ -56,6 +58,7 @@ final readonly class Layout
         return new self(
             repositoryRoot: $root,
             bundledSpec: $root.'/tools/openapi/dist/openapi.json',
+            permissions: $root.'/tools/openapi/dist/permissions.json',
             backendFeatures: $root.'/backend/src/Features',
             phpNamespace: 'Kcms\Features',
             frontendFeatures: $root.'/frontend/src/features',

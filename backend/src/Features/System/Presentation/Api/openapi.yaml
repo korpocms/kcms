@@ -1,4 +1,4 @@
-# Operations and permissions of the System feature: the triggers of the
+# Operations of the System feature: the triggers of the
 # scheduled work of ADR 033. The feature has no frontend part yet
 # (tools/openapi/features.json).
 paths:
@@ -89,13 +89,6 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
-    SystemPermission:
-      type: string
-      description: The permissions of the System feature (ADR 027).
-      enum:
-        - system.jobs.run
-      x-enum-varnames:
-        - RunJobs
     JobsRun:
       type: object
       description: A run of the due jobs.

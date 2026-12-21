@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi;
+namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models;
 
 /**
  * The business error codes of the members feature (ADR 032).

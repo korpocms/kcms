@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Tools\OpenApi;
 
 use Kcms\Core\Http\PublicApi\RequestValidationFailed;
-use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersErrorCode;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\Member;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MemberDraftAddress;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MemberDraftHydrator;
+use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\Phone;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\System\Presentation\Api\Models\TickRequestHydrator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,7 +50,7 @@ final class HydratorTest extends TestCase
             'score' => 7,
             'address' => ['street' => 'Main Street 1', 'city' => 'Berlin'],
             'phones' => [['number' => '123', 'kind' => 'home']],
-            'permissions' => ['members.edit'],
+            'codes' => [2],
             'matrix' => [[1, null], []],
         ])));
 
@@ -61,7 +61,7 @@ final class HydratorTest extends TestCase
         self::assertSame(7.0, $draft->score);
         self::assertEquals(new MemberDraftAddress(street: 'Main Street 1', city: 'Berlin'), $draft->address);
         self::assertEquals([new Phone(number: '123', kind: 'home')], $draft->phones);
-        self::assertSame([MembersPermission::Edit], $draft->permissions);
+        self::assertSame([MembersErrorCode::MemberNotFound], $draft->codes);
         self::assertSame([[1, null], []], $draft->matrix);
     }
 
@@ -118,11 +118,11 @@ final class HydratorTest extends TestCase
         ];
 
         yield 'enum' => [
-            ['status' => 'retired', 'permissions' => ['members.edit', 'members.delete'], 'primaryPhone' => ['number' => '1', 'kind' => 'fax']],
+            ['status' => 'retired', 'codes' => [1, 3], 'primaryPhone' => ['number' => '1', 'kind' => 'fax']],
             [
                 '/status' => 'must be one of: active, passive',
                 '/primaryPhone/kind' => 'must be one of: home, mobile',
-                '/permissions/1' => 'must be one of: members.edit, members.profile.edit-own, members.applications.submit',
+                '/codes/1' => 'must be one of: 1, 2',
             ],
         ];
 
@@ -224,9 +224,9 @@ final class HydratorTest extends TestCase
 
         self::assertSame('{"id":1,"name":"Ada","nickname":null,"phones":[{"number":"1"}]}', json_encode($member, JSON_THROW_ON_ERROR));
 
-        $withPermissions = new Member(id: 1, name: 'Ada', nickname: 'ada', phones: [], permissions: [MembersPermission::SubmitApplication]);
+        $withCodes = new Member(id: 1, name: 'Ada', nickname: 'ada', phones: [], codes: [MembersErrorCode::ApplicationAlreadyReviewed]);
 
-        self::assertSame('{"id":1,"name":"Ada","nickname":"ada","phones":[],"permissions":["members.applications.submit"]}', json_encode($withPermissions, JSON_THROW_ON_ERROR));
+        self::assertSame('{"id":1,"name":"Ada","nickname":"ada","phones":[],"codes":[1]}', json_encode($withCodes, JSON_THROW_ON_ERROR));
     }
 
     public function testEnumsCarryNamesCodesAndVisitorGrants(): void

@@ -87,17 +87,23 @@ Adopt option 2.
 backend/src/
 ├── App/Presentation/openapi.yaml           info, servers, default security
 ├── Core/Http/PublicApi/openapi.yaml        shared components such as errors
-└── Features/<Feature>/Presentation/Api/
-    └── openapi.yaml                        paths, schemas, permissions,
-                                            and security schemes of one feature
+└── Features/<Feature>/
+    ├── Domain/permissions.yaml             permission catalog of one feature
+    └── Presentation/Api/openapi.yaml       paths, schemas, error codes, and
+                                            security schemes of one feature
 ```
 
+-   The spec describes HTTP only. Permissions are a domain concept: the
+    facades enforce them (ADR 027), so each feature defines them in a
+    permission catalog in its domain, and both runtimes are generated
+    from it like from the spec.
 -   The root of the spec is composed, never written by hand: the App
-    header plus a reference to every feature path, `<Feature>Permission`
-    and `<Feature>ErrorCode` schema, and security scheme. Composition
+    header plus a reference to every feature path, `<Feature>ErrorCode`
+    schema, and security scheme. Composition
     fails if two features define the same path or component. The
-    composed root, the bundle, and the per-feature specs are build output
-    in `tools/openapi/dist/` and are not committed.
+    composed root, the bundle, the per-feature specs, and the permission
+    catalogs compiled to JSON are build output in `tools/openapi/dist/`
+    and are not committed.
 -   The spec files are development sources. They are not part of a
     release package.
 
@@ -124,19 +130,22 @@ backend/src/
 | --- | --- | --- |
 | PHP request and response models, readonly classes | endpoint schemas | `Features/<Feature>/Presentation/Api/Models/` |
 | PHP request hydrators that validate input | request schemas | next to the request models |
-| PHP permission enums implementing `Permission` | permission schemas | `Features/<Feature>/Domain/PublicApi/` |
-| PHP business error code enums | error code schemas | `Features/<Feature>/Domain/PublicApi/` |
+| PHP business error code enums | error code schemas | `Features/<Feature>/Presentation/Api/Models/` |
+| PHP permission enums implementing `Permission` | permission catalog | `Features/<Feature>/Domain/PublicApi/` |
 | TypeScript request and response types | endpoint schemas | `features/<feature>/data-access/` |
-| TypeScript permission constants and union types | permission schemas | `features/<feature>/domain/public-api/` |
+| TypeScript permission constants and union types | permission catalog | `features/<feature>/domain/public-api/` |
 
--   **Permissions:** each feature's spec file defines one schema named
-    `<Feature>Permission` with an enum of permission names and
-    `x-enum-varnames` for the case names. Permissions that may be granted
-    to the Visitor role are marked with `x-kcms-visitor-grantable`
-    (ADR 030); the mark is generated into both runtimes. *(Proposed
-    overnight, pending review:)* the mark is a list of the grantable
-    permission names on the `<Feature>Permission` schema. The current
-    user's permissions in API responses are typed as first-party names or
+Everything generated from the spec lands in `Presentation/Api/Models`,
+because the spec describes the HTTP layer. Only the permission enum, which
+the domain enforces, lands in `Domain/PublicApi`.
+
+-   **Permissions:** each feature with permissions has a catalog
+    `Features/<Feature>/Domain/permissions.yaml` that maps case names to
+    permission names. Permissions that may be granted to the Visitor role
+    set `visitorGrantable: true` (ADR 030); the mark is generated into
+    both runtimes. The generator rejects names without the feature
+    prefix, duplicate names, and unknown keys. The current user's
+    permissions in API responses are typed as first-party names or
     opaque plugin names (ADR 027).
 -   **Request validation:** every request is validated at runtime by
     its generated hydrator, which checks the validation keywords listed
@@ -163,10 +172,8 @@ backend/src/
         above.
 -   **Vendor extensions:** only the extensions this ADR defines are
     allowed, and the same rule rejects any other `x-` key:
-    -   `x-enum-varnames`: the case names of an enum, for permissions and
-        business error codes.
-    -   `x-kcms-visitor-grantable`: marks permissions that may be granted
-        to the Visitor role (ADR 030).
+    -   `x-enum-varnames`: the case names of an enum, for business error
+        codes.
 -   **Strict objects:** every object schema sets
     `additionalProperties: false`, enforced by the same rule. Requests with
     unknown fields are rejected, and the response checks in tests catch
@@ -175,7 +182,9 @@ backend/src/
 -   **Business error codes:** each feature's spec file defines one schema
     named `<Feature>ErrorCode`, an integer enum with `x-enum-varnames`.
     Each operation lists the codes it can return; the TypeScript types
-    narrow the code per operation (ADR 032).
+    narrow the code per operation (ADR 032). The codes are wire format:
+    the domain throws its own failure types, and the controllers map them
+    to codes.
 -   **Feature mapping:** a feature's spec file belongs to the PHP feature
     it lives in and maps by name to the TypeScript feature. Generation
     fails if the TypeScript feature is missing, unless the feature is
@@ -198,9 +207,9 @@ backend/src/
 -   **TypeScript types:** `openapi-typescript`, which generates types
     without runtime code.
 -   **PHP code and TypeScript permission constants:** a generator of our
-    own in `tools/openapi/`. It reads the bundled spec and writes models,
-    hydrators, and enums that follow our conventions and pass PHPStan
-    level 10. It reads the bundled JSON with `json_decode` and follows
+    own in `tools/openapi/`. It reads the bundled spec and the compiled
+    permission catalogs and writes models, hydrators, and enums that
+    follow our conventions and pass PHPStan level 10. It reads the bundled JSON with `json_decode` and follows
     internal `#/components/schemas/` references itself, because the
     referenced names become class names. The generated
     code has no runtime dependency.
@@ -263,7 +272,9 @@ Schema validator and a small helper instead.
     `npm run api:check` in `frontend/` compose and bundle the spec, run
     the PHP generator, and run `openapi-typescript`; linting stays
     `npm run api:lint`. `npm run api:compose` writes the composed root
-    to `tools/openapi/dist/openapi.yaml`. The PHP generator also writes one spec per
+    to `tools/openapi/dist/openapi.yaml` and the permission catalogs as
+    JSON to `tools/openapi/dist/permissions.json`, because the PHP
+    generator reads JSON only. The PHP generator also writes one spec per
     feature for `openapi-typescript`, so the feature mapping exists only
     in the PHP generator ([tools/openapi](../../../tools/openapi/README.md)).
 -   Generated files carry a header naming their source and the command
@@ -310,6 +321,11 @@ Schema validator and a small helper instead.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Move permissions into a Project stakeholders
+                          catalog in the feature
+                          domain; generate error
+                          codes into the API
+                          models
   2026-12-21              Move the spec from      Project stakeholders
                           `api/` into the backend
                           modules that implement

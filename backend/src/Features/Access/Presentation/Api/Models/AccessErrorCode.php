@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Access\Domain\PublicApi;
+namespace Kcms\Features\Access\Presentation\Api\Models;
 
 /**
  * The business error codes of the access feature (ADR 032).

@@ -1,0 +1,5 @@
+# The permissions of the Packages feature (ADR 027). npm run api:generate
+# turns this catalog into the PHP enum PackagesPermission and the
+# TypeScript constants of the frontend feature (ADR 029).
+Manage:
+  name: packages.manage

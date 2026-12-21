@@ -55,5 +55,3 @@ components:
       x-enum-varnames:
         - MembersRead
         - MembersWrite
-      x-kcms-visitor-grantable:
-        - members.read

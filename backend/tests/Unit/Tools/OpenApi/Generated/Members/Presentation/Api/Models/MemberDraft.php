@@ -6,18 +6,16 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models;
 
-use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPermission;
-
 /**
  * Model of #/components/schemas/MemberDraft.
  */
 final readonly class MemberDraft implements \JsonSerializable
 {
     /**
-     * @param list<string>                 $tags
-     * @param null|list<Phone>             $phones
-     * @param null|list<MembersPermission> $permissions
-     * @param null|list<list<null|int>>    $matrix
+     * @param list<string>                $tags
+     * @param null|list<Phone>            $phones
+     * @param null|list<MembersErrorCode> $codes
+     * @param null|list<list<null|int>>   $matrix
      */
     public function __construct(
         public string $name,
@@ -33,7 +31,7 @@ final readonly class MemberDraft implements \JsonSerializable
         public ?float $score = null,
         public ?MemberDraftAddress $address = null,
         public ?array $phones = null,
-        public ?array $permissions = null,
+        public ?array $codes = null,
         public ?array $matrix = null,
     ) {}
 
@@ -63,8 +61,8 @@ final readonly class MemberDraft implements \JsonSerializable
         if (null !== $this->phones) {
             $data->phones = $this->phones;
         }
-        if (null !== $this->permissions) {
-            $data->permissions = $this->permissions;
+        if (null !== $this->codes) {
+            $data->codes = $this->codes;
         }
         if (null !== $this->matrix) {
             $data->matrix = $this->matrix;

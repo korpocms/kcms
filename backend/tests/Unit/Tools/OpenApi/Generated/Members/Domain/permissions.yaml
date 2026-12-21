@@ -1,0 +1,9 @@
+# Fixture permission catalog of the OpenAPI generator tests. After a change,
+# update Fixtures/api/dist/permissions.json to match.
+Edit:
+  name: members.edit
+EditOwnProfile:
+  name: members.profile.edit-own
+SubmitApplication:
+  name: members.applications.submit
+  visitorGrantable: true

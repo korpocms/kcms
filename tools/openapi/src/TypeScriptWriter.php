@@ -17,18 +17,17 @@ final readonly class TypeScriptWriter
         private string $header,
     ) {}
 
-    public function permissions(Schema $schema): string
+    public function permissions(PermissionCatalog $permissions): string
     {
         $name = $this->feature->permissionSchema();
-        $values = $schema->enum ?? [];
         $lines = [
             '// '.$this->header,
             '',
             "/** The permissions of the {$this->feature->name} feature (ADR 027). */",
             "export const {$name} = {",
         ];
-        foreach ($schema->enumVarNames as $index => $case) {
-            $lines[] = "  {$case}: ".self::string((string) ($values[$index] ?? '')).',';
+        foreach ($permissions->cases as $case => $value) {
+            $lines[] = "  {$case}: ".self::string($value).',';
         }
         $lines[] = '} as const;';
         $lines[] = '';
@@ -39,9 +38,9 @@ final readonly class TypeScriptWriter
         $lines[] = '';
         $lines[] = '/** Whether the Visitor role may hold a permission (ADR 030). */';
         $lines[] = 'export const '.lcfirst($name).'IsVisitorGrantable = {';
-        foreach ($values as $value) {
-            $grantable = in_array($value, $schema->visitorGrantable, true) ? 'true' : 'false';
-            $lines[] = '  '.self::string((string) $value).": {$grantable},";
+        foreach ($permissions->cases as $case => $value) {
+            $grantable = in_array($case, $permissions->visitorGrantable, true) ? 'true' : 'false';
+            $lines[] = '  '.self::string($value).": {$grantable},";
         }
         $lines = [...$lines, ...self::fit(
             "} as const satisfies Record<{$name}, boolean>;",

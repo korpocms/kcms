@@ -70,8 +70,9 @@ cp -R backend/bin "$stage/backend/"
 cp -R backend/vendor "$stage/backend/"
 if [ -d backend/src ]; then
     cp -R backend/src "$stage/backend/"
-    # The OpenAPI specs next to the code are development sources (ADR 029).
-    find "$stage/backend/src" -name openapi.yaml -delete
+    # The API specs and permission catalogs next to the code are
+    # development sources of generated code (ADR 029).
+    find "$stage/backend/src" \( -name openapi.yaml -o -name permissions.yaml \) -delete
 fi
 cp -R backend/migrations "$stage/backend/"
 cp -R public "$stage/"

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Kcms\Tools\OpenApi;
 
 /**
- * Writes the PHP code of one feature: the permission and error code enums
- * in Domain/PublicApi and the models and request hydrators in
- * Presentation/Api/Models (ADR 029).
+ * Writes the PHP code of one feature: the permission enum in
+ * Domain/PublicApi, and the error code enum, models, and request hydrators
+ * in Presentation/Api/Models (ADR 029).
  */
 final class PhpWriter
 {
@@ -29,23 +29,8 @@ final class PhpWriter
         private readonly string $header,
     ) {}
 
-    public function permissionEnum(Schema $schema): string
+    public function permissionEnum(PermissionCatalog $permissions): string
     {
-        $cases = $this->enumCases($schema, 'string');
-        foreach ($cases as $value) {
-            if (!is_string($value) || !str_starts_with($value, $this->feature->name.'.')) {
-                throw new GenerationFailed("{$schema->pointer}/enum: permission names start with \"{$this->feature->name}.\" (ADR 027).");
-            }
-        }
-        $grantable = [];
-        foreach ($schema->visitorGrantable as $name) {
-            $case = array_search($name, $cases, true);
-            if (!is_string($case)) {
-                throw new GenerationFailed("{$schema->pointer}/x-kcms-visitor-grantable lists \"{$name}\", which is not a permission of the enum.");
-            }
-            $grantable[] = $case;
-        }
-
         $code = $this->file('Domain\PublicApi', [self::PERMISSION]);
         $code->line('/**')
             ->line(" * The permissions of the {$this->feature->name} feature (ADR 027).")
@@ -53,21 +38,21 @@ final class PhpWriter
             ->line("enum {$this->feature->permissionSchema()}: string implements Permission")
             ->open('{')
         ;
-        foreach ($cases as $case => $value) {
+        foreach ($permissions->cases as $case => $value) {
             $code->line("case {$case} = ".self::export($value).';');
         }
         $code->line()
             ->line('public function permissionName(): string')
             ->open('{')
         ;
-        $code = $this->enumBody($code, $grantable, count($cases));
+        $code = $this->enumBody($code, $permissions->visitorGrantable, count($permissions->cases));
 
         return $code->close()->toString();
     }
 
     public function errorCodeEnum(Schema $schema): string
     {
-        $code = $this->file('Domain\PublicApi', []);
+        $code = $this->file('Presentation\Api\Models', []);
         $code->line('/**')
             ->line(" * The business error codes of the {$this->feature->name} feature (ADR 032).")
             ->line(' */')
@@ -281,7 +266,6 @@ final class PhpWriter
         };
         $code->open("if ({$condition}) {");
         if (null !== $enum) {
-            $imports[] = $this->namespace.'\\'.$this->feature->phpName().'\Domain\PublicApi\\'.$enum;
             $values = $this->specification->schema($enum)->enum ?? [];
             $code->line("{$output} = {$enum}::tryFrom({$input});")
                 ->open("if (null === {$output}) {")
@@ -389,8 +373,6 @@ final class PhpWriter
     {
         $enum = $this->catalog->enumOf($schema);
         if (null !== $enum) {
-            $imports[] = $this->namespace.'\\'.$this->feature->phpName().'\Domain\PublicApi\\'.$enum;
-
             return [$enum, null];
         }
         $class = $this->catalog->classOf($schema);

@@ -122,7 +122,10 @@ and `detail`. Two extensions are added:
     already reviewed". Codes are defined once per feature in the spec, so
     several operations can share a case, and each operation lists the
     codes it can return. They are generated into a PHP enum per feature
-    and a TypeScript union per operation (ADR 029). Plugins define
+    in `Presentation/Api/Models` and a TypeScript union per operation
+    (ADR 029). The codes are wire format: the domain throws its own
+    failure types, for example an enum of reasons, and the feature's
+    controllers map them to codes. Plugins define
     their codes in their own spec, scoped by plugin like their
     operations.
 -   **`errors`:** for `400`, a list of invalid request fields with their
@@ -221,6 +224,10 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Generate error codes    Project stakeholders
+                          into the API models;
+                          the domain keeps its
+                          own failure types
   2026-12-20              Check operation IDs     Project stakeholders
                           against their paths
   2026-12-20              Check the conventions   Project stakeholders

@@ -1,10 +1,16 @@
 /**
- * Composes the root of the first-party API spec (ADR 029): the header in
- * backend/src/App/Presentation/openapi.yaml plus a reference to every
- * path, <Feature>Permission and <Feature>ErrorCode schema, and security
- * scheme in backend/src/Features/<Feature>/Presentation/Api/openapi.yaml.
- * Writes tools/openapi/dist/openapi.yaml for Redocly CLI, the generator,
- * and the architecture rules.
+ * Prepares the sources of the generator (ADR 029), whose PHP side reads
+ * JSON only:
+ *
+ * - The root of the first-party API spec: the header in
+ *   backend/src/App/Presentation/openapi.yaml plus a reference to every
+ *   path, <Feature>ErrorCode schema, and security scheme in
+ *   backend/src/Features/<Feature>/Presentation/Api/openapi.yaml, written
+ *   to tools/openapi/dist/openapi.yaml for Redocly CLI, the generator, and
+ *   the architecture rules.
+ * - The permission catalogs in
+ *   backend/src/Features/<Feature>/Domain/permissions.yaml, written as
+ *   tools/openapi/dist/permissions.json.
  *
  * Usage: node scripts/compose-api-spec.ts
  */
@@ -18,6 +24,10 @@ const header = path.join(
   "backend/src/App/Presentation/openapi.yaml",
 );
 const output = path.join(repositoryRoot, "tools/openapi/dist/openapi.yaml");
+const permissionsOutput = path.join(
+  repositoryRoot,
+  "tools/openapi/dist/permissions.json",
+);
 
 type Json = Record<string, unknown>;
 
@@ -54,10 +64,9 @@ for (const spec of featureSpecs) {
   const components = (document.components ?? {}) as Json;
   // The bundle keeps only what the root references; other schemas come
   // in through the operations that use them.
-  for (const name of [`${feature}Permission`, `${feature}ErrorCode`]) {
-    if (name in ((components.schemas ?? {}) as Json)) {
-      add(schemas, name, `/components/schemas/${name}`);
-    }
+  const errorCode = `${feature}ErrorCode`;
+  if (errorCode in ((components.schemas ?? {}) as Json)) {
+    add(schemas, errorCode, `/components/schemas/${errorCode}`);
   }
   for (const name of Object.keys((components.securitySchemes ?? {}) as Json)) {
     add(securitySchemes, name, `/components/securitySchemes/${name}`);
@@ -71,6 +80,22 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+const permissions: Json = {};
+for (const catalog of globSync(
+  "backend/src/Features/*/Domain/permissions.yaml",
+  {
+    cwd: repositoryRoot,
+  },
+).sort()) {
+  const feature = catalog.split("/")[3] ?? "";
+  permissions[feature.charAt(0).toLowerCase() + feature.slice(1)] = {
+    source: catalog,
+    permissions: parseYaml(
+      readFileSync(path.join(repositoryRoot, catalog), "utf8"),
+    ),
+  };
+}
+
 root.paths = paths;
 root.components = { securitySchemes, schemas };
 mkdirSync(path.dirname(output), { recursive: true });
@@ -78,8 +103,9 @@ writeFileSync(
   output,
   `# Composed by frontend/scripts/compose-api-spec.ts. Do not edit; change the specs in backend/src.\n${stringifyYaml(root)}`,
 );
+writeFileSync(permissionsOutput, `${JSON.stringify(permissions, null, 2)}\n`);
 console.log(
-  `Composed ${featureSpecs.length} feature specs into ${path.relative(repositoryRoot, output)}.`,
+  `Composed ${featureSpecs.length} feature specs into ${path.relative(repositoryRoot, output)} and ${Object.keys(permissions).length} permission catalogs into ${path.relative(repositoryRoot, permissionsOutput)}.`,
 );
 
 /** Escapes a JSON pointer segment (RFC 6901). */

@@ -6,23 +6,21 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models;
 
-use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPermission;
-
 /**
  * Model of #/components/schemas/Member.
  */
 final readonly class Member implements \JsonSerializable
 {
     /**
-     * @param list<Phone>                  $phones
-     * @param null|list<MembersPermission> $permissions
+     * @param list<Phone>                 $phones
+     * @param null|list<MembersErrorCode> $codes
      */
     public function __construct(
         public int $id,
         public string $name,
         public ?string $nickname,
         public array $phones,
-        public ?array $permissions = null,
+        public ?array $codes = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -32,8 +30,8 @@ final readonly class Member implements \JsonSerializable
         $data->name = $this->name;
         $data->nickname = $this->nickname;
         $data->phones = $this->phones;
-        if (null !== $this->permissions) {
-            $data->permissions = $this->permissions;
+        if (null !== $this->codes) {
+            $data->codes = $this->codes;
         }
 
         return $data;

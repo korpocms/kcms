@@ -1,0 +1,17 @@
+{
+  "members": {
+    "source": "Generated/Members/Domain/permissions.yaml",
+    "permissions": {
+      "Edit": {
+        "name": "members.edit"
+      },
+      "EditOwnProfile": {
+        "name": "members.profile.edit-own"
+      },
+      "SubmitApplication": {
+        "name": "members.applications.submit",
+        "visitorGrantable": true
+      }
+    }
+  }
+}

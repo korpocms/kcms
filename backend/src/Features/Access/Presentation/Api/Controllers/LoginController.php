@@ -9,10 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
-use Kcms\Features\Access\Domain\PublicApi\AccessErrorCode;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\LoginFailed;
 use Kcms\Features\Access\Domain\PublicApi\LoginThrottled;
+use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
 use Kcms\Features\Access\Presentation\Api\Models\LoginRequestHydrator;
 
 /**

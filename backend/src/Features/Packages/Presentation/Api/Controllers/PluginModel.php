@@ -7,7 +7,9 @@ namespace Kcms\Features\Packages\Presentation\Api\Controllers;
 use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFailed;
+use Kcms\Features\Packages\Domain\PublicApi\PackagesProblem;
 use Kcms\Features\Packages\Domain\PublicApi\PluginView;
+use Kcms\Features\Packages\Presentation\Api\Models\PackagesErrorCode;
 use Kcms\Features\Packages\Presentation\Api\Models\Plugin;
 
 /**
@@ -24,6 +26,11 @@ final class PluginModel
 
     public static function problem(PackagesFailed $failed): HttpProblem
     {
-        return new HttpProblem(Problem::businessError($failed->errorCode->value, $failed->getMessage()), $failed);
+        $code = match ($failed->problem) {
+            PackagesProblem::UnknownPlugin => PackagesErrorCode::UnknownPlugin,
+            PackagesProblem::PluginRejected => PackagesErrorCode::PluginRejected,
+        };
+
+        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
     }
 }

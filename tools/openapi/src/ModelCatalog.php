@@ -23,7 +23,7 @@ final class ModelCatalog
     private array $classByPointer = [];
 
     /**
-     * @param array<string, string> $enumOwners the feature of every permission and error code schema, by schema name
+     * @param array<string, string> $enumOwners the feature of every error code schema, by schema name
      */
     public function __construct(
         private readonly Specification $specification,
@@ -73,7 +73,7 @@ final class ModelCatalog
     }
 
     /**
-     * The enum of a reference to the feature's permission or error code schema.
+     * The enum of a reference to the feature's error code schema.
      */
     public function enumOf(Schema $schema): ?string
     {
