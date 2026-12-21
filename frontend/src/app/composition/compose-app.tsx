@@ -10,6 +10,8 @@ import { currentSession } from "../../features/access/presentation/entry/session
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
+import { createKartellverbandFacade } from "../../features/kartellverband/domain/public-api/kartellverband-facade";
+import { KartellverbandFacadeProvider } from "../../features/kartellverband/presentation/entry/kartellverband-facade-context";
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
@@ -32,6 +34,7 @@ export function composeApp(): ReactElement {
   const installationFacade = createInstallationFacade(rpc);
   const packagesFacade = createPackagesFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
+  const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
   const pluginStorage = createPluginBrowserStorage();
@@ -93,11 +96,13 @@ export function composeApp(): ReactElement {
     <InstallationFacadeProvider facade={installationFacade}>
       <AccessFacadeProvider facade={accessFacade}>
         <MembersFacadeProvider facade={membersFacade}>
-          <SemestersFacadeProvider facade={semestersFacade}>
-            <RegistrationFacadeProvider facade={registrationFacade}>
-              <App router={router} queryClient={queryClient} />
-            </RegistrationFacadeProvider>
-          </SemestersFacadeProvider>
+          <KartellverbandFacadeProvider facade={kartellverbandFacade}>
+            <SemestersFacadeProvider facade={semestersFacade}>
+              <RegistrationFacadeProvider facade={registrationFacade}>
+                <App router={router} queryClient={queryClient} />
+              </RegistrationFacadeProvider>
+            </SemestersFacadeProvider>
+          </KartellverbandFacadeProvider>
         </MembersFacadeProvider>
       </AccessFacadeProvider>
     </InstallationFacadeProvider>
