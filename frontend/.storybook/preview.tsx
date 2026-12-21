@@ -13,17 +13,21 @@ import type { Decorator } from "@storybook/react-vite";
  * side. The visual tests capture the element with the test ID kcms-story,
  * or for stacked copies each of kcms-story-light and kcms-story-dark: a
  * page fills the height of the viewport, so the second copy lies below it.
+ * Stories with the parameter overlay: true open a dialog over the page;
+ * each copy is then as tall as the viewport and holds its own dialog, which
+ * would otherwise cover the whole viewport and hide the other copy's.
  */
 const withThemes: Decorator = (Story, context) => {
   if (isCapturedAtWidths(context.parameters.screenshot)) {
+    const copy = context.parameters.overlay === true ? OVERLAY_COPY : undefined;
     return (
       <div data-testid="kcms-story">
-        <div data-testid="kcms-story-light">
+        <div data-testid="kcms-story-light" style={copy}>
           <KcmsUiRoot colorScheme="light" locale="de-DE">
             <Story />
           </KcmsUiRoot>
         </div>
-        <div data-testid="kcms-story-dark">
+        <div data-testid="kcms-story-dark" style={copy}>
           <KcmsUiRoot colorScheme="dark" locale="de-DE">
             <Story />
           </KcmsUiRoot>
@@ -49,6 +53,12 @@ const withThemes: Decorator = (Story, context) => {
     </div>
   );
 };
+
+/**
+ * A copy that contains fixed overlays: a transform makes it their
+ * containing block.
+ */
+const OVERLAY_COPY = { transform: "translateZ(0)", minHeight: "100vh" };
 
 /**
  * Whether the story's screenshot parameter lists widths instead of

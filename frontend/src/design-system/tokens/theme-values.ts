@@ -44,6 +44,7 @@ export type ThemeValues = {
     readonly success: string;
     readonly warning: string;
     readonly focusRing: string;
+    readonly scrim: string;
   };
   readonly font: {
     readonly family: { readonly text: string };

@@ -28,5 +28,6 @@ export const light: ThemeValues = {
     success: green[700],
     warning: amber[700],
     focusRing: purple[600],
+    scrim: `color-mix(in srgb, ${neutral[900]} 45%, transparent)`,
   },
 };

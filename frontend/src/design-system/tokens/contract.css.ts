@@ -37,6 +37,7 @@ export const vars = createThemeContract({
     success: null,
     warning: null,
     focusRing: null,
+    scrim: null,
   },
   font: {
     family: { text: null },
