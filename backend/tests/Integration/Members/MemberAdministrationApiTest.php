@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Members;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Kcms\App\Composition\Kernel;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
@@ -137,6 +138,19 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertIsString($office['id']);
         $this->created[] = ['semesters_position', $office['id']];
         self::assertNull($office['abbreviation'], 'An Amt drops its Kürzel.');
+
+        foreach ([[1, null], [1, ''], [0, 'pa']] as [$isCharge, $abbreviation]) {
+            try {
+                $this->persistence->connection()->executeStatement(
+                    "INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES ('test-invalid-position', 'Ungültig', 999, ?, ?)",
+                    [$abbreviation, $isCharge],
+                );
+                $this->created[] = ['semesters_position', 'test-invalid-position'];
+                self::fail('The database accepted is_charge '.$isCharge.' with this Kürzel.');
+            } catch (DriverException) {
+                // Refused by the check constraint, as expected.
+            }
+        }
     }
 
     public function testAdministratorsManageAccountsButKeepTheLastAdministrator(): void
