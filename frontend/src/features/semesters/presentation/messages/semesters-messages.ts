@@ -21,6 +21,7 @@ export const semestersMessages = defineCatalog({
       edit: "Bearbeiten",
       delete: "Löschen",
       remove: "Entfernen",
+      dangerZone: "Gefahrenbereich",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -48,6 +49,8 @@ export const semestersMessages = defineCatalog({
       periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
       delete: "Semester löschen",
+      deleteHint:
+        "Lässt sich nur löschen, solange darin keine Charge und kein Amt besetzt ist.",
       deleteTitle: "Semester löschen?",
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
@@ -79,6 +82,8 @@ export const semestersMessages = defineCatalog({
       editTitle: "Charge oder Amt umbenennen",
       details: "Charge oder Amt",
       delete: "Charge oder Amt löschen",
+      deleteHint:
+        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",
       deleteTitle: "Charge oder Amt löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,

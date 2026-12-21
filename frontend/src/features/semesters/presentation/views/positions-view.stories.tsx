@@ -67,6 +67,9 @@ export const Existing = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
+    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
+    await userEvent.click(deleteButton);
+    await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 });
 
@@ -96,7 +99,15 @@ export const Rename = meta.story({
 
 export const ConfirmDelete = meta.story({
   args: {
-    state: { ...existing, dialog: { kind: "delete", name: "Senior" } },
+    state: {
+      ...existing,
+      busy: "pending",
+      dialog: { kind: "delete", name: "Senior" },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
+    await expect(deleteButton).toBeDisabled();
   },
 });
 

@@ -1,12 +1,12 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
@@ -19,6 +19,7 @@ import {
   type ChangeNotice,
   changeNotice,
   type DoneToast,
+  dangerState,
   type FieldProblem,
   fieldError,
   toastState,
@@ -185,10 +186,19 @@ function detail(props: Props, messages: Messages): ReactNode {
             ]}
             action={{ label: messages.common.edit, onPress: props.onRename }}
           />
-          <AtomButton
-            label={messages.positions.delete}
-            appearance="danger"
-            onPress={props.onDelete}
+          <OrgDangerZone
+            title={messages.common.dangerZone}
+            rows={[
+              {
+                title: messages.positions.delete,
+                description: messages.positions.deleteHint,
+                action: {
+                  label: messages.common.delete,
+                  onPress: props.onDelete,
+                  state: dangerState(state.busy),
+                },
+              },
+            ]}
           />
         </>
       );

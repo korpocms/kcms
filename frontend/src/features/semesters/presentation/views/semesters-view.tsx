@@ -2,7 +2,6 @@ import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
@@ -14,6 +13,7 @@ import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
@@ -329,10 +329,19 @@ function detail(
               onPress: props.onRemoveAssignment,
             }}
           />
-          <AtomButton
-            label={messages.semesters.delete}
-            appearance="danger"
-            onPress={props.onDelete}
+          <OrgDangerZone
+            title={messages.common.dangerZone}
+            rows={[
+              {
+                title: messages.semesters.delete,
+                description: messages.semesters.deleteHint,
+                action: {
+                  label: messages.common.delete,
+                  onPress: props.onDelete,
+                  state: dangerState(state.busy),
+                },
+              },
+            ]}
           />
         </>
       );
@@ -556,6 +565,20 @@ function doneText(change: DoneChange, messages: Messages): string {
       return messages.common.deleted;
     case "removed":
       return messages.common.removed;
+  }
+}
+
+/**
+ * The state of a danger zone button: pressable unless a change is
+ * running, whose progress the confirm dialog shows.
+ */
+export function dangerState(busy: BusyState): ButtonState {
+  switch (busy) {
+    case "enabled":
+      return "enabled";
+    case "disabled":
+    case "pending":
+      return "disabled";
   }
 }
 

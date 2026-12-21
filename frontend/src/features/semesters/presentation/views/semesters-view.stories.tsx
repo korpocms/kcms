@@ -111,6 +111,12 @@ export const Existing = meta.story({
     const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
     await userEvent.click(remove);
     await expect(args.onRemoveAssignment).toHaveBeenCalledWith("p-1|m-1");
+    await expect(
+      canvas.getAllByRole("heading", { name: "Gefahrenbereich" })[0],
+    ).toBeVisible();
+    const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
+    await userEvent.click(deleteButton);
+    await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 });
 
@@ -169,8 +175,10 @@ export const ConfirmDelete = meta.story({
     state: { ...existing, dialog: { kind: "delete", name: "WS 2026/27" } },
   },
   play: async ({ args, canvasElement }) => {
-    const dialog = within(canvasElement.ownerDocument.body);
-    const [confirm] = dialog.getAllByRole("button", { name: "Löschen" });
+    const [alert] = within(canvasElement.ownerDocument.body).getAllByRole(
+      "alertdialog",
+    );
+    const [confirm] = within(alert).getAllByRole("button", { name: "Löschen" });
     await userEvent.click(confirm);
     await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
   },
