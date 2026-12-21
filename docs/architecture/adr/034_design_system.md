@@ -423,7 +423,9 @@ Files are kebab-case, components PascalCase.
     screenshot baselines. Feature views and pages still have stories,
     play functions, and axe checks, but their screens change too often
     during early development for baselines to catch more than intended
-    changes. Comparing them again is a later revision of this ADR.
+    changes. On 2027-01-01 every story is compared again: from then on
+    CI fails until feature views and pages have baselines, or a revision
+    of this ADR sets a new date.
 -   Storybook runs axe on every story in both themes and fails on any
     violation.
 
@@ -650,7 +652,8 @@ sends no requests to font services.
                           another's screen
   2026-12-21              Compare screenshots     Project stakeholders
                           only for the design
-                          system for now
+                          system until
+                          2027-01-01
   2026-12-21              Share one glyph drawing Project stakeholders
                           helper among atoms
   2026-12-21              Allow the CheckboxField Project stakeholders
