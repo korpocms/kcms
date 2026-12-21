@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { MolNotice } from "../../molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
-import { OrgForm } from "./org-form.tsx";
+import { OrgForm, OrgFormRow } from "./org-form.tsx";
 
 const meta = {
   title: "Organisms/Form",
@@ -127,5 +129,48 @@ export const TitleElementSpan: Story = {
   args: { titleElement: "span" },
   play: async ({ canvas }) => {
     await expect(canvas.queryAllByRole("heading")).toHaveLength(0);
+  },
+};
+
+export const WithFooter: Story = {
+  args: {
+    footer: <AtomLink label="Zur Anmeldung" href="/app/login" />,
+  },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Zur Anmeldung" })) {
+      await expect(link).toHaveAttribute("href", "/app/login");
+    }
+  },
+};
+
+export const WithSecondaryActions: Story = {
+  args: {
+    secondaryActions: (
+      <AtomButton label="Abbrechen" appearance="secondary" onPress={fn()} />
+    ),
+  },
+  play: async ({ args, canvas }) => {
+    const [cancel] = canvas.getAllByRole("button", { name: "Abbrechen" });
+    await userEvent.click(cancel);
+    await expect(args.onSubmit).not.toHaveBeenCalled();
+  },
+};
+
+export const WithFieldRow: Story = {
+  args: {
+    fields: (
+      <>
+        <OrgFormRow>
+          <MolTextField label="Vorname" value="Anna" onChange={fn()} />
+          <MolTextField label="Nachname" value="Schmidt" onChange={fn()} />
+        </OrgFormRow>
+        <MolTextField
+          label="E-Mail-Adresse"
+          type="email"
+          value="anna@example.org"
+          onChange={fn()}
+        />
+      </>
+    ),
   },
 };

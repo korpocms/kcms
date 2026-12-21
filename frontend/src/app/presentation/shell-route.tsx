@@ -1,6 +1,7 @@
 import { getRouteApi, Outlet, useMatchRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { appMessages } from "./messages/app-messages";
 import { appNavigation, type NavigationPath } from "./navigation";
 import { ShellPage } from "./shell-page";
@@ -15,15 +16,16 @@ export function ShellRoute(): ReactElement {
   const { user, signOut } = shell.useRouteContext();
   const messages = useMessages(appMessages).navigation;
   const matchRoute = useMatchRoute();
-  const isCurrent = (path: NavigationPath): boolean =>
-    matchRoute({ to: path }) !== false;
+  const openRegistrations = useOpenRequestCount(user.managesRegistrations);
+  const isCurrent = (path: NavigationPath, fuzzy: boolean): boolean =>
+    matchRoute({ to: path, fuzzy }) !== false;
   const signOutNow = (): void => {
     void signOut();
   };
   return (
     <ShellPage
       userName={user.displayName}
-      navigation={appNavigation(messages, isCurrent)}
+      navigation={appNavigation(messages, isCurrent, openRegistrations)}
       onSignOut={signOutNow}
       content={<Outlet />}
     />

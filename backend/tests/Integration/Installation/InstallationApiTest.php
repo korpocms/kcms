@@ -59,6 +59,9 @@ final class InstallationApiTest extends DatabaseTestCase
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
         }
         $this->dataDirectory->remove();
         $this->documentRoot->remove();

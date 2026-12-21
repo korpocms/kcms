@@ -1,0 +1,43 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { MembersFacade } from "../../domain/public-api/members-facade";
+
+/**
+ * Every query of the feature starts with this key, so a change can
+ * invalidate them all at once.
+ */
+export const MEMBERS_QUERY_KEY = ["members"] as const;
+
+export function membersQuery(facade: MembersFacade) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "list"],
+    queryFn: () => facade.members(),
+  });
+}
+
+export function memberQuery(facade: MembersFacade, id: string) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "member", id],
+    queryFn: () => facade.member(id),
+  });
+}
+
+export function memberFieldsQuery(facade: MembersFacade, id: string) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "fields", id],
+    queryFn: () => facade.memberFields(id),
+  });
+}
+
+export function statusesQuery(facade: MembersFacade) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "statuses"],
+    queryFn: () => facade.statuses(),
+  });
+}
+
+export function accountChoicesQuery(facade: MembersFacade) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "accounts"],
+    queryFn: () => facade.accountChoices(),
+  });
+}

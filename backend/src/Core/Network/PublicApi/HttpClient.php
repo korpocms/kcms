@@ -54,7 +54,7 @@ final readonly class HttpClient
         $origins = $configuration->instanceOrigins();
         $privateHosts = $configuration->allowedPrivateHosts();
         if ($origins instanceof InstanceOriginsFailure || $privateHosts instanceof AllowedPrivateHostsFailure) {
-            // Transitional (ADR 036): Core/Network is migrated in a later slice.
+            // Transitional (ADR 037): Core/Network is migrated in a later slice.
             $failure = $origins instanceof InstanceOriginsFailure ? $origins : $privateHosts;
 
             throw new \UnexpectedValueException(sprintf('Invalid installation configuration: %s.', $failure->name));

@@ -318,7 +318,7 @@ ADRs:
     implements; `logging` in TypeScript has a sink port that `network`
     implements (ADR 035).
 -   `Result`: the `Failure` marker and the `Unrecoverable` error
-    (ADR 036).
+    (ADR 037).
 
 Cross-cutting modules may be used by every layer. Foundation modules,
 such as `Result` in PHP, hold the types that every unit and every core
@@ -549,7 +549,7 @@ and reviewable. Authorization stays in PHP (ADR 004).
   ----------------------- ----------------------- -----------------------
   2026-12-21              Add the Result core     Project stakeholders
                           module in a foundation
-                          layer (ADR 036)
+                          layer (ADR 037)
   2026-12-21              Move the API spec into  Project stakeholders
                           the feature Api
                           directories (ADR 029)

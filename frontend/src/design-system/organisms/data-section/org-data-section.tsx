@@ -1,0 +1,80 @@
+import type { ReactElement } from "react";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import {
+  header,
+  linkList,
+  row,
+  rowList,
+  section,
+  term,
+  value,
+} from "./org-data-section.css.ts";
+
+/**
+ * One labelled value of a data section.
+ */
+export type DataSectionRow = {
+  readonly label: string;
+  readonly value: string;
+};
+
+/**
+ * One link of a data section, such as a page on another site.
+ */
+export type DataSectionLink = {
+  readonly label: string;
+  readonly href: string;
+};
+
+/**
+ * A titled card that shows values read-only, as label and value, with
+ * links below them. With action, a quiet button at the end of the title
+ * row starts editing, for example in a popup.
+ */
+export function OrgDataSection(props: {
+  title: string;
+  rows: readonly DataSectionRow[];
+  links?: readonly DataSectionLink[];
+  action?: { label: string; onPress: () => void };
+}): ReactElement {
+  const links = props.links ?? [];
+  return (
+    <section className={section}>
+      <div className={header}>
+        <AtomText text={props.title} font="label" element="h2" />
+        {props.action !== undefined && (
+          <AtomButton
+            label={props.action.label}
+            appearance="quiet"
+            onPress={props.action.onPress}
+          />
+        )}
+      </div>
+      {props.rows.length > 0 && (
+        <dl className={rowList}>
+          {props.rows.map((entry) => (
+            <div key={entry.label} className={row}>
+              <dt className={term}>
+                <AtomText text={entry.label} font="body" color="muted" />
+              </dt>
+              <dd className={value}>
+                <AtomText text={entry.value} font="body" />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {links.length > 0 && (
+        <ul className={linkList}>
+          {links.map((link) => (
+            <li key={link.href}>
+              <AtomLink label={link.label} href={link.href} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

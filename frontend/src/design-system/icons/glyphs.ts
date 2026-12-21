@@ -1,4 +1,17 @@
-import { Check, CircleExclamationPoint, Info, Plus } from "lucide";
+import {
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronsUpDown,
+  CircleExclamationPoint,
+  Ellipsis,
+  Info,
+  Minus,
+  Plus,
+} from "lucide";
 import type { IconGlyph, IconNode } from "./icon-glyph.ts";
 
 /**
@@ -20,15 +33,31 @@ const ELEMENTS: ReadonlySet<string> = new Set([
  * implementation detail of this file.
  */
 export const glyphs: {
+  readonly calendar: IconGlyph;
   readonly check: IconGlyph;
   readonly alertCircle: IconGlyph;
   readonly plus: IconGlyph;
   readonly info: IconGlyph;
+  readonly more: IconGlyph;
+  readonly chevronLeft: IconGlyph;
+  readonly chevronRight: IconGlyph;
+  readonly chevronDown: IconGlyph;
+  readonly chevronUp: IconGlyph;
+  readonly chevronUpDown: IconGlyph;
+  readonly minus: IconGlyph;
 } = {
+  calendar: glyph("calendar", Calendar),
   check: glyph("check", Check),
+  chevronUp: glyph("chevron-up", ChevronUp),
+  chevronUpDown: glyph("chevron-up-down", ChevronsUpDown),
+  minus: glyph("minus", Minus),
   alertCircle: glyph("alert-circle", CircleExclamationPoint),
   plus: glyph("plus", Plus),
   info: glyph("info", Info),
+  more: glyph("more", Ellipsis),
+  chevronLeft: glyph("chevron-left", ChevronLeft),
+  chevronRight: glyph("chevron-right", ChevronRight),
+  chevronDown: glyph("chevron-down", ChevronDown),
 };
 
 /**

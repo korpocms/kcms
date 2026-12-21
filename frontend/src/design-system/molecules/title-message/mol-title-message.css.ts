@@ -4,5 +4,12 @@ import { vars } from "../../tokens/contract.css.ts";
 export const titleMessage = style({
   display: "flex",
   flexDirection: "column",
-  gap: vars.space.stack.regular,
+  gap: vars.space.stack.tight,
+});
+
+export const titleLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.element.compact,
 });

@@ -25,10 +25,9 @@ use Psr\Log\NullLogger;
 abstract class DatabaseTestCase extends TestCase
 {
     /**
-     * The tables with users and what belongs to them, parents first. Roles
-     * come from the migrations and stay.
+     * The tables with users and what belongs to them, parents first.
      */
-    private const array ACCESS_TABLES = ['access_user', 'access_user_role', 'access_session', 'access_login_attempt'];
+    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_login_attempt', 'access_group_permission', 'registration_request'];
 
     protected Persistence $persistence;
 

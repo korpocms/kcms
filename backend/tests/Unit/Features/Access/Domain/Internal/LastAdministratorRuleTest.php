@@ -40,6 +40,6 @@ final class LastAdministratorRuleTest extends TestCase
 
     private static function user(string $id, bool $blocked = false): User
     {
-        return new User($id, $id.'@verein.example', $id, null, $blocked, new \DateTimeImmutable());
+        return new User($id, $id.'@verein.example', $id, null, $blocked ? new \DateTimeImmutable() : null, new \DateTimeImmutable(), new \DateTimeImmutable());
     }
 }

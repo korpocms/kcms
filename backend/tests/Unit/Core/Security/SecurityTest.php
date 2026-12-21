@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Core\Security;
 
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\Group;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -75,6 +76,87 @@ final class SecurityTest extends TestCase
         self::assertTrue($principal->isAnonymous());
     }
 
+    public function testPrincipalsBelongToTheirGroupsOnly(): void
+    {
+        $group = new class implements Group {
+            public function groupReference(): string
+            {
+                return 'semesters.position:p-1';
+            }
+        };
+
+        self::assertTrue(Principal::user(new UserReference('u-1'), [], ['semesters.position:p-1'])->belongsTo($group));
+        self::assertFalse(Principal::user(new UserReference('u-1'), [])->belongsTo($group));
+        self::assertSame([], Principal::anonymous()->groupReferences);
+    }
+
+    public function testDelegationLendsPermissionsForTheCallOnly(): void
+    {
+        $logger = new SecurityLog();
+        $security = new Security($logger);
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view'], ['members.status:s-1']));
+
+        $held = $security->delegate(TestPermission::View, [TestPermission::Edit, TestPermission::Create], static function () use ($security): array {
+            $security->require(TestPermission::Edit);
+
+            return $security->principal()->permissionNames;
+        });
+
+        self::assertSame(['members.create', 'members.edit', 'members.view'], $held);
+        self::assertSame(['members.view'], $security->principal()->permissionNames);
+        self::assertSame(['members.status:s-1'], $security->principal()->groupReferences);
+        self::assertSame([['info', 'Permissions delegated', ['requires' => 'members.view', 'grants' => ['members.edit', 'members.create'], 'user' => 'u-1']]], $logger->records);
+    }
+
+    public function testDelegationEndsWhenTheCallThrows(): void
+    {
+        $security = new Security(new SecurityLog());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+
+        try {
+            $security->delegate(TestPermission::View, [TestPermission::Edit], static fn (): never => throw new \RuntimeException('step failed'));
+        } catch (\RuntimeException $failure) {
+            self::assertSame('step failed', $failure->getMessage());
+        }
+
+        self::assertSame(['members.view'], $security->principal()->permissionNames);
+    }
+
+    public function testAStepThatIsNotLentFails(): void
+    {
+        $security = new Security(new SecurityLog());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+
+        $this->expectException(AuthorizationFailed::class);
+
+        $security->delegate(TestPermission::View, [TestPermission::Edit], static fn () => $security->require(TestPermission::Create));
+    }
+
+    public function testDelegationNeedsTheRequiredPermission(): void
+    {
+        $security = new Security(new SecurityLog());
+        $security->authenticate(Principal::user(new UserReference('u-1'), []));
+        $called = false;
+
+        try {
+            $security->delegate(TestPermission::View, [TestPermission::Edit], static function () use (&$called): void { $called = true; });
+            self::fail('The delegation ran.');
+        } catch (AuthorizationFailed $failure) {
+            self::assertSame('members.view', $failure->permissionName);
+        }
+        self::assertFalse($called);
+    }
+
+    public function testPermissionsReservedForAdministratorsAreNeverLent(): void
+    {
+        $security = new Security(new SecurityLog());
+        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+
+        $this->expectException(\LogicException::class);
+
+        $security->delegate(TestPermission::View, [TestPermission::ManageUsers], static fn (): null => null);
+    }
+
     public function testUserReferencesAreOpaqueComparableValues(): void
     {
         self::assertTrue(new UserReference('u-1')->equals(new UserReference('u-1')));
@@ -88,11 +170,29 @@ final class SecurityTest extends TestCase
 
 enum TestPermission: string implements Permission
 {
+    case View = 'members.view';
     case Edit = 'members.edit';
+    case Create = 'members.create';
+    case ManageUsers = 'access.users.manage';
 
     public function permissionName(): string
     {
         return $this->value;
+    }
+
+    public function label(): string
+    {
+        return $this->name;
+    }
+
+    public function description(): string
+    {
+        return $this->name;
+    }
+
+    public function isAdminOnly(): bool
+    {
+        return self::ManageUsers === $this;
     }
 }
 

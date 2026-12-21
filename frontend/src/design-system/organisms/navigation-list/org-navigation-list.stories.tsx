@@ -38,3 +38,35 @@ export const SingleEntry: Story = {
     items: [{ label: "Übersicht", href: "#uebersicht", isCurrent: true }],
   },
 };
+
+export const WithBadge: Story = {
+  args: {
+    items: [
+      { label: "Übersicht", href: "#uebersicht", isCurrent: false },
+      {
+        label: "Anträge",
+        href: "#antraege",
+        isCurrent: true,
+        badge: 3,
+        badgeLabel: "Anträge, 3 offen",
+      },
+      {
+        label: "Termine",
+        href: "#termine",
+        isCurrent: false,
+        badge: 0,
+        badgeLabel: "Termine, 0 offen",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", {
+      name: "Anträge, 3 offen",
+    })) {
+      await expect(link).toHaveAttribute("aria-current", "page");
+    }
+    for (const link of canvas.getAllByRole("link", { name: "Termine" })) {
+      await expect(link).not.toHaveAttribute("aria-label");
+    }
+  },
+};

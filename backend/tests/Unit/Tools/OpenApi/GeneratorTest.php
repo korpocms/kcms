@@ -157,17 +157,27 @@ final class GeneratorTest extends TestCase
      */
     public static function invalidPermissionCatalogs(): iterable
     {
-        yield 'list instead of map' => [[['name' => 'members.edit']], 'must map case names to permissions'];
+        $text = ['label' => 'Bearbeiten', 'description' => 'Daten ändern.'];
 
-        yield 'case name not PascalCase' => [['edit' => ['name' => 'members.edit']], 'must be PascalCase'];
+        yield 'list instead of map' => [[['name' => 'members.edit', ...$text]], 'must map case names to permissions'];
 
-        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', 'grantable' => true]], 'may contain only name and visitorGrantable'];
+        yield 'case name not PascalCase' => [['edit' => ['name' => 'members.edit', ...$text]], 'must be PascalCase'];
 
-        yield 'permission of another feature' => [['Edit' => ['name' => 'pages.edit']], 'must start with "members."'];
+        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', ...$text, 'grantable' => true]], 'may contain only name, label, description, alwaysGranted, and adminOnly'];
 
-        yield 'name used twice' => [['Edit' => ['name' => 'members.edit'], 'Change' => ['name' => 'members.edit']], 'is used twice'];
+        yield 'permission of another feature' => [['Edit' => ['name' => 'pages.edit', ...$text]], 'must start with "members."'];
 
-        yield 'visitorGrantable not boolean' => [['Edit' => ['name' => 'members.edit', 'visitorGrantable' => 'yes']], 'must be true or false'];
+        yield 'name used twice' => [['Edit' => ['name' => 'members.edit', ...$text], 'Change' => ['name' => 'members.edit', ...$text]], 'is used twice'];
+
+        yield 'alwaysGranted not boolean' => [['Edit' => ['name' => 'members.edit', ...$text, 'alwaysGranted' => 'yes']], 'must be true or false'];
+
+        yield 'label missing' => [['Edit' => ['name' => 'members.edit', 'description' => 'Daten ändern.']], 'Edit needs a label'];
+
+        yield 'description empty' => [['Edit' => ['name' => 'members.edit', 'label' => 'Bearbeiten', 'description' => ' ']], 'Edit needs a description'];
+
+        yield 'adminOnly not boolean' => [['Edit' => ['name' => 'members.edit', ...$text, 'adminOnly' => 1]], 'adminOnly of Edit must be true or false'];
+
+        yield 'alwaysGranted and adminOnly' => [['Edit' => ['name' => 'members.edit', ...$text, 'alwaysGranted' => true, 'adminOnly' => true]], 'cannot be both alwaysGranted and adminOnly'];
     }
 
     /**

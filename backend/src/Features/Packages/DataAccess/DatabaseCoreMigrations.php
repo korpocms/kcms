@@ -22,7 +22,7 @@ final readonly class DatabaseCoreMigrations implements CoreMigrations
     {
         $versions = $this->runner->migrate(new MigrationSet(MigrationSet::CORE_HISTORY_TABLE, MigrationSet::CORE_NAMESPACE, $codeDirectory.'/backend/migrations/Core'));
         if ($versions instanceof MigrateFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('The core migrations failed: %s.', $versions->name));
         }
 

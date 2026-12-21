@@ -12,7 +12,7 @@ are not covered.
 
 ## Errors
 
-Decision: [ADR 036](architecture/adr/036_typed_failures_instead_of_exceptions.md).
+Decision: [ADR 037](architecture/adr/037_typed_failures_instead_of_exceptions.md).
 
 ### Rules
 
@@ -297,7 +297,7 @@ Core `Logging` implements `Psr\Log\LoggerInterface` but throws
 ### TypeScript
 
 The same principle applies; the details follow once they are decided
-(see the open questions of ADR 036). Agreed so far:
+(see the open questions of ADR 037). Agreed so far:
 
 - Failures are discriminated unions with a `kind` field, handled
   exhaustively with a `never` check.

@@ -124,7 +124,7 @@ and `detail`. Two extensions are added:
     codes it can return. They are generated into a PHP enum per feature
     in `Presentation/Api/Models` and a TypeScript union per operation
     (ADR 029). The codes are wire format: the domain returns its own
-    failure types, for example an enum of reasons (ADR 036), and the
+    failure types, for example an enum of reasons (ADR 037), and the
     feature's controllers map them to codes. Plugins define
     their codes in their own spec, scoped by plugin like their
     operations.
@@ -227,7 +227,7 @@ rendered by PHP without the API.
   2026-12-21              The domain returns its  Project stakeholders
                           failure types instead
                           of throwing them (ADR
-                          036)
+                          037)
   2026-12-21              Generate error codes    Project stakeholders
                           into the API models;
                           the domain keeps its

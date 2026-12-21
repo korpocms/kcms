@@ -165,6 +165,9 @@ First implementation (proposed overnight, pending review):
 -   The compile check uses `opcache_compile_file()` where OPcache is
     enabled and otherwise parses each file with `token_get_all()` and
     `TOKEN_PARSE`, which finds syntax errors but no compile-time errors.
+-   A testing deployment does not have to wait for the next check: it
+    can force `packages.update-check` and then `packages.update-run`
+    through `v1/system.jobs.run` (ADR 033).
 
 ## Security Considerations
 
@@ -195,6 +198,9 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Let a testing           Project stakeholders
+                          deployment force the
+                          check and the run
   2026-12-21              Mark the plugin parts   Project stakeholders
                           as deferred
   2026-12-21              Record the first        Project stakeholders

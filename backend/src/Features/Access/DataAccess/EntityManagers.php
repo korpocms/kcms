@@ -11,7 +11,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 /**
  * The entity manager of the repositories.
  *
- * Transitional (ADR 036): Features/Access is migrated in a later slice.
+ * Transitional (ADR 037): Features/Access is migrated in a later slice.
  */
 final class EntityManagers
 {
@@ -21,7 +21,7 @@ final class EntityManagers
     {
         $entityManager = $persistence->entityManager();
         if ($entityManager instanceof EntityManagerFailure) {
-            // Transitional (ADR 036): Features/Access is migrated in a later slice.
+            // Transitional (ADR 037): Features/Access is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot create the entity manager: %s.', $entityManager->name));
         }
 

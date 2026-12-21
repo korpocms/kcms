@@ -34,7 +34,7 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
     {
         $failure = $this->snapshot->take($this->scope(), $file);
         if ($failure instanceof TakeSnapshotFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot take the snapshot %s: %s.', $file, $failure->name));
         }
     }
@@ -43,7 +43,7 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
     {
         $failure = $this->snapshot->restore($file, $this->scope());
         if ($failure instanceof RestoreSnapshotFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot restore the snapshot %s: %s.', $file, $failure->name));
         }
     }
@@ -55,7 +55,7 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
     {
         $tables = $this->snapshot->tables();
         if ($tables instanceof TablesFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot list the tables: %s.', $tables->name));
         }
 

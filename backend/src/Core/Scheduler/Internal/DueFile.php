@@ -43,7 +43,7 @@ final class DueFile
         $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
         $this->read = true;
         if (null !== $this->store->write(self::NAME, $this->cached)) {
-            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
             throw new \RuntimeException('Cannot write the configuration file scheduler.php.');
         }
     }

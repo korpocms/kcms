@@ -23,6 +23,7 @@ const meta = preview.meta({
       email: "",
       password: "",
     },
+    registerHref: "/app/register",
     onEmailChange: fn(),
     onPasswordChange: fn(),
     onSubmit: fn(),
@@ -46,6 +47,8 @@ export const Idle = meta.story({
     await userEvent.type(password, "{Enter}");
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
     password.blur();
+    const [register] = canvas.getAllByRole("link", { name: "Registrieren" });
+    await expect(register).toHaveAttribute("href", "/app/register");
   },
 });
 

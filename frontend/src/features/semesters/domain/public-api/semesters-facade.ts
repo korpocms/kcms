@@ -1,0 +1,113 @@
+import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
+import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
+
+/**
+ * A semester from its first to its last day, both YYYY-MM-DD.
+ */
+export type SemesterEntry = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+};
+
+/**
+ * A semester with who holds which position.
+ */
+export type SemesterDetails = {
+  readonly semester: SemesterEntry;
+  readonly assignments: readonly {
+    readonly positionId: string;
+    readonly memberId: string;
+    readonly memberName: string;
+  }[];
+};
+
+/**
+ * A position members can hold in a semester.
+ */
+export type PositionEntry = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly sortOrder: number;
+};
+
+/**
+ * A member that can hold a position.
+ */
+export type MemberChoiceEntry = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/**
+ * How a change ended.
+ */
+export type SemestersChangeOutcome = "done" | "invalid-period" | "refused";
+
+/**
+ * The Semesters feature for the rest of the frontend (PRD 005):
+ * semesters, positions, and who holds which position.
+ */
+export type SemestersFacade = {
+  semesters(): Promise<readonly SemesterEntry[]>;
+  semester(id: string): Promise<SemesterDetails>;
+  /** Creates a semester when id is null, otherwise changes it. */
+  saveSemester(
+    id: string | null,
+    displayName: string,
+    startsOn: string,
+    endsOn: string,
+  ): Promise<SemestersChangeOutcome>;
+  deleteSemester(id: string): Promise<SemestersChangeOutcome>;
+  positions(): Promise<readonly PositionEntry[]>;
+  /** Creates a position at the end when id is null, otherwise changes it. */
+  savePosition(
+    id: string | null,
+    displayName: string,
+  ): Promise<SemestersChangeOutcome>;
+  /** Puts the positions in the order of the IDs. */
+  reorderPositions(ids: readonly string[]): Promise<SemestersChangeOutcome>;
+  deletePosition(id: string): Promise<SemestersChangeOutcome>;
+  addAssignment(
+    semesterId: string,
+    positionId: string,
+    memberId: string,
+  ): Promise<SemestersChangeOutcome>;
+  removeAssignment(
+    semesterId: string,
+    positionId: string,
+    memberId: string,
+  ): Promise<SemestersChangeOutcome>;
+  members(): Promise<readonly MemberChoiceEntry[]>;
+};
+
+/**
+ * Creates the facade on the API client of the installation.
+ */
+export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
+  const assembly = createSemestersAssembly(rpc);
+  const gateway = () => assembly.gateway();
+  return {
+    semesters: () => gateway().semesters(),
+    semester: (id) => gateway().semester(id),
+    saveSemester: (id, displayName, startsOn, endsOn) =>
+      gateway().saveSemester({
+        id,
+        displayName: displayName.trim(),
+        startsOn,
+        endsOn,
+      }),
+    deleteSemester: (id) => gateway().deleteSemester(id),
+    positions: () => gateway().positions(),
+    savePosition: (id, displayName) =>
+      gateway().savePosition({ id, displayName: displayName.trim() }),
+    reorderPositions: (ids) => gateway().reorderPositions(ids),
+    deletePosition: (id) => gateway().deletePosition(id),
+    addAssignment: (semesterId, positionId, memberId) =>
+      gateway().addAssignment({ semesterId, positionId, memberId }),
+    removeAssignment: (semesterId, positionId, memberId) =>
+      gateway().removeAssignment({ semesterId, positionId, memberId }),
+    members: () => gateway().members(),
+  };
+}

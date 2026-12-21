@@ -12,7 +12,7 @@ use Kcms\Features\Installation\Domain\Extensions\FirstAdministratorRejected;
 
 /**
  * Creates the first administrator of the setup (Installation) as a user
- * of the Access feature, which owns users and roles.
+ * of the Access feature, which owns accounts.
  */
 final readonly class AccessFirstAdministratorCreator implements FirstAdministratorCreator
 {

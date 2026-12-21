@@ -13,7 +13,7 @@ use Kcms\Core\Result\PublicApi\Failure;
  *   cookies, credentials, keys, setup codes) are replaced by "[redacted]".
  * - Exceptions become class, message, code, file, line, and a stack trace
  *   without call arguments, which could hold personal data or secrets.
- * - Failures (ADR 036) become their type with their case, for an enum, or
+ * - Failures (ADR 037) become their type with their case, for an enum, or
  *   their public fields, for a class. Enums in the fields become their
  *   case names; failures never nest, so there is no cause chain.
  * - Objects other than exceptions, dates, and enums are reduced to their

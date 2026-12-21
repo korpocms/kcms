@@ -17,12 +17,21 @@ interface UserRepository
 
     public function count(): int;
 
+    public function add(User $user): void;
+
     /**
-     * Adds a user holding the given roles.
-     *
-     * @param list<string> $roleIds
+     * @return list<User> ordered by display name and e-mail address
      */
-    public function add(User $user, array $roleIds): void;
+    public function all(): array;
+
+    /**
+     * @return list<User> the users whose admin time is set, blocked or not
+     */
+    public function administrators(): array;
+
+    public function changeAdminAt(string $userId, ?\DateTimeImmutable $adminAt): void;
+
+    public function changeBlockedAt(string $userId, ?\DateTimeImmutable $blockedAt): void;
 
     public function changePasswordHash(string $userId, string $passwordHash): void;
 }

@@ -40,7 +40,7 @@ final readonly class PathsFileInstallation implements ActiveInstallation
     {
         $failure = $this->configuration->writeUpdatePause(self::RETRY_AFTER_SECONDS, $verifying);
         if (null !== $failure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot write the update pause file: %s.', $failure->name));
         }
     }
@@ -48,7 +48,7 @@ final readonly class PathsFileInstallation implements ActiveInstallation
     public function unpause(): void
     {
         if (null !== $this->configuration->removeUpdatePause()) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException('Cannot delete the update pause file.');
         }
     }
@@ -71,7 +71,7 @@ final readonly class PathsFileInstallation implements ActiveInstallation
 
         $paths = InstallationPaths::parse($codeDirectory, $this->configuration->paths->dataDirectory, $releaseId);
         if ($paths instanceof ParseInstallationPathsFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new UpdateRejected(match ($paths) {
                 ParseInstallationPathsFailure::InvalidCodeDirectory => sprintf('The code directory must be an absolute path without "..": "%s".', $codeDirectory),
                 ParseInstallationPathsFailure::InvalidDataDirectory => sprintf('The data directory must be an absolute path without "..": "%s".', $this->configuration->paths->dataDirectory),
@@ -94,7 +94,7 @@ final readonly class PathsFileInstallation implements ActiveInstallation
             'release' => $paths->releaseId,
         ]);
         if (null !== $failure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot write the paths file: %s.', $failure->name));
         }
         self::forgetCompiled($this->documentRoot.'/'.self::PATHS_FILE.'.php');

@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Semesters\Domain\PublicApi;
+
+/**
+ * A member holds a position. The name is empty if the member is gone.
+ */
+final readonly class AssignmentView
+{
+    public function __construct(
+        public string $positionId,
+        public string $memberId,
+        public string $memberName,
+    ) {}
+}

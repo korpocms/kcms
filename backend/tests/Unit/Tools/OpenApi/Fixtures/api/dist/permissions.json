@@ -3,14 +3,26 @@
     "source": "Generated/Members/Domain/permissions.yaml",
     "permissions": {
       "Edit": {
-        "name": "members.edit"
+        "name": "members.edit",
+        "label": "Mitglieder bearbeiten",
+        "description": "Die Daten jedes Mitglieds ändern."
       },
       "EditOwnProfile": {
-        "name": "members.profile.edit-own"
+        "name": "members.profile.edit-own",
+        "label": "Eigenes Profil bearbeiten",
+        "description": "Die eigenen Daten ändern."
       },
       "SubmitApplication": {
         "name": "members.applications.submit",
-        "visitorGrantable": true
+        "label": "Mitgliedschaft beantragen",
+        "description": "Einen Aufnahmeantrag stellen.",
+        "alwaysGranted": true
+      },
+      "DeleteMembers": {
+        "name": "members.delete",
+        "label": "Mitglieder löschen",
+        "description": "Mitglieder endgültig löschen.",
+        "adminOnly": true
       }
     }
   }

@@ -1,47 +1,52 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
+// The sidebar and the content share a row while the content keeps at
+// least half of the width; below that the content wraps under the
+// sidebar, which then spans the width as a bar on top.
 export const shell = style({
   display: "flex",
-  flexDirection: "column",
-  minHeight: vars.size.page.minHeight,
-});
-
-// The navigation always takes a row of its own below the name and the
-// actions, so the bar looks the same at every width and has room for
-// more entries. In the document it comes before the actions, so
-// the keyboard reaches it first.
-export const bar = style({
-  display: "grid",
-  gridTemplateColumns: "1fr auto",
-  gridTemplateAreas: '"brand actions" "navigation navigation"',
-  alignItems: "center",
-  columnGap: vars.space.screen.regular,
-  rowGap: vars.space.stack.regular,
-  paddingBlock: vars.space.stack.regular,
-  paddingInline: vars.space.screen.compact,
-  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outline}`,
+  flexWrap: "wrap",
+  alignContent: "flex-start",
   backgroundColor: vars.color.surfaceRaised,
 });
 
-export const brand = style({
-  gridArea: "brand",
+// Beside the content the sidebar is as high as the window, so the
+// actions sit at its bottom; as a bar on top it is as high as its
+// entries.
+export const sidebar = style({
   display: "flex",
-  alignItems: "center",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
+  flex: `1 1 ${vars.size.content.sidebar}`,
+  maxBlockSize: vars.size.page.minHeight,
+  overflowY: "auto",
+  padding: vars.space.screen.compact,
 });
 
-export const navigation = style({
-  gridArea: "navigation",
+export const brand = style({
+  display: "flex",
+  alignItems: "center",
 });
 
 export const actions = style({
-  gridArea: "actions",
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
+  justifyContent: "space-between",
   gap: vars.space.stack.regular,
+  marginBlockStart: "auto",
 });
 
+// The content draws the edge to the sidebar: on its start side beside
+// it, on its top below it.
 export const content = style({
-  flexGrow: 1,
-  padding: vars.space.screen.regular,
+  flex: "999 1 0%",
+  minInlineSize: "50%",
+  minBlockSize: vars.size.page.minHeight,
+  paddingBlock: vars.space.screen.regular,
+  paddingInline: vars.space.screen.regular,
+  borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  backgroundColor: vars.color.background,
 });

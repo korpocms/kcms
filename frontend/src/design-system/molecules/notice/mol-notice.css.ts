@@ -2,22 +2,27 @@ import { type StyleRule, style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import type { NoticeToneRole } from "./roles/notice-tone-role.ts";
 
+// The tone shows in the icon and, for errors, in a tinted background; the
+// glyph differs per tone, so it is never told by colour alone.
 export const notice = style({
   display: "flex",
   alignItems: "flex-start",
-  gap: vars.space.stack.regular,
-  padding: vars.space.element.regular,
+  gap: vars.space.element.regular,
+  paddingBlock: vars.space.element.regular,
+  paddingInline: vars.space.element.relaxed,
   border: `${vars.border.width.regular} solid`,
-  // A thicker start edge marks the tone without relying on colour alone
-  // being noticed in a thin outline.
-  borderInlineStartWidth: vars.border.width.strong,
   borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surfaceRaised,
 });
 
 const toneStyles: Record<NoticeToneRole, StyleRule> = {
-  info: { borderColor: vars.color.primary },
-  danger: { borderColor: vars.color.danger },
+  info: {
+    borderColor: vars.color.outlineSubtle,
+    backgroundColor: vars.color.surfaceRaised,
+  },
+  danger: {
+    borderColor: vars.color.dangerContainer,
+    backgroundColor: vars.color.dangerContainer,
+  },
 };
 
 export const tones = styleVariants(toneStyles);

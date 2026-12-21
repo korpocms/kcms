@@ -9,6 +9,8 @@ import type { ButtonState } from "./state/button-state.ts";
  * keyboard alike. While pending it shows a spinner, tells assistive
  * technology that it is busy, and cannot be pressed, but keeps its focus.
  * A submit button needs no onPress: its form handles the submission.
+ * With autoFocus, it takes the focus when it appears, such as Cancel in a
+ * confirm dialog.
  */
 export function AtomButton(props: {
   label: string;
@@ -16,6 +18,7 @@ export function AtomButton(props: {
   appearance?: ButtonRole;
   state?: ButtonState;
   type?: "button" | "submit";
+  autoFocus?: boolean;
 }): ReactElement {
   const state = props.state ?? "enabled";
   return (
@@ -25,6 +28,7 @@ export function AtomButton(props: {
       isDisabled={state === "disabled"}
       isPending={state === "pending"}
       onPress={props.onPress}
+      autoFocus={props.autoFocus}
     >
       {state === "pending" && <span className={spinner} aria-hidden="true" />}
       {props.label}

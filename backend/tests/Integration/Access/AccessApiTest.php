@@ -52,6 +52,9 @@ final class AccessApiTest extends DatabaseTestCase
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
         }
         @unlink($this->dataDirectory.'/config/installation.php');
         @rmdir($this->dataDirectory.'/config');
@@ -79,13 +82,13 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(200, $logout->status);
         self::assertStringStartsWith('__Host-kcms-session=; Max-Age=0; Path=/', $logout->header('Set-Cookie') ?? '');
 
-        self::assertSame(['user' => null, 'permissions' => ['access.applications.submit']], self::body($this->call('v1/access.session.get', [], $token)));
+        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [], $token)));
     }
 
     public function testWithoutASessionTheCallerIsAVisitor(): void
     {
-        self::assertSame(['user' => null, 'permissions' => ['access.applications.submit']], self::body($this->call('v1/access.session.get', [])));
-        self::assertSame(['user' => null, 'permissions' => ['access.applications.submit']], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
+        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [])));
+        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
     }
 
     public function testALoginReplacesTheSessionItWasSentWith(): void

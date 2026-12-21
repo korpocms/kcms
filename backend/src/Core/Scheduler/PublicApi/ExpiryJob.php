@@ -81,7 +81,7 @@ final readonly class ExpiryJob implements Job
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);
         if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
             throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
         }
 

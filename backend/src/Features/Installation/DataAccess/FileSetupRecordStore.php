@@ -36,7 +36,7 @@ final class FileSetupRecordStore implements SetupRecordStore
     {
         $read = $this->store->read(self::NAME);
         if ($read instanceof ReadConfigurationFailure) {
-            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            // Transitional (ADR 037): Features/Installation is migrated in a later slice.
             throw match (true) {
                 $read instanceof ConfigurationFileError => new \RuntimeException('Cannot read the configuration file installation.php.'),
                 $read instanceof ConfigurationMalformed => new \UnexpectedValueException(sprintf('Invalid configuration file installation.php: %s at line %d.', $read->error->name, $read->line)),
@@ -82,7 +82,7 @@ final class FileSetupRecordStore implements SetupRecordStore
             'lastFailedCodeAt' => $record->lastFailedCodeAt?->format(self::TIME_FORMAT),
         ]);
         if (null !== $failure) {
-            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            // Transitional (ADR 037): Features/Installation is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot write the configuration file installation.php: %s.', $failure->name));
         }
     }

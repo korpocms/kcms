@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create the first administrator and finish the setup.
-     * @description Creates the first user with the Administrator role. This finishes the setup: the setup code file and the claim are deleted, the claim cookie is cleared, and the administrator logs in with v1/access.login.
+     * @description Creates the first user as an administrator. This finishes the setup: the setup code file and the claim are deleted, the claim cookie is cleared, and the administrator logs in with v1/access.login.
      */
     readonly post: operations["v1/installation.administrator.create"];
     readonly delete?: never;

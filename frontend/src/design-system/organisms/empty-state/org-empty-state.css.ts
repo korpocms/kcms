@@ -5,7 +5,7 @@ export const emptyState = style({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  gap: vars.space.element.relaxed,
+  gap: vars.space.stack.loose,
   maxWidth: vars.size.content.narrow,
   marginInline: "auto",
   textAlign: "center",

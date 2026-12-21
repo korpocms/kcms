@@ -2,12 +2,20 @@ import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
+import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
+import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
+import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
+import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
+import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
+import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
+import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
+import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { App } from "../presentation/app";
 import { createAppRouter } from "../presentation/router";
 
@@ -19,6 +27,9 @@ export function composeApp(): ReactElement {
   const rpc = createRpcClient();
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
+  const membersFacade = createMembersFacade(rpc);
+  const semestersFacade = createSemestersFacade(rpc);
+  const registrationFacade = createRegistrationFacade(rpc);
   const queryClient = new QueryClient({
     defaultOptions: {
       // The API client already retries while an update pauses the
@@ -29,8 +40,20 @@ export function composeApp(): ReactElement {
   const router = createAppRouter({
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
-    currentUser: async () =>
-      (await currentSession(queryClient, accessFacade)).user,
+    currentUser: async () => {
+      const session = await currentSession(queryClient, accessFacade);
+      return session.user === null
+        ? null
+        : {
+            displayName: session.user.displayName,
+            managesRegistrations: session.permissions.includes(
+              RegistrationPermission.Manage,
+            ),
+            managesGroupPermissions: session.permissions.includes(
+              AccessPermission.ManageGroupPermissions,
+            ),
+          };
+    },
     signOut: async () => {
       try {
         await accessFacade.logout();
@@ -44,7 +67,13 @@ export function composeApp(): ReactElement {
   return (
     <InstallationFacadeProvider facade={installationFacade}>
       <AccessFacadeProvider facade={accessFacade}>
-        <App router={router} queryClient={queryClient} />
+        <MembersFacadeProvider facade={membersFacade}>
+          <SemestersFacadeProvider facade={semestersFacade}>
+            <RegistrationFacadeProvider facade={registrationFacade}>
+              <App router={router} queryClient={queryClient} />
+            </RegistrationFacadeProvider>
+          </SemestersFacadeProvider>
+        </MembersFacadeProvider>
       </AccessFacadeProvider>
     </InstallationFacadeProvider>
   );

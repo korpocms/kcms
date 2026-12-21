@@ -49,7 +49,7 @@ final readonly class JobStateStore
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);
         if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
             throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
         }
 
@@ -65,7 +65,7 @@ final readonly class JobStateStore
     {
         $rows = $this->persistence->fetchAll($sql, $parameters);
         if ($rows instanceof FetchAllFailure) {
-            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
             throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
         }
 

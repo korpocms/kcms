@@ -81,15 +81,20 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            // Reduced motion skips the enter animations, which a slow CI
+            // runner may still be playing when the screenshot is taken.
+            provider: playwright({
+              contextOptions: { reducedMotion: "reduce" },
+            }),
             instances: [{ browser: "chromium" }],
             expect: {
               toMatchScreenshot: {
-                // The Docker image renders the same pixels every run, so
-                // any colour change counts; the default threshold of 0.1
-                // misses a shift between neighbouring primitive shades.
+                // The default threshold of 0.1 misses a shift between
+                // neighbouring primitive shades; 0.02 still catches it but
+                // ignores the anti-aliasing noise between x86 CI and ARM
+                // machines, a few colour units on glyph and border edges.
                 comparatorName: "pixelmatch",
-                comparatorOptions: { threshold: 0 },
+                comparatorOptions: { threshold: 0.02 },
                 screenshotOptions: { animations: "disabled", caret: "hide" },
                 resolveScreenshotPath: (data) =>
                   screenshotPath(

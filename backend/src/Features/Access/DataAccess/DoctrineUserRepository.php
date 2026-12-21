@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\DataAccess;
 
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Features\Access\DataAccess\Entities\RoleEntity;
 use Kcms\Features\Access\DataAccess\Entities\UserEntity;
 use Kcms\Features\Access\Domain\Model\User;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
@@ -33,15 +32,49 @@ final readonly class DoctrineUserRepository implements UserRepository
         return EntityManagers::of($this->persistence)->getRepository(UserEntity::class)->count();
     }
 
-    public function add(User $user, array $roleIds): void
+    public function add(User $user): void
     {
         $entityManager = EntityManagers::of($this->persistence);
-        $entity = new UserEntity($user->id, $user->email, $user->displayName, $user->passwordHash, $user->blocked, UtcTime::toStored($user->createdAt));
-        foreach ($roleIds as $roleId) {
-            $entity->roles->add($entityManager->getReference(RoleEntity::class, $roleId) ?? throw new \LogicException('No role reference.'));
-        }
-        $entityManager->persist($entity);
+        $entityManager->persist(new UserEntity(
+            $user->id,
+            $user->email,
+            $user->displayName,
+            $user->passwordHash,
+            self::stored($user->blockedAt),
+            self::stored($user->adminAt),
+            UtcTime::toStored($user->createdAt),
+        ));
         $entityManager->flush();
+    }
+
+    public function all(): array
+    {
+        return array_map(self::toModel(...), EntityManagers::of($this->persistence)->getRepository(UserEntity::class)->findBy([], ['displayName' => 'ASC', 'email' => 'ASC']));
+    }
+
+    public function administrators(): array
+    {
+        return array_values(array_filter($this->all(), static fn (User $user): bool => null !== $user->adminAt));
+    }
+
+    public function changeAdminAt(string $userId, ?\DateTimeImmutable $adminAt): void
+    {
+        $entityManager = EntityManagers::of($this->persistence);
+        $entity = $entityManager->find(UserEntity::class, $userId);
+        if (null !== $entity) {
+            $entity->adminAt = self::stored($adminAt);
+            $entityManager->flush();
+        }
+    }
+
+    public function changeBlockedAt(string $userId, ?\DateTimeImmutable $blockedAt): void
+    {
+        $entityManager = EntityManagers::of($this->persistence);
+        $entity = $entityManager->find(UserEntity::class, $userId);
+        if (null !== $entity) {
+            $entity->blockedAt = self::stored($blockedAt);
+            $entityManager->flush();
+        }
     }
 
     public function changePasswordHash(string $userId, string $passwordHash): void
@@ -56,6 +89,16 @@ final readonly class DoctrineUserRepository implements UserRepository
 
     private static function toModel(UserEntity $entity): User
     {
-        return new User($entity->id, $entity->email, $entity->displayName, $entity->passwordHash, $entity->blocked, UtcTime::fromStored($entity->createdAt));
+        return new User($entity->id, $entity->email, $entity->displayName, $entity->passwordHash, self::read($entity->blockedAt), self::read($entity->adminAt), UtcTime::fromStored($entity->createdAt));
+    }
+
+    private static function stored(?\DateTimeImmutable $time): ?\DateTimeImmutable
+    {
+        return null === $time ? null : UtcTime::toStored($time);
+    }
+
+    private static function read(?\DateTimeImmutable $time): ?\DateTimeImmutable
+    {
+        return null === $time ? null : UtcTime::fromStored($time);
     }
 }

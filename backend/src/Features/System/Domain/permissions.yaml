@@ -2,3 +2,11 @@
 # turns this catalog into the PHP enum SystemPermission (ADR 029).
 RunJobs:
   name: system.jobs.run
+  label: Geplante Aufgaben ausführen
+  description: Fällige Aufgaben über den Cron-Aufruf ausführen.
+  adminOnly: true
+ReadInfo:
+  name: system.info.read
+  label: Systeminformationen lesen
+  description: Version, Umgebung und Zustand der Installation lesen.
+  adminOnly: true

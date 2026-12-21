@@ -4,7 +4,7 @@ import { vars } from "../../tokens/contract.css.ts";
 export const error = style({
   fontFamily: vars.font.family.text,
   fontSize: vars.font.size.bodySmall,
-  fontWeight: vars.font.weight.label,
+  fontWeight: vars.font.weight.bodySmall,
   lineHeight: vars.font.lineHeight.bodySmall,
   color: vars.color.danger,
 });

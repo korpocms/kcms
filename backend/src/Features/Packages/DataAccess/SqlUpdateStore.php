@@ -202,7 +202,7 @@ final readonly class SqlUpdateStore implements UpdateStore
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);
         if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
         }
 
@@ -218,7 +218,7 @@ final readonly class SqlUpdateStore implements UpdateStore
     {
         $rows = $this->persistence->fetchAll($sql, $parameters);
         if ($rows instanceof FetchAllFailure) {
-            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            // Transitional (ADR 037): Features/Packages is migrated in a later slice.
             throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
         }
 

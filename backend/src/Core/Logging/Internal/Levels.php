@@ -28,7 +28,7 @@ final class Levels
     /**
      * The level, if PSR-3 defines it. KCMS deviates from PSR-3 here: an
      * unknown level is a bug of the caller, not an InvalidArgumentException
-     * (ADR 036).
+     * (ADR 037).
      */
     public static function validate(mixed $level): string
     {

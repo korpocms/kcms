@@ -12,4 +12,7 @@ namespace Kcms\Features\Access\Presentation\Api\Models;
 enum AccessErrorCode: int
 {
     case InvalidCredentials = 1;
+    case UnknownUser = 2;
+    case LastAdministrator = 3;
+    case UnknownPermission = 4;
 }

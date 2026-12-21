@@ -13,17 +13,23 @@ import type { Decorator } from "@storybook/react-vite";
  * side. The visual tests capture the element with the test ID kcms-story,
  * or for stacked copies each of kcms-story-light and kcms-story-dark: a
  * page fills the height of the viewport, so the second copy lies below it.
+ * Each stacked copy holds its own fixed overlays, such as dialogs and
+ * toasts, which would otherwise cover the viewport over the other copy.
+ * Stories with the parameter overlay: true open a dialog over the page;
+ * each copy is then as tall as the viewport, so the dialog has room.
  */
 const withThemes: Decorator = (Story, context) => {
   if (isCapturedAtWidths(context.parameters.screenshot)) {
+    const copy =
+      context.parameters.overlay === true ? OVERLAY_COPY : STACKED_COPY;
     return (
       <div data-testid="kcms-story">
-        <div data-testid="kcms-story-light">
+        <div data-testid="kcms-story-light" style={copy}>
           <KcmsUiRoot colorScheme="light" locale="de-DE">
             <Story />
           </KcmsUiRoot>
         </div>
-        <div data-testid="kcms-story-dark">
+        <div data-testid="kcms-story-dark" style={copy}>
           <KcmsUiRoot colorScheme="dark" locale="de-DE">
             <Story />
           </KcmsUiRoot>
@@ -49,6 +55,18 @@ const withThemes: Decorator = (Story, context) => {
     </div>
   );
 };
+
+/**
+ * A stacked copy that contains its fixed overlays: a transform makes it
+ * their containing block. A 2D transform, because a 3D one forces a
+ * compositing layer, which Chromium rasterises differently on x86 and ARM.
+ */
+const STACKED_COPY = { transform: "translate(0)" };
+
+/**
+ * A stacked copy as tall as the viewport, for a dialog over the page.
+ */
+const OVERLAY_COPY = { ...STACKED_COPY, minHeight: "100vh" };
 
 /**
  * Whether the story's screenshot parameter lists widths instead of

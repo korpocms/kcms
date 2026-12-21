@@ -1,0 +1,65 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
+import { OrgItemList } from "../../organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
+import { TemplateMasterDetail } from "./template-master-detail.tsx";
+
+const meta = {
+  title: "Templates/MasterDetail",
+  component: TemplateMasterDetail,
+  parameters: {
+    layout: "fullscreen",
+    screenshot: { widths: [390, 1280] },
+  },
+  args: {
+    navigation: (
+      <OrgPageHeader
+        title="Mitglieder"
+        description="Die Mitglieder der Verbindung und ihre Daten."
+      />
+    ),
+    master: (
+      <OrgItemList
+        label="Mitglieder"
+        emptyText="Noch keine Mitglieder."
+        items={[
+          { id: "m-1", label: "Max Muster", detail: "Bursch" },
+          { id: "m-2", label: "Erika Beispiel", detail: "Fux" },
+          { id: "m-3", label: "Hans Probe", detail: "Alter Herr" },
+        ]}
+        selectedId="m-1"
+        onSelect={fn()}
+      />
+    ),
+    detail: (
+      <>
+        <AtomText text="Max Muster" font="title" element="h2" />
+        <OrgDataSection
+          title="Stammdaten"
+          rows={[
+            { label: "Vorname", value: "Max" },
+            { label: "Nachname", value: "Muster" },
+          ]}
+          action={{ label: "Bearbeiten", onPress: fn() }}
+        />
+      </>
+    ),
+  },
+} satisfies Meta<typeof TemplateMasterDetail>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const WithContent: Story = {
+  play: async ({ canvas }) => {
+    for (const heading of canvas.getAllByRole("heading", {
+      level: 1,
+      name: "Mitglieder",
+    })) {
+      await expect(heading).toBeVisible();
+    }
+  },
+};

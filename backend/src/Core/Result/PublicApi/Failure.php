@@ -15,6 +15,6 @@ namespace Kcms\Core\Result\PublicApi;
  * every case. A failure is never a \Throwable. A broken invariant in
  * KCMS's own code is no failure but an Unrecoverable.
  *
- * See ADR 036 and docs/code-style.md.
+ * See ADR 037 and docs/code-style.md.
  */
 interface Failure {}

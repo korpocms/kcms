@@ -306,6 +306,8 @@ usually reach the key as well.
     on the host.
 -   Store each source's trusted root key, highest accepted key version,
     and highest accepted sequence value in installation configuration.
+    The official repository numbers its index in milliseconds, so the
+    stored sequence is a 64-bit number (`BIGINT UNSIGNED`).
 
 ## Security Considerations
 
@@ -349,6 +351,10 @@ index expiry detects it for repositories that use one.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Store the accepted      Project stakeholders
+                          sequence as a 64-bit
+                          number
+
   2026-12-21              Approve envelope format Project stakeholders
                           1 until the first real
                           installation

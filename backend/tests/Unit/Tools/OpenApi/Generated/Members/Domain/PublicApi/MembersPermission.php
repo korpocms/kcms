@@ -16,6 +16,7 @@ enum MembersPermission: string implements Permission
     case Edit = 'members.edit';
     case EditOwnProfile = 'members.profile.edit-own';
     case SubmitApplication = 'members.applications.submit';
+    case DeleteMembers = 'members.delete';
 
     public function permissionName(): string
     {
@@ -23,9 +24,9 @@ enum MembersPermission: string implements Permission
     }
 
     /**
-     * Whether the permission may be granted to the Visitor role (ADR 030).
+     * Whether every principal holds the permission (ADR 027).
      */
-    public function isVisitorGrantable(): bool
+    public function isAlwaysGranted(): bool
     {
         return match ($this) {
             self::SubmitApplication => true,
@@ -34,10 +35,47 @@ enum MembersPermission: string implements Permission
     }
 
     /**
-     * @return list<self> the permissions that may be granted to the Visitor role
+     * @return list<self> the permissions every principal holds
      */
-    public static function visitorGrantable(): array
+    public static function alwaysGranted(): array
     {
-        return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isVisitorGrantable()));
+        return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isAlwaysGranted()));
+    }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Edit => 'Mitglieder bearbeiten',
+            self::EditOwnProfile => 'Eigenes Profil bearbeiten',
+            self::SubmitApplication => 'Mitgliedschaft beantragen',
+            self::DeleteMembers => 'Mitglieder löschen',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Edit => 'Die Daten jedes Mitglieds ändern.',
+            self::EditOwnProfile => 'Die eigenen Daten ändern.',
+            self::SubmitApplication => 'Einen Aufnahmeantrag stellen.',
+            self::DeleteMembers => 'Mitglieder endgültig löschen.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return match ($this) {
+            self::DeleteMembers => true,
+            default => false,
+        };
     }
 }

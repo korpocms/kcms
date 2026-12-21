@@ -21,23 +21,36 @@ export const purple = {
 } as const;
 
 /**
- * A cool grey with a slight purple tint, for backgrounds, surfaces, text,
- * and outlines.
+ * A cool, almost colourless grey, for backgrounds, surfaces, text, and
+ * outlines. Its slight blue tint keeps large surfaces calm next to the
+ * purple primary colour.
  */
 export const neutral = {
   0: "#FFFFFF",
-  50: "#F8F7FB",
-  100: "#EFEDF4",
-  200: "#DEDBE7",
-  300: "#C4C0D1",
-  400: "#9F9AB0",
-  500: "#7A758C",
-  600: "#5D586E",
-  700: "#464254",
-  800: "#2E2B3A",
-  850: "#24212F",
-  900: "#1C1A26",
-  950: "#131119",
+  50: "#F7F8FA",
+  100: "#EFF1F4",
+  150: "#E7EAEE",
+  200: "#DFE2E7",
+  300: "#C8CDD5",
+  400: "#A2A9B4",
+  450: "#838A96",
+  500: "#767D89",
+  600: "#5A616C",
+  700: "#414750",
+  800: "#2A2E35",
+  850: "#21252B",
+  900: "#1A1D22",
+  925: "#15171B",
+  950: "#0F1114",
+} as const;
+
+/**
+ * Translucent darkenings, for the backdrop behind dialogs and side panels.
+ * Hex with alpha in the form #RRGGBBAA.
+ */
+export const scrim = {
+  soft: "#0F111466",
+  strong: "#000000A6",
 } as const;
 
 export const red = {

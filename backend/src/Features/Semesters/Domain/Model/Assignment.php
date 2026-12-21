@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Semesters\Domain\Model;
+
+/**
+ * A member holds a position in a semester. The member is a reference to
+ * the feature that owns members, without a foreign key.
+ */
+final readonly class Assignment
+{
+    public function __construct(
+        public string $positionId,
+        public string $memberId,
+    ) {}
+}

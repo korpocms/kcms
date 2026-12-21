@@ -11,7 +11,7 @@ namespace Kcms\Core\Result\PublicApi;
  * are expected and become a Failure.
  *
  * Nothing catches it except the crash handler of the Kernel, which logs
- * it and ends the request or cron run (ADR 036).
+ * it and ends the request or cron run (ADR 037).
  */
 class Unrecoverable extends \Error
 {

@@ -38,3 +38,12 @@ export const WithAction: Story = {
     await expect(args.action?.onPress).toHaveBeenCalledTimes(1);
   },
 };
+
+export const WithLink: Story = {
+  args: { link: { label: "Zur Anmeldung", href: "/app/login" } },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Zur Anmeldung" })) {
+      await expect(link).toHaveAttribute("href", "/app/login");
+    }
+  },
+};

@@ -4,16 +4,48 @@ import type { NavigationListItem } from "../../design-system/organisms/navigatio
  * The paths of the app's own pages that the navigation leads to, relative
  * to /app/.
  */
-export type NavigationPath = "/";
+export type NavigationPath = "/" | "/manage";
+
+/**
+ * The entry with a count of open items, named for assistive technology by
+ * badgeLabel. The count is left out while it is unknown.
+ */
+export function withBadge(
+  item: NavigationListItem,
+  count: number | undefined,
+  badgeLabel: (count: number) => string,
+): NavigationListItem {
+  return count === undefined
+    ? item
+    : { ...item, badge: count, badgeLabel: badgeLabel(count) };
+}
 
 /**
  * The entries of the app's navigation. isCurrent tells whether an app
- * path is the page shown now. The links load the page anew until design
+ * path, or with includingSubpages a page below it, is the page shown now.
+ * openRegistrations is the count of open registration requests the
+ * management entry shows. The links load the page anew until design
  * system links can use the router.
  */
 export function appNavigation(
-  labels: { readonly home: string },
-  isCurrent: (path: NavigationPath) => boolean,
+  labels: {
+    readonly home: string;
+    readonly manage: string;
+    readonly manageOpen: (count: number) => string;
+  },
+  isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
+  openRegistrations: number | undefined,
 ): readonly NavigationListItem[] {
-  return [{ label: labels.home, href: "/app/", isCurrent: isCurrent("/") }];
+  return [
+    { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
+    withBadge(
+      {
+        label: labels.manage,
+        href: "/app/manage/members",
+        isCurrent: isCurrent("/manage", true),
+      },
+      openRegistrations,
+      labels.manageOpen,
+    ),
+  ];
 }

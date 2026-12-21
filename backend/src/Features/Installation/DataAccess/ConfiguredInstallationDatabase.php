@@ -55,7 +55,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
     {
         $failure = $this->configuration->writeDatabase(self::settings($connection));
         if (null !== $failure) {
-            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            // Transitional (ADR 037): Features/Installation is migrated in a later slice.
             throw new \RuntimeException(sprintf('Cannot write the configuration file database.php: %s.', $failure->name));
         }
     }
@@ -78,7 +78,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
         try {
             $versions = new MigrationRunner($persistence, $this->logger)->migrate(MigrationSet::core($this->configuration->paths));
             if ($versions instanceof MigrateFailure) {
-                // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+                // Transitional (ADR 037): Features/Installation is migrated in a later slice.
                 throw new \RuntimeException(sprintf('The core migrations failed: %s.', $versions->name));
             }
 
@@ -92,7 +92,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
     {
         $cacheDirectory = $this->configuration->cacheDirectory();
         if ($cacheDirectory instanceof CacheDirectoryFailure) {
-            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            // Transitional (ADR 037): Features/Installation is migrated in a later slice.
             throw new \UnexpectedValueException(sprintf('Invalid configuration file cache.php: %s.', $cacheDirectory->name));
         }
 
@@ -103,7 +103,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
     {
         $database = $this->configuration->database();
         if ($database instanceof DatabaseFailure) {
-            // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+            // Transitional (ADR 037): Features/Installation is migrated in a later slice.
             throw new \UnexpectedValueException(sprintf('Invalid database configuration: %s.', $database->name));
         }
 
@@ -117,7 +117,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
             return $settings;
         }
 
-        // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+        // Transitional (ADR 037): Features/Installation is migrated in a later slice.
         throw new \InvalidArgumentException(match ($settings) {
             ParseDatabaseSettingsFailure::EmptyHost,
             ParseDatabaseSettingsFailure::EmptyName,

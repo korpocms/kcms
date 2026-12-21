@@ -43,8 +43,8 @@ export type DatabaseSettings = {
 };
 
 /**
- * The first user, who gets the Administrator role. The password has 12
- * to 128 characters (ADR 030).
+ * The first user, who becomes an administrator. The password has 12 to
+ * 128 characters (ADR 030).
  */
 export type AdministratorAccount = {
   readonly email: string;

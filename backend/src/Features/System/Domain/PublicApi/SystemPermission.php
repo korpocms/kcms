@@ -14,6 +14,7 @@ use Kcms\Core\Security\PublicApi\Permission;
 enum SystemPermission: string implements Permission
 {
     case RunJobs = 'system.jobs.run';
+    case ReadInfo = 'system.info.read';
 
     public function permissionName(): string
     {
@@ -21,18 +22,48 @@ enum SystemPermission: string implements Permission
     }
 
     /**
-     * Whether the permission may be granted to the Visitor role (ADR 030).
+     * Whether every principal holds the permission (ADR 027).
      */
-    public function isVisitorGrantable(): bool
+    public function isAlwaysGranted(): bool
     {
         return false;
     }
 
     /**
-     * @return list<self> the permissions that may be granted to the Visitor role
+     * @return list<self> the permissions every principal holds
      */
-    public static function visitorGrantable(): array
+    public static function alwaysGranted(): array
     {
         return [];
+    }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::RunJobs => 'Geplante Aufgaben ausführen',
+            self::ReadInfo => 'Systeminformationen lesen',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::RunJobs => 'Fällige Aufgaben über den Cron-Aufruf ausführen.',
+            self::ReadInfo => 'Version, Umgebung und Zustand der Installation lesen.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return true;
     }
 }

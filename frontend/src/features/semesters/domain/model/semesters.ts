@@ -1,0 +1,50 @@
+/**
+ * A semester from its first to its last day, both YYYY-MM-DD.
+ */
+export type Semester = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+};
+
+/**
+ * A member holds a position in a semester. The name is empty if the
+ * member is gone.
+ */
+export type Assignment = {
+  readonly positionId: string;
+  readonly memberId: string;
+  readonly memberName: string;
+};
+
+/**
+ * A semester with who holds which position.
+ */
+export type SemesterWithAssignments = {
+  readonly semester: Semester;
+  readonly assignments: readonly Assignment[];
+};
+
+/**
+ * A position members can hold in a semester.
+ */
+export type Position = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly sortOrder: number;
+};
+
+/**
+ * A member that can hold a position.
+ */
+export type MemberChoice = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/**
+ * How a change ended: done, refused because the period is invalid or
+ * overlaps another semester, or refused for another reason.
+ */
+export type ChangeOutcome = "done" | "invalid-period" | "refused";

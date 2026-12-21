@@ -7,7 +7,16 @@ import {
 import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
+import {
+  ManageMembersRoute,
+  ManagePositionsRoute,
+  ManageRegistrationsRoute,
+  ManageSemestersRoute,
+  ManageStatusesRoute,
+  ManageUsersRoute,
+} from "./manage-routes";
 import { NotFoundRoute } from "./not-found-route";
+import { RegisterRoute } from "./register-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
@@ -16,6 +25,10 @@ import { ShellRoute } from "./shell-route";
  */
 export type AppUser = {
   readonly displayName: string;
+  /** Whether they may see the registration requests, so their count is loaded. */
+  readonly managesRegistrations: boolean;
+  /** Whether they may change the permissions of statuses and positions. */
+  readonly managesGroupPermissions: boolean;
 };
 
 /**
@@ -78,6 +91,20 @@ const loginRoute = createRoute({
 });
 
 /**
+ * The registration for visitors. Signed-in users have an account already.
+ */
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/register",
+  beforeLoad: async ({ context }) => {
+    if ((await context.currentUser()) !== null) {
+      throw redirect({ to: "/" });
+    }
+  },
+  component: RegisterRoute,
+});
+
+/**
  * The pages of signed-in users, inside the app shell. Without a session
  * they show the login instead (ADR 030).
  */
@@ -100,10 +127,82 @@ const homeRoute = createRoute({
   component: HomeRoute,
 });
 
+/**
+ * The management of members, statuses, semesters, positions, accounts,
+ * and registration requests (PRD 005). Its start page is the member list.
+ */
+const manageRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/manage",
+});
+
+const manageIndexRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/manage/members", replace: true });
+  },
+});
+
+const manageMembersRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/members",
+  component: ManageMembersRoute,
+});
+
+const manageMemberRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/members/$memberId",
+  component: ManageMembersRoute,
+});
+
+const manageStatusesRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/statuses",
+  component: ManageStatusesRoute,
+});
+
+const manageSemestersRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/semesters",
+  component: ManageSemestersRoute,
+});
+
+const managePositionsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/positions",
+  component: ManagePositionsRoute,
+});
+
+const manageRegistrationsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/registrations",
+  component: ManageRegistrationsRoute,
+});
+
+const manageUsersRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/users",
+  component: ManageUsersRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  shellRoute.addChildren([homeRoute]),
+  registerRoute,
+  shellRoute.addChildren([
+    homeRoute,
+    manageRoute.addChildren([
+      manageIndexRoute,
+      manageMembersRoute,
+      manageMemberRoute,
+      manageStatusesRoute,
+      manageSemestersRoute,
+      managePositionsRoute,
+      manageUsersRoute,
+      manageRegistrationsRoute,
+    ]),
+  ]),
 ]);
 
 /**

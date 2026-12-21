@@ -1,5 +1,5 @@
 # Operations and business error codes of the Access feature:
-# login, logout, and the current session (ADR 027, ADR 030).
+# login, logout, the current session, and accounts (ADR 027, ADR 030).
 paths:
   /v1/access.login:
     post:
@@ -106,7 +106,7 @@ paths:
       summary: Get the current session.
       description: >-
         The logged-in user and the granted permission names, or a null user
-        and the permissions of the Visitor role when there is no valid
+        and the always-granted permissions when there is no valid
         session. The permission names control UI visibility only (ADR 027).
       requestBody:
         required: true
@@ -126,6 +126,158 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/access.users.list:
+    post:
+      operationId: v1/access.users.list
+      summary: List the accounts.
+      description: >-
+        Every account, ordered by display name. Needs access.users.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The accounts after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+  /v1/access.users.setAdministrator:
+    post:
+      operationId: v1/access.users.setAdministrator
+      summary: Grant or revoke administration.
+      description: >-
+        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdministratorChange"
+      responses:
+        "200":
+          description: The accounts after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.users.setBlocked:
+    post:
+      operationId: v1/access.users.setBlocked
+      summary: Block or unblock an account.
+      description: >-
+        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockChange"
+      responses:
+        "200":
+          description: The accounts after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.groupPermissions.get:
+    post:
+      operationId: v1/access.groupPermissions.get
+      summary: Get the permissions granted to a group.
+      description: >-
+        The permissions a group, such as a status or a position, grants
+        its members, and the catalog of permissions a group can be
+        granted. Needs access.groupPermissions.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupReference"
+      responses:
+        "200":
+          description: The group's permissions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupPermissions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+  /v1/access.groupPermissions.set:
+    post:
+      operationId: v1/access.groupPermissions.set
+      summary: Set the permissions granted to a group.
+      description: >-
+        Replaces the permissions the group grants its members. Every
+        member of the group holds them while it belongs to the group. Needs
+        access.groupPermissions.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupPermissionsChange"
+      responses:
+        "200":
+          description: The group's permissions after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupPermissions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownPermission: a name is not in the catalog
+            of permissions a group can be granted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   securitySchemes:
     sessionCookie:
@@ -147,14 +299,34 @@ components:
         application/problem+json:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    AccessForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation needs.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
     AccessErrorCode:
       type: integer
       description: The business error codes of the Access feature (ADR 032).
       enum:
         - 1
+        - 2
+        - 3
+        - 4
       x-enum-varnames:
         - InvalidCredentials
+        - UnknownUser
+        - LastAdministrator
+        - UnknownPermission
     Session:
       type: object
       description: The caller of the request.
@@ -176,11 +348,182 @@ components:
         permissions:
           type: array
           description: >-
-            The granted permission names, including those of the Visitor
-            role.
+            The granted permission names, including the always-granted
+            ones.
           items:
             type: string
       required:
         - user
         - permissions
+      additionalProperties: false
+    UserList:
+      type: object
+      description: The accounts.
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserAccount"
+      required:
+        - users
+      additionalProperties: false
+    UserAccount:
+      type: object
+      description: An account.
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: string
+        administrator:
+          type: boolean
+          description: Whether it holds every permission.
+        blocked:
+          type: boolean
+        hasPassword:
+          type: boolean
+          description: Whether a password is set, so it can log in.
+        groups:
+          type: array
+          description: The groups it belongs to, ordered by display name (ADR 036).
+          items:
+            $ref: "#/components/schemas/UserGroup"
+        permissions:
+          type: array
+          description: >-
+            The names of every permission it holds, ordered by name. Those
+            of a blocked account are what it would hold unblocked.
+          items:
+            type: string
+      required:
+        - id
+        - email
+        - displayName
+        - administrator
+        - blocked
+        - hasPassword
+        - groups
+        - permissions
+      additionalProperties: false
+    UserGroup:
+      type: object
+      description: A group an account belongs to.
+      properties:
+        reference:
+          type: string
+          description: The stable reference in the form <feature>.<kind>:<id>.
+        displayName:
+          type: string
+        kind:
+          type: string
+          description: What the group stands for, such as a status, as display text.
+      required:
+        - reference
+        - displayName
+        - kind
+      additionalProperties: false
+    AdministratorChange:
+      type: object
+      description: Whether an account is to be an administrator.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        administrator:
+          type: boolean
+      required:
+        - id
+        - administrator
+      additionalProperties: false
+    BlockChange:
+      type: object
+      description: Whether an account is to be blocked.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        blocked:
+          type: boolean
+      required:
+        - id
+        - blocked
+      additionalProperties: false
+    GroupReference:
+      type: object
+      description: A group (ADR 036).
+      properties:
+        group:
+          type: string
+          description: The stable reference in the form <feature>.<kind>:<id>.
+          pattern: "^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*:[A-Za-z0-9-]{1,64}$"
+          maxLength: 160
+      required:
+        - group
+      additionalProperties: false
+    GroupPermissionsChange:
+      type: object
+      description: The permissions a group is to grant its members.
+      properties:
+        group:
+          type: string
+          description: The stable reference in the form <feature>.<kind>:<id>.
+          pattern: "^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*:[A-Za-z0-9-]{1,64}$"
+          maxLength: 160
+        permissions:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            maxLength: 160
+      required:
+        - group
+        - permissions
+      additionalProperties: false
+    GroupPermissions:
+      type: object
+      description: The permissions a group grants its members.
+      properties:
+        group:
+          type: string
+        permissions:
+          type: array
+          description: >-
+            The names of the granted permissions, ordered by name. Names
+            that are no longer in the catalog are left out.
+          items:
+            type: string
+        catalog:
+          type: array
+          description: >-
+            Every permission a group can be granted, in catalog order:
+            neither always granted nor reserved for administrators.
+          items:
+            $ref: "#/components/schemas/GrantablePermission"
+      required:
+        - group
+        - permissions
+        - catalog
+      additionalProperties: false
+    GrantablePermission:
+      type: object
+      description: A permission a group can be granted.
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        source:
+          type: string
+          description: The feature that declares it, the part of the name before the first dot.
+      required:
+        - name
+        - label
+        - description
+        - source
       additionalProperties: false

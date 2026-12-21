@@ -3,6 +3,7 @@
  */
 export type TextFontRole =
   | "display"
+  | "heading"
   | "title"
   | "body"
   | "body-small"
