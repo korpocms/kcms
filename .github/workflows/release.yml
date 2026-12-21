@@ -1,0 +1,58 @@
+name: Release
+
+# Publishes the official repository (tools/release/README.md, Official
+# Pipeline). A v* tag builds and publishes a release.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Runs never overlap, and a running publication is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  KCMS_REPOSITORY_URL: https://korpocms.github.io/kcms/
+
+jobs:
+  build:
+    name: Build release files
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          # build.sh checks that the tagged commit is part of origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: curl, dom, mbstring, pdo_mysql, sodium, xml, xmlwriter, zip
+          coverage: none
+
+      # No dependency cache: release files are built from the registries only.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Build release files
+        run: tools/release/ci/build.sh "$GITHUB_REF_NAME" out
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-files
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
