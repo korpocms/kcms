@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Connect the database.
-     * @description Tests the connection and, if it works, writes it to the configuration of the installation. Nothing is written if the connection fails. It can be repeated until the setup is finished; a new connection needs the migrations again.
+     * @description Tests the connection and, if it works, writes it to the configuration of the installation. The test also tries the schema changes the migrations make: it creates, alters, and drops tables with a foreign key. Nothing is written if the test fails. It can be repeated until the setup is finished; a new connection needs the migrations again.
      */
     readonly post: operations["v1/installation.database.configure"];
     readonly delete?: never;
@@ -280,7 +280,7 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 403: components["responses"]["Forbidden"];
-      /** @description InstallationErrorCode ClaimMissing: the request has no valid claim. ConnectionFailed: the database does not accept the connection. WrongState: the setup is finished. */
+      /** @description InstallationErrorCode ClaimMissing: the request has no valid claim. ConnectionFailed: the database does not accept the connection. WrongState: the setup is finished. PrivilegeMissing: the database user may not create, change, or drop tables. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

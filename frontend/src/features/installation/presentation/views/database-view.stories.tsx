@@ -95,6 +95,15 @@ export const ConnectionFailed = meta.story({
   },
 });
 
+export const PrivilegeMissing = meta.story({
+  args: { state: { ...suggested, status: { kind: "privilege-missing" } } },
+  play: async ({ canvas }) => {
+    for (const alert of canvas.getAllByRole("alert")) {
+      await expect(alert).toHaveTextContent("keine Tabellen anlegen");
+    }
+  },
+});
+
 export const Failed = meta.story({
   args: { state: { ...suggested, status: { kind: "failed" } } },
   play: async ({ canvas }) => {

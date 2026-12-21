@@ -150,6 +150,7 @@ final class InstallationFacade
             SetupProblem::ConnectionFailed => InstallationProblem::ConnectionFailed,
             SetupProblem::WrongState => InstallationProblem::WrongState,
             SetupProblem::AdministratorRejected => InstallationProblem::AdministratorRejected,
+            SetupProblem::PrivilegeMissing => InstallationProblem::PrivilegeMissing,
         }, $rejected->getMessage(), $rejected);
     }
 

@@ -139,6 +139,16 @@ final class SetupServiceTest extends TestCase
         self::assertSame(SetupProgress::Started, $this->records->record->progress);
     }
 
+    public function testAUserWithoutSchemaRightsIsNotSaved(): void
+    {
+        $token = $this->claim();
+
+        $this->assertRefused(SetupProblem::PrivilegeMissing, fn () => $this->setup->configureDatabase($token, new DatabaseConnection('database', 3306, 'kcms', 'kcms', 'no-ddl')));
+
+        self::assertNull($this->database->saved);
+        self::assertSame(SetupProgress::Started, $this->records->record->progress);
+    }
+
     public function testARejectedAdministratorKeepsTheSetupOpen(): void
     {
         $token = $this->migrated();

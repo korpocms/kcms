@@ -202,6 +202,12 @@ export function useSetupViewModel(
             status: { kind: "connection-failed" },
           });
           return;
+        case "privilege-missing":
+          dispatch({
+            kind: "database-status",
+            status: { kind: "privilege-missing" },
+          });
+          return;
         case "claim-missing":
         case "wrong-state":
           dispatch({ kind: "database-status", status: { kind: "idle" } });

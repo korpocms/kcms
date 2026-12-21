@@ -77,6 +77,7 @@ export type ClaimResult =
 export type DatabaseResult =
   | { readonly kind: "configured"; readonly status: InstallationStatus }
   | { readonly kind: "connection-failed" }
+  | { readonly kind: "privilege-missing" }
   | StepInterrupted;
 
 /**

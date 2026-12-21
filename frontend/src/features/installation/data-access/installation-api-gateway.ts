@@ -14,6 +14,7 @@ const CLAIM_MISSING = 2;
 const CONNECTION_FAILED = 3;
 const WRONG_STATE = 4;
 const ADMINISTRATOR_REJECTED = 5;
+const PRIVILEGE_MISSING = 6;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
@@ -73,10 +74,14 @@ export function createInstallationApiGateway(
         );
         return { kind: "configured", status: statusOf(status) };
       } catch (error) {
-        if (businessError(error) === CONNECTION_FAILED) {
-          return { kind: "connection-failed" };
+        switch (businessError(error)) {
+          case CONNECTION_FAILED:
+            return { kind: "connection-failed" };
+          case PRIVILEGE_MISSING:
+            return { kind: "privilege-missing" };
+          default:
+            return interruptionOf(error);
         }
-        return interruptionOf(error);
       }
     },
 
