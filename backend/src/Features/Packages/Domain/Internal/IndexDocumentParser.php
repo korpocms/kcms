@@ -79,8 +79,8 @@ final class IndexDocumentParser
             if ($entry instanceof ParseIndexFailure) {
                 return $entry;
             }
-            if (null !== $entry) {
-                $entries[$position] = $entry;
+            foreach ($entry as $installable) {
+                $entries[$position] = $installable;
             }
         }
         $duplicate = self::findDuplicate($entries);
@@ -105,9 +105,10 @@ final class IndexDocumentParser
     }
 
     /**
-     * @return null|IndexEntry|ParseIndexFailure null for a type this application does not install
+     * @return list<IndexEntry>|ParseIndexFailure the entry, or none for a type this application does not install
      */
-    private function entry(mixed $package, int $position): IndexEntry|ParseIndexFailure|null
+    #[\NoDiscard]
+    private function entry(mixed $package, int $position): array|ParseIndexFailure
     {
         if (!$package instanceof \stdClass) {
             return new IndexPackageMalformed(IndexPackageDefect::NotObject, $position);
@@ -156,7 +157,7 @@ final class IndexDocumentParser
             return new IndexPackageMalformed($requires, $position, $id, $version);
         }
 
-        return null === $type ? null : new IndexEntry($id, $type, $version, $requires, $providedContracts, $location, $size, $sha256);
+        return null === $type ? [] : [new IndexEntry($id, $type, $version, $requires, $providedContracts, $location, $size, $sha256)];
     }
 
     /**
@@ -232,6 +233,7 @@ final class IndexDocumentParser
      *
      * @param array<int, IndexEntry> $entries by position in the index
      */
+    #[\NoDiscard]
     private static function findDuplicate(array $entries): ?IndexPackageMalformed
     {
         $versionsById = [];
@@ -254,6 +256,7 @@ final class IndexDocumentParser
      * @param list<string>            $optional
      * @param null|int                $package  the position of the package, null for the index itself
      */
+    #[\NoDiscard]
     private static function checkFields(array $fields, array $required, array $optional, ?int $package): ?IndexFieldsMalformed
     {
         $names = array_map(strval(...), array_keys($fields));

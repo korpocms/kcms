@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-34",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/ItemStore.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemStore::lookup() returns Kcms\\Features\\Gamma\\Domain\\Internal\\FindItemFailure|Kcms\\Features\\Gamma\\Domain\\Internal\\Item|null; a return type with a failure is XFailure, ?XFailure, or T|XFailure." },
+    { "file": "Features/Gamma/Domain/Internal/ItemStore.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemStore::either() returns Kcms\\Features\\Gamma\\Domain\\Internal\\LoadItemFailure|Kcms\\Features\\Gamma\\Domain\\Internal\\SaveItemFailure; a return type with a failure is XFailure, ?XFailure, or T|XFailure." }
+  ]
+}
