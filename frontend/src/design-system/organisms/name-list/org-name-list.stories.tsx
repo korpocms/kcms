@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { OrgNameList } from "./org-name-list.tsx";
 
 const meta = {
@@ -18,13 +18,22 @@ type Story = StoryObj<typeof meta>;
 
 export const Names: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
+    const lists = canvas.getAllByRole("list", { name: "Gruppen" });
+    await expect(lists).toHaveLength(2);
+    for (const list of lists) {
+      await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    }
   },
 };
 
 export const Empty: Story = {
   args: { items: [] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("In keiner Gruppe.")).toBeVisible();
+    const messages = canvas.getAllByText("In keiner Gruppe.");
+    await expect(messages).toHaveLength(2);
+    for (const message of messages) {
+      await expect(message).toBeVisible();
+    }
+    await expect(canvas.queryByRole("list")).toBeNull();
   },
 };

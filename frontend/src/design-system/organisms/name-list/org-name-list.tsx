@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useId } from "react";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { empty, entry, header, list, section } from "./org-name-list.css.ts";
 
@@ -12,16 +12,18 @@ export type NameListItem = {
 
 /**
  * A titled, read-only list of names in the order given, or emptyText
- * when there are none.
+ * when there are none. The list is named by the visible title; the
+ * section is no landmark, since a page shows several such lists.
  */
 export function OrgNameList(props: {
   title: string;
   items: readonly NameListItem[];
   emptyText: string;
 }): ReactElement {
+  const titleId = useId();
   return (
-    <section className={section} aria-label={props.title}>
-      <div className={header}>
+    <section className={section}>
+      <div className={header} id={titleId}>
         <AtomText text={props.title} font="label" element="h3" />
       </div>
       {props.items.length === 0 ? (
@@ -29,7 +31,7 @@ export function OrgNameList(props: {
           <AtomText text={props.emptyText} font="body" color="muted" />
         </div>
       ) : (
-        <ul className={list}>
+        <ul className={list} aria-labelledby={titleId}>
           {props.items.map((item) => (
             <li key={`${item.name} ${item.detail ?? ""}`} className={entry}>
               <AtomText text={item.name} font="body" />
