@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Signs a repository index with a certified signing key (ADR 016).
  *
  * Usage: php sign-index.php --key <signing secret key file> --certificate <certificate.json> <index.json>
- * Writes <index.json>.sig, the signature envelope (provisional format 1):
+ * Writes <index.json>.sig, the signature envelope (format 1):
  * {"format": 1, "certificate": {...}, "signature": "<Base64>"}, where the
  * signature is a detached Ed25519 signature over the raw index bytes.
  * Refuses a signing key that does not match the certificate.

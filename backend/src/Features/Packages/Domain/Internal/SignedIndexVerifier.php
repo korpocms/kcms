@@ -11,7 +11,7 @@ use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 
 /**
  * Verifies a repository index and its signature envelope (ADR 016,
- * provisional envelope format 1):
+ * envelope format 1):
  *
  *     {"format": 1,
  *      "certificate": {"keyVersion": 3, "publicKey": "<Base64>", "signature": "<Base64>"},

@@ -6,7 +6,7 @@ namespace Kcms\Tools\Release;
 
 /**
  * The signature file next to a repository index, index.json.sig (ADR 016,
- * provisional format 1): the certificate of the signing key and the
+ * format 1): the certificate of the signing key and the
  * signing key's detached signature over the raw index bytes.
  */
 final readonly class SignatureEnvelope
