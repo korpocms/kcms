@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { MolSwitchField } from "../../molecules/switch-field/mol-switch-field.tsx";
 import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
-import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
+import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateSettings } from "./template-settings.tsx";
 
 const meta = {
@@ -14,10 +15,9 @@ const meta = {
   },
   args: {
     header: (
-      <MolTitleMessage
+      <OrgPageHeader
         title="Einstellungen"
-        message="Lege fest, wie die Seite heißt und wer Nachrichten erhält."
-        titleElement="h1"
+        description="Lege fest, wie die Seite heißt und wer Nachrichten erhält."
       />
     ),
     sections: [
@@ -33,21 +33,27 @@ const meta = {
               value="CB"
               onChange={fn()}
             />
+            <AtomButton label="Speichern" appearance="primary" />
           </>
         ),
       },
       {
         title: "Benachrichtigungen",
-        description: "An diese Adresse gehen Hinweise des Systems.",
+        description: "Wähle, worüber dich das System per E-Mail informiert.",
         fields: (
           <>
-            <MolTextField
-              label="E-Mail-Adresse"
-              type="email"
-              value=""
+            <MolSwitchField
+              label="Neue Mitglieder"
+              description="Eine Nachricht, sobald sich jemand registriert."
+              isSelected={true}
               onChange={fn()}
             />
-            <AtomButton label="Speichern" appearance="primary" />
+            <MolSwitchField
+              label="Semesterbeginn"
+              description="Eine Erinnerung eine Woche vor jedem Semester."
+              isSelected={false}
+              onChange={fn()}
+            />
           </>
         ),
       },
@@ -71,6 +77,11 @@ export const WithSections: Story = {
     }
     for (const field of canvas.getAllByRole("textbox", { name: "Name" })) {
       await expect(field).toBeVisible();
+    }
+    for (const toggle of canvas.getAllByRole("switch", {
+      name: "Neue Mitglieder",
+    })) {
+      await expect(toggle).toBeChecked();
     }
   },
 };
