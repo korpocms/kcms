@@ -149,6 +149,11 @@ caller, without asking the feature that owns members.
     and decides the rest with its own permissions, for example:
     the owner edits with an edit-own permission, others read with a view
     permission, and a manage permission edits every member.
+-   A feature names these permissions `<feature>.own.view` and
+    `<feature>.own.manage`, so statuses can allow one section of the
+    own profile and not another. The permission for every member implies
+    the own one (ADR 027), for example `kartellverband.manage` implies
+    `kartellverband.own.manage`.
 
 ### Profile sections
 
@@ -201,6 +206,12 @@ describe their fields:
 -   The feature that owns members renders all groups with a generic
     editor and passes saves to the provider. The providing feature keeps
     storage and validation and checks its own permission again.
+-   Whoever may view or manage members may view or manage their fields.
+    The `app` provider lends the feature's view permission under
+    `members.view` and its manage permission under `members.manage`
+    (ADR 027, Delegation in workflows). A feature's own permissions
+    still let a group, such as a KV-Wart position, edit just that
+    data.
 -   `required` applies only within the providing feature's own data. A
     rule that every member of a status must fill a field belongs to the
     association, not to the feature, and is not part of the descriptor.
@@ -274,6 +285,11 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Name own-member         Project stakeholders
+                          permissions; let member
+                          permissions cover the
+                          member fields of other
+                          features
   2026-12-22              Add viewing and editing Project stakeholders
                           states to the profile
                           page; describe member

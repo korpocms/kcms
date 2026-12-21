@@ -85,6 +85,15 @@ handle registration requests; at the turn of the semester the rights
 move with the position to its next holder. A status grants its
 permissions to every member who currently has it.
 
+Some permissions include others: whoever may edit an area may also see
+it. Ticking "KV-Daten bearbeiten" shows "KV-Daten ansehen" as ticked and
+greyed out, with a note that it is included. Data about one's own member
+has permissions of its own, such as "Eigene KV-Daten bearbeiten": a
+status can grant it to every Bursch and Alter Herr while a Fuchs does
+not even see his KV section. Whoever may see or edit members may also
+see or edit the data other features keep about them, such as KV
+numbers, in the management area.
+
 Permissions that control accounts, the installation, or rights
 themselves are not in the list: only administrators hold them. Only
 administrators can change what a position or a status grants. The user
