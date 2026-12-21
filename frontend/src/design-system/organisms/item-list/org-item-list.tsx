@@ -4,6 +4,7 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
+import { AtomMenu, type MenuAction } from "../../atoms/menu/atom-menu.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   dropTarget,
@@ -31,6 +32,14 @@ export type ItemListItem = {
     readonly label: string;
     readonly tone: BadgeToneRole;
   }[];
+  /**
+   * Actions of this entry, such as Edit and Remove, in a menu at the end
+   * of its row. The label names the menu, such as "Aktionen für Fux".
+   */
+  readonly actions?: {
+    readonly label: string;
+    readonly groups: readonly (readonly MenuAction[])[];
+  };
 };
 
 /**
@@ -38,7 +47,8 @@ export type ItemListItem = {
  * every entry can be chosen and the selected one is marked as current, as
  * the master list of a master-detail page. With action, every entry gets
  * a quiet button, such as Edit, and secondaryAction a second one, such as
- * Remove. With onMove, selectable entries can be
+ * Remove; an entry's actions show in a menu at the end of its row
+ * instead. With onMove, selectable entries can be
  * dragged to a new place, or moved with Alt and the arrow keys; onMove
  * gets the entry and its new index. An entry's badges show at the end of
  * its first line. emptyText shows while there are none.
@@ -168,6 +178,12 @@ export function OrgItemList(props: {
               label={secondaryAction.label}
               appearance="quiet"
               onPress={() => secondaryAction.onPress(listItem.id)}
+            />
+          )}
+          {listItem.actions !== undefined && (
+            <AtomMenu
+              label={listItem.actions.label}
+              groups={listItem.actions.groups}
             />
           )}
         </li>

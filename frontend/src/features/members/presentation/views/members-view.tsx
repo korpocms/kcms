@@ -4,11 +4,11 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
@@ -134,6 +134,8 @@ export type MemberDetailState =
       readonly title: string;
       readonly firstName: string;
       readonly lastName: string;
+      /** The member's current status. */
+      readonly status: StatusLabel;
       readonly history: readonly {
         readonly id: string;
         readonly status: StatusLabel;
@@ -307,7 +309,7 @@ function memberList(props: Props, messages: Messages): ReactNode {
           items={state.list.members.map((member) => ({
             id: member.id,
             label: member.name,
-            detail: statusText(member.status, messages),
+            badges: [statusBadge(member.status, messages)],
           }))}
           selectedId={state.selectedId}
           onSelect={props.onSelect}
@@ -337,10 +339,15 @@ function detail(props: Props, messages: Messages): ReactNode {
       );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
-    case "existing":
+    case "existing": {
+      const canManage = state.detail.canManageStatusChanges;
       return (
         <>
-          <AtomText text={state.detail.title} font="title" element="h2" />
+          <MolTitleMessage
+            title={state.detail.title}
+            message={accountText(state.detail.account, messages)}
+            badges={[statusBadge(state.detail.status, messages)]}
+          />
           <OrgDataSection
             title={messages.members.names}
             rows={[
@@ -366,20 +373,35 @@ function detail(props: Props, messages: Messages): ReactNode {
           <OrgItemList
             label={messages.members.history}
             emptyText={messages.members.historyEmpty}
-            items={state.detail.history.map((change) => ({
-              id: change.id,
-              label: messages.members.since(
+            items={state.detail.history.map((change) => {
+              const label = messages.members.since(
                 statusText(change.status, messages),
                 change.since,
-              ),
-            }))}
-            action={allowed(state.detail.canManageStatusChanges, {
-              label: messages.common.edit,
-              onPress: props.onEditStatusChange,
-            })}
-            secondaryAction={allowed(state.detail.canManageStatusChanges, {
-              label: messages.common.remove,
-              onPress: props.onRemoveStatusChange,
+              );
+              return {
+                id: change.id,
+                label,
+                actions: allowed(canManage, {
+                  label: messages.members.changeActions(label),
+                  groups: [
+                    [
+                      {
+                        id: messages.common.edit,
+                        label: messages.common.edit,
+                        onAction: () => props.onEditStatusChange(change.id),
+                      },
+                    ],
+                    [
+                      {
+                        id: messages.common.remove,
+                        label: messages.common.remove,
+                        onAction: () => props.onRemoveStatusChange(change.id),
+                        appearance: "danger",
+                      },
+                    ],
+                  ],
+                }),
+              };
             })}
           />
           <OrgDataSection
@@ -404,6 +426,7 @@ function detail(props: Props, messages: Messages): ReactNode {
           />
         </>
       );
+    }
   }
 }
 
@@ -598,6 +621,20 @@ function statusText(status: StatusLabel, messages: Messages): string {
       return messages.members.unknownStatus;
     case "status":
       return status.name;
+  }
+}
+
+function statusBadge(
+  status: StatusLabel,
+  messages: Messages,
+): { label: string; tone: "neutral" | "warning" | "primary" } {
+  switch (status.kind) {
+    case "none":
+      return { label: messages.members.noStatus, tone: "neutral" };
+    case "unknown":
+      return { label: messages.members.unknownStatus, tone: "warning" };
+    case "status":
+      return { label: status.name, tone: "primary" };
   }
 }
 

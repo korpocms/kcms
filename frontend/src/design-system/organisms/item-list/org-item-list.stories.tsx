@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import { OrgItemList } from "./org-item-list.tsx";
 
 const meta = {
@@ -102,5 +102,49 @@ export const StaticWithBadges: Story = {
   args: { items: withBadges },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Administrator")).toHaveLength(2);
+  },
+};
+
+const edit = fn();
+const remove = fn();
+
+export const WithRowActions: Story = {
+  args: {
+    items: [
+      {
+        id: "m-1",
+        label: "Max Muster",
+        detail: "Bursch",
+        actions: {
+          label: "Aktionen für Max Muster",
+          groups: [
+            [{ id: "edit", label: "Bearbeiten", onAction: edit }],
+            [
+              {
+                id: "remove",
+                label: "Entfernen",
+                onAction: remove,
+                appearance: "danger",
+              },
+            ],
+          ],
+        },
+      },
+      { id: "m-2", label: "Erika Beispiel" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Aktionen für Max Muster",
+    });
+    await userEvent.click(trigger);
+    const menu = await screen.findByRole("menu", {
+      name: "Aktionen für Max Muster",
+    });
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Entfernen" }),
+    );
+    await expect(remove).toHaveBeenCalled();
+    await expect(edit).not.toHaveBeenCalled();
   },
 };

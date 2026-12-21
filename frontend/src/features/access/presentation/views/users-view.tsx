@@ -143,7 +143,7 @@ function userList(
           items={state.list.users.map((user) => ({
             id: user.id,
             label: user.displayName,
-            detail: summary(user, messages),
+            detail: user.email,
             badges: badges(user, messages),
           }))}
           selectedId={selectedId(state)}
@@ -273,26 +273,32 @@ function selectedId(state: UsersState): string | undefined {
   }
 }
 
-function summary(user: UserEntry, messages: Messages): string {
+/**
+ * A missing password shows as a badge; blocked and administrator have
+ * their own.
+ */
+function passwordBadge(
+  user: UserEntry,
+  messages: Messages,
+): readonly { label: string; tone: "warning" }[] {
   switch (user.standing) {
-    case "blocked":
-      return messages.blocked;
-    case "administrator":
-      return messages.administrator;
     case "no-password":
-      return messages.noPassword;
+      return [{ label: messages.noPassword, tone: "warning" }];
+    case "blocked":
+    case "administrator":
     case "active":
-      return messages.active;
+      return [];
   }
 }
 
 function badges(
   user: UserEntry,
   messages: Messages,
-): readonly { label: string; tone: "primary" | "danger" }[] {
+): readonly { label: string; tone: "primary" | "danger" | "warning" }[] {
   return [
     ...marked(user.administrator, messages.administrator, "primary"),
     ...marked(user.blocked, messages.blocked, "danger"),
+    ...passwordBadge(user, messages),
   ];
 }
 

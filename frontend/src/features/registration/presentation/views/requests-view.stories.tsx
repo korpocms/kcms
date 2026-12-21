@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type RequestEntry,
@@ -148,12 +148,14 @@ export const ConfirmArchive = meta.story({
       confirmArchive: "open",
     },
   },
-  play: async ({ args, canvas }) => {
-    const [cancel] = await canvas.findAllByRole("button", {
+  play: async ({ args, canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    // Both themes open the dialog; the one opened last has the focus.
+    const cancels = await within(document.body).findAllByRole("button", {
       name: "Abbrechen",
     });
-    await expect(cancel).toHaveFocus();
-    await userEvent.click(cancel);
+    await waitFor(() => expect(cancels).toContain(document.activeElement));
+    await userEvent.keyboard("{Enter}");
     await expect(args.onArchiveCancel).toHaveBeenCalled();
   },
 });

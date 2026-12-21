@@ -125,6 +125,7 @@ export function useMembersViewModel(
     detail: detailState(
       selectedId,
       member,
+      members.data?.find((entry) => entry.id === selectedId)?.statusId ?? null,
       fieldGroupsState(fields),
       statusList,
       accountList,
@@ -361,6 +362,7 @@ function update(
 function detailState(
   selectedId: string | undefined,
   member: ReturnType<typeof useQuery<MemberDetails>>,
+  statusId: string | null,
   fieldGroups: FieldGroupsState,
   statuses: readonly MembershipStatus[],
   accounts: readonly MemberAccountChoice[],
@@ -379,6 +381,7 @@ function detailState(
     title: `${member.data.firstName} ${member.data.lastName}`,
     firstName: member.data.firstName,
     lastName: member.data.lastName,
+    status: statusLabel(statusId, statuses),
     history: member.data.statusChanges.map((statusChange) => ({
       id: statusChange.id,
       status: statusLabel(statusChange.statusId, statuses),

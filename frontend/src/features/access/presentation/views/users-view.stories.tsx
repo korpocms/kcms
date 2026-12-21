@@ -80,6 +80,10 @@ export const NothingSelected = meta.story({
     const [user] = canvas.getAllByRole("button", { name: /Ben/ });
     await userEvent.click(user);
     await expect(args.onSelect).toHaveBeenCalledWith("u-2");
+    const [anna] = canvas.getAllByRole("button", { name: /Anna/ });
+    await expect(anna).toHaveTextContent("anna@verein.example");
+    await expect(anna).not.toHaveTextContent("Administrator");
+    await expect(canvas.getAllByText("Noch ohne Passwort")).toHaveLength(2);
   },
 });
 

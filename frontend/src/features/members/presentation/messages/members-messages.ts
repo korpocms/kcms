@@ -53,6 +53,7 @@ export const membersMessages = defineCatalog({
       history: "Statusverlauf",
       historyEmpty: "Noch kein Status eingetragen.",
       since: (status: string, date: string): string => `${status} seit ${date}`,
+      changeActions: (change: string): string => `Aktionen für ${change}`,
       addStatusTitle: "Status eintragen",
       editStatusTitle: "Status korrigieren",
       status: "Status",

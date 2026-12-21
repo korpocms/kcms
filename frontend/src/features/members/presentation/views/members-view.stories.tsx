@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type MemberDetailState,
@@ -31,6 +31,7 @@ const maxMuster: MemberDetailState = {
   title: "Max Muster",
   firstName: "Max",
   lastName: "Muster",
+  status: { kind: "status", name: "Bursch" },
   history: [
     {
       id: "c-1",
@@ -117,14 +118,25 @@ export const DataRecord = meta.story({
     },
   },
   play: async ({ args, canvas }) => {
-    const [history] = canvas.getAllByRole("list", { name: "Statusverlauf" });
-    const [edit] = within(history as HTMLElement).getAllByRole("button", {
-      name: "Bearbeiten",
+    const [title] = canvas.getAllByRole("heading", { name: "Max Muster" });
+    await expect(title?.parentElement).toHaveTextContent("Bursch");
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Fux seit 2020-10-15",
     });
-    await userEvent.click(edit);
+    await userEvent.click(actions);
+    let menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Bearbeiten" }),
+    );
     await expect(args.onEditStatusChange).toHaveBeenCalledWith("c-1");
-    const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
-    await userEvent.click(remove);
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+    await userEvent.click(actions);
+    menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Entfernen" }),
+    );
     await expect(args.onRemoveStatusChange).toHaveBeenCalledWith("c-1");
     const [heading] = canvas.getAllByRole("heading", {
       name: "Kartellverband",
@@ -153,7 +165,7 @@ export const WithoutStatusPermissions = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.queryAllByRole("button", { name: "Entfernen" }),
+      canvas.queryAllByRole("button", { name: /^Aktionen für/ }),
     ).toHaveLength(0);
     await expect(
       canvas.queryAllByRole("button", { name: "Status eintragen" }),
