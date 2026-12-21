@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Access\Domain\Internal\Assembly;
+
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
+use Kcms\Features\Access\DataAccess\DoctrineRoleRepository;
+use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
+use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
+use Kcms\Features\Access\Domain\Internal\AccountService;
+use Kcms\Features\Access\Domain\Internal\LoginService;
+use Kcms\Features\Access\Domain\Internal\LoginThrottle;
+use Kcms\Features\Access\Domain\Internal\PasswordHasher;
+use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
+use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
+use Kcms\Features\Access\Domain\Internal\PrincipalResolver;
+use Kcms\Features\Access\Domain\Internal\SessionLifetime;
+use Kcms\Features\Access\Domain\Internal\SessionService;
+use Kcms\Features\Access\Domain\Ports\RoleRepository;
+use Kcms\Features\Access\Domain\Ports\UserRepository;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Builds the internal objects of the Access feature (ADR 026).
+ */
+final class AccessAssembly
+{
+    private ?SessionService $sessions = null;
+
+    private ?PrincipalResolver $principals = null;
+
+    private ?UserRepository $users = null;
+
+    private ?RoleRepository $roles = null;
+
+    private ?PasswordHasher $hasher = null;
+
+    /**
+     * @param list<string> $registeredPermissions       the names of all registered permissions
+     * @param list<string> $visitorGrantablePermissions the names that may be granted to the Visitor role
+     */
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly Clock $clock,
+        private readonly LoggerInterface $logger,
+        private readonly array $registeredPermissions,
+        private readonly array $visitorGrantablePermissions,
+    ) {}
+
+    public function sessions(): SessionService
+    {
+        return $this->sessions ??= new SessionService(new DoctrineSessionRepository($this->persistence), new SessionLifetime(), $this->clock);
+    }
+
+    public function principals(): PrincipalResolver
+    {
+        return $this->principals ??= new PrincipalResolver(
+            $this->sessions(),
+            $this->users(),
+            $this->roles(),
+            new PrincipalFactory($this->registeredPermissions, $this->visitorGrantablePermissions),
+        );
+    }
+
+    public function logins(): LoginService
+    {
+        return new LoginService(
+            $this->users(),
+            new DoctrineLoginAttemptRepository($this->persistence),
+            $this->hasher(),
+            new LoginThrottle(),
+            $this->clock,
+            $this->logger,
+        );
+    }
+
+    public function accounts(): AccountService
+    {
+        return new AccountService($this->users(), $this->roles(), new PasswordPolicy(), $this->hasher(), $this->clock);
+    }
+
+    private function users(): UserRepository
+    {
+        return $this->users ??= new DoctrineUserRepository($this->persistence);
+    }
+
+    private function roles(): RoleRepository
+    {
+        return $this->roles ??= new DoctrineRoleRepository($this->persistence);
+    }
+
+    private function hasher(): PasswordHasher
+    {
+        return $this->hasher ??= new PasswordHasher();
+    }
+}
