@@ -137,7 +137,7 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/system.jobs.run', $jobs)->status);
 
         $token = $this->login();
-        $this->persistence->connection()->executeStatement('DELETE FROM access_user_role');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
 
         self::assertSame(403, $this->call('v1/system.jobs.run', $jobs, $token)->status);
         self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
@@ -164,7 +164,7 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/system.info.get')->status);
 
         $token = $this->login();
-        $this->persistence->connection()->executeStatement('DELETE FROM access_user_role');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
 
         self::assertSame(403, $this->call('v1/system.info.get', token: $token)->status);
     }
