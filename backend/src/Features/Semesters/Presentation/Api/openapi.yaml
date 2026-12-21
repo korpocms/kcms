@@ -177,7 +177,7 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownPosition: no position has this ID.
+            SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel.
           content:
             application/problem+json:
               schema:
@@ -397,6 +397,7 @@ components:
         - 5
         - 6
         - 7
+        - 8
       x-enum-varnames:
         - UnknownSemester
         - UnknownPosition
@@ -405,6 +406,7 @@ components:
         - InUse
         - NotACharge
         - OwnCharge
+        - AbbreviationMissing
     SemestersDone:
       type: object
       description: The operation succeeded.
@@ -589,7 +591,7 @@ components:
           type:
             - string
             - "null"
-          description: The short form written behind a holder's name, such as x for Senior, or null for none. Blank counts as null.
+          description: The short form written behind a holder's name, such as x for Senior. Required for a Charge; an Amt has none, so it is ignored there. Blank counts as missing.
           maxLength: 20
         isCharge:
           type: boolean

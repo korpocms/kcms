@@ -96,12 +96,16 @@ final readonly class SemesterService
     }
 
     /**
-     * @throws SemestersRejected if a position to change does not exist
+     * @throws SemestersRejected if a position to change does not exist, or a Charge has no Kürzel
      */
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): Position
     {
+        // Only a Charge carries a Kürzel; an Amt drops any it had.
+        $abbreviation = $isCharge ? trim($abbreviation ?? '') : '';
+        if ($isCharge && '' === $abbreviation) {
+            throw new SemestersRejected(SemestersRejection::AbbreviationMissing, 'A Charge needs a Kürzel.');
+        }
         $sortOrder = null === $id ? $this->store->nextPositionSortOrder() : $this->position($id)->sortOrder;
-        $abbreviation = trim($abbreviation ?? '');
         $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
         $this->store->savePosition($position);
 

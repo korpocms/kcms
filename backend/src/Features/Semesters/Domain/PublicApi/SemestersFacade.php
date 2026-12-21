@@ -103,9 +103,9 @@ final class SemestersFacade
 
     /**
      * Creates a position at the end of the order when the ID is null,
-     * otherwise changes it.
+     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none.
      *
-     * @throws SemestersFailed if a position to change does not exist
+     * @throws SemestersFailed if a position to change does not exist, or a Charge has no Kürzel
      */
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): PositionView
     {
@@ -237,6 +237,7 @@ final class SemestersFacade
                 SemestersRejection::InUse => SemestersProblem::InUse,
                 SemestersRejection::NotACharge => SemestersProblem::NotACharge,
                 SemestersRejection::OwnCharge => SemestersProblem::OwnCharge,
+                SemestersRejection::AbbreviationMissing => SemestersProblem::AbbreviationMissing,
             }, $rejected->getMessage(), $rejected);
         }
     }

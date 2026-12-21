@@ -127,6 +127,18 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame([], self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token))['assignments']);
     }
 
+    public function testOnlyChargenHaveAKuerzel(): void
+    {
+        $missing = $this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probecharge', 'abbreviation' => ' ', 'isCharge' => true], $this->token);
+        self::assertSame(422, $missing->status);
+        self::assertSame(8, self::body($missing)['code']);
+
+        $office = self::body($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => 'pa', 'isCharge' => false], $this->token));
+        self::assertIsString($office['id']);
+        $this->created[] = ['semesters_position', $office['id']];
+        self::assertNull($office['abbreviation'], 'An Amt drops its Kürzel.');
+    }
+
     public function testAdministratorsManageAccountsButKeepTheLastAdministrator(): void
     {
         $users = self::entries($this->call('v1/access.users.list', [], $this->token), 'users');

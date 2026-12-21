@@ -53,6 +53,7 @@ final class SemestersModel
             SemestersProblem::InUse => SemestersErrorCode::InUse,
             SemestersProblem::NotACharge => SemestersErrorCode::NotACharge,
             SemestersProblem::OwnCharge => SemestersErrorCode::OwnCharge,
+            SemestersProblem::AbbreviationMissing => SemestersErrorCode::AbbreviationMissing,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);

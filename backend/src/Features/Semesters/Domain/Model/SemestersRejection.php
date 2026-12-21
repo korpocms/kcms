@@ -16,4 +16,5 @@ enum SemestersRejection
     case InUse;
     case NotACharge;
     case OwnCharge;
+    case AbbreviationMissing;
 }

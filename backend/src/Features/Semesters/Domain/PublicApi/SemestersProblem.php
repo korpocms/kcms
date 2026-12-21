@@ -16,4 +16,5 @@ enum SemestersProblem
     case InUse;
     case NotACharge;
     case OwnCharge;
+    case AbbreviationMissing;
 }

@@ -289,7 +289,7 @@ export interface components {
       /** @description The position to change, or null for a new position. */
       readonly id: string | null;
       readonly displayName: string;
-      /** @description The short form written behind a holder's name, such as x for Senior, or null for none. Blank counts as null. */
+      /** @description The short form written behind a holder's name, such as x for Senior. Required for a Charge; an Amt has none, so it is ignored there. Blank counts as missing. */
       readonly abbreviation: string | null;
       /** @description Whether the position is a Charge, which the Convent discharges and whose abbreviation is written behind its holders' names, rather than an Amt. */
       readonly isCharge: boolean;
@@ -584,7 +584,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
-      /** @description SemestersErrorCode UnknownPosition: no position has this ID. */
+      /** @description SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
