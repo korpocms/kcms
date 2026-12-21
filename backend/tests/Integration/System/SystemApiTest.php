@@ -30,6 +30,9 @@ final class SystemApiTest extends DatabaseTestCase
 
     private const string PASSWORD = 'correct horse battery staple';
 
+    /** The jobs of the features and the scheduler's expiry job (ADR 033). */
+    private const array JOBS = ['core.expiry', 'packages.update-check', 'packages.update-run'];
+
     private TemporaryDirectory $data;
 
     /** @var list<Kernel> */
@@ -73,7 +76,7 @@ final class SystemApiTest extends DatabaseTestCase
 
         self::assertSame(200, $response->status);
         self::assertSame('{}', $response->body);
-        self::assertSame(['core.expiry'], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+        self::assertSame(self::JOBS, $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job ORDER BY job_id'));
         self::assertFalse($this->kernel()->scheduler()?->isDue());
 
         self::assertSame('{}', $this->call('v1/system.tick')->body);
@@ -92,7 +95,11 @@ final class SystemApiTest extends DatabaseTestCase
         $response = $this->call('v1/system.jobs.run', token: $this->login());
 
         self::assertSame(200, $response->status);
-        self::assertSame(['status' => 'ran', 'jobs' => [['id' => 'core.expiry', 'outcome' => 'done']]], self::body($response));
+        self::assertSame(['status' => 'ran', 'jobs' => [
+            ['id' => 'packages.update-check', 'outcome' => 'done'],
+            ['id' => 'packages.update-run', 'outcome' => 'done'],
+            ['id' => 'core.expiry', 'outcome' => 'done'],
+        ]], self::body($response));
         self::assertSame(['status' => 'ran', 'jobs' => []], self::body($this->call('v1/system.jobs.run', token: $this->login())));
     }
 
@@ -102,7 +109,7 @@ final class SystemApiTest extends DatabaseTestCase
         new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]);
 
         self::assertSame(200, $this->call('v1/system.tick')->status);
-        self::assertSame(['core.expiry'], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+        self::assertSame(self::JOBS, $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job ORDER BY job_id'));
         self::assertSame(503, $this->call('v1/system.jobs.run', token: $token)->status);
         self::assertSame(503, $this->call('v1/access.session.get', token: $token)->status);
     }
