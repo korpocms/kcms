@@ -35,4 +35,11 @@ PHP
     fi
 fi
 
+# A fresh checkout has no backend/vendor, and every request would fail
+# without it. The frontend container installs its packages the same way.
+if [ ! -e /var/www/html/backend/vendor/autoload.php ]; then
+    echo "kcms: installing the PHP dependencies of the checkout" >&2
+    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --working-dir=/var/www/html/backend
+fi
+
 exec docker-php-entrypoint "$@"
