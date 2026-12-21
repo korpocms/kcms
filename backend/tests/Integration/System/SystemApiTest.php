@@ -49,7 +49,7 @@ final class SystemApiTest extends DatabaseTestCase
         $connection->executeStatement('DELETE FROM core_scheduler_job');
         $this->data = new TemporaryDirectory();
         self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
-        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
     }
 
     protected function tearDown(): void

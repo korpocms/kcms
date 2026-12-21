@@ -42,7 +42,7 @@ final class AccessApiTest extends DatabaseTestCase
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
         // A finished setup (ADR 025): only then are the Access operations routed.
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
-        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
     }
 
     protected function tearDown(): void
@@ -141,8 +141,57 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertNull($response->header('Set-Cookie'));
     }
 
+    public function testTheUserAdministrationNeedsASession(): void
+    {
+        $response = $this->call('v1/access.users.list', []);
+
+        self::assertSame(401, $response->status);
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'], self::body($response));
+    }
+
+    public function testTheLastActiveAdministratorCanBeNeitherBlockedNorDemoted(): void
+    {
+        $token = $this->login();
+        $users = self::body($this->call('v1/access.users.list', [], $token))['users'];
+        self::assertIsArray($users);
+        self::assertIsArray($users[0]);
+        $id = $users[0]['id'];
+
+        $blocked = $this->call('v1/access.users.setBlocked', ['id' => $id, 'blocked' => true], $token);
+        $demoted = $this->call('v1/access.users.setAdministrator', ['id' => $id, 'administrator' => false], $token);
+
+        $lastAdministrator = ['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The last active administrator can be neither blocked nor lose administration.', 'code' => 3];
+        self::assertSame($lastAdministrator, self::body($blocked));
+        self::assertSame($lastAdministrator, self::body($demoted));
+    }
+
+    public function testAnUnknownUserCannotBeChanged(): void
+    {
+        $response = $this->call('v1/access.users.setBlocked', ['id' => '00000000-0000-4000-8000-000000000000', 'blocked' => true], $this->login());
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'No user has this ID.', 'code' => 2], self::body($response));
+    }
+
+    public function testGroupsAreGrantedOnlyPermissionsOfTheCatalog(): void
+    {
+        $token = $this->login();
+
+        $refused = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:p-1', 'permissions' => ['nobody.nothing', 'access.users.manage']], $token);
+        $granted = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:p-1', 'permissions' => ['access.users.view']], $token);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'A group cannot be granted nobody.nothing, access.users.manage.', 'code' => 4], self::body($refused));
+        self::assertSame(200, $granted->status);
+        self::assertSame(['access.users.view'], self::body($granted)['permissions']);
+        self::assertSame(['access.users.view'], self::body($this->call('v1/access.groupPermissions.get', ['group' => 'semesters.position:p-1'], $token))['permissions']);
+    }
+
+    private function login(): string
+    {
+        return self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+    }
+
     /**
-     * @param array<string, string> $body
+     * @param array<string, mixed> $body
      */
     private function call(string $operation, array $body, ?string $token = null, string $origin = 'https://kcms.test'): Response
     {

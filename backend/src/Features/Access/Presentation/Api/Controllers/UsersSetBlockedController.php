@@ -10,7 +10,8 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
-use Kcms\Features\Access\Domain\PublicApi\AccountChangeRejected;
+use Kcms\Features\Access\Domain\PublicApi\SetBlockedDenied;
+use Kcms\Features\Access\Domain\PublicApi\SetBlockedRefused;
 use Kcms\Features\Access\Presentation\Api\Models\BlockChangeHydrator;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateBlockChangeFailure;
 
@@ -32,13 +33,20 @@ final readonly class UsersSetBlockedController implements OperationHandler
             return Problem::fromViolations($change->violations)->toResponse();
         }
 
-        try {
-            $this->access->setBlocked($change->id, $change->blocked);
-        } catch (AccountChangeRejected $rejected) {
-            // Transitional (ADR 037): Access is migrated in a later slice.
-            return UsersModel::problem($rejected)->toResponse();
+        $refused = $this->access->setBlocked($change->id, $change->blocked);
+        if (null !== $refused) {
+            $problem = match (true) {
+                $refused instanceof SetBlockedDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof SetBlockedRefused => match ($refused) {
+                    SetBlockedRefused::UnknownUser => UsersModel::unknownUser(),
+                    SetBlockedRefused::LastAdministrator => UsersModel::lastAdministrator(),
+                    SetBlockedRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
 
-        return Response::model(UsersModel::list($this->access));
+        return UsersModel::list($this->access);
     }
 }

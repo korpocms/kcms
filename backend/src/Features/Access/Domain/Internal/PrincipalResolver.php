@@ -6,6 +6,7 @@ namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Features\Access\Domain\Model\User;
+use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
 
 /**
@@ -21,26 +22,51 @@ final readonly class PrincipalResolver
         private PrincipalFactory $principals,
     ) {}
 
-    public function resolve(#[\SensitiveParameter] ?string $token): Principal
+    #[\NoDiscard]
+    public function resolve(#[\SensitiveParameter] ?string $token): Principal|ResolvePrincipalFailure
     {
-        $session = null === $token ? null : $this->sessions->resolve($token);
-        $user = null === $session ? null : $this->activeUser($session->userId);
+        if (null === $token) {
+            return $this->principals->visitor();
+        }
+        $session = $this->sessions->resolve($token);
+        if ($session instanceof ResolveSessionFailure) {
+            return match ($session) {
+                ResolveSessionFailure::NotFound => $this->principals->visitor(),
+                ResolveSessionFailure::DatabaseFailed => ResolvePrincipalFailure::DatabaseFailed,
+            };
+        }
+        $user = $this->activeUser($session->userId);
+        if ($user instanceof ActiveUserFailure) {
+            return match ($user) {
+                ActiveUserFailure::NotFound, ActiveUserFailure::Blocked => $this->principals->visitor(),
+                ActiveUserFailure::DatabaseFailed => ResolvePrincipalFailure::DatabaseFailed,
+            };
+        }
+        $principal = $this->principals->user($user);
+        if ($principal instanceof UserPrincipalFailure) {
+            return match ($principal) {
+                UserPrincipalFailure::CorruptUserId => ResolvePrincipalFailure::CorruptUserId,
+                UserPrincipalFailure::DatabaseFailed => ResolvePrincipalFailure::DatabaseFailed,
+            };
+        }
 
-        return null === $user ? $this->principals->visitor() : $this->forUser($user);
-    }
-
-    public function forUser(User $user): Principal
-    {
-        return $this->principals->user($user);
+        return $principal;
     }
 
     /**
      * The user with this ID, unless it does not exist or is blocked.
      */
-    public function activeUser(string $id): ?User
+    #[\NoDiscard]
+    public function activeUser(string $id): ActiveUserFailure|User
     {
-        $user = $this->users->byId($id);
+        $user = $this->users->findById($id);
+        if ($user instanceof FindUserByIdFailure) {
+            return match ($user) {
+                FindUserByIdFailure::NotFound => ActiveUserFailure::NotFound,
+                FindUserByIdFailure::DatabaseFailed => ActiveUserFailure::DatabaseFailed,
+            };
+        }
 
-        return null === $user || null !== $user->blockedAt ? null : $user;
+        return null === $user->blockedAt ? $user : ActiveUserFailure::Blocked;
     }
 }

@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\CurrentSessionFailure;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateSessionGetRequestFailure;
 use Kcms\Features\Access\Presentation\Api\Models\SessionGetRequestHydrator;
 
@@ -31,6 +32,11 @@ final readonly class SessionGetController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        return Response::model(SessionModel::of($this->access->currentSession()));
+        $session = $this->access->currentSession();
+        if ($session instanceof CurrentSessionFailure) {
+            return Problem::internalError()->toResponse();
+        }
+
+        return Response::model(SessionModel::of($session));
     }
 }

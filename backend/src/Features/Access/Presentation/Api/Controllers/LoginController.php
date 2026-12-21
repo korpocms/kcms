@@ -11,6 +11,7 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\LoginFailed;
+use Kcms\Features\Access\Domain\PublicApi\LoginFailure;
 use Kcms\Features\Access\Domain\PublicApi\LoginThrottled;
 use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateLoginRequestFailure;
@@ -37,14 +38,17 @@ final readonly class LoginController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            $result = $this->access->login($input->email, $input->password, $request->cookie(SessionCookie::NAME), $request->remoteAddress);
-        } catch (LoginThrottled $throttled) {
-            // Transitional (ADR 037): Access is migrated in a later slice.
-            return Problem::tooManyRequests($throttled->retryAfterSeconds)->toResponse();
-        } catch (LoginFailed $failed) {
-            // Transitional (ADR 037): Access is migrated in a later slice.
-            return Problem::businessError(AccessErrorCode::InvalidCredentials->value, 'The e-mail address or the password is wrong.')->toResponse();
+        $result = $this->access->login($input->email, $input->password, $request->cookie(SessionCookie::NAME), $request->remoteAddress);
+        if ($result instanceof LoginFailure) {
+            $problem = match (true) {
+                $result instanceof LoginThrottled => Problem::tooManyRequests($result->retryAfterSeconds),
+                $result instanceof LoginFailed => match ($result) {
+                    LoginFailed::InvalidCredentials => Problem::businessError(AccessErrorCode::InvalidCredentials->value, 'The e-mail address or the password is wrong.'),
+                    LoginFailed::CorruptUserId, LoginFailed::RandomnessFailed, LoginFailed::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
 
         return Response::model(SessionModel::of($result->session))->withCookie(SessionCookie::carrying($result->sessionToken));

@@ -10,6 +10,7 @@ use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 
 /**
@@ -29,6 +30,10 @@ final readonly class SessionAuthenticator implements RequestAuthenticator
     public function authenticate(Request $request): void
     {
         $principal = $this->access?->resolvePrincipal($request->cookie(AccessApiEntry::SESSION_COOKIE)) ?? Principal::anonymous();
+        if ($principal instanceof ResolvePrincipalFailure) {
+            // Transitional (ADR 037): App/Composition is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Cannot resolve the principal: %s.', $principal->name));
+        }
         $this->security->authenticate($principal);
         $this->log->setActor($principal->user?->value);
     }

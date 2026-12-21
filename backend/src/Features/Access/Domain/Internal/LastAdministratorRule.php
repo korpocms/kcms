@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Domain\Internal;
 
-use Kcms\Features\Access\Domain\Model\AccountProblem;
-use Kcms\Features\Access\Domain\Model\AccountRejected;
 use Kcms\Features\Access\Domain\Model\User;
 
 /**
@@ -16,16 +14,16 @@ use Kcms\Features\Access\Domain\Model\User;
 final readonly class LastAdministratorRule
 {
     /**
-     * @param list<User> $administrators the current administrators
+     * Whether the user may be blocked or lose administration: false if the
+     * user is the last active administrator.
      *
-     * @throws AccountRejected if the user is the last active administrator
+     * @param list<User> $administrators the current administrators
      */
-    public function assertMayLoseAdministration(string $userId, array $administrators): void
+    public function allowsLosingAdministration(string $userId, array $administrators): bool
     {
         $active = array_filter($administrators, static fn (User $user): bool => null === $user->blockedAt);
         $remaining = array_filter($active, static fn (User $user): bool => $user->id !== $userId);
-        if (count($remaining) < count($active) && [] === $remaining) {
-            throw new AccountRejected(AccountProblem::LastAdministrator);
-        }
+
+        return !(count($remaining) < count($active) && [] === $remaining);
     }
 }

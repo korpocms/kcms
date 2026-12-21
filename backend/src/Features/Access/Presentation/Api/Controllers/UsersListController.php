@@ -31,6 +31,6 @@ final readonly class UsersListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        return Response::model(UsersModel::list($this->access));
+        return UsersModel::list($this->access);
     }
 }

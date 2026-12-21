@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 
+use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
+use Kcms\Features\Access\Domain\Internal\PrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\UserPrincipalFailure;
 use Kcms\Features\Access\Domain\Model\User;
 use Kcms\Features\Access\Domain\Ports\GroupPermissionRepository;
+use Kcms\Features\Access\Domain\Ports\ReplaceGroupPermissionsFailure;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,7 +43,7 @@ final class PrincipalFactoryTest extends TestCase
 
     public function testUsersHoldTheAlwaysGrantedPermissions(): void
     {
-        $principal = $this->factory->user(self::user(null));
+        $principal = self::principalOf($this->factory, self::user(null));
 
         self::assertSame('u-1', $principal->user?->value);
         self::assertSame(['access.applications.submit'], $principal->permissionNames);
@@ -47,7 +51,7 @@ final class PrincipalFactoryTest extends TestCase
 
     public function testAdministratorsHoldEveryRegisteredPermission(): void
     {
-        $principal = $this->factory->user(self::user(new \DateTimeImmutable()));
+        $principal = self::principalOf($this->factory, self::user(new \DateTimeImmutable()));
 
         self::assertSame(['access.applications.submit', 'access.users.manage', 'gallery.upload', 'members.edit'], $principal->permissionNames);
     }
@@ -61,7 +65,9 @@ final class PrincipalFactoryTest extends TestCase
         $user = self::user(null);
 
         $grants = $factory->grants($user);
+        self::assertInstanceOf(SourceGrants::class, $grants);
         $principal = $factory->principal($user, $grants);
+        self::assertInstanceOf(Principal::class, $principal);
 
         self::assertSame(['aktiv', 'Senior'], array_map(static fn (NamedGroup $group): string => $group->displayName, $grants->groups));
         self::assertSame(['access.applications.submit', 'members.edit'], $principal->permissionNames);
@@ -77,7 +83,23 @@ final class PrincipalFactoryTest extends TestCase
             [self::source(new SourceGrants([], [new NamedGroup('semesters.position:1', 'Senior', 'Posten')]))],
         );
 
-        self::assertSame(['access.applications.submit', 'gallery.upload'], $factory->user(self::user(null))->permissionNames);
+        self::assertSame(['access.applications.submit', 'gallery.upload'], self::principalOf($factory, self::user(null))->permissionNames);
+    }
+
+    public function testAStoredUserIdThatIsNoUserReferenceIsCorrupt(): void
+    {
+        $user = new User('not a reference', 'anna@verein.example', 'Anna', null, null, null, new \DateTimeImmutable());
+
+        self::assertSame(UserPrincipalFailure::CorruptUserId, $this->factory->user($user));
+        self::assertSame(PrincipalFailure::CorruptUserId, $this->factory->principal($user, new SourceGrants()));
+    }
+
+    private static function principalOf(PrincipalFactory $factory, User $user): Principal
+    {
+        $principal = $factory->user($user);
+        self::assertInstanceOf(Principal::class, $principal);
+
+        return $principal;
     }
 
     /**
@@ -98,7 +120,10 @@ final class PrincipalFactoryTest extends TestCase
                 return array_values(array_unique(array_merge(...array_map(fn (string $group): array => $this->stored[$group] ?? [], $groupReferences))));
             }
 
-            public function replace(string $groupReference, array $permissionNames): void {}
+            public function replace(string $groupReference, array $permissionNames): ?ReplaceGroupPermissionsFailure
+            {
+                return null;
+            }
         };
 
         return new GroupPermissionService($repository, ['members.edit', 'gallery.upload']);

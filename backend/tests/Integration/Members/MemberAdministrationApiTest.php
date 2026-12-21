@@ -49,7 +49,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-members-'.bin2hex(random_bytes(4));
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
-        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Admin', self::PASSWORD);
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Admin', self::PASSWORD));
         $login = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
         preg_match('/^__Host-kcms-session=([^;]+);/', $login->header('Set-Cookie') ?? '', $match);
         $this->token = $match[1] ?? '';

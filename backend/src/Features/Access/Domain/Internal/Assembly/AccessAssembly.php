@@ -11,6 +11,7 @@ use Kcms\Features\Access\DataAccess\DoctrineGroupPermissionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
 use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
+use Kcms\Features\Access\DataAccess\DoctrineWork;
 use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
@@ -43,6 +44,8 @@ final class AccessAssembly
 
     private ?PasswordHasher $hasher = null;
 
+    private ?DoctrineWork $doctrine = null;
+
     /**
      * @param list<string>           $registeredPermissions    the names of all registered permissions
      * @param list<string>           $alwaysGrantedPermissions the names every principal holds
@@ -72,7 +75,7 @@ final class AccessAssembly
 
     public function sessions(): SessionService
     {
-        return $this->sessions ??= new SessionService(new DoctrineSessionRepository($this->persistence), new SessionLifetime(), $this->clock);
+        return $this->sessions ??= new SessionService(new DoctrineSessionRepository($this->doctrine()), new SessionLifetime(), $this->clock);
     }
 
     public function principals(): PrincipalResolver
@@ -91,14 +94,14 @@ final class AccessAssembly
 
     public function groupPermissions(): GroupPermissionService
     {
-        return new GroupPermissionService(new DoctrineGroupPermissionRepository($this->persistence), $this->grantablePermissions);
+        return new GroupPermissionService(new DoctrineGroupPermissionRepository($this->doctrine()), $this->grantablePermissions);
     }
 
     public function logins(): LoginService
     {
         return new LoginService(
             $this->users(),
-            new DoctrineLoginAttemptRepository($this->persistence),
+            new DoctrineLoginAttemptRepository($this->doctrine()),
             $this->hasher(),
             new LoginThrottle(),
             $this->clock,
@@ -113,7 +116,12 @@ final class AccessAssembly
 
     private function users(): UserRepository
     {
-        return $this->users ??= new DoctrineUserRepository($this->persistence);
+        return $this->users ??= new DoctrineUserRepository($this->doctrine());
+    }
+
+    private function doctrine(): DoctrineWork
+    {
+        return $this->doctrine ??= new DoctrineWork($this->persistence, $this->logger);
     }
 
     private function hasher(): PasswordHasher

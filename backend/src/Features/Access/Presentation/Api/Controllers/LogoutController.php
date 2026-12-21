@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\LogoutFailure;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateLogoutRequestFailure;
 use Kcms\Features\Access\Presentation\Api\Models\LogoutRequestHydrator;
 use Kcms\Features\Access\Presentation\Api\Models\LogoutResponse;
@@ -31,7 +32,9 @@ final readonly class LogoutController implements OperationHandler
         if ($input instanceof HydrateLogoutRequestFailure) {
             return Problem::fromViolations($input->violations)->toResponse();
         }
-        $this->access->logout($request->cookie(SessionCookie::NAME));
+        if ($this->access->logout($request->cookie(SessionCookie::NAME)) instanceof LogoutFailure) {
+            return Problem::internalError()->toResponse();
+        }
 
         return Response::model(new LogoutResponse())->withCookie(SessionCookie::cleared());
     }

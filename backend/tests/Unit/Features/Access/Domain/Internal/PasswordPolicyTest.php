@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 
+use Kcms\Features\Access\Domain\Internal\CheckPasswordFailure;
 use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
-use Kcms\Features\Access\Domain\Model\AccountProblem;
-use Kcms\Features\Access\Domain\Model\AccountRejected;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -20,9 +19,7 @@ final class PasswordPolicyTest extends TestCase
     #[DataProvider('acceptedPasswords')]
     public function testPasswordsOfTwelveToOneHundredTwentyEightCharactersAreAccepted(string $password): void
     {
-        new PasswordPolicy()->check($password);
-
-        $this->expectNotToPerformAssertions();
+        self::assertNull(new PasswordPolicy()->check($password));
     }
 
     /**
@@ -41,22 +38,11 @@ final class PasswordPolicyTest extends TestCase
 
     public function testShorterPasswordsAreRejected(): void
     {
-        self::assertSame(AccountProblem::PasswordTooShort, self::problemOf('abcdefghijk'));
+        self::assertSame(CheckPasswordFailure::TooShort, new PasswordPolicy()->check('abcdefghijk'));
     }
 
     public function testLongerPasswordsAreRejected(): void
     {
-        self::assertSame(AccountProblem::PasswordTooLong, self::problemOf(str_repeat('a', 129)));
-    }
-
-    private static function problemOf(string $password): ?AccountProblem
-    {
-        try {
-            new PasswordPolicy()->check($password);
-
-            return null;
-        } catch (AccountRejected $rejected) {
-            return $rejected->problem;
-        }
+        self::assertSame(CheckPasswordFailure::TooLong, new PasswordPolicy()->check(str_repeat('a', 129)));
     }
 }

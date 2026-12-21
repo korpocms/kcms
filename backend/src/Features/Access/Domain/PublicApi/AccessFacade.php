@@ -7,18 +7,31 @@ namespace Kcms\Features\Access\Domain\PublicApi;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
+use Kcms\Features\Access\Domain\Internal\ActiveUserFailure;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
-use Kcms\Features\Access\Domain\Model\AccountProblem;
-use Kcms\Features\Access\Domain\Model\AccountRejected;
-use Kcms\Features\Access\Domain\Model\CredentialsRejected;
-use Kcms\Features\Access\Domain\Model\LoginDelayed;
+use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
+use Kcms\Features\Access\Domain\Internal\CreateUserFailure as CreateAccountFailure;
+use Kcms\Features\Access\Domain\Internal\EndSessionFailure;
+use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
+use Kcms\Features\Access\Domain\Internal\GrantsFailure;
+use Kcms\Features\Access\Domain\Internal\LoginDelayed;
+use Kcms\Features\Access\Domain\Internal\LoginFailure as CheckLoginFailure;
+use Kcms\Features\Access\Domain\Internal\LoginRefused;
+use Kcms\Features\Access\Domain\Internal\PrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\ReplaceGroupPermissionsRefused;
+use Kcms\Features\Access\Domain\Internal\ResolvePrincipalFailure as ResolveRequestPrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure as ChangeAdministratorFailure;
+use Kcms\Features\Access\Domain\Internal\SetBlockedFailure as ChangeBlockFailure;
+use Kcms\Features\Access\Domain\Internal\StartSessionFailure;
+use Kcms\Features\Access\Domain\Internal\UngrantablePermissions;
+use Kcms\Features\Access\Domain\Internal\UserPrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\UsersFailure as AccountUsersFailure;
 use Kcms\Features\Access\Domain\Model\User;
 use Psr\Log\LoggerInterface;
 
@@ -66,9 +79,19 @@ final class AccessFacade
      * anonymous principal with the always-granted permissions.
      */
     #[Unprotected]
-    public function resolvePrincipal(#[\SensitiveParameter] ?string $sessionToken): Principal
+    #[\NoDiscard]
+    public function resolvePrincipal(#[\SensitiveParameter] ?string $sessionToken): Principal|ResolvePrincipalFailure
     {
-        return $this->assembly()->principals()->resolve($sessionToken);
+        $principal = $this->assembly()->principals()->resolve($sessionToken);
+
+        if ($principal instanceof ResolveRequestPrincipalFailure) {
+            return match ($principal) {
+                ResolveRequestPrincipalFailure::CorruptUserId => ResolvePrincipalFailure::CorruptUserId,
+                ResolveRequestPrincipalFailure::DatabaseFailed => ResolvePrincipalFailure::DatabaseFailed,
+            };
+        }
+
+        return $principal;
     }
 
     /**
@@ -76,75 +99,104 @@ final class AccessFacade
      * came with, if any, is ended first.
      *
      * @param null|string $clientAddress the connecting address (REMOTE_ADDR), for throttling
-     *
-     * @throws LoginThrottled while failed logins delay the next attempt
-     * @throws LoginFailed    if the credentials do not belong to an active account
      */
     #[Unprotected]
-    public function login(string $email, #[\SensitiveParameter] string $password, #[\SensitiveParameter] ?string $currentSessionToken, ?string $clientAddress): LoginResult
+    #[\NoDiscard]
+    public function login(string $email, #[\SensitiveParameter] string $password, #[\SensitiveParameter] ?string $currentSessionToken, ?string $clientAddress): LoginFailure|LoginResult
     {
         $assembly = $this->assembly();
 
-        try {
-            $user = $assembly->logins()->login($email, $password, $clientAddress);
-        } catch (LoginDelayed $delayed) {
-            throw new LoginThrottled($delayed->retryAfterSeconds);
-        } catch (CredentialsRejected) {
-            throw new LoginFailed('The e-mail address or the password is wrong.');
+        $user = $assembly->logins()->login($email, $password, $clientAddress);
+        if ($user instanceof CheckLoginFailure) {
+            return match (true) {
+                $user instanceof LoginDelayed => new LoginThrottled($user->retryAfterSeconds),
+                $user instanceof LoginRefused => match ($user) {
+                    LoginRefused::InvalidCredentials => LoginFailed::InvalidCredentials,
+                    LoginRefused::DatabaseFailed => LoginFailed::DatabaseFailed,
+                },
+            };
         }
 
-        if (null !== $currentSessionToken) {
-            $assembly->sessions()->end($currentSessionToken);
+        if (null !== $currentSessionToken && $assembly->sessions()->end($currentSessionToken) instanceof EndSessionFailure) {
+            return LoginFailed::DatabaseFailed;
         }
         $token = $assembly->sessions()->start($user->id);
+        if ($token instanceof StartSessionFailure) {
+            return match ($token) {
+                StartSessionFailure::RandomnessFailed => LoginFailed::RandomnessFailed,
+                StartSessionFailure::DatabaseFailed => LoginFailed::DatabaseFailed,
+            };
+        }
+        $principal = $assembly->principalFactory()->user($user);
+        if ($principal instanceof UserPrincipalFailure) {
+            return match ($principal) {
+                UserPrincipalFailure::CorruptUserId => LoginFailed::CorruptUserId,
+                UserPrincipalFailure::DatabaseFailed => LoginFailed::DatabaseFailed,
+            };
+        }
 
-        return new LoginResult($token, $this->session($user, $assembly->principals()->forUser($user)));
+        return new LoginResult($token, $this->session($user, $principal));
     }
 
     /**
      * Ends the session of this token, if it exists.
      */
     #[Unprotected]
-    public function logout(#[\SensitiveParameter] ?string $sessionToken): void
+    #[\NoDiscard]
+    public function logout(#[\SensitiveParameter] ?string $sessionToken): ?LogoutFailure
     {
-        if (null !== $sessionToken) {
-            $this->assembly()->sessions()->end($sessionToken);
+        if (null === $sessionToken) {
+            return null;
         }
+
+        return $this->assembly()->sessions()->end($sessionToken) instanceof EndSessionFailure ? LogoutFailure::DatabaseFailed : null;
     }
 
     /**
      * The caller of this request: its user, if any, and its permissions.
      */
     #[Unprotected]
-    public function currentSession(): CurrentSession
+    #[\NoDiscard]
+    public function currentSession(): CurrentSession|CurrentSessionFailure
     {
         $principal = $this->security->principal();
-        $user = null === $principal->user ? null : $this->assembly()->principals()->activeUser($principal->user->value);
+        if (null === $principal->user) {
+            return new CurrentSession(null, $principal->permissionNames);
+        }
+        $user = $this->assembly()->principals()->activeUser($principal->user->value);
+        if ($user instanceof ActiveUserFailure) {
+            return match ($user) {
+                ActiveUserFailure::NotFound, ActiveUserFailure::Blocked => new CurrentSession(null, $principal->permissionNames),
+                ActiveUserFailure::DatabaseFailed => CurrentSessionFailure::DatabaseFailed,
+            };
+        }
 
-        return null === $user ? new CurrentSession(null, $principal->permissionNames) : $this->session($user, $principal);
+        return $this->session($user, $principal);
     }
 
     /**
      * Creates the first user, an administrator. The setup
      * flow calls it; it fails as soon as any user exists.
-     *
-     * @throws AdministratorRejected if users exist or the data is invalid
      */
     #[Unprotected]
-    public function createFirstAdministrator(string $email, string $displayName, #[\SensitiveParameter] string $password): void
+    #[\NoDiscard]
+    public function createFirstAdministrator(string $email, string $displayName, #[\SensitiveParameter] string $password): ?CreateFirstAdministratorFailure
     {
-        try {
-            $user = $this->assembly()->accounts()->createFirstAdministrator($email, $displayName, $password);
-        } catch (AccountRejected $rejected) {
-            throw new AdministratorRejected(match ($rejected->problem) {
-                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
-                AccountProblem::InvalidEmail => AdministratorProblem::InvalidEmail,
-                AccountProblem::InvalidDisplayName => AdministratorProblem::InvalidDisplayName,
-                AccountProblem::PasswordTooShort => AdministratorProblem::PasswordTooShort,
-                AccountProblem::PasswordTooLong => AdministratorProblem::PasswordTooLong,
-            });
+        $user = $this->assembly()->accounts()->createFirstAdministrator($email, $displayName, $password);
+        if ($user instanceof CreateFirstAccountFailure) {
+            return match ($user) {
+                CreateFirstAccountFailure::UsersExist => CreateFirstAdministratorFailure::UsersExist,
+                CreateFirstAccountFailure::InvalidEmail => CreateFirstAdministratorFailure::InvalidEmail,
+                CreateFirstAccountFailure::InvalidDisplayName => CreateFirstAdministratorFailure::InvalidDisplayName,
+                CreateFirstAccountFailure::PasswordTooShort => CreateFirstAdministratorFailure::PasswordTooShort,
+                CreateFirstAccountFailure::PasswordTooLong => CreateFirstAdministratorFailure::PasswordTooLong,
+                CreateFirstAccountFailure::RandomnessFailed => CreateFirstAdministratorFailure::RandomnessFailed,
+                CreateFirstAccountFailure::DatabaseFailed => CreateFirstAdministratorFailure::DatabaseFailed,
+            };
         }
         $this->logger->info('First administrator created', ['user' => $user->id]);
+
+        return null;
     }
 
     /**
@@ -152,67 +204,87 @@ final class AccessFacade
      * permissions. Those of a blocked account are what it would hold
      * unblocked.
      *
-     * @return list<UserAccount>
+     * @return list<UserAccount>|UsersFailure
      */
-    public function users(): array
+    #[\NoDiscard]
+    public function users(): array|UsersFailure
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
+        $denied = $this->security->require(AccessPermission::ManageUsers);
+        if (null !== $denied) {
+            return new UsersDenied($denied->principalIsAnonymous);
+        }
+        $users = $this->assembly()->accounts()->users();
+        if ($users instanceof AccountUsersFailure) {
+            return UsersUnavailable::DatabaseFailed;
+        }
         $principals = $this->assembly()->principalFactory();
+        $accounts = [];
+        foreach ($users as $user) {
+            $grants = $principals->grants($user);
+            if ($grants instanceof GrantsFailure) {
+                return UsersUnavailable::DatabaseFailed;
+            }
+            $principal = $principals->principal($user, $grants);
+            if ($principal instanceof PrincipalFailure) {
+                return UsersUnavailable::CorruptUserId;
+            }
+            $accounts[] = new UserAccount(
+                $user->id,
+                $user->email,
+                $user->displayName,
+                null !== $user->adminAt,
+                null !== $user->blockedAt,
+                null !== $user->passwordHash,
+                array_map(static fn (NamedGroup $group): UserGroup => new UserGroup($group->reference, $group->displayName, $group->kind), $grants->groups),
+                $principal->permissionNames,
+            );
+        }
 
-        return array_map(
-            static function (User $user) use ($principals): UserAccount {
-                $grants = $principals->grants($user);
-
-                return new UserAccount(
-                    $user->id,
-                    $user->email,
-                    $user->displayName,
-                    null !== $user->adminAt,
-                    null !== $user->blockedAt,
-                    null !== $user->passwordHash,
-                    array_map(static fn (NamedGroup $group): UserGroup => new UserGroup($group->reference, $group->displayName, $group->kind), $grants->groups),
-                    $principals->principal($user, $grants)->permissionNames,
-                );
-            },
-            $this->assembly()->accounts()->users(),
-        );
+        return $accounts;
     }
 
     /**
      * Every account with its name and e-mail address, ordered by display
      * name, blocked or not.
      *
-     * @return list<AccountSummary>
+     * @return AccountSummariesFailure|list<AccountSummary>
      */
-    public function accountSummaries(): array
+    #[\NoDiscard]
+    public function accountSummaries(): AccountSummariesFailure|array
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ViewUsers));
+        $denied = $this->security->require(AccessPermission::ViewUsers);
+        if (null !== $denied) {
+            return new AccountSummariesDenied($denied->principalIsAnonymous);
+        }
+        $users = $this->assembly()->accounts()->users();
+        if ($users instanceof AccountUsersFailure) {
+            return AccountSummariesUnavailable::DatabaseFailed;
+        }
 
-        return array_map(
-            static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email),
-            $this->assembly()->accounts()->users(),
-        );
+        return array_map(static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email), $users);
     }
 
     /**
      * Creates an account without a password, which cannot log in until a
      * password is set.
      *
-     * @return string the ID of the new user
-     *
-     * @throws UserCreationRejected if the data is invalid or an account has the e-mail address
+     * @return CreateUserFailure|string the ID of the new user
      */
-    public function createUser(string $email, string $displayName): string
+    #[\NoDiscard]
+    public function createUser(string $email, string $displayName): CreateUserFailure|string
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::CreateUsers));
-
-        try {
-            $user = $this->assembly()->accounts()->createUser($email, $displayName);
-        } catch (AccountRejected $rejected) {
-            throw new UserCreationRejected(AccountProblem::EmailTaken === $rejected->problem ? UserCreationProblem::EmailTaken : UserCreationProblem::InvalidData, $rejected);
+        $denied = $this->security->require(AccessPermission::CreateUsers);
+        if (null !== $denied) {
+            return new CreateUserDenied($denied->principalIsAnonymous);
+        }
+        $user = $this->assembly()->accounts()->createUser($email, $displayName);
+        if ($user instanceof CreateAccountFailure) {
+            return match ($user) {
+                CreateAccountFailure::InvalidEmail, CreateAccountFailure::InvalidDisplayName => CreateUserRefused::InvalidData,
+                CreateAccountFailure::EmailTaken => CreateUserRefused::EmailTaken,
+                CreateAccountFailure::RandomnessFailed => CreateUserRefused::RandomnessFailed,
+                CreateAccountFailure::DatabaseFailed => CreateUserRefused::DatabaseFailed,
+            };
         }
         $this->logger->info('User created', ['user' => $user->id]);
 
@@ -222,40 +294,64 @@ final class AccessFacade
     /**
      * Makes the account an administrator, who holds every permission, or
      * takes that away.
-     *
-     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
      */
-    public function setAdministrator(string $userId, bool $administrator): void
+    #[\NoDiscard]
+    public function setAdministrator(string $userId, bool $administrator): ?SetAdministratorFailure
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
-        $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator));
+        $denied = $this->security->require(AccessPermission::ManageUsers);
+        if (null !== $denied) {
+            return new SetAdministratorDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->accounts()->setAdministrator($userId, $administrator);
+        if (null !== $refused) {
+            return match ($refused) {
+                ChangeAdministratorFailure::UnknownUser => SetAdministratorRefused::UnknownUser,
+                ChangeAdministratorFailure::LastAdministrator => SetAdministratorRefused::LastAdministrator,
+                ChangeAdministratorFailure::DatabaseFailed => SetAdministratorRefused::DatabaseFailed,
+            };
+        }
         $this->logger->info($administrator ? 'Administrator granted' : 'Administrator revoked', ['user' => $userId]);
+
+        return null;
     }
 
     /**
      * Blocks or unblocks the account. A blocked user is anonymous.
-     *
-     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
      */
-    public function setBlocked(string $userId, bool $blocked): void
+    #[\NoDiscard]
+    public function setBlocked(string $userId, bool $blocked): ?SetBlockedFailure
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageUsers));
-        $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked));
+        $denied = $this->security->require(AccessPermission::ManageUsers);
+        if (null !== $denied) {
+            return new SetBlockedDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->accounts()->setBlocked($userId, $blocked);
+        if (null !== $refused) {
+            return match ($refused) {
+                ChangeBlockFailure::UnknownUser => SetBlockedRefused::UnknownUser,
+                ChangeBlockFailure::LastAdministrator => SetBlockedRefused::LastAdministrator,
+                ChangeBlockFailure::DatabaseFailed => SetBlockedRefused::DatabaseFailed,
+            };
+        }
         $this->logger->info($blocked ? 'User blocked' : 'User unblocked', ['user' => $userId]);
+
+        return null;
     }
 
     /**
      * The permissions the group grants its members, such as the holders
      * of a position in the current semester (ADR 036).
      */
-    public function groupPermissions(string $groupReference): GroupPermissions
+    #[\NoDiscard]
+    public function groupPermissions(string $groupReference): GroupPermissions|GroupPermissionsFailure
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageGroupPermissions));
+        $denied = $this->security->require(AccessPermission::ManageGroupPermissions);
+        if (null !== $denied) {
+            return new GroupPermissionsDenied($denied->principalIsAnonymous);
+        }
+        $permissions = $this->permissionsOf($groupReference);
 
-        return new GroupPermissions($groupReference, $this->assembly()->groupPermissions()->grantedTo([$groupReference]), $this->grantablePermissions());
+        return $permissions instanceof GrantedToFailure ? GroupPermissionsUnavailable::DatabaseFailed : $permissions;
     }
 
     /**
@@ -264,36 +360,35 @@ final class AccessFacade
      * permission reserved for administrators.
      *
      * @param list<string> $permissionNames
-     *
-     * @throws GroupPermissionsRejected if the reference is malformed or a name is not in the catalog
      */
-    public function setGroupPermissions(string $groupReference, array $permissionNames): GroupPermissions
+    #[\NoDiscard]
+    public function setGroupPermissions(string $groupReference, array $permissionNames): GroupPermissions|SetGroupPermissionsFailure
     {
-        // Transitional (ADR 037): Access is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(AccessPermission::ManageGroupPermissions));
-
-        try {
-            $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);
-        } catch (\InvalidArgumentException $invalid) {
-            throw new GroupPermissionsRejected($invalid->getMessage(), 0, $invalid);
+        $denied = $this->security->require(AccessPermission::ManageGroupPermissions);
+        if (null !== $denied) {
+            return new SetGroupPermissionsDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);
+        if (null !== $refused) {
+            return match (true) {
+                $refused instanceof UngrantablePermissions => new PermissionsNotGrantable($refused->names),
+                $refused instanceof ReplaceGroupPermissionsRefused => match ($refused) {
+                    ReplaceGroupPermissionsRefused::MalformedGroupReference => SetGroupPermissionsRefused::MalformedGroupReference,
+                    ReplaceGroupPermissionsRefused::DatabaseFailed => SetGroupPermissionsRefused::DatabaseFailed,
+                },
+            };
         }
         $this->logger->info('Group permissions changed', ['group' => $groupReference, 'permissions' => $permissionNames]);
+        $permissions = $this->permissionsOf($groupReference);
 
-        return $this->groupPermissions($groupReference);
+        return $permissions instanceof GrantedToFailure ? SetGroupPermissionsRefused::DatabaseFailed : $permissions;
     }
 
-    /**
-     * @param \Closure(): void $change
-     *
-     * @throws AccountChangeRejected
-     */
-    private function changeAccount(\Closure $change): void
+    private function permissionsOf(string $groupReference): GrantedToFailure|GroupPermissions
     {
-        try {
-            $change();
-        } catch (AccountRejected $rejected) {
-            throw new AccountChangeRejected(AccountProblem::UnknownUser === $rejected->problem ? AccountChangeProblem::UnknownUser : AccountChangeProblem::LastAdministrator, $rejected);
-        }
+        $granted = $this->assembly()->groupPermissions()->grantedTo([$groupReference]);
+
+        return $granted instanceof GrantedToFailure ? $granted : new GroupPermissions($groupReference, $granted, $this->grantablePermissions());
     }
 
     private function session(User $user, Principal $principal): CurrentSession

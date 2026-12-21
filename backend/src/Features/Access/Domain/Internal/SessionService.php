@@ -6,7 +6,12 @@ namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Access\Domain\Model\Session;
+use Kcms\Features\Access\Domain\Ports\AddSessionFailure;
+use Kcms\Features\Access\Domain\Ports\DeleteSessionFailure;
+use Kcms\Features\Access\Domain\Ports\FindSessionFailure;
 use Kcms\Features\Access\Domain\Ports\SessionRepository;
+use Kcms\Features\Access\Domain\Ports\TouchSessionFailure;
+use Random\RandomException;
 
 /**
  * Starts, resolves, and ends sessions (ADR 030). A token is 32 random
@@ -26,44 +31,65 @@ final readonly class SessionService
     /**
      * Starts a session for the user and returns its token.
      */
-    public function start(string $userId): string
+    #[\NoDiscard]
+    public function start(string $userId): StartSessionFailure|string
     {
-        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        try {
+            $bytes = random_bytes(32);
+        } catch (RandomException) {
+            return StartSessionFailure::RandomnessFailed;
+        }
+        $token = rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
         $now = $this->clock->now();
-        $this->sessions->add(new Session(self::hash($token), $userId, $now, $now, $this->lifetime->expiresAt($now, $now)));
+        $added = $this->sessions->add(new Session(self::hash($token), $userId, $now, $now, $this->lifetime->expiresAt($now, $now)));
 
-        return $token;
+        return $added instanceof AddSessionFailure ? StartSessionFailure::DatabaseFailed : $token;
     }
 
     /**
      * The unexpired session of a token. Its last activity is updated when
      * the touch interval has passed.
      */
-    public function resolve(#[\SensitiveParameter] string $token): ?Session
+    #[\NoDiscard]
+    public function resolve(#[\SensitiveParameter] string $token): ResolveSessionFailure|Session
     {
         if (1 !== preg_match(self::TOKEN, $token)) {
-            return null;
+            return ResolveSessionFailure::NotFound;
         }
         $hash = self::hash($token);
         $now = $this->clock->now();
-        $session = $this->sessions->unexpired($hash, $now);
-        if (null === $session || !hash_equals($session->tokenHash, $hash)) {
-            return null;
+        $session = $this->sessions->findUnexpired($hash, $now);
+        if ($session instanceof FindSessionFailure) {
+            return match ($session) {
+                FindSessionFailure::NotFound => ResolveSessionFailure::NotFound,
+                FindSessionFailure::DatabaseFailed => ResolveSessionFailure::DatabaseFailed,
+            };
+        }
+        if (!hash_equals($session->tokenHash, $hash)) {
+            return ResolveSessionFailure::NotFound;
         }
         if ($this->lifetime->needsTouch($session, $now)) {
             $expiresAt = $this->lifetime->expiresAt($session->createdAt, $now);
-            $this->sessions->touch($hash, $now, $expiresAt);
+            if ($this->sessions->touch($hash, $now, $expiresAt) instanceof TouchSessionFailure) {
+                return ResolveSessionFailure::DatabaseFailed;
+            }
             $session = new Session($hash, $session->userId, $session->createdAt, $now, $expiresAt);
         }
 
         return $session;
     }
 
-    public function end(#[\SensitiveParameter] string $token): void
+    /**
+     * Ends the session of the token, if it exists.
+     */
+    #[\NoDiscard]
+    public function end(#[\SensitiveParameter] string $token): ?EndSessionFailure
     {
-        if (1 === preg_match(self::TOKEN, $token)) {
-            $this->sessions->delete(self::hash($token));
+        if (1 !== preg_match(self::TOKEN, $token)) {
+            return null;
         }
+
+        return $this->sessions->delete(self::hash($token)) instanceof DeleteSessionFailure ? EndSessionFailure::DatabaseFailed : null;
     }
 
     private static function hash(#[\SensitiveParameter] string $token): string

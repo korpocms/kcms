@@ -38,23 +38,30 @@ final readonly class PrincipalFactory
         return Principal::anonymous($this->alwaysGranted);
     }
 
-    public function user(User $user): Principal
+    #[\NoDiscard]
+    public function user(User $user): Principal|UserPrincipalFailure
     {
-        return $this->principal($user, $this->grants($user));
+        $grants = $this->grants($user);
+        if ($grants instanceof GrantsFailure) {
+            return UserPrincipalFailure::DatabaseFailed;
+        }
+        $principal = $this->principal($user, $grants);
+
+        return $principal instanceof PrincipalFailure ? UserPrincipalFailure::CorruptUserId : $principal;
     }
 
     /**
      * The principal of the user with grants from grants().
      */
-    public function principal(User $user, SourceGrants $grants): Principal
+    #[\NoDiscard]
+    public function principal(User $user, SourceGrants $grants): Principal|PrincipalFailure
     {
         $permissions = null === $user->adminAt
             ? [...$this->alwaysGranted, ...array_intersect($grants->permissionNames, $this->registered)]
             : $this->registered;
         $reference = UserReference::parse($user->id);
         if ($reference instanceof ParseUserReferenceFailure) {
-            // Transitional (ADR 037): Access is migrated in a later slice.
-            throw new \InvalidArgumentException('Invalid user reference.');
+            return PrincipalFailure::CorruptUserId;
         }
 
         return Principal::user(
@@ -68,7 +75,8 @@ final readonly class PrincipalFactory
      * What all sources and the user's groups grant the user, groups
      * without duplicates and ordered by display name.
      */
-    public function grants(User $user): SourceGrants
+    #[\NoDiscard]
+    public function grants(User $user): GrantsFailure|SourceGrants
     {
         $permissions = [];
         $groups = [];
@@ -80,7 +88,11 @@ final readonly class PrincipalFactory
             }
         }
         usort($groups, static fn (NamedGroup $a, NamedGroup $b): int => strnatcasecmp($a->displayName, $b->displayName));
-        $permissions = [...$permissions, ...$this->groupPermissions->grantedTo(array_map(static fn (NamedGroup $group): string => $group->reference, $groups))];
+        $granted = $this->groupPermissions->grantedTo(array_map(static fn (NamedGroup $group): string => $group->reference, $groups));
+        if ($granted instanceof GrantedToFailure) {
+            return GrantsFailure::DatabaseFailed;
+        }
+        $permissions = [...$permissions, ...$granted];
 
         return new SourceGrants(array_values(array_unique($permissions)), $groups);
     }

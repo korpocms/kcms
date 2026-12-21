@@ -10,6 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsDenied;
+use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsFailure;
+use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsUnavailable;
 use Kcms\Features\Access\Presentation\Api\Models\GroupReferenceHydrator;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateGroupReferenceFailure;
 
@@ -31,6 +34,16 @@ final readonly class GroupPermissionsGetController implements OperationHandler
             return Problem::fromViolations($group->violations)->toResponse();
         }
 
-        return Response::model(GroupPermissionsModel::of($this->access->groupPermissions($group->group)));
+        $permissions = $this->access->groupPermissions($group->group);
+        if ($permissions instanceof GroupPermissionsFailure) {
+            $problem = match (true) {
+                $permissions instanceof GroupPermissionsDenied => Problem::permissionDenied($permissions->principalIsAnonymous),
+                $permissions instanceof GroupPermissionsUnavailable => Problem::internalError(),
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(GroupPermissionsModel::of($permissions));
     }
 }

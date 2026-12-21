@@ -12,11 +12,15 @@ use Kcms\Features\Access\Domain\Model\Session;
  */
 interface SessionRepository
 {
-    public function add(Session $session): void;
+    #[\NoDiscard]
+    public function add(Session $session): ?AddSessionFailure;
 
-    public function unexpired(string $tokenHash, \DateTimeImmutable $now): ?Session;
+    #[\NoDiscard]
+    public function findUnexpired(string $tokenHash, \DateTimeImmutable $now): FindSessionFailure|Session;
 
-    public function touch(string $tokenHash, \DateTimeImmutable $lastSeenAt, \DateTimeImmutable $expiresAt): void;
+    #[\NoDiscard]
+    public function touch(string $tokenHash, \DateTimeImmutable $lastSeenAt, \DateTimeImmutable $expiresAt): ?TouchSessionFailure;
 
-    public function delete(string $tokenHash): void;
+    #[\NoDiscard]
+    public function delete(string $tokenHash): ?DeleteSessionFailure;
 }

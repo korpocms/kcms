@@ -9,12 +9,14 @@ interface GroupPermissionRepository
     /**
      * @param list<string> $groupReferences
      *
-     * @return list<string> the permission names stored for any of the groups, without duplicates
+     * @return GroupPermissionsOfFailure|list<string> the permission names stored for any of the groups, without duplicates
      */
-    public function permissionsOf(array $groupReferences): array;
+    #[\NoDiscard]
+    public function permissionsOf(array $groupReferences): array|GroupPermissionsOfFailure;
 
     /**
      * @param list<string> $permissionNames
      */
-    public function replace(string $groupReference, array $permissionNames): void;
+    #[\NoDiscard]
+    public function replace(string $groupReference, array $permissionNames): ?ReplaceGroupPermissionsFailure;
 }

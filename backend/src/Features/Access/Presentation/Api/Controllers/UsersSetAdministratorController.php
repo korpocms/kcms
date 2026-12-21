@@ -10,7 +10,8 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
-use Kcms\Features\Access\Domain\PublicApi\AccountChangeRejected;
+use Kcms\Features\Access\Domain\PublicApi\SetAdministratorDenied;
+use Kcms\Features\Access\Domain\PublicApi\SetAdministratorRefused;
 use Kcms\Features\Access\Presentation\Api\Models\AdministratorChangeHydrator;
 use Kcms\Features\Access\Presentation\Api\Models\HydrateAdministratorChangeFailure;
 
@@ -32,13 +33,20 @@ final readonly class UsersSetAdministratorController implements OperationHandler
             return Problem::fromViolations($change->violations)->toResponse();
         }
 
-        try {
-            $this->access->setAdministrator($change->id, $change->administrator);
-        } catch (AccountChangeRejected $rejected) {
-            // Transitional (ADR 037): Access is migrated in a later slice.
-            return UsersModel::problem($rejected)->toResponse();
+        $refused = $this->access->setAdministrator($change->id, $change->administrator);
+        if (null !== $refused) {
+            $problem = match (true) {
+                $refused instanceof SetAdministratorDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof SetAdministratorRefused => match ($refused) {
+                    SetAdministratorRefused::UnknownUser => UsersModel::unknownUser(),
+                    SetAdministratorRefused::LastAdministrator => UsersModel::lastAdministrator(),
+                    SetAdministratorRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
 
-        return Response::model(UsersModel::list($this->access));
+        return UsersModel::list($this->access);
     }
 }

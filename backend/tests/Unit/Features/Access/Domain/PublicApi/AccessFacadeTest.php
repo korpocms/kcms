@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Access\Domain\PublicApi;
 
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
+use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
+use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsDenied;
+use Kcms\Features\Access\Domain\PublicApi\SetAdministratorDenied;
+use Kcms\Features\Access\Domain\PublicApi\SetBlockedDenied;
+use Kcms\Features\Access\Domain\PublicApi\SetGroupPermissionsDenied;
+use Kcms\Features\Access\Domain\PublicApi\UsersDenied;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
@@ -19,7 +25,7 @@ use Psr\Log\NullLogger;
 
 /**
  * The facade test of ARCH-17. Every protected method is called without its
- * permission and must fail with AuthorizationFailed. Login, logout, and
+ * permission and must return its denied failure. Login, logout, and
  * the session are public, and the first administrator is guarded by "no
  * user exists". This test pins both lists, so a new method gets a
  * permission test or a reviewed #[Unprotected].
@@ -46,11 +52,11 @@ final class AccessFacadeTest extends TestCase
         }
 
         self::assertSame(['expiringTables', 'resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
-        self::assertSame(['users', 'accountSummaries', 'createUser', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
+        self::assertSame(['users', 'accountSummaries', 'createUser', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
     }
 
     /**
-     * @param \Closure(AccessFacade): void $call
+     * @param \Closure(AccessFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
      */
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
@@ -59,28 +65,26 @@ final class AccessFacadeTest extends TestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-2'), []));
         $access = new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), [], []);
 
-        $this->expectException(AuthorizationFailed::class);
-
-        $call($access);
+        self::assertFalse($call($access));
     }
 
     /**
-     * @return iterable<string, array{\Closure(AccessFacade): void}>
+     * @return iterable<string, array{\Closure(AccessFacade): ?bool}>
      */
     public static function protectedCalls(): iterable
     {
-        yield 'users' => [static function (AccessFacade $access): void { $access->users(); }];
+        yield 'users' => [static fn (AccessFacade $access): ?bool => ($denied = $access->users()) instanceof UsersDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'accountSummaries' => [static function (AccessFacade $access): void { $access->accountSummaries(); }];
+        yield 'accountSummaries' => [static fn (AccessFacade $access): ?bool => ($denied = $access->accountSummaries()) instanceof AccountSummariesDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'createUser' => [static function (AccessFacade $access): void { $access->createUser('ben@verein.example', 'Ben Berg'); }];
+        yield 'createUser' => [static fn (AccessFacade $access): ?bool => ($denied = $access->createUser('ben@verein.example', 'Ben Berg')) instanceof CreateUserDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'setAdministrator' => [static function (AccessFacade $access): void { $access->setAdministrator('u-1', true); }];
+        yield 'setAdministrator' => [static fn (AccessFacade $access): ?bool => ($denied = $access->setAdministrator('u-1', true)) instanceof SetAdministratorDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'setBlocked' => [static function (AccessFacade $access): void { $access->setBlocked('u-1', true); }];
+        yield 'setBlocked' => [static fn (AccessFacade $access): ?bool => ($denied = $access->setBlocked('u-1', true)) instanceof SetBlockedDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'groupPermissions' => [static function (AccessFacade $access): void { $access->groupPermissions('semesters.position:p-1'); }];
+        yield 'groupPermissions' => [static fn (AccessFacade $access): ?bool => ($denied = $access->groupPermissions('semesters.position:p-1')) instanceof GroupPermissionsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'setGroupPermissions' => [static function (AccessFacade $access): void { $access->setGroupPermissions('semesters.position:p-1', []); }];
+        yield 'setGroupPermissions' => [static fn (AccessFacade $access): ?bool => ($denied = $access->setGroupPermissions('semesters.position:p-1', [])) instanceof SetGroupPermissionsDenied ? $denied->principalIsAnonymous : null];
     }
 }

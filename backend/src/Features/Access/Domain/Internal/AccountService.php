@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
-use Kcms\Features\Access\Domain\Model\AccountProblem;
-use Kcms\Features\Access\Domain\Model\AccountRejected;
 use Kcms\Features\Access\Domain\Model\User;
+use Kcms\Features\Access\Domain\Ports\AddUserFailure;
+use Kcms\Features\Access\Domain\Ports\AdministratorsFailure;
+use Kcms\Features\Access\Domain\Ports\AllUsersFailure;
+use Kcms\Features\Access\Domain\Ports\ChangeAdminAtFailure;
+use Kcms\Features\Access\Domain\Ports\ChangeBlockedAtFailure;
+use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
+use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
+use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
 
 /**
@@ -17,8 +23,6 @@ use Kcms\Features\Access\Domain\Ports\UserRepository;
  */
 final readonly class AccountService
 {
-    private const int MAX_DISPLAY_NAME_LENGTH = 100;
-
     public function __construct(
         private UserRepository $users,
         private PasswordPolicy $policy,
@@ -27,20 +31,40 @@ final readonly class AccountService
         private LastAdministratorRule $lastAdministrator,
     ) {}
 
-    /**
-     * @throws AccountRejected if users exist already or the data is invalid
-     */
-    public function createFirstAdministrator(string $email, string $displayName, #[\SensitiveParameter] string $password): User
+    #[\NoDiscard]
+    public function createFirstAdministrator(string $email, string $displayName, #[\SensitiveParameter] string $password): CreateFirstAdministratorFailure|User
     {
-        if ($this->users->count() > 0) {
-            throw new AccountRejected(AccountProblem::UsersExist);
+        $count = $this->users->count();
+        if ($count instanceof CountUsersFailure) {
+            return CreateFirstAdministratorFailure::DatabaseFailed;
         }
-        [$email, $displayName] = self::checkedIdentity($email, $displayName);
-        $this->policy->check($password);
+        if ($count > 0) {
+            return CreateFirstAdministratorFailure::UsersExist;
+        }
+        $identity = AccountIdentity::parse($email, $displayName);
+        if ($identity instanceof ParseAccountIdentityFailure) {
+            return match ($identity) {
+                ParseAccountIdentityFailure::InvalidEmail => CreateFirstAdministratorFailure::InvalidEmail,
+                ParseAccountIdentityFailure::InvalidDisplayName => CreateFirstAdministratorFailure::InvalidDisplayName,
+            };
+        }
+        $rejected = $this->policy->check($password);
+        if (null !== $rejected) {
+            return match ($rejected) {
+                CheckPasswordFailure::TooShort => CreateFirstAdministratorFailure::PasswordTooShort,
+                CheckPasswordFailure::TooLong => CreateFirstAdministratorFailure::PasswordTooLong,
+            };
+        }
+        $id = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return CreateFirstAdministratorFailure::RandomnessFailed;
+        }
 
         $now = $this->clock->now();
-        $user = new User(Uuid::generate(), $email, $displayName, $this->hasher->hash($password), null, $now, $now);
-        $this->users->add($user);
+        $user = new User($id, $identity->email, $identity->displayName, $this->hasher->hash($password), null, $now, $now);
+        if ($this->users->add($user) instanceof AddUserFailure) {
+            return CreateFirstAdministratorFailure::DatabaseFailed;
+        }
 
         return $user;
     }
@@ -48,87 +72,109 @@ final readonly class AccountService
     /**
      * Creates an account without a password, which cannot log in until a
      * password is set.
-     *
-     * @throws AccountRejected if the data is invalid or an account has the e-mail address
      */
-    public function createUser(string $email, string $displayName): User
+    #[\NoDiscard]
+    public function createUser(string $email, string $displayName): CreateUserFailure|User
     {
-        [$email, $displayName] = self::checkedIdentity($email, $displayName);
-        if (null !== $this->users->byEmail($email)) {
-            throw new AccountRejected(AccountProblem::EmailTaken);
+        $identity = AccountIdentity::parse($email, $displayName);
+        if ($identity instanceof ParseAccountIdentityFailure) {
+            return match ($identity) {
+                ParseAccountIdentityFailure::InvalidEmail => CreateUserFailure::InvalidEmail,
+                ParseAccountIdentityFailure::InvalidDisplayName => CreateUserFailure::InvalidDisplayName,
+            };
+        }
+        $existing = $this->users->findByEmail($identity->email);
+        if ($existing instanceof User) {
+            return CreateUserFailure::EmailTaken;
+        }
+        if (FindUserByEmailFailure::DatabaseFailed === $existing) {
+            return CreateUserFailure::DatabaseFailed;
+        }
+        $id = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return CreateUserFailure::RandomnessFailed;
         }
 
-        $user = new User(Uuid::generate(), $email, $displayName, null, null, null, $this->clock->now());
-        $this->users->add($user);
+        $user = new User($id, $identity->email, $identity->displayName, null, null, null, $this->clock->now());
+        if ($this->users->add($user) instanceof AddUserFailure) {
+            return CreateUserFailure::DatabaseFailed;
+        }
 
         return $user;
     }
 
     /**
-     * @return list<User>
+     * @return list<User>|UsersFailure
      */
-    public function users(): array
+    #[\NoDiscard]
+    public function users(): array|UsersFailure
     {
-        return $this->users->all();
+        $users = $this->users->all();
+
+        return $users instanceof AllUsersFailure ? UsersFailure::DatabaseFailed : $users;
     }
 
     /**
      * Makes the account an administrator or takes that away. Setting it
      * again keeps the original time.
-     *
-     * @throws AccountRejected if the user does not exist or is the last active administrator
      */
-    public function setAdministrator(string $userId, bool $administrator): void
+    #[\NoDiscard]
+    public function setAdministrator(string $userId, bool $administrator): ?SetAdministratorFailure
     {
-        $user = $this->user($userId);
+        $user = $this->users->findById($userId);
+        if ($user instanceof FindUserByIdFailure) {
+            return match ($user) {
+                FindUserByIdFailure::NotFound => SetAdministratorFailure::UnknownUser,
+                FindUserByIdFailure::DatabaseFailed => SetAdministratorFailure::DatabaseFailed,
+            };
+        }
         if ($administrator === (null !== $user->adminAt)) {
-            return;
+            return null;
         }
         if (!$administrator) {
-            $this->lastAdministrator->assertMayLoseAdministration($userId, $this->users->administrators());
+            $administrators = $this->users->administrators();
+            if ($administrators instanceof AdministratorsFailure) {
+                return SetAdministratorFailure::DatabaseFailed;
+            }
+            if (!$this->lastAdministrator->allowsLosingAdministration($userId, $administrators)) {
+                return SetAdministratorFailure::LastAdministrator;
+            }
         }
-        $this->users->changeAdminAt($userId, $administrator ? $this->clock->now() : null);
+
+        return $this->users->changeAdminAt($userId, $administrator ? $this->clock->now() : null) instanceof ChangeAdminAtFailure
+            ? SetAdministratorFailure::DatabaseFailed
+            : null;
     }
 
     /**
      * Blocks or unblocks the account. A blocked account is anonymous from
      * its next request on (ADR 030).
-     *
-     * @throws AccountRejected if the user does not exist or is the last active administrator
      */
-    public function setBlocked(string $userId, bool $blocked): void
+    #[\NoDiscard]
+    public function setBlocked(string $userId, bool $blocked): ?SetBlockedFailure
     {
-        $user = $this->user($userId);
+        $user = $this->users->findById($userId);
+        if ($user instanceof FindUserByIdFailure) {
+            return match ($user) {
+                FindUserByIdFailure::NotFound => SetBlockedFailure::UnknownUser,
+                FindUserByIdFailure::DatabaseFailed => SetBlockedFailure::DatabaseFailed,
+            };
+        }
         if ($blocked === (null !== $user->blockedAt)) {
-            return;
+            return null;
         }
         if ($blocked && null !== $user->adminAt) {
-            $this->lastAdministrator->assertMayLoseAdministration($userId, $this->users->administrators());
-        }
-        $this->users->changeBlockedAt($userId, $blocked ? $this->clock->now() : null);
-    }
-
-    /**
-     * @return array{string, string} the normalized e-mail address and the trimmed display name
-     *
-     * @throws AccountRejected if either is invalid
-     */
-    private static function checkedIdentity(string $email, string $displayName): array
-    {
-        $email = EmailAddress::normalize($email);
-        if (!EmailAddress::isValid($email)) {
-            throw new AccountRejected(AccountProblem::InvalidEmail);
-        }
-        $displayName = trim($displayName);
-        if ('' === $displayName || mb_strlen($displayName, 'UTF-8') > self::MAX_DISPLAY_NAME_LENGTH) {
-            throw new AccountRejected(AccountProblem::InvalidDisplayName);
+            $administrators = $this->users->administrators();
+            if ($administrators instanceof AdministratorsFailure) {
+                return SetBlockedFailure::DatabaseFailed;
+            }
+            if (!$this->lastAdministrator->allowsLosingAdministration($userId, $administrators)) {
+                return SetBlockedFailure::LastAdministrator;
+            }
         }
 
-        return [$email, $displayName];
-    }
-
-    private function user(string $userId): User
-    {
-        return $this->users->byId($userId) ?? throw new AccountRejected(AccountProblem::UnknownUser);
+        return $this->users->changeBlockedAt($userId, $blocked ? $this->clock->now() : null) instanceof ChangeBlockedAtFailure
+            ? SetBlockedFailure::DatabaseFailed
+            : null;
     }
 }

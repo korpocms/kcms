@@ -8,30 +8,39 @@ use Kcms\Features\Access\Domain\Model\User;
 
 interface UserRepository
 {
-    public function byId(string $id): ?User;
+    #[\NoDiscard]
+    public function findById(string $id): FindUserByIdFailure|User;
 
     /**
      * @param string $email lower-cased
      */
-    public function byEmail(string $email): ?User;
+    #[\NoDiscard]
+    public function findByEmail(string $email): FindUserByEmailFailure|User;
 
-    public function count(): int;
+    #[\NoDiscard]
+    public function count(): CountUsersFailure|int;
 
-    public function add(User $user): void;
-
-    /**
-     * @return list<User> ordered by display name and e-mail address
-     */
-    public function all(): array;
+    #[\NoDiscard]
+    public function add(User $user): ?AddUserFailure;
 
     /**
-     * @return list<User> the users whose admin time is set, blocked or not
+     * @return AllUsersFailure|list<User> ordered by display name and e-mail address
      */
-    public function administrators(): array;
+    #[\NoDiscard]
+    public function all(): AllUsersFailure|array;
 
-    public function changeAdminAt(string $userId, ?\DateTimeImmutable $adminAt): void;
+    /**
+     * @return AdministratorsFailure|list<User> the users whose admin time is set, blocked or not
+     */
+    #[\NoDiscard]
+    public function administrators(): AdministratorsFailure|array;
 
-    public function changeBlockedAt(string $userId, ?\DateTimeImmutable $blockedAt): void;
+    #[\NoDiscard]
+    public function changeAdminAt(string $userId, ?\DateTimeImmutable $adminAt): ?ChangeAdminAtFailure;
 
-    public function changePasswordHash(string $userId, string $passwordHash): void;
+    #[\NoDiscard]
+    public function changeBlockedAt(string $userId, ?\DateTimeImmutable $blockedAt): ?ChangeBlockedAtFailure;
+
+    #[\NoDiscard]
+    public function changePasswordHash(string $userId, string $passwordHash): ?ChangePasswordHashFailure;
 }
