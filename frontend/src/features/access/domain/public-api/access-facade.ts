@@ -24,7 +24,40 @@ export type AccessFacade = {
   ): Promise<AccountChangeResult>;
   /** Blocks or unblocks an account. */
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeResult>;
+  /** The permissions a group grants; needs access.groupPermissions.manage. */
+  groupPermissions(group: string): Promise<AccessGroupPermissions>;
+  /** Replaces the permissions a group grants. */
+  setGroupPermissions(
+    group: string,
+    permissions: readonly string[],
+  ): Promise<GroupPermissionsChangeResult>;
 };
+
+/**
+ * The permissions a group, such as a status, grants its members, and every
+ * permission it could grant, in catalog order.
+ */
+export type AccessGroupPermissions = {
+  /** The reference in the form <feature>.<kind>:<id>. */
+  readonly group: string;
+  /** The names of the granted permissions, ordered by name. */
+  readonly permissions: readonly string[];
+  readonly catalog: readonly {
+    readonly name: string;
+    readonly label: string;
+    readonly description: string;
+    /** The feature or plugin that declares it, such as members. */
+    readonly source: string;
+  }[];
+};
+
+/**
+ * How a change of a group's permissions ended: done, or refused because
+ * a permission can no longer be granted.
+ */
+export type GroupPermissionsChangeResult =
+  | { readonly kind: "done"; readonly permissions: AccessGroupPermissions }
+  | { readonly kind: "unknown-permission" };
 
 /**
  * An account as the user administration shows it.
@@ -78,6 +111,12 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
     },
     setBlocked(id, blocked) {
       return assembly.accessService().setBlocked(id, blocked);
+    },
+    groupPermissions(group) {
+      return assembly.accessService().groupPermissions(group);
+    },
+    setGroupPermissions(group, permissions) {
+      return assembly.accessService().setGroupPermissions(group, permissions);
     },
   };
 }

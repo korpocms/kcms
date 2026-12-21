@@ -87,6 +87,8 @@ export const semestersMessages = defineCatalog({
       deleteTitle: "Charge oder Amt löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
+      actions: (name: string): string => `Aktionen für ${name}`,
+      permissions: "Rechte",
     },
   },
 });

@@ -10,7 +10,10 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
@@ -78,6 +81,14 @@ export type PositionsState = {
   readonly busy: BusyState;
 };
 
+/**
+ * Whether each position offers the permissions it grants, and what opens
+ * them. Only the app knows whether the user may change them.
+ */
+export type PermissionsOffer =
+  | { readonly kind: "hidden" }
+  | { readonly kind: "offered"; readonly onOpen: (id: string) => void };
+
 type Messages = (typeof semestersMessages)["de-DE"];
 
 type Props = {
@@ -88,6 +99,7 @@ type Props = {
   onRename: () => void;
   onDelete: () => void;
   onMove: (id: string, toIndex: number) => void;
+  permissions: PermissionsOffer;
   onDisplayNameChange: (value: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
@@ -158,6 +170,7 @@ function positionList(props: Props, messages: Messages): ReactNode {
           items={list.positions.map((position) => ({
             id: position.id,
             label: position.displayName,
+            actions: permissionsAction(position, props.permissions, messages),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
@@ -296,5 +309,29 @@ function pageNotice(state: PositionsState, messages: Messages): ReactNode {
     case "create":
     case "rename":
       return null;
+  }
+}
+
+function permissionsAction(
+  position: { readonly id: string; readonly displayName: string },
+  permissions: PermissionsOffer,
+  messages: Messages,
+): ItemListItem["actions"] {
+  switch (permissions.kind) {
+    case "hidden":
+      return undefined;
+    case "offered":
+      return {
+        label: messages.positions.actions(position.displayName),
+        groups: [
+          [
+            {
+              id: "permissions",
+              label: messages.positions.permissions,
+              onAction: () => permissions.onOpen(position.id),
+            },
+          ],
+        ],
+      };
   }
 }

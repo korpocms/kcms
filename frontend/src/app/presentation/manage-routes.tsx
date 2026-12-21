@@ -4,9 +4,13 @@ import {
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgNavigationList } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
+import {
+  GroupPermissionsEditor,
+  type GroupPermissionsTarget,
+} from "../../features/access/presentation/entry/group-permissions-editor";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
@@ -85,9 +89,32 @@ export function ManageMembersRoute(): ReactElement {
   );
 }
 
+/**
+ * The editor of a group's permissions for the statuses and positions,
+ * only for users who may change them.
+ */
+function usePermissionsEditor():
+  | ((target: GroupPermissionsTarget | null, onClose: () => void) => ReactNode)
+  | undefined {
+  const { user } = shell.useRouteContext();
+  switch (user.managesGroupPermissions) {
+    case false:
+      return undefined;
+    case true:
+      return (target, onClose) => (
+        <GroupPermissionsEditor target={target} onClose={onClose} />
+      );
+  }
+}
+
 /** The membership statuses at /app/manage/statuses. */
 export function ManageStatusesRoute(): ReactElement {
-  return <StatusesScreen navigation={<ManageNavigation />} />;
+  return (
+    <StatusesScreen
+      navigation={<ManageNavigation />}
+      permissionsEditor={usePermissionsEditor()}
+    />
+  );
 }
 
 /** The semesters at /app/manage/semesters. */
@@ -97,7 +124,12 @@ export function ManageSemestersRoute(): ReactElement {
 
 /** The positions at /app/manage/positions. */
 export function ManagePositionsRoute(): ReactElement {
-  return <PositionsScreen navigation={<ManageNavigation />} />;
+  return (
+    <PositionsScreen
+      navigation={<ManageNavigation />}
+      permissionsEditor={usePermissionsEditor()}
+    />
+  );
 }
 
 /** The accounts at /app/manage/users. */

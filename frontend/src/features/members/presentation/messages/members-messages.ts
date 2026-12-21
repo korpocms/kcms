@@ -95,6 +95,8 @@ export const membersMessages = defineCatalog({
       no: "Nein",
       countsAsMember: "Zählt als Mitglied",
       countsNotAsMember: "Zählt nicht als Mitglied",
+      actions: (name: string): string => `Aktionen für ${name}`,
+      permissions: "Rechte",
     },
   },
 });

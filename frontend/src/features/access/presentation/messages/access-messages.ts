@@ -88,6 +88,28 @@ export const accessMessages = defineCatalog({
       refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },
+    groupPermissions: {
+      title: (name: string): string => `Rechte: ${name}`,
+      description:
+        "Wer diesen Status hat oder dieses Amt im aktuellen Semester innehat, erhält diese Rechte.",
+      sources: {
+        members: "Mitglieder",
+        semesters: "Semester",
+        registration: "Registrierung",
+        kartellverband: "Kartellverband",
+        access: "Konten",
+      },
+      loading: "Wird geladen …",
+      loadFailed:
+        "Die Rechte konnten nicht geladen werden. Bitte versuche es erneut.",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      saved: (name: string): string =>
+        `Die Rechte von ${name} sind gespeichert.`,
+      unknownPermission:
+        "Ein Recht gibt es nicht mehr. Die Liste ist neu geladen, bitte prüfe sie und speichere erneut.",
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+    },
   },
 });
 

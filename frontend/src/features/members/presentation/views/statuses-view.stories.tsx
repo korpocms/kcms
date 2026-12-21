@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { type StatusesState, StatusesView } from "./statuses-view";
 
@@ -30,6 +30,8 @@ const form = {
   nameProblem: "none",
 } as const;
 
+const openPermissions = fn();
+
 const meta = preview.meta({
   title: "Features/Members/Statuses",
   component: StatusesView,
@@ -48,6 +50,7 @@ const meta = preview.meta({
     onDisplayNameChange: fn(),
     onIsMemberChange: fn(),
     onMove: fn(),
+    permissions: { kind: "hidden" },
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -55,6 +58,9 @@ const meta = preview.meta({
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: /^Aktionen für/ }),
+    ).toHaveLength(0);
     const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
@@ -128,4 +134,22 @@ export const Loading = meta.story({
 
 export const Failed = meta.story({
   args: { state: { ...loaded, list: { kind: "failed" } } },
+});
+
+export const WithPermissions = meta.story({
+  args: { permissions: { kind: "offered", onOpen: openPermissions } },
+  play: async ({ canvas }) => {
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Fux",
+    });
+    await userEvent.click(actions as HTMLElement);
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Rechte" }),
+    );
+    await expect(openPermissions).toHaveBeenCalledWith("s-1");
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+  },
 });

@@ -1,4 +1,8 @@
 import type { Account, AccountChangeOutcome } from "../model/accounts";
+import type {
+  GroupPermissions,
+  GroupPermissionsChangeOutcome,
+} from "../model/group-permissions";
 import type { LoginOutcome, Session } from "../model/session";
 import type { AccessGateway } from "../ports/access-gateway";
 
@@ -38,5 +42,16 @@ export class AccessService {
 
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeOutcome> {
     return this.gateway.setBlocked(id, blocked);
+  }
+
+  groupPermissions(group: string): Promise<GroupPermissions> {
+    return this.gateway.groupPermissions(group);
+  }
+
+  setGroupPermissions(
+    group: string,
+    permissions: readonly string[],
+  ): Promise<GroupPermissionsChangeOutcome> {
+    return this.gateway.setGroupPermissions(group, permissions);
   }
 }

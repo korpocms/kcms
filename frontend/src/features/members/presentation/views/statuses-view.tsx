@@ -10,7 +10,10 @@ import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-di
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
@@ -81,6 +84,14 @@ export type StatusesState = {
   readonly busy: BusyState;
 };
 
+/**
+ * Whether each status offers the permissions it grants, and what opens
+ * them. Only the app knows whether the user may change them.
+ */
+export type PermissionsOffer =
+  | { readonly kind: "hidden" }
+  | { readonly kind: "offered"; readonly onOpen: (id: string) => void };
+
 type Messages = (typeof membersMessages)["de-DE"];
 
 type Props = {
@@ -93,6 +104,7 @@ type Props = {
   onDisplayNameChange: (value: string) => void;
   onIsMemberChange: (value: string) => void;
   onMove: (id: string, toIndex: number) => void;
+  permissions: PermissionsOffer;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -165,6 +177,7 @@ function statusList(props: Props, messages: Messages): ReactNode {
             id: status.id,
             label: status.displayName,
             detail: membership(status.isMember, messages),
+            actions: permissionsAction(status, props.permissions, messages),
           }))}
           selectedId={state.selectedId}
           onSelect={props.onSelect}
@@ -347,5 +360,29 @@ function fieldError(
     case "too-long":
     case "invalid":
       return message;
+  }
+}
+
+function permissionsAction(
+  status: { readonly id: string; readonly displayName: string },
+  permissions: PermissionsOffer,
+  messages: Messages,
+): ItemListItem["actions"] {
+  switch (permissions.kind) {
+    case "hidden":
+      return undefined;
+    case "offered":
+      return {
+        label: messages.statuses.actions(status.displayName),
+        groups: [
+          [
+            {
+              id: "permissions",
+              label: messages.statuses.permissions,
+              onAction: () => permissions.onOpen(status.id),
+            },
+          ],
+        ],
+      };
   }
 }

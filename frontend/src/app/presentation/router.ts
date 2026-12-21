@@ -30,6 +30,8 @@ export type AppUser = {
   readonly displayName: string;
   /** Whether they may see the registration requests, so their count is loaded. */
   readonly managesRegistrations: boolean;
+  /** Whether they may change the permissions of statuses and positions. */
+  readonly managesGroupPermissions: boolean;
 };
 
 /**
