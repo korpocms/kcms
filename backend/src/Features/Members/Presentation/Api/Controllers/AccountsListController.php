@@ -10,6 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\AccountChoice as AccountChoiceView;
+use Kcms\Features\Members\Domain\PublicApi\AccountChoicesDenied;
+use Kcms\Features\Members\Domain\PublicApi\AccountChoicesFailure;
+use Kcms\Features\Members\Domain\PublicApi\AccountChoicesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Presentation\Api\Models\AccountChoice;
 use Kcms\Features\Members\Presentation\Api\Models\AccountChoiceList;
@@ -34,9 +37,22 @@ final readonly class AccountsListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
+        $accounts = $this->members->accountChoices();
+        if ($accounts instanceof AccountChoicesFailure) {
+            $problem = match (true) {
+                $accounts instanceof AccountChoicesDenied => Problem::permissionDenied($accounts->principalIsAnonymous),
+                $accounts instanceof AccountChoicesUnavailable => match ($accounts) {
+                    AccountChoicesUnavailable::AccountsUnavailable => Problem::internalError(),
+                    AccountChoicesUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
         return Response::model(new AccountChoiceList(array_map(
             static fn (AccountChoiceView $account): AccountChoice => new AccountChoice($account->id, $account->displayName, $account->email, $account->memberId),
-            $this->members->accountChoices(),
+            $accounts,
         )));
     }
 }

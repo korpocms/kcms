@@ -12,7 +12,8 @@ namespace Kcms\Features\Members\Domain\Extensions;
 interface AccountDirectory
 {
     /**
-     * @return list<DirectoryAccount> ordered for display
+     * @return AccountsFailure|list<DirectoryAccount> ordered for display
      */
-    public function accounts(): array;
+    #[\NoDiscard]
+    public function accounts(): AccountsFailure|array;
 }

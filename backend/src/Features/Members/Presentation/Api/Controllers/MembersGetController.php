@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Members\Domain\PublicApi\MemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberFailure;
+use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateMemberReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\MemberReferenceHydrator;
 
@@ -32,11 +34,19 @@ final readonly class MembersGetController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(MembersModel::member($this->members->member($input->id)));
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+        $member = $this->members->member($input->id);
+        if ($member instanceof MemberFailure) {
+            $problem = match (true) {
+                $member instanceof MemberDenied => Problem::permissionDenied($member->principalIsAnonymous),
+                $member instanceof MemberRefused => match ($member) {
+                    MemberRefused::UnknownMember => MembersModel::unknownMember(),
+                    MemberRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(MembersModel::member($member));
     }
 }

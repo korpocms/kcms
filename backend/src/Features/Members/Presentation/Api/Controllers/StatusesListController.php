@@ -10,6 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
+use Kcms\Features\Members\Domain\PublicApi\StatusesFailure;
+use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusesListRequestFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusesListRequestHydrator;
 use Kcms\Features\Members\Presentation\Api\Models\StatusList;
@@ -32,6 +35,18 @@ final readonly class StatusesListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        return Response::model(new StatusList(array_map(MembersModel::status(...), $this->members->statuses())));
+        $statuses = $this->members->statuses();
+        if ($statuses instanceof StatusesFailure) {
+            $problem = match (true) {
+                $statuses instanceof StatusesDenied => Problem::permissionDenied($statuses->principalIsAnonymous),
+                $statuses instanceof StatusesUnavailable => match ($statuses) {
+                    StatusesUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(new StatusList(array_map(MembersModel::status(...), $statuses)));
     }
 }

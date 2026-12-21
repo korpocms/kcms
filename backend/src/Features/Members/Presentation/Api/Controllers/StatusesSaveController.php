@@ -10,7 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
+use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
+use Kcms\Features\Members\Domain\PublicApi\SaveStatusFailure;
+use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusInputFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusInputHydrator;
 
@@ -32,11 +34,20 @@ final readonly class StatusesSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(MembersModel::status($this->members->saveStatus($input->id, $input->displayName, $input->isMember)));
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+        $status = $this->members->saveStatus($input->id, $input->displayName, $input->isMember);
+        if ($status instanceof SaveStatusFailure) {
+            $problem = match (true) {
+                $status instanceof SaveStatusDenied => Problem::permissionDenied($status->principalIsAnonymous),
+                $status instanceof SaveStatusRefused => match ($status) {
+                    SaveStatusRefused::UnknownStatus => MembersModel::unknownStatus(),
+                    SaveStatusRefused::RandomnessFailed => Problem::internalError(),
+                    SaveStatusRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(MembersModel::status($status));
     }
 }

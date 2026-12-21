@@ -7,13 +7,36 @@ namespace Kcms\Features\Members\DataAccess;
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\StatusChange;
+use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
+use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure;
+use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
+use Kcms\Features\Members\Domain\Ports\FindStatusFailure;
+use Kcms\Features\Members\Domain\Ports\HasStatusChangeOnFailure;
+use Kcms\Features\Members\Domain\Ports\IsStatusUsedFailure;
+use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
+use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
+use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
+use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
+use Kcms\Features\Members\Domain\Ports\RemoveStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\ReorderStatusesFailure;
+use Kcms\Features\Members\Domain\Ports\SaveMemberFailure;
+use Kcms\Features\Members\Domain\Ports\SaveStatusFailure;
+use Kcms\Features\Members\Domain\Ports\StatusChangesFailure;
+use Kcms\Features\Members\Domain\Ports\StatusesFailure;
+use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure;
+use Psr\Log\LoggerInterface;
 
 /**
  * The tables of the Members feature, read and written with plain SQL.
+ *
+ * A failed statement is logged here, with the details the failures leave
+ * out.
  */
 final readonly class SqlMemberStore implements MemberStore
 {
@@ -26,136 +49,204 @@ final readonly class SqlMemberStore implements MemberStore
         ) AS status_id
         FROM members_member m';
 
-    public function __construct(private Persistence $persistence) {}
+    public function __construct(
+        private Persistence $persistence,
+        private LoggerInterface $logger,
+    ) {}
 
-    public function membersWithStatusOn(string $day): array
+    #[\NoDiscard]
+    public function membersWithStatusOn(string $day): array|MembersWithStatusOnFailure
     {
-        return array_map(
-            self::withStatusOf(...),
-            $this->fetchAll(self::WITH_STATUS.' ORDER BY m.last_name, m.first_name, m.id', [$day]),
-        );
+        $rows = $this->fetchAll('Members not read', self::WITH_STATUS.' ORDER BY m.last_name, m.first_name, m.id', [$day]);
+
+        return null === $rows ? MembersWithStatusOnFailure::DatabaseFailed : array_map(self::withStatusOf(...), $rows);
     }
 
-    public function memberOfUserWithStatusOn(string $userRef, string $day): ?array
+    #[\NoDiscard]
+    public function memberOfUserWithStatusOn(string $userRef, string $day): array|MemberOfUserWithStatusOnFailure
     {
-        $rows = $this->fetchAll(self::WITH_STATUS.' WHERE m.user_ref = ?', [$day, $userRef]);
+        $rows = $this->fetchAll('Member of an account not read', self::WITH_STATUS.' WHERE m.user_ref = ?', [$day, $userRef]);
 
-        return [] === $rows ? null : self::withStatusOf($rows[0]);
+        return match (true) {
+            null === $rows => MemberOfUserWithStatusOnFailure::DatabaseFailed,
+            [] === $rows => MemberOfUserWithStatusOnFailure::NotFound,
+            default => self::withStatusOf($rows[0]),
+        };
     }
 
-    public function member(string $id): ?Member
+    #[\NoDiscard]
+    public function findMember(string $id): FindMemberFailure|Member
     {
-        $rows = $this->fetchAll('SELECT id, first_name, last_name, user_ref FROM members_member WHERE id = ?', [$id]);
+        $rows = $this->fetchAll('Member not read', 'SELECT id, first_name, last_name, user_ref FROM members_member WHERE id = ?', [$id]);
 
-        return [] === $rows ? null : self::memberOf($rows[0]);
+        return match (true) {
+            null === $rows => FindMemberFailure::DatabaseFailed,
+            [] === $rows => FindMemberFailure::NotFound,
+            default => self::memberOf($rows[0]),
+        };
     }
 
-    public function saveMember(Member $member, \DateTimeImmutable $createdAt): void
+    #[\NoDiscard]
+    public function saveMember(Member $member, \DateTimeImmutable $createdAt): ?SaveMemberFailure
     {
-        $this->executeStatement(
+        $saved = $this->execute(
+            'Member not saved',
             'INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE first_name = VALUES(first_name), last_name = VALUES(last_name)',
             [$member->id, $member->firstName, $member->lastName, $createdAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')],
         );
+
+        return $saved ? null : SaveMemberFailure::DatabaseFailed;
     }
 
-    public function linkUser(string $memberId, ?string $userRef): void
+    #[\NoDiscard]
+    public function linkUser(string $memberId, ?string $userRef): ?LinkUserFailure
     {
-        $this->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', [$userRef, $memberId]);
+        return $this->execute('Account link not saved', 'UPDATE members_member SET user_ref = ? WHERE id = ?', [$userRef, $memberId]) ? null : LinkUserFailure::DatabaseFailed;
     }
 
-    public function deleteMember(string $id): void
+    #[\NoDiscard]
+    public function deleteMember(string $id): ?DeleteMemberFailure
     {
-        $this->executeStatement('DELETE FROM members_member WHERE id = ?', [$id]);
+        return $this->execute('Member not deleted', 'DELETE FROM members_member WHERE id = ?', [$id]) ? null : DeleteMemberFailure::DatabaseFailed;
     }
 
-    public function statusChanges(string $memberId): array
+    #[\NoDiscard]
+    public function statusChanges(string $memberId): array|StatusChangesFailure
     {
-        return array_map(
+        $rows = $this->fetchAll('Status changes not read', 'SELECT id, status_id, since FROM members_member_status WHERE member_id = ? ORDER BY since', [$memberId]);
+
+        return null === $rows ? StatusChangesFailure::DatabaseFailed : array_map(
             static fn (array $row): StatusChange => new StatusChange(self::string($row, 'id'), self::string($row, 'status_id'), self::string($row, 'since')),
-            $this->fetchAll('SELECT id, status_id, since FROM members_member_status WHERE member_id = ? ORDER BY since', [$memberId]),
+            $rows,
         );
     }
 
-    public function addStatusChange(string $memberId, StatusChange $change): void
+    #[\NoDiscard]
+    public function addStatusChange(string $memberId, StatusChange $change): ?AddStatusChangeFailure
     {
-        $this->executeStatement('DELETE FROM members_member_status WHERE member_id = ? AND since = ?', [$memberId, $change->since]);
-        $this->executeStatement(
-            'INSERT INTO members_member_status (id, member_id, status_id, since) VALUES (?, ?, ?, ?)',
-            [$change->id, $memberId, $change->statusId, $change->since],
-        );
-    }
-
-    public function updateStatusChange(string $memberId, StatusChange $change): bool
-    {
-        $exists = [] !== $this->fetchAll('SELECT 1 FROM members_member_status WHERE member_id = ? AND id = ?', [$memberId, $change->id]);
-        if ($exists) {
-            $this->executeStatement(
-                'UPDATE members_member_status SET status_id = ?, since = ? WHERE member_id = ? AND id = ?',
-                [$change->statusId, $change->since, $memberId, $change->id],
+        $added = $this->execute('Status change not added', 'DELETE FROM members_member_status WHERE member_id = ? AND since = ?', [$memberId, $change->since])
+            && $this->execute(
+                'Status change not added',
+                'INSERT INTO members_member_status (id, member_id, status_id, since) VALUES (?, ?, ?, ?)',
+                [$change->id, $memberId, $change->statusId, $change->since],
             );
-        }
 
-        return $exists;
+        return $added ? null : AddStatusChangeFailure::DatabaseFailed;
     }
 
-    public function hasStatusChangeOn(string $memberId, string $since, string $excludedChangeId): bool
+    #[\NoDiscard]
+    public function updateStatusChange(string $memberId, StatusChange $change): ?UpdateStatusChangeFailure
     {
-        return [] !== $this->fetchAll(
+        $rows = $this->fetchAll('Status change not updated', 'SELECT 1 FROM members_member_status WHERE member_id = ? AND id = ?', [$memberId, $change->id]);
+        if (null === $rows) {
+            return UpdateStatusChangeFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            return UpdateStatusChangeFailure::NotFound;
+        }
+        $updated = $this->execute(
+            'Status change not updated',
+            'UPDATE members_member_status SET status_id = ?, since = ? WHERE member_id = ? AND id = ?',
+            [$change->statusId, $change->since, $memberId, $change->id],
+        );
+
+        return $updated ? null : UpdateStatusChangeFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function hasStatusChangeOn(string $memberId, string $since, string $excludedChangeId): bool|HasStatusChangeOnFailure
+    {
+        $rows = $this->fetchAll(
+            'Status changes not read',
             'SELECT 1 FROM members_member_status WHERE member_id = ? AND since = ? AND id <> ? LIMIT 1',
             [$memberId, $since, $excludedChangeId],
         );
+
+        return null === $rows ? HasStatusChangeOnFailure::DatabaseFailed : [] !== $rows;
     }
 
-    public function removeStatusChange(string $memberId, string $changeId): void
+    #[\NoDiscard]
+    public function removeStatusChange(string $memberId, string $changeId): ?RemoveStatusChangeFailure
     {
-        $this->executeStatement('DELETE FROM members_member_status WHERE member_id = ? AND id = ?', [$memberId, $changeId]);
+        return $this->execute('Status change not removed', 'DELETE FROM members_member_status WHERE member_id = ? AND id = ?', [$memberId, $changeId])
+            ? null
+            : RemoveStatusChangeFailure::DatabaseFailed;
     }
 
-    public function statuses(): array
+    #[\NoDiscard]
+    public function statuses(): array|StatusesFailure
     {
-        return array_map(self::statusOf(...), $this->fetchAll('SELECT * FROM members_status ORDER BY sort_order, display_name, id'));
+        $rows = $this->fetchAll('Statuses not read', 'SELECT * FROM members_status ORDER BY sort_order, display_name, id');
+
+        return null === $rows ? StatusesFailure::DatabaseFailed : array_map(self::statusOf(...), $rows);
     }
 
-    public function status(string $id): ?MemberStatus
+    #[\NoDiscard]
+    public function findStatus(string $id): FindStatusFailure|MemberStatus
     {
-        $rows = $this->fetchAll('SELECT * FROM members_status WHERE id = ?', [$id]);
+        $rows = $this->fetchAll('Status not read', 'SELECT * FROM members_status WHERE id = ?', [$id]);
 
-        return [] === $rows ? null : self::statusOf($rows[0]);
+        return match (true) {
+            null === $rows => FindStatusFailure::DatabaseFailed,
+            [] === $rows => FindStatusFailure::NotFound,
+            default => self::statusOf($rows[0]),
+        };
     }
 
-    public function saveStatus(MemberStatus $status): void
+    #[\NoDiscard]
+    public function saveStatus(MemberStatus $status): ?SaveStatusFailure
     {
-        $this->executeStatement(
+        $saved = $this->execute(
+            'Status not saved',
             'INSERT INTO members_status (id, display_name, sort_order, is_member) VALUES (?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), is_member = VALUES(is_member)',
             [$status->id, $status->displayName, $status->sortOrder, $status->isMember ? 1 : 0],
         );
+
+        return $saved ? null : SaveStatusFailure::DatabaseFailed;
     }
 
-    public function nextStatusSortOrder(): int
+    #[\NoDiscard]
+    public function nextStatusSortOrder(): int|NextStatusSortOrderFailure
     {
-        $rows = $this->fetchAll('SELECT COALESCE(MAX(sort_order) + 1, 0) AS next FROM members_status');
-
-        return (int) self::string($rows[0], 'next');
-    }
-
-    public function reorderStatuses(array $ids): void
-    {
-        $others = array_values(array_diff(array_map(static fn (MemberStatus $status): string => $status->id, $this->statuses()), $ids));
-        foreach ([...$ids, ...$others] as $position => $id) {
-            $this->executeStatement('UPDATE members_status SET sort_order = ? WHERE id = ?', [$position, $id]);
+        $rows = $this->fetchAll('Status order not read', 'SELECT COALESCE(MAX(sort_order) + 1, 0) AS next FROM members_status');
+        if (null === $rows) {
+            return NextStatusSortOrderFailure::DatabaseFailed;
         }
+
+        return (int) self::string($rows[0] ?? throw new Unrecoverable('an aggregate query without GROUP BY returns one row'), 'next');
     }
 
-    public function isStatusUsed(string $id): bool
+    #[\NoDiscard]
+    public function reorderStatuses(array $ids): ?ReorderStatusesFailure
     {
-        return [] !== $this->fetchAll('SELECT 1 FROM members_member_status WHERE status_id = ? LIMIT 1', [$id]);
+        $statuses = $this->statuses();
+        if ($statuses instanceof StatusesFailure) {
+            return ReorderStatusesFailure::DatabaseFailed;
+        }
+        $others = array_values(array_diff(array_map(static fn (MemberStatus $status): string => $status->id, $statuses), $ids));
+        foreach ([...$ids, ...$others] as $position => $id) {
+            if (!$this->execute('Statuses not reordered', 'UPDATE members_status SET sort_order = ? WHERE id = ?', [$position, $id])) {
+                return ReorderStatusesFailure::DatabaseFailed;
+            }
+        }
+
+        return null;
     }
 
-    public function deleteStatus(string $id): void
+    #[\NoDiscard]
+    public function isStatusUsed(string $id): bool|IsStatusUsedFailure
     {
-        $this->executeStatement('DELETE FROM members_status WHERE id = ?', [$id]);
+        $rows = $this->fetchAll('Status changes not read', 'SELECT 1 FROM members_member_status WHERE status_id = ? LIMIT 1', [$id]);
+
+        return null === $rows ? IsStatusUsedFailure::DatabaseFailed : [] !== $rows;
+    }
+
+    #[\NoDiscard]
+    public function deleteStatus(string $id): ?DeleteStatusFailure
+    {
+        return $this->execute('Status not deleted', 'DELETE FROM members_status WHERE id = ?', [$id]) ? null : DeleteStatusFailure::DatabaseFailed;
     }
 
     /**
@@ -185,43 +276,52 @@ final readonly class SqlMemberStore implements MemberStore
     }
 
     /**
+     * A column the queries above select and the schema declares NOT NULL,
+     * or a nullable one they check for null first.
+     *
      * @param array<string, mixed> $row
      */
     private static function string(array $row, string $column): string
     {
         $value = $row[$column] ?? null;
         if (!is_scalar($value)) {
-            throw new \UnexpectedValueException("The column {$column} is not a scalar value.");
+            throw new Unrecoverable("the column {$column} of a selected row is a scalar value: the query selects it and the schema declares it NOT NULL");
         }
 
         return (string) $value;
     }
 
     /**
+     * @param string                $action     what failed, for the log, such as "Member not saved"
      * @param list<null|int|string> $parameters
+     *
+     * @return bool false if the statement failed, which is logged
      */
-    private function executeStatement(string $sql, array $parameters = []): int
+    private function execute(string $action, string $sql, array $parameters): bool
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);
         if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 037): Features/Members is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+            $this->logger->error($action, ['failure' => $affected]);
+
+            return false;
         }
 
-        return $affected;
+        return true;
     }
 
     /**
+     * @param string                $action     what failed, for the log, such as "Member not read"
      * @param list<null|int|string> $parameters
      *
-     * @return list<array<string, mixed>>
+     * @return null|list<array<string, mixed>> null if the query failed, which is logged
      */
-    private function fetchAll(string $sql, array $parameters = []): array
+    private function fetchAll(string $action, string $sql, array $parameters = []): ?array
     {
         $rows = $this->persistence->fetchAll($sql, $parameters);
         if ($rows instanceof FetchAllFailure) {
-            // Transitional (ADR 037): Features/Members is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
+            $this->logger->error($action, ['failure' => $rows]);
+
+            return null;
         }
 
         return $rows;

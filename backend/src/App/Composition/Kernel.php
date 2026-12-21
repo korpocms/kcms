@@ -43,6 +43,7 @@ use Kcms\Core\Network\PublicApi\ForInstallationFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
 use Kcms\Core\Result\PublicApi\Failure;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
@@ -419,6 +420,7 @@ final class Kernel
             $persistence,
             $this->clock(),
             $this->security(),
+            $this->log()->channel('members'),
             [new KartellverbandMemberFields(new KartellverbandFacade($persistence, $this->security()))],
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
@@ -597,7 +599,7 @@ final class Kernel
     private function lazyAccess(): AccessFacade
     {
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
-            fn (): AccessFacade => $this->access() ?? throw new \LogicException('No database is configured.'),
+            fn (): AccessFacade => $this->access() ?? throw new Unrecoverable('the Access facade exists whenever the Members facade does: both need only the database'),
         );
     }
 

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 
 use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Features\Access\Domain\Extensions\GrantsForFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
+use Kcms\Features\Access\Domain\Internal\GrantsFailure;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
 use Kcms\Features\Access\Domain\Internal\PrincipalFailure;
@@ -86,6 +88,14 @@ final class PrincipalFactoryTest extends TestCase
         self::assertSame(['access.applications.submit', 'gallery.upload'], self::principalOf($factory, self::user(null))->permissionNames);
     }
 
+    public function testAFailedSourceFailsTheGrants(): void
+    {
+        $factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit'], self::groupPermissions([]), [self::source(GrantsForFailure::SourceFailed)]);
+
+        self::assertSame(GrantsFailure::DatabaseFailed, $factory->grants(self::user(null)));
+        self::assertSame(UserPrincipalFailure::DatabaseFailed, $factory->user(self::user(null)));
+    }
+
     public function testAStoredUserIdThatIsNoUserReferenceIsCorrupt(): void
     {
         $user = new User('not a reference', 'anna@verein.example', 'Anna', null, null, null, new \DateTimeImmutable());
@@ -129,12 +139,12 @@ final class PrincipalFactoryTest extends TestCase
         return new GroupPermissionService($repository, ['members.edit', 'gallery.upload']);
     }
 
-    private static function source(SourceGrants $grants): PermissionSource
+    private static function source(GrantsForFailure|SourceGrants $grants): PermissionSource
     {
         return new readonly class($grants) implements PermissionSource {
-            public function __construct(private SourceGrants $grants) {}
+            public function __construct(private GrantsForFailure|SourceGrants $grants) {}
 
-            public function grantsFor(string $userId): SourceGrants
+            public function grantsFor(string $userId): GrantsForFailure|SourceGrants
             {
                 return $this->grants;
             }

@@ -6,22 +6,38 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
+use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
+use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
+use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 use Kcms\Features\Members\Domain\Extensions\MemberField;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
-use Kcms\Features\Members\Domain\Extensions\MemberFieldsRejected;
+use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
+use Kcms\Features\Members\Domain\Extensions\SaveMemberFieldsFailure as ProviderSaveFailure;
+use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
+use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
+use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
+use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
+use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
+use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
+use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
+use Kcms\Features\Members\Domain\Internal\RemoveStatusChangeFailure as ServiceRemoveStatusChangeFailure;
+use Kcms\Features\Members\Domain\Internal\ReorderStatusesFailure as ServiceReorderStatusesFailure;
+use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMemberFailure;
+use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
+use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
+use Kcms\Features\Members\Domain\Internal\StatusesFailure as ServiceStatusesFailure;
+use Kcms\Features\Members\Domain\Internal\UpdateStatusChangeFailure as ServiceUpdateStatusChangeFailure;
 use Kcms\Features\Members\Domain\Model\Member;
-use Kcms\Features\Members\Domain\Model\MembersRejected;
-use Kcms\Features\Members\Domain\Model\MembersRejection;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\StatusChange;
+use Psr\Log\LoggerInterface;
 
 /**
  * Members, their status history, and the membership statuses (PRD 005).
@@ -39,6 +55,7 @@ final class MembersFacade
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly Security $security,
+        private readonly LoggerInterface $logger,
         private readonly array $fieldProviders = [],
         private readonly ?AccountDirectory $accounts = null,
     ) {}
@@ -47,15 +64,22 @@ final class MembersFacade
      * The fields other features keep about the member, one group per
      * feature whose fields the caller may see.
      *
-     * @return list<FieldGroupView>
-     *
-     * @throws MembersFailed if the member does not exist
+     * @return list<FieldGroupView>|MemberFieldsFailure
      */
-    public function memberFields(string $memberId): array
+    #[\NoDiscard]
+    public function memberFields(string $memberId): array|MemberFieldsFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
-        $this->details($memberId);
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new MemberFieldsDenied($denied->principalIsAnonymous);
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => MemberFieldsRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => MemberFieldsRefused::DatabaseFailed,
+            };
+        }
 
         $groups = [];
         foreach ($this->fieldProviders as $provider) {
@@ -72,52 +96,79 @@ final class MembersFacade
      * Saves the values of one group of fields by field key.
      *
      * @param array<string, ?string> $values
-     *
-     * @throws MembersFailed if the member or the group does not exist, or the feature refuses a value
      */
-    public function saveMemberFields(string $memberId, string $groupKey, array $values): FieldGroupView
+    #[\NoDiscard]
+    public function saveMemberFields(string $memberId, string $groupKey, array $values): FieldGroupView|SaveMemberFieldsFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
-        $this->details($memberId);
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveMemberFieldsDenied($denied->principalIsAnonymous);
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => SaveMemberFieldsRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => SaveMemberFieldsRefused::DatabaseFailed,
+            };
+        }
         $provider = $this->fieldProvider($groupKey);
-
-        try {
-            $provider->save($memberId, $values);
-        } catch (MemberFieldsRejected $rejected) {
-            throw new MembersFailed(MembersProblem::FieldsRejected, $rejected->getMessage(), $rejected);
+        if (null === $provider) {
+            return SaveMemberFieldsRefused::UnknownFieldGroup;
         }
 
-        return self::fieldGroupView($provider->group($memberId) ?? throw new MembersFailed(MembersProblem::UnknownFieldGroup, 'No field group has this key.'));
+        $refused = $provider->save($memberId, $values);
+        if ($refused instanceof ProviderSaveFailure) {
+            return new FieldValueRefused(self::fieldView($refused->field), match ($refused->reason) {
+                MemberFieldRejection::Malformed => FieldValueRejection::Malformed,
+                MemberFieldRejection::Taken => FieldValueRejection::Taken,
+            });
+        }
+        $group = $provider->group($memberId);
+
+        return null === $group ? SaveMemberFieldsRefused::UnknownFieldGroup : self::fieldGroupView($group);
     }
 
     /**
-     * @return list<MemberSummary> ordered by last and first name
+     * @return list<MemberSummary>|MembersFailure ordered by last and first name
      */
-    public function members(): array
+    #[\NoDiscard]
+    public function members(): array|MembersFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new MembersDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members()->membersWithCurrentStatus();
+        if ($members instanceof MembersWithCurrentStatusFailure) {
+            return MembersUnavailable::DatabaseFailed;
+        }
 
         return array_map(
             static fn (array $entry): MemberSummary => new MemberSummary($entry[0]->id, $entry[0]->firstName, $entry[0]->lastName, $entry[1]),
-            $this->assembly()->members()->membersWithCurrentStatus(),
+            $members,
         );
     }
 
     /**
      * The ID and display name of every member, for other features.
      *
-     * @return list<MemberName>
+     * @return list<MemberName>|MemberNamesFailure
      */
-    public function memberNames(): array
+    #[\NoDiscard]
+    public function memberNames(): array|MemberNamesFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new MemberNamesDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members()->membersWithCurrentStatus();
+        if ($members instanceof MembersWithCurrentStatusFailure) {
+            return MemberNamesUnavailable::DatabaseFailed;
+        }
 
         return array_map(
             static fn (array $entry): MemberName => new MemberName($entry[0]->id, self::name($entry[0]), null !== $entry[0]->userRef),
-            $this->assembly()->members()->membersWithCurrentStatus(),
+            $members,
         );
     }
 
@@ -126,41 +177,77 @@ final class MembersFacade
      * linked to. Needs members.manage and whatever the account directory
      * needs.
      *
-     * @return list<AccountChoice>
+     * @return AccountChoicesFailure|list<AccountChoice>
      */
-    public function accountChoices(): array
+    #[\NoDiscard]
+    public function accountChoices(): AccountChoicesFailure|array
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new AccountChoicesDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members()->membersWithCurrentStatus();
+        if ($members instanceof MembersWithCurrentStatusFailure) {
+            return AccountChoicesUnavailable::DatabaseFailed;
+        }
         $linked = [];
-        foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$member]) {
+        foreach ($members as [$member]) {
             if (null !== $member->userRef) {
                 $linked[$member->userRef] = $member->id;
             }
         }
+        $accounts = $this->accounts?->accounts() ?? [];
+        if ($accounts instanceof AccountsFailure) {
+            return match (true) {
+                $accounts instanceof AccountsDenied => new AccountChoicesDenied($accounts->principalIsAnonymous),
+                $accounts instanceof AccountsUnavailable => AccountChoicesUnavailable::AccountsUnavailable,
+            };
+        }
 
         return array_map(
             static fn (DirectoryAccount $account): AccountChoice => new AccountChoice($account->id, $account->displayName, $account->email, $linked[$account->id] ?? null),
-            $this->accounts?->accounts() ?? [],
+            $accounts,
         );
     }
 
     /**
      * Links the account to the member, or removes the link with null.
-     *
-     * @throws MembersFailed if the member or the account does not exist, or the account is linked to another member
      */
-    public function linkAccount(string $memberId, ?string $accountId): MemberDetails
+    #[\NoDiscard]
+    public function linkAccount(string $memberId, ?string $accountId): LinkAccountFailure|MemberDetails
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
-        $known = array_map(static fn (DirectoryAccount $account): string => $account->id, $this->accounts?->accounts() ?? []);
-        if (null !== $accountId && !in_array($accountId, $known, true)) {
-            throw new MembersFailed(MembersProblem::UnknownAccount, 'No account has this ID.');
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new LinkAccountDenied($denied->principalIsAnonymous);
         }
-        self::attempt(fn () => $this->assembly()->members()->linkAccount($memberId, $accountId));
+        $accounts = $this->accounts?->accounts() ?? [];
+        if ($accounts instanceof AccountsFailure) {
+            return match (true) {
+                $accounts instanceof AccountsDenied => new LinkAccountDenied($accounts->principalIsAnonymous),
+                $accounts instanceof AccountsUnavailable => LinkAccountRefused::AccountsUnavailable,
+            };
+        }
+        $known = array_map(static fn (DirectoryAccount $account): string => $account->id, $accounts);
+        if (null !== $accountId && !in_array($accountId, $known, true)) {
+            return LinkAccountRefused::UnknownAccount;
+        }
+        $refused = $this->assembly()->members()->linkAccount($memberId, $accountId);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceLinkAccountFailure::UnknownMember => LinkAccountRefused::UnknownMember,
+                ServiceLinkAccountFailure::AccountLinked => LinkAccountRefused::AccountLinked,
+                ServiceLinkAccountFailure::DatabaseFailed => LinkAccountRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => LinkAccountRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => LinkAccountRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details($memberId);
+        return $details;
     }
 
     /**
@@ -169,22 +256,36 @@ final class MembersFacade
      * it checks no permission; it reveals only the account's own member.
      */
     #[Unprotected]
-    public function accountMember(string $userRef): ?AccountMember
+    #[\NoDiscard]
+    public function accountMember(string $userRef): AccountMember|AccountMemberFailure
     {
         $entry = $this->assembly()->members()->memberOfUser($userRef);
+        if ($entry instanceof MemberOfUserFailure) {
+            return match ($entry) {
+                MemberOfUserFailure::NotLinked => AccountMemberFailure::NotLinked,
+                MemberOfUserFailure::DatabaseFailed => AccountMemberFailure::DatabaseFailed,
+            };
+        }
 
-        return null === $entry ? null : new AccountMember($entry[0]->id, self::name($entry[0]), null === $entry[1] ? null : self::statusView($entry[1]));
+        return new AccountMember($entry[0]->id, self::name($entry[0]), null === $entry[1] ? null : self::statusView($entry[1]));
     }
 
-    /**
-     * @throws MembersFailed if the member does not exist
-     */
-    public function member(string $id): MemberDetails
+    #[\NoDiscard]
+    public function member(string $id): MemberDetails|MemberFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new MemberDenied($denied->principalIsAnonymous);
+        }
+        $details = $this->details($id);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => MemberRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => MemberRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details($id);
+        return $details;
     }
 
     /**
@@ -192,118 +293,213 @@ final class MembersFacade
      * members.create. The account, if given, is linked to the new member;
      * it must be one the caller has just created, as it is not looked up.
      *
-     * @return string the ID of the new member
-     *
-     * @throws MembersFailed if the account is linked to another member
+     * @return CreateMemberFailure|string the ID of the new member
      */
-    public function createMember(string $firstName, string $lastName, ?string $accountId = null): string
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, ?string $accountId = null): CreateMemberFailure|string
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Create));
-
-        return self::attempt(function () use ($firstName, $lastName, $accountId): Member {
-            $member = $this->assembly()->members()->saveMember(null, $firstName, $lastName);
-            if (null !== $accountId) {
-                $this->assembly()->members()->linkAccount($member->id, $accountId);
+        $denied = $this->security->require(MembersPermission::Create);
+        if (null !== $denied) {
+            return new CreateMemberDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members();
+        $member = $members->saveMember(null, $firstName, $lastName);
+        if ($member instanceof ServiceSaveMemberFailure) {
+            return match ($member) {
+                ServiceSaveMemberFailure::UnknownMember => CreateMemberRefused::UnknownMember,
+                ServiceSaveMemberFailure::RandomnessFailed => CreateMemberRefused::RandomnessFailed,
+                ServiceSaveMemberFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
+            };
+        }
+        if (null !== $accountId) {
+            $refused = $members->linkAccount($member->id, $accountId);
+            if (null !== $refused) {
+                return match ($refused) {
+                    ServiceLinkAccountFailure::UnknownMember => CreateMemberRefused::UnknownMember,
+                    ServiceLinkAccountFailure::AccountLinked => CreateMemberRefused::AccountLinked,
+                    ServiceLinkAccountFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
+                };
             }
+        }
 
-            return $member;
-        })->id;
+        return $member->id;
     }
 
     /**
      * Creates a member when the ID is null, otherwise renames it.
-     *
-     * @throws MembersFailed if a member to change does not exist
      */
-    public function saveMember(?string $id, string $firstName, string $lastName): MemberDetails
+    #[\NoDiscard]
+    public function saveMember(?string $id, string $firstName, string $lastName): MemberDetails|SaveMemberFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveMemberDenied($denied->principalIsAnonymous);
+        }
+        $member = $this->assembly()->members()->saveMember($id, $firstName, $lastName);
+        if ($member instanceof ServiceSaveMemberFailure) {
+            return match ($member) {
+                ServiceSaveMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
+                ServiceSaveMemberFailure::RandomnessFailed => SaveMemberRefused::RandomnessFailed,
+                ServiceSaveMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($member->id);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details(self::attempt(fn (): Member => $this->assembly()->members()->saveMember($id, $firstName, $lastName))->id);
+        return $details;
     }
 
-    /**
-     * @throws MembersFailed if the member does not exist
-     */
-    public function deleteMember(string $id): void
+    #[\NoDiscard]
+    public function deleteMember(string $id): ?DeleteMemberFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->members()->deleteMember($id));
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new DeleteMemberDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->deleteMember($id);
+
+        return match ($refused) {
+            null => null,
+            ServiceDeleteMemberFailure::UnknownMember => DeleteMemberRefused::UnknownMember,
+            ServiceDeleteMemberFailure::DatabaseFailed => DeleteMemberRefused::DatabaseFailed,
+        };
     }
 
     /**
      * Records that the member has the status from the day on, replacing a
      * change on the same day.
-     *
-     * @throws MembersFailed if the member or the status does not exist
      */
-    public function addStatusChange(string $memberId, string $statusId, string $since): MemberDetails
+    #[\NoDiscard]
+    public function addStatusChange(string $memberId, string $statusId, string $since): AddStatusChangeFailure|MemberDetails
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
-        self::attempt(fn () => $this->assembly()->members()->addStatusChange($memberId, $statusId, $since));
+        $denied = $this->security->require(MembersPermission::ManageStatusChanges);
+        if (null !== $denied) {
+            return new AddStatusChangeDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->addStatusChange($memberId, $statusId, $since);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceAddStatusChangeFailure::UnknownMember => AddStatusChangeRefused::UnknownMember,
+                ServiceAddStatusChangeFailure::UnknownStatus => AddStatusChangeRefused::UnknownStatus,
+                ServiceAddStatusChangeFailure::RandomnessFailed => AddStatusChangeRefused::RandomnessFailed,
+                ServiceAddStatusChangeFailure::DatabaseFailed => AddStatusChangeRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => AddStatusChangeRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => AddStatusChangeRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details($memberId);
+        return $details;
     }
 
     /**
      * Corrects the history: changes the status and date of a recorded
      * change. It needs members.statusChanges.manage, which by default only
      * administrators hold.
-     *
-     * @throws MembersFailed if the member, the status, or the change does not exist, or another change has the date
      */
-    public function updateStatusChange(string $memberId, string $changeId, string $statusId, string $since): MemberDetails
+    #[\NoDiscard]
+    public function updateStatusChange(string $memberId, string $changeId, string $statusId, string $since): MemberDetails|UpdateStatusChangeFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
-        self::attempt(fn () => $this->assembly()->members()->updateStatusChange($memberId, $changeId, $statusId, $since));
+        $denied = $this->security->require(MembersPermission::ManageStatusChanges);
+        if (null !== $denied) {
+            return new UpdateStatusChangeDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->updateStatusChange($memberId, $changeId, $statusId, $since);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceUpdateStatusChangeFailure::UnknownMember => UpdateStatusChangeRefused::UnknownMember,
+                ServiceUpdateStatusChangeFailure::UnknownStatus => UpdateStatusChangeRefused::UnknownStatus,
+                ServiceUpdateStatusChangeFailure::StatusChangeDateTaken => UpdateStatusChangeRefused::StatusChangeDateTaken,
+                ServiceUpdateStatusChangeFailure::UnknownStatusChange => UpdateStatusChangeRefused::UnknownStatusChange,
+                ServiceUpdateStatusChangeFailure::DatabaseFailed => UpdateStatusChangeRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => UpdateStatusChangeRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => UpdateStatusChangeRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details($memberId);
+        return $details;
     }
 
     /**
      * Corrects the history by removing a change. It needs
      * members.statusChanges.manage, which by default only administrators
      * hold.
-     *
-     * @throws MembersFailed if the member does not exist
      */
-    public function removeStatusChange(string $memberId, string $changeId): MemberDetails
+    #[\NoDiscard]
+    public function removeStatusChange(string $memberId, string $changeId): MemberDetails|RemoveStatusChangeFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::ManageStatusChanges));
-        self::attempt(fn () => $this->assembly()->members()->removeStatusChange($memberId, $changeId));
+        $denied = $this->security->require(MembersPermission::ManageStatusChanges);
+        if (null !== $denied) {
+            return new RemoveStatusChangeDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->removeStatusChange($memberId, $changeId);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceRemoveStatusChangeFailure::UnknownMember => RemoveStatusChangeRefused::UnknownMember,
+                ServiceRemoveStatusChangeFailure::DatabaseFailed => RemoveStatusChangeRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($memberId);
+        if ($details instanceof ServiceMemberFailure) {
+            return match ($details) {
+                ServiceMemberFailure::UnknownMember => RemoveStatusChangeRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => RemoveStatusChangeRefused::DatabaseFailed,
+            };
+        }
 
-        return $this->details($memberId);
+        return $details;
     }
 
     /**
-     * @return list<StatusView> ordered by sort order and display name
+     * @return list<StatusView>|StatusesFailure ordered by sort order and display name
      */
-    public function statuses(): array
+    #[\NoDiscard]
+    public function statuses(): array|StatusesFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::View));
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new StatusesDenied($denied->principalIsAnonymous);
+        }
+        $statuses = $this->assembly()->members()->statuses();
 
-        return array_map(self::statusView(...), $this->assembly()->members()->statuses());
+        return $statuses instanceof ServiceStatusesFailure ? StatusesUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
     }
 
     /**
      * Creates a status at the end of the order when the ID is null,
      * otherwise changes it.
-     *
-     * @throws MembersFailed if a status to change does not exist
      */
-    public function saveStatus(?string $id, string $displayName, bool $isMember): StatusView
+    #[\NoDiscard]
+    public function saveStatus(?string $id, string $displayName, bool $isMember): SaveStatusFailure|StatusView
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveStatusDenied($denied->principalIsAnonymous);
+        }
+        $status = $this->assembly()->members()->saveStatus($id, $displayName, $isMember);
+        if ($status instanceof ServiceSaveStatusFailure) {
+            return match ($status) {
+                ServiceSaveStatusFailure::UnknownStatus => SaveStatusRefused::UnknownStatus,
+                ServiceSaveStatusFailure::RandomnessFailed => SaveStatusRefused::RandomnessFailed,
+                ServiceSaveStatusFailure::DatabaseFailed => SaveStatusRefused::DatabaseFailed,
+            };
+        }
 
-        return self::statusView(self::attempt(fn (): MemberStatus => $this->assembly()->members()->saveStatus($id, $displayName, $isMember)));
+        return self::statusView($status);
     }
 
     /**
@@ -311,28 +507,42 @@ final class MembersFacade
      *
      * @param list<string> $ids
      *
-     * @return list<StatusView> in the new order
+     * @return list<StatusView>|ReorderStatusesFailure in the new order
      */
-    public function reorderStatuses(array $ids): array
+    #[\NoDiscard]
+    public function reorderStatuses(array $ids): array|ReorderStatusesFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
-        $this->assembly()->members()->reorderStatuses($ids);
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new ReorderStatusesDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members();
+        if ($members->reorderStatuses($ids) instanceof ServiceReorderStatusesFailure) {
+            return ReorderStatusesUnavailable::DatabaseFailed;
+        }
+        $statuses = $members->statuses();
 
-        return array_map(self::statusView(...), $this->assembly()->members()->statuses());
+        return $statuses instanceof ServiceStatusesFailure ? ReorderStatusesUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
     }
 
-    /**
-     * @throws MembersFailed if the status does not exist or a status change uses it
-     */
-    public function deleteStatus(string $id): void
+    #[\NoDiscard]
+    public function deleteStatus(string $id): ?DeleteStatusFailure
     {
-        // Transitional (ADR 037): Members is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(MembersPermission::Manage));
-        self::attempt(fn () => $this->assembly()->members()->deleteStatus($id));
+        $denied = $this->security->require(MembersPermission::Manage);
+        if (null !== $denied) {
+            return new DeleteStatusDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->deleteStatus($id);
+
+        return match ($refused) {
+            null => null,
+            ServiceDeleteStatusFailure::UnknownStatus => DeleteStatusRefused::UnknownStatus,
+            ServiceDeleteStatusFailure::StatusInUse => DeleteStatusRefused::StatusInUse,
+            ServiceDeleteStatusFailure::DatabaseFailed => DeleteStatusRefused::DatabaseFailed,
+        };
     }
 
-    private function fieldProvider(string $key): MemberFieldProvider
+    private function fieldProvider(string $key): ?MemberFieldProvider
     {
         foreach ($this->fieldProviders as $provider) {
             if ($provider->key() === $key) {
@@ -340,7 +550,7 @@ final class MembersFacade
             }
         }
 
-        throw new MembersFailed(MembersProblem::UnknownFieldGroup, 'No field group has this key.');
+        return null;
     }
 
     private static function fieldGroupView(MemberFieldGroup $group): FieldGroupView
@@ -348,53 +558,40 @@ final class MembersFacade
         return new FieldGroupView(
             $group->key,
             $group->title,
-            array_map(
-                static fn (MemberField $field): FieldView => new FieldView($field->key, $field->label, $field->type->value, $field->required, $field->maxLength, $field->pattern, $field->hint, $field->value),
-                $group->fields,
-            ),
+            array_map(self::fieldView(...), $group->fields),
             array_map(static fn (MemberFieldLink $link): array => ['label' => $link->label, 'url' => $link->url], $group->links),
         );
     }
 
-    private function details(string $id): MemberDetails
+    private static function fieldView(MemberField $field): FieldView
+    {
+        return new FieldView($field->key, $field->label, $field->type->value, $field->required, $field->maxLength, $field->pattern, $field->hint, $field->value, $field->malformedDetail, $field->takenDetail);
+    }
+
+    /**
+     * The member with its status changes, for the public methods, which
+     * map the failure to their own.
+     */
+    private function details(string $id): MemberDetails|ServiceMemberFailure
     {
         $members = $this->assembly()->members();
-        $member = self::attempt(fn (): Member => $members->member($id));
-        $principal = $this->security->principal();
+        $member = $members->member($id);
+        if ($member instanceof ServiceMemberFailure) {
+            return $member;
+        }
+        $changes = $members->statusChanges($id);
+        if ($changes instanceof StatusChangesFailure) {
+            return ServiceMemberFailure::DatabaseFailed;
+        }
 
         return new MemberDetails(
             $member->id,
             $member->firstName,
             $member->lastName,
-            array_map(static fn (StatusChange $change): StatusChangeView => new StatusChangeView($change->id, $change->statusId, $change->since), $members->statusChanges($id)),
+            array_map(static fn (StatusChange $change): StatusChangeView => new StatusChangeView($change->id, $change->statusId, $change->since), $changes),
             $member->userRef,
-            $principal->holds(MembersPermission::ManageStatusChanges),
+            $this->security->principal()->holds(MembersPermission::ManageStatusChanges),
         );
-    }
-
-    /**
-     * @template T
-     *
-     * @param \Closure(): T $operation
-     *
-     * @return T
-     *
-     * @throws MembersFailed
-     */
-    private static function attempt(\Closure $operation): mixed
-    {
-        try {
-            return $operation();
-        } catch (MembersRejected $rejected) {
-            throw new MembersFailed(match ($rejected->rejection) {
-                MembersRejection::UnknownMember => MembersProblem::UnknownMember,
-                MembersRejection::UnknownStatus => MembersProblem::UnknownStatus,
-                MembersRejection::StatusInUse => MembersProblem::StatusInUse,
-                MembersRejection::AccountLinked => MembersProblem::AccountLinked,
-                MembersRejection::UnknownStatusChange => MembersProblem::UnknownStatusChange,
-                MembersRejection::StatusChangeDateTaken => MembersProblem::StatusChangeDateTaken,
-            }, $rejected->getMessage(), $rejected);
-        }
     }
 
     private static function statusView(MemberStatus $status): StatusView
@@ -409,6 +606,6 @@ final class MembersFacade
 
     private function assembly(): MembersAssembly
     {
-        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock);
+        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger);
     }
 }

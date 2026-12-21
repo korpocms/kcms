@@ -13,66 +13,80 @@ interface MemberStore
     /**
      * Every member with the ID of its status in effect on the day, or null.
      *
-     * @return list<array{Member, ?string}> ordered by last and first name
+     * @return list<array{Member, ?string}>|MembersWithStatusOnFailure ordered by last and first name
      */
-    public function membersWithStatusOn(string $day): array;
+    #[\NoDiscard]
+    public function membersWithStatusOn(string $day): array|MembersWithStatusOnFailure;
 
     /**
      * The member linked to the account, with the ID of its status in
-     * effect on the day, or null if no member is linked.
+     * effect on the day, or null.
      *
-     * @return null|array{Member, ?string}
+     * @return array{Member, ?string}|MemberOfUserWithStatusOnFailure NotFound if no member is linked
      */
-    public function memberOfUserWithStatusOn(string $userRef, string $day): ?array;
+    #[\NoDiscard]
+    public function memberOfUserWithStatusOn(string $userRef, string $day): array|MemberOfUserWithStatusOnFailure;
 
-    public function member(string $id): ?Member;
+    #[\NoDiscard]
+    public function findMember(string $id): FindMemberFailure|Member;
 
     /**
      * Saves the names; the account link changes only through linkUser().
      */
-    public function saveMember(Member $member, \DateTimeImmutable $createdAt): void;
+    #[\NoDiscard]
+    public function saveMember(Member $member, \DateTimeImmutable $createdAt): ?SaveMemberFailure;
 
-    public function linkUser(string $memberId, ?string $userRef): void;
+    #[\NoDiscard]
+    public function linkUser(string $memberId, ?string $userRef): ?LinkUserFailure;
 
-    public function deleteMember(string $id): void;
+    #[\NoDiscard]
+    public function deleteMember(string $id): ?DeleteMemberFailure;
 
     /**
-     * @return list<StatusChange> oldest first
+     * @return list<StatusChange>|StatusChangesFailure oldest first
      */
-    public function statusChanges(string $memberId): array;
+    #[\NoDiscard]
+    public function statusChanges(string $memberId): array|StatusChangesFailure;
 
     /**
      * Records the change, replacing a change of the member on the same day.
      */
-    public function addStatusChange(string $memberId, StatusChange $change): void;
+    #[\NoDiscard]
+    public function addStatusChange(string $memberId, StatusChange $change): ?AddStatusChangeFailure;
 
-    public function removeStatusChange(string $memberId, string $changeId): void;
+    #[\NoDiscard]
+    public function removeStatusChange(string $memberId, string $changeId): ?RemoveStatusChangeFailure;
 
     /**
-     * Changes the status and date of a change of the member.
-     *
-     * @return bool whether the change exists
+     * Changes the status and date of a change of the member: NotFound if
+     * the member has no change with its ID.
      */
-    public function updateStatusChange(string $memberId, StatusChange $change): bool;
+    #[\NoDiscard]
+    public function updateStatusChange(string $memberId, StatusChange $change): ?UpdateStatusChangeFailure;
 
     /**
      * Whether the member has a change on the day other than the excluded one.
      */
-    public function hasStatusChangeOn(string $memberId, string $since, string $excludedChangeId): bool;
+    #[\NoDiscard]
+    public function hasStatusChangeOn(string $memberId, string $since, string $excludedChangeId): bool|HasStatusChangeOnFailure;
 
     /**
-     * @return list<MemberStatus> ordered by sort order and display name
+     * @return list<MemberStatus>|StatusesFailure ordered by sort order and display name
      */
-    public function statuses(): array;
+    #[\NoDiscard]
+    public function statuses(): array|StatusesFailure;
 
-    public function status(string $id): ?MemberStatus;
+    #[\NoDiscard]
+    public function findStatus(string $id): FindStatusFailure|MemberStatus;
 
-    public function saveStatus(MemberStatus $status): void;
+    #[\NoDiscard]
+    public function saveStatus(MemberStatus $status): ?SaveStatusFailure;
 
     /**
      * The sort order after the last status.
      */
-    public function nextStatusSortOrder(): int;
+    #[\NoDiscard]
+    public function nextStatusSortOrder(): int|NextStatusSortOrderFailure;
 
     /**
      * Numbers the statuses in the order of the IDs and moves every other
@@ -80,9 +94,12 @@ interface MemberStore
      *
      * @param list<string> $ids
      */
-    public function reorderStatuses(array $ids): void;
+    #[\NoDiscard]
+    public function reorderStatuses(array $ids): ?ReorderStatusesFailure;
 
-    public function isStatusUsed(string $id): bool;
+    #[\NoDiscard]
+    public function isStatusUsed(string $id): bool|IsStatusUsedFailure;
 
-    public function deleteStatus(string $id): void;
+    #[\NoDiscard]
+    public function deleteStatus(string $id): ?DeleteStatusFailure;
 }

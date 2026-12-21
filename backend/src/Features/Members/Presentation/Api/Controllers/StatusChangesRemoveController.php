@@ -10,7 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
+use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeDenied;
+use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeFailure;
+use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeRefused;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusChangeReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChangeReferenceHydrator;
 
@@ -32,11 +34,19 @@ final readonly class StatusChangesRemoveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(MembersModel::member($this->members->removeStatusChange($input->memberId, $input->changeId)));
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+        $member = $this->members->removeStatusChange($input->memberId, $input->changeId);
+        if ($member instanceof RemoveStatusChangeFailure) {
+            $problem = match (true) {
+                $member instanceof RemoveStatusChangeDenied => Problem::permissionDenied($member->principalIsAnonymous),
+                $member instanceof RemoveStatusChangeRefused => match ($member) {
+                    RemoveStatusChangeRefused::UnknownMember => MembersModel::unknownMember(),
+                    RemoveStatusChangeRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(MembersModel::member($member));
     }
 }

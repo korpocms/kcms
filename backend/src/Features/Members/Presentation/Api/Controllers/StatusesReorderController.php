@@ -10,6 +10,9 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesDenied;
+use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesFailure;
+use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesUnavailable;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusOrderFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusList;
 use Kcms\Features\Members\Presentation\Api\Models\StatusOrderHydrator;
@@ -32,6 +35,18 @@ final readonly class StatusesReorderController implements OperationHandler
             return Problem::fromViolations($order->violations)->toResponse();
         }
 
-        return Response::model(new StatusList(array_map(MembersModel::status(...), $this->members->reorderStatuses($order->ids))));
+        $statuses = $this->members->reorderStatuses($order->ids);
+        if ($statuses instanceof ReorderStatusesFailure) {
+            $problem = match (true) {
+                $statuses instanceof ReorderStatusesDenied => Problem::permissionDenied($statuses->principalIsAnonymous),
+                $statuses instanceof ReorderStatusesUnavailable => match ($statuses) {
+                    ReorderStatusesUnavailable::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(new StatusList(array_map(MembersModel::status(...), $statuses)));
     }
 }

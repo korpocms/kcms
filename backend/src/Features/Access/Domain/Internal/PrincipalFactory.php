@@ -7,6 +7,7 @@ namespace Kcms\Features\Access\Domain\Internal;
 use Kcms\Core\Security\PublicApi\ParseUserReferenceFailure;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\UserReference;
+use Kcms\Features\Access\Domain\Extensions\GrantsForFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
@@ -82,6 +83,9 @@ final readonly class PrincipalFactory
         $groups = [];
         foreach ($this->sources as $source) {
             $grants = $source->grantsFor($user->id);
+            if ($grants instanceof GrantsForFailure) {
+                return GrantsFailure::DatabaseFailed;
+            }
             $permissions = [...$permissions, ...$grants->permissionNames];
             foreach ($grants->groups as $group) {
                 $groups[$group->reference] = $group;

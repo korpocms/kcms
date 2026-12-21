@@ -13,5 +13,6 @@ namespace Kcms\Features\Access\Domain\Extensions;
  */
 interface PermissionSource
 {
-    public function grantsFor(string $userId): SourceGrants;
+    #[\NoDiscard]
+    public function grantsFor(string $userId): GrantsForFailure|SourceGrants;
 }

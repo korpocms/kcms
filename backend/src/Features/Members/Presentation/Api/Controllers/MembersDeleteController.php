@@ -9,8 +9,9 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Members\Domain\PublicApi\DeleteMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\DeleteMemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateMemberReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\MemberReferenceHydrator;
 use Kcms\Features\Members\Presentation\Api\Models\MembersDone;
@@ -33,13 +34,19 @@ final readonly class MembersDeleteController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            $this->members->deleteMember($input->id);
+        $refused = $this->members->deleteMember($input->id);
+        if (null !== $refused) {
+            $problem = match (true) {
+                $refused instanceof DeleteMemberDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof DeleteMemberRefused => match ($refused) {
+                    DeleteMemberRefused::UnknownMember => MembersModel::unknownMember(),
+                    DeleteMemberRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
 
-            return Response::model(new MembersDone());
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+            return $problem->toResponse();
         }
+
+        return Response::model(new MembersDone());
     }
 }

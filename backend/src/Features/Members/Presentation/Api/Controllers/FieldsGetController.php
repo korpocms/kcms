@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Members\Domain\PublicApi\MemberFieldsDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberFieldsFailure;
+use Kcms\Features\Members\Domain\PublicApi\MemberFieldsRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateMemberReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldGroupList;
 use Kcms\Features\Members\Presentation\Api\Models\MemberReferenceHydrator;
@@ -33,11 +35,19 @@ final readonly class FieldsGetController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(new MemberFieldGroupList(array_map(MembersModel::fieldGroup(...), $this->members->memberFields($input->id))));
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+        $groups = $this->members->memberFields($input->id);
+        if ($groups instanceof MemberFieldsFailure) {
+            $problem = match (true) {
+                $groups instanceof MemberFieldsDenied => Problem::permissionDenied($groups->principalIsAnonymous),
+                $groups instanceof MemberFieldsRefused => match ($groups) {
+                    MemberFieldsRefused::UnknownMember => MembersModel::unknownMember(),
+                    MemberFieldsRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(new MemberFieldGroupList(array_map(MembersModel::fieldGroup(...), $groups)));
     }
 }

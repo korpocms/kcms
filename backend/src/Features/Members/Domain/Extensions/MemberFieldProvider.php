@@ -28,8 +28,7 @@ interface MemberFieldProvider
      * field.
      *
      * @param array<string, ?string> $values
-     *
-     * @throws MemberFieldsRejected if the feature refuses a value
      */
-    public function save(string $memberRef, array $values): void;
+    #[\NoDiscard]
+    public function save(string $memberRef, array $values): ?SaveMemberFieldsFailure;
 }

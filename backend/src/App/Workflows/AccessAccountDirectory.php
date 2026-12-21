@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
-use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesFailure;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesUnavailable;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummary;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
+use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
+use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
+use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 
 /**
@@ -23,14 +24,14 @@ final readonly class AccessAccountDirectory implements AccountDirectory
 {
     public function __construct(private AccessFacade $access) {}
 
-    public function accounts(): array
+    #[\NoDiscard]
+    public function accounts(): AccountsFailure|array
     {
         $accounts = $this->access->accountSummaries();
         if ($accounts instanceof AccountSummariesFailure) {
-            // Transitional (ADR 037): App/Workflows is migrated in a later slice.
-            throw match (true) {
-                $accounts instanceof AccountSummariesDenied => new AuthorizationFailed(AccessPermission::ViewUsers->permissionName(), $accounts->principalIsAnonymous),
-                $accounts instanceof AccountSummariesUnavailable => new \RuntimeException(sprintf('Cannot list the accounts: %s.', $accounts->name)),
+            return match (true) {
+                $accounts instanceof AccountSummariesDenied => new AccountsDenied($accounts->principalIsAnonymous),
+                $accounts instanceof AccountSummariesUnavailable => AccountsUnavailable::Failed,
             };
         }
 

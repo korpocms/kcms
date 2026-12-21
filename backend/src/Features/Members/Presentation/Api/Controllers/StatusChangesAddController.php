@@ -9,8 +9,10 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeDenied;
+use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeFailure;
+use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusChangeInputFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChangeInputHydrator;
 
@@ -32,11 +34,21 @@ final readonly class StatusChangesAddController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        try {
-            return Response::model(MembersModel::member($this->members->addStatusChange($input->memberId, $input->statusId, $input->since)));
-        } catch (MembersFailed $failed) {
-            // Transitional (ADR 037): Members is migrated in a later slice.
-            return MembersModel::problem($failed)->toResponse();
+        $member = $this->members->addStatusChange($input->memberId, $input->statusId, $input->since);
+        if ($member instanceof AddStatusChangeFailure) {
+            $problem = match (true) {
+                $member instanceof AddStatusChangeDenied => Problem::permissionDenied($member->principalIsAnonymous),
+                $member instanceof AddStatusChangeRefused => match ($member) {
+                    AddStatusChangeRefused::UnknownMember => MembersModel::unknownMember(),
+                    AddStatusChangeRefused::UnknownStatus => MembersModel::unknownStatus(),
+                    AddStatusChangeRefused::RandomnessFailed => Problem::internalError(),
+                    AddStatusChangeRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
         }
+
+        return Response::model(MembersModel::member($member));
     }
 }

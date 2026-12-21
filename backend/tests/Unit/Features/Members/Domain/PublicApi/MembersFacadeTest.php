@@ -6,11 +6,45 @@ namespace Kcms\Tests\Unit\Features\Members\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Members\Domain\PublicApi\AccountChoicesDenied;
+use Kcms\Features\Members\Domain\PublicApi\AccountChoicesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\AccountMemberFailure;
+use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeDenied;
+use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeRefused;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\DeleteMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\DeleteMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\DeleteStatusDenied;
+use Kcms\Features\Members\Domain\PublicApi\DeleteStatusRefused;
+use Kcms\Features\Members\Domain\PublicApi\LinkAccountDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberFieldsDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberFieldsRefused;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\MembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Features\Members\Domain\PublicApi\MembersUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeDenied;
+use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeRefused;
+use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesDenied;
+use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\SaveMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsDenied;
+use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsRefused;
+use Kcms\Features\Members\Domain\PublicApi\SaveMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
+use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
+use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
+use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeDenied;
+use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,9 +52,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The facade test of ARCH-17: every method is protected, and each fails
- * with AuthorizationFailed for a user without the feature's permissions,
- * before it touches the database.
+ * The facade test of ARCH-17: every method is protected, and each returns
+ * its denied failure for a user without the feature's permissions, before
+ * it touches the database.
  *
  * @internal
  *
@@ -41,7 +75,7 @@ final class MembersFacadeTest extends TestCase
     }
 
     /**
-     * @param \Closure(MembersFacade): void $call
+     * @param \Closure(MembersFacade): ?bool $call whether the denied principal is anonymous, null without a denied failure
      */
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
@@ -55,50 +89,80 @@ final class MembersFacadeTest extends TestCase
                 return new \DateTimeImmutable('2026-12-22');
             }
         };
-        $facade = new MembersFacade($persistence, $clock, $security);
+        $facade = new MembersFacade($persistence, $clock, $security, new NullLogger());
 
-        $this->expectException(AuthorizationFailed::class);
-
-        $call($facade);
+        self::assertFalse($call($facade));
     }
 
     /**
-     * @return iterable<string, array{\Closure(MembersFacade): void}>
+     * @return iterable<string, array{\Closure(MembersFacade): ?bool}>
      */
     public static function protectedCalls(): iterable
     {
-        yield 'memberFields' => [static function (MembersFacade $facade): void { $facade->memberFields('m-1'); }];
+        yield 'memberFields' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->memberFields('m-1')) instanceof MemberFieldsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveMemberFields' => [static function (MembersFacade $facade): void { $facade->saveMemberFields('m-1', 'kartellverband', []); }];
+        yield 'saveMemberFields' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveMemberFields('m-1', 'kartellverband', [])) instanceof SaveMemberFieldsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'members' => [static function (MembersFacade $facade): void { $facade->members(); }];
+        yield 'members' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->members()) instanceof MembersDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'memberNames' => [static function (MembersFacade $facade): void { $facade->memberNames(); }];
+        yield 'memberNames' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->memberNames()) instanceof MemberNamesDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'accountChoices' => [static function (MembersFacade $facade): void { $facade->accountChoices(); }];
+        yield 'accountChoices' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->accountChoices()) instanceof AccountChoicesDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'linkAccount' => [static function (MembersFacade $facade): void { $facade->linkAccount('m-1', 'u-1'); }];
+        yield 'linkAccount' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->linkAccount('m-1', 'u-1')) instanceof LinkAccountDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'member' => [static function (MembersFacade $facade): void { $facade->member('m-1'); }];
+        yield 'member' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->member('m-1')) instanceof MemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'createMember' => [static function (MembersFacade $facade): void { $facade->createMember('Max', 'Muster'); }];
+        yield 'createMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->createMember('Max', 'Muster')) instanceof CreateMemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveMember' => [static function (MembersFacade $facade): void { $facade->saveMember(null, 'Max', 'Muster'); }];
+        yield 'saveMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveMember(null, 'Max', 'Muster')) instanceof SaveMemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'deleteMember' => [static function (MembersFacade $facade): void { $facade->deleteMember('m-1'); }];
+        yield 'deleteMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->deleteMember('m-1')) instanceof DeleteMemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'addStatusChange' => [static function (MembersFacade $facade): void { $facade->addStatusChange('m-1', 's-1', '2026-01-01'); }];
+        yield 'addStatusChange' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->addStatusChange('m-1', 's-1', '2026-01-01')) instanceof AddStatusChangeDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'updateStatusChange' => [static function (MembersFacade $facade): void { $facade->updateStatusChange('m-1', 'c-1', 's-1', '2026-01-01'); }];
+        yield 'updateStatusChange' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->updateStatusChange('m-1', 'c-1', 's-1', '2026-01-01')) instanceof UpdateStatusChangeDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'removeStatusChange' => [static function (MembersFacade $facade): void { $facade->removeStatusChange('m-1', 'c-1'); }];
+        yield 'removeStatusChange' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->removeStatusChange('m-1', 'c-1')) instanceof RemoveStatusChangeDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'statuses' => [static function (MembersFacade $facade): void { $facade->statuses(); }];
+        yield 'statuses' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->statuses()) instanceof StatusesDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveStatus' => [static function (MembersFacade $facade): void { $facade->saveStatus(null, 'Fux', true); }];
+        yield 'saveStatus' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveStatus(null, 'Fux', true)) instanceof SaveStatusDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'reorderStatuses' => [static function (MembersFacade $facade): void { $facade->reorderStatuses(['s-1']); }];
+        yield 'reorderStatuses' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->reorderStatuses(['s-1'])) instanceof ReorderStatusesDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'deleteStatus' => [static function (MembersFacade $facade): void { $facade->deleteStatus('s-1'); }];
+        yield 'deleteStatus' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->deleteStatus('s-1')) instanceof DeleteStatusDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testAnUnreachableDatabaseIsAFailureOfEveryMethod(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), array_map(static fn (MembersPermission $permission): string => $permission->permissionName(), MembersPermission::cases())));
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+        $clock = new class implements Clock {
+            public function now(): \DateTimeImmutable
+            {
+                return new \DateTimeImmutable('2026-12-22');
+            }
+        };
+        $facade = new MembersFacade($persistence, $clock, $security, new NullLogger());
+
+        self::assertSame(MembersUnavailable::DatabaseFailed, $facade->members());
+        self::assertSame(MemberNamesUnavailable::DatabaseFailed, $facade->memberNames());
+        self::assertSame(AccountChoicesUnavailable::DatabaseFailed, $facade->accountChoices());
+        self::assertSame(MemberRefused::DatabaseFailed, $facade->member('m-1'));
+        self::assertSame(MemberFieldsRefused::DatabaseFailed, $facade->memberFields('m-1'));
+        self::assertSame(SaveMemberFieldsRefused::DatabaseFailed, $facade->saveMemberFields('m-1', 'kartellverband', []));
+        self::assertSame(AccountMemberFailure::DatabaseFailed, $facade->accountMember('u-1'));
+        self::assertSame(CreateMemberRefused::DatabaseFailed, $facade->createMember('Max', 'Muster'));
+        self::assertSame(SaveMemberRefused::DatabaseFailed, $facade->saveMember('m-1', 'Max', 'Muster'));
+        self::assertSame(DeleteMemberRefused::DatabaseFailed, $facade->deleteMember('m-1'));
+        self::assertSame(AddStatusChangeRefused::DatabaseFailed, $facade->addStatusChange('m-1', 's-1', '2026-01-01'));
+        self::assertSame(UpdateStatusChangeRefused::DatabaseFailed, $facade->updateStatusChange('m-1', 'c-1', 's-1', '2026-01-01'));
+        self::assertSame(RemoveStatusChangeRefused::DatabaseFailed, $facade->removeStatusChange('m-1', 'c-1'));
+        self::assertSame(StatusesUnavailable::DatabaseFailed, $facade->statuses());
+        self::assertSame(SaveStatusRefused::DatabaseFailed, $facade->saveStatus(null, 'Fux', true));
+        self::assertSame(ReorderStatusesUnavailable::DatabaseFailed, $facade->reorderStatuses(['s-1']));
+        self::assertSame(DeleteStatusRefused::DatabaseFailed, $facade->deleteStatus('s-1'));
     }
 }

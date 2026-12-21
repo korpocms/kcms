@@ -6,10 +6,10 @@ namespace Kcms\Features\Members\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Members\Domain\PublicApi\FieldGroupView;
+use Kcms\Features\Members\Domain\PublicApi\FieldValueRefused;
+use Kcms\Features\Members\Domain\PublicApi\FieldValueRejection;
 use Kcms\Features\Members\Domain\PublicApi\FieldView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
-use Kcms\Features\Members\Domain\PublicApi\MembersProblem;
 use Kcms\Features\Members\Domain\PublicApi\StatusChangeView;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Features\Members\Presentation\Api\Models\Member;
@@ -57,20 +57,54 @@ final class MembersModel
         );
     }
 
-    public static function problem(MembersFailed $failed): Problem
+    public static function unknownMember(): Problem
     {
-        $code = match ($failed->problem) {
-            MembersProblem::UnknownMember => MembersErrorCode::UnknownMember,
-            MembersProblem::UnknownStatus => MembersErrorCode::UnknownStatus,
-            MembersProblem::StatusInUse => MembersErrorCode::StatusInUse,
-            MembersProblem::UnknownFieldGroup => MembersErrorCode::UnknownFieldGroup,
-            MembersProblem::FieldsRejected => MembersErrorCode::FieldsRejected,
-            MembersProblem::UnknownAccount => MembersErrorCode::UnknownAccount,
-            MembersProblem::AccountLinked => MembersErrorCode::AccountLinked,
-            MembersProblem::UnknownStatusChange => MembersErrorCode::UnknownStatusChange,
-            MembersProblem::StatusChangeDateTaken => MembersErrorCode::StatusChangeDateTaken,
-        };
+        return Problem::businessError(MembersErrorCode::UnknownMember->value, 'No member has this ID.');
+    }
 
-        return Problem::businessError($code->value, $failed->getMessage());
+    public static function unknownStatus(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::UnknownStatus->value, 'No status has this ID.');
+    }
+
+    public static function statusInUse(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::StatusInUse->value, 'A status change uses this status.');
+    }
+
+    public static function unknownFieldGroup(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::UnknownFieldGroup->value, 'No field group has this key.');
+    }
+
+    /**
+     * The detail is the one the field declares for the rejection.
+     */
+    public static function fieldValueRefused(FieldValueRefused $refused): Problem
+    {
+        return Problem::businessError(MembersErrorCode::FieldsRejected->value, match ($refused->reason) {
+            FieldValueRejection::Malformed => $refused->field->malformedDetail,
+            FieldValueRejection::Taken => $refused->field->takenDetail ?? 'Another member has this value.',
+        });
+    }
+
+    public static function unknownAccount(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::UnknownAccount->value, 'No account has this ID.');
+    }
+
+    public static function accountLinked(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::AccountLinked->value, 'The account is linked to another member.');
+    }
+
+    public static function unknownStatusChange(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::UnknownStatusChange->value, 'The member has no status change with this ID.');
+    }
+
+    public static function statusChangeDateTaken(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::StatusChangeDateTaken->value, 'The member has another status change on this date.');
     }
 }
