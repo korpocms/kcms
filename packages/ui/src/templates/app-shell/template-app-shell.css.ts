@@ -38,6 +38,7 @@ export const actions = style({
   gridArea: "actions",
   display: "flex",
   alignItems: "center",
+  gap: vars.space.stack.regular,
 });
 
 export const content = style({
