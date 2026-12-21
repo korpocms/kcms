@@ -13,3 +13,11 @@ export const titleLine = style({
   alignItems: "center",
   gap: vars.space.element.compact,
 });
+
+export const header = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  gap: vars.space.element.regular,
+});
