@@ -118,6 +118,9 @@ const item = style({
     "&[data-focused], &[data-hovered]": {
       backgroundColor: vars.color.surfaceHover,
     },
+    "&[data-disabled]": {
+      color: vars.color.onDisabled,
+    },
   },
 });
 
