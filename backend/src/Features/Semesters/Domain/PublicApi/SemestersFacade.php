@@ -20,7 +20,8 @@ use Kcms\Features\Semesters\Domain\Model\SemestersRejection;
 /**
  * Semesters, positions, and who holds which position in a semester
  * (PRD 005). Reading needs semesters.view, changing semesters.manage,
- * discharging Chargen semesters.discharge.
+ * discharging Chargen semesters.discharge, which semesters.manage does
+ * not include.
  * Member names come from the MemberDirectory, which may check
  * permissions of its own.
  */

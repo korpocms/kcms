@@ -78,7 +78,7 @@ enum SemestersPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::Manage => [self::View, self::Discharge],
+            self::Manage => [self::View],
             self::Discharge => [self::View],
             default => [],
         };

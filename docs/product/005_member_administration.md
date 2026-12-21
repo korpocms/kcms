@@ -87,7 +87,8 @@ permission "Chargen dechargieren", which can be granted like any other,
 for example to the Senior or to an Amt "Dechargierungskommission"
 whose holders then discharge while they hold it. It covers every
 semester. Nobody discharges their own Charge, whatever their
-permissions. Whoever may manage semesters may also discharge.
+permissions. Managing semesters does not include it: discharging is a
+Convent decision, granted on its own.
 
 ### Rights are ticked on statuses and positions
 

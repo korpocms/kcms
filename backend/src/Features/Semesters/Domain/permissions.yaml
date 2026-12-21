@@ -9,7 +9,7 @@ Manage:
   name: semesters.manage
   label: Semester verwalten
   description: Semester und Funktionen anlegen, ändern, besetzen und löschen.
-  implies: [View, Discharge]
+  implies: [View]
 Discharge:
   name: semesters.discharge
   label: Chargen dechargieren
