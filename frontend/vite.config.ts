@@ -5,6 +5,7 @@ import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import path from "node:path";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
+import { sharedLibraries } from "./vite/shared-libraries.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -42,7 +43,7 @@ function screenshotPath(
 
 export default defineConfig({
   base: "/app/",
-  plugins: [react(), vanillaExtractPlugin()],
+  plugins: [react(), vanillaExtractPlugin(), sharedLibraries()],
   build: {
     outDir: "../public/app",
     emptyOutDir: true,
