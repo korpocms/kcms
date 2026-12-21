@@ -9,9 +9,9 @@ use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
-use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -46,7 +46,7 @@ final class KartellverbandFacadeTest extends TestCase
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), []));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
         $facade = new KartellverbandFacade($persistence, $security);
 

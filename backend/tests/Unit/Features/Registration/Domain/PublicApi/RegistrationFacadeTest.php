@@ -9,11 +9,11 @@ use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
-use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +48,7 @@ final class RegistrationFacadeTest extends TestCase
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), []));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
         $accounts = new class implements AccountCreator {
             public function createAccount(string $email, string $displayName): string
             {

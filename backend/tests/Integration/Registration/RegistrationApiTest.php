@@ -14,7 +14,6 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
-use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
@@ -25,6 +24,7 @@ use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
@@ -168,7 +168,7 @@ final class RegistrationApiTest extends DatabaseTestCase
     {
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
         $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::CreateUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array

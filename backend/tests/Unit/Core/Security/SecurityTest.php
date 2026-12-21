@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Core\Security;
 
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Group;
+use Kcms\Core\Security\PublicApi\ParseUserReferenceFailure;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -23,7 +24,7 @@ final class SecurityTest extends TestCase
     public function testAHeldPermissionPasses(): void
     {
         $security = new Security(new SecurityLog());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.edit']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.edit']));
 
         $security->require(TestPermission::Edit);
 
@@ -34,7 +35,7 @@ final class SecurityTest extends TestCase
     {
         $logger = new SecurityLog();
         $security = new Security($logger);
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
         try {
             $security->require(TestPermission::Edit);
@@ -65,7 +66,7 @@ final class SecurityTest extends TestCase
 
         $this->expectException(\LogicException::class);
 
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.edit']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.edit']));
     }
 
     public function testPermissionNamesAreASortedSet(): void
@@ -85,8 +86,8 @@ final class SecurityTest extends TestCase
             }
         };
 
-        self::assertTrue(Principal::user(new UserReference('u-1'), [], ['semesters.position:p-1'])->belongsTo($group));
-        self::assertFalse(Principal::user(new UserReference('u-1'), [])->belongsTo($group));
+        self::assertTrue(Principal::user(TestUserReference::of('u-1'), [], ['semesters.position:p-1'])->belongsTo($group));
+        self::assertFalse(Principal::user(TestUserReference::of('u-1'), [])->belongsTo($group));
         self::assertSame([], Principal::anonymous()->groupReferences);
     }
 
@@ -94,7 +95,7 @@ final class SecurityTest extends TestCase
     {
         $logger = new SecurityLog();
         $security = new Security($logger);
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view'], ['members.status:s-1']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view'], ['members.status:s-1']));
 
         $held = $security->delegate(TestPermission::View, [TestPermission::Edit, TestPermission::Create], static function () use ($security): array {
             $security->require(TestPermission::Edit);
@@ -111,7 +112,7 @@ final class SecurityTest extends TestCase
     public function testDelegationEndsWhenTheCallThrows(): void
     {
         $security = new Security(new SecurityLog());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
         try {
             $security->delegate(TestPermission::View, [TestPermission::Edit], static fn (): never => throw new \RuntimeException('step failed'));
@@ -125,7 +126,7 @@ final class SecurityTest extends TestCase
     public function testAStepThatIsNotLentFails(): void
     {
         $security = new Security(new SecurityLog());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
         $this->expectException(AuthorizationFailed::class);
 
@@ -135,7 +136,7 @@ final class SecurityTest extends TestCase
     public function testDelegationNeedsTheRequiredPermission(): void
     {
         $security = new Security(new SecurityLog());
-        $security->authenticate(Principal::user(new UserReference('u-1'), []));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
         $called = false;
 
         try {
@@ -150,7 +151,7 @@ final class SecurityTest extends TestCase
     public function testPermissionsReservedForAdministratorsAreNeverLent(): void
     {
         $security = new Security(new SecurityLog());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['members.view']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.view']));
 
         $this->expectException(\LogicException::class);
 
@@ -159,12 +160,17 @@ final class SecurityTest extends TestCase
 
     public function testUserReferencesAreOpaqueComparableValues(): void
     {
-        self::assertTrue(new UserReference('u-1')->equals(new UserReference('u-1')));
-        self::assertFalse(new UserReference('u-1')->equals(new UserReference('u-2')));
+        self::assertTrue(TestUserReference::of('u-1')->equals(TestUserReference::of('u-1')));
+        self::assertFalse(TestUserReference::of('u-1')->equals(TestUserReference::of('u-2')));
+        self::assertSame('a.B_9-z', TestUserReference::of('a.B_9-z')->value);
+    }
 
-        $this->expectException(\InvalidArgumentException::class);
-
-        new UserReference('');
+    public function testMalformedUserReferencesAreRejected(): void
+    {
+        foreach (['', str_repeat('a', 65), 'u 1', 'u/1'] as $value) {
+            self::assertSame(ParseUserReferenceFailure::Malformed, UserReference::parse($value), $value);
+        }
+        self::assertInstanceOf(UserReference::class, UserReference::parse(str_repeat('a', 64)));
     }
 }
 

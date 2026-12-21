@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Domain\Internal;
 
+use Kcms\Core\Security\PublicApi\ParseUserReferenceFailure;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
@@ -50,9 +51,14 @@ final readonly class PrincipalFactory
         $permissions = null === $user->adminAt
             ? [...$this->alwaysGranted, ...array_intersect($grants->permissionNames, $this->registered)]
             : $this->registered;
+        $reference = UserReference::parse($user->id);
+        if ($reference instanceof ParseUserReferenceFailure) {
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            throw new \InvalidArgumentException('Invalid user reference.');
+        }
 
         return Principal::user(
-            new UserReference($user->id),
+            $reference,
             $permissions,
             array_map(static fn (NamedGroup $group): string => $group->reference, $grants->groups),
         );

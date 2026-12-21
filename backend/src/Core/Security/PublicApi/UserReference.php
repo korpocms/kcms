@@ -13,11 +13,16 @@ final readonly class UserReference
 {
     private const int MAX_LENGTH = 64;
 
-    public function __construct(public string $value)
+    private function __construct(public string $value) {}
+
+    #[\NoDiscard]
+    public static function parse(string $value): ParseUserReferenceFailure|self
     {
         if ('' === $value || strlen($value) > self::MAX_LENGTH || 1 !== preg_match('/^[A-Za-z0-9._-]+$/', $value)) {
-            throw new \InvalidArgumentException('Invalid user reference.');
+            return ParseUserReferenceFailure::Malformed;
         }
+
+        return new self($value);
     }
 
     public function equals(self $other): bool
