@@ -14,4 +14,5 @@ enum SetupProblem
     case ConnectionFailed;
     case WrongState;
     case AdministratorRejected;
+    case PrivilegeMissing;
 }

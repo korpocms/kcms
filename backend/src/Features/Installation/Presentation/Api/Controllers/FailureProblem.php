@@ -25,6 +25,7 @@ final class FailureProblem
             InstallationProblem::ConnectionFailed => InstallationErrorCode::ConnectionFailed,
             InstallationProblem::WrongState => InstallationErrorCode::WrongState,
             InstallationProblem::AdministratorRejected => InstallationErrorCode::AdministratorRejected,
+            InstallationProblem::PrivilegeMissing => InstallationErrorCode::PrivilegeMissing,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);

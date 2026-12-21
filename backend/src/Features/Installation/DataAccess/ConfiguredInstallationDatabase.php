@@ -11,12 +11,15 @@ use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
 use Kcms\Features\Installation\Domain\Model\DatabaseSuggestion;
+use Kcms\Features\Installation\Domain\Model\DatabaseTestFailure;
+use Kcms\Features\Installation\Domain\Model\DatabaseTestProblem;
 use Kcms\Features\Installation\Domain\Ports\InstallationDatabase;
 use Psr\Log\LoggerInterface;
 
 /**
  * The database connection in config/database.php (ADR 019) and the core
- * migrations of the active release (ADR 007). Each step connects on its
+ * migrations of the active release (ADR 007). The test connects, then
+ * tries the schema changes the migrations need. Each step connects on its
  * own, because the application's database handle exists only once the
  * setup is finished.
  */
@@ -27,16 +30,19 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
         private LoggerInterface $logger,
     ) {}
 
-    public function test(DatabaseConnection $connection): ?string
+    public function test(DatabaseConnection $connection): ?DatabaseTestFailure
     {
         try {
             $persistence = $this->persistence(self::settings($connection));
             $persistence->connection()->executeQuery('SELECT 1')->fetchOne();
-            $persistence->connection()->close();
-
-            return null;
         } catch (\Throwable $error) {
-            return $error->getMessage();
+            return new DatabaseTestFailure(DatabaseTestProblem::ConnectionFailed, $error->getMessage());
+        }
+
+        try {
+            return new SchemaPrivilegeProbe()->run($persistence->connection());
+        } finally {
+            $persistence->connection()->close();
         }
     }
 

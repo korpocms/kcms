@@ -31,6 +31,8 @@ services:
       DB_NAME: ${DB_NAME:-kcms}
       DB_USER: ${DB_USER:-kcms}
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
+      # The integration tests create a database user with only data rights.
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-root-password}
       # Plugin directories, relative to the checkout, that the development
       # release treats as installed plugins without packaging (ADR 013).
       KCMS_LINKED_PLUGINS: ${KCMS_LINKED_PLUGINS-plugins/example}

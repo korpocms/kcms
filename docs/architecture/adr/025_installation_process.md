@@ -300,7 +300,7 @@ Proposed overnight, pending review. The `Installation` feature
 implements the setup flow inside the application:
 
 -   **Steps:** `v1/installation.claim` with the setup code,
-    `v1/installation.database.configure`, which tests the connection
+    `v1/installation.database.configure`, which tests the database
     before writing `config/database.php`, `v1/installation.migrate`, which
     runs the core migrations and can be repeated, and
     `v1/installation.administrator.create`, which creates the first
@@ -308,6 +308,17 @@ implements the setup flow inside the application:
     `v1/installation.status` reports the state: `unclaimed`,
     `claimed-by-other`, or `installed` to everyone; `claimed-by-you`,
     `database-configured`, or `migrated` only to the claimant.
+-   **Database test:** connecting is not enough, because shared hosts
+    may hand out database users with only data rights, and the first
+    migration would fail. The test therefore also tries the schema
+    changes the migrations make on two probe tables, `kcms_setup_probe`
+    and `kcms_setup_probe_child`: it creates them with an index and a
+    foreign key, alters one, writes, reads, and deletes rows, and drops
+    both again, leftovers of an aborted test first. It stops at the first
+    failure. A missing right refuses the step with the business error
+    `PrivilegeMissing`, which names the action the user may not take;
+    any other failure refuses it with `ConnectionFailed`. Nothing is
+    written in either case, and no probe table is left behind.
 -   **Routing:** until the setup is finished, the API routes only the
     setup operations and the health check, and every caller is
     anonymous: no session is looked up. Once it is finished, every setup
@@ -427,6 +438,12 @@ and retried at the next check.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Test the schema rights  Project stakeholders
+                          of the database user in
+                          the database step
+                          (proposed overnight,
+                          pending review)
+
   2026-12-21              Allow an interim        Project stakeholders
                           install zip during the
                           alpha

@@ -16,4 +16,5 @@ enum InstallationErrorCode: int
     case ConnectionFailed = 3;
     case WrongState = 4;
     case AdministratorRejected = 5;
+    case PrivilegeMissing = 6;
 }
