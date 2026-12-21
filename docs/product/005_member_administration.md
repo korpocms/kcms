@@ -1,0 +1,112 @@
+# Member Administration
+
+## Problem to Solve
+
+A student association keeps track of its members, the status of each
+member over the years, its semesters, and the offices members hold in
+each semester. Who may do what in the CMS follows from this structure:
+office holders of the current semester and members of certain statuses
+need different rights. Without this data in the CMS, rights have to be
+maintained by hand per account, and they drift from the association's
+real structure.
+
+## Success
+
+Administrators can maintain members, statuses, semesters, and positions
+in the CMS, and the rights of a logged-in member follow from the status
+and the offices of the current semester without per-account changes.
+
+## Proposed Solution
+
+The CMS keeps members, membership statuses with their history,
+semesters, positions, and which member holds which position in which
+semester. Statuses and positions carry permissions. A user's rights are
+those of the administrator flag, the always-granted permissions, the
+current status of the linked member, and the positions the member holds
+in the current semester.
+
+## Solution Details
+
+### Members are people, accounts are logins
+
+A member is a person of the association. An account is a login. An
+account may be linked to at most one member, and a member to at most one
+account. Accounts without a member, such as an external webmaster, hold
+only the always-granted permissions unless they are administrators.
+
+For now a member has a first name and a last name. Further data, such
+as contact details, follows later.
+
+### A member's status has a history
+
+Statuses are configured by administrators, for example Fux, Bursch
+aktiv, Bursch inaktiv, Alter Herr, Ausgetreten, and Verstorben. Each has
+a display name, a sort order, a flag whether it counts as membership,
+and permissions.
+
+Every status change of a member is recorded with the date it takes
+effect. The same status can occur several times, for example when a
+member switches between aktiv and inaktiv. The current status is the
+latest change that has taken effect, so a change can be entered in
+advance. The date a member first reached a status, such as becoming
+Bursch, follows from the history.
+
+### Semesters are entered by hand
+
+A semester has a display name, a sort order, and a start and end date.
+Semesters do not overlap. The current semester is the one whose dates
+include today; between semesters there is none.
+
+### Positions are held per semester
+
+Positions are configured by administrators with a display name, a sort
+order, and permissions. In each semester any number of members can
+hold a position, and a member can hold any number of positions. The
+permissions of a position apply only in the semester in which it is
+held.
+
+### A management area in the app
+
+The app has a management area with a master-detail view each for
+members, semesters, and positions. Members show their status history;
+semesters show who holds which position.
+
+### Members see their profile with sections of other features
+
+Every member has a profile page: the member's name and current status,
+followed by sections that other features add. The member edits their own
+sections; others with the right permission see them read-only, and those
+who manage the data edit them for everyone. A logged-in member reaches
+their own profile through "My profile".
+
+The first section is the Kartellverband section: a member can enter
+their optional KV number and then sees a link to their page in the KV's
+internal area. The link is mocked until the real address is known.
+
+## Alternative Solutions Considered
+
+-   **Roles assigned per account.** Rejected: they duplicate the
+    association's structure and drift from it.
+-   **A status stored only on the member.** Rejected: the dates of
+    reaching each status matter, and changes are entered in advance.
+-   **Profile sections described by a schema and drawn by the members
+    feature.** Rejected for now: every section could only show what the
+    schema covers. Each feature draws its own section with shared
+    design-system parts instead.
+
+## Scope
+
+-   In scope: members with names, statuses with history and
+    permissions, semesters, positions with permissions, and their
+    assignment per semester.
+-   Later step, once the member administration is approved: the profile
+    page, "My profile", and the Kartellverband section.
+-   Out of scope for now: contact data, applications (a later step),
+    file and calendar access per group (ADR 036), and automatic creation
+    of semesters.
+
+## Deferred to TDD
+
+-   Feature cut, permission sources, and groups:
+    [ADR 027](../architecture/adr/027_identity_and_permissions.md) and
+    [ADR 036](../architecture/adr/036_groups_and_object_access.md).
