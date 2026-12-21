@@ -15,4 +15,19 @@ interface Permission
      * The stable name in the form <feature>.<action> or <plugin-id>.<action>.
      */
     public function permissionName(): string;
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string;
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string;
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it.
+     */
+    public function isAdminOnly(): bool;
 }

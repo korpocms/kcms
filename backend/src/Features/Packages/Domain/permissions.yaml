@@ -3,3 +3,6 @@
 # TypeScript constants of the frontend feature (ADR 029).
 Manage:
   name: packages.manage
+  label: Pakete verwalten
+  description: Updates und Plugins installieren, aktualisieren und entfernen.
+  adminOnly: true

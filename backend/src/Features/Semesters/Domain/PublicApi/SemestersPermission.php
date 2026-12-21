@@ -36,4 +36,34 @@ enum SemestersPermission: string implements Permission
     {
         return [];
     }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::View => 'Semester ansehen',
+            self::Manage => 'Semester verwalten',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::View => 'Semester, Chargen und Ämter und ihre Besetzung ansehen.',
+            self::Manage => 'Semester, Chargen und Ämter anlegen, ändern, besetzen und löschen.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return false;
+    }
 }

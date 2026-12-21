@@ -39,4 +39,34 @@ enum RegistrationPermission: string implements Permission
     {
         return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isAlwaysGranted()));
     }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Submit => 'Registrierung beantragen',
+            self::Manage => 'Registrierungsanträge bearbeiten',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Submit => 'Einen Antrag auf ein Konto stellen.',
+            self::Manage => 'Anträge ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return false;
+    }
 }

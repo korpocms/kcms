@@ -36,4 +36,34 @@ enum KartellverbandPermission: string implements Permission
     {
         return [];
     }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::View => 'KV-Daten ansehen',
+            self::Manage => 'KV-Daten bearbeiten',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::View => 'Die Kartellverbands-Angaben der Mitglieder ansehen.',
+            self::Manage => 'Die Kartellverbands-Angaben der Mitglieder ändern.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return false;
+    }
 }

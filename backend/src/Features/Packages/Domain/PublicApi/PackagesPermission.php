@@ -35,4 +35,32 @@ enum PackagesPermission: string implements Permission
     {
         return [];
     }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Manage => 'Pakete verwalten',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Manage => 'Updates und Plugins installieren, aktualisieren und entfernen.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return true;
+    }
 }

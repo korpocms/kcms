@@ -14,7 +14,9 @@ use Kcms\Core\Security\PublicApi\Permission;
 enum AccessPermission: string implements Permission
 {
     case ManageUsers = 'access.users.manage';
+    case ViewUsers = 'access.users.view';
     case CreateUsers = 'access.users.create';
+    case ManageGroupPermissions = 'access.groupPermissions.manage';
 
     public function permissionName(): string
     {
@@ -35,5 +37,42 @@ enum AccessPermission: string implements Permission
     public static function alwaysGranted(): array
     {
         return [];
+    }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::ManageUsers => 'Konten verwalten',
+            self::ViewUsers => 'Konten ansehen',
+            self::CreateUsers => 'Konten anlegen',
+            self::ManageGroupPermissions => 'Rechte vergeben',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::ManageUsers => 'Konten ansehen, sperren und Administratorrechte vergeben.',
+            self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
+            self::CreateUsers => 'Konten ohne Passwort anlegen.',
+            self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Charge gewährt.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return match ($this) {
+            self::ManageUsers, self::ManageGroupPermissions => true,
+            default => false,
+        };
     }
 }

@@ -5,6 +5,7 @@ export const MembersPermission = {
   Edit: "members.edit",
   EditOwnProfile: "members.profile.edit-own",
   SubmitApplication: "members.applications.submit",
+  DeleteMembers: "members.delete",
 } as const;
 
 export type MembersPermission =
@@ -15,4 +16,5 @@ export const membersPermissionIsAlwaysGranted = {
   "members.edit": false,
   "members.profile.edit-own": false,
   "members.applications.submit": true,
+  "members.delete": false,
 } as const satisfies Record<MembersPermission, boolean>;

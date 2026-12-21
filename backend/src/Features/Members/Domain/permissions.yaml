@@ -3,13 +3,21 @@
 # TypeScript constants of the frontend feature (ADR 029).
 View:
   name: members.view
+  label: Mitglieder ansehen
+  description: Die Mitgliederliste und die Daten jedes Mitglieds ansehen.
 Manage:
   name: members.manage
+  label: Mitglieder bearbeiten
+  description: Mitgliedsdaten und Status ändern und Mitglieder löschen.
 Create:
   name: members.create
+  label: Mitglieder anlegen
+  description: Neue Mitglieder anlegen.
 # Recording, correcting, and removing status changes. Separate from
 # members.manage, so editing member data never includes changing anyone's
 # status. No status or office holds it by default, so at first only
 # administrators can.
 ManageStatusChanges:
   name: members.statusChanges.manage
+  label: Statuswechsel verwalten
+  description: Statuswechsel eintragen, korrigieren und entfernen.

@@ -3,6 +3,10 @@
 # and the TypeScript constants of the frontend feature (ADR 029).
 Submit:
   name: registration.requests.submit
+  label: Registrierung beantragen
+  description: Einen Antrag auf ein Konto stellen.
   alwaysGranted: true
 Manage:
   name: registration.requests.manage
+  label: Registrierungsanträge bearbeiten
+  description: Anträge ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.

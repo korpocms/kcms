@@ -23,4 +23,23 @@ final readonly class PluginPermission implements Permission
     {
         return $this->name;
     }
+
+    public function label(): string
+    {
+        return $this->label;
+    }
+
+    public function description(): string
+    {
+        return $this->description;
+    }
+
+    /**
+     * Plugins cannot reserve permissions for administrators; groups can
+     * be granted every plugin permission that is not always granted.
+     */
+    public function isAdminOnly(): bool
+    {
+        return false;
+    }
 }

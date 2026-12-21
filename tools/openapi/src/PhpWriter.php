@@ -46,8 +46,18 @@ final class PhpWriter
             ->open('{')
         ;
         $code = $this->enumBody($code, $permissions->alwaysGranted, count($permissions->cases));
+        $code = $this->textMethod($code, 'label', 'The name the administration shows, in the user\'s language.', $permissions->labels);
+        $code = $this->textMethod($code, 'description', 'What it allows, in one sentence in the user\'s language.', $permissions->descriptions);
+        $code->line()
+            ->line('/**')
+            ->line(' * Whether only administrators hold it, so no group can be granted it (ADR 027).')
+            ->line(' */')
+            ->line('public function isAdminOnly(): bool')
+            ->open('{')
+        ;
+        $code = $this->flagMatch($code, $permissions->adminOnly, count($permissions->cases));
 
-        return $code->close()->toString();
+        return $code->close()->close()->toString();
     }
 
     public function errorCodeEnum(Schema $schema): string
@@ -460,17 +470,8 @@ final class PhpWriter
             ->line('public function isAlwaysGranted(): bool')
             ->open('{')
         ;
-        if ([] === $grantable || count($grantable) === $caseCount) {
-            $code->line('return '.([] === $grantable ? 'false' : 'true').';');
-        } else {
-            $code->open('return match ($this) {')
-                ->line(implode(', ', array_map(static fn (string $case): string => "self::{$case}", $grantable)).' => true,')
-                ->line('default => false,')
-                ->close('};')
-            ;
-        }
 
-        return $code->close()
+        return $this->flagMatch($code, $grantable, $caseCount)->close()
             ->line()
             ->line('/**')
             ->line(' * @return list<self> the permissions every principal holds')
@@ -486,6 +487,44 @@ final class PhpWriter
             })
             ->close()
         ;
+    }
+
+    /**
+     * The body of a bool method that is true for the given cases.
+     *
+     * @param list<string> $cases
+     */
+    private function flagMatch(Code $code, array $cases, int $caseCount): Code
+    {
+        if ([] === $cases || count($cases) === $caseCount) {
+            return $code->line('return '.([] === $cases ? 'false' : 'true').';');
+        }
+
+        return $code->open('return match ($this) {')
+            ->line(implode(', ', array_map(static fn (string $case): string => "self::{$case}", $cases)).' => true,')
+            ->line('default => false,')
+            ->close('};')
+        ;
+    }
+
+    /**
+     * @param array<string, string> $texts by case name, for every case
+     */
+    private function textMethod(Code $code, string $name, string $doc, array $texts): Code
+    {
+        $code->line()
+            ->line('/**')
+            ->line(" * {$doc}")
+            ->line(' */')
+            ->line("public function {$name}(): string")
+            ->open('{')
+            ->open('return match ($this) {')
+        ;
+        foreach ($texts as $case => $text) {
+            $code->line("self::{$case} => ".self::export($text).',');
+        }
+
+        return $code->close('};')->close();
     }
 
     /**

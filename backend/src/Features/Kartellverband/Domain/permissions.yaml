@@ -3,5 +3,9 @@
 # KartellverbandPermission (ADR 029).
 View:
   name: kartellverband.view
+  label: KV-Daten ansehen
+  description: Die Kartellverbands-Angaben der Mitglieder ansehen.
 Manage:
   name: kartellverband.manage
+  label: KV-Daten bearbeiten
+  description: Die Kartellverbands-Angaben der Mitglieder ändern.

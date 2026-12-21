@@ -38,4 +38,38 @@ enum MembersPermission: string implements Permission
     {
         return [];
     }
+
+    /**
+     * The name the administration shows, in the user's language.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::View => 'Mitglieder ansehen',
+            self::Manage => 'Mitglieder bearbeiten',
+            self::Create => 'Mitglieder anlegen',
+            self::ManageStatusChanges => 'Statuswechsel verwalten',
+        };
+    }
+
+    /**
+     * What it allows, in one sentence in the user's language.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::View => 'Die Mitgliederliste und die Daten jedes Mitglieds ansehen.',
+            self::Manage => 'Mitgliedsdaten und Status ändern und Mitglieder löschen.',
+            self::Create => 'Neue Mitglieder anlegen.',
+            self::ManageStatusChanges => 'Statuswechsel eintragen, korrigieren und entfernen.',
+        };
+    }
+
+    /**
+     * Whether only administrators hold it, so no group can be granted it (ADR 027).
+     */
+    public function isAdminOnly(): bool
+    {
+        return false;
+    }
 }
