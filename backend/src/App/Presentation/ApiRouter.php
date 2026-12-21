@@ -10,7 +10,6 @@ use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -42,8 +41,6 @@ final readonly class ApiRouter
     {
         try {
             $response = $this->route($request);
-        } catch (AuthorizationFailed $failure) {
-            $response = Problem::fromAuthorizationFailure($failure)->toResponse();
         } catch (\Throwable $error) {
             $this->logger->error('API request failed', ['exception' => $error]);
             $response = Problem::internalError()->toResponse();

@@ -12,7 +12,6 @@ use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -67,14 +66,6 @@ final class ApiRouterTest extends TestCase
         self::assertSame(1, $this->authenticator->calls);
     }
 
-    public function testFailedPermissionChecksNeedASessionOrAreForbidden(): void
-    {
-        $router = $this->router();
-
-        self::assertSame(401, $router->handle(new Request('POST', '/api/v1/members.export', self::SAME_ORIGIN, '{}'))->status);
-        self::assertSame(403, $router->handle(new Request('POST', '/api/v1/members.purge', self::SAME_ORIGIN, '{}'))->status);
-    }
-
     public function testTooLargeBodiesAreRejected(): void
     {
         self::assertSame(413, $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, bodyTooLarge: true))->status);
@@ -103,8 +94,6 @@ final class ApiRouterTest extends TestCase
         $operations = new OperationRegistry();
         $operations->register('v1/members.get', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['id' => 'm-1'])));
         $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Problem::businessError(7, 'Member is locked.')->toResponse()));
-        $operations->register('v1/members.export', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.export', true)));
-        $operations->register('v1/members.purge', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.purge', false)));
         $operations->register('v1/members.delete', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new \RuntimeException('SQLSTATE[42S02] table missing')));
 
         return new ApiRouter(

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Core\Http\PublicApi;
 
 use Kcms\Core\Result\PublicApi\Unrecoverable;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 
 /**
  * An error response in the problem details format of RFC 9457
@@ -81,16 +80,6 @@ final readonly class Problem
     public static function forbidden(string $detail = 'You do not have the permission for this operation.'): self
     {
         return new self(403, 'Forbidden', $detail);
-    }
-
-    /**
-     * A failed permission check (ADR 027): 401 for an anonymous principal,
-     * which a session might give the permission, 403 for a user. The
-     * permission name is not revealed.
-     */
-    public static function fromAuthorizationFailure(AuthorizationFailed $failure): self
-    {
-        return self::permissionDenied($failure->principalIsAnonymous);
     }
 
     /**
