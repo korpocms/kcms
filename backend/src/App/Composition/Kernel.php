@@ -23,6 +23,10 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
+use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
+use Kcms\Core\Scheduler\PublicApi\Job;
+use Kcms\Core\Scheduler\PublicApi\Scheduler;
+use Kcms\Core\Scheduler\PublicApi\Trigger;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
@@ -30,6 +34,9 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
+use Kcms\Features\System\Domain\PublicApi\SystemFacade;
+use Kcms\Features\System\Domain\PublicApi\SystemPermission;
+use Kcms\Features\System\Presentation\Api\SystemApiEntry;
 
 /**
  * Builds the application for one request and handles it. The front
@@ -43,6 +50,9 @@ use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
  * Until the setup is finished (ADR 025), only the setup operations and
  * the health check are routed, and every caller is anonymous: the session
  * is not looked up, so no feature touches a database that may not exist.
+ *
+ * After the response, where the runtime can finish it early, the kernel
+ * runs due scheduled work (ADR 033); never before the setup is finished.
  */
 final class Kernel
 {
@@ -65,6 +75,10 @@ final class Kernel
     private ?AccessFacade $access = null;
 
     private ?InstallationFacade $installation = null;
+
+    private bool $schedulerResolved = false;
+
+    private ?Scheduler $scheduler = null;
 
     /**
      * @param array<string, string> $environment
@@ -102,7 +116,11 @@ final class Kernel
     {
         $retryAfter = $this->configuration()->updatePauseRetryAfter();
         if (null !== $retryAfter) {
-            return Problem::maintenance($retryAfter)->toResponse();
+            // The pause notice triggers the next update step (ADR 018,
+            // ADR 033), so the tick stays available during the pause.
+            $system = SystemApiEntry::TICK_OPERATION === OperationRegistry::operationId($request) ? $this->system() : null;
+
+            return null === $system ? Problem::maintenance($retryAfter)->toResponse() : $this->pauseRouter($system)->handle($request);
         }
 
         return $this->apiRouter()->handle($request);
@@ -208,6 +226,38 @@ final class Kernel
     }
 
     /**
+     * The scheduler (ADR 033), or null while no database is configured.
+     */
+    public function scheduler(): ?Scheduler
+    {
+        if (!$this->schedulerResolved) {
+            $persistence = $this->persistence();
+            $this->scheduler = null === $persistence ? null : new Scheduler(
+                $persistence,
+                $this->clock(),
+                $this->log()->channel('scheduler'),
+                $this->paths,
+                $this->jobs(),
+                $this->expiringTables(),
+            );
+            $this->schedulerResolved = true;
+        }
+
+        return $this->scheduler;
+    }
+
+    /**
+     * The System facade, or null while the setup is not finished or no
+     * database is configured.
+     */
+    public function system(): ?SystemFacade
+    {
+        $scheduler = $this->installation()->isInstalled() ? $this->scheduler() : null;
+
+        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security());
+    }
+
+    /**
      * The Installation facade: the setup flow and whether it is finished.
      */
     public function installation(): InstallationFacade
@@ -230,7 +280,7 @@ final class Kernel
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases()];
+        return [...AccessPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -242,6 +292,29 @@ final class Kernel
     private function visitorGrantablePermissions(): array
     {
         return [...AccessPermission::visitorGrantable()];
+    }
+
+    /**
+     * The jobs of the features (ADR 033). The scheduler adds its own
+     * expiry job.
+     *
+     * @return list<Job>
+     */
+    private function jobs(): array
+    {
+        return [];
+    }
+
+    /**
+     * The expiring tables of the core modules and features, whose expired
+     * rows the expiry job deletes (ADR 033): the log (ADR 035), sessions
+     * and login throttling records (ADR 030).
+     *
+     * @return list<ExpiringTable>
+     */
+    private function expiringTables(): array
+    {
+        return [new ExpiringTable(DatabaseLogSink::TABLE), ...AccessFacade::expiringTables()];
     }
 
     /**
@@ -279,6 +352,24 @@ final class Kernel
         );
     }
 
+    /**
+     * The router during the update pause: only the tick, for anonymous
+     * callers, so no session is looked up.
+     */
+    private function pauseRouter(SystemFacade $system): ApiRouter
+    {
+        $operations = new OperationRegistry();
+        $operations->registerRoutes(new SystemApiEntry($system));
+
+        return new ApiRouter(
+            $operations,
+            new OriginCheck($this->configuration()->instanceOrigins()),
+            new HealthCheck($this->persistence()),
+            new SessionAuthenticator(null, $this->security(), $this->log()),
+            $this->log()->channel('http'),
+        );
+    }
+
     private function operations(bool $installed): OperationRegistry
     {
         $operations = new OperationRegistry();
@@ -302,12 +393,17 @@ final class Kernel
         if (null !== $access) {
             $entries[] = new AccessApiEntry($access);
         }
+        $system = $installed ? $this->system() : null;
+        if (null !== $system) {
+            $entries[] = new SystemApiEntry($system);
+        }
 
         return $entries;
     }
 
     /**
-     * Runs the handler, sends its response, and writes the log after the
+     * Runs the handler, sends its response, runs due scheduled work if the
+     * runtime can finish the response first, and writes the log after the
      * response has reached the client. Errors that escape the handler,
      * such as an unreadable configuration file, become a bare 500.
      *
@@ -331,9 +427,42 @@ final class Kernel
         }
 
         $response->send('HEAD' !== $request->method);
-        if (function_exists('fastcgi_finish_request')) {
-            fastcgi_finish_request();
+        if (self::finishResponse() && null !== $log) {
+            $this->runDueWorkAfterResponse($log);
         }
         $log?->flush();
+    }
+
+    /**
+     * Ends the response for the client while PHP keeps running: under
+     * PHP-FPM and LiteSpeed. Elsewhere, due work waits for the browser's
+     * tick or cron (ADR 033).
+     */
+    private static function finishResponse(): bool
+    {
+        if (function_exists('fastcgi_finish_request')) {
+            return fastcgi_finish_request();
+        }
+        if (function_exists('litespeed_finish_request')) {
+            return litespeed_finish_request();
+        }
+
+        return false;
+    }
+
+    /**
+     * Runs due scheduled work after the response (ADR 033), also during
+     * the update pause, whose next step it may be (ADR 018). It never runs
+     * before the setup is finished.
+     */
+    private function runDueWorkAfterResponse(Log $log): void
+    {
+        try {
+            if ($this->installation()->isInstalled()) {
+                $this->scheduler()?->runDueWork(Trigger::Request);
+            }
+        } catch (\Throwable $error) {
+            $log->channel('scheduler')->critical('Scheduled work failed', ['exception' => $error]);
+        }
     }
 }

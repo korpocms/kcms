@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Integration\System;
+
+use Kcms\App\Composition\Kernel;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use Psr\Log\NullLogger;
+
+/**
+ * The triggers of the System feature through the kernel (ADR 033). Every
+ * response is checked against the bundled spec.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class SystemApiTest extends DatabaseTestCase
+{
+    private const string EMAIL = 'anna@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
+
+    private TemporaryDirectory $data;
+
+    /** @var list<Kernel> */
+    private array $kernels = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $jobStates = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->setAsideAccessRows();
+        $connection = $this->persistence->connection();
+        $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');
+        $connection->executeStatement('DELETE FROM core_scheduler_job');
+        $this->data = new TemporaryDirectory();
+        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']);
+        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = $this->persistence->connection();
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+        }
+        $connection->executeStatement('DELETE FROM core_scheduler_job');
+        foreach ($this->jobStates as $row) {
+            $connection->insert('core_scheduler_job', $row);
+        }
+        $this->restoreAccessRows();
+        $this->data->remove();
+        parent::tearDown();
+    }
+
+    public function testTheTickRunsDueWorkForAnyone(): void
+    {
+        $response = $this->call('v1/system.tick');
+
+        self::assertSame(200, $response->status);
+        self::assertSame('{}', $response->body);
+        self::assertSame(['core.expiry'], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+        self::assertFalse($this->kernel()->scheduler()?->isDue());
+
+        self::assertSame('{}', $this->call('v1/system.tick')->body);
+    }
+
+    public function testTheTickComesFromAnOriginOfTheInstallation(): void
+    {
+        self::assertSame(403, $this->call('v1/system.tick', origin: 'https://evil.example')->status);
+        self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+    }
+
+    public function testRunningTheJobsNeedsThePermission(): void
+    {
+        self::assertSame(401, $this->call('v1/system.jobs.run')->status);
+
+        $response = $this->call('v1/system.jobs.run', token: $this->login());
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['status' => 'ran', 'jobs' => [['id' => 'core.expiry', 'outcome' => 'done']]], self::body($response));
+        self::assertSame(['status' => 'ran', 'jobs' => []], self::body($this->call('v1/system.jobs.run', token: $this->login())));
+    }
+
+    public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
+    {
+        $token = $this->login();
+        new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]);
+
+        self::assertSame(200, $this->call('v1/system.tick')->status);
+        self::assertSame(['core.expiry'], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+        self::assertSame(503, $this->call('v1/system.jobs.run', token: $token)->status);
+        self::assertSame(503, $this->call('v1/access.session.get', token: $token)->status);
+    }
+
+    public function testBeforeTheSetupIsFinishedThereIsNoTick(): void
+    {
+        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'migrated']);
+
+        self::assertSame(404, $this->call('v1/system.tick')->status);
+        self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+    }
+
+    private function login(): string
+    {
+        $response = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        self::assertSame(1, preg_match('/^__Host-kcms-session=([A-Za-z0-9_-]{43});/', $response->header('Set-Cookie') ?? '', $match));
+
+        return $match[1];
+    }
+
+    /**
+     * @param array<string, string> $body
+     */
+    private function call(string $operation, array $body = [], ?string $token = null, string $origin = 'https://kcms.test'): Response
+    {
+        $headers = ['host' => 'kcms.test', 'origin' => $origin, 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $response = $this->kernel()->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));
+        if (!in_array($response->status, [404, 503], true)) {
+            ApiSpecification::bundled()->assertResponseMatches($operation, $response);
+        }
+
+        return $response;
+    }
+
+    private function kernel(): Kernel
+    {
+        $kernel = new Kernel(
+            new InstallationPaths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
+            array_filter(getenv(), is_string(...)),
+        );
+        // Its log is flushed and removed in tearDown(), before shutdown.
+        $this->kernels[] = $kernel;
+
+        return $kernel;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function body(Response $response): array
+    {
+        $body = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        return $body;
+    }
+}

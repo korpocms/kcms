@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\System\Presentation\Api;
+
+use Kcms\Core\Http\PublicApi\ApiRoutes;
+use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\OperationRegistry;
+use Kcms\Features\System\Domain\PublicApi\SystemFacade;
+use Kcms\Features\System\Presentation\Api\Controllers\JobsRunController;
+use Kcms\Features\System\Presentation\Api\Controllers\TickController;
+
+/**
+ * The API operations of the System feature (api/features/system.yaml).
+ */
+final readonly class SystemApiEntry implements ApiRoutes
+{
+    /**
+     * The operation that stays available during the update pause of
+     * ADR 018, so the pause notice can trigger the next step.
+     */
+    public const string TICK_OPERATION = 'v1/system.tick';
+
+    public function __construct(private SystemFacade $system) {}
+
+    public function registerRoutes(OperationRegistry $operations): void
+    {
+        $operations->register(self::TICK_OPERATION, fn (): OperationHandler => new TickController($this->system));
+        $operations->register('v1/system.jobs.run', fn (): OperationHandler => new JobsRunController($this->system));
+    }
+}
