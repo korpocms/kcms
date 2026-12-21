@@ -131,7 +131,7 @@ paths:
       operationId: v1/access.users.list
       summary: List the accounts.
       description: >-
-        Every account, ordered by display name. Needs access.users.manage.
+        Every account, ordered by display name. Needs access.users.administer.
       requestBody:
         required: true
         content:
@@ -157,7 +157,7 @@ paths:
       operationId: v1/access.users.setAdministrator
       summary: Grant or revoke administration.
       description: >-
-        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer.
       requestBody:
         required: true
         content:
@@ -189,7 +189,7 @@ paths:
       operationId: v1/access.users.setBlocked
       summary: Block or unblock an account.
       description: >-
-        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
       requestBody:
         required: true
         content:

@@ -168,7 +168,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(new UserReference('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
-        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::CreateUsers], []);
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::ManageUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
             {
@@ -204,7 +204,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
 
         $group = 'members.member:'.$fuchsMember;
-        self::assertSame(422, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['access.users.manage']], $admin)->status, 'Permissions reserved for administrators cannot be granted.');
+        self::assertSame(422, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['access.users.administer']], $admin)->status, 'Permissions reserved for administrators cannot be granted.');
         $granted = self::body($this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['registration.requests.manage']], $admin));
         self::assertSame(['registration.requests.manage'], $granted['permissions']);
 

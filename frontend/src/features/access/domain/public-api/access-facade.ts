@@ -15,7 +15,7 @@ export type AccessFacade = {
   login(email: string, password: string): Promise<LoginResult>;
   /** Ends the current session. It succeeds without a session as well. */
   logout(): Promise<void>;
-  /** Every account; needs access.users.manage. */
+  /** Every account; needs access.users.administer. */
   users(): Promise<readonly AccessAccount[]>;
   /** Grants or revokes administration of an account. */
   setAdministrator(

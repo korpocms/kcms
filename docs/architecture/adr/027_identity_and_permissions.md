@@ -171,7 +171,7 @@ Delete:
 -   A permission marked `adminOnly` is held by administrators only. No
     group can be granted it and no workflow can lend it (see below).
     Permissions that control accounts, the installation, or who holds
-    which permission are marked, for example `access.users.manage` and
+    which permission are marked, for example `access.users.administer` and
     `access.groupPermissions.manage`. Plugin permissions are never
     admin-only.
 -   `implies` lists cases of the same catalog that holding the
@@ -264,7 +264,7 @@ principal further permissions for one call:
 // App/Workflows/AccessRegistrationAccountCreator
 return $this->security->delegate(
     RegistrationPermission::Manage,
-    [AccessPermission::CreateUsers],
+    [AccessPermission::ManageUsers],
     fn (): string => $this->access->createUser($email, $displayName),
 );
 ```
@@ -454,6 +454,9 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Separate managing       Project stakeholders
+                          accounts from
+                          administering them
   2026-12-22              Let a permission imply  Project stakeholders
                           others of its catalog
   2026-12-22              Let groups grant        Project stakeholders

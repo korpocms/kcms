@@ -155,7 +155,7 @@ final class AccessFacade
      */
     public function users(): array
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        $this->security->require(AccessPermission::AdministerUsers);
         $principals = $this->assembly()->principalFactory();
 
         return array_map(
@@ -203,7 +203,7 @@ final class AccessFacade
      */
     public function createUser(string $email, string $displayName): string
     {
-        $this->security->require(AccessPermission::CreateUsers);
+        $this->security->require(AccessPermission::ManageUsers);
 
         try {
             $user = $this->assembly()->accounts()->createUser($email, $displayName);
@@ -223,7 +223,7 @@ final class AccessFacade
      */
     public function setAdministrator(string $userId, bool $administrator): void
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        $this->security->require(AccessPermission::AdministerUsers);
         $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator));
         $this->logger->info($administrator ? 'Administrator granted' : 'Administrator revoked', ['user' => $userId]);
     }
@@ -235,7 +235,7 @@ final class AccessFacade
      */
     public function setBlocked(string $userId, bool $blocked): void
     {
-        $this->security->require(AccessPermission::ManageUsers);
+        $this->security->require(AccessPermission::AdministerUsers);
         $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked));
         $this->logger->info($blocked ? 'User blocked' : 'User unblocked', ['user' => $userId]);
     }

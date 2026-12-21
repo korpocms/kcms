@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the accounts.
-     * @description Every account, ordered by display name. Needs access.users.manage.
+     * @description Every account, ordered by display name. Needs access.users.administer.
      */
     readonly post: operations["v1/access.users.list"];
     readonly delete?: never;
@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Grant or revoke administration.
-     * @description Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+     * @description Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer.
      */
     readonly post: operations["v1/access.users.setAdministrator"];
     readonly delete?: never;
@@ -112,7 +112,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Block or unblock an account.
-     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
      */
     readonly post: operations["v1/access.users.setBlocked"];
     readonly delete?: never;

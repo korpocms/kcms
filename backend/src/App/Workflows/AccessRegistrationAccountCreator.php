@@ -17,7 +17,7 @@ use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 /**
  * Creates the account of a registration request as a user of the Access
  * feature. Accepting a request includes creating its account, so the
- * caller who may handle requests is lent access.users.create for it
+ * caller who may handle requests is lent access.users.manage for it
  * (ADR 027).
  */
 final readonly class AccessRegistrationAccountCreator implements AccountCreator
@@ -29,7 +29,7 @@ final readonly class AccessRegistrationAccountCreator implements AccountCreator
 
     public function createAccount(string $email, string $displayName): string
     {
-        return $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::CreateUsers], function () use ($email, $displayName): string {
+        return $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::ManageUsers], function () use ($email, $displayName): string {
             try {
                 return $this->access->createUser($email, $displayName);
             } catch (UserCreationRejected $rejected) {

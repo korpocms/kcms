@@ -13,9 +13,9 @@ use Kcms\Core\Security\PublicApi\Permission;
  */
 enum AccessPermission: string implements Permission
 {
-    case ManageUsers = 'access.users.manage';
+    case AdministerUsers = 'access.users.administer';
     case ViewUsers = 'access.users.view';
-    case CreateUsers = 'access.users.create';
+    case ManageUsers = 'access.users.manage';
     case ManageGroupPermissions = 'access.groupPermissions.manage';
 
     public function permissionName(): string
@@ -45,9 +45,9 @@ enum AccessPermission: string implements Permission
     public function label(): string
     {
         return match ($this) {
-            self::ManageUsers => 'Konten administrieren',
+            self::AdministerUsers => 'Konten administrieren',
             self::ViewUsers => 'Konten ansehen',
-            self::CreateUsers => 'Konten verwalten',
+            self::ManageUsers => 'Konten verwalten',
             self::ManageGroupPermissions => 'Rechte vergeben',
         };
     }
@@ -58,9 +58,9 @@ enum AccessPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::ManageUsers => 'Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.',
+            self::AdministerUsers => 'Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.',
             self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
-            self::CreateUsers => 'Konten ansehen und ohne Passwort anlegen.',
+            self::ManageUsers => 'Konten ansehen und ohne Passwort anlegen.',
             self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Funktion gewährt.',
         };
     }
@@ -71,7 +71,7 @@ enum AccessPermission: string implements Permission
     public function isAdminOnly(): bool
     {
         return match ($this) {
-            self::ManageUsers, self::ManageGroupPermissions => true,
+            self::AdministerUsers, self::ManageGroupPermissions => true,
             default => false,
         };
     }
@@ -84,7 +84,7 @@ enum AccessPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::CreateUsers => [self::ViewUsers],
+            self::ManageUsers => [self::ViewUsers],
             default => [],
         };
     }
