@@ -255,7 +255,9 @@ The design system is an atomic design system in
     themes, the global reset, and the contrast pairs. Internal.
 -   **`icons/`:** the glyphs, as data: `IconGlyph` and the set in
     `glyphs.ts`. The drawings come from the `lucide` package (ISC
-    licence), which stays hidden behind them; `AtomIcon` draws a glyph.
+    licence), which stays hidden behind them. `glyph-svg.ts` holds the
+    one drawing of a glyph: `AtomIcon` uses it, and so do atoms that
+    show a glyph, since atoms may not render `AtomIcon`.
 -   **`atoms/`:** the smallest components, named `Atom*`, such as
     `AtomText`.
 -   **`molecules/`:** components composed of atoms, named `Mol*`.
@@ -626,6 +628,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Share one glyph drawing Project stakeholders
+                          helper among atoms
   2026-12-21              Allow the CheckboxField Project stakeholders
                           and SwitchField
                           containers

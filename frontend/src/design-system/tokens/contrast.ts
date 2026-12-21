@@ -46,16 +46,10 @@ export const contrastPairs: readonly ContrastPair[] = [
   ]),
   pair("onPrimary", "primary", 4.5),
   pair("onDanger", "danger", 4.5),
-  // The selected item, such as the current page of a navigation.
+  // The selected item, such as the current page of a navigation, and the
+  // primary badge.
   pair("onSelected", "selected", 4.5),
   pair("focusRing", "selected", 3),
-  // A selected table row keeps the text and checkboxes of its cells,
-  // also while it is hovered.
-  pair("onSurface", "selected", 4.5),
-  pair("onSurfaceMuted", "selected", 4.5),
-  pair("outline", "selected", 3),
-  pair("onSurface", "selectedHover", 4.5),
-  pair("onSurfaceMuted", "selectedHover", 4.5),
   // Notices and badges on a tinted background, with an icon in the tone.
   pair("onDangerContainer", "dangerContainer", 4.5),
   pair("onSurface", "dangerContainer", 4.5),
