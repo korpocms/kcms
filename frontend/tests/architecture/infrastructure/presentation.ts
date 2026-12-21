@@ -196,10 +196,7 @@ export function designSystemLayerOf(
   context: CheckContext,
   node: ts.Node,
 ): string | null {
-  const file = relativeTo(
-    context.repositoryRoot,
-    node.getSourceFile().fileName,
-  );
+  const file = sourcePathOf(context, node);
   return file === null ? null : layerOf(context, file);
 }
 

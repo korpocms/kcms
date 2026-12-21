@@ -118,6 +118,8 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 frontend/src/                 TypeScript, kebab-case
 ├── app/{composition,presentation,workflows,plugins}/
 ├── core/<module>/{public-api,internal}/
+├── design-system/            design system in layers (ADR 034)
+│   └── {primitives,tokens,icons,atoms,molecules,organisms,templates,root}/
 └── features/<feature>/
     ├── presentation/
     │   ├── entry/            screens mounted by app
@@ -128,7 +130,6 @@ frontend/src/                 TypeScript, kebab-case
     └── data-access/
 
 packages/                     outside both module graphs
-├── ui/                       design system, @kcms/ui, in layers below src/
 ├── plugin-api-php/           plugin contract, Kcms\PluginApi
 └── plugin-api-ts/            plugin contract and host API, @kcms/plugin-api
 
@@ -161,14 +162,12 @@ always use code in its own unit.
     way round. Both may use the modules listed in `uses` and the packages
     listed in `packages`. Only the plugin discovery and loader modules
     list the plugin contract package (ARCH-11).
--   A TypeScript package can be split into **layers**. Each layer is a
-    unit `package:<name>.<layer>` with a path relative to the package,
-    and may use the layers of its own package listed in `uses`, never
-    application code (ARCH-16). Units outside the package may name only
-    layers marked `exported`; the bare package selector, such as
-    `package:ui`, is invalid for a layered package. Layer edges are part
-    of the cycle check. PHP packages have no layers, because they are
-    checked by namespace; the PHP graph rejects them.
+-   `design-system:<layer>` names one layer of the design system. Each
+    layer may use only the layers below it; feature views and
+    `app/presentation` may use only its exported layers (ADR 034).
+-   `package:<name>` means a whole package. Packages have no layers; code
+    that needs layers lives in a source root as units, like the design
+    system.
 
 The tables below are generated from the JSON file by
 `tools/architecture/bin/render-tables.php`; do not edit them by hand. An
@@ -207,7 +206,7 @@ are not listed: their dependencies are the core module tables.
 | --- | --- | --- |
 | `feature:presentation.entry` | `features/{feature}/presentation/entry` | `feature:presentation.view-models`, `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
 | `feature:presentation.view-models` | `features/{feature}/presentation/view-models` | `feature:presentation.views`, `feature:domain.public-api`, `core:layer:cross-cutting` |
-| `feature:presentation.views` | `features/{feature}/presentation/views` | `feature:presentation.messages`, `core:i18n`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates` |
+| `feature:presentation.views` | `features/{feature}/presentation/views` | `feature:presentation.messages`, `core:i18n`, `design-system:icons`, `design-system:atoms`, `design-system:molecules`, `design-system:organisms`, `design-system:templates` |
 | `feature:presentation.messages` | `features/{feature}/presentation/messages` | `core:i18n` |
 | `feature:domain.public-api` | `features/{feature}/domain/public-api` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `feature:domain.assembly` | `features/{feature}/domain/internal/assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
@@ -217,22 +216,17 @@ are not listed: their dependencies are the core module tables.
 | `feature:domain.model` | `features/{feature}/domain/model` | nothing |
 | `feature:data-access` | `features/{feature}/data-access` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
 | `app:composition` | `app/composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.entry`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
-| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `core:i18n`, `package:ui.icons`, `package:ui.atoms`, `package:ui.molecules`, `package:ui.organisms`, `package:ui.templates`, `package:ui.root` |
+| `app:presentation` | `app/presentation` | `app:workflows`, `feature:presentation.entry`, `core:layer:cross-cutting`, `core:i18n`, `design-system:icons`, `design-system:atoms`, `design-system:molecules`, `design-system:organisms`, `design-system:templates`, `design-system:root` |
 | `app:workflows` | `app/workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
 | `app:plugins` | `app/plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:plugin-loader`, `core:layer:cross-cutting`, `package:plugin-api` |
-
-**TypeScript package `package:ui` layers** (path `packages/ui`):
-
-| Layer | Path | Exported | May use |
-| --- | --- | --- | --- |
-| `package:ui.primitives` | `src/primitives` | | nothing |
-| `package:ui.tokens` | `src/tokens` | | `package:ui.primitives` |
-| `package:ui.icons` | `src/icons` | yes | nothing |
-| `package:ui.atoms` | `src/atoms` | yes | `package:ui.tokens`, `package:ui.icons` |
-| `package:ui.molecules` | `src/molecules` | yes | `package:ui.atoms`, `package:ui.tokens`, `package:ui.icons` |
-| `package:ui.organisms` | `src/organisms` | yes | `package:ui.molecules`, `package:ui.atoms`, `package:ui.tokens`, `package:ui.icons` |
-| `package:ui.templates` | `src/templates` | yes | `package:ui.organisms`, `package:ui.molecules`, `package:ui.atoms`, `package:ui.tokens` |
-| `package:ui.root` | `src/root` | yes | `package:ui.tokens` |
+| `design-system:primitives` | `design-system/primitives` | nothing |
+| `design-system:tokens` | `design-system/tokens` | `design-system:primitives` |
+| `design-system:icons` | `design-system/icons` | nothing |
+| `design-system:atoms` | `design-system/atoms` | `design-system:tokens`, `design-system:icons` |
+| `design-system:molecules` | `design-system/molecules` | `design-system:atoms`, `design-system:tokens`, `design-system:icons` |
+| `design-system:organisms` | `design-system/organisms` | `design-system:molecules`, `design-system:atoms`, `design-system:tokens`, `design-system:icons` |
+| `design-system:templates` | `design-system/templates` | `design-system:organisms`, `design-system:molecules`, `design-system:atoms`, `design-system:tokens` |
+| `design-system:root` | `design-system/root` | `design-system:tokens` |
 
 **PHP core modules:**
 
@@ -548,6 +542,10 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Move the design system  Project stakeholders
+                          into frontend/src as
+                          design-system units;
+                          drop package layers
   2026-12-20              Write logs through sink Project stakeholders
                           ports (ADR 035)
   2026-12-20              Restrict the i18n core  Project stakeholders

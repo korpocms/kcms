@@ -5,15 +5,15 @@
   },
   {
     "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
-    "detail": "line 5: imports @vanilla-extract/css, a library that @kcms/ui hides"
+    "detail": "line 5: imports @vanilla-extract/css, a library that the design system hides"
   },
   {
     "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
-    "detail": "line 6: imports react-aria-components, a library that @kcms/ui hides"
+    "detail": "line 6: imports react-aria-components, a library that the design system hides"
   },
   {
     "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
-    "detail": "line 7: imports @kcms/ui/tokens/color-tokens, a part of @kcms/ui that it does not export"
+    "detail": "line 7: imports ../../../../design-system/tokens/color-tokens, a part of the design system that it does not export"
   },
   {
     "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
@@ -33,7 +33,7 @@
   },
   {
     "file": "features/alpha/presentation/views/alpha-view.tsx",
-    "detail": "line 8: imports @kcms/ui/tokens/color-tokens, a part of @kcms/ui that it does not export"
+    "detail": "line 8: imports ../../../../design-system/tokens/color-tokens, a part of the design system that it does not export"
   },
   {
     "file": "features/alpha/presentation/views/alpha-view.tsx",

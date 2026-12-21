@@ -20,15 +20,15 @@ const rule: ArchitectureRule = {
   name: "MoleculesCombineAtLeastTwoAtoms",
   matrixId: "ARCH-22",
   message: {
-    rule: "Every component exported from packages/ui/src/molecules renders at least two Atom* elements in its own body. The same atom rendered twice counts as two.",
+    rule: "Every component exported from frontend/src/design-system/molecules renders at least two Atom* elements in its own body. The same atom rendered twice counts as two.",
     why: "A molecule exists to combine atoms into one unit, such as a label with a field. A molecule that wraps a single atom only renames it and adds a layer to maintain, and it hides that the atom itself is missing a role.",
     howToFix:
       "Render the atoms the molecule combines in its own body. If it only wraps one atom, use the atom directly, or add the missing variation to the atom as a role.",
-    bad: `// packages/ui/src/molecules/title/mol-title.tsx
+    bad: `// design-system/molecules/title/mol-title.tsx
 export function MolTitle(props: { text: string }): ReactElement {
   return <AtomText text={props.text} font="title" />;
 }`,
-    good: `// packages/ui/src/molecules/labelled-value/mol-labelled-value.tsx
+    good: `// design-system/molecules/labelled-value/mol-labelled-value.tsx
 export function MolLabelledValue(props: { label: string; value: string }): ReactElement {
   return (
     <div>

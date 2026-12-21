@@ -4,7 +4,7 @@
     "detail": "belongs to no unit"
   },
   {
-    "file": "packages/ui/src/helpers/format.ts",
-    "detail": "belongs to no layer of package:ui"
+    "file": "design-system/helpers/format.ts",
+    "detail": "belongs to no unit"
   }
 ]

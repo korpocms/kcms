@@ -1,22 +1,22 @@
 [
   {
-    "file": "packages/ui/src/organisms/summary/org-summary.css.ts",
+    "file": "design-system/organisms/summary/org-summary.css.ts",
     "detail": "line 12: screen reads vars.space.screen, which only templates may use"
   },
   {
-    "file": "packages/ui/src/organisms/summary/org-summary.css.ts",
+    "file": "design-system/organisms/summary/org-summary.css.ts",
     "detail": "line 16: vars.space.screen reads vars.space.screen, which only templates may use"
   },
   {
-    "file": "packages/ui/src/organisms/summary/org-summary.css.ts",
+    "file": "design-system/organisms/summary/org-summary.css.ts",
     "detail": "line 17: contract.vars[\"space\"][\"screen\"] reads vars.space.screen, which only templates may use"
   },
   {
-    "file": "packages/ui/src/organisms/summary/org-summary.css.ts",
+    "file": "design-system/organisms/summary/org-summary.css.ts",
     "detail": "line 19: space.screen reads vars.space.screen, which only templates may use"
   },
   {
-    "file": "packages/ui/src/organisms/summary/org-summary.css.ts",
+    "file": "design-system/organisms/summary/org-summary.css.ts",
     "detail": "line 23: vars.space[group] can read vars.space.screen, which only templates may use"
   }
 ]

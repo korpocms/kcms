@@ -1,10 +1,10 @@
 [
   {
-    "file": "packages/ui/src/atoms/button/button-label.ts",
-    "detail": "line 5: imports core/logging/public-api/logger.ts, which is application code (package:ui)"
+    "file": "packages/plugin-api-ts/host-logger.ts",
+    "detail": "line 2: imports core/logging/public-api/logger.ts, which is application code (package:plugin-api)"
   },
   {
-    "file": "packages/ui/src/atoms/count/atom-count.tsx",
-    "detail": "line 2: imports @tanstack/react-query, which only the application may use (package:ui)"
+    "file": "design-system/atoms/count/atom-count.tsx",
+    "detail": "line 2: imports @tanstack/react-query, which only the application may use"
   }
 ]

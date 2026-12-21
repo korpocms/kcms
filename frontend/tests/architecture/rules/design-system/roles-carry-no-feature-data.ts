@@ -18,13 +18,13 @@ const rule: ArchitectureRule = {
   name: "RolesCarryNoFeatureData",
   matrixId: "ARCH-22",
   message: {
-    rule: 'Every file in a roles/ folder of packages/ui exports only type aliases that are a string literal or a union of string literals, such as "title" | "body". No objects, functions, React nodes, icons, numbers, or values.',
+    rule: 'Every file in a roles/ folder of frontend/src/design-system exports only type aliases that are a string literal or a union of string literals, such as "title" | "body". No objects, functions, React nodes, icons, numbers, or values.',
     why: "A role chooses one of a fixed set of looks. If it carried data, such as a label, an icon, or a callback, components would grow feature logic and one-off variations, and the role would stop being a short, reviewable list of what the design system offers.",
     howToFix:
       "Make the role a union of string literals that name the variations. Pass the data the component shows, such as a text or an icon, as a separate prop.",
-    bad: `// packages/ui/src/atoms/badge/roles/badge-tone-role.ts
+    bad: `// design-system/atoms/badge/roles/badge-tone-role.ts
 export type BadgeToneRole = { color: string; icon: ReactNode };`,
-    good: `// packages/ui/src/atoms/badge/roles/badge-tone-role.ts
+    good: `// design-system/atoms/badge/roles/badge-tone-role.ts
 export type BadgeToneRole = "neutral" | "success" | "danger";`,
   },
   check(context) {

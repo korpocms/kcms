@@ -56,7 +56,7 @@ const rule: ArchitectureRule = {
   name: "ComponentsAboveAtomsUseAtoms",
   matrixId: "ARCH-23",
   message: {
-    rule: `The *.tsx files of molecules/, organisms/, and templates/ in packages/ui/src render none of the HTML elements that atoms wrap: ${[...ATOM_ELEMENTS].join(", ")}. Structural elements such as div, section, header, footer, main, nav, aside, ul, ol, and li are allowed.`,
+    rule: `The *.tsx files of molecules/, organisms/, and templates/ in frontend/src/design-system render none of the HTML elements that atoms wrap: ${[...ATOM_ELEMENTS].join(", ")}. Structural elements such as div, section, header, footer, main, nav, aside, ul, ol, and li are allowed.`,
     why: "Atoms are the only place where text, controls, links, and media get their tokens, roles, and accessible behaviour (ADR 034). A raw element above the atoms has none of them, so it looks and behaves differently from the same thing elsewhere, and a change to the atom misses it.",
     howToFix:
       "Render the atom for the element, such as AtomText with the element role instead of <h2> or <span>. If no atom fits, add one in atoms/ with a role for the variation.",

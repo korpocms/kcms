@@ -7,14 +7,11 @@ namespace Kcms\Tools\Architecture;
 use Kcms\Tools\Architecture\AllowList\AllowList;
 use Kcms\Tools\Architecture\AllowList\CoreModule;
 use Kcms\Tools\Architecture\AllowList\Graph;
-use Kcms\Tools\Architecture\AllowList\PackageDefinition;
-use Kcms\Tools\Architecture\AllowList\PackageLayer;
 
 /**
  * Renders the summary tables of ADR 026 from the allow-list: for each
- * runtime the units with what they may use, for each layered package its
- * layers with what they may use, and the core modules with their layer
- * and what they use.
+ * runtime the units with what they may use, and the core modules with
+ * their layer and what they use.
  */
 final class TableRenderer
 {
@@ -52,13 +49,6 @@ final class TableRenderer
             $sections[] = self::unitTable(self::RUNTIME_NAMES[$runtime], $allowList->graph($runtime));
         }
         foreach (AllowList::RUNTIMES as $runtime) {
-            foreach ($allowList->graph($runtime)->packages() as $package) {
-                if ([] !== $package->layers) {
-                    $sections[] = self::layerTable(self::RUNTIME_NAMES[$runtime], $package);
-                }
-            }
-        }
-        foreach (AllowList::RUNTIMES as $runtime) {
             $sections[] = self::coreTable(self::RUNTIME_NAMES[$runtime], $allowList->graph($runtime));
         }
 
@@ -78,19 +68,6 @@ final class TableRenderer
 
         return sprintf("**%s units** (root `%s`):\n\n", $runtimeName, $graph->root())
             .self::table(['Unit', 'Path', 'May use'], $rows);
-    }
-
-    private static function layerTable(string $runtimeName, PackageDefinition $package): string
-    {
-        $rows = array_map(static fn (PackageLayer $layer): array => [
-            self::code($layer->id),
-            self::code($layer->path),
-            $layer->exported ? 'yes' : '',
-            self::list(array_map(static fn (string $used): string => $package->id.'.'.$used, $layer->uses)),
-        ], array_values($package->layers));
-
-        return sprintf("**%s package `%s` layers** (path `%s`):\n\n", $runtimeName, $package->id, $package->path)
-            .self::table(['Layer', 'Path', 'Exported', 'May use'], $rows);
     }
 
     private static function coreTable(string $runtimeName, Graph $graph): string

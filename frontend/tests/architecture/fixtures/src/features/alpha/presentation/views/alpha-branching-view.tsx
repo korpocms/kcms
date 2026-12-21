@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
-import { AtomChip } from "@kcms/ui/atoms/chip/atom-chip.tsx";
-import { TemplatePage } from "@kcms/ui/templates/page/template-page.tsx";
+import { AtomChip } from "../../../../design-system/atoms/chip/atom-chip.tsx";
+import { TemplatePage } from "../../../../design-system/templates/page/template-page.tsx";
 
 type AlphaBranchingState = {
   readonly name: string;

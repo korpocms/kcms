@@ -17,13 +17,13 @@ const rule: ArchitectureRule = {
   name: "AtomicComponentsUseLayerPrefix",
   matrixId: "ARCH-22",
   message: {
-    rule: 'Every component exported from packages/ui/src/atoms, molecules, organisms, or templates starts with the prefix of its layer, followed by a capital letter: "Atom", "Mol", "Org", or "Template".',
+    rule: 'Every component exported from frontend/src/design-system/atoms, molecules, organisms, or templates starts with the prefix of its layer, followed by a capital letter: "Atom", "Mol", "Org", or "Template".',
     why: "The prefix shows at every use which layer a component comes from, so a view or a review sees at a glance whether a molecule really combines atoms or a template is used as a page layout. The rules that keep the layers apart, such as atoms not composing atoms, rely on these names.",
     howToFix:
       "Rename the component with the prefix of the layer its file is in, or move the file to the layer whose prefix the name has. Rename the file to match, in kebab-case.",
-    bad: `// packages/ui/src/molecules/search/search-bar.tsx
+    bad: `// design-system/molecules/search/search-bar.tsx
 export function SearchBar(props: { label: string }): ReactElement {`,
-    good: `// packages/ui/src/molecules/search/mol-search-bar.tsx
+    good: `// design-system/molecules/search/mol-search-bar.tsx
 export function MolSearchBar(props: { label: string }): ReactElement {`,
   },
   check(context) {

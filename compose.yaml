@@ -72,12 +72,10 @@ services:
       - .:/workspace
       - node-modules:/workspace/node_modules
       - frontend-workspace-node-modules:/workspace/frontend/node_modules
-      - ui-workspace-node-modules:/workspace/packages/ui/node_modules
 
 volumes:
   database-data:
     name: ${COMPOSE_PROJECT_NAME:-kcms-manual}-${DB_ENGINE:-mariadb}-database-data
   node-modules:
   frontend-workspace-node-modules:
-  ui-workspace-node-modules:
   installation-storage:

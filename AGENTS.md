@@ -40,8 +40,7 @@ marked as proposed. Do not work around them; propose an ADR change instead.
 ```text
 api/              OpenAPI spec of the first-party API
 backend/          PHP application code, tests, and Composer/PHPStan config
-frontend/         React app, Storybook stories, and Playwright e2e tests
-packages/ui/      @kcms/ui design system package, an npm workspace
+frontend/         React app, design system, Storybook stories, and e2e tests
 public/           Web root: public and API front controllers, .htaccess rules
 docker/           Images for Apache, PHP-FPM, and the e2e runner
 compose*.yaml     Local development, built-app, and e2e environments

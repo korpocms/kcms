@@ -3,8 +3,8 @@
 // texts from messages, passes roles as literals, and returns a template
 // in every case.
 import type { ReactElement } from "react";
-import { AtomChip } from "@kcms/ui/atoms/chip/atom-chip.tsx";
-import { TemplatePage } from "@kcms/ui/templates/page/template-page.tsx";
+import { AtomChip } from "../../../../design-system/atoms/chip/atom-chip.tsx";
+import { TemplatePage } from "../../../../design-system/templates/page/template-page.tsx";
 import { alphaMessages } from "../messages/alpha-messages";
 
 export type AlphaMembersState =

@@ -27,22 +27,10 @@ const minimalGraph = {
   allow: {},
 };
 
-const layeredPackage = {
-  path: "packages/ui",
-  module: "@kcms/ui",
-  layers: {
-    tokens: { path: "src/tokens", uses: [] },
-    atoms: { path: "src/atoms", uses: ["tokens"], exported: true },
-  },
+const pluginApiPackage = {
+  path: "packages/plugin-api-ts",
+  module: "@kcms/plugin-api",
 };
-
-function layeredGraph(allowed: string[]): unknown {
-  return {
-    ...minimalGraph,
-    packages: { "package:ui": layeredPackage },
-    allow: { "app:composition": allowed },
-  };
-}
 
 describe("parseAllowList", () => {
   test("accepts a minimal graph", () => {
@@ -73,117 +61,41 @@ describe("parseAllowList", () => {
       /must be a relative path/,
     ],
     [
-      "a layer that uses a layer of no package",
+      "a package with layers",
       {
         ...minimalGraph,
-        packages: {
-          "package:ui": {
-            ...layeredPackage,
-            layers: { atoms: { path: "src/atoms", uses: ["tokens"] } },
-          },
-        },
+        packages: { "package:plugin-api": { ...pluginApiPackage, layers: {} } },
       },
-      /Layer "package:ui.atoms" uses unknown layer "tokens"/,
-    ],
-    [
-      "a layer whose exported field is no boolean",
-      {
-        ...minimalGraph,
-        packages: {
-          "package:ui": {
-            ...layeredPackage,
-            layers: {
-              atoms: { path: "src/atoms", uses: [], exported: "yes" },
-            },
-          },
-        },
-      },
-      /"graphs.typescript.packages.package:ui.layers.atoms.exported" must be a boolean/,
+      /unknown fields: layers/,
     ],
   ])("rejects %s", (_, typescript, error) => {
     expect(() => parseAllowList(minimalAllowList(typescript))).toThrow(error);
   });
-
-  test("rejects package layers in the php graph", () => {
-    expect(() =>
-      parseAllowList({
-        description: "Test",
-        version: 1,
-        graphs: {
-          php: {
-            ...minimalGraph,
-            namespace: "Kcms",
-            packages: {
-              "package:plugin-api": {
-                path: "packages/plugin-api-php",
-                namespace: "Kcms\\PluginApi",
-                layers: {},
-              },
-            },
-          },
-        },
-      }),
-    ).toThrow(/only packages of the typescript graph can have layers/);
-  });
 });
 
-describe("package layers", () => {
-  const parse = (allowed: string[]) => {
-    const parsed = parseAllowList(minimalAllowList(layeredGraph(allowed)));
-    const typescript = parsed.get("typescript");
-    if (typescript === undefined) {
-      throw new Error("The test graph has no typescript graph.");
-    }
-    return typescript;
-  };
+describe("packages", () => {
+  const parsed = parseAllowList(
+    minimalAllowList({
+      ...minimalGraph,
+      packages: { "package:plugin-api": pluginApiPackage },
+      allow: { "app:composition": ["package:plugin-api"] },
+    }),
+  ).get("typescript");
+  if (parsed === undefined) {
+    throw new Error("The test graph has no typescript graph.");
+  }
 
-  test("adds the uses of each layer as edges", () => {
-    expect(expandedEdges(parse(["package:ui.atoms"]))).toEqual([
-      { from: "app:composition", to: "package:ui.atoms" },
-      { from: "package:ui.atoms", to: "package:ui.tokens" },
+  test("adds an edge to an allowed package", () => {
+    expect(expandedEdges(parsed)).toEqual([
+      { from: "app:composition", to: "package:plugin-api" },
     ]);
   });
 
-  test("lets a layer use only the layers in its uses", () => {
+  test("resolves package files to their package", () => {
     expect(
-      allowedTargets(parse([]), {
-        unitId: "package:ui.atoms",
-        feature: null,
-        core: null,
-      }).map(describeTarget),
-    ).toEqual(["package:ui.tokens"]);
-  });
-
-  test.each([
-    [
-      "the bare selector of a layered package",
-      "package:ui",
-      /allows package "package:ui", which has layers; allow its exported layers instead: "package:ui.atoms"/,
-    ],
-    [
-      "a layer that is not exported",
-      "package:ui.tokens",
-      /allows layer "package:ui.tokens", which package "package:ui" does not export/,
-    ],
-    [
-      "an unknown layer",
-      "package:ui.organisms",
-      /allows unknown selector "package:ui.organisms"/,
-    ],
-  ])("rejects %s from outside the package", (_, selector, error) => {
-    expect(() => expandedEdges(parse([selector]))).toThrow(error);
-  });
-
-  test("resolves package files to their layer", () => {
-    const layered = parse([]);
-
-    expect(
-      resolvePackageFile(layered, "packages/ui/src/atoms/text/atom-text.tsx"),
-    ).toEqual({ unitId: "package:ui.atoms", feature: null, core: null });
-    expect(
-      resolvePackageFile(layered, "packages/ui/vite.config.ts"),
-    ).toBeNull();
-    expect(resolvePackageFile(layered, "frontend/src/main.tsx")).toBeNull();
+      resolvePackageFile(parsed, "packages/plugin-api-ts/src/plugin-api.ts"),
+    ).toEqual({ unitId: "package:plugin-api", feature: null, core: null });
+    expect(resolvePackageFile(parsed, "frontend/src/main.tsx")).toBeNull();
   });
 });
 

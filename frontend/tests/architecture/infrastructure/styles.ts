@@ -1,34 +1,30 @@
+import path from "node:path";
 import ts from "typescript";
-import { resolvePackageFile } from "./allow-list";
 import type { CheckContext } from "./architecture-rule";
-import { packageSourceFiles, type SourceFile } from "./source-files";
+import { designSystemDirectory, layerOf } from "./design-system";
+import { filesOnDisk, type SourceFile } from "./source-files";
 
 /**
- * Syntax access for the rules about how @kcms/ui styles its components:
- * the layer of each file, the literal values in style files, and the
- * design tokens that code reads.
+ * Syntax access for the rules about how the design system styles its
+ * components: the layer of each file, the literal values in style files,
+ * and the design tokens that code reads.
  */
 
-const UI_PACKAGE = "package:ui";
-
 /**
- * A file of @kcms/ui with the name of its layer, such as "atoms", or null
- * for a file in no layer.
+ * A file of the design system with the name of its layer, such as
+ * "atoms", or null for a file in no layer.
  */
 export type UiFile = SourceFile & { readonly layer: string | null };
 
 /**
- * The files of @kcms/ui, read from disk, with their layers. Paths are
- * relative to the repository root.
+ * The files of the design system, read from disk, with their layers.
+ * Paths are relative to the source root.
  */
 export function uiFiles(context: CheckContext): UiFile[] {
-  return packageSourceFiles(context, UI_PACKAGE).map((source) => {
-    const unit = resolvePackageFile(context.graph, source.file);
-    const layer =
-      unit === null || !unit.unitId.startsWith(`${UI_PACKAGE}.`)
-        ? null
-        : unit.unitId.slice(UI_PACKAGE.length + 1);
-    return { ...source, layer };
+  const directory = designSystemDirectory(context);
+  return filesOnDisk(path.join(context.sourceRoot, directory)).map((source) => {
+    const file = `${directory}/${source.file}`;
+    return { ...source, file, layer: layerOf(context, file) };
   });
 }
 

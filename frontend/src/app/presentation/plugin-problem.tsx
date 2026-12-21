@@ -1,5 +1,5 @@
-import { glyphs } from "@kcms/ui/icons/glyphs.ts";
-import { OrgEmptyState } from "@kcms/ui/organisms/empty-state/org-empty-state.tsx";
+import { glyphs } from "../../design-system/icons/glyphs.ts";
+import { OrgEmptyState } from "../../design-system/organisms/empty-state/org-empty-state.tsx";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";

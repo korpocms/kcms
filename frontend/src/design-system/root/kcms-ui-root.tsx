@@ -12,7 +12,7 @@ import { root } from "./kcms-ui-root.css.ts";
 export type ColorScheme = "system" | "light" | "dark";
 
 /**
- * The root of every UI built with @kcms/ui. It sets the theme and the
+ * The root of every UI built with the design system. It sets the theme and the
  * locale for everything inside it, and renders overlays such as popovers
  * and dialogs inside itself, so they keep the theme.
  */

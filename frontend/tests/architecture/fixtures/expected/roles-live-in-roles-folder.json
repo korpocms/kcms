@@ -1,10 +1,10 @@
 [
   {
-    "file": "packages/ui/src/atoms/chip/chip-types.ts",
+    "file": "design-system/atoms/chip/chip-types.ts",
     "detail": "line 2: exports ChipShapeRole outside a roles/ folder directly inside a component folder"
   },
   {
-    "file": "packages/ui/src/atoms/chip/roles/chip-size-role.ts",
+    "file": "design-system/atoms/chip/roles/chip-size-role.ts",
     "detail": "line 5: exports chipSizes; a file in roles/ exports only types named *Role"
   }
 ]

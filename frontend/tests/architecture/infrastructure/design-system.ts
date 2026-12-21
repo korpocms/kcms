@@ -1,23 +1,28 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import {
-  type PackageDefinition,
-  type PackageLayer,
-  resolvePackageFile,
-} from "./allow-list";
+import { resolve } from "./allow-list";
 import type { CheckContext, Violation } from "./architecture-rule";
 import { filesOnDisk, lineOf, program } from "./source-files";
 
 /**
- * Access to the design system @kcms/ui (ADR 034) for the rules of
- * ARCH-22: its files with their layer, its exported components with their
- * props, and the elements they render. The files come from the program of
- * the package's own tsconfig, so rules can use the type checker; without
- * one, as in the fixture tree, the context's tsconfig must include them.
+ * Access to the design system (ADR 034) for the rules of ARCH-22: its
+ * layers, its files with their layer, its exported components with their
+ * props, and the elements they render. Its files come from the program of
+ * the context's tsconfig, so rules can use the type checker.
  */
 
-export const DESIGN_SYSTEM = "package:ui";
+const UNIT_PREFIX = "design-system:";
+
+/**
+ * A layer of the design system: a unit "design-system:<name>" with a path
+ * relative to the source root. An exported layer is one that some unit
+ * outside the design system may use.
+ */
+export type DesignSystemLayer = {
+  readonly name: string;
+  readonly path: string;
+  readonly exported: boolean;
+};
 
 /**
  * The name prefix of the components of each atomic layer.
@@ -87,45 +92,62 @@ export type JsxElementName = {
   readonly node: ts.JsxOpeningLikeElement;
 };
 
-export function designSystemPackage(context: CheckContext): PackageDefinition {
-  const definition = context.graph.packages.get(DESIGN_SYSTEM);
-  if (definition === undefined) {
-    throw new Error(`Package "${DESIGN_SYSTEM}" is not in the allow-list.`);
+export function designSystemLayers(context: CheckContext): DesignSystemLayer[] {
+  const layers = context.graph.units.filter((unit) =>
+    unit.id.startsWith(UNIT_PREFIX),
+  );
+  if (layers.length === 0) {
+    throw new Error("The allow-list has no design-system units.");
   }
-  return definition;
+  return layers.map((unit) => ({
+    name: unit.id.slice(UNIT_PREFIX.length),
+    path: unit.pathPattern,
+    exported: [...context.graph.allow].some(
+      ([from, targets]) =>
+        !from.startsWith(UNIT_PREFIX) && targets.includes(unit.id),
+    ),
+  }));
 }
 
 /**
  * The layers of the design system that consumers can import.
  */
-export function exportedLayers(context: CheckContext): PackageLayer[] {
-  return [...designSystemPackage(context).layers.values()].filter(
-    (layer) => layer.exported,
-  );
+export function exportedLayers(context: CheckContext): DesignSystemLayer[] {
+  return designSystemLayers(context).filter((layer) => layer.exported);
 }
 
 /**
- * Every TypeScript file of the design system on disk, sorted by path,
- * with its syntax from the program of the package.
+ * The directory of the design system relative to the source root: the
+ * parent directory of its layers.
+ */
+export function designSystemDirectory(context: CheckContext): string {
+  const [first] = designSystemLayers(context);
+  return path.posix.dirname(first?.path ?? "");
+}
+
+/**
+ * Every TypeScript file of the design system on disk, sorted by path
+ * relative to the source root, with its syntax from the program of the
+ * context.
  */
 export function packageFiles(context: CheckContext): DesignSystemFile[] {
-  const definition = designSystemPackage(context);
-  const compiled = packageProgram(context, definition);
+  const directory = designSystemDirectory(context);
+  const compiled = program(context);
   const checker = compiled.getTypeChecker();
-  return filesOnDisk(path.join(context.repositoryRoot, definition.path)).map(
+  return filesOnDisk(path.join(context.sourceRoot, directory)).map(
     ({ file }) => {
-      const repositoryPath = `${definition.path}/${file}`;
+      const sourcePath = `${directory}/${file}`;
       const syntax = compiled.getSourceFile(
-        path.join(context.repositoryRoot, repositoryPath),
+        path.join(context.sourceRoot, sourcePath),
       );
       if (syntax === undefined) {
         throw new Error(
-          `"${repositoryPath}" is not part of the program of ${DESIGN_SYSTEM}; include it in its tsconfig.`,
+          `"${sourcePath}" is not part of the program of ${context.tsconfig}; include it there.`,
         );
       }
       return {
-        file: repositoryPath,
-        layer: layerOf(context, repositoryPath),
+        file: sourcePath,
+        layer: layerOf(context, sourcePath),
         syntax,
         checker,
       };
@@ -156,13 +178,12 @@ export function designSystemFiles(
 
 /**
  * The name of the layer of the design system that the file, relative to
- * the repository root, belongs to, or null.
+ * the source root, belongs to, or null.
  */
 export function layerOf(context: CheckContext, file: string): string | null {
-  const unit = resolvePackageFile(context.graph, file);
-  const prefix = `${DESIGN_SYSTEM}.`;
-  return unit?.unitId.startsWith(prefix)
-    ? unit.unitId.slice(prefix.length)
+  const unit = resolve(context.graph, file);
+  return unit?.unitId.startsWith(UNIT_PREFIX)
+    ? unit.unitId.slice(UNIT_PREFIX.length)
     : null;
 }
 
@@ -176,9 +197,8 @@ export function inComponentFolder(
   file: string,
   folder: string,
 ): boolean {
-  const definition = designSystemPackage(context);
   return exportedLayers(context).some((layer) => {
-    const prefix = `${definition.path}/${layer.path}/`;
+    const prefix = `${layer.path}/`;
     if (!file.startsWith(prefix)) {
       return false;
     }
@@ -400,18 +420,4 @@ function jsxElementName(
       ? checker.getAliasedSymbol(symbol).name
       : tag.text;
   return { name: declared, intrinsic: false, node };
-}
-
-function packageProgram(
-  context: CheckContext,
-  definition: PackageDefinition,
-): ts.Program {
-  const tsconfig = path.join(
-    context.repositoryRoot,
-    definition.path,
-    "tsconfig.json",
-  );
-  return existsSync(tsconfig)
-    ? program({ ...context, tsconfig })
-    : program(context);
 }

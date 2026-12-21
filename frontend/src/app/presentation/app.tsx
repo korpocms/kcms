@@ -1,4 +1,4 @@
-import { KcmsUiRoot } from "@kcms/ui/root/kcms-ui-root.tsx";
+import { KcmsUiRoot } from "../../design-system/root/kcms-ui-root.tsx";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import type { ReactElement } from "react";

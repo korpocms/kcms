@@ -31,17 +31,17 @@ const TEMPLATE_PREFIX = LAYER_PREFIXES.get(TEMPLATES) ?? "Template";
  * design system. The screens are the views that the entry screens of a
  * feature render, found through the type checker, and the *Page
  * components of app/presentation. Each returns a Template* element of
- * @kcms/ui from every return statement; views branch only with a switch
+ * the design system from every return statement; views branch only with a switch
  * (ViewsBranchOnlyWithExhaustiveSwitch), so every branch is a return.
  */
 const rule: ArchitectureRule = {
   name: "ScreensUseTemplates",
   matrixId: "ARCH-24",
   message: {
-    rule: "Every view that an entry screen in features/<feature>/presentation/entry renders, and every *Page component in app/presentation, returns an element of a Template* component from the templates layer of @kcms/ui in every return statement.",
+    rule: "Every view that an entry screen in features/<feature>/presentation/entry renders, and every *Page component in app/presentation, returns an element of a Template* component from the templates layer of the design system in every return statement.",
     why: "Templates own the page layout: the screen padding, the width of the content, and how it adapts between a phone and a desktop (ADR 034). A screen without a template lays itself out on its own, so screens drift apart and a layout change misses it.",
     howToFix:
-      "Return a template from the screen and pass the content into its slots, such as <TemplateCenteredContent content={…} />. Return a template in every case of the switch. If no template fits, add one to the templates layer of @kcms/ui.",
+      "Return a template from the screen and pass the content into its slots, such as <TemplateCenteredContent content={…} />. Return a template in every case of the switch. If no template fits, add one to the templates layer of the design system.",
     bad: `export function MembersView(props: { state: MembersState }): ReactElement {
   return <OrgEmptyState glyph={glyphs.info} title={…} message={…} />;
 }`,

@@ -3,7 +3,6 @@ import {
   allowedTargets,
   describeTarget,
   describeUnit,
-  type PackageDefinition,
   type ResolvedUnit,
   resolve,
   resolvePackageFile,
@@ -21,8 +20,7 @@ import { relativeTo } from "./source-files";
  * Returns why the source unit may not depend on the target file, or null
  * if it may. Files outside the source root count only if they belong to a
  * package of the allow-list; npm packages other than the @kcms packages
- * are not governed by it. In a layered package, the target file's layer
- * counts.
+ * are not governed by it.
  */
 export function checkDependency(
   context: CheckContext,
@@ -31,27 +29,16 @@ export function checkDependency(
 ): string | null {
   const target = relativeTo(context.sourceRoot, targetPath);
   if (target === null) {
-    const packageFile = packageFileOf(context, targetPath);
-    if (packageFile === null) {
-      return null;
-    }
-    const { definition, file, unit } = packageFile;
-    if (unit === null) {
-      return `imports ${file}, which belongs to no layer of ${definition.id}`;
-    }
-    if (sameUnit(source, unit)) {
+    const packageId = packageOf(context, targetPath);
+    if (packageId === null || packageId === source.unitId) {
       return null;
     }
     const allowed = allowedTargets(context.graph, source).some(
-      (candidate) =>
-        candidate.kind === "package" && candidate.id === unit.unitId,
+      (candidate) => candidate.kind === "package" && candidate.id === packageId,
     );
-    if (allowed) {
-      return null;
-    }
-    const imported =
-      definition.layers.size === 0 ? unit.unitId : `${file} (${unit.unitId})`;
-    return `imports ${imported}, which ${describeUnit(source)} may not use`;
+    return allowed
+      ? null
+      : `imports ${packageId}, which ${describeUnit(source)} may not use`;
   }
 
   const targetUnit = resolve(context.graph, target);
@@ -98,41 +85,23 @@ function sameUnit(a: ResolvedUnit, b: ResolvedUnit): boolean {
 }
 
 /**
- * The allow-list package a file outside the source root belongs to: by its
- * declared path, or by its module name when it is installed in
- * node_modules. The file is returned relative to the repository root, as
- * if it were in the package's declared path, with its unit: the package,
- * its layer, or null for a file in no layer of a layered package.
+ * The ID of the allow-list package a file outside the source root belongs
+ * to: by its declared path, or by its module name when it is installed in
+ * node_modules. Null for a file of no package.
  */
-function packageFileOf(
-  context: CheckContext,
-  file: string,
-): {
-  definition: PackageDefinition;
-  file: string;
-  unit: ResolvedUnit | null;
-} | null {
+function packageOf(context: CheckContext, file: string): string | null {
   const normalized = file.split(path.sep).join("/");
   for (const definition of context.graph.packages.values()) {
     const directory = path.join(context.repositoryRoot, definition.path);
     const relative = path.relative(directory, file);
-    let packagePath: string | null = null;
     if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
-      packagePath = relative.split(path.sep).join("/");
-    } else if (definition.module !== null) {
-      const installed = `/node_modules/${definition.module}/`;
-      const index = normalized.indexOf(installed);
-      if (index !== -1) {
-        packagePath = normalized.slice(index + installed.length);
-      }
+      return definition.id;
     }
-    if (packagePath !== null) {
-      const repositoryPath = `${definition.path}/${packagePath}`;
-      return {
-        definition,
-        file: repositoryPath,
-        unit: resolvePackageFile(context.graph, repositoryPath),
-      };
+    if (
+      definition.module !== null &&
+      normalized.includes(`/node_modules/${definition.module}/`)
+    ) {
+      return definition.id;
     }
   }
   return null;

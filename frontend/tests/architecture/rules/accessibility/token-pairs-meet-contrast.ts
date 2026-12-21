@@ -4,8 +4,8 @@ import type {
   CheckContext,
   Violation,
 } from "../../infrastructure/architecture-rule";
+import { designSystemLayers } from "../../infrastructure/design-system";
 
-const UI_PACKAGE = "package:ui";
 const TOKENS_LAYER = "tokens";
 const THEMES = ["light", "dark"] as const;
 
@@ -24,13 +24,13 @@ type Contrast = {
  * ARCH-27 for the design tokens: every pair of colour tokens listed in
  * the tokens' contrast.ts meets its minimum contrast ratio in every theme.
  * The theme values and the pairs are plain modules without vanilla-extract,
- * so the rule imports them from the tokens layer of @kcms/ui directly.
+ * so the rule imports them from the tokens layer of the design system directly.
  */
 const rule: ArchitectureRule = {
   name: "TokenPairsMeetContrast",
   matrixId: "ARCH-27",
   message: {
-    rule: "Every colour pair in packages/ui/src/tokens/contrast.ts meets its minimum contrast ratio in the light and the dark theme: 4.5:1 for text, 3:1 for outlines, focus indicators, and other non-text items (WCAG 2.2 AA, 1.4.3 and 1.4.11).",
+    rule: "Every colour pair in frontend/src/design-system/tokens/contrast.ts meets its minimum contrast ratio in the light and the dark theme: 4.5:1 for text, 3:1 for outlines, focus indicators, and other non-text items (WCAG 2.2 AA, 1.4.3 and 1.4.11).",
     why: "Components take every colour from tokens, so a token pair that is readable in both themes keeps every text and control built from it readable. A failing pair would put unreadable text or invisible focus rings into every screen that uses it, in a theme a reviewer may never look at.",
     howToFix:
       "Choose another primitive for the failing token in the theme that fails, in tokens/light.ts or tokens/dark.ts, usually a darker step of the ramp in light and a lighter one in dark. Never lower the minimum of the pair or remove it from contrastPairs.",
@@ -43,7 +43,7 @@ onSurfaceMuted: neutral[300], // 10.5:1 on background`,
     const directory = tokensDirectory(context);
     const relative = (file: string): string =>
       path
-        .relative(context.repositoryRoot, path.join(directory, file))
+        .relative(context.sourceRoot, path.join(directory, file))
         .split(path.sep)
         .join("/");
     const contrast = await loadContrast(directory);
@@ -80,14 +80,15 @@ onSurfaceMuted: neutral[300], // 10.5:1 on background`,
 export default rule;
 
 function tokensDirectory(context: CheckContext): string {
-  const definition = context.graph.packages.get(UI_PACKAGE);
-  const layer = definition?.layers.get(TOKENS_LAYER);
-  if (definition === undefined || layer === undefined) {
+  const layer = designSystemLayers(context).find(
+    (candidate) => candidate.name === TOKENS_LAYER,
+  );
+  if (layer === undefined) {
     throw new Error(
-      `The allow-list has no layer "${TOKENS_LAYER}" in package "${UI_PACKAGE}".`,
+      `The allow-list has no design system layer "${TOKENS_LAYER}".`,
     );
   }
-  return path.join(context.repositoryRoot, definition.path, layer.path);
+  return path.join(context.sourceRoot, layer.path);
 }
 
 async function loadContrast(directory: string): Promise<Contrast> {

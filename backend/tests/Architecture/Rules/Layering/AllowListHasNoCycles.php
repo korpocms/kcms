@@ -54,13 +54,6 @@ final class AllowListHasNoCycles extends ArchitectureTestCase
         $this->assertViolationsFound(self::cycles($allowList, ['php']));
     }
 
-    public function testFixtureWithCycleBetweenPackageLayersIsReported(): void
-    {
-        $allowList = AllowList::fromFile(__DIR__.'/../../Fixtures/allow-lists/cyclic-layers.json');
-
-        $this->assertViolationsFound(self::cycles($allowList, ['typescript']));
-    }
-
     /**
      * @param list<string> $runtimes
      *

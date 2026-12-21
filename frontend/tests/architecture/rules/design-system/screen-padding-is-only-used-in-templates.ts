@@ -24,7 +24,7 @@ const rule: ArchitectureRule = {
   name: "ScreenPaddingIsOnlyUsedInTemplates",
   matrixId: "ARCH-23",
   message: {
-    rule: "Only files in packages/ui/src/templates/ read vars.space.screen, directly, by destructuring, through an alias, or through a computed key.",
+    rule: "Only files in frontend/src/design-system/templates/ read vars.space.screen, directly, by destructuring, through an alias, or through a computed key.",
     why: "The screen tokens are the gutter between page content and the edge of the screen, which templates set once per page (ADR 034, woof demo). A component that adds its own screen gutter doubles it inside a template and stops lining up with the rest of the page.",
     howToFix:
       "Use vars.space.element for space inside a component and vars.space.stack for space between stacked items. Let the template that places the component add the screen gutter.",

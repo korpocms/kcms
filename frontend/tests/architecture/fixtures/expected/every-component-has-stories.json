@@ -1,54 +1,54 @@
 [
   {
-    "file": "packages/ui/src/atoms/badge/atom-badge.tsx",
+    "file": "design-system/atoms/badge/atom-badge.tsx",
     "detail": "line 4: AtomBadge has no stories in atom-badge.stories.tsx"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox has no stories in atom-box.stories.tsx"
   },
   {
-    "file": "packages/ui/src/atoms/chip-group/atom-chip-group.tsx",
+    "file": "design-system/atoms/chip-group/atom-chip-group.tsx",
     "detail": "line 5: AtomChipGroup has no stories in atom-chip-group.stories.tsx"
   },
   {
-    "file": "packages/ui/src/atoms/chip/atom-chip.tsx",
+    "file": "design-system/atoms/chip/atom-chip.tsx",
     "detail": "line 8: AtomChip: no story uses \"danger\" of ChipToneRole (prop tone)"
   },
   {
-    "file": "packages/ui/src/atoms/count/atom-count.tsx",
+    "file": "design-system/atoms/count/atom-count.tsx",
     "detail": "line 5: AtomCount has no stories in atom-count.stories.tsx"
   },
   {
-    "file": "packages/ui/src/atoms/panel/atom-panel.tsx",
+    "file": "design-system/atoms/panel/atom-panel.tsx",
     "detail": "line 4: AtomPanel has no stories in atom-panel.stories.tsx"
   },
   {
-    "file": "packages/ui/src/atoms/toggle/atom-toggle.tsx",
+    "file": "design-system/atoms/toggle/atom-toggle.tsx",
     "detail": "line 7: AtomToggle has no stories in atom-toggle.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/alpha-chips/mol-alpha-chips.tsx",
+    "file": "design-system/molecules/alpha-chips/mol-alpha-chips.tsx",
     "detail": "line 6: MolAlphaChips has no stories in mol-alpha-chips.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/chip-button/mol-chip-button.tsx",
+    "file": "design-system/molecules/chip-button/mol-chip-button.tsx",
     "detail": "line 7: MolChipButton has no stories in mol-chip-button.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/chip-pair/chip-pair.tsx",
+    "file": "design-system/molecules/chip-pair/chip-pair.tsx",
     "detail": "line 5: ChipPair has no stories in chip-pair.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/label-pair/mol-label-pair.tsx",
+    "file": "design-system/molecules/label-pair/mol-label-pair.tsx",
     "detail": "line 5: MolLabelPair has no stories in mol-label-pair.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/labelled-chip/mol-labelled-chip.tsx",
+    "file": "design-system/molecules/labelled-chip/mol-labelled-chip.tsx",
     "detail": "line 7: MolLabelledChip has no stories in mol-labelled-chip.stories.tsx"
   },
   {
-    "file": "packages/ui/src/molecules/single-chip/mol-single-chip.tsx",
+    "file": "design-system/molecules/single-chip/mol-single-chip.tsx",
     "detail": "line 5: MolSingleChip has no stories in mol-single-chip.stories.tsx"
   },
   {

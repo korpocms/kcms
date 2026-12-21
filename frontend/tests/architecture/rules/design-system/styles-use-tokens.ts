@@ -52,7 +52,7 @@ const rule: ArchitectureRule = {
   name: "StylesUseTokens",
   matrixId: "ARCH-23",
   message: {
-    rule: "In packages/ui/src outside primitives/, *.css.ts files contain no string with a colour (#hex, rgb(), rgba(), hsl(), hsla(), oklch(), or a named colour in color-mix()), a length with a unit (px, rem, em, vh, vw, ch, pt), or a gradient, and no number other than 0 and 1 as a style value; template literals count as strings, percentages are allowed. No *.tsx file sets the style attribute.",
+    rule: "In frontend/src/design-system outside primitives/, *.css.ts files contain no string with a colour (#hex, rgb(), rgba(), hsl(), hsla(), oklch(), or a named colour in color-mix()), a length with a unit (px, rem, em, vh, vw, ch, pt), or a gradient, and no number other than 0 and 1 as a style value; template literals count as strings, percentages are allowed. No *.tsx file sets the style attribute.",
     why: "Every visual value has one source (ADR 034): primitives hold the raw values, tokens give them a meaning per theme. A literal in a component looks right in one theme and breaks in the other, and a later colour configuration or spacing change misses it. vanilla-extract turns numbers into pixels, so unitless values such as font weights come from tokens too. An inline style bypasses the style files and the tokens altogether.",
     howToFix:
       "Use the token for the value's meaning, such as vars.color.primary or vars.space.element.regular. If no token fits, add one to tokens/contract.css.ts with a value from primitives/ in tokens/light.ts and tokens/dark.ts. Move inline styles into the component's *.css.ts file and select them with a role.",

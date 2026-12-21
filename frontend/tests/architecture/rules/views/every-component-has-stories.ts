@@ -41,7 +41,7 @@ type PreviewedComponent = {
 
 /**
  * ARCH-26 for the stories: every component of the atomic layers of
- * @kcms/ui (atoms, molecules, organisms, templates), every component of a
+ * the design system (atoms, molecules, organisms, templates), every component of a
  * feature view, and every *Page component of app/presentation has a
  * stories file next to its file, named <file>.stories.tsx. Where a prop's
  * declared type is a type from a roles/ or state/ folder, the stories file
@@ -53,7 +53,7 @@ const rule: ArchitectureRule = {
   name: "EveryComponentHasStories",
   matrixId: "ARCH-26",
   message: {
-    rule: "Every exported component of the atoms, molecules, organisms, and templates of packages/ui, every exported component of a feature view, and every *Page component of app/presentation has a stories file <file>.stories.tsx next to its file. For every prop typed with a union of string literals from a roles/ or state/ folder, that stories file uses every literal of the union.",
+    rule: "Every exported component of the atoms, molecules, organisms, and templates of frontend/src/design-system, every exported component of a feature view, and every *Page component of app/presentation has a stories file <file>.stories.tsx next to its file. For every prop typed with a union of string literals from a roles/ or state/ folder, that stories file uses every literal of the union.",
     why: "Stories are where components and screens are previewed, checked with axe in both themes, and compared with screenshot baselines (ADR 034). A component without stories, or a role or state no story shows, ships without any of these checks, and its look can change unnoticed.",
     howToFix:
       "Add <file>.stories.tsx next to the component with a story for every role and state value, such as one story per ButtonRole. For views, templates, and pages, set parameters: { screenshot: { widths: [390, 1280] } } in the meta.",

@@ -1,10 +1,10 @@
-import { AtomButton } from "@kcms/ui/atoms/button/atom-button.tsx";
-import { AtomText } from "@kcms/ui/atoms/text/atom-text.tsx";
+import { AtomButton } from "../../design-system/atoms/button/atom-button.tsx";
+import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
 import {
   type NavigationListItem,
   OrgNavigationList,
-} from "@kcms/ui/organisms/navigation-list/org-navigation-list.tsx";
-import { TemplateAppShell } from "@kcms/ui/templates/app-shell/template-app-shell.tsx";
+} from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
+import { TemplateAppShell } from "../../design-system/templates/app-shell/template-app-shell.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";

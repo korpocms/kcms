@@ -1,10 +1,10 @@
 [
   {
-    "file": "packages/ui/src/atoms/chip/roles/chip-size-role.ts",
+    "file": "design-system/atoms/chip/roles/chip-size-role.ts",
     "detail": "line 2: ChipSizeRole is not a union of string literals"
   },
   {
-    "file": "packages/ui/src/atoms/chip/roles/chip-size-role.ts",
+    "file": "design-system/atoms/chip/roles/chip-size-role.ts",
     "detail": "line 5: exports chipSizes, which is no type alias"
   }
 ]

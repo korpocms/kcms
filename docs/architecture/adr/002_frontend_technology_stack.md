@@ -104,7 +104,7 @@ application to create their initial page content.
     library is reconsidered only if several screens share complex client
     state.
 
--   **Accessible UI building blocks: React Aria Components.** `@kcms/ui`
+-   **Accessible UI building blocks: React Aria Components.** The design system
     builds its components on them; ADR 034 describes the design system.
 
 -   **Forms: no library.** The view model owns the field values and
@@ -112,7 +112,7 @@ application to create their initial page content.
     required fields before sending, and maps the API's errors to fields:
     the JSON pointers of a `400` and the business codes of a `422`
     (ADR 032). The view passes values, change handlers, and error
-    messages to the `@kcms/ui` fields; React Aria's `Form` shows the
+    messages to the fields of the design system; React Aria's `Form` shows the
     errors accessibly. The server's validation stays authoritative
     (ADR 029). Repeated mapping code moves into a shared helper; a
     library is reconsidered only for complex forms, such as multi-step
@@ -164,9 +164,9 @@ evaluation.
 ## Open Questions
 
 -   [x] Which React router should be selected? TanStack Router.
--   [x] Which accessible UI building blocks should `@kcms/ui` use? React
+-   [x] Which accessible UI building blocks should the design system use? React
     Aria Components (ADR 034).
--   [x] Which form handling should `@kcms/ui` and the view models use?
+-   [x] Which form handling should the design system and the view models use?
     None; view models own the form state (see Libraries).
 -   [x] What exact plugin module format and React compatibility policy
     should be adopted? Native ES modules with a build-generated import
@@ -188,6 +188,8 @@ evaluation.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Refer to the design     Project stakeholders
+                          system by name
   2026-12-20              Keep form state in view Project stakeholders
                           models without a
                           library

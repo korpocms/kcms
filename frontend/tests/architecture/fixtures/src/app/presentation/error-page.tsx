@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { AtomChip } from "@kcms/ui/atoms/chip/atom-chip.tsx";
+import { AtomChip } from "../../design-system/atoms/chip/atom-chip.tsx";
 import { appMessages } from "./messages/app-messages";
 
 // Forbidden: a page without stories that returns no template.

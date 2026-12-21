@@ -1,10 +1,10 @@
 [
   {
-    "file": "packages/ui/src/templates/page/template-page.css.ts",
+    "file": "design-system/templates/page/template-page.css.ts",
     "detail": "line 11: element: inside reads vars.space.element, which templates must not use"
   },
   {
-    "file": "packages/ui/src/templates/page/template-page.css.ts",
+    "file": "design-system/templates/page/template-page.css.ts",
     "detail": "line 14: tokens.space.element reads vars.space.element, which templates must not use"
   }
 ]

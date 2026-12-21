@@ -9,7 +9,8 @@ import type { Plugin } from "vite";
  * The production build emits every shared library as its own entry file
  * and writes an import map into index.html that points the bare names at
  * those files. A plugin bundle keeps imports such as `react` bare, so it
- * runs on the same React, React DOM, and @kcms/ui as the application.
+ * runs on the same React, React DOM, and design system (@kcms/ui) as
+ * the application.
  * The application's own imports of these libraries end up in the same
  * chunks, so the page holds one instance of each.
  *
@@ -30,7 +31,7 @@ const COMMONJS_LIBRARIES = [
 /** The @kcms/ui layers that plugins may use (ADR 012, ADR 034). */
 const UI_PLUGIN_LAYERS = ["icons", "atoms", "molecules", "organisms"];
 
-const UI_SOURCE = path.resolve(import.meta.dirname, "../../packages/ui/src");
+const UI_SOURCE = path.resolve(import.meta.dirname, "../src/design-system");
 
 /** The host API of the plugin contract, an ES module (ADR 012). */
 const PLUGIN_API = {
@@ -144,7 +145,7 @@ function sharedEntries(): Map<string, string> {
   return entries;
 }
 
-/** The modules package.json exports: no style or story files. */
+/** The modules plugins may import: no style or story files. */
 function uiModules(directory: string): string[] {
   return readdirSync(directory, { recursive: true, encoding: "utf8" })
     .filter(

@@ -1,4 +1,4 @@
-// Forbidden: @kcms/ui never imports the application's TanStack libraries.
+// Forbidden: the design system never imports the application's TanStack libraries.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 

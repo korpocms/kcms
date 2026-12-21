@@ -24,7 +24,7 @@ const rule: ArchitectureRule = {
   name: "TemplatesPadWithScreenRoles",
   matrixId: "ARCH-23",
   message: {
-    rule: "Files in packages/ui/src/templates/ never read vars.space.element, directly, by destructuring, through an alias, or through a computed key.",
+    rule: "Files in frontend/src/design-system/templates/ never read vars.space.element, directly, by destructuring, through an alias, or through a computed key.",
     why: "The element tokens are the space inside a component, such as the padding of a button. A template that uses them ties the page gutter to component internals, so the page and its components change together when only one should (ADR 034, woof demo).",
     howToFix:
       "Use vars.space.screen for the gutter between the page content and the screen, and vars.space.stack for the space between the sections of the page.",

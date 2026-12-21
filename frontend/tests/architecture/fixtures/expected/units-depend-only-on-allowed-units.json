@@ -21,7 +21,7 @@
   },
   {
     "file": "features/alpha/domain/internal/alpha-service.ts",
-    "detail": "imports packages/ui/src/atoms/button/button-label.ts (package:ui.atoms), which feature:domain.internal (alpha) may not use"
+    "detail": "imports design-system/atoms/button/button-label.ts (design-system:atoms), which feature:domain.internal (alpha) may not use"
   },
   {
     "file": "features/alpha/domain/internal/alpha-service.ts",
@@ -41,18 +41,18 @@
   },
   {
     "file": "features/alpha/presentation/views/alpha-raw-view.tsx",
-    "detail": "imports packages/ui/src/tokens/color-tokens.ts (package:ui.tokens), which feature:presentation.views (alpha) may not use"
+    "detail": "imports design-system/tokens/color-tokens.ts (design-system:tokens), which feature:presentation.views (alpha) may not use"
   },
   {
     "file": "features/alpha/presentation/views/alpha-view.tsx",
-    "detail": "imports packages/ui/src/tokens/color-tokens.ts (package:ui.tokens), which feature:presentation.views (alpha) may not use"
+    "detail": "imports design-system/tokens/color-tokens.ts (design-system:tokens), which feature:presentation.views (alpha) may not use"
   },
   {
-    "file": "packages/ui/src/atoms/button/button-label.ts",
-    "detail": "imports core/logging/public-api/logger.ts (core:public-api (logging)), which package:ui.atoms may not use"
+    "file": "design-system/atoms/button/button-label.ts",
+    "detail": "imports core/logging/public-api/logger.ts (core:public-api (logging)), which design-system:atoms may not use"
   },
   {
-    "file": "packages/ui/src/tokens/color-tokens.ts",
-    "detail": "imports packages/ui/src/atoms/text/atom-text.ts (package:ui.atoms), which package:ui.tokens may not use"
+    "file": "design-system/tokens/color-tokens.ts",
+    "detail": "imports design-system/atoms/text/atom-text.ts (design-system:atoms), which design-system:tokens may not use"
   }
 ]

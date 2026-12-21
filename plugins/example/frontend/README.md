@@ -3,7 +3,8 @@
 The frontend bundle of the example plugin (ADR 012): a notes page at
 `/app/plugins/example/`, which lists the notes and lets users with
 `example.notes.write` add one. It uses only `@kcms/plugin-api`, React, and
-the `@kcms/ui` layers icons through organisms.
+the `@kcms/ui` layers icons through organisms. `tsconfig.json` resolves
+`@kcms/ui/*` to the design system in `frontend/src/design-system/`.
 
 `npm run build` (from this directory, or `npm run build --workspace
 kcms-plugin-example-frontend` from anywhere in the repository) writes

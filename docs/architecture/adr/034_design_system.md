@@ -12,14 +12,15 @@
 
 ## Context
 
-ADR 026 reserves `packages/ui` for the design system `@kcms/ui` and lets
-only feature views and `app/presentation` use it. ADR 002 left open
+ADR 026 places the design system in `frontend/src/design-system/`, next
+to `app`, `core`, and `features`, and lets only feature views and
+`app/presentation` use it. ADR 002 left open
 which accessible UI building blocks it uses. Before the first feature
 screen is built, the design system needs a structure, a styling
 approach, themes, and rules that keep it consistent.
 
--   Plugins build their screens with `@kcms/ui` as well, so its public
-    API is a contract (ADR 012).
+-   Plugins build their screens with the design system as well, which
+    they import as `@kcms/ui`, so its public API is a contract (ADR 012).
 -   The app is German only for now, but must allow translations later.
 -   Light and dark themes are needed now; a configurable primary colour
     is expected soon. Until then the primary colour is a cool, deep
@@ -180,8 +181,8 @@ A typed object of German messages per feature, read through the core
 
 ### Layers
 
-`@kcms/ui` is an atomic design system in `packages/ui/src/`, with one
-directory per layer. A layer uses only the layers below it, as listed in
+The design system is an atomic design system in
+`frontend/src/design-system/`, with one directory per layer. A layer uses only the layers below it, as listed in
 `dependencies.json` (ARCH-15):
 
 -   **`primitives/`:** raw values: colour ramps, spacing, sizes, radii,
@@ -225,17 +226,21 @@ Files are kebab-case, components PascalCase.
 
 ### Public API
 
--   Consumers import components by subpath, such as
-    `@kcms/ui/atoms/text/atom-text.tsx`; there are no barrel files or
-    re-exports. Import paths carry the file extension.
+-   The app imports components by relative path to their file, such as
+    `../../design-system/atoms/text/atom-text.tsx`; there are no barrel
+    files or re-exports. Import paths carry the file extension.
 -   Only the exported layers (`icons`, `atoms`, `molecules`,
-    `organisms`, `templates`, `root`) are reachable through the `exports`
-    of `packages/ui/package.json`. `primitives` and `tokens` are not;
-    style and story files of the exported layers are not either.
--   Plugins use `@kcms/ui` too, so its exports are a contract. Plugins
-    share the host's single runtime instance of `@kcms/ui` through an
-    import map; they may use icons, atoms, molecules, and organisms
-    (ADR 012).
+    `organisms`, `templates`, `root`) may be used outside the design
+    system, as `dependencies.json` allows (ARCH-15). `primitives` and
+    `tokens` are internal; style files are not imported from outside
+    either (ARCH-24).
+-   Plugins import the same files as `@kcms/ui/<layer>/…`, so the
+    exports of icons, atoms, molecules, and organisms are a contract.
+    Plugins share the host's single runtime instance through an import
+    map (ADR 012).
+-   The design system is part of the app, not a separate npm package.
+    It can move into a package of its own once plugins are built
+    outside this repository.
 
 ### Styling and themes
 
@@ -377,9 +382,9 @@ the light one, for people and for axe.
 
 ### Neutral Consequences
 
--   `@kcms/ui` is type-checked by `npm run build` and linted by
-    `npm run check` from `frontend/`; the Biome configuration lives at
-    the repository root.
+-   The design system is type-checked by `npm run build` and linted by
+    `npm run check` from `frontend/`, together with the rest of the app;
+    the Biome configuration lives at the repository root.
 
 ## Implementation Notes
 
@@ -407,7 +412,7 @@ the light one, for people and for axe.
     them in the `visual` service of `compose.e2e.yaml`.
 -   `KcmsUiRoot` uses `UNSAFE_PortalProvider` from `react-aria`, which
     `react-aria-components` does not re-export; `react-aria` is a direct
-    dependency of `@kcms/ui`.
+    dependency of the frontend.
 
 ## Security Considerations
 
@@ -417,8 +422,8 @@ sends no requests to font services.
 ## Open Questions
 
 -   [x] How do plugins share the host's single runtime instance of
-    `@kcms/ui`? Through the import map of the SPA, which resolves
-    `@kcms/ui/` to the host's copy (ADR 012).
+    the design system? Through the import map of the SPA, which
+    resolves `@kcms/ui/` to the host's copy (ADR 012).
 -   [ ] How do the public PHP pages reuse the CSS variables?
 -   [ ] How is the primary colour configured?
 
@@ -439,6 +444,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Move the design system  Project stakeholders
+                          to frontend/src/design-
+                          system
   2026-12-20              Refer to the form       Project stakeholders
                           decision in ADR 002
   2026-12-20              Share @kcms/ui with     Project stakeholders

@@ -1,42 +1,42 @@
 [
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox accepts className"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox accepts style"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox includes the DOM attributes of AriaAttributes"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox includes the DOM attributes of Attributes"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox includes the DOM attributes of DOMAttributes"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox includes the DOM attributes of HTMLAttributes"
   },
   {
-    "file": "packages/ui/src/atoms/box/atom-box.tsx",
+    "file": "design-system/atoms/box/atom-box.tsx",
     "detail": "line 4: AtomBox includes the DOM attributes of RefAttributes"
   },
   {
-    "file": "packages/ui/src/atoms/panel/atom-panel.tsx",
+    "file": "design-system/atoms/panel/atom-panel.tsx",
     "detail": "line 4: AtomPanel accepts className"
   },
   {
-    "file": "packages/ui/src/atoms/panel/atom-panel.tsx",
+    "file": "design-system/atoms/panel/atom-panel.tsx",
     "detail": "line 4: AtomPanel accepts style"
   },
   {
-    "file": "packages/ui/src/atoms/panel/atom-panel.tsx",
+    "file": "design-system/atoms/panel/atom-panel.tsx",
     "detail": "line 4: AtomPanel has an index signature"
   }
 ]

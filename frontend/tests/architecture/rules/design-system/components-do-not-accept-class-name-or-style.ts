@@ -21,7 +21,7 @@ const STYLING_PROPS = new Set([
 ]);
 
 /**
- * ARCH-22: components of @kcms/ui vary only through roles. The type
+ * ARCH-22: components of the design system vary only through roles. The type
  * checker resolves the props, so styling props that arrive through an
  * intersection or a spread type are found too. DOM attributes are the
  * properties declared in an installed interface named *Attributes, such
@@ -31,13 +31,13 @@ const rule: ArchitectureRule = {
   name: "ComponentsDoNotAcceptClassNameOrStyle",
   matrixId: "ARCH-22",
   message: {
-    rule: 'The props of every component exported from an exported layer of packages/ui (icons, atoms, molecules, organisms, templates, root) have no className, style, UNSAFE_className, or UNSAFE_style, no index signature, and include no DOM attribute types such as ComponentProps<"div"> or HTMLAttributes.',
+    rule: 'The props of every component exported from an exported layer of frontend/src/design-system (icons, atoms, molecules, organisms, templates, root) have no className, style, UNSAFE_className, or UNSAFE_style, no index signature, and include no DOM attribute types such as ComponentProps<"div"> or HTMLAttributes.',
     why: "Views and plugins must not restyle components: a one-off class or style bypasses the tokens and roles, breaks the dark theme or contrast, and makes the same component look different on every screen. Open props such as an index signature or all DOM attributes let styling in through the back door and make the props an unbounded contract for plugins.",
     howToFix:
       "Remove the prop. Add the variation the caller needs as a role, a string-literal union in the component's roles/ folder, and map it to a style in the component's *.css.ts. List the DOM props the component really supports, such as id, by name.",
-    bad: `// packages/ui/src/atoms/panel/atom-panel.tsx
+    bad: `// design-system/atoms/panel/atom-panel.tsx
 export function AtomPanel(props: ComponentProps<"div"> & { className?: string }): ReactElement {`,
-    good: `// packages/ui/src/atoms/panel/atom-panel.tsx
+    good: `// design-system/atoms/panel/atom-panel.tsx
 export function AtomPanel(props: { padding: PanelPaddingRole; children: ReactNode }): ReactElement {`,
   },
   check(context) {

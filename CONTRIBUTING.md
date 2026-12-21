@@ -36,7 +36,7 @@ Only the web server is published to the host, on port 5173. PHP and the database
 
 ## Frontend Quality Checks
 
-The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/` and `packages/ui/`, and a single `package-lock.json` at the repository root locks them all. Install the dependencies once from the repository root:
+The npm packages are managed as [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces): the root `package.json` lists `frontend/`, `packages/plugin-api-ts/`, and `plugins/example/frontend/`, and a single `package-lock.json` at the repository root locks them all. Install the dependencies once from the repository root:
 
 ```sh
 npm ci
@@ -69,7 +69,7 @@ Every Storybook story is compared with committed screenshot baselines. The scree
 npm run test:visual
 ```
 
-A story is captured once at its natural size, with the light and the dark theme side by side. Stories of views, `@kcms/ui` templates, and pages set `parameters: { screenshot: { widths: [390, 1280] } }` in their meta instead: they show the two themes stacked, each at the full width, and are captured once per width and theme; the architecture rule `StoriesAreScreenshotTested` (ARCH-26) checks this. The baselines live in `frontend/tests/screenshots/`, under the repository path of the stories file. A failing comparison writes the actual image and a diff to `frontend/test-results/screenshots/`; the GitHub Actions workflow uploads them as an artifact.
+A story is captured once at its natural size, with the light and the dark theme side by side. Stories of views, design system templates, and pages set `parameters: { screenshot: { widths: [390, 1280] } }` in their meta instead: they show the two themes stacked, each at the full width, and are captured once per width and theme; the architecture rule `StoriesAreScreenshotTested` (ARCH-26) checks this. The baselines live in `frontend/tests/screenshots/`, under the repository path of the stories file. A failing comparison writes the actual image and a diff to `frontend/test-results/screenshots/`; the GitHub Actions workflow uploads them as an artifact.
 
 Update the baselines only for a reviewed, intentional visual change, and review the changed images in the same change:
 

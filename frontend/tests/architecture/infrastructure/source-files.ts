@@ -134,7 +134,7 @@ export function filesOnDisk(directory: string): SourceFile[] {
 /**
  * The TypeScript files of a package of the allow-list, read from disk with
  * filesOnDisk. Their paths are relative to the repository root, such as
- * packages/ui/src/atoms/text/atom-text.tsx.
+ * packages/plugin-api-ts/src/plugin-api.ts.
  */
 export function packageSourceFiles(
   context: CheckContext,

@@ -108,15 +108,19 @@ so the core can change its own libraries freely.
 
 The versions of shared libraries are part of the contract. The npm
 contract package declares them as peer dependencies, so plugins are
-built against the right versions. A minor upgrade of a shared library
+built against the right versions. `@kcms/ui` is not an npm package while
+plugins are built in this repository: they resolve it to the design
+system's source, which always has the core's version. A minor upgrade of a shared library
 fits a contract minor. A major upgrade requires a new contract major,
 and because a page runs only one copy of each shared library, it
 happens only in a core major release that also drops the previous
 contract major. The backend may support two contract majors side by
 side (ADR 011); the frontend cannot.
 
-**UI components.** Plugins may use the exports of these `@kcms/ui`
-layers (ADR 034): icons, atoms, molecules, and organisms. They build
+**UI components.** The design system lives in
+`frontend/src/design-system/` (ADR 034); plugins import it as
+`@kcms/ui/<layer>/…`, which the import map resolves. Plugins may use the
+exports of these layers: icons, atoms, molecules, and organisms. They build
 their screens from the same forms, tables, and dialogs as the core.
 Templates and the root stay internal: plugin routes render inside the
 application shell, which the core provides. Tokens and primitives are
@@ -347,6 +351,9 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Name the location of    Project stakeholders
+                          the design system
+                          behind @kcms/ui
   2026-12-21              Record the loader, the  Project stakeholders
                           host API, and plugin
                           storage of contract

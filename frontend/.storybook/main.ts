@@ -2,10 +2,7 @@ import { defineMain } from "@storybook/react-vite/node";
 import { SHARED_LIBRARIES_PLUGIN } from "../vite/shared-libraries.ts";
 
 export default defineMain({
-  stories: [
-    "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-    "../../packages/ui/src/**/*.stories.@(ts|tsx)",
-  ],
+  stories: ["../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
   addons: [
     "@storybook/addon-vitest",
     "@storybook/addon-docs",

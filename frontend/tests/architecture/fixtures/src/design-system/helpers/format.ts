@@ -1,2 +1,2 @@
-// Forbidden: a file in packages/ui/src outside every layer.
+// Forbidden: a file in design-system outside every layer.
 export const format = (value: string): string => value.trim();

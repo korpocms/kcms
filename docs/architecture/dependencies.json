@@ -1,5 +1,5 @@
 {
-  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle. A unit is a path, or an object with a path and \"files\": \"direct\" for only the files directly in that directory; such a unit takes precedence over a unit with the same path. A TypeScript package can have layers: each is a unit \"<package>.<layer>\" with a path relative to the package, may use the layers of its package named in \"uses\", and can be used from outside the package only if it is \"exported\".",
+  "description": "Authoritative dependency allow-list for the KCMS module graphs (ADR 026). Every dependency between units that is not listed here is forbidden. Architecture tests generate their rules from this file and fail if the declared edges contain a cycle. A unit is a path, or an object with a path and \"files\": \"direct\" for only the files directly in that directory; such a unit takes precedence over a unit with the same path.",
   "version": 1,
   "graphs": {
     "php": {
@@ -190,39 +190,17 @@
         "app:composition": "app/composition",
         "app:presentation": "app/presentation",
         "app:workflows": "app/workflows",
-        "app:plugins": "app/plugins"
+        "app:plugins": "app/plugins",
+        "design-system:primitives": "design-system/primitives",
+        "design-system:tokens": "design-system/tokens",
+        "design-system:icons": "design-system/icons",
+        "design-system:atoms": "design-system/atoms",
+        "design-system:molecules": "design-system/molecules",
+        "design-system:organisms": "design-system/organisms",
+        "design-system:templates": "design-system/templates",
+        "design-system:root": "design-system/root"
       },
       "packages": {
-        "package:ui": {
-          "path": "packages/ui",
-          "module": "@kcms/ui",
-          "layers": {
-            "primitives": { "path": "src/primitives", "uses": [] },
-            "tokens": { "path": "src/tokens", "uses": ["primitives"] },
-            "icons": { "path": "src/icons", "uses": [], "exported": true },
-            "atoms": {
-              "path": "src/atoms",
-              "uses": ["tokens", "icons"],
-              "exported": true
-            },
-            "molecules": {
-              "path": "src/molecules",
-              "uses": ["atoms", "tokens", "icons"],
-              "exported": true
-            },
-            "organisms": {
-              "path": "src/organisms",
-              "uses": ["molecules", "atoms", "tokens", "icons"],
-              "exported": true
-            },
-            "templates": {
-              "path": "src/templates",
-              "uses": ["organisms", "molecules", "atoms", "tokens"],
-              "exported": true
-            },
-            "root": { "path": "src/root", "uses": ["tokens"], "exported": true }
-          }
-        },
         "package:plugin-api": {
           "path": "packages/plugin-api-ts",
           "module": "@kcms/plugin-api"
@@ -256,11 +234,11 @@
         "feature:presentation.views": [
           "feature:presentation.messages",
           "core:i18n",
-          "package:ui.icons",
-          "package:ui.atoms",
-          "package:ui.molecules",
-          "package:ui.organisms",
-          "package:ui.templates"
+          "design-system:icons",
+          "design-system:atoms",
+          "design-system:molecules",
+          "design-system:organisms",
+          "design-system:templates"
         ],
         "feature:presentation.messages": ["core:i18n"],
         "feature:domain.public-api": [
@@ -311,12 +289,12 @@
           "feature:presentation.entry",
           "core:layer:cross-cutting",
           "core:i18n",
-          "package:ui.icons",
-          "package:ui.atoms",
-          "package:ui.molecules",
-          "package:ui.organisms",
-          "package:ui.templates",
-          "package:ui.root"
+          "design-system:icons",
+          "design-system:atoms",
+          "design-system:molecules",
+          "design-system:organisms",
+          "design-system:templates",
+          "design-system:root"
         ],
         "app:workflows": [
           "feature:domain.public-api",
@@ -329,7 +307,29 @@
           "core:plugin-loader",
           "core:layer:cross-cutting",
           "package:plugin-api"
-        ]
+        ],
+        "design-system:primitives": [],
+        "design-system:tokens": ["design-system:primitives"],
+        "design-system:icons": [],
+        "design-system:atoms": ["design-system:tokens", "design-system:icons"],
+        "design-system:molecules": [
+          "design-system:atoms",
+          "design-system:tokens",
+          "design-system:icons"
+        ],
+        "design-system:organisms": [
+          "design-system:molecules",
+          "design-system:atoms",
+          "design-system:tokens",
+          "design-system:icons"
+        ],
+        "design-system:templates": [
+          "design-system:organisms",
+          "design-system:molecules",
+          "design-system:atoms",
+          "design-system:tokens"
+        ],
+        "design-system:root": ["design-system:tokens"]
       }
     }
   }

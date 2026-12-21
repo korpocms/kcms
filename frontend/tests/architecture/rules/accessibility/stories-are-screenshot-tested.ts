@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { resolve, resolvePackageFile } from "../../infrastructure/allow-list";
+import { resolve } from "../../infrastructure/allow-list";
 import type {
   ArchitectureRule,
   CheckContext,
@@ -13,7 +13,10 @@ const PREVIEW_FILES = ["preview.tsx", "preview.ts"];
 const STORY_FILE = /\.stories\.tsx?$/;
 const PAGE_STORY_FILE = /-page\.stories\.tsx?$/;
 const WIDTHS = [390, 1280];
-const FULL_WIDTH_UNITS = ["feature:presentation.views", "package:ui.templates"];
+const FULL_WIDTH_UNITS = [
+  "feature:presentation.views",
+  "design-system:templates",
+];
 const PAGE_UNIT = "app:presentation";
 
 /**
@@ -23,18 +26,17 @@ const PAGE_UNIT = "app:presentation";
  * story's natural size. A story or meta may only set screenshot to an
  * object literal whose widths are "natural" or an array literal of 390
  * and 1280, so no story turns its screenshots off. Stories of views, of
- * @kcms/ui templates, and of pages in app/presentation (files named
+ * design system templates, and of pages in app/presentation (files named
  * *-page.stories.tsx, after their *Page component) set the widths
  * [390, 1280] in their meta and never narrow them. The Storybook
  * directory sits next to the source root, as frontend/.storybook does
- * next to frontend/src. Stories are read from the source root and from
- * the packages of the allow-list.
+ * next to frontend/src. Stories are read from the source root.
  */
 const rule: ArchitectureRule = {
   name: "StoriesAreScreenshotTested",
   matrixId: "ARCH-26",
   message: {
-    rule: 'The Storybook preview sets parameters.screenshot to { widths: "natural" }. A story or meta sets screenshot only to an object literal with widths "natural" or an array literal of 390 and 1280. Stories of views, @kcms/ui templates, and *Page components in app/presentation set the widths [390, 1280] in their meta and never narrow them.',
+    rule: 'The Storybook preview sets parameters.screenshot to { widths: "natural" }. A story or meta sets screenshot only to an object literal with widths "natural" or an array literal of 390 and 1280. Stories of views, design system templates, and *Page components in app/presentation set the widths [390, 1280] in their meta and never narrow them.',
     why: "npm run test:visual compares a screenshot of every story with its committed baseline, so a visual change is seen and reviewed before it ships. A story without screenshots, or with widths nobody can read from the source, changes unnoticed. Views, templates, and pages lay out differently on a phone and on a desktop, so they are captured at both widths.",
     howToFix:
       'Remove the screenshot parameter so the story uses the preview default, or set it to { widths: "natural" } or { widths: [390, 1280] } as a literal. In the stories of a view, template, or page, set parameters: { screenshot: { widths: [390, 1280] } } in the meta and remove narrower widths from the stories. Then run npm run test:visual:update from frontend/ after reviewing the change.',
@@ -85,25 +87,11 @@ function checkPreview(context: CheckContext): Violation[] {
 }
 
 function checkStories(context: CheckContext): Violation[] {
-  const files = [
-    ...storyFiles(context.sourceRoot).map((file) => ({
-      label: file.file,
-      syntax: file.syntax,
-      unitId: resolve(context.graph, file.file)?.unitId ?? null,
-    })),
-    ...[...context.graph.packages.values()].flatMap((definition) =>
-      storyFiles(path.join(context.repositoryRoot, definition.path)).map(
-        (file) => {
-          const label = `${definition.path}/${file.file}`;
-          return {
-            label,
-            syntax: file.syntax,
-            unitId: resolvePackageFile(context.graph, label)?.unitId ?? null,
-          };
-        },
-      ),
-    ),
-  ];
+  const files = storyFiles(context.sourceRoot).map((file) => ({
+    label: file.file,
+    syntax: file.syntax,
+    unitId: resolve(context.graph, file.file)?.unitId ?? null,
+  }));
   const violations: Violation[] = [];
   for (const { label, syntax, unitId } of files) {
     const fullWidth = needsFullWidth(label, unitId);

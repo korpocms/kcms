@@ -5,8 +5,8 @@ import { logger } from "../../../../core/logging/public-api/logger";
 import { alphaClient } from "../../data-access/alpha-client";
 // Forbidden: core internal units are private to their module.
 import { consoleLogger } from "../../../../core/logging/internal/console-logger";
-// Forbidden: only views and app/presentation may use @kcms/ui.
-import { Button } from "@kcms/ui/atoms/button/button-label";
+// Forbidden: only views and app/presentation may use the design system.
+import { Button } from "../../../../design-system/atoms/button/button-label";
 // Forbidden: shared/ belongs to no unit.
 import { helper } from "../../../../shared/helper";
 

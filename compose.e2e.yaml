@@ -100,8 +100,6 @@ services:
     shm_size: 1gb
     command: ["npm", "run", "test:storybook"]
     volumes:
-      - ./packages/ui/src:/workspace/packages/ui/src:ro
-      - ./packages/ui/tsconfig.json:/workspace/packages/ui/tsconfig.json:ro
       - ./packages/plugin-api-ts/src:/workspace/packages/plugin-api-ts/src:ro
       - ./packages/plugin-api-ts/tsconfig.json:/workspace/packages/plugin-api-ts/tsconfig.json:ro
       - ./frontend/src:/workspace/frontend/src:ro

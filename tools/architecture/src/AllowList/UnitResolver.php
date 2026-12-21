@@ -75,32 +75,15 @@ final readonly class UnitResolver
     }
 
     /**
-     * Maps a path relative to the repository root to the package unit it
-     * belongs to: the package itself if it has no layers, otherwise the
-     * layer with the longest matching path. Returns null for a path
-     * outside every package and for a file of a layered package that is
-     * in none of its layers.
+     * Maps a path relative to the repository root to the package it
+     * belongs to, or null for a path outside every package.
      */
     public function resolvePackageFile(string $repositoryPath): ?ResolvedUnit
     {
         foreach ($this->packages as $package) {
-            $prefix = $package->path.'/';
-            if (!str_starts_with($repositoryPath, $prefix)) {
-                continue;
-            }
-            if ([] === $package->layers) {
+            if (str_starts_with($repositoryPath, $package->path.'/')) {
                 return new ResolvedUnit($package->id, null, null);
             }
-
-            $packagePath = substr($repositoryPath, strlen($prefix));
-            $best = null;
-            foreach ($package->layers as $layer) {
-                if (str_starts_with($packagePath, $layer->path.'/') && (null === $best || strlen($layer->path) > strlen($best->path))) {
-                    $best = $layer;
-                }
-            }
-
-            return null === $best ? null : new ResolvedUnit($best->id, null, null);
         }
 
         return null;

@@ -7,8 +7,8 @@ import type {
 } from "../../infrastructure/architecture-rule";
 import { ALLOW_LIST } from "../../infrastructure/assertions";
 import {
+  designSystemDirectory,
   designSystemFiles,
-  designSystemPackage,
   exportedComponents,
   exportedDeclarations,
   exportedLayers,
@@ -29,7 +29,7 @@ type FeatureWord = {
 };
 
 /**
- * ARCH-22: @kcms/ui knows no feature. Feature words are the feature
+ * ARCH-22: the design system knows no feature. Feature words are the feature
  * directory names of both runtimes, in singular and plural. A name matches
  * if a run of its words equals a feature word, so "MolMemberCard" matches
  * the feature "members", but "pagination" does not match "page".
@@ -38,13 +38,13 @@ const rule: ArchitectureRule = {
   name: "DesignSystemIsFeatureAgnostic",
   matrixId: "ARCH-22",
   message: {
-    rule: "No path segment, exported name, prop name, or role value in packages/ui names a feature: a feature directory of frontend/src/features or of the PHP features in backend/src, in singular or plural, compared case-insensitively word by word.",
+    rule: "No path segment, exported name, prop name, or role value in frontend/src/design-system names a feature: a feature directory of frontend/src/features or of the PHP features in backend/src, in singular or plural, compared case-insensitively word by word.",
     why: "The design system is shared by every feature and by plugins. A component named after a feature, or with props for one feature's data, couples the design system to that feature: it changes when the feature changes, and other features and plugins cannot reuse it.",
     howToFix:
       "Name the component, prop, or role after what it shows, not after the feature that uses it, for example MolPersonCard instead of MolMemberCard. Keep feature-specific composition in the feature's views.",
-    bad: `// packages/ui/src/molecules/member-card/mol-member-card.tsx
+    bad: `// design-system/molecules/member-card/mol-member-card.tsx
 export function MolMemberCard(props: { memberName: string }): ReactElement {`,
-    good: `// packages/ui/src/molecules/person-card/mol-person-card.tsx
+    good: `// design-system/molecules/person-card/mol-person-card.tsx
 export function MolPersonCard(props: { name: string }): ReactElement {`,
   },
   check(context) {
@@ -72,14 +72,14 @@ export function MolPersonCard(props: { name: string }): ReactElement {`,
 
     const violations: Violation[] = [];
     const reportedPaths = new Set<string>();
-    const packagePath = designSystemPackage(context).path;
+    const directory = designSystemDirectory(context);
 
     for (const { file, syntax, checker } of packageFiles(context)) {
-      const segments = file.slice(packagePath.length + 1).split("/");
+      const segments = file.slice(directory.length + 1).split("/");
       segments.forEach((segment, index) => {
         const name = segment.split(".")[0] ?? segment;
         const feature = named(name);
-        const where = [packagePath, ...segments.slice(0, index + 1)].join("/");
+        const where = [directory, ...segments.slice(0, index + 1)].join("/");
         if (feature !== null && !reportedPaths.has(where)) {
           reportedPaths.add(where);
           violations.push({

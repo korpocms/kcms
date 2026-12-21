@@ -12,7 +12,7 @@
     "detail": "line 14: sets a11y.disable"
   },
   {
-    "file": "packages/ui/src/atoms/text/atom-text.stories.tsx",
+    "file": "design-system/atoms/text/atom-text.stories.tsx",
     "detail": "line 3: sets a11y.manual"
   }
 ]

@@ -23,13 +23,13 @@ const rule: ArchitectureRule = {
   name: "AtomsDoNotComposeOtherAtoms",
   matrixId: "ARCH-22",
   message: {
-    rule: "A component file in packages/ui/src/atoms renders no element named Atom*, Mol*, Org*, or Template*. Atoms render HTML elements and React Aria parts only.",
+    rule: "A component file in frontend/src/design-system/atoms renders no element named Atom*, Mol*, Org*, or Template*. Atoms render HTML elements and React Aria parts only.",
     why: "An atom is the smallest building block. If atoms composed each other, a change to one atom would ripple through others unseen, and the line between atoms and molecules, which combine atoms, would blur until every component is both.",
     howToFix:
-      "If the component combines atoms, it is a molecule: move it to packages/ui/src/molecules and name it Mol*. If it only needs the look of another atom, use the same tokens in its own style instead.",
-    bad: `// packages/ui/src/atoms/badge/atom-badge.tsx
+      "If the component combines atoms, it is a molecule: move it to frontend/src/design-system/molecules and name it Mol*. If it only needs the look of another atom, use the same tokens in its own style instead.",
+    bad: `// design-system/atoms/badge/atom-badge.tsx
 return <span><AtomText text={props.label} font="label" /></span>;`,
-    good: `// packages/ui/src/atoms/badge/atom-badge.tsx
+    good: `// design-system/atoms/badge/atom-badge.tsx
 return <span className={styles.label}>{props.label}</span>;`,
   },
   check(context) {

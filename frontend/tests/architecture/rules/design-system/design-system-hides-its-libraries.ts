@@ -65,7 +65,7 @@ const REACT_ARIA_IMPORTS: ReadonlyMap<
 
 /**
  * ARCH-22: React Aria and vanilla-extract are implementation details of
- * @kcms/ui. Imports are checked per layer; the props of exported
+ * the design system. Imports are checked per layer; the props of exported
  * components are checked with the type checker, following unions,
  * intersections, type arguments, function signatures, and the properties
  * of first-party types, but not the internals of installed libraries.
@@ -74,14 +74,14 @@ const rule: ArchitectureRule = {
   name: "DesignSystemHidesItsLibraries",
   matrixId: "ARCH-22",
   message: {
-    rule: "In packages/ui, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxGroup, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider and react-aria/PortalProvider; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. The props of exported components reference no type declared in React Aria or vanilla-extract.",
-    why: "Atoms wrap React Aria so that every visual part takes its look from tokens. A molecule that uses a React Aria part directly gets an unstyled widget that bypasses the atoms. Plugins depend on the props of @kcms/ui as a contract: a React Aria or vanilla-extract type in them would tie every plugin to that library's version and make it impossible to replace.",
+    rule: "In frontend/src/design-system, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxGroup, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider and react-aria/PortalProvider; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. The props of exported components reference no type declared in React Aria or vanilla-extract.",
+    why: "Atoms wrap React Aria so that every visual part takes its look from tokens. A molecule that uses a React Aria part directly gets an unstyled widget that bypasses the atoms. Plugins depend on the props of the design system as a contract: a React Aria or vanilla-extract type in them would tie every plugin to that library's version and make it impossible to replace.",
     howToFix:
       "Wrap the React Aria part in an atom and render the atom. Move vanilla-extract calls into the component's *.css.ts. In props, declare our own types, such as a role or a callback with plain parameters, and adapt them to React Aria inside the atom.",
-    bad: `// packages/ui/src/molecules/search/mol-search.tsx
+    bad: `// design-system/molecules/search/mol-search.tsx
 import { Button, SearchField } from "react-aria-components";
 export function MolSearch(props: { onSubmit: SearchFieldProps["onSubmit"] }): ReactElement {`,
-    good: `// packages/ui/src/molecules/search/mol-search.tsx
+    good: `// design-system/molecules/search/mol-search.tsx
 import { SearchField } from "react-aria-components";
 export function MolSearch(props: { onSubmit: (query: string) => void }): ReactElement {`,
   },

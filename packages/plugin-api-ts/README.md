@@ -10,7 +10,9 @@ The core provides this package at runtime through the import map of the
 built app; plugin bundles mark it as external, like `react`,
 `react-dom`, `react/jsx-runtime`, and `@kcms/ui/*`, and never bundle it.
 The peer dependencies name the versions of those shared libraries that
-belong to the contract.
+belong to the contract. `@kcms/ui` is not an npm package: plugins in this
+repository resolve it to `frontend/src/design-system/` with a tsconfig
+path.
 
 A plugin bundle is an ES module whose default export is a `PluginRegister`
 function. The core calls it once per signed-in user with a

@@ -1,6 +1,6 @@
-import { MolNotice } from "@kcms/ui/molecules/notice/mol-notice.tsx";
-import { OrgForm } from "@kcms/ui/organisms/form/org-form.tsx";
-import { TemplateCenteredContent } from "@kcms/ui/templates/centered-content/template-centered-content.tsx";
+import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
+import { TemplateCenteredContent } from "../../../../design-system/templates/centered-content/template-centered-content.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { installationMessages } from "../messages/installation-messages";

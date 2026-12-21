@@ -13,7 +13,10 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@kcms/ui/*": ["../../../frontend/src/design-system/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

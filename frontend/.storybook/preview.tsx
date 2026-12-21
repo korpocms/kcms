@@ -1,4 +1,4 @@
-import { KcmsUiRoot } from "@kcms/ui/root/kcms-ui-root.tsx";
+import { KcmsUiRoot } from "../src/design-system/root/kcms-ui-root.tsx";
 import addonA11y from "@storybook/addon-a11y";
 import addonDocs from "@storybook/addon-docs";
 import { definePreview } from "@storybook/react-vite";

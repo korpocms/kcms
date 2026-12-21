@@ -44,11 +44,11 @@
     "detail": "does not set parameters.screenshot.widths to [390, 1280] in its meta"
   },
   {
-    "file": "packages/ui/src/templates/page/template-page.stories.tsx",
+    "file": "design-system/templates/page/template-page.stories.tsx",
     "detail": "line 4: sets screenshot.widths to something other than [390, 1280]"
   },
   {
-    "file": "packages/ui/src/templates/page/template-page.stories.tsx",
+    "file": "design-system/templates/page/template-page.stories.tsx",
     "detail": "does not set parameters.screenshot.widths to [390, 1280] in its meta"
   }
 ]
