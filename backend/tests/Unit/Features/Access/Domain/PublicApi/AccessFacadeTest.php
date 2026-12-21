@@ -46,7 +46,7 @@ final class AccessFacadeTest extends TestCase
         }
 
         self::assertSame(['expiringTables', 'resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
-        self::assertSame(['users', 'createUser', 'setAdministrator', 'setBlocked'], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
+        self::assertSame(['users', 'accountSummaries', 'createUser', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
     }
 
     /**
@@ -71,10 +71,16 @@ final class AccessFacadeTest extends TestCase
     {
         yield 'users' => [static function (AccessFacade $access): void { $access->users(); }];
 
+        yield 'accountSummaries' => [static function (AccessFacade $access): void { $access->accountSummaries(); }];
+
         yield 'createUser' => [static function (AccessFacade $access): void { $access->createUser('ben@verein.example', 'Ben Berg'); }];
 
         yield 'setAdministrator' => [static function (AccessFacade $access): void { $access->setAdministrator('u-1', true); }];
 
         yield 'setBlocked' => [static function (AccessFacade $access): void { $access->setBlocked('u-1', true); }];
+
+        yield 'groupPermissions' => [static function (AccessFacade $access): void { $access->groupPermissions('semesters.position:p-1'); }];
+
+        yield 'setGroupPermissions' => [static function (AccessFacade $access): void { $access->setGroupPermissions('semesters.position:p-1', []); }];
     }
 }

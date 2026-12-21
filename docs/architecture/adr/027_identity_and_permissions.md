@@ -146,13 +146,37 @@ enum MembersPermission: string implements Permission
 # Features/Members/Domain/permissions.yaml
 Edit:
   name: members.edit
+  label: Mitglieder bearbeiten
+  description: Die Daten jedes Mitglieds ändern.
 EditOwnProfile:
   name: members.profile.edit-own
+  label: Eigenes Profil bearbeiten
+  description: Die eigenen Daten ändern.
 SubmitApplication:
   name: members.applications.submit
+  label: Mitgliedschaft beantragen
+  description: Einen Aufnahmeantrag stellen.
   alwaysGranted: true       # held by every principal
+Delete:
+  name: members.delete
+  label: Mitglieder löschen
+  description: Mitglieder endgültig löschen.
+  adminOnly: true           # held by administrators only
 ```
 
+-   Every permission has a `label` and a `description` in the user's
+    language, which the generated enum returns through `label()` and
+    `description()`. Plugins declare both through the plugin contract.
+-   A permission marked `adminOnly` is held by administrators only. No
+    group can be granted it and no workflow can lend it (see below).
+    Permissions that control accounts, the installation, or who holds
+    which permission are marked, for example `access.users.manage` and
+    `access.groupPermissions.manage`. Plugin permissions are never
+    admin-only.
+-   A catalog names only its own feature's permissions. No permission
+    includes or requires one of another feature; where a use case spans
+    features, `app` lends the steps their permissions (see Delegation in
+    workflows).
 -   The backing value is the stable name, in the form
     `<feature>.<action>`. It is stored in the database and sent to the
     frontend. Renaming a case changes nothing; changing a value requires
@@ -169,7 +193,7 @@ set is open to plugins.
 
 The `Access` feature owns accounts, login, sessions, and their
 administration UI. There are no roles. A principal's permissions come
-from three sources and add up:
+from four sources and add up:
 
 -   **Administrator:** an account whose `admin_at` is set holds every
     registered permission, including those of plugins installed later.
@@ -187,16 +211,75 @@ from three sources and add up:
     example through a member's status or the offices the member holds in
     the current semester.
     `Access` knows none of these features.
+-   **Groups:** `Access` stores which permissions a group grants its
+    members, as pairs of group reference and permission name in the
+    table `access_group_permission`. When it builds a principal, it adds
+    the permissions of every group the sources return. Only grantable
+    permissions count: those neither always granted nor admin-only and
+    still registered. A status or a position thereby grants permissions
+    without its feature knowing permissions, and the holders change with
+    the data: whoever holds the position in the current semester holds
+    its permissions.
 
 No source withdraws a permission. Blocking an account is the only way to
 take a user's permissions away: a blocked user is anonymous.
 
 `App/Composition` collects the cases of every feature's permission enum
 and the adapted plugin permissions and passes them as a list of
-`Permission` to `Access` and to every feature that grants permissions,
-so their administration UIs can offer them. Stored names that no longer
-exist, for example from a removed plugin, are ignored when building a
-principal and shown as stale in the administration UI.
+`Permission` to `Access`, which derives the catalog of grantable
+permissions from it. Stored names that no longer exist, for example
+from a removed plugin, are ignored when building a principal and left
+out of a group's permissions.
+
+Only administrators change what a group grants: the operations
+`v1/access.groupPermissions.get` and `.set` need
+`access.groupPermissions.manage`, which is admin-only, so no group can
+grant itself the right to grant. The features that define groups offer
+the editing on their own pages, such as positions and statuses, but
+the dialog belongs to `Access`; `app` places it into those pages, so
+the features stay unaware of permissions.
+
+### Delegation in workflows
+
+A use case that one permission authorizes can consist of steps in other
+features, each checked by its own facade. Accepting a registration
+request, for example, creates an account in `Access` and creates or
+links a member in `Members`. Holding the permission of the use case
+must suffice, without granting the steps' permissions permanently and
+without coupling the catalogs.
+
+`Security::delegate(requires, grants, call)` lends the current
+principal further permissions for one call:
+
+```php
+// App/Workflows/AccessRegistrationAccountCreator
+return $this->security->delegate(
+    RegistrationPermission::Manage,
+    [AccessPermission::CreateUsers],
+    fn (): string => $this->access->createUser($email, $displayName),
+);
+```
+
+-   It first requires the `requires` permission, so nothing is lent to a
+    caller who may not perform the use case.
+-   It refuses admin-only permissions.
+-   The lent permissions exist only while the call runs and end when it
+    returns or throws. They never appear in the session or the user
+    administration. Delegations nest.
+-   Each delegation is logged with the required and the lent
+    permissions and the user reference.
+-   The target facades check their permissions as always. A step that
+    needs a permission the workflow does not lend fails, and the use
+    case fails with it; nothing is granted implicitly.
+-   Only workflows in `App/Workflows` delegate (ARCH-29): only `app`
+    knows several features and can judge which steps belong to a use
+    case.
+-   Inside a delegation, workflows only write to the database within the
+    use case's transaction, so a failing step rolls back the steps
+    before it across features. Effects outside the database, such as
+    mail, follow after the commit.
+-   An integration test runs every delegating use case with a principal
+    that holds only the `requires` permission.
 
 ### Request flow
 
@@ -297,6 +380,11 @@ features.
     some permission or is marked `#[Unprotected]`. That it checks the
     right permission, and that an unprotected method is really public,
     remain review rules.
+-   That a workflow lends only permissions of steps that belong to its
+    use case is a review rule as well; ARCH-29 keeps all delegations in
+    `App/Workflows`, where they can be reviewed together.
+-   A use case that gains a step in another feature fails until its
+    workflow lends that step's permission.
 
 ### Neutral Consequences
 
@@ -313,6 +401,10 @@ features.
     `Core/Security/PublicApi`.
 -   Each feature tests its facade with a principal lacking the permission
     and expects the authorization error, for every protected method.
+-   The architecture rule `OnlyWorkflowsDelegatePermissions` (ARCH-29)
+    reports every call of `Security::delegate()` outside `App/Workflows`.
+-   The migration `Version20261223100000` creates
+    `access_group_permission`.
 -   The session mechanism and login flow are part of the `Access`
     feature and need their own design.
 
@@ -327,6 +419,10 @@ features.
 -   Plugin permission names are prefixed with the plugin identifier, so a
     plugin cannot declare or shadow first-party permissions.
 -   Stale permission names grant nothing.
+-   Groups never grant admin-only permissions, and only administrators
+    change what a group grants.
+-   Delegated permissions are lent only after the use case's own check,
+    never admin-only, only for one call, and logged.
 
 ## Open Questions
 
@@ -349,6 +445,13 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Let groups grant        Project stakeholders
+                          permissions, stored in
+                          Access; add labels and
+                          adminOnly to the
+                          catalog; add
+                          delegation in
+                          workflows (ARCH-29)
   2026-12-22              Show each account's     Project stakeholders
                           groups and permissions
                           in the user

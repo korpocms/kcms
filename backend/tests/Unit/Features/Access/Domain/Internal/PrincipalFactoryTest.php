@@ -7,8 +7,10 @@ namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
+use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
 use Kcms\Features\Access\Domain\Model\User;
+use Kcms\Features\Access\Domain\Ports\GroupPermissionRepository;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +26,7 @@ final class PrincipalFactoryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit']);
+        $this->factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit'], self::groupPermissions([]));
     }
 
     public function testVisitorsHoldTheAlwaysGrantedPermissions(): void
@@ -52,7 +54,7 @@ final class PrincipalFactoryTest extends TestCase
 
     public function testUsersAddWhatTheSourcesGrant(): void
     {
-        $factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit'], [
+        $factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit'], self::groupPermissions([]), [
             self::source(new SourceGrants(['members.edit', 'removed.plugin'], [new NamedGroup('semesters.position:1', 'Senior', 'Charge oder Amt')])),
             self::source(new SourceGrants(['members.edit'], [new NamedGroup('members.status:2', 'aktiv', 'Status'), new NamedGroup('semesters.position:1', 'Senior', 'Charge oder Amt')])),
         ]);
@@ -64,6 +66,42 @@ final class PrincipalFactoryTest extends TestCase
         self::assertSame(['aktiv', 'Senior'], array_map(static fn (NamedGroup $group): string => $group->displayName, $grants->groups));
         self::assertSame(['access.applications.submit', 'members.edit'], $principal->permissionNames);
         self::assertSame(['members.status:2', 'semesters.position:1'], $principal->groupReferences);
+    }
+
+    public function testUsersAddWhatTheirGroupsGrantButNeverPermissionsReservedForAdministrators(): void
+    {
+        $factory = new PrincipalFactory(
+            self::REGISTERED,
+            ['access.applications.submit'],
+            self::groupPermissions(['semesters.position:1' => ['gallery.upload', 'access.users.manage'], 'members.status:9' => ['members.edit']]),
+            [self::source(new SourceGrants([], [new NamedGroup('semesters.position:1', 'Senior', 'Charge oder Amt')]))],
+        );
+
+        self::assertSame(['access.applications.submit', 'gallery.upload'], $factory->user(self::user(null))->permissionNames);
+    }
+
+    /**
+     * Groups can be granted members.edit and gallery.upload only.
+     *
+     * @param array<string, list<string>> $stored permission names by group reference
+     */
+    private static function groupPermissions(array $stored): GroupPermissionService
+    {
+        $repository = new readonly class($stored) implements GroupPermissionRepository {
+            /**
+             * @param array<string, list<string>> $stored
+             */
+            public function __construct(private array $stored) {}
+
+            public function permissionsOf(array $groupReferences): array
+            {
+                return array_values(array_unique(array_merge(...array_map(fn (string $group): array => $this->stored[$group] ?? [], $groupReferences))));
+            }
+
+            public function replace(string $groupReference, array $permissionNames): void {}
+        };
+
+        return new GroupPermissionService($repository, ['members.edit', 'gallery.upload']);
     }
 
     private static function source(SourceGrants $grants): PermissionSource

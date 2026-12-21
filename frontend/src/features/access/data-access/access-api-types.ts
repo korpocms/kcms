@@ -121,6 +121,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/access.groupPermissions.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the permissions granted to a group.
+     * @description The permissions a group, such as a status or a position, grants its members, and the catalog of permissions a group can be granted. Needs access.groupPermissions.manage.
+     */
+    readonly post: operations["v1/access.groupPermissions.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.groupPermissions.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Set the permissions granted to a group.
+     * @description Replaces the permissions the group grants its members. Every member of the group holds them while it belongs to the group. Needs access.groupPermissions.manage.
+     */
+    readonly post: operations["v1/access.groupPermissions.set"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -134,6 +174,33 @@ export interface components {
     readonly BlockChange: {
       readonly id: string;
       readonly blocked: boolean;
+    };
+    /** @description A permission a group can be granted. */
+    readonly GrantablePermission: {
+      readonly name: string;
+      readonly label: string;
+      readonly description: string;
+      /** @description The feature or plugin that declares it, the part of the name before the first dot. */
+      readonly source: string;
+    };
+    /** @description The permissions a group grants its members. */
+    readonly GroupPermissions: {
+      readonly group: string;
+      /** @description The names of the granted permissions, ordered by name. Names that are no longer in the catalog are left out. */
+      readonly permissions: readonly string[];
+      /** @description Every permission a group can be granted, in catalog order: neither always granted nor reserved for administrators. */
+      readonly catalog: readonly components["schemas"]["GrantablePermission"][];
+    };
+    /** @description The permissions a group is to grant its members. */
+    readonly GroupPermissionsChange: {
+      /** @description The stable reference in the form <feature>.<kind>:<id>. */
+      readonly group: string;
+      readonly permissions: readonly string[];
+    };
+    /** @description A group (ADR 036). */
+    readonly GroupReference: {
+      /** @description The stable reference in the form <feature>.<kind>:<id>. */
+      readonly group: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -194,7 +261,7 @@ export interface components {
     };
   };
   responses: {
-    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission access.users.manage. */
+    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission the operation needs. */
     readonly AccessForbiddenOrNotPermitted: {
       headers: {
         readonly [name: string]: unknown;
@@ -432,6 +499,69 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
       /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.groupPermissions.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["GroupReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The group's permissions. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["GroupPermissions"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/access.groupPermissions.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["GroupPermissionsChange"];
+      };
+    };
+    readonly responses: {
+      /** @description The group's permissions after the change. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["GroupPermissions"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+      /** @description AccessErrorCode UnknownPermission: a name is not in the catalog of permissions a group can be granted. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

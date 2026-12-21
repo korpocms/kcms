@@ -14,8 +14,8 @@ use Kcms\Features\Access\Domain\Model\User;
 /**
  * Computes the permission names and groups of a principal (ADR 027,
  * ADR 036). Every principal holds the always-granted permissions; a user
- * adds those of the permission sources, and an administrator holds every
- * registered permission. Source permissions that are not registered, for
+ * adds those of the permission sources and those its groups grant, and an
+ * administrator holds every registered permission. Source permissions that are not registered, for
  * example of a removed plugin, are ignored.
  */
 final readonly class PrincipalFactory
@@ -28,6 +28,7 @@ final readonly class PrincipalFactory
     public function __construct(
         private array $registered,
         private array $alwaysGranted,
+        private GroupPermissionService $groupPermissions,
         private array $sources = [],
     ) {}
 
@@ -58,8 +59,8 @@ final readonly class PrincipalFactory
     }
 
     /**
-     * What all sources grant the user, groups without duplicates and
-     * ordered by display name.
+     * What all sources and the user's groups grant the user, groups
+     * without duplicates and ordered by display name.
      */
     public function grants(User $user): SourceGrants
     {
@@ -73,6 +74,7 @@ final readonly class PrincipalFactory
             }
         }
         usort($groups, static fn (NamedGroup $a, NamedGroup $b): int => strnatcasecmp($a->displayName, $b->displayName));
+        $permissions = [...$permissions, ...$this->groupPermissions->grantedTo(array_map(static fn (NamedGroup $group): string => $group->reference, $groups))];
 
         return new SourceGrants(array_values(array_unique($permissions)), $groups);
     }

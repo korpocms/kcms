@@ -70,6 +70,23 @@ hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
 held.
 
+### Rights are ticked on statuses and positions
+
+On the positions page and the statuses page, an administrator opens
+"Rechte" on a position or a status and ticks what it allows, from a
+list of every permission grouped by area, such as Mitglieder, Semester,
+or Registrierung. Each entry has a short name and a sentence saying
+what it allows. Ticking "Registrierungsanträge bearbeiten" on
+"Fuchsmajor" lets whoever holds that position in the current semester
+handle registration requests; at the turn of the semester the rights
+move with the position to its next holder. A status grants its
+permissions to every member who currently has it.
+
+Permissions that control accounts, the installation, or rights
+themselves are not in the list: only administrators hold them. Only
+administrators can change what a position or a status grants. The user
+administration shows each account's resulting permissions.
+
 ### A management area in the app
 
 The app has a management area with a master-detail view each for
@@ -110,6 +127,10 @@ not as a rule for all members.
 
 -   **Roles assigned per account.** Rejected: they duplicate the
     association's structure and drift from it.
+-   **Permissions stored by each feature that defines groups.**
+    Rejected: semesters and members would each need the same storage
+    and dialog, and every feature would have to know permissions. The
+    rights are stored in one place for every kind of group instead.
 -   **A status stored only on the member.** Rejected: the dates of
     reaching each status matter, and changes are entered in advance.
 -   **Profile sections described by a schema and drawn by the members

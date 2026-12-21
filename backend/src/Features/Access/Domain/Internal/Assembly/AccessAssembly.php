@@ -7,6 +7,7 @@ namespace Kcms\Features\Access\Domain\Internal\Assembly;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
+use Kcms\Features\Access\DataAccess\DoctrineGroupPermissionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
 use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
@@ -14,6 +15,7 @@ use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountService;
+use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
 use Kcms\Features\Access\Domain\Internal\LoginService;
 use Kcms\Features\Access\Domain\Internal\LoginThrottle;
@@ -45,6 +47,7 @@ final class AccessAssembly
      * @param list<string>           $registeredPermissions    the names of all registered permissions
      * @param list<string>           $alwaysGrantedPermissions the names every principal holds
      * @param list<PermissionSource> $permissionSources
+     * @param list<string>           $grantablePermissions     the names of the permissions groups can be granted
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -53,6 +56,7 @@ final class AccessAssembly
         private readonly array $registeredPermissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources,
+        private readonly array $grantablePermissions,
     ) {}
 
     /**
@@ -82,7 +86,12 @@ final class AccessAssembly
 
     public function principalFactory(): PrincipalFactory
     {
-        return $this->principalFactory ??= new PrincipalFactory($this->registeredPermissions, $this->alwaysGrantedPermissions, $this->permissionSources);
+        return $this->principalFactory ??= new PrincipalFactory($this->registeredPermissions, $this->alwaysGrantedPermissions, $this->groupPermissions(), $this->permissionSources);
+    }
+
+    public function groupPermissions(): GroupPermissionService
+    {
+        return new GroupPermissionService(new DoctrineGroupPermissionRepository($this->persistence), $this->grantablePermissions);
     }
 
     public function logins(): LoginService

@@ -178,6 +178,22 @@ final class AccessFacade
     }
 
     /**
+     * Every account with its name and e-mail address, ordered by display
+     * name, blocked or not.
+     *
+     * @return list<AccountSummary>
+     */
+    public function accountSummaries(): array
+    {
+        $this->security->require(AccessPermission::ViewUsers);
+
+        return array_map(
+            static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email),
+            $this->assembly()->accounts()->users(),
+        );
+    }
+
+    /**
      * Creates an account without a password, which cannot log in until a
      * password is set.
      *
@@ -225,6 +241,40 @@ final class AccessFacade
     }
 
     /**
+     * The permissions the group grants its members, such as the holders
+     * of a position in the current semester (ADR 036).
+     */
+    public function groupPermissions(string $groupReference): GroupPermissions
+    {
+        $this->security->require(AccessPermission::ManageGroupPermissions);
+
+        return new GroupPermissions($groupReference, $this->assembly()->groupPermissions()->grantedTo([$groupReference]), $this->grantablePermissions());
+    }
+
+    /**
+     * Replaces the permissions the group grants its members. Only
+     * permissions of the catalog can be granted, so no group holds a
+     * permission reserved for administrators.
+     *
+     * @param list<string> $permissionNames
+     *
+     * @throws GroupPermissionsRejected if the reference is malformed or a name is not in the catalog
+     */
+    public function setGroupPermissions(string $groupReference, array $permissionNames): GroupPermissions
+    {
+        $this->security->require(AccessPermission::ManageGroupPermissions);
+
+        try {
+            $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);
+        } catch (\InvalidArgumentException $invalid) {
+            throw new GroupPermissionsRejected($invalid->getMessage(), 0, $invalid);
+        }
+        $this->logger->info('Group permissions changed', ['group' => $groupReference, 'permissions' => $permissionNames]);
+
+        return $this->groupPermissions($groupReference);
+    }
+
+    /**
      * @param \Closure(): void $change
      *
      * @throws AccountChangeRejected
@@ -252,7 +302,25 @@ final class AccessFacade
             self::names($this->permissions),
             self::names($this->alwaysGrantedPermissions),
             $this->permissionSources,
+            array_map(static fn (GrantablePermission $permission): string => $permission->name, $this->grantablePermissions()),
         );
+    }
+
+    /**
+     * @return list<GrantablePermission>
+     */
+    private function grantablePermissions(): array
+    {
+        $alwaysGranted = self::names($this->alwaysGrantedPermissions);
+        $catalog = [];
+        foreach ($this->permissions as $permission) {
+            $name = $permission->permissionName();
+            if (!$permission->isAdminOnly() && !in_array($name, $alwaysGranted, true)) {
+                $catalog[$name] ??= new GrantablePermission($name, $permission->label(), $permission->description(), explode('.', $name)[0]);
+            }
+        }
+
+        return array_values($catalog);
     }
 
     /**

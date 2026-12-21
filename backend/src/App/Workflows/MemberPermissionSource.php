@@ -15,7 +15,8 @@ use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 /**
  * The groups of the member linked to an account (ADR 036): the member
  * itself, its current status, and the positions it holds in the current
- * semester. Statuses and positions carry no permissions yet (PRD 005).
+ * semester. Access adds the permissions administrators grant these
+ * groups (PRD 005).
  */
 final readonly class MemberPermissionSource implements PermissionSource
 {

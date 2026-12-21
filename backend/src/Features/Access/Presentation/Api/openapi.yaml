@@ -216,6 +216,68 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.groupPermissions.get:
+    post:
+      operationId: v1/access.groupPermissions.get
+      summary: Get the permissions granted to a group.
+      description: >-
+        The permissions a group, such as a status or a position, grants
+        its members, and the catalog of permissions a group can be
+        granted. Needs access.groupPermissions.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupReference"
+      responses:
+        "200":
+          description: The group's permissions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupPermissions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+  /v1/access.groupPermissions.set:
+    post:
+      operationId: v1/access.groupPermissions.set
+      summary: Set the permissions granted to a group.
+      description: >-
+        Replaces the permissions the group grants its members. Every
+        member of the group holds them while it belongs to the group. Needs
+        access.groupPermissions.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupPermissionsChange"
+      responses:
+        "200":
+          description: The group's permissions after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupPermissions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownPermission: a name is not in the catalog
+            of permissions a group can be granted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   securitySchemes:
     sessionCookie:
@@ -240,7 +302,7 @@ components:
     AccessForbiddenOrNotPermitted:
       description: >-
         The Origin header is missing or foreign (ADR 030), or the user
-        lacks the permission access.users.manage.
+        lacks the permission the operation needs.
       content:
         application/problem+json:
           schema:
@@ -259,10 +321,12 @@ components:
         - 1
         - 2
         - 3
+        - 4
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
         - LastAdministrator
+        - UnknownPermission
     Session:
       type: object
       description: The caller of the request.
@@ -387,4 +451,79 @@ components:
       required:
         - id
         - blocked
+      additionalProperties: false
+    GroupReference:
+      type: object
+      description: A group (ADR 036).
+      properties:
+        group:
+          type: string
+          description: The stable reference in the form <feature>.<kind>:<id>.
+          pattern: "^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*:[A-Za-z0-9-]{1,64}$"
+          maxLength: 160
+      required:
+        - group
+      additionalProperties: false
+    GroupPermissionsChange:
+      type: object
+      description: The permissions a group is to grant its members.
+      properties:
+        group:
+          type: string
+          description: The stable reference in the form <feature>.<kind>:<id>.
+          pattern: "^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*:[A-Za-z0-9-]{1,64}$"
+          maxLength: 160
+        permissions:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            maxLength: 160
+      required:
+        - group
+        - permissions
+      additionalProperties: false
+    GroupPermissions:
+      type: object
+      description: The permissions a group grants its members.
+      properties:
+        group:
+          type: string
+        permissions:
+          type: array
+          description: >-
+            The names of the granted permissions, ordered by name. Names
+            that are no longer in the catalog are left out.
+          items:
+            type: string
+        catalog:
+          type: array
+          description: >-
+            Every permission a group can be granted, in catalog order:
+            neither always granted nor reserved for administrators.
+          items:
+            $ref: "#/components/schemas/GrantablePermission"
+      required:
+        - group
+        - permissions
+        - catalog
+      additionalProperties: false
+    GrantablePermission:
+      type: object
+      description: A permission a group can be granted.
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        source:
+          type: string
+          description: The feature or plugin that declares it, the part of the name before the first dot.
+      required:
+        - name
+        - label
+        - description
+        - source
       additionalProperties: false
