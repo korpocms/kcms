@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Access\Domain\PublicApi;
 
+use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * The facade test of ARCH-17. Every protected method is called without its
- * permission and must fail with AuthorizationFailed. The Access facade has
- * no protected method yet: login, logout, and the session are public, and
- * the first administrator is guarded by "no user exists". This test pins
- * that list, so a new method gets a permission test or a reviewed
- * #[Unprotected].
+ * permission and must fail with AuthorizationFailed. Login, logout, and
+ * the session are public, and the first administrator is guarded by "no
+ * user exists". This test pins both lists, so a new method gets a
+ * permission test or a reviewed #[Unprotected].
  *
  * @internal
  *
@@ -38,6 +46,35 @@ final class AccessFacadeTest extends TestCase
         }
 
         self::assertSame(['expiringTables', 'resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
-        self::assertSame([], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
+        self::assertSame(['users', 'createUser', 'setAdministrator', 'setBlocked'], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
+    }
+
+    /**
+     * @param \Closure(AccessFacade): void $call
+     */
+    #[DataProvider('protectedCalls')]
+    public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-2'), []));
+        $access = new AccessFacade(new Persistence(new DatabaseSettings('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), [], []);
+
+        $this->expectException(AuthorizationFailed::class);
+
+        $call($access);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AccessFacade): void}>
+     */
+    public static function protectedCalls(): iterable
+    {
+        yield 'users' => [static function (AccessFacade $access): void { $access->users(); }];
+
+        yield 'createUser' => [static function (AccessFacade $access): void { $access->createUser('ben@verein.example', 'Ben Berg'); }];
+
+        yield 'setAdministrator' => [static function (AccessFacade $access): void { $access->setAdministrator('u-1', true); }];
+
+        yield 'setBlocked' => [static function (AccessFacade $access): void { $access->setBlocked('u-1', true); }];
     }
 }

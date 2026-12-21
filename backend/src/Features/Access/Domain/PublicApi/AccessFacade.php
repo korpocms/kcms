@@ -11,6 +11,8 @@ use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Access\Domain\Extensions\NamedGroup;
+use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
 use Kcms\Features\Access\Domain\Model\AccountProblem;
 use Kcms\Features\Access\Domain\Model\AccountRejected;
@@ -20,7 +22,7 @@ use Kcms\Features\Access\Domain\Model\User;
 use Psr\Log\LoggerInterface;
 
 /**
- * Users, roles, login, and sessions (ADR 027, ADR 030). App/Composition
+ * Accounts, login, and sessions (ADR 027, ADR 030). App/Composition
  * resolves each request's principal through it before feature code runs.
  *
  * Login, logout, and the current session need no permission: they make
@@ -32,8 +34,9 @@ final class AccessFacade
     private ?AccessAssembly $assembly = null;
 
     /**
-     * @param list<Permission> $permissions                 every registered permission: those of all features and plugins
-     * @param list<Permission> $visitorGrantablePermissions those of them that may be granted to the Visitor role
+     * @param list<Permission>       $permissions              every registered permission: those of all features and plugins
+     * @param list<Permission>       $alwaysGrantedPermissions those of them that every principal holds
+     * @param list<PermissionSource> $permissionSources        the features that grant users further permissions and groups
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -41,7 +44,8 @@ final class AccessFacade
         private readonly Security $security,
         private readonly LoggerInterface $logger,
         private readonly array $permissions,
-        private readonly array $visitorGrantablePermissions,
+        private readonly array $alwaysGrantedPermissions,
+        private readonly array $permissionSources = [],
     ) {}
 
     /**
@@ -58,7 +62,7 @@ final class AccessFacade
 
     /**
      * The principal of a request with this session token, or the
-     * anonymous principal with the Visitor role's permissions.
+     * anonymous principal with the always-granted permissions.
      */
     #[Unprotected]
     public function resolvePrincipal(#[\SensitiveParameter] ?string $sessionToken): Principal
@@ -120,7 +124,7 @@ final class AccessFacade
     }
 
     /**
-     * Creates the first user, holding the Administrator role. The setup
+     * Creates the first user, an administrator. The setup
      * flow calls it; it fails as soon as any user exists.
      *
      * @throws AdministratorRejected if users exist or the data is invalid
@@ -132,7 +136,7 @@ final class AccessFacade
             $user = $this->assembly()->accounts()->createFirstAdministrator($email, $displayName, $password);
         } catch (AccountRejected $rejected) {
             throw new AdministratorRejected(match ($rejected->problem) {
-                AccountProblem::UsersExist, AccountProblem::LastAdministrator => AdministratorProblem::UsersExist,
+                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
                 AccountProblem::InvalidEmail => AdministratorProblem::InvalidEmail,
                 AccountProblem::InvalidDisplayName => AdministratorProblem::InvalidDisplayName,
                 AccountProblem::PasswordTooShort => AdministratorProblem::PasswordTooShort,
@@ -140,6 +144,98 @@ final class AccessFacade
             });
         }
         $this->logger->info('First administrator created', ['user' => $user->id]);
+    }
+
+    /**
+     * Every account, ordered by display name, with its groups and
+     * permissions. Those of a blocked account are what it would hold
+     * unblocked.
+     *
+     * @return list<UserAccount>
+     */
+    public function users(): array
+    {
+        $this->security->require(AccessPermission::ManageUsers);
+        $principals = $this->assembly()->principalFactory();
+
+        return array_map(
+            static function (User $user) use ($principals): UserAccount {
+                $grants = $principals->grants($user);
+
+                return new UserAccount(
+                    $user->id,
+                    $user->email,
+                    $user->displayName,
+                    null !== $user->adminAt,
+                    null !== $user->blockedAt,
+                    null !== $user->passwordHash,
+                    array_map(static fn (NamedGroup $group): UserGroup => new UserGroup($group->reference, $group->displayName, $group->kind), $grants->groups),
+                    $principals->principal($user, $grants)->permissionNames,
+                );
+            },
+            $this->assembly()->accounts()->users(),
+        );
+    }
+
+    /**
+     * Creates an account without a password, which cannot log in until a
+     * password is set.
+     *
+     * @return string the ID of the new user
+     *
+     * @throws UserCreationRejected if the data is invalid or an account has the e-mail address
+     */
+    public function createUser(string $email, string $displayName): string
+    {
+        $this->security->require(AccessPermission::CreateUsers);
+
+        try {
+            $user = $this->assembly()->accounts()->createUser($email, $displayName);
+        } catch (AccountRejected $rejected) {
+            throw new UserCreationRejected(AccountProblem::EmailTaken === $rejected->problem ? UserCreationProblem::EmailTaken : UserCreationProblem::InvalidData, $rejected);
+        }
+        $this->logger->info('User created', ['user' => $user->id]);
+
+        return $user->id;
+    }
+
+    /**
+     * Makes the account an administrator, who holds every permission, or
+     * takes that away.
+     *
+     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
+     */
+    public function setAdministrator(string $userId, bool $administrator): void
+    {
+        $this->security->require(AccessPermission::ManageUsers);
+        $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator));
+        $this->logger->info($administrator ? 'Administrator granted' : 'Administrator revoked', ['user' => $userId]);
+    }
+
+    /**
+     * Blocks or unblocks the account. A blocked user is anonymous.
+     *
+     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
+     */
+    public function setBlocked(string $userId, bool $blocked): void
+    {
+        $this->security->require(AccessPermission::ManageUsers);
+        $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked));
+        $this->logger->info($blocked ? 'User blocked' : 'User unblocked', ['user' => $userId]);
+    }
+
+    /**
+     * @param \Closure(): void $change
+     *
+     * @throws AccountChangeRejected
+     */
+    private function changeAccount(\Closure $change): void
+    {
+        try {
+            $change();
+        } catch (AccountRejected $rejected) {
+            throw new AccountChangeRejected(AccountProblem::UnknownUser === $rejected->problem ? AccountChangeProblem::UnknownUser : AccountChangeProblem::LastAdministrator, $rejected);
+        }
     }
 
     private function session(User $user, Principal $principal): CurrentSession
@@ -154,7 +250,8 @@ final class AccessFacade
             $this->clock,
             $this->logger,
             self::names($this->permissions),
-            self::names($this->visitorGrantablePermissions),
+            self::names($this->alwaysGrantedPermissions),
+            $this->permissionSources,
         );
     }
 

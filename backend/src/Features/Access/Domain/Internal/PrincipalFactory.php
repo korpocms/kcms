@@ -6,57 +6,74 @@ namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\UserReference;
-use Kcms\Features\Access\Domain\Model\BuiltinRole;
-use Kcms\Features\Access\Domain\Model\Role;
+use Kcms\Features\Access\Domain\Extensions\NamedGroup;
+use Kcms\Features\Access\Domain\Extensions\PermissionSource;
+use Kcms\Features\Access\Domain\Extensions\SourceGrants;
+use Kcms\Features\Access\Domain\Model\User;
 
 /**
- * Computes the permission names of a principal from roles (ADR 027,
- * ADR 030). Every principal holds the Visitor role's permissions, limited
- * to those grantable to visitors. The Administrator role holds every
- * registered permission (ADR 030). Stored names that are no longer
- * registered, for example from a removed plugin, grant nothing.
+ * Computes the permission names and groups of a principal (ADR 027,
+ * ADR 036). Every principal holds the always-granted permissions; a user
+ * adds those of the permission sources, and an administrator holds every
+ * registered permission. Source permissions that are not registered, for
+ * example of a removed plugin, are ignored.
  */
 final readonly class PrincipalFactory
 {
     /**
-     * @param list<string> $registered       the names of all registered permissions
-     * @param list<string> $visitorGrantable the names that may be granted to the Visitor role
+     * @param list<string>           $registered    the names of all registered permissions
+     * @param list<string>           $alwaysGranted the names every principal holds
+     * @param list<PermissionSource> $sources
      */
     public function __construct(
         private array $registered,
-        private array $visitorGrantable,
+        private array $alwaysGranted,
+        private array $sources = [],
     ) {}
 
-    public function visitor(?Role $visitorRole): Principal
+    public function visitor(): Principal
     {
-        return Principal::anonymous($this->visitorNames($visitorRole));
+        return Principal::anonymous($this->alwaysGranted);
+    }
+
+    public function user(User $user): Principal
+    {
+        return $this->principal($user, $this->grants($user));
     }
 
     /**
-     * @param list<Role> $roles the user's own roles
+     * The principal of the user with grants from grants().
      */
-    public function user(string $userId, ?Role $visitorRole, array $roles): Principal
+    public function principal(User $user, SourceGrants $grants): Principal
     {
-        $names = $this->visitorNames($visitorRole);
-        foreach ($roles as $role) {
-            if (BuiltinRole::Administrator === $role->builtin) {
-                return Principal::user(new UserReference($userId), $this->registered);
+        $permissions = null === $user->adminAt
+            ? [...$this->alwaysGranted, ...array_intersect($grants->permissionNames, $this->registered)]
+            : $this->registered;
+
+        return Principal::user(
+            new UserReference($user->id),
+            $permissions,
+            array_map(static fn (NamedGroup $group): string => $group->reference, $grants->groups),
+        );
+    }
+
+    /**
+     * What all sources grant the user, groups without duplicates and
+     * ordered by display name.
+     */
+    public function grants(User $user): SourceGrants
+    {
+        $permissions = [];
+        $groups = [];
+        foreach ($this->sources as $source) {
+            $grants = $source->grantsFor($user->id);
+            $permissions = [...$permissions, ...$grants->permissionNames];
+            foreach ($grants->groups as $group) {
+                $groups[$group->reference] = $group;
             }
-            $names = [...$names, ...array_values(array_intersect($role->permissionNames, $this->registered))];
         }
+        usort($groups, static fn (NamedGroup $a, NamedGroup $b): int => strnatcasecmp($a->displayName, $b->displayName));
 
-        return Principal::user(new UserReference($userId), $names);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function visitorNames(?Role $visitorRole): array
-    {
-        if (null === $visitorRole) {
-            return [];
-        }
-
-        return array_values(array_intersect($visitorRole->permissionNames, $this->registered, $this->visitorGrantable));
+        return new SourceGrants(array_values(array_unique($permissions)), $groups);
     }
 }

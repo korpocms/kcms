@@ -25,7 +25,7 @@ abstract class DatabaseTestCase extends TestCase
      * The tables with users and what belongs to them, parents first. Roles
      * come from the migrations and stay.
      */
-    private const array ACCESS_TABLES = ['access_user', 'access_user_role', 'access_session', 'access_login_attempt'];
+    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_login_attempt', 'registration_request'];
 
     protected Persistence $persistence;
 
