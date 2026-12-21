@@ -82,29 +82,46 @@ Runs never overlap and never cancel each other.
 GitHub gives each job only one environment, so the workflow has three
 jobs.
 
-The build job runs only for tags and has no secrets. `ci/build.sh <tag>`
-checks the tag, exports the tagged commit with `git archive`, and runs
-`package.sh` with the commit time as source date. It then writes the index
-entry with `make-entry.php`, builds the install zip with
-`install-archive.sh`, and writes `SHA256SUMS`. The files go to the next job
-as a workflow artifact.
+The build job runs only for tags and has no secrets.
+`ci/build.sh <tag> [<out dir>]` checks the tag, exports the tagged commit
+with `git archive`, and runs `package.sh` with the commit time as source
+date. It then writes the index entry with `make-entry.php`, builds the
+install zip with `install-archive.sh`, and writes `SHA256SUMS`. The files
+go to the next job as the workflow artifact `release-files`. The same tag
+always gives byte-identical zips, so anyone can rebuild a release and
+compare it. To run it locally, use a clone whose `origin/main` contains
+the tag, with PHP 8.5, Node.js, Composer, `zip`, and GNU coreutils:
+
+```sh
+tools/release/ci/build.sh v0.1.0-alpha.1 out
+```
 
 The publish job runs in the environment `release`, which allows the branch
 `main` and `v*` tags. For a tag, `ci/release.sh` creates the GitHub Release,
 marked as a pre-release if the version has one, and attaches the zips and
 `SHA256SUMS`. It does nothing that is already done, so a failed run can be
-started again. `ci/record.sh` adds the entry to the release records. It
-skips an entry that is already recorded with the same digest and fails on
-a different one. On every run, `ci/assemble-site.sh` builds the index with
-`build-index.php` and copies every listed archive from its GitHub Release
-into the site, checking size and digest. The job commits the release
-records, signs the index with `sign-index.php`, and checks it with
-`verify-index.php` before it hands the site on.
+started again: it attaches missing files and publishes a release left as
+a draft. It fails if the release holds a file that differs from the built
+one or that the build did not produce. `ci/record.sh` adds the entry to the
+release records. It skips an entry that is already recorded with the same
+digest and fails on a different one. On every run, `ci/assemble-site.sh`
+builds the index with `build-index.php`: the sequence is the current time
+in milliseconds, at least one above the last published sequence, the index
+expires in 14 days, and retention keeps 10 recent versions. It copies every
+listed archive from its GitHub Release (tag `v<version>` for `kcms-core`)
+into the site and checks size and digest. The job then pushes the release
+records. The push fails instead of overwriting records that changed in the
+meantime. The job signs the index with `sign-index.php`: the secret is
+written to a file only the runner user can read, and a final step removes
+it even when signing fails. `verify-index.php` checks the signature with
+`release/keys/root_key.pub` before the job hands the site on.
 
 The deploy job runs in the environment `github-pages` and publishes the
-site. `ci/check-published.sh <url> <root key>` then downloads the
-published index and signature, compares them with the built site, and
-verifies them.
+site. `ci/check-published.sh <url> <root key> <expected dir>` then
+downloads the published index and signature and compares them with the
+signed files of the publish job (the artifact `signed-index`). The Pages
+CDN can serve the previous files for a while, so it retries for up to ten
+minutes before it fails. When both files match, it verifies them.
 
 ### Release Records
 
@@ -142,8 +159,10 @@ package:
 ```sh
 tools/release/install-archive.sh --core out/kcms-core-<version>.zip \
     --url https://korpocms.github.io/kcms/ --repository kcms-official \
-    --root-key release/keys/root_key.pub --out out/
+    --root-key release/keys/root_key.pub --source-date <unix epoch> --out out/
 ```
+
+`ci/build.sh` passes the commit time of the tag as `--source-date`.
 
 The zip holds the release's `public/` directory, a `kcms-paths.php` that
 points at `kcms/releases/<version>` and `kcms/data`, and the core package
