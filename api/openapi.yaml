@@ -23,6 +23,16 @@ paths:
     $ref: features/access.yaml#/paths/~1v1~1access.logout
   /v1/access.session.get:
     $ref: features/access.yaml#/paths/~1v1~1access.session.get
+  /v1/installation.status:
+    $ref: features/installation.yaml#/paths/~1v1~1installation.status
+  /v1/installation.claim:
+    $ref: features/installation.yaml#/paths/~1v1~1installation.claim
+  /v1/installation.database.configure:
+    $ref: features/installation.yaml#/paths/~1v1~1installation.database.configure
+  /v1/installation.migrate:
+    $ref: features/installation.yaml#/paths/~1v1~1installation.migrate
+  /v1/installation.administrator.create:
+    $ref: features/installation.yaml#/paths/~1v1~1installation.administrator.create
 components:
   securitySchemes:
     sessionCookie:
@@ -36,6 +46,8 @@ components:
       $ref: features/access.yaml#/components/schemas/AccessPermission
     AccessErrorCode:
       $ref: features/access.yaml#/components/schemas/AccessErrorCode
+    InstallationErrorCode:
+      $ref: features/installation.yaml#/components/schemas/InstallationErrorCode
     ProblemDetails:
       type: object
       description: >-
