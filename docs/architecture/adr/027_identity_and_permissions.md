@@ -180,9 +180,12 @@ from three sources and add up:
     such as submitting an application, are marked.
 -   **Further sources:** `Access` declares the extension port
     `PermissionSource`. It returns the permission names and the groups
-    (ADR 036) of a user. `app` implements it with the facades of the
-    features that grant permissions, for example through a member's
-    status or the offices the member holds in the current semester.
+    (ADR 036) of a user, each group with its display name. The user
+    administration shows every account's groups and the permissions it
+    holds from all sources, each list ordered by name. `app` implements
+    it with the facades of the features that grant permissions, for
+    example through a member's status or the offices the member holds in
+    the current semester.
     `Access` knows none of these features.
 
 No source withdraws a permission. Blocking an account is the only way to
@@ -346,6 +349,10 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Show each account's     Project stakeholders
+                          groups and permissions
+                          in the user
+                          administration
   2026-12-22              Replace roles with      Project stakeholders
                           permission sources:
                           administrator flag,
