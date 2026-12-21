@@ -34,6 +34,11 @@ account may be linked to at most one member, and a member to at most one
 account. Accounts without a member, such as an external webmaster, hold
 only the always-granted permissions unless they are administrators.
 
+Those who manage members link an account to a member on the member's
+details page in the management area, choosing among the accounts not
+linked to another member, or remove the link. Doing so also needs the
+right to manage accounts.
+
 For now a member has a first name and a last name. Further data, such
 as contact details, follows later.
 
