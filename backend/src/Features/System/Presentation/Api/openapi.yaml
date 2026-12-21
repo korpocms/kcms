@@ -1,6 +1,6 @@
 # Operations of the System feature: the triggers of the
-# scheduled work of ADR 033. The feature has no frontend part yet
-# (tools/openapi/features.json).
+# scheduled work of ADR 033 and information about the installation.
+# The feature has no frontend part yet (tools/openapi/features.json).
 paths:
   /v1/system.tick:
     post:
@@ -90,6 +90,39 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/system.info.get:
+    post:
+      operationId: v1/system.info.get
+      summary: Read information about the installation.
+      description: >-
+        Reports information about the installation, by group, such as the
+        installed KCMS version. Each group lists named fields only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The information about the installation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >-
+            The Origin header is missing or foreign (ADR 030), or the user
+            lacks the permission system.info.read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -158,4 +191,29 @@ components:
       required:
         - status
         - jobs
+      additionalProperties: false
+    SystemInfo:
+      type: object
+      description: >-
+        Information about the installation, by group. Groups are added over
+        time; clients ignore unknown ones.
+      properties:
+        kcms:
+          type: object
+          description: The installed KCMS.
+          properties:
+            version:
+              type: string
+              description: >-
+                The release ID of the active core release, such as
+                0.1.0-alpha.3, or "development" for the development release.
+            development:
+              type: boolean
+              description: Whether this is the development release, which no update replaces.
+          required:
+            - version
+            - development
+          additionalProperties: false
+      required:
+        - kcms
       additionalProperties: false

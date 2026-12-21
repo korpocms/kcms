@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
+use Kcms\Features\System\Presentation\Api\Controllers\InfoGetController;
 use Kcms\Features\System\Presentation\Api\Controllers\JobsRunController;
 use Kcms\Features\System\Presentation\Api\Controllers\TickController;
 
@@ -28,5 +29,6 @@ final readonly class SystemApiEntry implements ApiRoutes
     {
         $operations->register(self::TICK_OPERATION, fn (): OperationHandler => new TickController($this->system));
         $operations->register('v1/system.jobs.run', fn (): OperationHandler => new JobsRunController($this->system));
+        $operations->register('v1/system.info.get', fn (): OperationHandler => new InfoGetController($this->system));
     }
 }

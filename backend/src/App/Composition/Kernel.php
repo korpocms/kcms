@@ -334,7 +334,7 @@ final class Kernel
     {
         $scheduler = $this->installation()->isInstalled() ? $this->scheduler() : null;
 
-        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security());
+        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security(), $this->paths);
     }
 
     /**
