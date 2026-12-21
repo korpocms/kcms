@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { CheckboxGroup } from "react-aria-components";
+import { CheckboxField, CheckboxGroup } from "react-aria-components";
 import { AtomCheckbox } from "../../atoms/checkbox/atom-checkbox.tsx";
 import { AtomFieldError } from "../../atoms/field-error/atom-field-error.tsx";
 import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
@@ -40,12 +40,13 @@ export function MolCheckboxGroup(props: {
       <AtomLabel text={props.label} />
       <div className={options}>
         {props.options.map((option) => (
-          <AtomCheckbox
+          <CheckboxField
             key={option.value}
-            label={option.label}
             value={option.value}
-            isDisabled={option.isDisabled}
-          />
+            isDisabled={option.isDisabled ?? false}
+          >
+            <AtomCheckbox label={option.label} />
+          </CheckboxField>
         ))}
       </div>
       <AtomFieldHint text={props.hint} />

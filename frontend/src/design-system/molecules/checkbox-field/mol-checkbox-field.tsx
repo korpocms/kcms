@@ -1,13 +1,9 @@
 import type { ReactElement } from "react";
-import { CheckboxGroup } from "react-aria-components";
+import { CheckboxField } from "react-aria-components";
 import { AtomCheckbox } from "../../atoms/checkbox/atom-checkbox.tsx";
 import { AtomFieldError } from "../../atoms/field-error/atom-field-error.tsx";
 import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
 import { field, messages } from "./mol-checkbox-field.css.ts";
-
-// The single option of the group that connects hint and error to the
-// checkbox.
-const OPTION = "selected";
 
 /**
  * A single checkbox with its label beside it and an optional hint and error
@@ -25,21 +21,20 @@ export function MolCheckboxField(props: {
   isDisabled?: boolean;
 }): ReactElement {
   return (
-    <CheckboxGroup
+    <CheckboxField
       className={field}
-      aria-label={props.label}
-      value={props.isSelected ? [OPTION] : []}
-      onChange={(value) => props.onChange(value.includes(OPTION))}
+      isSelected={props.isSelected}
+      onChange={props.onChange}
       isRequired={props.isRequired ?? false}
       isDisabled={props.isDisabled ?? false}
       isInvalid={props.error !== undefined}
       validationBehavior="aria"
     >
-      <AtomCheckbox label={props.label} value={OPTION} />
+      <AtomCheckbox label={props.label} />
       <div className={messages}>
         <AtomFieldHint text={props.hint} />
         <AtomFieldError text={props.error} />
       </div>
-    </CheckboxGroup>
+    </CheckboxField>
   );
 }

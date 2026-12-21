@@ -1,35 +1,19 @@
 import type { ReactElement } from "react";
-import { Checkbox } from "react-aria-components";
+import { CheckboxButton } from "react-aria-components";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import { box, checkbox, line, mark } from "./atom-checkbox.css.ts";
 
 /**
- * A checkbox with its label beside it. On its own, isSelected and onChange
- * control it. Inside a checkbox group, value names the option and the group
- * controls selection, validity, and description. An indeterminate checkbox
- * shows that only some of the options it stands for are selected.
+ * A checkbox with its label beside it. It must be placed in a checkbox
+ * field, which controls selection, indeterminacy, validity, and
+ * description; inside a checkbox group, the field's value names the
+ * option. An indeterminate checkbox shows that only some of the options it
+ * stands for are selected.
  */
-export function AtomCheckbox(props: {
-  label: string;
-  isSelected?: boolean;
-  onChange?: (isSelected: boolean) => void;
-  value?: string;
-  isIndeterminate?: boolean;
-  isDisabled?: boolean;
-  isInvalid?: boolean;
-}): ReactElement {
+export function AtomCheckbox(props: { label: string }): ReactElement {
   return (
-    <Checkbox
-      className={checkbox}
-      isSelected={props.isSelected}
-      onChange={props.onChange}
-      value={props.value}
-      isIndeterminate={props.isIndeterminate ?? false}
-      isDisabled={props.isDisabled ?? false}
-      isInvalid={props.isInvalid}
-      validationBehavior="aria"
-    >
+    <CheckboxButton className={checkbox}>
       {({ isSelected, isIndeterminate }) => (
         <>
           <span className={line}>
@@ -44,7 +28,7 @@ export function AtomCheckbox(props: {
           {props.label}
         </>
       )}
-    </Checkbox>
+    </CheckboxButton>
   );
 }
 
