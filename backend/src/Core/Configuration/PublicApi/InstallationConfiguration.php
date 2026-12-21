@@ -29,6 +29,8 @@ final class InstallationConfiguration
 
     private const string NETWORK = 'network';
 
+    private const string UPDATE_PAUSE = 'update-pause';
+
     private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
 
     private const string LINKED_PLUGINS = 'KCMS_LINKED_PLUGINS';
@@ -187,13 +189,49 @@ final class InstallationConfiguration
      */
     public function updatePauseRetryAfter(): ?int
     {
-        $pause = new ConfigurationStore($this->paths->tmpDirectory())->read('update-pause');
+        $pause = $this->pauseStore()->read(self::UPDATE_PAUSE);
         if (null === $pause) {
             return null;
         }
         $retryAfter = $pause['retryAfter'] ?? self::DEFAULT_RETRY_AFTER_SECONDS;
 
         return is_int($retryAfter) && $retryAfter > 0 ? $retryAfter : self::DEFAULT_RETRY_AFTER_SECONDS;
+    }
+
+    /**
+     * The ID of the update whose new code is active and waits for the
+     * health check of the first request on it (ADR 017), or null if there
+     * is no pause or the pause is still before the switch.
+     */
+    public function updatePauseVerifying(): ?string
+    {
+        $verifying = $this->pauseStore()->read(self::UPDATE_PAUSE)['verifying'] ?? null;
+
+        return is_string($verifying) && '' !== $verifying ? $verifying : null;
+    }
+
+    /**
+     * Starts or changes the update pause (ADR 018). Only the update
+     * workflow of the Packages feature calls it.
+     *
+     * @param null|string $verifying the update whose new code waits for its health check
+     */
+    public function writeUpdatePause(int $retryAfter, ?string $verifying = null): void
+    {
+        $this->pauseStore()->write(self::UPDATE_PAUSE, ['retryAfter' => max(1, $retryAfter), 'verifying' => $verifying]);
+    }
+
+    /**
+     * Ends the update pause.
+     */
+    public function removeUpdatePause(): void
+    {
+        $this->pauseStore()->delete(self::UPDATE_PAUSE);
+    }
+
+    private function pauseStore(): ConfigurationStore
+    {
+        return new ConfigurationStore($this->paths->tmpDirectory());
     }
 
     /**

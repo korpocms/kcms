@@ -79,4 +79,17 @@ final readonly class InstallationPaths
     {
         return $this->dataDirectory.'/tmp';
     }
+
+    /**
+     * The directory with the installed code packages (ADR 025): releases/
+     * with one directory per core version and plugins/ with one per plugin
+     * and version. It is kcms/, the parent of the data directory, except
+     * in the development release, whose data directory lies in the
+     * checkout; there it is packages/ in the data directory, so installed
+     * plugins never mix with the plugin sources of the checkout.
+     */
+    public function packagesDirectory(): string
+    {
+        return $this->isDevelopmentRelease() ? $this->dataDirectory.'/packages' : dirname($this->dataDirectory);
+    }
 }
