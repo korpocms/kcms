@@ -229,6 +229,38 @@ shared computers where member data must not outlive a session.
 -   Render each plugin route inside its own error boundary.
 -   First-party code accesses browser storage only through the same core
     storage module.
+-   **Shared library build (proposed overnight, pending review).** A
+    proof confirmed the Vite configuration. The build tooling module
+    `frontend/vite/shared-libraries.ts` adds one build entry per shared
+    module and writes the import map into the built `index.html`:
+    -   `react`, `react/jsx-runtime`, `react-dom`, and `react-dom/client`
+        are CommonJS packages; a generated module re-exports their named
+        exports as an ES module.
+    -   Each shared entry file is a thin facade over the chunks the
+        application itself imports, so the page loads one copy of each
+        library. Files are named after the library with a content hash,
+        such as `assets/shared/react-<hash>.js`; only the import map
+        refers to them.
+    -   The map lists every `@kcms/ui` module of the layers icons,
+        atoms, molecules, and organisms by its exact subpath instead of
+        one `@kcms/ui/` prefix entry. A prefix entry would need files
+        served under their source names ending in `.tsx`, without a
+        content hash and with a JavaScript media type configured for
+        them. Exact entries also keep templates and the root out of
+        reach of plugins.
+    -   The build emits a single stylesheet, linked from `index.html`,
+        so styles of `@kcms/ui` modules that only plugins use are loaded
+        too.
+    -   The host API package `@kcms/plugin-api` joins the list of shared
+        modules when it exists.
+    -   The dev server emits none of this; plugin bundles need the built
+        application. Storybook builds its own page and drops the plugin.
+    -   Verified in Chromium with `vite preview`: a separately built
+        plugin, with React and `@kcms/ui` external, rendered inside the
+        page, read a context the host created with the mapped `react`,
+        kept hook state, and used a styled `@kcms/ui` button; one React
+        renderer registered. The same plugin with React bundled in
+        failed to render.
 
 ## Security Considerations
 
@@ -278,6 +310,11 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the shared       Project stakeholders
+                          library build from the
+                          Vite proof (proposed
+                          overnight, pending
+                          review)
   2026-12-20              Keep plugin code in the Project stakeholders
                           denied directory
 
