@@ -89,7 +89,7 @@ npm ci
 docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from e2e
 ```
 
-The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, verifies the live API/database health, checks the application page with axe against WCAG 2.x A and AA in the light and the dark colour scheme, and compares screenshots for the public and application pages. To remove the isolated containers and database volume after a local run:
+The GitHub Actions workflow runs this browser journey against both MariaDB 10.11 and MySQL 8.4. It checks navigation from the public page into `/app/`, which leads to the setup on the fresh installation, completes the setup with the code that the tests read from `public/kcms-setup-code.php`, logs in, and logs out. It verifies the live API/database health, checks every setup step, the login, and the shell with axe against WCAG 2.x A and AA, the setup code, login, and shell pages in the light and the dark colour scheme, and compares screenshots for the public page and the setup code page. The tests share one installation and run in order, so remove the volumes before running them again. The browser shares the network of the web server and opens the app as `http://localhost`, a secure context that keeps the `__Host-` cookies. To remove the isolated containers and database volume after a local run:
 
 ```sh
 docker compose -f compose.e2e.yaml down --volumes --remove-orphans
