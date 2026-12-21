@@ -71,6 +71,32 @@ final class Persistence
     }
 
     /**
+     * Runs one SQL statement with positional parameters and returns the
+     * number of affected rows. It is for core modules that need a few
+     * plain statements, such as the Scheduler's lock and the expiry of
+     * rows, without naming Doctrine (ADR 006).
+     *
+     * @param list<null|int|string> $parameters
+     */
+    public function executeStatement(string $sql, array $parameters = []): int
+    {
+        return (int) $this->connection()->executeStatement($sql, $parameters);
+    }
+
+    /**
+     * The rows of one SQL query with positional parameters, as
+     * executeStatement() runs statements.
+     *
+     * @param list<null|int|string> $parameters
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchAll(string $sql, array $parameters = []): array
+    {
+        return $this->connection()->fetchAllAssociative($sql, $parameters);
+    }
+
+    /**
      * Whether the database answers a trivial query.
      */
     public function isReachable(): bool
