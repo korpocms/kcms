@@ -11,6 +11,7 @@ namespace Kcms\Core\Configuration\PublicApi;
  * - database.php: the database connection, written by the setup flow
  * - instance.php: the instance's own origins, debug mode, log retention
  * - cache.php: the current cache generation
+ * - network.php: private hosts that outgoing requests may reach (development only)
  *
  * A development release (the Docker checkout) falls back to the DB_*
  * environment variables while database.php does not exist. Other
@@ -25,6 +26,8 @@ final class InstallationConfiguration
     private const string INSTANCE = 'instance';
 
     private const string CACHE = 'cache';
+
+    private const string NETWORK = 'network';
 
     private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
 
@@ -120,6 +123,28 @@ final class InstallationConfiguration
         return array_values(array_map(
             static fn (mixed $origin): string => is_string($origin) ? $origin : throw self::invalid(self::INSTANCE, 'origins'),
             $origins,
+        ));
+    }
+
+    /**
+     * The hosts that outgoing requests may reach although they resolve to
+     * private addresses, from config/network.php "allowedPrivateHosts":
+     * host names, optionally with ":port". Only development and the update
+     * lab, whose test repositories run inside Docker, write the file; the
+     * installer never does, so production allows none (ADR 024).
+     *
+     * @return list<string>
+     */
+    public function allowedPrivateHosts(): array
+    {
+        $hosts = $this->file(self::NETWORK)['allowedPrivateHosts'] ?? [];
+        if (!is_array($hosts)) {
+            throw self::invalid(self::NETWORK, 'allowedPrivateHosts');
+        }
+
+        return array_values(array_map(
+            static fn (mixed $host): string => is_string($host) && 1 === preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/i', $host) ? $host : throw self::invalid(self::NETWORK, 'allowedPrivateHosts'),
+            $hosts,
         ));
     }
 
