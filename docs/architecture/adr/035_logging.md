@@ -173,7 +173,11 @@ of that table.
     bodies that contain personal data are never logged.
 -   Messages are fixed; values go into `context`, so entries stay
     filterable and no personal data enters through string building.
--   Exceptions are logged with class, message, and stack trace in
+-   Expected failures are logged as the failure value in `context`
+    (`['failure' => $failure]`); the log turns it into structured data
+    with its type, case or fields, and cause (ADR 036).
+-   Unrecoverable errors, which only the crash handler of the kernel
+    catches, are logged with class, message, and stack trace in
     `context`. Visitors never see them (ADR 001).
 
 ### Retention
@@ -324,6 +328,12 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Log failures as         Project stakeholders
+                          structured values;
+                          stack traces only for
+                          unrecoverable errors
+                          (ADR 036)
+
   2026-12-21              Grant the views through Project stakeholders
                           two permissions of an
                           Activity feature

@@ -130,6 +130,8 @@ exceptions to make a change pass. To add a rule, follow
 ## Change Conventions
 
 - Match the style, naming, and comment density of the surrounding code.
+- Follow the [code style guide](docs/code-style.md). In short: return
+  typed failures instead of throwing; throw only `Unrecoverable` for bugs.
 - Commit messages are a single subject line with no body:
   - **Start with a [gitmoji](https://gitmoji.dev/)**, followed by a short
     message in imperative mood ("Add …", not "Added …").
