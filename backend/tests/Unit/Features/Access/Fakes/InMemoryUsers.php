@@ -12,9 +12,6 @@ final class InMemoryUsers implements UserRepository
     /** @var array<string, User> */
     public array $users = [];
 
-    /** @var array<string, list<string>> */
-    public array $roleIds = [];
-
     public function byId(string $id): ?User
     {
         return $this->users[$id] ?? null;
@@ -36,15 +33,36 @@ final class InMemoryUsers implements UserRepository
         return count($this->users);
     }
 
-    public function add(User $user, array $roleIds): void
+    public function add(User $user): void
     {
         $this->users[$user->id] = $user;
-        $this->roleIds[$user->id] = $roleIds;
+    }
+
+    public function all(): array
+    {
+        return array_values($this->users);
+    }
+
+    public function administrators(): array
+    {
+        return array_values(array_filter($this->users, static fn (User $user): bool => null !== $user->adminAt));
+    }
+
+    public function changeAdminAt(string $userId, ?\DateTimeImmutable $adminAt): void
+    {
+        $user = $this->users[$userId];
+        $this->users[$userId] = new User($user->id, $user->email, $user->displayName, $user->passwordHash, $user->blockedAt, $adminAt, $user->createdAt);
+    }
+
+    public function changeBlockedAt(string $userId, ?\DateTimeImmutable $blockedAt): void
+    {
+        $user = $this->users[$userId];
+        $this->users[$userId] = new User($user->id, $user->email, $user->displayName, $user->passwordHash, $blockedAt, $user->adminAt, $user->createdAt);
     }
 
     public function changePasswordHash(string $userId, string $passwordHash): void
     {
         $user = $this->users[$userId];
-        $this->users[$userId] = new User($user->id, $user->email, $user->displayName, $passwordHash, $user->blocked, $user->createdAt);
+        $this->users[$userId] = new User($user->id, $user->email, $user->displayName, $passwordHash, $user->blockedAt, $user->adminAt, $user->createdAt);
     }
 }

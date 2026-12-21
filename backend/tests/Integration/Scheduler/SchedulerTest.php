@@ -77,7 +77,7 @@ final class SchedulerTest extends DatabaseTestCase
         $past = $now->modify('-1 hour')->format('Y-m-d H:i:s');
         $future = $now->modify('+1 hour')->format('Y-m-d H:i:s');
         $connection = $this->persistence->connection();
-        $connection->insert('access_user', ['id' => self::USER, 'email' => 'expiry@verein.example', 'display_name' => 'Expiry', 'password_hash' => null, 'blocked' => 0, 'created_at' => $past]);
+        $connection->insert('access_user', ['id' => self::USER, 'email' => 'expiry@verein.example', 'display_name' => 'Expiry', 'password_hash' => null, 'blocked_at' => null, 'created_at' => $past]);
         foreach (['expired' => $past, 'current' => $future] as $name => $expiresAt) {
             $connection->insert('access_session', ['token_hash' => hash('sha256', $name), 'user_id' => self::USER, 'created_at' => $past, 'last_seen_at' => $past, 'expires_at' => $expiresAt]);
             $connection->insert('access_login_attempt', ['kind' => 'account', 'subject_hash' => hash('sha256', $name), 'failed_at' => $past, 'expires_at' => $expiresAt]);

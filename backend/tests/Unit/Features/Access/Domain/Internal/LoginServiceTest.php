@@ -45,7 +45,7 @@ final class LoginServiceTest extends TestCase
         $this->attempts = new InMemoryLoginAttempts();
         $this->log = new LoginLog();
         $this->logins = new LoginService($this->users, $this->attempts, new PasswordHasher(), new LoginThrottle(), $this->clock, $this->log);
-        $this->users->add(new User('u-1', 'anna@verein.example', 'Anna', self::hash(), false, $this->clock->now()), []);
+        $this->users->add(new User('u-1', 'anna@verein.example', 'Anna', self::hash(), null, null, $this->clock->now()));
     }
 
     public function testTheEmailAddressIsComparedCaseInsensitively(): void
@@ -55,8 +55,8 @@ final class LoginServiceTest extends TestCase
 
     public function testWrongPasswordsUnknownAccountsAndBlockedAccountsFailAlike(): void
     {
-        $this->users->add(new User('u-2', 'blocked@verein.example', 'Blocked', self::hash(), true, $this->clock->now()), []);
-        $this->users->add(new User('u-3', 'new@verein.example', 'New', null, false, $this->clock->now()), []);
+        $this->users->add(new User('u-2', 'blocked@verein.example', 'Blocked', self::hash(), $this->clock->now(), null, $this->clock->now()));
+        $this->users->add(new User('u-3', 'new@verein.example', 'New', null, null, null, $this->clock->now()));
 
         foreach (['anna@verein.example' => 'wrong password!', 'nobody@verein.example' => self::PASSWORD, 'blocked@verein.example' => self::PASSWORD, 'new@verein.example' => self::PASSWORD] as $email => $password) {
             try {
