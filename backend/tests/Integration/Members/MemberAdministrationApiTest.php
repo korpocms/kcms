@@ -415,6 +415,66 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(self::problem(5, 'This position is held in a semester.'), self::body($this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)));
     }
 
+    public function testEveryProfileAndDischargeOperationNeedsASession(): void
+    {
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $calls = [
+            'v1/members.profile.get' => ['id' => self::UNKNOWN],
+            'v1/kartellverband.profile.get' => ['memberId' => self::UNKNOWN],
+            'v1/kartellverband.profile.save' => ['memberId' => self::UNKNOWN, 'kvNumber' => 'K9996'],
+            'v1/semesters.assignments.discharge' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN, 'isDischarged' => true],
+        ];
+
+        foreach ($calls as $operation => $body) {
+            self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
+        }
+        self::assertSame(self::problem(10, 'No member is linked to this account.'), self::body($this->call('v1/members.profile.get', ['id' => null])));
+    }
+
+    public function testProfilesAnswerWithTheProblemsOfTheirFeature(): void
+    {
+        $first = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $first];
+        $this->created[] = ['kartellverband_member', $first];
+        $second = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Kurt', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $second];
+        $kvProblem = static fn (int $code, string $detail): array => ['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => $detail, 'code' => $code];
+
+        self::assertSame(self::problem(10, 'No member is linked to this account.'), self::body($this->call('v1/members.profile.get', ['id' => null], $this->token)));
+        self::assertSame(self::problem(1, 'No member has this ID.'), self::body($this->call('v1/members.profile.get', ['id' => self::UNKNOWN], $this->token)));
+        self::assertSame(['id' => $first, 'name' => 'Karl Kartell', 'status' => null, 'isOwn' => false], self::body($this->call('v1/members.profile.get', ['id' => $first], $this->token)));
+        $saved = self::body($this->call('v1/kartellverband.profile.save', ['memberId' => $first, 'kvNumber' => 'K9996'], $this->token));
+        self::assertSame(['kvNumber' => 'K9996', 'canEdit' => true], ['kvNumber' => $saved['kvNumber'] ?? null, 'canEdit' => $saved['canEdit'] ?? null]);
+        self::assertSame($saved, self::body($this->call('v1/kartellverband.profile.get', ['memberId' => $first], $this->token)));
+        self::assertSame($kvProblem(1, 'A KV number is one capital letter followed by one to four digits.'), self::body($this->call('v1/kartellverband.profile.save', ['memberId' => $second, 'kvNumber' => 'a12'], $this->token)));
+        self::assertSame($kvProblem(2, 'Another member has this KV number.'), self::body($this->call('v1/kartellverband.profile.save', ['memberId' => $second, 'kvNumber' => 'K9996'], $this->token)));
+    }
+
+    public function testDischargesAndChargenAnswerWithTheirProblems(): void
+    {
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2489/90', 'startsOn' => '2489-10-01', 'endsOn' => '2490-03-31'], $this->token));
+        $this->created[] = ['semesters_semester', $semester];
+        $charge = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token));
+        $this->created[] = ['semesters_position', $charge];
+        $office = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
+        $this->created[] = ['semesters_position', $office];
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $charge, 'memberId' => $member], $this->token);
+        $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $office, 'memberId' => $member], $this->token);
+        $this->created[] = ['semesters_assignment', $semester];
+        $discharge = static fn (string $semesterId, string $positionId, string $memberId): array => ['semesterId' => $semesterId, 'positionId' => $positionId, 'memberId' => $memberId, 'isDischarged' => true];
+
+        self::assertSame(self::problem(8, 'A Charge needs a Kürzel.'), self::body($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probecharge', 'abbreviation' => ' ', 'isCharge' => true], $this->token)));
+        self::assertSame(self::problem(2, 'No position has this ID.'), self::body($this->call('v1/semesters.positions.save', ['id' => self::UNKNOWN, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token)));
+        self::assertSame(self::problem(1, 'No semester has this ID.'), self::body($this->call('v1/semesters.assignments.discharge', $discharge(self::UNKNOWN, $charge, $member), $this->token)));
+        self::assertSame(self::problem(3, 'The member does not hold this position in the semester.'), self::body($this->call('v1/semesters.assignments.discharge', $discharge($semester, $charge, self::UNKNOWN), $this->token)));
+        self::assertSame(self::problem(6, 'Only a Charge is discharged.'), self::body($this->call('v1/semesters.assignments.discharge', $discharge($semester, $office, $member), $this->token)));
+        $users = self::entries($this->call('v1/access.users.list', [], $this->token), 'users');
+        $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', [$users[0]['id'], $member]);
+        self::assertSame(self::problem(7, 'Nobody discharges their own Charge.'), self::body($this->call('v1/semesters.assignments.discharge', $discharge($semester, $charge, $member), $this->token)));
+    }
+
     /**
      * @return array<string, mixed>
      */
