@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestDecisionFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestDecisionHydrator;
 
 /**
@@ -20,7 +23,14 @@ final readonly class RequestsRestoreController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $decision = RequestDecisionHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $decision = RequestDecisionHydrator::hydrate($body);
+        if ($decision instanceof HydrateRequestDecisionFailure) {
+            return Problem::fromViolations($decision->violations)->toResponse();
+        }
 
         try {
             $this->registration->restore($decision->id);

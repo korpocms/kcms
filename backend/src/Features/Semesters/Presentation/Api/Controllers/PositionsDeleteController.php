@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
+use Kcms\Features\Semesters\Presentation\Api\Models\HydratePositionReferenceFailure;
 use Kcms\Features\Semesters\Presentation\Api\Models\PositionReferenceHydrator;
 use Kcms\Features\Semesters\Presentation\Api\Models\SemestersDone;
 
@@ -21,7 +24,14 @@ final readonly class PositionsDeleteController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $input = PositionReferenceHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = PositionReferenceHydrator::hydrate($body);
+        if ($input instanceof HydratePositionReferenceFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         try {
             $this->semesters->deletePosition($input->id);

@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -18,14 +17,15 @@ final class MemberFieldsInputValuesItemHydrator
     private const array PROPERTIES = ['key', 'value'];
 
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): MemberFieldsInputValuesItem
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): HydrateMemberFieldsInputValuesItemFailure|MemberFieldsInputValuesItem
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydrateMemberFieldsInputValuesItemFailure($violations);
         }
 
         return $result;

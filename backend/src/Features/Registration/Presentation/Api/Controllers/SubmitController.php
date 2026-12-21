@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestDraftFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestDraftHydrator;
 use Kcms\Features\Registration\Presentation\Api\Models\SubmitResponse;
 
@@ -21,7 +24,14 @@ final readonly class SubmitController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $draft = RequestDraftHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $draft = RequestDraftHydrator::hydrate($body);
+        if ($draft instanceof HydrateRequestDraftFailure) {
+            return Problem::fromViolations($draft->violations)->toResponse();
+        }
 
         try {
             $this->registration->submit($draft->email, $draft->firstName, $draft->lastName, $draft->birthday, $draft->website);

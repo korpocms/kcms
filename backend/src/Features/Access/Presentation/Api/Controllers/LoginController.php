@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\HttpProblem;
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
@@ -13,6 +14,7 @@ use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\LoginFailed;
 use Kcms\Features\Access\Domain\PublicApi\LoginThrottled;
 use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
+use Kcms\Features\Access\Presentation\Api\Models\HydrateLoginRequestFailure;
 use Kcms\Features\Access\Presentation\Api\Models\LoginRequestHydrator;
 
 /**
@@ -27,7 +29,14 @@ final readonly class LoginController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $input = LoginRequestHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = LoginRequestHydrator::hydrate($body);
+        if ($input instanceof HydrateLoginRequestFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         try {
             $result = $this->access->login($input->email, $input->password, $request->cookie(SessionCookie::NAME), $request->remoteAddress);

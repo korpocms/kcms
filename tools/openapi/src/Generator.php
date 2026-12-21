@@ -100,6 +100,7 @@ final readonly class Generator
             $files["{$backend}/Presentation/Api/Models/{$class}.php"] = $php->model($class, $schema);
             if ($catalog->isRequestClass($class)) {
                 $files["{$backend}/Presentation/Api/Models/{$class}Hydrator.php"] = $php->hydrator($class, $schema);
+                $files["{$backend}/Presentation/Api/Models/Hydrate{$class}Failure.php"] = $php->hydrateFailure($class, $schema);
             }
         }
 

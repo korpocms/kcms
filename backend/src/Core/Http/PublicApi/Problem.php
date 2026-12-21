@@ -48,14 +48,28 @@ final readonly class Problem
     }
 
     /**
-     * A request body that does not match its request schema (ADR 032),
-     * with every invalid field.
+     * A request body that is no JSON object (ADR 032).
      */
-    public static function fromValidationFailure(RequestValidationFailed $failure): self
+    public static function fromJsonObjectFailure(JsonObjectFailure $failure): self
+    {
+        return self::badRequest(match ($failure) {
+            JsonObjectFailure::EmptyBody => 'The request body must be a JSON object, also when it is empty ({}).',
+            JsonObjectFailure::InvalidJson => 'The request body is not valid JSON.',
+            JsonObjectFailure::NotAnObject => 'The request body must be a JSON object.',
+        });
+    }
+
+    /**
+     * A request body that does not match its request schema (ADR 032),
+     * with every invalid field, as the generated hydrators report them.
+     *
+     * @param list<RequestViolation> $violations
+     */
+    public static function fromViolations(array $violations): self
     {
         return self::badRequest(
             'The request body does not match the request schema.',
-            array_map(static fn (RequestViolation $violation): array => ['pointer' => $violation->pointer, 'detail' => $violation->detail], $failure->violations),
+            array_map(static fn (RequestViolation $violation): array => ['pointer' => $violation->pointer, 'detail' => $violation->detail], $violations),
         );
     }
 

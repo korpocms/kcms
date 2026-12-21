@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MemberSummary;
 use Kcms\Features\Members\Presentation\Api\Models;
+use Kcms\Features\Members\Presentation\Api\Models\HydrateListRequestFailure;
 use Kcms\Features\Members\Presentation\Api\Models\ListRequestHydrator;
 use Kcms\Features\Members\Presentation\Api\Models\MemberList;
 
@@ -22,7 +25,14 @@ final readonly class MembersListController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        ListRequestHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = ListRequestHydrator::hydrate($body);
+        if ($input instanceof HydrateListRequestFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         return Response::model(new MemberList(array_map(
             static fn (MemberSummary $member): Models\MemberSummary => new Models\MemberSummary($member->id, $member->firstName, $member->lastName, $member->currentStatusId),

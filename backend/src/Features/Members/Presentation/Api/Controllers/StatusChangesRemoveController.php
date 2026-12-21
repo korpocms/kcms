@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
+use Kcms\Features\Members\Presentation\Api\Models\HydrateStatusChangeReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChangeReferenceHydrator;
 
 /**
@@ -20,7 +23,14 @@ final readonly class StatusChangesRemoveController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $input = StatusChangeReferenceHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = StatusChangeReferenceHydrator::hydrate($body);
+        if ($input instanceof HydrateStatusChangeReferenceFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         try {
             return Response::model(MembersModel::member($this->members->removeStatusChange($input->memberId, $input->changeId)));

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
 use Kcms\Features\Semesters\Presentation\Api\Models\AssignmentInputHydrator;
+use Kcms\Features\Semesters\Presentation\Api\Models\HydrateAssignmentInputFailure;
 
 /**
  * v1/semesters.assignments.add: lets a member hold a position.
@@ -20,7 +23,14 @@ final readonly class AssignmentsAddController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $input = AssignmentInputHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = AssignmentInputHydrator::hydrate($body);
+        if ($input instanceof HydrateAssignmentInputFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         try {
             return Response::model(SemestersModel::details($this->semesters->addAssignment($input->semesterId, $input->positionId, $input->memberId)));

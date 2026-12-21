@@ -10,7 +10,6 @@ use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Psr\Log\LoggerInterface;
@@ -46,8 +45,6 @@ final readonly class ApiRouter
             $response = $this->route($request);
         } catch (HttpProblem $problem) {
             $response = $problem->problem->toResponse();
-        } catch (RequestValidationFailed $failure) {
-            $response = Problem::fromValidationFailure($failure)->toResponse();
         } catch (AuthorizationFailed $failure) {
             $response = Problem::fromAuthorizationFailure($failure)->toResponse();
         } catch (\Throwable $error) {

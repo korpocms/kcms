@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
+use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestsListRequestFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestsListRequestHydrator;
 
 /**
@@ -19,7 +22,14 @@ final readonly class RequestsListController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $input = RequestsListRequestHydrator::hydrate($request->jsonObject());
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $input = RequestsListRequestHydrator::hydrate($body);
+        if ($input instanceof HydrateRequestsListRequestFailure) {
+            return Problem::fromViolations($input->violations)->toResponse();
+        }
 
         return Response::model(RequestsModel::list($this->registration, true === $input->archived));
     }

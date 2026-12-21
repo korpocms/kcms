@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -18,14 +17,15 @@ final class AssignmentInputHydrator
     private const array PROPERTIES = ['semesterId', 'positionId', 'memberId'];
 
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): AssignmentInput
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): AssignmentInput|HydrateAssignmentInputFailure
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydrateAssignmentInputFailure($violations);
         }
 
         return $result;
