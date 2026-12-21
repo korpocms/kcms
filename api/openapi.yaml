@@ -11,9 +11,31 @@ info:
     identifier: AGPL-3.0-or-later
 servers:
   - url: /api
-paths: {}
+# The session cookie of ADR 030. Every operation also accepts requests
+# without a session; facades decide per permission (ADR 027).
+security:
+  - sessionCookie: []
+  - {}
+paths:
+  /v1/access.login:
+    $ref: features/access.yaml#/paths/~1v1~1access.login
+  /v1/access.logout:
+    $ref: features/access.yaml#/paths/~1v1~1access.logout
+  /v1/access.session.get:
+    $ref: features/access.yaml#/paths/~1v1~1access.session.get
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-kcms-session
+      description: >-
+        The HttpOnly session cookie set by v1/access.login (ADR 030).
   schemas:
+    AccessPermission:
+      $ref: features/access.yaml#/components/schemas/AccessPermission
+    AccessErrorCode:
+      $ref: features/access.yaml#/components/schemas/AccessErrorCode
     ProblemDetails:
       type: object
       description: >-
