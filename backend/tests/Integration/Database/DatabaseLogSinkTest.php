@@ -6,13 +6,10 @@ namespace Kcms\Tests\Integration\Database;
 
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Logging\PublicApi\ActivityEvent;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
-use Psr\Log\NullLogger;
 
 /**
  * @internal
@@ -26,7 +23,7 @@ final class DatabaseLogSinkTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
     }
 
     protected function tearDown(): void

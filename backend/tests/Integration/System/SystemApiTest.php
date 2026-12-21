@@ -7,15 +7,12 @@ namespace Kcms\Tests\Integration\System;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
-use Psr\Log\NullLogger;
 
 /**
  * The triggers of the System feature through the kernel (ADR 033). Every
@@ -45,7 +42,7 @@ final class SystemApiTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
         $this->setAsideAccessRows();
         $connection = $this->persistence->connection();
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');

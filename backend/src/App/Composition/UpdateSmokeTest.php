@@ -7,6 +7,7 @@ namespace Kcms\App\Composition;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Database\PublicApi\PendingMigrationsFailure;
 use Kcms\Core\Http\PublicApi\Request;
 
 /**
@@ -37,6 +38,9 @@ final readonly class UpdateSmokeTest
         }
 
         $pending = $this->kernel->migrationRunner()?->pending(MigrationSet::core($this->kernel->configuration()->paths)) ?? [];
+        if ($pending instanceof PendingMigrationsFailure) {
+            return sprintf('The state of the core migrations cannot be read: %s.', $pending->name);
+        }
         if ([] !== $pending) {
             return 'Core migrations have not run: '.implode(', ', $pending);
         }

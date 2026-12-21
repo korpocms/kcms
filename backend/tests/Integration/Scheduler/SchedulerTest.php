@@ -7,8 +7,6 @@ namespace Kcms\Tests\Integration\Scheduler;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Scheduler\Internal\RunnerLock;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\ExpiryJob;
@@ -48,7 +46,7 @@ final class SchedulerTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
         $this->setAsideAccessRows();
         $connection = $this->persistence->connection();
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');

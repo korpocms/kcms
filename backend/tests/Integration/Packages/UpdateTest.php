@@ -6,11 +6,8 @@ namespace Kcms\Tests\Integration\Packages;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
-use Psr\Log\NullLogger;
 
 /**
  * Updates end to end (ADR 016, ADR 017, ADR 018): a signed test repository
@@ -70,7 +67,7 @@ final class UpdateTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
         $connection = $this->persistence->connection();
         foreach (['packages_source', 'packages_update', 'packages_installed', 'core_scheduler_job'] as $table) {
             $this->setAside[$table] = $connection->fetchAllAssociative('SELECT * FROM '.$table);

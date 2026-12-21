@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\DataAccess;
 
+use Kcms\Core\Database\PublicApi\MigrateFailure;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Features\Packages\Domain\Ports\CoreMigrations;
@@ -19,6 +20,12 @@ final readonly class DatabaseCoreMigrations implements CoreMigrations
 
     public function migrate(string $codeDirectory): array
     {
-        return $this->runner->migrate(new MigrationSet(MigrationSet::CORE_HISTORY_TABLE, MigrationSet::CORE_NAMESPACE, $codeDirectory.'/backend/migrations/Core'));
+        $versions = $this->runner->migrate(new MigrationSet(MigrationSet::CORE_HISTORY_TABLE, MigrationSet::CORE_NAMESPACE, $codeDirectory.'/backend/migrations/Core'));
+        if ($versions instanceof MigrateFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('The core migrations failed: %s.', $versions->name));
+        }
+
+        return $versions;
     }
 }

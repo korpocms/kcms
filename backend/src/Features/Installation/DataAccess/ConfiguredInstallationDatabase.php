@@ -10,6 +10,7 @@ use Kcms\Core\Configuration\PublicApi\DatabaseLookup;
 use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\ParseDatabaseSettingsFailure;
+use Kcms\Core\Database\PublicApi\MigrateFailure;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -75,7 +76,13 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
         $persistence = $this->persistence($settings);
 
         try {
-            return new MigrationRunner($persistence, $this->logger)->migrate(MigrationSet::core($this->configuration->paths));
+            $versions = new MigrationRunner($persistence, $this->logger)->migrate(MigrationSet::core($this->configuration->paths));
+            if ($versions instanceof MigrateFailure) {
+                // Transitional (ADR 036): Features/Installation is migrated in a later slice.
+                throw new \RuntimeException(sprintf('The core migrations failed: %s.', $versions->name));
+            }
+
+            return $versions;
         } finally {
             $persistence->connection()->close();
         }
