@@ -5,12 +5,12 @@ import type {
   RegistrationFacade,
   RegistrationRequest,
 } from "../../domain/public-api/registration-facade";
-import {
-  NEW_MEMBER,
-  type RequestEntry,
-  type RequestsShown,
-  type RequestsState,
-  type RequestsToast,
+import type {
+  RequestDecision,
+  RequestEntry,
+  RequestsShown,
+  RequestsState,
+  RequestsToast,
 } from "../views/requests-view";
 import {
   ARCHIVED_REQUESTS_QUERY_KEY,
@@ -33,7 +33,10 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<RequestsState["notice"]>("none");
-  const [memberChoice, setMemberChoice] = useState<string>(NEW_MEMBER);
+  const [review, setReview] = useState<RequestsState["review"]>("closed");
+  const [decision, setDecision] = useState<RequestDecision>("create");
+  // null until someone is chosen; the first member is then preselected.
+  const [memberChoice, setMemberChoice] = useState<string | null>(null);
   const [shown, setShown] = useState<RequestsShown>("open");
   const [confirmArchive, setConfirmArchive] =
     useState<RequestsState["confirmArchive"]>("closed");
@@ -70,7 +73,8 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     onError: () => setNotice("failed"),
     onSettled: () => {
       setConfirmArchive("closed");
-      setMemberChoice(NEW_MEMBER);
+      setDecision("create");
+      setMemberChoice(null);
       void queryClient.invalidateQueries({ queryKey: REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({
         queryKey: ARCHIVED_REQUESTS_QUERY_KEY,
@@ -81,6 +85,8 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     },
   });
   const selected = requests.data?.find((request) => request.id === selectedId);
+  const members = Array.isArray(memberChoices.data) ? memberChoices.data : [];
+  const memberId = memberChoice ?? members[0]?.id ?? "";
 
   const state: RequestsState = {
     shown,
@@ -93,8 +99,10 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       selected === undefined
         ? { kind: "none" }
         : { kind: "request", request: entry(selected) },
-    memberChoice,
-    members: Array.isArray(memberChoices.data) ? memberChoices.data : [],
+    review,
+    decision,
+    memberChoice: memberId,
+    members,
     notice,
     confirmArchive,
     toast,
@@ -115,7 +123,9 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     onSelect: (id: string) => {
       setSelectedId(id);
       setConfirmArchive("closed");
-      setMemberChoice(NEW_MEMBER);
+      setReview("closed");
+      setDecision("create");
+      setMemberChoice(null);
       setNotice("none");
     },
     onShowChange: (value: string) => {
@@ -123,12 +133,22 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       setSelectedId(undefined);
       setNotice("none");
     },
+    onReviewOpenChange: (isOpen: boolean) =>
+      setReview(isOpen ? "open" : "closed"),
+    onDecisionChange: (value: string) =>
+      setDecision(value === "link" || value === "archive" ? value : "create"),
     onMemberChange: setMemberChoice,
-    onCreate: () =>
-      run("created", (id) =>
-        facade.create(id, memberChoice === NEW_MEMBER ? null : memberChoice),
-      ),
-    onArchive: () => setConfirmArchive("open"),
+    onDecide: () => {
+      setReview("closed");
+      switch (decision) {
+        case "create":
+          return run("created", (id) => facade.create(id, null));
+        case "link":
+          return run("created", (id) => facade.create(id, memberId));
+        case "archive":
+          return setConfirmArchive("open");
+      }
+    },
     onArchiveConfirm: () => run("archived", (id) => facade.archive(id)),
     onArchiveCancel: () => setConfirmArchive("closed"),
     onRestore: () => run("restored", (id) => facade.restore(id)),

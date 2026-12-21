@@ -52,10 +52,17 @@ export const registrationMessages = defineCatalog({
       birthday: "Geburtstag",
       submittedAt: "Eingegangen am",
       archivedAt: "Archiviert am",
-      decisionTitle: "Entscheiden",
-      decisionDescription:
-        "Lege ein Benutzerkonto an und verknüpfe es mit einem neuen oder bestehenden Mitglied.",
-      create: "Konto anlegen",
+      decide: "Entscheiden",
+      decisionTitle: "Über die Registrierung entscheiden",
+      decision: "Was soll passieren?",
+      newMemberDescription:
+        "Legt ein Benutzerkonto und ein Mitglied mit diesen Namen an.",
+      linkMember: "Mit Mitglied verknüpfen",
+      linkMemberDescription:
+        "Legt ein Benutzerkonto für ein bestehendes Mitglied ohne Konto an.",
+      archiveDescription:
+        "Legt die Registrierung beiseite. Sie lässt sich wiederherstellen.",
+      submit: "Bestätigen",
       archive: "Archivieren",
       restore: "Wiederherstellen",
       cancel: "Abbrechen",
