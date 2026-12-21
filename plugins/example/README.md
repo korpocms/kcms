@@ -15,7 +15,7 @@ It lives outside both module graphs: first-party code never references it
 | `backend/src/ExamplePlugin.php` | The entry class `KcmsPlugin\Example\ExamplePlugin` |
 | `backend/src/Notes.php` | The notes, stored through the plugin database |
 | `backend/migrations/` | Doctrine migrations in `KcmsPlugin\Example\Migrations`, history table `plugin_example_migrations` |
-| `frontend/` | Reserved for the frontend bundle (ADR 012) |
+| `frontend/` | The frontend bundle (ADR 012), a notes page; see its README |
 
 ## Trying It
 

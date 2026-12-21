@@ -32,6 +32,15 @@ const UI_PLUGIN_LAYERS = ["icons", "atoms", "molecules", "organisms"];
 
 const UI_SOURCE = path.resolve(import.meta.dirname, "../../packages/ui/src");
 
+/** The host API of the plugin contract, an ES module (ADR 012). */
+const PLUGIN_API = {
+  specifier: "@kcms/plugin-api",
+  source: path.resolve(
+    import.meta.dirname,
+    "../../packages/plugin-api-ts/src/plugin-api.ts",
+  ),
+};
+
 const VIRTUAL_PREFIX = "\0kcms-shared:";
 
 const ENTRY_PREFIX = "shared/";
@@ -125,6 +134,7 @@ function sharedEntries(): Map<string, string> {
   for (const library of COMMONJS_LIBRARIES) {
     entries.set(library, `${VIRTUAL_PREFIX}${library}`);
   }
+  entries.set(PLUGIN_API.specifier, PLUGIN_API.source);
   for (const layer of UI_PLUGIN_LAYERS) {
     for (const file of uiModules(path.join(UI_SOURCE, layer))) {
       const subpath = path.relative(UI_SOURCE, file).split(path.sep).join("/");

@@ -181,10 +181,10 @@ final class PluginsApiTest extends DatabaseTestCase
             'id' => 'example',
             'version' => '0.1.0',
             'contract' => '^0.1',
-            'entry' => null,
+            'entry' => '/app/plugins/example/0.1.0/entry.js',
             'navigation' => [['label' => 'Notes', 'path' => '/plugins/example']],
         ]]], self::body($this->call('v1/packages.plugins.frontend', token: $token)));
-        self::assertSame(['plugins' => [['id' => 'example', 'version' => '0.1.0', 'contract' => '^0.1', 'entry' => null, 'navigation' => []]]], self::body($this->call('v1/packages.plugins.frontend')));
+        self::assertSame(['plugins' => [['id' => 'example', 'version' => '0.1.0', 'contract' => '^0.1', 'entry' => '/app/plugins/example/0.1.0/entry.js', 'navigation' => []]]], self::body($this->call('v1/packages.plugins.frontend')));
         $permissions = self::body($this->call('v1/access.session.get', token: $token))['permissions'];
         self::assertIsArray($permissions);
         self::assertNotContains('broken-fixture.use', $permissions);

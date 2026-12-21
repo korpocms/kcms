@@ -2,3 +2,5 @@ services:
   web:
     volumes:
       - ./docker/apache/kcms-vhost-built.conf:/usr/local/apache2/conf/extra/kcms-vhost.conf:ro
+      # The built frontends of linked plugins (docker/apache/kcms-vhost-built.conf).
+      - ./plugins:/var/www/html/plugins:ro

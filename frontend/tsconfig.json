@@ -5,6 +5,7 @@
     { "path": "./tsconfig.node.json" },
     { "path": "./tsconfig.e2e.json" },
     { "path": "./tsconfig.architecture.json" },
-    { "path": "../packages/ui" }
+    { "path": "../packages/ui" },
+    { "path": "../packages/plugin-api-ts" }
   ]
 }

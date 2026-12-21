@@ -1,7 +1,6 @@
 # Operations, permissions, and business error codes of the Packages
 # feature: the plugins of the installation, their lifecycle, and the
 # metadata the app needs to load their frontend bundles (ADR 011, ADR 013).
-# The feature has no frontend part yet (tools/openapi/features.json).
 paths:
   /v1/packages.plugins.list:
     post:

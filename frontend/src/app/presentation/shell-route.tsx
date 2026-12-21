@@ -1,4 +1,9 @@
-import { getRouteApi, Outlet, useMatchRoute } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  Outlet,
+  useLocation,
+  useMatchRoute,
+} from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
@@ -9,10 +14,11 @@ const shell = getRouteApi("/shell");
 
 /**
  * The app shell around the pages of signed-in users, with the user the
- * route checked before it loaded.
+ * route checked before it loaded and the navigation entries of plugins.
  */
 export function ShellRoute(): ReactElement {
-  const { user, signOut } = shell.useRouteContext();
+  const { user, plugins, signOut } = shell.useRouteContext();
+  const currentPath = useLocation({ select: (location) => location.pathname });
   const messages = useMessages(appMessages).navigation;
   const matchRoute = useMatchRoute();
   const isCurrent = (path: NavigationPath): boolean =>
@@ -23,7 +29,10 @@ export function ShellRoute(): ReactElement {
   return (
     <ShellPage
       userName={user.displayName}
-      navigation={appNavigation(messages, isCurrent)}
+      navigation={appNavigation(messages, isCurrent, {
+        entries: plugins.navigation,
+        currentPath,
+      })}
       onSignOut={signOutNow}
       content={<Outlet />}
     />

@@ -261,6 +261,43 @@ shared computers where member data must not outlive a session.
         kept hook state, and used a styled `@kcms/ui` button; one React
         renderer registered. The same plugin with React bundled in
         failed to render.
+-   **Loader and host API, contract 0.1.0 (proposed overnight, pending
+    review).**
+    -   `@kcms/plugin-api` (`packages/plugin-api-ts`) exports the types
+        `PluginRegister`, `PluginRegistrar`, `PluginHost`, and their
+        parts, plus `contractVersion` and the identity helper
+        `definePlugin`. Because it has runtime exports, it is a shared
+        module of the import map. Its peer dependencies name the shared
+        library versions.
+    -   The registrar registers pages only: `route(path, component)`
+        for `/app/plugins/<id><path>`, matched exactly, `/` being the
+        plugin's start page. Navigation entries come from the plugin's
+        backend (ADR 011), which filters them by permission, so the
+        frontend has no second navigation registration.
+    -   The frontend `Packages` feature reads
+        `v1/packages.plugins.frontend`; `app/plugins` passes the result
+        to `core/plugin-loader`, which imports each entry URL and calls
+        its default export with a registrar and a host. Core code never
+        depends on a feature, so the loader does not call the operation
+        itself.
+    -   Plugins load once per signed-in user, cached in the query cache
+        that is cleared at logout. A plugin whose bundle fails to load
+        or whose register function throws is marked failed; its pages
+        show an error inside the shell. The plugin route's error
+        component is the error boundary for render errors.
+    -   Without an import map in the page, as under the Vite dev server,
+        plugins are not loaded, and their pages say that they need the
+        built app. Navigation entries still show.
+    -   `core/storage` keeps plugin data under
+        `kcms.plugin.<id>.<user hash>.<key>` in session and local
+        storage. The user part is a hash of the e-mail address, so the
+        address is not in the keys. Logout deletes every key with the
+        prefix `kcms.plugin.`; a per-plugin clear exists for uninstall.
+    -   The manifest's `frontend.entry` is relative to the frontend role
+        directory, whose content a plugin builds into `frontend/dist/`.
+        In the Docker built-app environment, Apache serves `dist/` of
+        linked plugins at `/app/plugins/<id>/<version>/` through an
+        alias, standing in for the activation copy.
 
 ## Security Considerations
 
@@ -310,6 +347,12 @@ tooling.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the loader, the  Project stakeholders
+                          host API, and plugin
+                          storage of contract
+                          0.1.0 (proposed
+                          overnight, pending
+                          review)
   2026-12-21              Record the shared       Project stakeholders
                           library build from the
                           Vite proof (proposed
