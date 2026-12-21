@@ -13,9 +13,10 @@ export type NavigationListItem = {
 };
 
 /**
- * The links to the areas of an app, in a row that wraps on narrow
- * screens. The list is named by its label for assistive technology; the
- * entry of the page shown now is marked as current.
+ * The links to the areas of an app: one below the other in a sidebar,
+ * in a row that wraps when wider. The list is named by its label for
+ * assistive technology; the entry of the page shown now is marked as
+ * current.
  */
 export function OrgNavigationList(props: {
   label: string;

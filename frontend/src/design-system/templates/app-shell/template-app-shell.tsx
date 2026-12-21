@@ -1,17 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 import {
   actions,
-  bar,
   brand,
   content,
-  navigation,
   shell,
+  sidebar,
 } from "./template-app-shell.css.ts";
 
 /**
- * The frame of the pages of a signed-in app: a bar with the app's name
- * and actions such as signing out, the navigation below them, and the
- * content of the page underneath.
+ * The frame of the pages of a signed-in app. On wide screens a sidebar
+ * shows the app's name at the top, the navigation below it, and actions
+ * such as signing out at the bottom, with the content of the page beside
+ * it. On narrow screens the sidebar becomes a bar above the content.
  */
 export function TemplateAppShell(props: {
   brand: ReactNode;
@@ -21,9 +21,9 @@ export function TemplateAppShell(props: {
 }): ReactElement {
   return (
     <div className={shell}>
-      <div className={bar}>
+      <div className={sidebar}>
         <div className={brand}>{props.brand}</div>
-        <div className={navigation}>{props.navigation}</div>
+        <div>{props.navigation}</div>
         <div className={actions}>{props.actions}</div>
       </div>
       <div className={content}>{props.content}</div>
