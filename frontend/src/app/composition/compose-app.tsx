@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { createPluginBrowserStorage } from "../../core/storage/public-api/plugin-browser-storage";
+import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
@@ -35,6 +36,7 @@ export function composeApp(): ReactElement {
     },
   });
   const router = createAppRouter({
+    cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () =>
       (await currentSession(queryClient, accessFacade)).user,

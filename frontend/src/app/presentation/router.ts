@@ -49,6 +49,11 @@ export type AppPlugins = {
  * it, so the routes know no feature facade (ADR 026).
  */
 export type AppRouterContext = {
+  /**
+   * Whether the browser keeps the Secure cookies of the setup and the
+   * session; without them, neither can work.
+   */
+  readonly cookies: "kept" | "refused";
   /** Whether the setup is finished, so the installation can be used. */
   readonly setupFinished: () => Promise<boolean>;
   /** The signed-in user, or null without a valid session. */

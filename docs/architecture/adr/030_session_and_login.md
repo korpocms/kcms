@@ -239,8 +239,9 @@ confirms the address.
 
 -   Session, link token, application, and throttling data belong to the
     `Access` feature and are created through migrations (ADR 007).
--   The local development setup may need a cookie name without the
-    `__Host-` prefix if a browser refuses it on plain `http://localhost`.
+-   The cookies keep `Secure` and the `__Host-` prefix in every
+    environment, the local development setup included, so it tests the
+    production cookie path.
 -   Compare tokens with `hash_equals` after hashing.
 -   The `PASSWORD_DEFAULT` fallback is bcrypt, which ignores everything
     after 72 bytes. Argon2id is available wherever `sodium` is (ADR 005),
@@ -289,7 +290,12 @@ Proposed overnight, pending review:
 -   **Not yet:** the leaked-password blocklist and configurable
     timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
-    the development setup needs Chrome or Firefox.
+    the development setup needs Chrome or Firefox. The app probes on
+    start whether the browser keeps a `Secure` `__Host-` cookie. If it
+    does not, as in Safari on `http://localhost` or any browser on plain
+    HTTP, the setup and the login show a page that names the cause
+    instead of a form that cannot succeed. The public pages need no
+    cookie and keep working.
 
 ## Security Considerations
 
@@ -335,6 +341,10 @@ Proposed overnight, pending review:
                           job (proposed
                           overnight, pending
                           review)
+  2026-12-21              Block the setup and the Project stakeholders
+                          login in browsers that
+                          refuse Secure cookies;
+                          keep Secure locally
   2026-12-21              Record implementation   Project stakeholders
                           details of login,
                           throttling, and
