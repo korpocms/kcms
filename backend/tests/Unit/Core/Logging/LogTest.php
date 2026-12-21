@@ -9,6 +9,7 @@ use Kcms\Core\Logging\PublicApi\ActivityEvent;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
+use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
 
@@ -142,6 +143,33 @@ final class LogTest extends TestCase
         self::assertSame('INF', $context['infinite']);
     }
 
+    public function testFailuresBecomeTheirTypeWithCaseOrFields(): void
+    {
+        $log = $this->log();
+        $log->channel('packages')->warning('Update check failed', ['failure' => TestFailure::SourceUnreachable]);
+        $log->channel('access')->notice('Login throttled', ['failure' => new TestThrottled(
+            new \DateTimeImmutable('2026-01-02T03:04:05+00:00'),
+            3,
+            [TestReason::TooManyAttempts, TestReason::NewDevice],
+            TestReason::TooManyAttempts,
+            'secret-token',
+        )]);
+        $log->flush();
+
+        [$enum, $class] = $this->sink->batches[0];
+        self::assertSame(['failure' => ['type' => TestFailure::class, 'case' => 'SourceUnreachable']], $enum->context);
+        self::assertSame(['failure' => [
+            'type' => TestThrottled::class,
+            'fields' => [
+                'retryAt' => '2026-01-02T03:04:05+00:00',
+                'attempts' => 3,
+                'reasons' => ['TooManyAttempts', 'NewDevice'],
+                'reason' => 'TooManyAttempts',
+                'token' => '[redacted]',
+            ],
+        ]], $class->context);
+    }
+
     public function testActivityEventsCarryTheirCodeParametersAndActor(): void
     {
         $log = $this->log();
@@ -225,6 +253,31 @@ final class LogTest extends TestCase
 enum TestActivity: string implements ActivityEvent
 {
     case PluginEnabled = 'plugin.enabled';
+}
+
+enum TestFailure implements Failure
+{
+    case SourceUnreachable;
+}
+
+enum TestReason: string
+{
+    case TooManyAttempts = 'too-many-attempts';
+    case NewDevice = 'new-device';
+}
+
+final readonly class TestThrottled implements Failure
+{
+    /**
+     * @param list<TestReason> $reasons
+     */
+    public function __construct(
+        public \DateTimeImmutable $retryAt,
+        public int $attempts,
+        public array $reasons,
+        public TestReason $reason,
+        public string $token,
+    ) {}
 }
 
 final class FixedClock implements Clock
