@@ -174,4 +174,18 @@ final class RequestServiceTest extends TestCase
 
         $this->service->archive($id);
     }
+
+    public function testRestoringOnlyWorksOnArchivedRequests(): void
+    {
+        $this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', '');
+        $id = $this->service->pending()[0]->id;
+        $this->service->archive($id);
+        $this->service->restore($id);
+
+        self::assertSame([], $this->service->archived());
+        self::assertSame([$id], array_map(static fn ($request): string => $request->id, $this->service->pending()));
+        $this->expectExceptionObject(new RequestRejected(RequestProblem::UnknownRequest));
+
+        $this->service->restore($id);
+    }
 }

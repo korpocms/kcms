@@ -63,6 +63,7 @@ const meta = preview.meta({
     onArchive: fn(),
     onArchiveConfirm: fn(),
     onArchiveCancel: fn(),
+    onRestore: fn(),
   },
 });
 
@@ -254,7 +255,7 @@ export const ArchivedSelected = meta.story({
   args: {
     state: { ...archived, selected: { kind: "request", request: archivedBen } },
   },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas }) => {
     for (const badge of canvas.getAllByText("Archiviert am")) {
       await expect(badge).toBeVisible();
     }
@@ -264,6 +265,52 @@ export const ArchivedSelected = meta.story({
     await expect(
       canvas.queryAllByRole("combobox", { name: "Mitglied" }),
     ).toHaveLength(0);
+    const [restore] = canvas.getAllByRole("button", {
+      name: "Wiederherstellen",
+    });
+    await userEvent.click(restore);
+    await expect(args.onRestore).toHaveBeenCalled();
+  },
+});
+
+export const Restored = meta.story({
+  args: {
+    state: {
+      ...archived,
+      toast: { kind: "done", key: "t-3", decision: "restored" },
+    },
+  },
+  play: async ({ canvas }) => {
+    for (const status of canvas.getAllByRole("status")) {
+      await expect(status).toHaveTextContent("Antrag wiederhergestellt.");
+    }
+  },
+});
+
+export const Restoring = meta.story({
+  args: {
+    state: {
+      ...archived,
+      selected: { kind: "request", request: archivedBen },
+      busy: "pending",
+    },
+  },
+});
+
+export const RestoreRefused = meta.story({
+  args: {
+    state: {
+      ...archived,
+      selected: { kind: "request", request: archivedBen },
+      notice: "refused",
+    },
+  },
+  play: async ({ canvas }) => {
+    for (const text of canvas.getAllByText(
+      "Das ging nicht: Den Antrag gibt es nicht mehr.",
+    )) {
+      await expect(text).toBeVisible();
+    }
   },
 });
 

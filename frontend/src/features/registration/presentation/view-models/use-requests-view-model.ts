@@ -18,7 +18,7 @@ import {
 } from "./requests-query";
 
 type Decision = {
-  readonly kind: "created" | "archived";
+  readonly kind: "created" | "archived" | "restored";
   readonly run: () => Promise<RegistrationDecisionResult>;
 };
 
@@ -26,7 +26,8 @@ const MEMBER_CHOICES_QUERY_KEY = ["registration", "member-choices"] as const;
 
 /**
  * The state and actions of the request administration: the open or the
- * archived requests, and creating or archiving the chosen open one.
+ * archived requests, creating or archiving the chosen open one, and
+ * restoring the chosen archived one.
  */
 export function useRequestsViewModel(facade: RegistrationFacade) {
   const queryClient = useQueryClient();
@@ -130,6 +131,7 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     onArchive: () => setConfirmArchive("open"),
     onArchiveConfirm: () => run("archived", (id) => facade.archive(id)),
     onArchiveCancel: () => setConfirmArchive("closed"),
+    onRestore: () => run("restored", (id) => facade.restore(id)),
   };
 }
 

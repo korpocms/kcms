@@ -169,6 +169,41 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/registration.requests.restore:
+    post:
+      operationId: v1/registration.requests.restore
+      summary: Restore an archived registration request.
+      description: >-
+        Opens the archived request again, so an account can be created
+        from it or it can be archived again. Needs
+        registration.requests.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestDecision"
+      responses:
+        "200":
+          description: The pending requests after the restore.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/RegistrationForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            RegistrationErrorCode UnknownRequest: no archived request has
+            this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:

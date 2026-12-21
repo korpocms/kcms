@@ -64,6 +64,18 @@ final readonly class DoctrineRequestRepository implements RequestRepository
         $this->change($id, static function (RequestEntity $entity) use ($archivedAt): void { $entity->archivedAt = self::stored($archivedAt); });
     }
 
+    public function archivedById(string $id): ?RegistrationRequest
+    {
+        $entity = $this->persistence->entityManager()->getRepository(RequestEntity::class)->findOneBy(['id' => $id, 'acceptedAt' => null]);
+
+        return null === $entity?->archivedAt ? null : self::toModel($entity);
+    }
+
+    public function markRestored(string $id): void
+    {
+        $this->change($id, static function (RequestEntity $entity): void { $entity->archivedAt = null; });
+    }
+
     /**
      * @param \Closure(RequestEntity): void $change
      */

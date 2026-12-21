@@ -87,5 +87,7 @@ final class RegistrationFacadeTest extends TestCase
         yield 'memberChoices' => [static function (RegistrationFacade $facade): void { $facade->memberChoices(); }];
 
         yield 'archive' => [static function (RegistrationFacade $facade): void { $facade->archive('r-1'); }];
+
+        yield 'restore' => [static function (RegistrationFacade $facade): void { $facade->restore('r-1'); }];
     }
 }

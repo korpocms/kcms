@@ -51,4 +51,17 @@ final class InMemoryRequests implements RequestRepository
         $this->decided[$id] = 'archived';
         array_unshift($this->archived, new RegistrationRequest($request->id, $request->email, $request->firstName, $request->lastName, $request->birthday, $request->createdAt, $archivedAt));
     }
+
+    public function archivedById(string $id): ?RegistrationRequest
+    {
+        return array_find($this->archived, static fn (RegistrationRequest $request): bool => $request->id === $id);
+    }
+
+    public function markRestored(string $id): void
+    {
+        $request = $this->archivedById($id) ?? throw new \LogicException('Not archived: '.$id);
+        $this->archived = array_values(array_filter($this->archived, static fn (RegistrationRequest $archived): bool => $archived->id !== $id));
+        unset($this->decided[$id]);
+        $this->pending[$id] = new RegistrationRequest($request->id, $request->email, $request->firstName, $request->lastName, $request->birthday, $request->createdAt);
+    }
 }

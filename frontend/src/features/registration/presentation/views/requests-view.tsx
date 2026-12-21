@@ -67,7 +67,7 @@ export type RequestsToast =
   | {
       readonly kind: "done";
       readonly key: string;
-      readonly decision: "created" | "archived";
+      readonly decision: "created" | "archived" | "restored";
     };
 
 /**
@@ -110,12 +110,13 @@ type Props = {
   onArchive: () => void;
   onArchiveConfirm: () => void;
   onArchiveCancel: () => void;
+  onRestore: () => void;
 };
 
 /**
  * The pending registration requests next to the chosen one, from which
  * an account and a member are created, or which is archived after a
- * confirmation.
+ * confirmation; an archived request can be restored.
  */
 export function RequestsView(props: Props): ReactElement {
   const messages = useMessages(registrationMessages).requests;
@@ -283,7 +284,14 @@ function decision(
 ): ReactNode {
   switch (request.status.kind) {
     case "archived":
-      return null;
+      return (
+        <AtomButton
+          label={messages.restore}
+          appearance="secondary"
+          state={props.state.busy}
+          onPress={props.onRestore}
+        />
+      );
     case "open":
       return (
         <>
@@ -355,7 +363,7 @@ function toast(toast: RequestsToast, messages: Messages): ToastState {
 }
 
 function doneMessage(
-  decision: "created" | "archived",
+  decision: "created" | "archived" | "restored",
   messages: Messages,
 ): string {
   switch (decision) {
@@ -363,6 +371,8 @@ function doneMessage(
       return messages.created;
     case "archived":
       return messages.archived;
+    case "restored":
+      return messages.restored;
   }
 }
 

@@ -17,7 +17,8 @@ use Kcms\Features\Registration\Domain\Ports\Transaction;
 
 /**
  * Registration requests: visitors submit them; whoever manages them
- * creates an account and a member from one, or archives it.
+ * creates an account and a member from one, or archives it and may
+ * restore it later.
  */
 final readonly class RequestService
 {
@@ -124,6 +125,17 @@ final readonly class RequestService
     {
         $this->pendingRequest($id);
         $this->requests->markArchived($id, $this->clock->now());
+    }
+
+    /**
+     * Opens an archived request again, so it can be decided on.
+     *
+     * @throws RequestRejected if the request is not archived
+     */
+    public function restore(string $id): void
+    {
+        $this->requests->archivedById($id) ?? throw new RequestRejected(RequestProblem::UnknownRequest);
+        $this->requests->markRestored($id);
     }
 
     private function pendingRequest(string $id): RegistrationRequest

@@ -55,13 +55,20 @@ member page.
 
 "Archivieren" moves the request out of the open list without creating
 anything. A switch on the page shows the archived requests instead,
-most recently archived first, with the date each was archived; they can
-only be read there. Requests an account was created from stay in the
-database but are not listed.
+most recently archived first, with the date each was archived. Requests
+an account was created from stay in the database but are not listed.
+
+### Restoring opens an archived request again
+
+An archived request shows "Wiederherstellen". It needs no confirmation,
+since nothing is lost. The request moves back to the open list with its
+original submission date, and an account can be created from it or it
+can be archived again. Only an archived request can be restored; any
+other request is refused with the notice that it no longer exists.
 
 ### Handling requests does not allow editing users or members
 
-Viewing, creating, and archiving requests need
+Viewing, creating, archiving, and restoring requests need
 `registration.requests.manage`. Creating also needs `access.users.create`
 and, for a new member, `members.create`; both only create and never change
 existing users or members. Linking an existing member changes that member,

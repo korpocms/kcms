@@ -121,6 +121,13 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertIsArray($archived[0]);
         self::assertSame('dora@verein.example', $archived[0]['email']);
         self::assertIsString($archived[0]['archivedAt']);
+
+        $open = self::body($this->call('v1/registration.requests.restore', ['id' => $requests[0]['id']], $token))['requests'];
+        self::assertIsArray($open);
+        self::assertIsArray($open[0]);
+        self::assertSame([$requests[0]['id'], null], [$open[0]['id'], $open[0]['archivedAt']]);
+        self::assertSame(2, self::body($this->call('v1/registration.requests.restore', ['id' => $requests[0]['id']], $token))['code'] ?? null, 'Only an archived request can be restored.');
+        self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.list', ['archived' => true], $token)));
     }
 
     public function testARequestCanBeLinkedToAnExistingMemberOnce(): void

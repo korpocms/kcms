@@ -101,6 +101,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/registration.requests.restore": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Restore an archived registration request.
+     * @description Opens the archived request again, so an account can be created from it or it can be archived again. Needs registration.requests.manage.
+     */
+    readonly post: operations["v1/registration.requests.restore"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -373,6 +393,42 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["RegistrationForbiddenOrNotPermitted"];
       /** @description RegistrationErrorCode UnknownRequest: no pending request has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/registration.requests.restore": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["RequestDecision"];
+      };
+    };
+    readonly responses: {
+      /** @description The pending requests after the restore. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["RequestList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["RegistrationForbiddenOrNotPermitted"];
+      /** @description RegistrationErrorCode UnknownRequest: no archived request has this ID. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

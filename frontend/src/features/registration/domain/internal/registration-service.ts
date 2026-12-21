@@ -39,4 +39,8 @@ export class RegistrationService {
   archive(id: string): Promise<DecisionOutcome> {
     return this.gateway.archive(id);
   }
+
+  restore(id: string): Promise<DecisionOutcome> {
+    return this.gateway.restore(id);
+  }
 }

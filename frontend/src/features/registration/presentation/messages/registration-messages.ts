@@ -57,12 +57,14 @@ export const registrationMessages = defineCatalog({
         "Lege ein Benutzerkonto an und verknüpfe es mit einem neuen oder bestehenden Mitglied.",
       create: "Konto anlegen",
       archive: "Archivieren",
+      restore: "Wiederherstellen",
       cancel: "Abbrechen",
       archiveConfirmTitle: "Antrag archivieren?",
       archiveConfirmDescription: (name: string): string =>
-        `Der Antrag von ${name} wird archiviert. Daraus kann danach kein Konto mehr angelegt werden.`,
+        `Der Antrag von ${name} wird archiviert. Daraus kann erst wieder ein Konto angelegt werden, wenn er wiederhergestellt ist.`,
       created: "Konto angelegt.",
       archived: "Antrag archiviert.",
+      restored: "Antrag wiederhergestellt.",
       emailTaken:
         "Das geht nicht: Es gibt schon einen Benutzer mit dieser E-Mail-Adresse.",
       member: "Mitglied",

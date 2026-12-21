@@ -119,6 +119,18 @@ final class RegistrationFacade
     }
 
     /**
+     * Opens an archived request again, so it can be decided on.
+     *
+     * @throws RegistrationRejected if the request is not archived
+     */
+    public function restore(string $id): void
+    {
+        $this->security->require(RegistrationPermission::Manage);
+        $this->attempt(fn () => $this->assembly()->requests()->restore($id));
+        $this->logger->info('Registration request restored', ['request' => $id]);
+    }
+
+    /**
      * @param \Closure(): mixed $work
      *
      * @throws RegistrationRejected

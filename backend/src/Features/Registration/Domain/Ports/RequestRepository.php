@@ -28,4 +28,14 @@ interface RequestRepository
     public function markAccepted(string $id, \DateTimeImmutable $acceptedAt): void;
 
     public function markArchived(string $id, \DateTimeImmutable $archivedAt): void;
+
+    /**
+     * The request if it is archived.
+     */
+    public function archivedById(string $id): ?RegistrationRequest;
+
+    /**
+     * Opens the archived request again.
+     */
+    public function markRestored(string $id): void;
 }

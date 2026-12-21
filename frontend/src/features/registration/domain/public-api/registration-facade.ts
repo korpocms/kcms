@@ -3,7 +3,8 @@ import { createRegistrationAssembly } from "../internal/assembly/registration-as
 
 /**
  * The Registration feature for the rest of the frontend: sending a
- * request from the login page and deciding on pending requests. A plain
+ * request from the login page, deciding on pending requests, and
+ * restoring archived ones. A plain
  * object; app/composition creates it and passes it to the feature's
  * screens through RegistrationFacadeProvider.
  */
@@ -33,6 +34,8 @@ export type RegistrationFacade = {
   ): Promise<RegistrationDecisionResult>;
   /** Puts the request aside without creating anything. */
   archive(id: string): Promise<RegistrationDecisionResult>;
+  /** Opens an archived request again, so it can be decided on. */
+  restore(id: string): Promise<RegistrationDecisionResult>;
 };
 
 /**
@@ -109,6 +112,9 @@ export function createRegistrationFacade(rpc: RpcClient): RegistrationFacade {
     },
     archive(id) {
       return assembly.registrationService().archive(id);
+    },
+    restore(id) {
+      return assembly.registrationService().restore(id);
     },
   };
 }

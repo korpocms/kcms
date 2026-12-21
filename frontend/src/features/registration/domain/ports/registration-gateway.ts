@@ -16,4 +16,5 @@ export type RegistrationGateway = {
   memberChoices(): Promise<readonly LinkableMember[] | "not-permitted">;
   create(id: string, memberId: string | null): Promise<DecisionOutcome>;
   archive(id: string): Promise<DecisionOutcome>;
+  restore(id: string): Promise<DecisionOutcome>;
 };

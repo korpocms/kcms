@@ -12,6 +12,7 @@ use Kcms\Features\Registration\Presentation\Api\Controllers\MemberChoicesControl
 use Kcms\Features\Registration\Presentation\Api\Controllers\RequestsArchiveController;
 use Kcms\Features\Registration\Presentation\Api\Controllers\RequestsCreateController;
 use Kcms\Features\Registration\Presentation\Api\Controllers\RequestsListController;
+use Kcms\Features\Registration\Presentation\Api\Controllers\RequestsRestoreController;
 use Kcms\Features\Registration\Presentation\Api\Controllers\SubmitController;
 
 /**
@@ -28,5 +29,6 @@ final readonly class RegistrationApiEntry implements ApiRoutes
         $operations->register('v1/registration.requests.create', fn (): OperationHandler => new RequestsCreateController($this->registration));
         $operations->register('v1/registration.memberChoices', fn (): OperationHandler => new MemberChoicesController($this->registration));
         $operations->register('v1/registration.requests.archive', fn (): OperationHandler => new RequestsArchiveController($this->registration));
+        $operations->register('v1/registration.requests.restore', fn (): OperationHandler => new RequestsRestoreController($this->registration));
     }
 }

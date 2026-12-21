@@ -77,6 +77,10 @@ export function createRegistrationApiGateway(
     archive(id) {
       return decision(rpc, "v1/registration.requests.archive", { id });
     },
+
+    restore(id) {
+      return decision(rpc, "v1/registration.requests.restore", { id });
+    },
   };
 }
 
