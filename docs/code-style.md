@@ -163,13 +163,20 @@ private function toAccount(array $row): Account|FindAccountFailure
 
 ### A vendor exception a correct program cannot reach
 
-Rethrow it as `Unrecoverable` with the original as `previous`.
+Rethrow it as `Unrecoverable` with the original as `previous`. Where
+PHPStan already proves that a call cannot throw, such as
+`new DateTimeImmutable('now', new DateTimeZone('UTC'))`, write no catch:
+it reports a catch that can never run.
 
 ```php
-try {
-    return new DateTimeImmutable('now');
-} catch (DateMalformedStringException $e) {
-    throw new Unrecoverable('"now" is a valid date string', $e);
+/** @param list<int> $ids */
+private static function encode(array $ids): string
+{
+    try {
+        return json_encode(['ids' => $ids], JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        throw new Unrecoverable('a list of integers always encodes as JSON', $e);
+    }
 }
 ```
 

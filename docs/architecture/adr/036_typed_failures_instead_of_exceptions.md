@@ -207,9 +207,11 @@ Adopt option 3.
     `RandomException`, curl, and `ZipArchive`, are caught directly at
     the call site, in the wrapper KCMS owns, by their specific type, and
     converted into failures.
--   A vendor exception that a correct program cannot reach, such as one
-    from `new DateTimeImmutable('now')`, is caught and rethrown as
-    `Unrecoverable` with the original as `previous`.
+-   A vendor exception that a correct program cannot reach, such as a
+    `JsonException` from encoding a list of integers that KCMS built
+    itself, is caught and rethrown as `Unrecoverable` with the original
+    as `previous`. Where PHPStan proves that a call cannot throw, there
+    is no catch at all.
 -   `\Throwable`, `\Exception`, `\Error`, `Unrecoverable`, and KCMS's
     own types are caught only in the crash handler `Kernel::guard` in
     `App/Composition`. It logs the error and answers with a `500`
@@ -387,5 +389,10 @@ keeps them from crossing modules, and checked exceptions without
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-21              Initial proposal        Project stakeholders
+
+  2026-12-21              Use an example that     Project stakeholders
+                          can throw for
+                          unreachable vendor
+                          exceptions
 
   -----------------------------------------------------------------------
