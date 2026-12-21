@@ -49,8 +49,8 @@ php tools/release/bin/verify-index.php --root-key root_key.pub index.json
 ```
 
 `sign-index.php` refuses a signing key that does not match the certificate
-and writes `index.json.sig`, the signature envelope in provisional
-format 1. All keys and signatures are canonical Base64; `signature` is a
+and writes `index.json.sig`, the signature envelope in format 1. The
+format may still change before the first real installation. All keys and signatures are canonical Base64; `signature` is a
 detached Ed25519 signature over the raw bytes of `index.json`:
 
 ```json
