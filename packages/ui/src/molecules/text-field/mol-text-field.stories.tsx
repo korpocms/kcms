@@ -112,3 +112,16 @@ export const TypePassword: Story = {
     }
   },
 };
+
+export const AutoCompleteCurrentPassword: Story = {
+  args: {
+    type: "password",
+    label: "Passwort",
+    autoComplete: "current-password",
+  },
+  play: async ({ canvas }) => {
+    for (const input of canvas.getAllByLabelText("Passwort")) {
+      await expect(input).toHaveAttribute("autocomplete", "current-password");
+    }
+  },
+};

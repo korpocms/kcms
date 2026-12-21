@@ -10,7 +10,8 @@ import { field } from "./mol-text-field.css.ts";
  * A labelled single-line text field with an optional hint and error. The
  * field is invalid exactly while an error is set; the caller validates,
  * so the browser's own validation messages never appear. Hint and error
- * describe the input for assistive technology.
+ * describe the input for assistive technology. autoComplete tells the
+ * browser and password managers what the field holds, so they can fill it.
  */
 export function MolTextField(props: {
   label: string;
@@ -20,6 +21,13 @@ export function MolTextField(props: {
   error?: string;
   isRequired?: boolean;
   type?: "text" | "email" | "password";
+  autoComplete?:
+    | "off"
+    | "name"
+    | "email"
+    | "username"
+    | "current-password"
+    | "new-password";
 }): ReactElement {
   return (
     <TextField
@@ -27,6 +35,7 @@ export function MolTextField(props: {
       value={props.value}
       onChange={props.onChange}
       type={props.type ?? "text"}
+      autoComplete={props.autoComplete}
       isRequired={props.isRequired ?? false}
       isInvalid={props.error !== undefined}
       validationBehavior="aria"
