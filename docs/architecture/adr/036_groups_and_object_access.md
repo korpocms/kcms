@@ -167,10 +167,43 @@ feature renders and checks its own part:
     order it chooses, to the members feature's entry screen (ARCH-05).
     Plugins contribute sections through their frontend contributions
     (ADR 012).
--   A design-system organism for profile sections shows fields as a form
-    or as text and lists links, so every section looks alike.
+-   A design-system organism for profile sections shows values as text,
+    lists links, and offers an edit button; a design-system edit dialog
+    holds the form, so every section looks alike.
 -   The caller's own profile is the same page with the member linked to
     the account.
+
+The page has two states, which the frame holds and passes to every
+section as `pageMode`:
+
+-   **Viewing,** the default: the page looks as others see it, without
+    edit buttons.
+-   **Editing:** a section that its API marked as editable shows its edit
+    button, which opens its edit dialog. Saving changes only that
+    section. The state is kept in the address, so a reload keeps it.
+
+The frame offers the switch to the editing state on the caller's own
+profile and to holders of the permission to manage members. Sections
+load on their own, so the frame does not know what each one allows.
+
+### Member fields in the management area
+
+The management area edits a member as a data record, in one place,
+rather than as a profile. Here features do not render anything; they
+describe their fields:
+
+-   The feature that owns members declares the extension port
+    `MemberFieldProvider`. `app` implements it with the facade of each
+    feature that keeps data about members. A provider returns a group
+    title and its fields with key, label, type (`text`, `number`,
+    `date`, `email`, `url`, or `choice`), limits, hint, and value, and
+    saves changed values, with an error per field if they are refused.
+-   The feature that owns members renders all groups with a generic
+    editor and passes saves to the provider. The providing feature keeps
+    storage and validation and checks its own permission again.
+-   `required` applies only within the providing feature's own data. A
+    rule that every member of a status must fill a field belongs to the
+    association, not to the feature, and is not part of the descriptor.
 
 ## Rationale
 
@@ -226,7 +259,11 @@ deleting a group removes the rest through `revokeAll`.
     which version?
 -   [ ] Do profile sections need a common schema rendered by the members
     feature, for example for public pages? Not for now: each feature
-    renders its own section.
+    renders its own section; only the management area uses field
+    descriptors.
+-   [ ] Should sections report to the frame that they are editable, so
+    the edit switch also appears for holders of a single section's
+    manage permission?
 
 ## References
 
@@ -237,6 +274,11 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Add viewing and editing Project stakeholders
+                          states to the profile
+                          page; describe member
+                          fields for the
+                          management area
   2026-12-22              Add the own-member      Project stakeholders
                           group; let features
                           render their own
