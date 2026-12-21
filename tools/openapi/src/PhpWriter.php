@@ -495,7 +495,13 @@ final class PhpWriter
             ->line(' */')
             ->line('public static function visitorGrantable(): array')
             ->open('{')
-            ->line('return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isVisitorGrantable()));')
+            // A filter over a known result fails PHPStan, so the trivial
+            // cases are written out.
+            ->line(match (count($grantable)) {
+                0 => 'return [];',
+                $caseCount => 'return self::cases();',
+                default => 'return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isVisitorGrantable()));',
+            })
             ->close()
         ;
     }
