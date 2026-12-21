@@ -36,8 +36,7 @@ final class LoginServiceTest extends TestCase
 
     private LoginService $logins;
 
-    /** @var array<string, string> */
-    private static array $hashes = [];
+    private static ?string $hash = null;
 
     protected function setUp(): void
     {
@@ -46,7 +45,7 @@ final class LoginServiceTest extends TestCase
         $this->attempts = new InMemoryLoginAttempts();
         $this->log = new LoginLog();
         $this->logins = new LoginService($this->users, $this->attempts, new PasswordHasher(), new LoginThrottle(), $this->clock, $this->log);
-        $this->users->add(new User('u-1', 'anna@verein.example', 'Anna', self::hash(PASSWORD_ARGON2ID), false, $this->clock->now()), []);
+        $this->users->add(new User('u-1', 'anna@verein.example', 'Anna', self::hash(), false, $this->clock->now()), []);
     }
 
     public function testTheEmailAddressIsComparedCaseInsensitively(): void
@@ -56,7 +55,7 @@ final class LoginServiceTest extends TestCase
 
     public function testWrongPasswordsUnknownAccountsAndBlockedAccountsFailAlike(): void
     {
-        $this->users->add(new User('u-2', 'blocked@verein.example', 'Blocked', self::hash(PASSWORD_ARGON2ID), true, $this->clock->now()), []);
+        $this->users->add(new User('u-2', 'blocked@verein.example', 'Blocked', self::hash(), true, $this->clock->now()), []);
         $this->users->add(new User('u-3', 'new@verein.example', 'New', null, false, $this->clock->now()), []);
 
         foreach (['anna@verein.example' => 'wrong password!', 'nobody@verein.example' => self::PASSWORD, 'blocked@verein.example' => self::PASSWORD, 'new@verein.example' => self::PASSWORD] as $email => $password) {
@@ -106,11 +105,11 @@ final class LoginServiceTest extends TestCase
 
     public function testAnOutdatedHashIsReplacedOnLogin(): void
     {
-        $this->users->changePasswordHash('u-1', self::hash(PASSWORD_BCRYPT));
+        $this->users->changePasswordHash('u-1', password_hash(self::PASSWORD, PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1]));
 
         $this->logins->login('anna@verein.example', self::PASSWORD, '192.0.2.1');
 
-        self::assertStringStartsWith('$argon2id$', $this->users->users['u-1']->passwordHash ?? '');
+        self::assertFalse(new PasswordHasher()->needsRehash($this->users->users['u-1']->passwordHash ?? ''));
     }
 
     private function expectRejected(string $email, string $password, string $address): void
@@ -134,9 +133,9 @@ final class LoginServiceTest extends TestCase
         }
     }
 
-    private static function hash(string $algorithm): string
+    private static function hash(): string
     {
-        return self::$hashes[$algorithm] ??= new PasswordHasher($algorithm)->hash(self::PASSWORD);
+        return self::$hash ??= new PasswordHasher()->hash(self::PASSWORD);
     }
 }
 

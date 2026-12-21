@@ -25,23 +25,12 @@ final class PasswordHasherTest extends TestCase
         self::assertFalse($hasher->needsRehash($hash));
     }
 
-    public function testTheBcryptFallbackUsesEveryByteOfLongPasswords(): void
+    public function testAHashWithAnOutdatedCostNeedsARehashButStillVerifies(): void
     {
-        $hasher = new PasswordHasher(PASSWORD_BCRYPT);
-        $prefix = str_repeat('a', 72);
-        $hash = $hasher->hash($prefix.'first');
-
-        self::assertStringStartsWith('$2y$', $hash);
-        self::assertTrue($hasher->verify($prefix.'first', $hash));
-        self::assertFalse($hasher->verify($prefix.'second', $hash));
-    }
-
-    public function testAHashOfAnotherAlgorithmNeedsARehashButStillVerifies(): void
-    {
-        $bcrypt = new PasswordHasher(PASSWORD_BCRYPT)->hash('correct horse battery staple');
+        $outdated = password_hash('correct horse battery staple', PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1]);
         $hasher = new PasswordHasher();
 
-        self::assertTrue($hasher->verify('correct horse battery staple', $bcrypt));
-        self::assertTrue($hasher->needsRehash($bcrypt));
+        self::assertTrue($hasher->verify('correct horse battery staple', $outdated));
+        self::assertTrue($hasher->needsRehash($outdated));
     }
 }

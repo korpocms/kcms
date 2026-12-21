@@ -31,7 +31,7 @@ final class AccountServiceTest extends TestCase
     {
         $this->users = new InMemoryUsers();
         $roles = new InMemoryRoles([new Role('r-admin', 'Administrator', BuiltinRole::Administrator, [])]);
-        $this->accounts = new AccountService($this->users, $roles, new PasswordPolicy(), new PasswordHasher(PASSWORD_BCRYPT), new FrozenClock());
+        $this->accounts = new AccountService($this->users, $roles, new PasswordPolicy(), new PasswordHasher(), new FrozenClock());
     }
 
     public function testTheFirstAdministratorHoldsTheAdministratorRole(): void

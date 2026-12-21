@@ -60,12 +60,7 @@ final readonly class LoginService
         }
 
         $user = $this->users->byEmail($email);
-        if (null === $user || null === $user->passwordHash) {
-            $this->hasher->verifyNothing($password);
-            $valid = false;
-        } else {
-            $valid = $this->hasher->verify($password, $user->passwordHash) && !$user->blocked;
-        }
+        $valid = $this->hasher->verify($password, $user?->passwordHash) && false === $user?->blocked;
 
         if (null === $user || null === $user->passwordHash || !$valid) {
             foreach ($subjects as $kind => $subject) {

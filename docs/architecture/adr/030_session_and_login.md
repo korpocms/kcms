@@ -108,9 +108,9 @@ Adopt option 3.
 
 ### Passwords
 
--   Hashed with `password_hash`, using Argon2id where PHP supports it and
-    `PASSWORD_DEFAULT` otherwise. Hashes are upgraded with
-    `password_needs_rehash` on login.
+-   Hashed with `password_hash` using Argon2id, which the required
+    `sodium` extension provides (ADR 005). There is no fallback
+    algorithm. Hashes are upgraded with `password_needs_rehash` on login.
 -   Passwords have at least **12 characters** and at most 128, so long
     passphrases with spaces and umlauts fit. There are no composition
     rules and no forced periodic changes. Passwords on a list of common
@@ -244,10 +244,6 @@ confirms the address.
     environment, the local development setup included, so it tests the
     production cookie path.
 -   Compare tokens with `hash_equals` after hashing.
--   The `PASSWORD_DEFAULT` fallback is bcrypt, which ignores everything
-    after 72 bytes. Argon2id is available wherever `sodium` is (ADR 005),
-    so the fallback should not occur; if it does, the 72-byte limit must
-    be handled rather than silently truncating passwords.
 
 ### Implementation details
 
@@ -272,9 +268,6 @@ Proposed overnight, pending review:
 -   **Cookie lifetime:** the session cookie has no `Max-Age` and ends
     with the browser session; the server-side timeouts above apply.
 -   **Last activity:** written at most every 5 minutes.
--   **bcrypt fallback:** passwords are pre-hashed with SHA-384 into 64
-    Base64 characters before bcrypt, so nothing beyond 72 bytes is
-    dropped.
 -   **Login identifier:** the e-mail address, stored lower-cased and
     compared case-insensitively.
 -   **Built-in roles:** the core migration creates Visitor, holding
@@ -337,6 +330,8 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Require Argon2id; drop  Project stakeholders
+                          the bcrypt fallback
   2026-12-21              Mark visitor-grantable  Project stakeholders
                           permissions in the
                           permission catalog
