@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Grant or revoke administration.
-     * @description Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+     * @description Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer.
      */
     readonly post: operations["v1/access.users.setAdministrator"];
     readonly delete?: never;
@@ -112,7 +112,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Block or unblock an account.
-     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
      */
     readonly post: operations["v1/access.users.setBlocked"];
     readonly delete?: never;
@@ -182,6 +182,8 @@ export interface components {
       readonly description: string;
       /** @description The feature that declares it, the part of the name before the first dot. */
       readonly source: string;
+      /** @description The names of the grantable permissions that granting it includes. */
+      readonly implies: readonly string[];
     };
     /** @description The permissions a group grants its members. */
     readonly GroupPermissions: {

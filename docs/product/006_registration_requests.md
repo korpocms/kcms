@@ -33,17 +33,19 @@ account with the address exists.
 
 ### Pending requests wait on their own management page
 
-The management area has the page "Anträge" with every open request,
-oldest first. A badge on "Anträge" and on "Verwaltung" shows how many are
-open, for those who may handle them. It shows the name, the e-mail address, the
+The management area has the page "Registrierungen" with every open
+request, oldest first. A badge on "Registrierungen" and on "Verwaltung"
+shows how many are open, for those who may handle them. It shows the name, the e-mail address, the
 birthday, and when the request was sent.
 
 ### Creating makes an account with a new or an existing member
 
-"Anlegen" creates an account without a password, named "first name last
-name". A choice next to it decides the member: by default a new member
-with the request's names, or an existing member without an account, for
-people who are already in the member list. The account is linked to that
+"Entscheiden" at the top right of a request opens a panel, like the
+review panel of a pull request on GitHub. It offers "Neues Mitglied
+anlegen", the default, "Mit Mitglied verknüpfen" with a choice of an
+existing member without an account, for people who are already in the
+member list, and "Archivieren". Confirming either of the first two
+creates an account without a password, named "first name last name". The account is linked to that
 member. Everything happens or nothing does: if a step is refused,
 nothing is kept and the request stays pending. If an account has the
 e-mail address already, or the chosen member has an account, the page
@@ -54,13 +56,14 @@ member page.
 ### Archiving puts a request aside
 
 "Archivieren" moves the request out of the open list without creating
-anything. A switch on the page shows the archived requests instead,
-most recently archived first, with the date each was archived. Requests
-an account was created from stay in the database but are not listed.
+anything. A status filter button above the list switches between the
+open and the archived requests, the archived ones most recently archived first, with the date
+each was archived. Requests an account was created from stay in the
+database but are not listed.
 
 ### Restoring opens an archived request again
 
-An archived request shows "Wiederherstellen". It needs no confirmation,
+An archived request shows "Wiederherstellen" at the top right. It needs no confirmation,
 since nothing is lost. The request moves back to the open list with its
 original submission date, and an account can be created from it or it
 can be archived again. Only an archived request can be restored; any

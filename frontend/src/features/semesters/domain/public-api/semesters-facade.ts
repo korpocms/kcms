@@ -20,6 +20,8 @@ export type SemesterDetails = {
     readonly positionId: string;
     readonly memberId: string;
     readonly memberName: string;
+    readonly isDischarged: boolean;
+    readonly canDischarge: boolean;
   }[];
 };
 
@@ -30,6 +32,10 @@ export type PositionEntry = {
   readonly id: string;
   readonly displayName: string;
   readonly sortOrder: number;
+  /** Written behind a holder's name, such as "x" for Senior. */
+  readonly abbreviation: string | null;
+  /** A Charge is discharged by the Convent; any other position is an Amt. */
+  readonly isCharge: boolean;
 };
 
 /**
@@ -43,7 +49,18 @@ export type MemberChoiceEntry = {
 /**
  * How a change ended.
  */
-export type SemestersChangeOutcome = "done" | "invalid-period" | "refused";
+export type SemestersChangeOutcome =
+  | "done"
+  | "invalid-period"
+  | "own-charge"
+  | "refused";
+
+/**
+ * How saving ended: done with the ID of the saved one, or not done.
+ */
+export type SemestersSaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: Exclude<SemestersChangeOutcome, "done"> };
 
 /**
  * The Semesters feature for the rest of the frontend (PRD 005):
@@ -61,11 +78,16 @@ export type SemestersFacade = {
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
   positions(): Promise<readonly PositionEntry[]>;
-  /** Creates a position at the end when id is null, otherwise changes it. */
+  /**
+   * Creates a position at the end when id is null, otherwise changes it.
+   * A blank abbreviation means none.
+   */
   savePosition(
     id: string | null,
     displayName: string,
-  ): Promise<SemestersChangeOutcome>;
+    abbreviation: string,
+    isCharge: boolean,
+  ): Promise<SemestersSaveOutcome>;
   /** Puts the positions in the order of the IDs. */
   reorderPositions(ids: readonly string[]): Promise<SemestersChangeOutcome>;
   deletePosition(id: string): Promise<SemestersChangeOutcome>;
@@ -78,6 +100,13 @@ export type SemestersFacade = {
     semesterId: string,
     positionId: string,
     memberId: string,
+  ): Promise<SemestersChangeOutcome>;
+  /** Marks a held Charge as discharged, or takes that back. */
+  discharge(
+    semesterId: string,
+    positionId: string,
+    memberId: string,
+    isDischarged: boolean,
   ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
 };
@@ -100,14 +129,21 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
     positions: () => gateway().positions(),
-    savePosition: (id, displayName) =>
-      gateway().savePosition({ id, displayName: displayName.trim() }),
+    savePosition: (id, displayName, abbreviation, isCharge) =>
+      gateway().savePosition({
+        id,
+        displayName: displayName.trim(),
+        abbreviation: abbreviation.trim() === "" ? null : abbreviation.trim(),
+        isCharge,
+      }),
     reorderPositions: (ids) => gateway().reorderPositions(ids),
     deletePosition: (id) => gateway().deletePosition(id),
     addAssignment: (semesterId, positionId, memberId) =>
       gateway().addAssignment({ semesterId, positionId, memberId }),
     removeAssignment: (semesterId, positionId, memberId) =>
       gateway().removeAssignment({ semesterId, positionId, memberId }),
+    discharge: (semesterId, positionId, memberId, isDischarged) =>
+      gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
     members: () => gateway().members(),
   };
 }

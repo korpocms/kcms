@@ -16,4 +16,7 @@ enum SemestersErrorCode: int
     case UnknownMember = 3;
     case InvalidPeriod = 4;
     case InUse = 5;
+    case NotACharge = 6;
+    case OwnCharge = 7;
+    case AbbreviationMissing = 8;
 }

@@ -29,6 +29,7 @@ use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure as StoreSavePositio
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure as StoreSaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure as StoreSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
+use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure as StoreSetDischargedFailure;
 
 /**
  * Semesters, positions, and who holds which position (PRD 005).
@@ -150,9 +151,16 @@ final readonly class SemesterService
         return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
     }
 
+    /**
+     * Only a Charge carries a Kürzel; an Amt drops any it had.
+     */
     #[\NoDiscard]
-    public function savePosition(?string $id, string $displayName): Position|SavePositionFailure
+    public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): Position|SavePositionFailure
     {
+        $abbreviation = $isCharge ? trim($abbreviation ?? '') : '';
+        if ($isCharge && '' === $abbreviation) {
+            return SavePositionFailure::AbbreviationMissing;
+        }
         if (null === $id) {
             $sortOrder = $this->store->nextPositionSortOrder();
             if ($sortOrder instanceof NextPositionSortOrderFailure) {
@@ -172,7 +180,7 @@ final readonly class SemesterService
             }
             $sortOrder = $existing->sortOrder;
         }
-        $position = new Position($id, trim($displayName), $sortOrder);
+        $position = new Position($id, trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
 
         return $this->store->savePosition($position) instanceof StoreSavePositionFailure ? SavePositionFailure::DatabaseFailed : $position;
     }
@@ -244,6 +252,50 @@ final readonly class SemesterService
 
         return $this->store->addAssignment($semesterId, new Assignment($positionId, $memberId)) instanceof StoreAddAssignmentFailure
             ? AddAssignmentRefused::DatabaseFailed
+            : null;
+    }
+
+    /**
+     * Marks a held Charge as discharged by the Convent, or takes that back.
+     * Nobody changes their own.
+     */
+    #[\NoDiscard]
+    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged, bool $own): ?DischargeFailure
+    {
+        $semester = $this->semester($semesterId);
+        if ($semester instanceof SemesterFailure) {
+            return match ($semester) {
+                SemesterFailure::UnknownSemester => DischargeFailure::UnknownSemester,
+                SemesterFailure::DatabaseFailed => DischargeFailure::DatabaseFailed,
+            };
+        }
+        $held = $this->store->assignments($semesterId);
+        if ($held instanceof StoreAssignmentsFailure) {
+            return DischargeFailure::DatabaseFailed;
+        }
+        $assignment = new Assignment($positionId, $memberId, $discharged);
+        if (!in_array($assignment->positionId.' '.$assignment->memberId, array_map(
+            static fn (Assignment $entry): string => $entry->positionId.' '.$entry->memberId,
+            $held,
+        ), true)) {
+            return DischargeFailure::NotHeld;
+        }
+        $position = $this->store->findPosition($positionId);
+        if ($position instanceof FindPositionFailure) {
+            return match ($position) {
+                FindPositionFailure::NotFound => DischargeFailure::UnknownPosition,
+                FindPositionFailure::DatabaseFailed => DischargeFailure::DatabaseFailed,
+            };
+        }
+        if (!$position->isCharge) {
+            return DischargeFailure::NotACharge;
+        }
+        if ($own) {
+            return DischargeFailure::OwnCharge;
+        }
+
+        return $this->store->setDischarged($semesterId, $assignment) instanceof StoreSetDischargedFailure
+            ? DischargeFailure::DatabaseFailed
             : null;
     }
 

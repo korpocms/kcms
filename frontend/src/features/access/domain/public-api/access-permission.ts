@@ -2,9 +2,9 @@
 
 /** The permissions of the access feature (ADR 027). */
 export const AccessPermission = {
-  ManageUsers: "access.users.manage",
+  AdministerUsers: "access.users.administer",
   ViewUsers: "access.users.view",
-  CreateUsers: "access.users.create",
+  ManageUsers: "access.users.manage",
   ManageGroupPermissions: "access.groupPermissions.manage",
 } as const;
 
@@ -13,8 +13,8 @@ export type AccessPermission =
 
 /** Whether every principal holds a permission (ADR 027). */
 export const accessPermissionIsAlwaysGranted = {
-  "access.users.manage": false,
+  "access.users.administer": false,
   "access.users.view": false,
-  "access.users.create": false,
+  "access.users.manage": false,
   "access.groupPermissions.manage": false,
 } as const satisfies Record<AccessPermission, boolean>;

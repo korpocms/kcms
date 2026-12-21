@@ -23,6 +23,12 @@ export const membersMessages = defineCatalog({
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
     },
+    profile: {
+      noStatus: "Ohne Status",
+      notLinkedTitle: "Kein Mitglied verknüpft",
+      notLinkedMessage:
+        "Dein Konto ist noch mit keinem Mitglied verknüpft. Bitte wende dich an die Verwaltung.",
+    },
     members: {
       list: "Mitglieder",
       description:
@@ -83,6 +89,9 @@ export const membersMessages = defineCatalog({
         "Lege Status wie Fux oder Bursch an, um sie Mitgliedern einzutragen.",
       create: "Status anlegen",
       editTitle: "Status bearbeiten",
+      duplicate: "Duplizieren",
+      duplicateTitle: "Status duplizieren",
+      copyName: (name: string): string => `${name} (Kopie)`,
       delete: "Status löschen",
       deleteTitle: "Status löschen?",
       deleteConsequence: (name: string): string =>
@@ -96,7 +105,7 @@ export const membersMessages = defineCatalog({
       countsAsMember: "Zählt als Mitglied",
       countsNotAsMember: "Zählt nicht als Mitglied",
       permissionsDescription:
-        "Mitglieder mit diesem Status erhalten diese Rechte zusätzlich zu den Rechten aus ihren Posten.",
+        "Mitglieder mit diesem Status erhalten diese Rechte zusätzlich zu den Rechten aus ihren Funktionen.",
     },
   },
 });

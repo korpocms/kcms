@@ -11,7 +11,7 @@ const anna: UserEntry = {
   groups: [
     { name: "Anna Muster", kind: "Mitglied" },
     { name: "Bursch", kind: "Status" },
-    { name: "Senior", kind: "Posten" },
+    { name: "Senior", kind: "Funktion" },
   ],
   permissions: ["access.users.manage", "members.edit"],
   standing: "administrator",
@@ -67,6 +67,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     navigation: null,
+    administers: true,
     onSelect: fn(),
     onRequest: fn(),
     onConfirm: fn(),
@@ -108,12 +109,27 @@ export const Administrator = meta.story({
     await expect(args.onRequest).toHaveBeenCalledWith("blocked");
     const [groups] = canvas.getAllByRole("list", { name: "Gruppen" });
     await expect(groups).toHaveTextContent(
-      "Anna MusterMitgliedBurschStatusSeniorPosten",
+      "Anna MusterMitgliedBurschStatusSeniorFunktion",
     );
     const [permissions] = canvas.getAllByRole("list", { name: "Rechte" });
     await expect(permissions).toHaveTextContent(
       "access.users.managemembers.edit",
     );
+  },
+});
+
+export const AccountManager = meta.story({
+  args: {
+    administers: false,
+    state: { ...loaded, selected: { kind: "user", user: anna } },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("list", { name: "Rechte" })).toHaveLength(
+      2,
+    );
+    await expect(
+      canvas.queryAllByRole("button", { name: "Sperren" }),
+    ).toHaveLength(0);
   },
 });
 

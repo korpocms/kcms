@@ -366,6 +366,9 @@ Files are kebab-case, components PascalCase.
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
         its own; the host screen places the section.
+    -   `TemplateProfile`: a page about one person. A header with the
+        name, then the sections about them, each placed by the feature
+        it belongs to with its own edit button (ADR 036).
     -   `TemplateSettings`: settings in sections, each with title and
         description beside its fields.
 -   Within the patterns, these interactions are the same on every
@@ -416,6 +419,13 @@ Files are kebab-case, components PascalCase.
     instead, one image per width and theme.
     Screenshots are rendered in the Playwright Docker image, so they are
     the same locally and in CI.
+-   For now, only stories of the design system are compared with their
+    screenshot baselines. Feature views and pages still have stories,
+    play functions, and axe checks, but their screens change too often
+    during early development for baselines to catch more than intended
+    changes. On 2027-01-01 every story is compared again: from then on
+    CI fails until feature views and pages have baselines, or a revision
+    of this ADR sets a new date.
 -   Storybook runs axe on every story in both themes and fails on any
     violation.
 
@@ -562,6 +572,7 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateCollection` | Tasks example, Data Table |
 | `TemplateMasterDetail` | Mail example |
 | `TemplateEmbedded` | A card section with its Sheet |
+| `TemplateProfile` | Card stack of the Cards example |
 | `TemplateSettings` | Forms example |
 | Editing in a dialog or side panel | Dialog, Sheet, Field |
 | Destructive actions | Alert Dialog |
@@ -633,10 +644,16 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Add TemplateProfile for Project stakeholders
+                          the profile page
   2026-12-22              Add TemplateEmbedded    Project stakeholders
                           for sections one
                           feature places into
                           another's screen
+  2026-12-21              Compare screenshots     Project stakeholders
+                          only for the design
+                          system until
+                          2027-01-01
   2026-12-21              Share one glyph drawing Project stakeholders
                           helper among atoms
   2026-12-21              Allow the CheckboxField Project stakeholders

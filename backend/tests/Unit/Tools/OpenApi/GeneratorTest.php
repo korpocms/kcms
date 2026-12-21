@@ -163,7 +163,7 @@ final class GeneratorTest extends TestCase
 
         yield 'case name not PascalCase' => [['edit' => ['name' => 'members.edit', ...$text]], 'must be PascalCase'];
 
-        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', ...$text, 'grantable' => true]], 'may contain only name, label, description, alwaysGranted, and adminOnly'];
+        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', ...$text, 'grantable' => true]], 'may contain only name, label, description, alwaysGranted, adminOnly, and implies'];
 
         yield 'permission of another feature' => [['Edit' => ['name' => 'pages.edit', ...$text]], 'must start with "members."'];
 
@@ -176,6 +176,14 @@ final class GeneratorTest extends TestCase
         yield 'description empty' => [['Edit' => ['name' => 'members.edit', 'label' => 'Bearbeiten', 'description' => ' ']], 'Edit needs a description'];
 
         yield 'adminOnly not boolean' => [['Edit' => ['name' => 'members.edit', ...$text, 'adminOnly' => 1]], 'adminOnly of Edit must be true or false'];
+
+        yield 'implies not a list' => [['Edit' => ['name' => 'members.edit', ...$text, 'implies' => 'View']], 'implies of Edit must be a list of case names'];
+
+        yield 'implies unknown case' => [['Edit' => ['name' => 'members.edit', ...$text, 'implies' => ['View']]], 'Edit implies the unknown case View'];
+
+        yield 'implies itself through another' => [['Edit' => ['name' => 'members.edit', ...$text, 'implies' => ['View']], 'View' => ['name' => 'members.view', ...$text, 'implies' => ['Edit']]], 'Edit implies itself'];
+
+        yield 'implies adminOnly' => [['Edit' => ['name' => 'members.edit', ...$text, 'implies' => ['Delete']], 'Delete' => ['name' => 'members.delete', ...$text, 'adminOnly' => true]], 'Edit cannot imply Delete, which is adminOnly'];
 
         yield 'alwaysGranted and adminOnly' => [['Edit' => ['name' => 'members.edit', ...$text, 'alwaysGranted' => true, 'adminOnly' => true]], 'cannot be both alwaysGranted and adminOnly'];
     }

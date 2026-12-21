@@ -149,6 +149,11 @@ caller, without asking the feature that owns members.
     and decides the rest with its own permissions, for example:
     the owner edits with an edit-own permission, others read with a view
     permission, and a manage permission edits every member.
+-   A feature names these permissions `<feature>.own.view` and
+    `<feature>.own.manage`, so statuses can allow one section of the
+    own profile and not another. The permission for every member implies
+    the own one (ADR 027), for example `kartellverband.manage` implies
+    `kartellverband.own.manage`.
 
 ### Profile sections
 
@@ -168,23 +173,17 @@ feature renders and checks its own part:
     Plugins contribute sections through their frontend contributions
     (ADR 012).
 -   A design-system organism for profile sections shows values as text,
-    lists links, and offers an edit button; a design-system edit dialog
-    holds the form, so every section looks alike.
+    lists links, and offers an edit button. The button opens the
+    section's own popup, built on the design-system edit dialog. Unlike
+    the generic member fields of the management area, each section owns
+    its popup, so sections can grow apart.
 -   The caller's own profile is the same page with the member linked to
     the account.
 
-The page has two states, which the frame holds and passes to every
-section as `pageMode`:
-
--   **Viewing,** the default: the page looks as others see it, without
-    edit buttons.
--   **Editing:** a section that its API marked as editable shows its edit
-    button, which opens its edit dialog. Saving changes only that
-    section. The state is kept in the address, so a reload keeps it.
-
-The frame offers the switch to the editing state on the caller's own
-profile and to holders of the permission to manage members. Sections
-load on their own, so the frame does not know what each one allows.
+The page has no editing state of its own. A section that its API marked
+as editable always shows its edit button, which opens its popup; saving
+changes only that section. Sections load on their own, so the frame
+does not know what each one allows.
 
 ### Member fields in the management area
 
@@ -201,6 +200,12 @@ describe their fields:
 -   The feature that owns members renders all groups with a generic
     editor and passes saves to the provider. The providing feature keeps
     storage and validation and checks its own permission again.
+-   Whoever may view or manage members may view or manage their fields.
+    The `app` provider lends the feature's view permission under
+    `members.view` and its manage permission under `members.manage`
+    (ADR 027, Delegation in workflows). A feature's own permissions
+    still let a group, such as a KV-Wart position, edit just that
+    data.
 -   `required` applies only within the providing feature's own data. A
     rule that every member of a status must fill a field belongs to the
     association, not to the feature, and is not part of the descriptor.
@@ -274,6 +279,15 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Drop the page-wide      Project stakeholders
+                          editing state; each
+                          section shows its own
+                          edit button and popup
+  2026-12-22              Name own-member         Project stakeholders
+                          permissions; let member
+                          permissions cover the
+                          member fields of other
+                          features
   2026-12-22              Add viewing and editing Project stakeholders
                           states to the profile
                           page; describe member

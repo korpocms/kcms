@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Members;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Kcms\App\Composition\Kernel;
+use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberDenied;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberView;
+use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
@@ -110,15 +119,43 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $this->created[] = ['semesters_semester', $semester];
         $overlap = $this->call('v1/semesters.save', ['id' => null, 'displayName' => 'Overlap', 'startsOn' => '2190-03-01', 'endsOn' => '2190-09-30'], $this->token);
         self::assertSame(422, $overlap->status);
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Senior'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Senior', 'abbreviation' => 'x', 'isCharge' => true], $this->token));
         $this->created[] = ['semesters_position', $position];
 
         $details = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster']], self::body($details)['assignments']);
+        self::assertSame([['positionId' => $position, 'memberId' => $member, 'memberName' => 'Max Muster', 'isDischarged' => false, 'canDischarge' => true]], self::body($details)['assignments']);
+        $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
+        self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
+        self::assertFalse(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => false] + $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertSame(422, $this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)->status);
         self::assertSame([], self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token))['assignments']);
+    }
+
+    public function testOnlyChargenHaveAKuerzel(): void
+    {
+        $missing = $this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probecharge', 'abbreviation' => ' ', 'isCharge' => true], $this->token);
+        self::assertSame(422, $missing->status);
+        self::assertSame(8, self::body($missing)['code']);
+
+        $office = self::body($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => 'pa', 'isCharge' => false], $this->token));
+        self::assertIsString($office['id']);
+        $this->created[] = ['semesters_position', $office['id']];
+        self::assertNull($office['abbreviation'], 'An Amt drops its Kürzel.');
+
+        foreach ([[1, null], [1, ''], [0, 'pa']] as [$isCharge, $abbreviation]) {
+            try {
+                $this->persistence->connection()->executeStatement(
+                    "INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES ('test-invalid-position', 'Ungültig', 999, ?, ?)",
+                    [$abbreviation, $isCharge],
+                );
+                $this->created[] = ['semesters_position', 'test-invalid-position'];
+                self::fail('The database accepted is_charge '.$isCharge.' with this Kürzel.');
+            } catch (DriverException) {
+                // Refused by the check constraint, as expected.
+            }
+        }
     }
 
     public function testAdministratorsManageAccountsButKeepTheLastAdministrator(): void
@@ -153,6 +190,40 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(422, $this->call('v1/members.fields.save', ['memberId' => $member, 'groupKey' => 'unknown', 'values' => []], $this->token)->status);
     }
 
+    public function testManagingMembersIncludesTheirKvNumbers(): void
+    {
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $this->created[] = ['kartellverband_member', $member];
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.manage', 'members.view']));
+        $fields = new KartellverbandMemberFields(new KartellverbandFacade($this->persistence, $security, new NullLogger()), $security);
+
+        self::assertNull($fields->save($member, ['kvNumber' => 'K9998']));
+
+        $group = $fields->group($member);
+        self::assertInstanceOf(MemberFieldGroup::class, $group);
+        self::assertSame('K9998', $group->fields[0]->value);
+        self::assertSame(['members.manage', 'members.view'], $security->principal()->permissionNames, 'The KV permissions are lent for the call only.');
+    }
+
+    public function testTheOwnKvNumberNeedsOnlyTheOwnPermission(): void
+    {
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Karl', 'lastName' => 'Kartell'], $this->token));
+        $other = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Kurt', 'lastName' => 'Kartell'], $this->token));
+        $this->created[] = ['members_member', $member];
+        $this->created[] = ['members_member', $other];
+        $this->created[] = ['kartellverband_member', $member];
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['kartellverband.own.manage', 'kartellverband.own.view'], ['members.member:'.$member]));
+        $kartellverband = new KartellverbandFacade($this->persistence, $security, new NullLogger());
+
+        $saved = $kartellverband->setKvNumber($member, 'K9997');
+        self::assertInstanceOf(KvNumberView::class, $saved);
+        self::assertSame('K9997', $saved->kvNumber);
+        self::assertInstanceOf(KvNumberDenied::class, $kartellverband->kvNumber($other));
+    }
+
     public function testLinkedAccountsBelongToTheGroupsOfTheirMember(): void
     {
         $status = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Probestatus', 'isMember' => true], $this->token));
@@ -160,7 +231,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
         $this->created[] = ['members_member', $member];
         $this->call('v1/members.statusChanges.add', ['memberId' => $member, 'statusId' => $status, 'since' => '2000-01-01'], $this->token);
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
         // Inserted directly: a semester through the API would collide with
         // the development data's current semester.
@@ -182,6 +253,14 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             [['members.member:'.$member, 'Max Muster'], ['semesters.position:'.$position, 'Probeamt'], ['members.status:'.$status, 'Probestatus']],
             array_map(static fn (mixed $group): array => is_array($group) ? [$group['reference'], $group['displayName']] : [], is_array($user['groups']) ? $user['groups'] : []),
         );
+
+        $discharge = ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member, 'isDischarged' => true];
+        $amt = $this->call('v1/semesters.assignments.discharge', $discharge, $this->token);
+        self::assertSame([422, 6], [$amt->status, self::body($amt)['code'] ?? null]);
+        $this->call('v1/semesters.positions.save', ['id' => $position, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token);
+        $own = $this->call('v1/semesters.assignments.discharge', $discharge, $this->token);
+        self::assertSame([422, 7], [$own->status, self::body($own)['code'] ?? null]);
+        self::assertFalse(self::entries($this->call('v1/semesters.get', ['id' => $semester], $this->token), 'assignments')[0]['canDischarge'] ?? null);
     }
 
     public function testVisitorsMayNotReadMembers(): void
@@ -286,7 +365,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             'v1/semesters.save' => ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'],
             'v1/semesters.delete' => ['id' => self::UNKNOWN],
             'v1/semesters.positions.list' => [],
-            'v1/semesters.positions.save' => ['id' => null, 'displayName' => 'Senior'],
+            'v1/semesters.positions.save' => ['id' => null, 'displayName' => 'Senior', 'abbreviation' => null, 'isCharge' => false],
             'v1/semesters.positions.reorder' => ['ids' => [self::UNKNOWN]],
             'v1/semesters.positions.delete' => ['id' => self::UNKNOWN],
             'v1/semesters.assignments.add' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN],
@@ -303,7 +382,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
     {
         $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
         $unknownSemester = self::problem(1, 'No semester has this ID.');
         $unknownPosition = self::problem(2, 'No position has this ID.');
@@ -313,7 +392,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.delete', ['id' => self::UNKNOWN], $this->token)));
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.assignments.add', ['semesterId' => self::UNKNOWN, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => self::UNKNOWN, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
-        self::assertSame($unknownPosition, self::body($this->call('v1/semesters.positions.save', ['id' => self::UNKNOWN, 'displayName' => 'Senior'], $this->token)));
+        self::assertSame($unknownPosition, self::body($this->call('v1/semesters.positions.save', ['id' => self::UNKNOWN, 'displayName' => 'Senior', 'abbreviation' => null, 'isCharge' => false], $this->token)));
         self::assertSame($unknownPosition, self::body($this->call('v1/semesters.positions.delete', ['id' => self::UNKNOWN], $this->token)));
         self::assertSame($unknownPosition, self::body($this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN], $this->token)));
         self::assertSame(self::problem(3, 'No member has this ID.'), self::body($this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
@@ -323,7 +402,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
     {
         $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
-        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt'], $this->token));
+        $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
         $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
         $this->created[] = ['members_member', $member];

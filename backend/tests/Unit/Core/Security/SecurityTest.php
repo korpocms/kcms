@@ -100,6 +100,18 @@ final class SecurityTest extends TestCase
         self::assertSame([['info', 'Permissions delegated', ['requires' => 'members.view', 'grants' => ['members.edit', 'members.create'], 'user' => 'u-1']]], $logger->records);
     }
 
+    public function testDelegationLendsWhatTheGrantsImply(): void
+    {
+        $logger = new SecurityLog();
+        $security = new Security($logger);
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.create']));
+
+        $held = $security->delegate(TestPermission::Create, [TestPermission::Manage], static fn (): array => $security->principal()->permissionNames);
+
+        self::assertSame(['members.create', 'members.edit', 'members.manage', 'members.view'], $held);
+        self::assertSame(['members.manage', 'members.view', 'members.edit'], $logger->records[0][2]['grants']);
+    }
+
     public function testDelegationEndsWhenTheCallThrows(): void
     {
         $security = new Security(new SecurityLog());
@@ -168,6 +180,7 @@ enum TestPermission: string implements Permission
     case Edit = 'members.edit';
     case Create = 'members.create';
     case ManageUsers = 'access.users.manage';
+    case Manage = 'members.manage';
 
     public function permissionName(): string
     {
@@ -187,6 +200,11 @@ enum TestPermission: string implements Permission
     public function isAdminOnly(): bool
     {
         return self::ManageUsers === $this;
+    }
+
+    public function implies(): array
+    {
+        return self::Manage === $this ? [self::View, self::Edit] : [];
     }
 }
 

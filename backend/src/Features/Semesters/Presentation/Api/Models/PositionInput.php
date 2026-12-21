@@ -14,6 +14,8 @@ final readonly class PositionInput implements \JsonSerializable
     public function __construct(
         public ?string $id,
         public string $displayName,
+        public ?string $abbreviation,
+        public bool $isCharge,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +23,8 @@ final readonly class PositionInput implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->displayName = $this->displayName;
+        $data->abbreviation = $this->abbreviation;
+        $data->isCharge = $this->isCharge;
 
         return $data;
     }

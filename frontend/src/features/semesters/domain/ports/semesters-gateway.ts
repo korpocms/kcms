@@ -2,6 +2,7 @@ import type {
   ChangeOutcome,
   MemberChoice,
   Position,
+  SaveOutcome,
   Semester,
   SemesterWithAssignments,
 } from "../model/semesters";
@@ -24,7 +25,9 @@ export type SemestersGateway = {
   savePosition(position: {
     readonly id: string | null;
     readonly displayName: string;
-  }): Promise<ChangeOutcome>;
+    readonly abbreviation: string | null;
+    readonly isCharge: boolean;
+  }): Promise<SaveOutcome>;
   reorderPositions(ids: readonly string[]): Promise<ChangeOutcome>;
   deletePosition(id: string): Promise<ChangeOutcome>;
   addAssignment(assignment: {
@@ -36,6 +39,12 @@ export type SemestersGateway = {
     readonly semesterId: string;
     readonly positionId: string;
     readonly memberId: string;
+  }): Promise<ChangeOutcome>;
+  discharge(discharge: {
+    readonly semesterId: string;
+    readonly positionId: string;
+    readonly memberId: string;
+    readonly isDischarged: boolean;
   }): Promise<ChangeOutcome>;
   members(): Promise<readonly MemberChoice[]>;
 };

@@ -19,6 +19,8 @@ use Kcms\Features\Semesters\Domain\Internal\Assembly\SemestersAssembly;
 use Kcms\Features\Semesters\Domain\Internal\AssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeletePositionFailure as ServiceDeletePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeleteSemesterFailure as ServiceDeleteSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\DischargeFailure as ServiceDischargeFailure;
+use Kcms\Features\Semesters\Domain\Internal\OwnMember;
 use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsHeldOnFailure as ServicePositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\Internal\RemoveAssignmentFailure as ServiceRemoveAssignmentFailure;
@@ -34,7 +36,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Semesters, positions, and who holds which position in a semester
- * (PRD 005). Reading needs semesters.view, changing semesters.manage.
+ * (PRD 005). Reading needs semesters.view, changing semesters.manage,
+ * discharging Chargen semesters.discharge, which semesters.manage does
+ * not include.
  * Member names come from the MemberDirectory, which may check
  * permissions of its own.
  */
@@ -152,19 +156,20 @@ final class SemestersFacade
 
     /**
      * Creates a position at the end of the order when the ID is null,
-     * otherwise changes it.
+     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none.
      */
     #[\NoDiscard]
-    public function savePosition(?string $id, string $displayName): PositionView|SavePositionFailure
+    public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): PositionView|SavePositionFailure
     {
         $denied = $this->security->require(SemestersPermission::Manage);
         if (null !== $denied) {
             return new SavePositionDenied($denied->principalIsAnonymous);
         }
-        $position = $this->assembly()->semesters()->savePosition($id, $displayName);
+        $position = $this->assembly()->semesters()->savePosition($id, $displayName, $abbreviation, $isCharge);
         if ($position instanceof ServiceSavePositionFailure) {
             return match ($position) {
                 ServiceSavePositionFailure::UnknownPosition => SavePositionRefused::UnknownPosition,
+                ServiceSavePositionFailure::AbbreviationMissing => SavePositionRefused::AbbreviationMissing,
                 ServiceSavePositionFailure::RandomnessFailed => SavePositionRefused::RandomnessFailed,
                 ServiceSavePositionFailure::DatabaseFailed => SavePositionRefused::DatabaseFailed,
             };
@@ -278,6 +283,44 @@ final class SemestersFacade
     }
 
     /**
+     * Marks a held Charge as discharged by the Convent, or takes that back.
+     * Needs semesters.discharge; nobody changes their own.
+     */
+    #[\NoDiscard]
+    public function discharge(string $semesterId, string $positionId, string $memberId, bool $discharged): DischargeFailure|SemesterDetails
+    {
+        $denied = $this->security->require(SemestersPermission::Discharge);
+        if (null !== $denied) {
+            return new DischargeDenied($denied->principalIsAnonymous);
+        }
+        $own = $this->security->principal()->belongsTo(new OwnMember($memberId));
+        $refused = $this->assembly()->semesters()->discharge($semesterId, $positionId, $memberId, $discharged, $own);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceDischargeFailure::UnknownSemester => DischargeRefused::UnknownSemester,
+                ServiceDischargeFailure::NotHeld => DischargeRefused::NotHeld,
+                ServiceDischargeFailure::UnknownPosition => DischargeRefused::UnknownPosition,
+                ServiceDischargeFailure::NotACharge => DischargeRefused::NotACharge,
+                ServiceDischargeFailure::OwnCharge => DischargeRefused::OwnCharge,
+                ServiceDischargeFailure::DatabaseFailed => DischargeRefused::DatabaseFailed,
+            };
+        }
+        $details = $this->details($semesterId);
+        if ($details instanceof SemesterFailure) {
+            return match (true) {
+                $details instanceof SemesterDenied => new DischargeDenied($details->principalIsAnonymous),
+                $details instanceof SemesterRefused => match ($details) {
+                    SemesterRefused::UnknownSemester => DischargeRefused::UnknownSemester,
+                    SemesterRefused::MembersUnavailable => DischargeRefused::MembersUnavailable,
+                    SemesterRefused::DatabaseFailed => DischargeRefused::DatabaseFailed,
+                },
+            };
+        }
+
+        return $details;
+    }
+
+    /**
      * The members that can hold a position. Needs semesters.view and
      * whatever the member directory needs.
      *
@@ -334,11 +377,27 @@ final class SemestersFacade
         if ($assignments instanceof AssignmentsFailure) {
             return SemesterRefused::DatabaseFailed;
         }
+        $positions = $semesters->positions();
+        if ($positions instanceof ServicePositionsFailure) {
+            return SemesterRefused::DatabaseFailed;
+        }
+        $charges = array_column(array_map(
+            static fn (Position $position): array => [$position->id, $position->isCharge],
+            $positions,
+        ), 1, 0);
+        $principal = $this->security->principal();
+        $discharges = $principal->holds(SemestersPermission::Discharge);
 
         return new SemesterDetails(
             self::semesterView($semester),
             array_map(
-                static fn (Assignment $assignment): AssignmentView => new AssignmentView($assignment->positionId, $assignment->memberId, $names[$assignment->memberId] ?? ''),
+                static fn (Assignment $assignment): AssignmentView => new AssignmentView(
+                    $assignment->positionId,
+                    $assignment->memberId,
+                    $names[$assignment->memberId] ?? '',
+                    $assignment->isDischarged,
+                    $discharges && ($charges[$assignment->positionId] ?? false) && !$principal->belongsTo(new OwnMember($assignment->memberId)),
+                ),
                 $assignments,
             ),
         );
@@ -351,7 +410,7 @@ final class SemestersFacade
 
     private static function positionView(Position $position): PositionView
     {
-        return new PositionView($position->id, $position->displayName, $position->sortOrder);
+        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
     }
 
     private function assembly(): SemestersAssembly

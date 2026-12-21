@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsAddController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsDischargeController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsRemoveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsDeleteController;
@@ -39,6 +40,7 @@ final readonly class SemestersApiEntry implements ApiRoutes
         $operations->register('v1/semesters.positions.delete', fn (): OperationHandler => new PositionsDeleteController($this->semesters));
         $operations->register('v1/semesters.assignments.add', fn (): OperationHandler => new AssignmentsAddController($this->semesters));
         $operations->register('v1/semesters.assignments.remove', fn (): OperationHandler => new AssignmentsRemoveController($this->semesters));
+        $operations->register('v1/semesters.assignments.discharge', fn (): OperationHandler => new AssignmentsDischargeController($this->semesters));
         $operations->register('v1/semesters.members.list', fn (): OperationHandler => new MembersListController($this->semesters));
     }
 }

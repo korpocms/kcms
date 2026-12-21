@@ -4,7 +4,7 @@ import type { NavigationListItem } from "../../design-system/organisms/navigatio
  * The paths of the app's own pages that the navigation leads to, relative
  * to /app/.
  */
-export type NavigationPath = "/" | "/manage";
+export type NavigationPath = "/" | "/profile" | "/manage";
 
 /**
  * The entry with a count of open items, named for assistive technology by
@@ -30,6 +30,7 @@ export function withBadge(
 export function appNavigation(
   labels: {
     readonly home: string;
+    readonly profile: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
   },
@@ -38,6 +39,11 @@ export function appNavigation(
 ): readonly NavigationListItem[] {
   return [
     { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
+    {
+      label: labels.profile,
+      href: "/app/profile",
+      isCurrent: isCurrent("/profile", false),
+    },
     withBadge(
       {
         label: labels.manage,

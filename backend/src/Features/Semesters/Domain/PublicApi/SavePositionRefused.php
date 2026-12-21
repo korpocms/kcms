@@ -9,6 +9,9 @@ enum SavePositionRefused implements SavePositionFailure
     /** No position has this ID. */
     case UnknownPosition;
 
+    /** The position is a Charge but has no Kürzel. */
+    case AbbreviationMissing;
+
     /** The system could not provide random bytes. */
     case RandomnessFailed;
 

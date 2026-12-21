@@ -72,6 +72,37 @@ export const Open: Story = {
   },
 };
 
+export const DisabledAction: Story = {
+  args: {
+    groups: [
+      [
+        { id: "edit", label: "Bearbeiten", onAction: fn() },
+        {
+          id: "discharge",
+          label: "Dechargieren",
+          onAction: fn(),
+          isDisabled: true,
+        },
+      ],
+    ],
+  },
+  play: async ({ args, canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Aktionen für Max Mustermann",
+    });
+    await userEvent.click(trigger);
+    const menu = await screen.findByRole("menu", {
+      name: "Aktionen für Max Mustermann",
+    });
+    const disabled = within(menu).getByRole("menuitem", {
+      name: "Dechargieren",
+    });
+    await expect(disabled).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(disabled);
+    await expect(args.groups[0]?.[1]?.onAction).not.toHaveBeenCalled();
+  },
+};
+
 export const KeyboardDanger: Story = {
   args: { appearance: "button", label: "Mitglied" },
   play: async ({ args, canvas }) => {

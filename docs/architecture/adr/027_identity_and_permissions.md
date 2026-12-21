@@ -148,6 +148,7 @@ Edit:
   name: members.edit
   label: Mitglieder bearbeiten
   description: Die Daten jedes Mitglieds ändern.
+  implies: [EditOwnProfile] # holding Edit includes EditOwnProfile
 EditOwnProfile:
   name: members.profile.edit-own
   label: Eigenes Profil bearbeiten
@@ -170,9 +171,16 @@ Delete:
 -   A permission marked `adminOnly` is held by administrators only. No
     group can be granted it and no workflow can lend it (see below).
     Permissions that control accounts, the installation, or who holds
-    which permission are marked, for example `access.users.manage` and
+    which permission are marked, for example `access.users.administer` and
     `access.groupPermissions.manage`. Plugin permissions are never
     admin-only.
+-   `implies` lists cases of the same catalog that holding the
+    permission includes, typically viewing for managing. The generated
+    enum returns them, followed transitively, through `implies()`. The
+    principal holds what its granted permissions imply, and delegation
+    lends it too. A permission cannot imply itself or an `adminOnly`
+    one unless it is `adminOnly` as well. Plugin permissions imply
+    nothing.
 -   A catalog names only its own feature's permissions. No permission
     includes or requires one of another feature; where a use case spans
     features, `app` lends the steps their permissions (see Delegation in
@@ -256,7 +264,7 @@ principal further permissions for one call:
 // App/Workflows/AccessRegistrationAccountCreator
 return $this->security->delegate(
     RegistrationPermission::Manage,
-    [AccessPermission::CreateUsers],
+    [AccessPermission::ManageUsers],
     fn (): string => $this->access->createUser($email, $displayName),
 );
 ```
@@ -454,6 +462,11 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Separate managing       Project stakeholders
+                          accounts from
+                          administering them
+  2026-12-22              Let a permission imply  Project stakeholders
+                          others of its catalog
   2026-12-22              Return the failed       Project stakeholders
                           permission check as a
                           failure (ADR 037)

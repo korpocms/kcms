@@ -29,4 +29,12 @@ interface Permission
      * Whether only administrators hold it, so no group can be granted it.
      */
     public function isAdminOnly(): bool;
+
+    /**
+     * The permissions of the same feature that holding it includes,
+     * directly or through another, such as viewing for managing.
+     *
+     * @return list<Permission>
+     */
+    public function implies(): array;
 }

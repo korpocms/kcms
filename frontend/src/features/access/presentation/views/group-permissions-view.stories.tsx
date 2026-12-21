@@ -21,12 +21,14 @@ const panel: OpenPanel = {
             label: "Mitglieder ansehen",
             description: "Sieht die Mitgliederliste und ihre Daten.",
             isSelected: true,
+            inclusion: { kind: "none" },
           },
           {
             name: "members.edit",
             label: "Mitglieder bearbeiten",
             description: "Legt Mitglieder an und ändert ihre Daten.",
             isSelected: false,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -35,9 +37,10 @@ const panel: OpenPanel = {
         permissions: [
           {
             name: "registration.manage",
-            label: "Registrierungsanträge bearbeiten",
+            label: "Registrierungen bearbeiten",
             description: "Nimmt Registrierungen an oder lehnt sie ab.",
             isSelected: true,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -49,6 +52,7 @@ const panel: OpenPanel = {
             label: "Beispiel nutzen",
             description: "Ein Recht eines Plugins.",
             isSelected: false,
+            inclusion: { kind: "none" },
           },
         ],
       },
@@ -59,12 +63,12 @@ const panel: OpenPanel = {
 };
 
 const description =
-  "Wer diesen Posten im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Posten.";
+  "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen.";
 
 const section: GroupPermissionsState = {
   granted: {
     kind: "loaded",
-    labels: ["Mitglieder ansehen", "Registrierungsanträge bearbeiten"],
+    labels: ["Mitglieder ansehen", "Registrierungen bearbeiten"],
   },
   description,
   panel: { kind: "closed" },
@@ -153,6 +157,54 @@ export const PanelOpen = meta.story({
     await expect(args.onSubmit).toHaveBeenCalledTimes(1);
     await userEvent.click(inPanel.getByRole("button", { name: "Abbrechen" }));
     await expect(args.onClose).toHaveBeenCalled();
+  },
+});
+
+const includedPanel: OpenPanel = {
+  ...panel,
+  content: {
+    kind: "loaded",
+    sections: [
+      {
+        source: "members",
+        permissions: [
+          {
+            name: "members.view",
+            label: "Mitglieder ansehen",
+            description: "Sieht die Mitgliederliste und ihre Daten.",
+            isSelected: false,
+            inclusion: { kind: "included", by: "Mitglieder bearbeiten" },
+          },
+          {
+            name: "members.edit",
+            label: "Mitglieder bearbeiten",
+            description: "Legt Mitglieder an und ändert ihre Daten.",
+            isSelected: true,
+            inclusion: { kind: "none" },
+          },
+        ],
+      },
+    ],
+  },
+};
+
+export const PanelIncluded = meta.story({
+  args: { state: { ...section, panel: includedPanel } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const panel = body
+      .getAllByRole("dialog", { name: "Rechte: Fuchsmajor" })
+      .at(-1);
+    const included = within(panel as HTMLElement).getByRole("checkbox", {
+      name: "Mitglieder ansehen",
+    });
+    await expect(included).toBeChecked();
+    await expect(included).toBeDisabled();
+    await expect(
+      within(panel as HTMLElement).getByText(
+        /Enthalten in „Mitglieder bearbeiten“/,
+      ),
+    ).toBeVisible();
   },
 });
 

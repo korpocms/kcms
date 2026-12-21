@@ -9,17 +9,25 @@ import type {
 import { positionsQuery } from "./semester-queries";
 import { useChange } from "./use-change";
 
-type Dialog = "none" | "create" | "rename" | "delete";
+type Dialog = "none" | "create" | "duplicate" | "rename" | "delete";
 
 const EMPTY_FORM: PositionForm = {
   displayName: "",
+  abbreviation: "",
+  kind: "charge",
   nameProblem: "none",
+  abbreviationProblem: "none",
 };
 
 /**
- * The state and actions of the position administration.
+ * The state and actions of the position administration. With
+ * copyPermissions, a duplicate also gets the permissions of the position
+ * it copies; the copy's ID comes second.
  */
-export function usePositionsViewModel(facade: SemestersFacade) {
+export function usePositionsViewModel(
+  facade: SemestersFacade,
+  copyPermissions?: (fromId: string, toId: string) => Promise<void>,
+) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
@@ -36,6 +44,12 @@ export function usePositionsViewModel(facade: SemestersFacade) {
     change.clearNotice();
   };
   const close = (): void => setDialog("none");
+  const selectedForm = (): PositionForm => ({
+    ...EMPTY_FORM,
+    displayName: selected?.displayName ?? "",
+    abbreviation: selected?.abbreviation ?? "",
+    kind: selected?.isCharge === false ? "office" : "charge",
+  });
 
   const state: PositionsState = {
     list: positions.isPending
@@ -49,7 +63,12 @@ export function usePositionsViewModel(facade: SemestersFacade) {
     detail:
       selected === undefined
         ? { kind: "none" }
-        : { kind: "existing", displayName: selected.displayName },
+        : {
+            kind: "existing",
+            displayName: selected.displayName,
+            abbreviation: selected.abbreviation,
+            isCharge: selected.isCharge,
+          },
     dialog: dialogState(dialog, form, selected?.displayName ?? ""),
     notice: change.notice,
     toast: change.toast,
@@ -63,14 +82,20 @@ export function usePositionsViewModel(facade: SemestersFacade) {
       change.clearNotice();
     },
     onCreate: () => open("create", EMPTY_FORM),
-    onRename: () =>
-      open("rename", {
-        ...EMPTY_FORM,
-        displayName: selected?.displayName ?? "",
-      }),
+    onDuplicate: (displayName: string) =>
+      open("duplicate", { ...selectedForm(), displayName }),
+    onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
+    onAbbreviationChange: (abbreviation: string) =>
+      setForm({ ...form, abbreviation, abbreviationProblem: "none" }),
+    onChargeChange: (isCharge: boolean) =>
+      setForm({
+        ...form,
+        kind: isCharge ? "charge" : "office",
+        abbreviationProblem: "none",
+      }),
     onMove: (id: string, toIndex: number) => {
       const list = positions.data ?? [];
       const moved = list.find((position) => position.id === id);
@@ -90,20 +115,60 @@ export function usePositionsViewModel(facade: SemestersFacade) {
         case "none":
           return;
         case "create":
-        case "rename":
+        case "rename": {
+          const problems = formProblems(form);
+          if (problems !== null) {
+            setForm({ ...form, ...problems });
+            return;
+          }
+          change.run(
+            async () =>
+              (
+                await facade.savePosition(
+                  dialog === "rename" ? (selectedId ?? null) : null,
+                  form.displayName,
+                  // An Amt has no Kürzel, so leaving the Charge clears it.
+                  form.kind === "charge" ? form.abbreviation : "",
+                  form.kind === "charge",
+                )
+              ).outcome,
+            { toast: "saved", onDone: close },
+          );
+          return;
+        }
+        case "duplicate": {
+          const sourceId = selectedId;
           if (form.displayName.trim() === "") {
             setForm({ ...form, nameProblem: "invalid" });
             return;
           }
+          let copyId: string | undefined;
           change.run(
-            () =>
-              facade.savePosition(
-                dialog === "rename" ? (selectedId ?? null) : null,
+            async () => {
+              const saved = await facade.savePosition(
+                null,
                 form.displayName,
-              ),
-            { toast: "saved", onDone: close },
+                form.abbreviation,
+                form.kind === "charge",
+              );
+              if (saved.outcome === "done") {
+                copyId = saved.id;
+                if (sourceId !== undefined) {
+                  await copyPermissions?.(sourceId, saved.id);
+                }
+              }
+              return saved.outcome;
+            },
+            {
+              toast: "saved",
+              onDone: () => setSelectedId(copyId),
+              // The copy may exist even when copying its permissions
+              // failed; submitting again would create a second one.
+              onEnd: close,
+            },
           );
           return;
+        }
         case "delete":
           if (selectedId !== undefined) {
             change.run(() => facade.deletePosition(selectedId), {
@@ -128,9 +193,27 @@ function dialogState(
     case "none":
       return { kind: "none" };
     case "create":
+    case "duplicate":
     case "rename":
       return { kind: dialog, form };
     case "delete":
       return { kind: "delete", name };
   }
+}
+
+/**
+ * What keeps the form from being saved: a missing name, or a Charge
+ * without Kürzel; null when it can be saved.
+ */
+function formProblems(
+  form: PositionForm,
+): Pick<PositionForm, "nameProblem" | "abbreviationProblem"> | null {
+  const nameProblem = form.displayName.trim() === "" ? "invalid" : "none";
+  const abbreviationProblem =
+    form.kind === "charge" && form.abbreviation.trim() === ""
+      ? "invalid"
+      : "none";
+  return nameProblem === "none" && abbreviationProblem === "none"
+    ? null
+    : { nameProblem, abbreviationProblem };
 }

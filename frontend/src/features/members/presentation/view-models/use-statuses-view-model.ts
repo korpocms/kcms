@@ -6,12 +6,15 @@ import { statusesQuery } from "./member-queries";
 import { useChange } from "./use-change";
 
 /**
- * The popup being edited: none, a new status, the chosen one, or the
- * question before deleting it.
+ * The popup being edited: none, a new status, a copy of the chosen one,
+ * the chosen one, or the question before deleting it.
  */
 type Dialog =
   | { readonly kind: "none" }
-  | { readonly kind: "create" | "edit"; readonly form: StatusForm }
+  | {
+      readonly kind: "create" | "duplicate" | "edit";
+      readonly form: StatusForm;
+    }
   | { readonly kind: "delete" };
 
 const NO_DIALOG: Dialog = { kind: "none" };
@@ -23,9 +26,14 @@ const EMPTY_FORM: StatusForm = {
 };
 
 /**
- * The state and actions of the status administration.
+ * The state and actions of the status administration. With
+ * copyPermissions, a duplicate also gets the permissions of the status it
+ * copies; the copy's ID comes second.
  */
-export function useStatusesViewModel(facade: MembersFacade) {
+export function useStatusesViewModel(
+  facade: MembersFacade,
+  copyPermissions?: (fromId: string, toId: string) => Promise<void>,
+) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
   const change = useChange();
@@ -38,10 +46,42 @@ export function useStatusesViewModel(facade: MembersFacade) {
     setDialog(next);
   };
   const close = (): void => setDialog(NO_DIALOG);
+  const selectedForm = (): StatusForm => ({
+    ...EMPTY_FORM,
+    displayName: selected?.displayName ?? "",
+    isMember: selected?.isMember === false ? "no" : "yes",
+  });
   const setForm = (update: (form: StatusForm) => StatusForm): void => {
-    if (dialog.kind === "create" || dialog.kind === "edit") {
+    if (dialog.kind !== "none" && dialog.kind !== "delete") {
       setDialog({ ...dialog, form: update(dialog.form) });
     }
+  };
+
+  const duplicate = (form: StatusForm): void => {
+    const sourceId = selectedId;
+    let copyId: string | undefined;
+    change.run(
+      async () => {
+        const saved = await facade.saveStatus(
+          null,
+          form.displayName,
+          form.isMember === "yes",
+        );
+        if (saved.outcome === "done") {
+          copyId = saved.id;
+          if (sourceId !== undefined) {
+            await copyPermissions?.(sourceId, saved.id);
+          }
+        }
+        return saved.outcome;
+      },
+      {
+        onDone: () => setSelectedId(copyId),
+        // The copy may exist even when copying its permissions failed;
+        // submitting again would create a second one.
+        onEnd: close,
+      },
+    );
   };
 
   const state: StatusesState = {
@@ -78,15 +118,9 @@ export function useStatusesViewModel(facade: MembersFacade) {
       setSelectedId(id);
     },
     onCreate: () => open({ kind: "create", form: EMPTY_FORM }),
-    onEdit: () =>
-      open({
-        kind: "edit",
-        form: {
-          ...EMPTY_FORM,
-          displayName: selected?.displayName ?? "",
-          isMember: selected?.isMember === false ? "no" : "yes",
-        },
-      }),
+    onDuplicate: (displayName: string) =>
+      open({ kind: "duplicate", form: { ...selectedForm(), displayName } }),
+    onEdit: () => open({ kind: "edit", form: selectedForm() }),
     onDelete: () => open({ kind: "delete" }),
     onDisplayNameChange: (displayName: string) =>
       setForm((form) => ({ ...form, displayName, nameProblem: "none" })),
@@ -106,19 +140,26 @@ export function useStatusesViewModel(facade: MembersFacade) {
           }
           return;
         case "create":
+        case "duplicate":
         case "edit": {
           const form = dialog.form;
           if (form.displayName.trim() === "") {
             setDialog({ ...dialog, form: { ...form, nameProblem: "invalid" } });
             return;
           }
+          if (dialog.kind === "duplicate") {
+            duplicate(form);
+            return;
+          }
           change.run(
-            () =>
-              facade.saveStatus(
-                dialog.kind === "edit" ? (selectedId ?? null) : null,
-                form.displayName,
-                form.isMember === "yes",
-              ),
+            async () =>
+              (
+                await facade.saveStatus(
+                  dialog.kind === "edit" ? (selectedId ?? null) : null,
+                  form.displayName,
+                  form.isMember === "yes",
+                )
+              ).outcome,
             { onDone: close },
           );
           return;

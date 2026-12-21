@@ -11,7 +11,10 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import {
+  OrgPageHeader,
+  type PageHeaderAction,
+} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
@@ -59,12 +62,13 @@ export type StatusDetailState =
     };
 
 /**
- * The popup that is open: none, a new status, the chosen one, or the
- * question before deleting it.
+ * The popup that is open: none, a new status, a copy of the chosen one,
+ * the chosen one, or the question before deleting it.
  */
 export type StatusDialogState =
   | { readonly kind: "none" }
   | { readonly kind: "create"; readonly form: StatusForm }
+  | { readonly kind: "duplicate"; readonly form: StatusForm }
   | { readonly kind: "edit"; readonly form: StatusForm }
   | { readonly kind: "delete"; readonly name: string };
 
@@ -88,6 +92,8 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  /** Opens the duplicate with the name the copy gets at first. */
+  onDuplicate: (displayName: string) => void;
   onEdit: () => void;
   onDelete: () => void;
   onDisplayNameChange: (value: string) => void;
@@ -118,6 +124,7 @@ export function StatusesView(props: Props): ReactElement {
               label: messages.statuses.create,
               onPress: props.onCreate,
             }}
+            secondaryActions={duplicateAction(props, messages)}
           />
         </>
       }
@@ -227,6 +234,20 @@ function dialog(props: Props, messages: Messages): ReactNode {
         props,
         messages,
       );
+    case "duplicate":
+      return (
+        <OrgEditDialog
+          isOpen={true}
+          title={messages.statuses.duplicateTitle}
+          notice={notice(props.state.notice, messages)}
+          fields={nameField(state.dialog.form, props, messages)}
+          submitLabel={messages.common.save}
+          cancelLabel={messages.common.cancel}
+          submitState={props.state.busy}
+          onSubmit={props.onDialogSubmit}
+          onClose={props.onDialogClose}
+        />
+      );
     case "edit":
       return editDialog(
         messages.statuses.editTitle,
@@ -265,14 +286,7 @@ function editDialog(
       notice={notice(props.state.notice, messages)}
       fields={
         <>
-          <MolTextField
-            label={messages.statuses.displayName}
-            value={form.displayName}
-            onChange={props.onDisplayNameChange}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(form.nameProblem, messages.statuses.nameMissing)}
-          />
+          {nameField(form, props, messages)}
           <AtomSelect
             label={messages.statuses.isMember}
             value={form.isMember}
@@ -290,6 +304,23 @@ function editDialog(
       deleteAction={deleteAction}
       onSubmit={props.onDialogSubmit}
       onClose={props.onDialogClose}
+    />
+  );
+}
+
+function nameField(
+  form: StatusForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <MolTextField
+      label={messages.statuses.displayName}
+      value={form.displayName}
+      onChange={props.onDisplayNameChange}
+      autoComplete="off"
+      isRequired={true}
+      error={fieldError(form.nameProblem, messages.statuses.nameMissing)}
     />
   );
 }
@@ -322,6 +353,7 @@ function pageNotice(state: StatusesState, messages: Messages): ReactNode {
     case "delete":
       return notice(state.notice, messages);
     case "create":
+    case "duplicate":
     case "edit":
       return null;
   }
@@ -349,5 +381,24 @@ function fieldError(
     case "too-long":
     case "invalid":
       return message;
+  }
+}
+
+function duplicateAction(
+  props: Props,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (props.state.detail.kind) {
+    case "none":
+      return [];
+    case "existing": {
+      const name = messages.statuses.copyName(props.state.detail.displayName);
+      return [
+        {
+          label: messages.statuses.duplicate,
+          onPress: () => props.onDuplicate(name),
+        },
+      ];
+    }
   }
 }

@@ -31,18 +31,38 @@ final class SemestersModel
     {
         return new SemesterDetailsModel(
             self::semester($details->semester),
-            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName), $details->assignments),
+            array_map(static fn (AssignmentView $assignment): Assignment => new Assignment($assignment->positionId, $assignment->memberId, $assignment->memberName, $assignment->isDischarged, $assignment->canDischarge), $details->assignments),
         );
     }
 
     public static function position(PositionView $position): Position
     {
-        return new Position($position->id, $position->displayName, $position->sortOrder);
+        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
     }
 
     public static function unknownSemester(): Problem
     {
         return Problem::businessError(SemestersErrorCode::UnknownSemester->value, 'No semester has this ID.');
+    }
+
+    public static function notHeld(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::UnknownMember->value, 'The member does not hold this position in the semester.');
+    }
+
+    public static function notACharge(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::NotACharge->value, 'Only a Charge is discharged.');
+    }
+
+    public static function ownCharge(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::OwnCharge->value, 'Nobody discharges their own Charge.');
+    }
+
+    public static function abbreviationMissing(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::AbbreviationMissing->value, 'A Charge needs a Kürzel.');
     }
 
     public static function unknownPosition(): Problem

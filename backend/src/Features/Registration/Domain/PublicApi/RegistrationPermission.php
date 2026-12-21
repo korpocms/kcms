@@ -47,7 +47,7 @@ enum RegistrationPermission: string implements Permission
     {
         return match ($this) {
             self::Submit => 'Registrierung beantragen',
-            self::Manage => 'Registrierungsanträge bearbeiten',
+            self::Manage => 'Registrierungen bearbeiten',
         };
     }
 
@@ -57,8 +57,8 @@ enum RegistrationPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::Submit => 'Einen Antrag auf ein Konto stellen.',
-            self::Manage => 'Anträge ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.',
+            self::Submit => 'Sich für ein Konto registrieren.',
+            self::Manage => 'Registrierungen ansehen, annehmen, ablehnen, archivieren und wiederherstellen. Annehmen legt ein Konto an.',
         };
     }
 
@@ -68,5 +68,15 @@ enum RegistrationPermission: string implements Permission
     public function isAdminOnly(): bool
     {
         return false;
+    }
+
+    /**
+     * The permissions of the same feature that holding it includes (ADR 027).
+     *
+     * @return list<self>
+     */
+    public function implies(): array
+    {
+        return [];
     }
 }

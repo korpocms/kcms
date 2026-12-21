@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
+use Kcms\Core\Security\PublicApi\DelegateFailure;
+use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberDenied;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberFailure;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberUnavailable;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberView;
 use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberDenied;
 use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberFailure;
 use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberRefused;
@@ -24,13 +28,16 @@ use Kcms\Features\Members\Domain\Extensions\MemberFieldType;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\SaveMemberFieldsFailure;
+use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 
 /**
  * The KV number of the Kartellverband feature as a field of the member's
- * data record in the management area (ADR 036). Callers without
- * kartellverband.view do not see the group. The texts of the field and
- * of its rejections live here only: the Kartellverband feature returns
- * why it refused a number, not how to say it.
+ * data record in the management area (ADR 036). Whoever may view or
+ * manage members may view or manage their KV numbers too, so members.view
+ * lends kartellverband.view and members.manage lends
+ * kartellverband.manage. The texts of the field and of its rejections
+ * live here only: the Kartellverband feature returns why it refused a
+ * number, not how to say it.
  */
 final readonly class KartellverbandMemberFields implements MemberFieldProvider
 {
@@ -38,7 +45,10 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
 
     private const string KV_NUMBER = 'kvNumber';
 
-    public function __construct(private KartellverbandFacade $kartellverband) {}
+    public function __construct(
+        private KartellverbandFacade $kartellverband,
+        private Security $security,
+    ) {}
 
     public function key(): string
     {
@@ -48,9 +58,10 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
     #[\NoDiscard]
     public function group(string $memberRef): GroupFailure|MemberFieldGroup
     {
-        $kv = $this->kartellverband->kvNumber($memberRef);
-        if ($kv instanceof KvNumberFailure) {
+        $kv = $this->security->delegate(MembersPermission::View, [KartellverbandPermission::View], fn (): KvNumberFailure|KvNumberView => $this->kartellverband->kvNumber($memberRef));
+        if ($kv instanceof DelegateFailure || $kv instanceof KvNumberFailure) {
             return match (true) {
+                $kv instanceof DelegateFailure => new GroupDenied($kv->principalIsAnonymous),
                 $kv instanceof KvNumberDenied => new GroupDenied($kv->principalIsAnonymous),
                 $kv instanceof KvNumberUnavailable => match ($kv) {
                     KvNumberUnavailable::DatabaseFailed => GroupUnavailable::Failed,
@@ -69,9 +80,10 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
     #[\NoDiscard]
     public function save(string $memberRef, array $values): ?SaveMemberFieldsFailure
     {
-        $kv = $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null);
-        if ($kv instanceof SetKvNumberFailure) {
+        $kv = $this->security->delegate(MembersPermission::Manage, [KartellverbandPermission::Manage], fn (): KvNumberView|SetKvNumberFailure => $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null));
+        if ($kv instanceof DelegateFailure || $kv instanceof SetKvNumberFailure) {
             return match (true) {
+                $kv instanceof DelegateFailure => new SaveFieldsDenied($kv->principalIsAnonymous),
                 $kv instanceof SetKvNumberDenied => new SaveFieldsDenied($kv->principalIsAnonymous),
                 $kv instanceof SetKvNumberRefused => match ($kv) {
                     SetKvNumberRefused::Malformed => new FieldValueRejected(self::kvNumberField(null), MemberFieldRejection::Malformed),

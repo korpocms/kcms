@@ -47,10 +47,11 @@ final class AccessAssembly
     private ?DoctrineWork $doctrine = null;
 
     /**
-     * @param list<string>           $registeredPermissions    the names of all registered permissions
-     * @param list<string>           $alwaysGrantedPermissions the names every principal holds
-     * @param list<PermissionSource> $permissionSources
-     * @param list<string>           $grantablePermissions     the names of the permissions groups can be granted
+     * @param list<string>                $registeredPermissions    the names of all registered permissions
+     * @param list<string>                $alwaysGrantedPermissions the names every principal holds
+     * @param list<PermissionSource>      $permissionSources
+     * @param list<string>                $grantablePermissions     the names of the permissions groups can be granted
+     * @param array<string, list<string>> $impliedPermissions       the names each permission implies, by name
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -60,6 +61,7 @@ final class AccessAssembly
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources,
         private readonly array $grantablePermissions,
+        private readonly array $impliedPermissions = [],
     ) {}
 
     /**
@@ -89,7 +91,7 @@ final class AccessAssembly
 
     public function principalFactory(): PrincipalFactory
     {
-        return $this->principalFactory ??= new PrincipalFactory($this->registeredPermissions, $this->alwaysGrantedPermissions, $this->groupPermissions(), $this->permissionSources);
+        return $this->principalFactory ??= new PrincipalFactory($this->registeredPermissions, $this->alwaysGrantedPermissions, $this->groupPermissions(), $this->permissionSources, $this->impliedPermissions);
     }
 
     public function groupPermissions(): GroupPermissionService

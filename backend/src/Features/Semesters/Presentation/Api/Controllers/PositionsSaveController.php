@@ -34,12 +34,13 @@ final readonly class PositionsSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $position = $this->semesters->savePosition($input->id, $input->displayName);
+        $position = $this->semesters->savePosition($input->id, $input->displayName, $input->abbreviation, $input->isCharge);
         if ($position instanceof SavePositionFailure) {
             $problem = match (true) {
                 $position instanceof SavePositionDenied => Problem::permissionDenied($position->principalIsAnonymous),
                 $position instanceof SavePositionRefused => match ($position) {
                     SavePositionRefused::UnknownPosition => SemestersModel::unknownPosition(),
+                    SavePositionRefused::AbbreviationMissing => SemestersModel::abbreviationMissing(),
                     SavePositionRefused::RandomnessFailed => Problem::internalError(),
                     SavePositionRefused::DatabaseFailed => Problem::internalError(),
                 },

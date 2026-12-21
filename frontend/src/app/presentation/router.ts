@@ -16,6 +16,7 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { NotFoundRoute } from "./not-found-route";
+import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
@@ -29,6 +30,8 @@ export type AppUser = {
   readonly managesRegistrations: boolean;
   /** Whether they may change the permissions of statuses and positions. */
   readonly managesGroupPermissions: boolean;
+  /** Whether they may block accounts and grant administration. */
+  readonly administersUsers: boolean;
 };
 
 /**
@@ -127,6 +130,18 @@ const homeRoute = createRoute({
   component: HomeRoute,
 });
 
+const profileRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/profile",
+  component: ProfileRoute,
+});
+
+const memberProfileRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/profile/$memberId",
+  component: ProfileRoute,
+});
+
 /**
  * The management of members, statuses, semesters, positions, accounts,
  * and registration requests (PRD 005). Its start page is the member list.
@@ -192,6 +207,8 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   shellRoute.addChildren([
     homeRoute,
+    profileRoute,
+    memberProfileRoute,
     manageRoute.addChildren([
       manageIndexRoute,
       manageMembersRoute,

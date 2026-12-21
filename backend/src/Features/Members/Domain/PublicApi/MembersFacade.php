@@ -50,6 +50,12 @@ use Psr\Log\LoggerInterface;
  */
 final class MembersFacade
 {
+    /**
+     * The prefix of the group of an account's own member, followed by the
+     * member ID (ADR 036).
+     */
+    public const string OWN_MEMBER_GROUP = 'members.member:';
+
     private ?MembersAssembly $assembly = null;
 
     /**
@@ -300,6 +306,62 @@ final class MembersFacade
         }
 
         return new AccountMember($entry[0]->id, self::name($entry[0]), null === $entry[1] ? null : self::statusView($entry[1]));
+    }
+
+    /**
+     * The profile frame of the member, or of the caller's own member when
+     * the ID is null. The own member needs no permission, any other
+     * members.view; its sections check their own permissions.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function profile(?string $id): MemberProfile|ProfileFailure
+    {
+        $own = null;
+        foreach ($this->security->principal()->groupReferences as $reference) {
+            if (str_starts_with($reference, self::OWN_MEMBER_GROUP)) {
+                $own = substr($reference, strlen(self::OWN_MEMBER_GROUP));
+            }
+        }
+        $id ??= $own;
+        if (null === $id) {
+            return ProfileRefused::NoOwnMember;
+        }
+        $isOwn = $id === $own;
+        if (!$isOwn) {
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new ProfileDenied($denied->principalIsAnonymous);
+            }
+        }
+        $members = $this->assembly()->members();
+        $member = $members->member($id);
+        if ($member instanceof ServiceMemberFailure) {
+            return match ($member) {
+                ServiceMemberFailure::UnknownMember => ProfileRefused::UnknownMember,
+                ServiceMemberFailure::DatabaseFailed => ProfileRefused::DatabaseFailed,
+            };
+        }
+        // ponytail: scans every member and status; add a single-member query if lists grow large.
+        $current = $members->membersWithCurrentStatus();
+        $statuses = $members->statuses();
+        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure) {
+            return ProfileRefused::DatabaseFailed;
+        }
+        $statusId = null;
+        foreach ($current as [$entry, $currentStatus]) {
+            if ($entry->id === $id) {
+                $statusId = $currentStatus;
+            }
+        }
+        $status = null;
+        foreach ($statuses as $candidate) {
+            if ($candidate->id === $statusId) {
+                $status = $candidate->displayName;
+            }
+        }
+
+        return new MemberProfile($id, self::name($member), $status, $isOwn);
     }
 
     #[\NoDiscard]

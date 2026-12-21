@@ -22,7 +22,7 @@ final class GroupPermissionsModel
             $permissions->groupReference,
             $permissions->permissionNames,
             array_map(
-                static fn (GrantablePermission $permission): GrantablePermissionModel => new GrantablePermissionModel($permission->name, $permission->label, $permission->description, $permission->source),
+                static fn (GrantablePermission $permission): GrantablePermissionModel => new GrantablePermissionModel($permission->name, $permission->label, $permission->description, $permission->source, $permission->implies),
                 $permissions->catalog,
             ),
         );

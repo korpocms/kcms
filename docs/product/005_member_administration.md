@@ -65,10 +65,48 @@ include today; between semesters there is none.
 ### Positions are held per semester
 
 Positions are configured by administrators with a display name, a sort
-order, and permissions. In each semester any number of members can
+order, and permissions. A position is either a Charge or an Amt:
+Chargen, such as Senior (x) or Fuchsmajor (FM), are discharged by the
+Convent and their abbreviations are written behind their holders'
+names; Ämter, such as Fotowart, are not. The form has a "Charge"
+checkbox: ticked, it shows the "Kürzel" field, which must be filled;
+unticked, the field is hidden and saving removes the Kürzel. The app
+calls the positions "Funktionen" and their holders "Funktionsträger".
+In each semester any number of members can
 hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
 held.
+
+### Positions no longer in use are archived
+
+A position that has been held cannot be deleted, so the history of
+past semesters stays complete. A position the association no longer
+uses, such as a former "Datenbankwart", is archived instead: its menu
+offers "Archivieren", and "Wiederherstellen" brings it back unchanged.
+Archiving is always allowed, also while someone holds the position.
+
+An archived position is only hidden where positions are chosen: it can
+no longer be assigned in any semester, and the server rejects a new
+assignment. Everything that exists stays as it is: its holders in past,
+current, and future semesters remain listed and can still be removed,
+they keep its permissions in the semester they hold it, a Charge can
+still be discharged, and its Kürzel stays reserved and is still written
+behind its holders' names. The list of positions hides archived ones
+unless "Archivierte anzeigen" is selected; they then follow the active
+ones, sorted by name, and take no part in the sort order.
+
+### The Convent discharges Chargen
+
+Each Charge held in a semester is either discharged ("dechargiert") or
+not; an Amt never is. In the semester's list of Funktionsträger, every
+Charge shows "Dechargiert" or "Nicht dechargiert", and its menu offers
+"Dechargieren" or "Dechargierung zurücknehmen". This needs the
+permission "Chargen dechargieren", which can be granted like any other,
+for example to the Senior or to an Amt "Dechargierungskommission"
+whose holders then discharge while they hold it. It covers every
+semester. Nobody discharges their own Charge, whatever their
+permissions. Managing semesters does not include it: discharging is a
+Convent decision, granted on its own.
 
 ### Rights are ticked on statuses and positions
 
@@ -84,6 +122,23 @@ and a sentence saying what it allows. Ticking "Registrierungsanträge bearbeiten
 handle registration requests; at the turn of the semester the rights
 move with the position to its next holder. A status grants its
 permissions to every member who currently has it.
+
+"Duplizieren" next to the button that creates a new position or status
+copies the selected one: a popup asks only for the name, filled with
+the original's name followed by "(Kopie)", and saving creates the copy
+with the original's other values and the same permissions. An administrator who
+sets up a "Kassenwart" like the "Fuchsmajor" thus only renames the copy
+instead of ticking every permission again. Whoever may not change
+permissions gets the copy without them.
+
+Some permissions include others: whoever may edit an area may also see
+it. Ticking "KV-Daten bearbeiten" shows "KV-Daten ansehen" as ticked and
+greyed out, with a note that it is included. Data about one's own member
+has permissions of its own, such as "Eigene KV-Daten bearbeiten": a
+status can grant it to every Bursch and Alter Herr while a Fuchs does
+not even see his KV section. Whoever may see or edit members may also
+see or edit the data other features keep about them, such as KV
+numbers, in the management area.
 
 Permissions that control accounts, the installation, or rights
 themselves are not in the list: only administrators hold them. Only
@@ -105,11 +160,10 @@ others with the right permission see them read-only, and those who
 manage the data edit them for everyone. A logged-in member reaches
 their own profile through "My profile".
 
-The page shows the profile as others see it, without edit buttons. On
-their own profile, and for those who manage members, "Profil
-bearbeiten" switches the page to editing: each section the person may
-change shows "Bearbeiten", which opens a popup with its fields. Saving
-changes only that section. "Fertig" ends editing.
+Each section the person may change shows "Bearbeiten", which opens a
+popup with its fields. Saving changes only that section. Each section
+has its own popup, so sections can differ from each other and from the
+data entry in the management area.
 
 The first section is the Kartellverband section: a member can enter
 their optional KV number and then sees a link to their page in the KV's
@@ -144,11 +198,11 @@ not as a rule for all members.
 ## Scope
 
 -   In scope: members with names, statuses with history and
-    permissions, semesters, positions with permissions, and their
-    assignment per semester.
+    permissions, semesters, positions with permissions, archiving of
+    positions, and their assignment per semester.
 -   Later step, once the member administration is approved: popups in
     the design system, the member details page in the management area,
-    the profile page with its viewing and editing states, "My profile",
+    the profile page with an edit popup per section, "My profile",
     and the Kartellverband section.
 -   Out of scope for now: contact data, applications (a later step),
     file and calendar access per group (ADR 036), and automatic creation

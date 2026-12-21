@@ -61,8 +61,8 @@ final class PrincipalFactoryTest extends TestCase
     public function testUsersAddWhatTheSourcesGrant(): void
     {
         $factory = new PrincipalFactory(self::REGISTERED, ['access.applications.submit'], self::groupPermissions([]), [
-            self::source(new SourceGrants(['members.edit', 'removed.permission'], [new NamedGroup('semesters.position:1', 'Senior', 'Posten')])),
-            self::source(new SourceGrants(['members.edit'], [new NamedGroup('members.status:2', 'aktiv', 'Status'), new NamedGroup('semesters.position:1', 'Senior', 'Posten')])),
+            self::source(new SourceGrants(['members.edit', 'removed.permission'], [new NamedGroup('semesters.position:1', 'Senior', 'Funktion')])),
+            self::source(new SourceGrants(['members.edit'], [new NamedGroup('members.status:2', 'aktiv', 'Status'), new NamedGroup('semesters.position:1', 'Senior', 'Funktion')])),
         ]);
         $user = self::user(null);
 
@@ -76,13 +76,26 @@ final class PrincipalFactoryTest extends TestCase
         self::assertSame(['members.status:2', 'semesters.position:1'], $principal->groupReferences);
     }
 
+    public function testUsersAlsoHoldWhatTheirGrantsImply(): void
+    {
+        $factory = new PrincipalFactory(
+            [...self::REGISTERED, 'members.view'],
+            ['access.applications.submit'],
+            self::groupPermissions(['members.status:2' => ['members.edit']]),
+            [self::source(new SourceGrants([], [new NamedGroup('members.status:2', 'aktiv', 'Status')]))],
+            ['members.edit' => ['members.view']],
+        );
+
+        self::assertSame(['access.applications.submit', 'members.edit', 'members.view'], self::principalOf($factory, self::user(null))->permissionNames);
+    }
+
     public function testUsersAddWhatTheirGroupsGrantButNeverPermissionsReservedForAdministrators(): void
     {
         $factory = new PrincipalFactory(
             self::REGISTERED,
             ['access.applications.submit'],
             self::groupPermissions(['semesters.position:1' => ['gallery.upload', 'access.users.manage'], 'members.status:9' => ['members.edit']]),
-            [self::source(new SourceGrants([], [new NamedGroup('semesters.position:1', 'Senior', 'Posten')]))],
+            [self::source(new SourceGrants([], [new NamedGroup('semesters.position:1', 'Senior', 'Funktion')]))],
         );
 
         self::assertSame(['access.applications.submit', 'gallery.upload'], self::principalOf($factory, self::user(null))->permissionNames);

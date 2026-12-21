@@ -12,6 +12,24 @@ export type MemberListEntry = {
 };
 
 /**
+ * The frame of a member's profile page: the name, the display name of the
+ * status today, and whether it is the caller's own member.
+ */
+export type MemberProfileView = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string | null;
+  readonly isOwn: boolean;
+};
+
+/**
+ * A profile, or that no member is linked to the caller's account.
+ */
+export type MemberProfileOutcome =
+  | { readonly kind: "found"; readonly profile: MemberProfileView }
+  | { readonly kind: "no-own-member" };
+
+/**
  * A member with its status changes, oldest first; since is YYYY-MM-DD.
  */
 export type MemberDetails = {
@@ -82,6 +100,13 @@ export type MemberFieldGroupView = {
 export type MembersChangeOutcome = "done" | "refused";
 
 /**
+ * How saving ended: done with the ID of the saved one, or refused.
+ */
+export type MembersSaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: "refused" };
+
+/**
  * The Members feature for the rest of the frontend (PRD 005): members,
  * their status history, and the statuses. A plain object; app/composition
  * creates it and passes it to the feature's screens.
@@ -118,7 +143,7 @@ export type MembersFacade = {
     id: string | null,
     displayName: string,
     isMember: boolean,
-  ): Promise<MembersChangeOutcome>;
+  ): Promise<MembersSaveOutcome>;
   /** Puts the statuses in the order of the IDs. */
   reorderStatuses(ids: readonly string[]): Promise<MembersChangeOutcome>;
   deleteStatus(id: string): Promise<MembersChangeOutcome>;
@@ -129,6 +154,8 @@ export type MembersFacade = {
     memberId: string,
     accountId: string | null,
   ): Promise<MembersChangeOutcome>;
+  /** The profile of the member, or with null of the caller's own member. */
+  profile(id: string | null): Promise<MemberProfileOutcome>;
   /** The fields other features keep about the member, one group each. */
   memberFields(memberId: string): Promise<readonly MemberFieldGroupView[]>;
   /** Saves the values of one group by field key; null clears a field. */
@@ -165,6 +192,7 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     accountChoices: () => gateway().accountChoices(),
     linkAccount: (memberId, accountId) =>
       gateway().linkAccount(memberId, accountId),
+    profile: (id) => gateway().profile(id),
     memberFields: (memberId) => gateway().memberFields(memberId),
     saveMemberFields: (memberId, groupKey, values) =>
       gateway().saveMemberFields(memberId, groupKey, values),

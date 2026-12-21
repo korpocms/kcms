@@ -17,13 +17,22 @@ export type PositionGroup = {
 /**
  * The administration of positions. navigation is the management
  * navigation the app shows above it. With permissionsSection, the chosen
- * position shows the permissions it grants below its data.
+ * position shows the permissions it grants below its data. With
+ * copyPermissions, a duplicate gets the permissions of the group it
+ * copies; both are group references.
  */
 export function PositionsScreen(props: {
   navigation: ReactNode;
   permissionsSection?: (group: PositionGroup) => ReactNode;
+  copyPermissions?: (fromGroup: string, toGroup: string) => Promise<void>;
 }): ReactElement {
-  const viewModel = usePositionsViewModel(useSemestersFacade());
+  const copy = props.copyPermissions;
+  const viewModel = usePositionsViewModel(
+    useSemestersFacade(),
+    copy === undefined
+      ? undefined
+      : (fromId, toId) => copy(positionGroup(fromId), positionGroup(toId)),
+  );
   const { detail, selectedId } = viewModel.state;
   const section = props.permissionsSection;
   return (
@@ -35,7 +44,7 @@ export function PositionsScreen(props: {
         detail.kind === "existing" &&
         selectedId !== undefined
           ? section({
-              group: `semesters.position:${selectedId}`,
+              group: positionGroup(selectedId),
               name: detail.displayName,
               description,
             })
@@ -43,4 +52,8 @@ export function PositionsScreen(props: {
       }
     />
   );
+}
+
+function positionGroup(id: string): string {
+  return `semesters.position:${id}`;
 }

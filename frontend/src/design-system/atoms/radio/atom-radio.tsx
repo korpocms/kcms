@@ -1,14 +1,23 @@
 import type { ReactElement } from "react";
 import { Radio } from "react-aria-components";
-import { circle, dot, line, radio } from "./atom-radio.css.ts";
+import {
+  circle,
+  description,
+  dot,
+  label,
+  line,
+  radio,
+} from "./atom-radio.css.ts";
 
 /**
- * One option of a radio group, with its label beside it. It must be placed
- * in a radio group, which controls selection and validity; value names the
- * option within the group.
+ * One option of a radio group, with its label beside it and an optional
+ * muted description below the label. It must be placed in a radio group,
+ * which controls selection and validity; value names the option within
+ * the group.
  */
 export function AtomRadio(props: {
   label: string;
+  description?: string;
   value: string;
   isDisabled?: boolean;
 }): ReactElement {
@@ -23,7 +32,12 @@ export function AtomRadio(props: {
           <span className={dot} />
         </span>
       </span>
-      {props.label}
+      <span className={label}>
+        {props.label}
+        {props.description !== undefined && (
+          <span className={description}>{props.description}</span>
+        )}
+      </span>
     </Radio>
   );
 }

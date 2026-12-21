@@ -78,4 +78,17 @@ enum MembersPermission: string implements Permission
             default => false,
         };
     }
+
+    /**
+     * The permissions of the same feature that holding it includes (ADR 027).
+     *
+     * @return list<self>
+     */
+    public function implies(): array
+    {
+        return match ($this) {
+            self::Edit => [self::EditOwnProfile],
+            default => [],
+        };
+    }
 }

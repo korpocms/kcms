@@ -13,5 +13,7 @@ final readonly class PositionView
         public string $id,
         public string $displayName,
         public int $sortOrder,
+        public ?string $abbreviation,
+        public bool $isCharge,
     ) {}
 }

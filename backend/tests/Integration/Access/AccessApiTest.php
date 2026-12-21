@@ -176,10 +176,10 @@ final class AccessApiTest extends DatabaseTestCase
     {
         $token = $this->login();
 
-        $refused = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:p-1', 'permissions' => ['nobody.nothing', 'access.users.manage']], $token);
+        $refused = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:p-1', 'permissions' => ['nobody.nothing', 'access.users.administer']], $token);
         $granted = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:p-1', 'permissions' => ['access.users.view']], $token);
 
-        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'A group cannot be granted nobody.nothing, access.users.manage.', 'code' => 4], self::body($refused));
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'A group cannot be granted nobody.nothing, access.users.administer.', 'code' => 4], self::body($refused));
         self::assertSame(200, $granted->status);
         self::assertSame(['access.users.view'], self::body($granted)['permissions']);
         self::assertSame(['access.users.view'], self::body($this->call('v1/access.groupPermissions.get', ['group' => 'semesters.position:p-1'], $token))['permissions']);

@@ -157,7 +157,7 @@ paths:
       operationId: v1/access.users.setAdministrator
       summary: Grant or revoke administration.
       description: >-
-        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer.
       requestBody:
         required: true
         content:
@@ -189,7 +189,7 @@ paths:
       operationId: v1/access.users.setBlocked
       summary: Block or unblock an account.
       description: >-
-        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
       requestBody:
         required: true
         content:
@@ -521,9 +521,15 @@ components:
         source:
           type: string
           description: The feature that declares it, the part of the name before the first dot.
+        implies:
+          type: array
+          description: The names of the grantable permissions that granting it includes.
+          items:
+            type: string
       required:
         - name
         - label
         - description
         - source
+        - implies
       additionalProperties: false

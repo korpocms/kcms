@@ -10,12 +10,14 @@ use Kcms\Features\Members\Domain\PublicApi\FieldValueRefused;
 use Kcms\Features\Members\Domain\PublicApi\FieldValueRejection;
 use Kcms\Features\Members\Domain\PublicApi\FieldView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MemberProfile as MemberProfileView;
 use Kcms\Features\Members\Domain\PublicApi\StatusChangeView;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Features\Members\Presentation\Api\Models\Member;
 use Kcms\Features\Members\Presentation\Api\Models\MemberField;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldGroup;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldLink;
+use Kcms\Features\Members\Presentation\Api\Models\MemberProfile;
 use Kcms\Features\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Features\Members\Presentation\Api\Models\Status;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChange;
@@ -37,6 +39,11 @@ final class MembersModel
             $member->accountId,
             $member->canManageStatusChanges,
         );
+    }
+
+    public static function profile(MemberProfileView $profile): MemberProfile
+    {
+        return new MemberProfile($profile->id, $profile->name, $profile->status, $profile->isOwn);
     }
 
     public static function status(StatusView $status): Status
@@ -106,5 +113,10 @@ final class MembersModel
     public static function statusChangeDateTaken(): Problem
     {
         return Problem::businessError(MembersErrorCode::StatusChangeDateTaken->value, 'The member has another status change on this date.');
+    }
+
+    public static function noOwnMember(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::NoOwnMember->value, 'No member is linked to this account.');
     }
 }

@@ -5,7 +5,21 @@ View:
   name: kartellverband.view
   label: KV-Daten ansehen
   description: Die Kartellverbands-Angaben der Mitglieder ansehen.
+  implies: [OwnView]
 Manage:
   name: kartellverband.manage
   label: KV-Daten bearbeiten
   description: Die Kartellverbands-Angaben der Mitglieder ändern.
+  implies: [View, OwnManage]
+# The own member is the one linked to the caller's account (ADR 036).
+# Statuses grant these, so for example a Bursch keeps his KV number up to
+# date while a Fuchs does not see it yet.
+OwnView:
+  name: kartellverband.own.view
+  label: Eigene KV-Daten ansehen
+  description: Die eigenen Kartellverbands-Angaben sehen.
+OwnManage:
+  name: kartellverband.own.manage
+  label: Eigene KV-Daten bearbeiten
+  description: Die eigenen Kartellverbands-Angaben ändern.
+  implies: [OwnView]

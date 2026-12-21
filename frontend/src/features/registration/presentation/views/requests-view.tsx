@@ -7,10 +7,13 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
+import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -45,10 +48,14 @@ export type RequestEntry = {
 export type RequestsShown = "open" | "archived";
 
 /**
- * The select value that stands for a new member rather than an existing
- * one.
+ * What deciding on an open request does: create an account with a new
+ * member, create one for an existing member, or archive the request.
  */
-export const NEW_MEMBER = "";
+export type RequestDecision = "create" | "link" | "archive";
+
+const CREATE: RequestDecision = "create";
+const LINK: RequestDecision = "link";
+const ARCHIVE: RequestDecision = "archive";
 
 /**
  * A member the account can be linked to.
@@ -71,9 +78,11 @@ export type RequestsToast =
     };
 
 /**
- * What the request administration shows. memberChoice is the chosen
- * member's ID or NEW_MEMBER; members is empty when the caller may not see
- * them. confirmArchive is open while archiving waits for confirmation.
+ * What the request administration shows. review is open while the
+ * decision panel is. memberChoice is the ID of the member a linked
+ * account gets, or empty without members; members is empty when the
+ * caller may not see them. confirmArchive is open while archiving waits
+ * for confirmation.
  */
 export type RequestsState = {
   readonly shown: RequestsShown;
@@ -84,6 +93,8 @@ export type RequestsState = {
   readonly selected:
     | { readonly kind: "none" }
     | { readonly kind: "request"; readonly request: RequestEntry };
+  readonly review: "closed" | "open";
+  readonly decision: RequestDecision;
   readonly memberChoice: string;
   readonly members: readonly MemberChoice[];
   readonly notice:
@@ -105,18 +116,20 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onShowChange: (shown: string) => void;
+  onReviewOpenChange: (isOpen: boolean) => void;
+  onDecisionChange: (decision: string) => void;
   onMemberChange: (memberId: string) => void;
-  onCreate: () => void;
-  onArchive: () => void;
+  onDecide: () => void;
   onArchiveConfirm: () => void;
   onArchiveCancel: () => void;
   onRestore: () => void;
 };
 
 /**
- * The pending registration requests next to the chosen one, from which
- * an account and a member are created, or which is archived after a
- * confirmation; an archived request can be restored.
+ * The pending registration requests next to the chosen one. A panel at
+ * the top right decides on it: an account with a new or an existing
+ * member, or archiving after a confirmation. An archived request can be
+ * restored.
  */
 export function RequestsView(props: Props): ReactElement {
   const messages = useMessages(registrationMessages).requests;
@@ -131,11 +144,16 @@ export function RequestsView(props: Props): ReactElement {
       }
       master={
         <>
-          <AtomSelect
-            label={messages.show}
-            value={props.state.shown}
-            options={shownOptions(messages)}
-            onChange={props.onShowChange}
+          <AtomMenu
+            label={messages.showing(shownLabel(props.state.shown, messages))}
+            appearance="button"
+            groups={[
+              shownOptions(messages).map((option) => ({
+                id: option.value,
+                label: option.label,
+                onAction: () => props.onShowChange(option.value),
+              })),
+            ]}
           />
           {requestList(props.state, messages, format, props.onSelect)}
         </>
@@ -199,12 +217,24 @@ function detail(props: Props, messages: Messages, format: Format): ReactNode {
             message={selected.request.email}
             titleElement="h2"
             badges={[statusBadge(selected.request, messages)]}
+            action={decision(props, selected.request, messages)}
           />
           <OrgDataSection
             title={messages.details}
             rows={detailRows(selected.request, messages, format)}
           />
-          {decision(props, selected.request, messages)}
+          <OrgConfirmDialog
+            isOpen={isOpen(props.state.confirmArchive)}
+            title={messages.archiveConfirmTitle}
+            description={messages.archiveConfirmDescription(
+              selected.request.name,
+            )}
+            confirmLabel={messages.archive}
+            cancelLabel={messages.cancel}
+            confirmState={props.state.busy}
+            onConfirm={props.onArchiveConfirm}
+            onClose={props.onArchiveCancel}
+          />
         </>
       );
   }
@@ -294,53 +324,73 @@ function decision(
       );
     case "open":
       return (
-        <>
+        <AtomPopover
+          label={messages.decide}
+          glyph={glyphs.check}
+          isOpen={isOpen(props.state.review)}
+          onOpenChange={props.onReviewOpenChange}
+        >
           <OrgForm
             title={messages.decisionTitle}
-            description={messages.decisionDescription}
             titleElement="h3"
             fields={
-              <AtomSelect
-                label={messages.member}
-                value={props.state.memberChoice}
-                options={[
-                  { value: NEW_MEMBER, label: messages.newMember },
-                  ...props.state.members.map((member) => ({
-                    value: member.id,
-                    label: member.name,
-                  })),
-                ]}
-                onChange={props.onMemberChange}
-              />
+              <>
+                <MolRadioGroup
+                  label={messages.decision}
+                  value={props.state.decision}
+                  options={[
+                    {
+                      value: CREATE,
+                      label: messages.newMember,
+                      description: messages.newMemberDescription,
+                    },
+                    {
+                      value: LINK,
+                      label: messages.linkMember,
+                      description: messages.linkMemberDescription,
+                      isDisabled: props.state.members.length === 0,
+                    },
+                    {
+                      value: ARCHIVE,
+                      label: messages.archive,
+                      description: messages.archiveDescription,
+                    },
+                  ]}
+                  onChange={props.onDecisionChange}
+                />
+                {memberSelect(props, messages)}
+              </>
             }
-            submitLabel={messages.create}
+            submitLabel={messages.submit}
             submitState={props.state.busy}
-            onSubmit={props.onCreate}
-            secondaryActions={
-              <AtomButton
-                label={messages.archive}
-                appearance="secondary"
-                state={props.state.busy}
-                onPress={props.onArchive}
-              />
-            }
+            onSubmit={props.onDecide}
           />
-          <OrgConfirmDialog
-            isOpen={isOpen(props.state.confirmArchive)}
-            title={messages.archiveConfirmTitle}
-            description={messages.archiveConfirmDescription(request.name)}
-            confirmLabel={messages.archive}
-            cancelLabel={messages.cancel}
-            confirmState={props.state.busy}
-            onConfirm={props.onArchiveConfirm}
-            onClose={props.onArchiveCancel}
-          />
-        </>
+        </AtomPopover>
       );
   }
 }
 
-function isOpen(confirm: RequestsState["confirmArchive"]): boolean {
+function memberSelect(props: Props, messages: Messages): ReactNode {
+  switch (props.state.decision) {
+    case "create":
+    case "archive":
+      return null;
+    case "link":
+      return (
+        <AtomSelect
+          label={messages.member}
+          value={props.state.memberChoice}
+          options={props.state.members.map((member) => ({
+            value: member.id,
+            label: member.name,
+          }))}
+          onChange={props.onMemberChange}
+        />
+      );
+  }
+}
+
+function isOpen(confirm: "closed" | "open"): boolean {
   switch (confirm) {
     case "open":
       return true;
@@ -383,6 +433,15 @@ function shownOptions(
     { value: "open", label: messages.showOpen },
     { value: "archived", label: messages.showArchived },
   ];
+}
+
+function shownLabel(shown: RequestsShown, messages: Messages): string {
+  switch (shown) {
+    case "open":
+      return messages.showOpen;
+    case "archived":
+      return messages.showArchived;
+  }
 }
 
 function emptyTitle(shown: RequestsShown, messages: Messages): string {

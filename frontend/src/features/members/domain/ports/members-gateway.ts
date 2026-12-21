@@ -5,6 +5,8 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberSummary,
+  ProfileOutcome,
+  SaveOutcome,
 } from "../model/members";
 
 /**
@@ -14,6 +16,8 @@ import type {
 export type MembersGateway = {
   members(): Promise<readonly MemberSummary[]>;
   member(id: string): Promise<Member>;
+  /** The profile of the member, or with null of the caller's own member. */
+  profile(id: string | null): Promise<ProfileOutcome>;
   saveMember(
     id: string | null,
     firstName: string,
@@ -40,7 +44,7 @@ export type MembersGateway = {
     readonly id: string | null;
     readonly displayName: string;
     readonly isMember: boolean;
-  }): Promise<ChangeOutcome>;
+  }): Promise<SaveOutcome>;
   reorderStatuses(ids: readonly string[]): Promise<ChangeOutcome>;
   deleteStatus(id: string): Promise<ChangeOutcome>;
   accountChoices(): Promise<readonly AccountChoice[]>;

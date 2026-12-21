@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -11,7 +12,10 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import {
+  OrgPageHeader,
+  type PageHeaderAction,
+} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
@@ -37,15 +41,21 @@ export type PositionListState =
       readonly positions: readonly {
         readonly id: string;
         readonly displayName: string;
+        readonly abbreviation: string | null;
+        readonly isCharge: boolean;
       }[];
     };
 
 /**
- * A new or existing position as typed.
+ * A new or existing position as typed: a Charge or an Amt ("office").
+ * Only a Charge has a Kürzel.
  */
 export type PositionForm = {
   readonly displayName: string;
+  readonly abbreviation: string;
+  readonly kind: "charge" | "office";
   readonly nameProblem: FieldProblem;
+  readonly abbreviationProblem: FieldProblem;
 };
 
 /**
@@ -53,15 +63,22 @@ export type PositionForm = {
  */
 export type PositionDetailState =
   | { readonly kind: "none" }
-  | { readonly kind: "existing"; readonly displayName: string };
+  | {
+      readonly kind: "existing";
+      readonly displayName: string;
+      readonly abbreviation: string | null;
+      readonly isCharge: boolean;
+    };
 
 /**
- * The open dialog: none, creating or renaming a position, or confirming
- * that it is deleted.
+ * The open dialog: none, creating, duplicating, or renaming a position,
+ * or confirming that it is deleted. A duplicate asks only for its name
+ * and keeps the rest of the position it copies.
  */
 export type PositionDialogState =
   | { readonly kind: "none" }
   | { readonly kind: "create"; readonly form: PositionForm }
+  | { readonly kind: "duplicate"; readonly form: PositionForm }
   | { readonly kind: "rename"; readonly form: PositionForm }
   | { readonly kind: "delete"; readonly name: string };
 
@@ -85,11 +102,15 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  /** Opens the duplicate with the name the copy gets at first. */
+  onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
   onMove: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
+  onAbbreviationChange: (value: string) => void;
+  onChargeChange: (isCharge: boolean) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -112,6 +133,7 @@ export function PositionsView(props: Props): ReactElement {
               label: messages.positions.create,
               onPress: props.onCreate,
             }}
+            secondaryActions={duplicateAction(props, messages)}
           />
         </>
       }
@@ -159,6 +181,7 @@ function positionList(props: Props, messages: Messages): ReactNode {
           items={list.positions.map((position) => ({
             id: position.id,
             label: position.displayName,
+            detail: summary(position, messages),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
@@ -183,6 +206,11 @@ function detail(props: Props, messages: Messages): ReactNode {
               {
                 label: messages.common.displayName,
                 value: state.detail.displayName,
+              },
+              ...abbreviationRows(state.detail.abbreviation, messages),
+              {
+                label: messages.positions.kind,
+                value: kindLabel(state.detail.isCharge, messages),
               },
             ]}
             action={{ label: messages.common.edit, onPress: props.onRename }}
@@ -246,6 +274,14 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.positions.newTitle}
+          fields={formFields(state.dialog.form, props, messages)}
+        />
+      );
+    case "duplicate":
+      return (
+        <OrgEditDialog
+          {...edit}
+          title={messages.positions.duplicateTitle}
           fields={nameField(state.dialog.form, props, messages)}
         />
       );
@@ -254,7 +290,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.positions.editTitle}
-          fields={nameField(state.dialog.form, props, messages)}
+          fields={formFields(state.dialog.form, props, messages)}
         />
       );
     case "delete":
@@ -290,13 +326,116 @@ function nameField(
   );
 }
 
+function formFields(
+  form: PositionForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <>
+      {nameField(form, props, messages)}
+      <MolCheckboxField
+        label={messages.positions.charge}
+        hint={messages.positions.chargeHint}
+        isSelected={isCharge(form.kind)}
+        onChange={props.onChargeChange}
+      />
+      {abbreviationField(form, props, messages)}
+    </>
+  );
+}
+
+function isCharge(kind: PositionForm["kind"]): boolean {
+  switch (kind) {
+    case "charge":
+      return true;
+    case "office":
+      return false;
+  }
+}
+
+function abbreviationField(
+  form: PositionForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (form.kind) {
+    case "office":
+      return null;
+    case "charge":
+      return (
+        <MolTextField
+          label={messages.positions.abbreviation}
+          value={form.abbreviation}
+          onChange={props.onAbbreviationChange}
+          autoComplete="off"
+          isRequired={true}
+          hint={messages.positions.abbreviationHint}
+          error={fieldError(
+            form.abbreviationProblem,
+            messages.positions.abbreviationMissing,
+          )}
+        />
+      );
+  }
+}
+
+function summary(
+  position: { abbreviation: string | null; isCharge: boolean },
+  messages: Messages,
+): string {
+  return messages.positions.summary(
+    kindLabel(position.isCharge, messages),
+    position.abbreviation,
+  );
+}
+
+/** The Kürzel row, left out for a position without one. */
+function abbreviationRows(
+  abbreviation: string | null,
+  messages: Messages,
+): { label: string; value: string }[] {
+  return [abbreviation]
+    .filter((value) => value !== null)
+    .map((value) => ({ label: messages.positions.abbreviation, value }));
+}
+
+function kindLabel(isCharge: boolean, messages: Messages): string {
+  switch (isCharge) {
+    case true:
+      return messages.positions.charge;
+    case false:
+      return messages.positions.office;
+  }
+}
+
 function pageNotice(state: PositionsState, messages: Messages): ReactNode {
   switch (state.dialog.kind) {
     case "none":
     case "delete":
       return changeNotice(state.notice, messages);
     case "create":
+    case "duplicate":
     case "rename":
       return null;
+  }
+}
+
+function duplicateAction(
+  props: Props,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (props.state.detail.kind) {
+    case "none":
+      return [];
+    case "existing": {
+      const name = messages.positions.copyName(props.state.detail.displayName);
+      return [
+        {
+          label: messages.positions.duplicate,
+          onPress: () => props.onDuplicate(name),
+        },
+      ];
+    }
   }
 }

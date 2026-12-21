@@ -46,6 +46,8 @@ const triggerStyles: Record<MenuRole, StyleRule> = {
     backgroundColor: "transparent",
   },
   button: {
+    // As wide as its label, also in a column that stretches its children.
+    width: "fit-content",
     minHeight: vars.size.interaction.regular,
     paddingBlock: vars.space.stack.tight,
     paddingInlineStart: vars.space.element.relaxed,
@@ -117,6 +119,9 @@ const item = style({
   selectors: {
     "&[data-focused], &[data-hovered]": {
       backgroundColor: vars.color.surfaceHover,
+    },
+    "&[data-disabled]": {
+      color: vars.color.onDisabled,
     },
   },
 });

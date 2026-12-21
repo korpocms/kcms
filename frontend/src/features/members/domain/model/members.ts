@@ -1,4 +1,22 @@
 /**
+ * The frame of a member's profile page: the name, the display name of the
+ * status today, and whether it is the caller's own member.
+ */
+export type MemberProfile = {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string | null;
+  readonly isOwn: boolean;
+};
+
+/**
+ * A profile, or that no member is linked to the caller's account.
+ */
+export type ProfileOutcome =
+  | { readonly kind: "found"; readonly profile: MemberProfile }
+  | { readonly kind: "no-own-member" };
+
+/**
  * A member with the ID of the status in effect today, or null.
  */
 export type MemberSummary = {
@@ -57,6 +75,13 @@ export type MemberStatus = {
  * a status change still uses a status.
  */
 export type ChangeOutcome = "done" | "refused";
+
+/**
+ * How saving ended: done with the ID of the saved one, or refused.
+ */
+export type SaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: "refused" };
 
 /**
  * One field another feature keeps about a member. pattern and maxLength

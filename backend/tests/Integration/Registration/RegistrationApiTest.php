@@ -172,7 +172,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
-        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::CreateUsers], []);
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::ManageUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
             {
@@ -209,7 +209,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
 
         $group = 'members.member:'.$fuchsMember;
-        self::assertSame(422, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['access.users.manage']], $admin)->status, 'Permissions reserved for administrators cannot be granted.');
+        self::assertSame(422, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['access.users.administer']], $admin)->status, 'Permissions reserved for administrators cannot be granted.');
         $granted = self::body($this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => ['registration.requests.manage']], $admin));
         self::assertSame(['registration.requests.manage'], $granted['permissions']);
 
@@ -278,15 +278,17 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(self::problem(5, 'The member has an account already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => $memberId], $token)));
     }
 
-    public function testKvFieldsNeedThePermissionsOfTheKartellverband(): void
+    public function testKvFieldsFollowTheMembersPermissions(): void
     {
         $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
         $fuchsMember = $this->accept($admin, 'fuchs@verein.example', 'Fritz');
         $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
-        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['members.view', 'members.manage']], $admin)->status);
+        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['members.view']], $admin)->status);
         $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
 
-        self::assertSame(['groups' => []], self::body($this->call('v1/members.fields.get', ['id' => $fuchsMember], $fuchs)), 'Without kartellverband.view the group is hidden.');
+        $groups = self::body($this->call('v1/members.fields.get', ['id' => $fuchsMember], $fuchs))['groups'] ?? null;
+        self::assertIsArray($groups);
+        self::assertSame(['kartellverband'], array_column($groups, 'key'), 'members.view lends kartellverband.view.');
         self::assertSame(
             ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'],
             self::body($this->call('v1/members.fields.save', ['memberId' => $fuchsMember, 'groupKey' => 'kartellverband', 'values' => [['key' => 'kvNumber', 'value' => 'K9997']]], $fuchs)),

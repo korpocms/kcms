@@ -20,4 +20,5 @@ enum MembersErrorCode: int
     case AccountLinked = 7;
     case UnknownStatusChange = 8;
     case StatusChangeDateTaken = 9;
+    case NoOwnMember = 10;
 }

@@ -18,6 +18,8 @@ use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\DischargeDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\DischargeRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
@@ -90,7 +92,7 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'positions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positions()) instanceof PositionsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior')) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
+        yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior', 'x', true)) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
 
         yield 'reorderPositions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->reorderPositions(['p-1'])) instanceof ReorderPositionsDenied ? $denied->principalIsAnonymous : null];
 
@@ -99,6 +101,8 @@ final class SemestersFacadeTest extends TestCase
         yield 'addAssignment' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->addAssignment('sem-1', 'p-1', 'm-1')) instanceof AddAssignmentDenied ? $denied->principalIsAnonymous : null];
 
         yield 'removeAssignment' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->removeAssignment('sem-1', 'p-1', 'm-1')) instanceof RemoveAssignmentDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'discharge' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->discharge('sem-1', 'p-1', 'm-1', true)) instanceof DischargeDenied ? $denied->principalIsAnonymous : null];
 
         yield 'memberChoices' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->memberChoices()) instanceof MemberChoicesDenied ? $denied->principalIsAnonymous : null];
     }
@@ -113,11 +117,13 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
-        self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior'));
+        self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior', 'x', true));
+        self::assertSame(SavePositionRefused::AbbreviationMissing, $facade->savePosition(null, 'Senior', ' ', true), 'The Kürzel is checked before the database.');
         self::assertSame(ReorderPositionsUnavailable::DatabaseFailed, $facade->reorderPositions(['p-1']));
         self::assertSame(DeletePositionRefused::DatabaseFailed, $facade->deletePosition('p-1'));
         self::assertSame(AddAssignmentRefused::DatabaseFailed, $facade->addAssignment('sem-1', 'p-1', 'm-1'));
         self::assertSame(RemoveAssignmentRefused::DatabaseFailed, $facade->removeAssignment('sem-1', 'p-1', 'm-1'));
+        self::assertSame(DischargeRefused::DatabaseFailed, $facade->discharge('sem-1', 'p-1', 'm-1', true));
     }
 
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheMemberChoices(): void

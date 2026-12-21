@@ -28,6 +28,7 @@ use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
+use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -135,9 +136,9 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $saved = $this->execute(
             'Position not saved',
-            'INSERT INTO semesters_position (id, display_name, sort_order) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order)',
-            [$position->id, $position->displayName, $position->sortOrder],
+            'INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), abbreviation = VALUES(abbreviation), is_charge = VALUES(is_charge)',
+            [$position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge ? 1 : 0],
         );
 
         return $saved ? null : SavePositionFailure::DatabaseFailed;
@@ -182,14 +183,14 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $rows = $this->fetchAll(
             'Assignments not read',
-            'SELECT a.position_id, a.member_ref FROM semesters_assignment a
+            'SELECT a.position_id, a.member_ref, a.is_discharged FROM semesters_assignment a
             JOIN semesters_position p ON p.id = a.position_id
             WHERE a.semester_id = ? ORDER BY p.sort_order, p.display_name, a.member_ref',
             [$semesterId],
         );
 
         return null === $rows ? AssignmentsFailure::DatabaseFailed : array_map(
-            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref')),
+            static fn (array $row): Assignment => new Assignment(self::string($row, 'position_id'), self::string($row, 'member_ref'), '1' === self::string($row, 'is_discharged')),
             $rows,
         );
     }
@@ -219,6 +220,18 @@ final readonly class SqlSemesterStore implements SemesterStore
     }
 
     #[\NoDiscard]
+    public function setDischarged(string $semesterId, Assignment $assignment): ?SetDischargedFailure
+    {
+        $updated = $this->execute(
+            'Assignment not discharged',
+            'UPDATE semesters_assignment SET is_discharged = ? WHERE semester_id = ? AND position_id = ? AND member_ref = ?',
+            [$assignment->isDischarged ? 1 : 0, $semesterId, $assignment->positionId, $assignment->memberId],
+        );
+
+        return $updated ? null : SetDischargedFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
     public function removeAssignment(string $semesterId, Assignment $assignment): ?RemoveAssignmentFailure
     {
         $removed = $this->execute(
@@ -243,7 +256,15 @@ final readonly class SqlSemesterStore implements SemesterStore
      */
     private static function positionOf(array $row): Position
     {
-        return new Position(self::string($row, 'id'), self::string($row, 'display_name'), (int) self::string($row, 'sort_order'));
+        $abbreviation = $row['abbreviation'] ?? null;
+
+        return new Position(
+            self::string($row, 'id'),
+            self::string($row, 'display_name'),
+            (int) self::string($row, 'sort_order'),
+            null === $abbreviation ? null : self::string($row, 'abbreviation'),
+            '1' === self::string($row, 'is_charge'),
+        );
     }
 
     /**

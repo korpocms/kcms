@@ -4,6 +4,7 @@ Edit:
   name: members.edit
   label: Mitglieder bearbeiten
   description: Die Daten jedes Mitglieds ändern.
+  implies: [EditOwnProfile]
 EditOwnProfile:
   name: members.profile.edit-own
   label: Eigenes Profil bearbeiten

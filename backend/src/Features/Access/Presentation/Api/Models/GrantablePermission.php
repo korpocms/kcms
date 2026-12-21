@@ -11,11 +11,15 @@ namespace Kcms\Features\Access\Presentation\Api\Models;
  */
 final readonly class GrantablePermission implements \JsonSerializable
 {
+    /**
+     * @param list<string> $implies
+     */
     public function __construct(
         public string $name,
         public string $label,
         public string $description,
         public string $source,
+        public array $implies,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -25,6 +29,7 @@ final readonly class GrantablePermission implements \JsonSerializable
         $data->label = $this->label;
         $data->description = $this->description;
         $data->source = $this->source;
+        $data->implies = $this->implies;
 
         return $data;
     }

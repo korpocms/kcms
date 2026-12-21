@@ -15,6 +15,7 @@ enum SemestersPermission: string implements Permission
 {
     case View = 'semesters.view';
     case Manage = 'semesters.manage';
+    case Discharge = 'semesters.discharge';
 
     public function permissionName(): string
     {
@@ -45,6 +46,7 @@ enum SemestersPermission: string implements Permission
         return match ($this) {
             self::View => 'Semester ansehen',
             self::Manage => 'Semester verwalten',
+            self::Discharge => 'Chargen dechargieren',
         };
     }
 
@@ -54,8 +56,9 @@ enum SemestersPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Semester, Posten und ihre Besetzung ansehen.',
-            self::Manage => 'Semester und Posten anlegen, ändern, besetzen und löschen.',
+            self::View => 'Semester, Funktionen und ihre Besetzung ansehen.',
+            self::Manage => 'Semester und Funktionen anlegen, ändern, besetzen und löschen.',
+            self::Discharge => 'Chargen als dechargiert eintragen oder das zurücknehmen, außer die eigenen.',
         };
     }
 
@@ -65,5 +68,19 @@ enum SemestersPermission: string implements Permission
     public function isAdminOnly(): bool
     {
         return false;
+    }
+
+    /**
+     * The permissions of the same feature that holding it includes (ADR 027).
+     *
+     * @return list<self>
+     */
+    public function implies(): array
+    {
+        return match ($this) {
+            self::Manage => [self::View],
+            self::Discharge => [self::View],
+            default => [],
+        };
     }
 }

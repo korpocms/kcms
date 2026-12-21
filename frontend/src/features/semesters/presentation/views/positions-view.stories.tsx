@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
@@ -7,8 +7,13 @@ const loaded: PositionsState = {
   list: {
     kind: "loaded",
     positions: [
-      { id: "p-1", displayName: "Senior" },
-      { id: "p-2", displayName: "Kassenwart" },
+      { id: "p-1", displayName: "Senior", abbreviation: "x", isCharge: true },
+      {
+        id: "p-2",
+        displayName: "Kassenwart",
+        abbreviation: null,
+        isCharge: false,
+      },
     ],
   },
   selectedId: undefined,
@@ -22,12 +27,20 @@ const loaded: PositionsState = {
 const existing: PositionsState = {
   ...loaded,
   selectedId: "p-1",
-  detail: { kind: "existing", displayName: "Senior" },
+  detail: {
+    kind: "existing",
+    displayName: "Senior",
+    abbreviation: "x",
+    isCharge: true,
+  },
 };
 
 const form = {
   displayName: "Senior",
+  abbreviation: "x",
+  kind: "charge",
   nameProblem: "none",
+  abbreviationProblem: "none",
 } as const;
 
 const meta = preview.meta({
@@ -42,11 +55,14 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onCreate: fn(),
+    onDuplicate: fn(),
     onRename: fn(),
     onDelete: fn(),
     onMove: fn(),
     permissionsSection: () => null,
     onDisplayNameChange: fn(),
+    onAbbreviationChange: fn(),
+    onChargeChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -55,7 +71,7 @@ const meta = preview.meta({
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
     await userEvent.click(
-      canvas.getAllByRole("button", { name: "Neuer Posten" })[0],
+      canvas.getAllByRole("button", { name: "Neue Funktion" })[0],
     );
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
   },
@@ -69,6 +85,9 @@ export const Existing = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
+    const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
+    await userEvent.click(duplicate);
+    await expect(args.onDuplicate).toHaveBeenCalledWith("Senior (Kopie)");
     const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
     await userEvent.click(deleteButton);
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
@@ -82,9 +101,68 @@ export const Create = meta.story({
       notice: "refused",
       dialog: {
         kind: "create",
-        form: { displayName: "", nameProblem: "invalid" },
+        form: {
+          displayName: "",
+          abbreviation: "",
+          kind: "charge",
+          nameProblem: "invalid",
+          abbreviationProblem: "invalid",
+        },
       },
     },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // The dialog of the dark copy opened last, so only it takes input.
+    const dialog = within(
+      body
+        .getAllByRole("dialog", { name: "Neue Funktion" })
+        .at(-1) as HTMLElement,
+    );
+    await expect(dialog.getByText("Bitte gib ein Kürzel an.")).toBeVisible();
+    await userEvent.click(dialog.getByRole("checkbox", { name: /Charge/ }));
+    await expect(args.onChargeChange).toHaveBeenCalledWith(false);
+  },
+});
+
+export const CreateOffice = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      dialog: {
+        kind: "create",
+        form: { ...form, displayName: "Kassenwart", kind: "office" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.queryAllByRole("textbox", { name: /Kürzel/ }),
+    ).toHaveLength(0);
+  },
+});
+
+export const Duplicate = meta.story({
+  args: {
+    state: {
+      ...existing,
+      dialog: {
+        kind: "duplicate",
+        form: { ...form, displayName: "Senior (Kopie)" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = within(
+      body
+        .getAllByRole("dialog", { name: "Funktion duplizieren" })
+        .at(-1) as HTMLElement,
+    );
+    await expect(dialog.getAllByRole("textbox")).toHaveLength(1);
+    await expect(dialog.getByRole("textbox")).toHaveValue("Senior (Kopie)");
+    await expect(dialog.queryAllByRole("checkbox")).toHaveLength(0);
   },
 });
 

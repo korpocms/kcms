@@ -35,7 +35,9 @@ const loaded: RequestsState = {
     ],
   },
   selected: { kind: "none" },
-  memberChoice: "",
+  review: "closed",
+  decision: "create",
+  memberChoice: "m-1",
   members: [
     { id: "m-1", name: "Anna Adler" },
     { id: "m-2", name: "David Dorn" },
@@ -58,9 +60,10 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onShowChange: fn(),
+    onReviewOpenChange: fn(),
+    onDecisionChange: fn(),
     onMemberChange: fn(),
-    onCreate: fn(),
-    onArchive: fn(),
+    onDecide: fn(),
     onArchiveConfirm: fn(),
     onArchiveCancel: fn(),
     onRestore: fn(),
@@ -68,10 +71,14 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas }) => {
-    const [shown] = canvas.getAllByRole("combobox", { name: "Anzeigen" });
-    await expect(shown).toHaveValue("open");
-    await userEvent.selectOptions(shown, "archived");
+  play: async ({ args, canvas, canvasElement }) => {
+    const [filter] = canvas.getAllByRole("button", { name: "Status: Offen" });
+    await userEvent.click(filter);
+    const archived = await within(canvasElement.ownerDocument.body).findByRole(
+      "menuitem",
+      { name: "Archiviert" },
+    );
+    await userEvent.click(archived);
     await expect(args.onShowChange).toHaveBeenCalledWith("archived");
     const [request] = canvas.getAllByRole("button", { name: /Carla/ });
     await userEvent.click(request);
@@ -84,17 +91,36 @@ export const Selected = meta.story({
     state: { ...loaded, selected: { kind: "request", request: ben } },
   },
   play: async ({ args, canvas }) => {
-    const [member] = canvas.getAllByRole("combobox", { name: "Mitglied" });
-    await expect(member).toHaveValue("");
-    await expect(member).toHaveTextContent("Neues Mitglied anlegen");
-    await userEvent.selectOptions(member, "m-2");
-    await expect(args.onMemberChange).toHaveBeenCalledWith("m-2");
-    const [create] = canvas.getAllByRole("button", { name: "Konto anlegen" });
-    await userEvent.click(create);
-    await expect(args.onCreate).toHaveBeenCalledTimes(1);
-    const [archive] = canvas.getAllByRole("button", { name: "Archivieren" });
-    await userEvent.click(archive);
-    await expect(args.onArchive).toHaveBeenCalledTimes(1);
+    const [decide] = canvas.getAllByRole("button", { name: "Entscheiden" });
+    await userEvent.click(decide);
+    await expect(args.onReviewOpenChange).toHaveBeenCalledWith(true);
+  },
+});
+
+export const Reviewing = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      review: "open",
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [create] = await body.findAllByRole("radio", {
+      name: /Neues Mitglied anlegen/,
+    });
+    await expect(create).toBeChecked();
+    // Both themes open a panel; a press in one closes the other, so the
+    // story uses the one opened last.
+    const link = body
+      .getAllByRole("radio", { name: /Mit Mitglied verknüpfen/ })
+      .at(-1);
+    await userEvent.click(link ?? document.body);
+    await expect(args.onDecisionChange).toHaveBeenCalledWith("link");
+    const submit = body.getAllByRole("button", { name: "Bestätigen" }).at(-1);
+    await userEvent.click(submit ?? document.body);
+    await expect(args.onDecide).toHaveBeenCalledTimes(1);
   },
 });
 
@@ -166,6 +192,7 @@ export const Deciding = meta.story({
     state: {
       ...loaded,
       selected: { kind: "request", request: ben },
+      review: "open",
       busy: "pending",
     },
   },
@@ -192,8 +219,19 @@ export const LinkExistingMember = meta.story({
     state: {
       ...loaded,
       selected: { kind: "request", request: ben },
+      review: "open",
+      decision: "link",
       memberChoice: "m-2",
     },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [member] = await body.findAllByRole("combobox", {
+      name: "Mitglied",
+    });
+    await expect(member).toHaveValue("m-2");
+    await userEvent.selectOptions(member, "m-1");
+    await expect(args.onMemberChange).toHaveBeenCalledWith("m-1");
   },
 });
 
@@ -220,8 +258,18 @@ export const WithoutMemberChoices = meta.story({
     state: {
       ...loaded,
       selected: { kind: "request", request: ben },
+      review: "open",
       members: [],
+      memberChoice: "",
     },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const link of await body.findAllByRole("radio", {
+      name: /Mit Mitglied verknüpfen/,
+    })) {
+      await expect(link).toBeDisabled();
+    }
   },
 });
 
@@ -260,7 +308,7 @@ export const ArchivedSelected = meta.story({
       await expect(badge).toBeVisible();
     }
     await expect(
-      canvas.queryAllByRole("button", { name: "Konto anlegen" }),
+      canvas.queryAllByRole("button", { name: "Entscheiden" }),
     ).toHaveLength(0);
     await expect(
       canvas.queryAllByRole("combobox", { name: "Mitglied" }),
@@ -282,7 +330,9 @@ export const Restored = meta.story({
   },
   play: async ({ canvas }) => {
     for (const status of canvas.getAllByRole("status")) {
-      await expect(status).toHaveTextContent("Antrag wiederhergestellt.");
+      await expect(status).toHaveTextContent(
+        "Registrierung wiederhergestellt.",
+      );
     }
   },
 });
@@ -307,7 +357,7 @@ export const RestoreRefused = meta.story({
   },
   play: async ({ canvas }) => {
     for (const text of canvas.getAllByText(
-      "Das ging nicht: Den Antrag gibt es nicht mehr.",
+      "Das ging nicht: Die Registrierung gibt es nicht mehr.",
     )) {
       await expect(text).toBeVisible();
     }
@@ -319,7 +369,9 @@ export const ArchivedEmpty = meta.story({
     state: { ...archived, list: { kind: "loaded", requests: [] } },
   },
   play: async ({ canvas }) => {
-    for (const text of canvas.getAllByText("Keine archivierten Anträge")) {
+    for (const text of canvas.getAllByText(
+      "Keine archivierten Registrierungen",
+    )) {
       await expect(text).toBeVisible();
     }
   },

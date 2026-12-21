@@ -12,6 +12,8 @@ use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberDenied;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvNumberUnavailable;
+use Kcms\Features\Kartellverband\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Kartellverband\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberDenied;
 use Kcms\Features\Kartellverband\Domain\PublicApi\SetKvNumberRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -59,6 +61,8 @@ final class KartellverbandFacadeTest extends TestCase
     {
         yield 'kvNumber' => [static fn (KartellverbandFacade $facade): ?bool => ($denied = $facade->kvNumber('m-1')) instanceof KvNumberDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'profile' => [static fn (KartellverbandFacade $facade): ?bool => ($denied = $facade->profile('m-1')) instanceof ProfileDenied ? $denied->principalIsAnonymous : null];
+
         yield 'setKvNumber' => [static fn (KartellverbandFacade $facade): ?bool => ($denied = $facade->setKvNumber('m-1', 'A12')) instanceof SetKvNumberDenied ? $denied->principalIsAnonymous : null];
     }
 
@@ -67,8 +71,20 @@ final class KartellverbandFacadeTest extends TestCase
         $facade = self::facade([KartellverbandPermission::View->value, KartellverbandPermission::Manage->value]);
 
         self::assertSame(KvNumberUnavailable::DatabaseFailed, $facade->kvNumber('m-1'));
+        self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
         self::assertSame(SetKvNumberRefused::DatabaseFailed, $facade->setKvNumber('m-1', 'A12'));
         self::assertSame(SetKvNumberRefused::Malformed, $facade->setKvNumber('m-1', 'a12'), 'The form is checked before the database.');
+    }
+
+    public function testTheOwnPermissionCoversOnlyTheOwnMember(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['kartellverband.own.manage', 'kartellverband.own.view'], ['members.member:m-1']));
+        $facade = new KartellverbandFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), $security, new NullLogger());
+
+        self::assertInstanceOf(SetKvNumberDenied::class, $facade->setKvNumber('m-2', 'A12'));
+        self::assertInstanceOf(ProfileDenied::class, $facade->profile('m-2'));
+        self::assertSame(SetKvNumberRefused::DatabaseFailed, $facade->setKvNumber('m-1', 'A12'), 'The own member passes the permission check.');
     }
 
     /**

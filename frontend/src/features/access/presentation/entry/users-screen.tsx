@@ -5,9 +5,19 @@ import { useAccessFacade } from "./access-facade-context";
 
 /**
  * The user administration. navigation is the management navigation the
- * app shows above it.
+ * app shows above it; administers says whether the user may block
+ * accounts and grant administration.
  */
-export function UsersScreen(props: { navigation: ReactNode }): ReactElement {
+export function UsersScreen(props: {
+  navigation: ReactNode;
+  administers: boolean;
+}): ReactElement {
   const viewModel = useUsersViewModel(useAccessFacade());
-  return <UsersView {...viewModel} navigation={props.navigation} />;
+  return (
+    <UsersView
+      {...viewModel}
+      navigation={props.navigation}
+      administers={props.administers}
+    />
+  );
 }

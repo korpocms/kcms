@@ -16,6 +16,7 @@ export const semestersMessages = defineCatalog({
       invalidPeriod:
         "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      ownCharge: "Die eigene Charge kann nur jemand anderes dechargieren.",
       save: "Speichern",
       cancel: "Abbrechen",
       edit: "Bearbeiten",
@@ -31,11 +32,12 @@ export const semestersMessages = defineCatalog({
     semesters: {
       title: "Semester",
       description:
-        "Semester mit Beginn und Ende, und wer darin welchen Posten hält.",
+        "Semester mit Beginn und Ende, und wer darin welche Funktion innehat.",
       list: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
-      emptyMessage: "Lege das erste Semester an, um seine Posten zu besetzen.",
+      emptyMessage:
+        "Lege das erste Semester an, um seine Funktionen zu besetzen.",
       create: "Neues Semester",
       newTitle: "Neues Semester",
       editTitle: "Semester bearbeiten",
@@ -49,17 +51,23 @@ export const semestersMessages = defineCatalog({
         `${startsOn} bis ${endsOn}`,
       delete: "Semester löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange darin kein Posten besetzt ist.",
+        "Lässt sich nur löschen, solange darin keine Funktion besetzt ist.",
       deleteTitle: "Semester löschen?",
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
-      assignments: "Posten",
-      assignmentsEmpty: "In diesem Semester ist noch kein Posten besetzt.",
+      assignments: "Funktionsträger",
+      assignmentsEmpty: "In diesem Semester ist noch keine Funktion besetzt.",
       assignment: (position: string, member: string): string =>
         `${position}: ${member}`,
       unknown: "Unbekannt",
-      addAssignmentTitle: "Posten besetzen",
-      position: "Posten",
+      discharged: "Dechargiert",
+      notDischarged: "Nicht dechargiert",
+      discharge: "Dechargieren",
+      undoDischarge: "Dechargierung zurücknehmen",
+      assignmentActions: (assignment: string): string =>
+        `Aktionen für ${assignment}`,
+      addAssignmentTitle: "Funktion besetzen",
+      position: "Funktion",
       member: "Mitglied",
       addAssignment: "Besetzen",
       removeTitle: "Besetzung entfernen?",
@@ -67,26 +75,39 @@ export const semestersMessages = defineCatalog({
         `${member} hält „${position}“ in diesem Semester dann nicht mehr.`,
     },
     positions: {
-      title: "Posten",
+      title: "Funktionsträger",
       description:
-        "Die Posten, die Mitglieder in einem Semester halten können, in ihrer Reihenfolge.",
-      list: "Posten, zum Sortieren ziehen",
-      empty: "Noch keine Posten.",
-      emptyTitle: "Noch keine Posten",
+        "Die Funktionen, die Mitglieder in einem Semester innehaben können, in ihrer Reihenfolge.",
+      list: "Funktionen, zum Sortieren ziehen",
+      empty: "Noch keine Funktionen.",
+      emptyTitle: "Noch keine Funktionen",
       emptyMessage:
-        "Lege die Posten an, die Mitglieder in einem Semester halten können.",
-      create: "Neuer Posten",
-      newTitle: "Neuer Posten",
-      editTitle: "Posten umbenennen",
-      details: "Posten",
-      delete: "Posten löschen",
+        "Lege die Funktionen an, die Mitglieder in einem Semester innehaben können.",
+      create: "Neue Funktion",
+      newTitle: "Neue Funktion",
+      editTitle: "Funktion bearbeiten",
+      duplicate: "Duplizieren",
+      duplicateTitle: "Funktion duplizieren",
+      details: "Funktion",
+      abbreviation: "Kürzel",
+      abbreviationHint: "Steht hinter dem Namen, etwa x für den Senior.",
+      abbreviationMissing: "Bitte gib ein Kürzel an.",
+      chargeHint:
+        "Chargen entlastet der Convent; ihr Kürzel steht hinter dem Namen.",
+      copyName: (name: string): string => `${name} (Kopie)`,
+      summary: (kind: string, abbreviation: string | null): string =>
+        abbreviation === null ? kind : `${kind} · ${abbreviation}`,
+      kind: "Art",
+      charge: "Charge",
+      office: "Amt",
+      delete: "Funktion löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange er in keinem Semester besetzt ist.",
-      deleteTitle: "Posten löschen?",
+        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",
+      deleteTitle: "Funktion löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       permissionsDescription:
-        "Wer diesen Posten im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Posten.",
+        "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen.",
     },
   },
 });

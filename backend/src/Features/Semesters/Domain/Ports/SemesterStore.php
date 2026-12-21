@@ -85,4 +85,10 @@ interface SemesterStore
 
     #[\NoDiscard]
     public function removeAssignment(string $semesterId, Assignment $assignment): ?RemoveAssignmentFailure;
+
+    /**
+     * Stores whether the held assignment is discharged.
+     */
+    #[\NoDiscard]
+    public function setDischarged(string $semesterId, Assignment $assignment): ?SetDischargedFailure;
 }

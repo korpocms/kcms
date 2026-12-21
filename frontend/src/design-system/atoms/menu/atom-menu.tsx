@@ -23,13 +23,15 @@ import type { MenuRole } from "./roles/menu-role.ts";
 
 /**
  * An action of a menu: its label, what it does, and whether it destroys.
- * The id must be unique within the menu.
+ * The id must be unique within the menu. A disabled action stays visible
+ * but cannot be chosen.
  */
 export type MenuAction = {
   readonly id: string;
   readonly label: string;
   readonly onAction: () => void;
   readonly appearance?: MenuItemRole;
+  readonly isDisabled?: boolean;
 };
 
 /**
@@ -71,6 +73,7 @@ export function AtomMenu(props: {
                   id={action.id}
                   className={items[action.appearance ?? "default"]}
                   onAction={action.onAction}
+                  isDisabled={action.isDisabled}
                 >
                   {action.label}
                 </MenuItem>

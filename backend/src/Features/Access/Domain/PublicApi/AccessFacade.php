@@ -273,7 +273,7 @@ final class AccessFacade
     #[\NoDiscard]
     public function createUser(string $email, string $displayName): CreateUserFailure|string
     {
-        $denied = $this->security->require(AccessPermission::CreateUsers);
+        $denied = $this->security->require(AccessPermission::ManageUsers);
         if (null !== $denied) {
             return new CreateUserDenied($denied->principalIsAnonymous);
         }
@@ -298,7 +298,7 @@ final class AccessFacade
     #[\NoDiscard]
     public function setAdministrator(string $userId, bool $administrator): ?SetAdministratorFailure
     {
-        $denied = $this->security->require(AccessPermission::ManageUsers);
+        $denied = $this->security->require(AccessPermission::AdministerUsers);
         if (null !== $denied) {
             return new SetAdministratorDenied($denied->principalIsAnonymous);
         }
@@ -321,7 +321,7 @@ final class AccessFacade
     #[\NoDiscard]
     public function setBlocked(string $userId, bool $blocked): ?SetBlockedFailure
     {
-        $denied = $this->security->require(AccessPermission::ManageUsers);
+        $denied = $this->security->require(AccessPermission::AdministerUsers);
         if (null !== $denied) {
             return new SetBlockedDenied($denied->principalIsAnonymous);
         }
@@ -407,7 +407,21 @@ final class AccessFacade
             self::names($this->alwaysGrantedPermissions),
             $this->permissionSources,
             array_map(static fn (GrantablePermission $permission): string => $permission->name, $this->grantablePermissions()),
+            $this->impliedPermissions(),
         );
+    }
+
+    /**
+     * @return array<string, list<string>> the names each permission implies, by name
+     */
+    private function impliedPermissions(): array
+    {
+        $implied = [];
+        foreach ($this->permissions as $permission) {
+            $implied[$permission->permissionName()] ??= self::names($permission->implies());
+        }
+
+        return $implied;
     }
 
     /**
@@ -416,12 +430,11 @@ final class AccessFacade
     private function grantablePermissions(): array
     {
         $alwaysGranted = self::names($this->alwaysGrantedPermissions);
+        $isGrantable = static fn (Permission $permission): bool => !$permission->isAdminOnly() && !in_array($permission->permissionName(), $alwaysGranted, true);
         $catalog = [];
-        foreach ($this->permissions as $permission) {
+        foreach (array_filter($this->permissions, $isGrantable) as $permission) {
             $name = $permission->permissionName();
-            if (!$permission->isAdminOnly() && !in_array($name, $alwaysGranted, true)) {
-                $catalog[$name] ??= new GrantablePermission($name, $permission->label(), $permission->description(), explode('.', $name)[0]);
-            }
+            $catalog[$name] ??= new GrantablePermission($name, $permission->label(), $permission->description(), explode('.', $name)[0], self::names(array_values(array_filter($permission->implies(), $isGrantable))));
         }
 
         return array_values($catalog);
