@@ -20,10 +20,11 @@
     "symfony/cache": "^8.2",
     "ext-sodium": "*",
     "kcms/plugin-api": "0.1.0",
-    "composer/semver": "^3.6"
+    "composer/semver": "^3.6",
+    "ext-curl": "*",
+    "ext-zip": "*"
   },
   "require-dev": {
-    "ext-zip": "*",
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
     "phpstan/phpstan-phpunit": "^2.0",
