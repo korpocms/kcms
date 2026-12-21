@@ -20,5 +20,20 @@ parameters:
         - tests/Architecture/Fixtures/packages
         - tests/Architecture/Fixtures/stubs
     tmpDir: var/phpstan
+    exceptions:
+        uncheckedExceptionClasses:
+            - Kcms\Core\Result\PublicApi\Unrecoverable
+            - Error
+        check:
+            missingCheckedExceptionInThrows: true
+            tooWideThrowType: true
+    ignoreErrors:
+        # Tests and tools may throw freely (ADR 037); only application
+        # code must catch every checked exception where it is triggered.
+        -
+            identifier: missingType.checkedException
+            paths:
+                - tests/*
+                - ../tools/*
     kcms:
         sourceRoot: src
