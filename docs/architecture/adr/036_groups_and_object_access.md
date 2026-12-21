@@ -1,0 +1,246 @@
+# ADR 036: Groups and Access to Objects
+
+-   **Number:** 036
+-   **Status:** Proposed
+-   **Date:** 2026-12-22
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [001_application_architecture.md](./001_application_architecture.md);
+    [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+
+## Context
+
+ADR 027 grants permissions that apply to all records of a kind, such as
+creating calendar events. The product also needs access to single
+objects that is granted to a set of people rather than to one user:
+
+-   An office, such as the Senior of the current semester, may write to
+    some folders of the file storage.
+-   A membership status, such as Alter Herr, may read some folders or see
+    some calendar events.
+
+The feature that defines these sets of people is not the feature that
+owns the objects. Features never depend on each other (ADR 001), so the
+file storage cannot read offices, and the feature with offices cannot
+read folders. Yet a user editing an office wants to give it access to a
+folder, and a user editing a folder wants to pick the offices and
+statuses that may use it.
+
+## Decision Drivers
+
+-   No dependencies between features; no business concepts in core.
+-   One way to grant access to objects, for every feature and plugin.
+-   Access checks without a request to another feature.
+-   No access left behind when the set of people disappears.
+
+## Considered Options
+
+### Option 1: The defining feature stores the grants
+
+The feature with offices and statuses stores "office X may write folder
+Y" as permission names with an object reference.
+
+**Advantages:**
+
+-   All grants of an office are in one place.
+
+**Disadvantages:**
+
+-   The feature stores references to objects it cannot see; deleted
+    folders leave grants behind that only `app` can clean up.
+-   Every check of the file storage becomes a permission name per
+    object, which the principal would have to carry for every folder.
+
+### Option 2: Core knows offices and statuses
+
+Core `Security` knows statuses, offices, and semesters and computes
+which ones a user holds.
+
+**Advantages:**
+
+-   Explicit and typed for every feature.
+
+**Disadvantages:**
+
+-   Puts the association's business model into core, against ADR 001.
+-   Plugins cannot define sets of people of their own.
+
+### Option 3: Opaque groups in the principal, grants with the object
+
+A feature that defines sets of people exposes them as groups with a
+stable reference. The principal carries the groups the user belongs to.
+The feature that owns an object stores which groups may access it.
+
+**Advantages:**
+
+-   Core stays technical; the meaning of a group stays with its feature.
+-   Checks are a comparison with the principal, without another feature.
+-   Plugins can define groups and grant access to their own objects.
+
+**Disadvantages:**
+
+-   Grants reference groups without a foreign key.
+
+## Decision
+
+Adopt option 3.
+
+### Groups in core `Security`
+
+-   **`Group`:** an interface with one method returning the group's
+    stable reference, in the form `<feature>.<kind>:<id>`, for example
+    `semesters.position:7f3a…`. The prefix keeps references of different
+    features and plugins apart.
+-   **`Principal`** carries the groups of the user besides the
+    permission names. An anonymous principal has none; an administrator
+    has the groups of its sources as well.
+-   The features that define groups compute them for a user through the
+    `PermissionSource` port of `Access` (ADR 027), when the principal is
+    built for a request. A group therefore applies, for example, only
+    while the office is held in the current semester.
+
+### Grants live with the object
+
+-   The feature that owns an object stores its grants as rows of the
+    object, the group reference, and the feature's own access level,
+    such as `files_folder_grant(folder_id, group_ref, level)`.
+-   It checks access by comparing the principal's groups with the
+    grants. Who may change grants is an ordinary permission of that
+    feature.
+-   The feature defining the group never sees the grants.
+
+### Finding groups: `GroupDirectory`
+
+Core `Security` defines `GroupDirectory`, which `app` implements once
+with every feature and plugin that defines groups:
+
+-   `search(query)` lists matching groups with a display name and kind,
+    for pickers.
+-   `describe(groupRefs)` returns the display names of known groups.
+    A feature rejects a grant for a reference it does not describe, and
+    shows grants whose group is gone as stale.
+
+A feature that grants access offers its own API operation for the
+picker, which passes the query to `GroupDirectory`. Its frontend never
+calls another feature's API.
+
+### Listing and removing grants: `GroupGrants`
+
+Core `Security` defines `GroupGrants`, which every feature that stores
+grants implements in its `PublicApi`, and `app` collects:
+
+-   `grantsOf(group)` lists what the feature grants the group, for
+    display, for example on the page of an office.
+-   `revokeAll(group)` removes every grant to the group. When a feature
+    deletes a group, an `app` workflow calls it on every implementation.
+
+### The own member as a group
+
+A feature that keeps data about a member often lets the member edit it
+while others may only read it. It needs to know whether a member is the
+caller, without asking the feature that owns members.
+
+-   The feature that owns members adds the group `members.member:<id>`
+    of the member linked to the caller's account to the principal, if
+    there is one.
+-   Another feature checks ownership with `belongsTo()` on that group
+    and decides the rest with its own permissions, for example:
+    the owner edits with an edit-own permission, others read with a view
+    permission, and a manage permission edits every member.
+
+### Profile sections
+
+The profile page of a member combines data of several features. Each
+feature renders and checks its own part:
+
+-   The feature that owns members renders the page frame: the member's
+    name and status, and the places for sections. It never looks into a
+    section.
+-   A feature that adds a section offers its own API operations, such
+    as `<feature>.profile.get` and `<feature>.profile.save`, and its own
+    frontend entry component. The get operation tells whether the caller
+    may see the section and whether it may edit it; the save operation
+    checks again.
+-   `app/presentation` composes the page: it passes the sections, in the
+    order it chooses, to the members feature's entry screen (ARCH-05).
+    Plugins contribute sections through their frontend contributions
+    (ADR 012).
+-   A design-system organism for profile sections shows fields as a form
+    or as text and lists links, so every section looks alike.
+-   The caller's own profile is the same page with the member linked to
+    the account.
+
+## Rationale
+
+Option 3 keeps the line of ADR 027: core knows who is calling and what
+they belong to, never what it means. Features stay independent: the one
+that defines groups knows nothing of folders, and the one that owns
+folders knows nothing of offices. Because the grant lives with its
+object, deleting the object deletes its grants by foreign key, and
+deleting a group removes the rest through `revokeAll`.
+
+## Consequences
+
+### Positive Consequences
+
+-   Every feature and plugin grants access to objects the same way.
+-   Access checks need no request to another feature.
+-   New kinds of groups, for example from a plugin, need no change to
+    the features that grant access.
+
+### Negative Consequences / Trade-offs
+
+-   A grant references its group without a foreign key; consistency
+    relies on `revokeAll` and on ignoring unknown groups.
+-   Building the principal reads the groups for every request.
+
+### Neutral Consequences
+
+-   Pages that combine both sides, such as folder access on the page of
+    an office or the sections of a profile, are composed in the frontend
+    through extension slots (ADR 012).
+-   Each profile section loads its own data, so a profile with several
+    sections sends several requests.
+
+## Implementation Notes
+
+-   `Group`, `GroupDirectory`, and `GroupGrants` live in
+    `Core/Security/PublicApi`.
+-   The `app` adapters that implement `GroupDirectory` and call
+    `revokeAll` live in `App/Workflows` (ADR 026).
+-   Group reference columns use the length of a user reference.
+
+## Security Considerations
+
+-   Groups are computed on the server for every request; the frontend
+    receives them for display only.
+-   An unknown group reference grants nothing.
+-   A plugin's groups use its plugin identifier as prefix, so it cannot
+    impersonate first-party groups.
+
+## Open Questions
+
+-   [ ] Do plugins define groups through the plugin contract, and in
+    which version?
+-   [ ] Do profile sections need a common schema rendered by the members
+    feature, for example for public pages? Not for now: each feature
+    renders its own section.
+
+## References
+
+-   [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-22              Add the own-member      Project stakeholders
+                          group; let features
+                          render their own
+                          profile sections
+  2026-12-22              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

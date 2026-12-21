@@ -79,3 +79,5 @@ and link to its replacement.
 -   [033_scheduled_work.md](./033_scheduled_work.md) --- Scheduled Work
 -   [034_design_system.md](./034_design_system.md) --- Design System
 -   [035_logging.md](./035_logging.md) --- Logging
+-   [036_groups_and_object_access.md](./036_groups_and_object_access.md)
+    --- Groups and Access to Objects
