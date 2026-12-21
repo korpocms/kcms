@@ -130,6 +130,39 @@ Schema that the plugin build validates against. Ignoring unknown fields
 is not an option: administrators approve the declared capabilities
 (ADR 009), and an older core must not show them an incomplete list.
 
+### Manifest Format 1 (proposed overnight, pending review)
+
+```json
+{
+  "format": 1,
+  "id": "example",
+  "type": "plugin",
+  "version": "0.1.0",
+  "name": "Example",
+  "publisher": "KCMS project",
+  "requires": { "php": ">=8.5", "contract": "^0.1", "extensions": [] },
+  "backend": {
+    "entry": "KcmsPlugin\\Example\\ExamplePlugin",
+    "autoload": "backend/src",
+    "migrations": { "directory": "backend/migrations", "namespace": "KcmsPlugin\\Example\\Migrations" }
+  },
+  "frontend": { "entry": "index.js" }
+}
+```
+
+-   The ID is lower case letters and digits with single hyphens, at most
+    32 characters. Its classes live in `KcmsPlugin\<Name>\`, where
+    `<Name>` is the ID in studly case; the entry class and the migration
+    namespace must lie in it.
+-   `backend.autoload` is a PSR-4 directory for that namespace. Paths
+    are relative, inside `backend/`, without `..` or backslashes, and
+    must not leave the plugin directory through a link.
+-   `requires.extensions`, `backend.migrations`, and `frontend` are
+    optional. `frontend.entry` is relative to `frontend/`.
+-   `dependencies` and `requires.plugins` are rejected with the message
+    that plugins cannot depend on other plugins (ADR 009). Declared
+    capabilities are not part of format 1.
+
 ## Security Considerations
 
 Validate archive entries, reject absolute paths and traversal sequences,
@@ -156,6 +189,9 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Define manifest format  Project stakeholders
+                          1 (proposed overnight,
+                          pending review)
   2026-12-20              Version the manifest    Project stakeholders
                           strictly
   2026-12-20              Bundle scoped Composer  Project stakeholders

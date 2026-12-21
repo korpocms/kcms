@@ -102,6 +102,23 @@ plugin migrations before enabling newly installed code. On disable,
 remove registrations while retaining code and data. On uninstall,
 require explicit confirmation for any destructive data-removal option.
 
+### First Implementation (proposed overnight, pending review)
+
+-   The registry is the table `packages_installed` of the Packages
+    feature: ID, type, version, source, state (`enabled`, `disabled`,
+    `failed`), directory, installation time, and the failure reason.
+-   Administrators with `packages.manage` list, enable, and disable
+    plugins through `v1/packages.plugins.*`. Enabling checks the
+    manifest and requirements and runs pending plugin migrations.
+    Until the update mechanism exists, migrations run on enable without
+    a snapshot; updates will run them inside the update window
+    (ADR 018).
+-   In the development release, the environment variable
+    `KCMS_LINKED_PLUGINS` lists plugin directories inside the checkout,
+    such as `plugins/example`. They count as installed plugins without a
+    source. Other releases ignore the variable and never load a plugin
+    without a source.
+
 ## Security Considerations
 
 Only trusted administrators may manage plugins. Log lifecycle
@@ -132,6 +149,11 @@ not loaded or registered when disabled.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the registry     Project stakeholders
+                          and linked development
+                          plugins (proposed
+                          overnight, pending
+                          review)
   2026-12-20              Check contract instead  Project stakeholders
                           of CMS compatibility
   2026-12-20              Prohibit dependency     Project stakeholders

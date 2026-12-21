@@ -269,6 +269,36 @@ compatibility declaration in the manifest meaningful.
 -   First-party source never references plugin code statically. Plugin
     code enters only through discovery and registration.
 
+### Contract 0.1.0 (proposed overnight, pending review)
+
+The first contract version is implemented in `packages/plugin-api-php`
+(namespace `Kcms\PluginApi`, Composer package `kcms/plugin-api`). The core
+ships it in `backend/vendor`, as a path package mirrored at release
+time, and checks `requires.contract` against the version it implements.
+
+-   `Plugin::register(Registrar, PluginContext)` is the entry point.
+-   `Registrar` records `apiOperation()`, `permission()`, and
+    `navigation()`. Permission names must start with `<plugin-id>.`;
+    navigation paths lie below `/plugins/<plugin-id>`; operations
+    may only name permissions the plugin declares.
+-   `PluginContext` offers the plugin ID, a PSR-3 logger with the channel
+    `plugin:<id>`, the storage directory `storage/plugins/<id>/`,
+    `isGranted()`, `requirePermission()`, and `database()`.
+-   `PluginDatabase` is plain SQL with positional parameters and
+    `table()`, which adds the prefix `plugin_<id>_`. It exposes no
+    Doctrine types. Settings and the template renderer are not part of
+    0.1.0.
+-   Handlers receive a `PluginRequest` (decoded JSON body, opaque user
+    reference) and return the JSON object of the `200` response.
+    `PluginError`, `PluginNotFound`, and `PermissionDenied` become
+    problem details.
+-   A plugin whose manifest, requirements, entry class, or registration
+    fails is logged and marked `failed` in the registry; it is not
+    loaded again until an administrator enables it again.
+-   Plugin IDs equal to the prefix of a first-party permission, such as
+    `access`, are rejected, so plugin permissions cannot collide with
+    feature permissions (ADR 027).
+
 ## Security Considerations
 
 Plugin registration must not bypass access controls. Treat plugin PHP as
@@ -312,6 +342,9 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record contract 0.1.0   Project stakeholders
+                          (proposed overnight,
+                          pending review)
   2026-12-20              Prohibit lifecycle      Project stakeholders
                           hooks; ship no business
                           contracts at first;
