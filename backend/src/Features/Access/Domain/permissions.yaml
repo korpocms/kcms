@@ -3,8 +3,8 @@
 # constants of the frontend feature (ADR 029).
 ManageUsers:
   name: access.users.manage
-  label: Konten verwalten
-  description: Konten ansehen, sperren und Administratorrechte vergeben.
+  label: Konten administrieren
+  description: Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.
   adminOnly: true
 # Reading which accounts exist, without their groups or permissions, for
 # example to link an account to a member.
@@ -14,8 +14,9 @@ ViewUsers:
   description: Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.
 CreateUsers:
   name: access.users.create
-  label: Konten anlegen
-  description: Konten ohne Passwort anlegen.
+  label: Konten verwalten
+  description: Konten ansehen und ohne Passwort anlegen.
+  implies: [ViewUsers]
 # Granting permissions to groups such as statuses and positions. Reserved
 # for administrators, so no group can grant it to itself.
 ManageGroupPermissions:

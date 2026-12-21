@@ -45,9 +45,9 @@ enum AccessPermission: string implements Permission
     public function label(): string
     {
         return match ($this) {
-            self::ManageUsers => 'Konten verwalten',
+            self::ManageUsers => 'Konten administrieren',
             self::ViewUsers => 'Konten ansehen',
-            self::CreateUsers => 'Konten anlegen',
+            self::CreateUsers => 'Konten verwalten',
             self::ManageGroupPermissions => 'Rechte vergeben',
         };
     }
@@ -58,9 +58,9 @@ enum AccessPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::ManageUsers => 'Konten ansehen, sperren und Administratorrechte vergeben.',
+            self::ManageUsers => 'Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.',
             self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
-            self::CreateUsers => 'Konten ohne Passwort anlegen.',
+            self::CreateUsers => 'Konten ansehen und ohne Passwort anlegen.',
             self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Funktion gewährt.',
         };
     }
@@ -83,6 +83,9 @@ enum AccessPermission: string implements Permission
      */
     public function implies(): array
     {
-        return [];
+        return match ($this) {
+            self::CreateUsers => [self::ViewUsers],
+            default => [],
+        };
     }
 }
