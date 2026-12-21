@@ -7,6 +7,7 @@ namespace Kcms\Core\Logging\PublicApi;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Logging\Internal\ContextNormalizer;
 use Kcms\Core\Logging\Internal\Levels;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Psr\Log\LogLevel;
 
 /**
@@ -56,12 +57,13 @@ final class Log
 
     /**
      * The PSR-3 logger of a channel: a core module, a feature, a library
-     * such as "doctrine" or "frontend".
+     * such as "doctrine" or "frontend". Channel names are fixed by the
+     * code, so an invalid one is a bug.
      */
     public function channel(string $channel): Logger
     {
         if (strlen($channel) > self::MAX_CHANNEL_LENGTH || 1 !== preg_match(self::CHANNEL, $channel)) {
-            throw new \InvalidArgumentException(sprintf('Invalid log channel "%s".', $channel));
+            throw new Unrecoverable(sprintf('Log channels are lower-case names of at most 64 characters, but "%s" is not.', $channel));
         }
 
         return $this->loggers[$channel] ??= new Logger($this, $channel);

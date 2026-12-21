@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Logging\Internal;
 
-use Psr\Log\InvalidArgumentException;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Psr\Log\LogLevel;
 
 /**
@@ -26,12 +26,14 @@ final class Levels
     private function __construct() {}
 
     /**
-     * @throws InvalidArgumentException for a level PSR-3 does not define
+     * The level, if PSR-3 defines it. KCMS deviates from PSR-3 here: an
+     * unknown level is a bug of the caller, not an InvalidArgumentException
+     * (ADR 036).
      */
     public static function validate(mixed $level): string
     {
         if (!is_string($level) || !isset(self::SEVERITY[$level])) {
-            throw new InvalidArgumentException(sprintf('Unknown log level %s.', is_string($level) ? '"'.$level.'"' : get_debug_type($level)));
+            throw new Unrecoverable(sprintf('Log levels are PSR-3 levels, but %s is not.', is_string($level) ? '"'.$level.'"' : get_debug_type($level)));
         }
 
         return $level;

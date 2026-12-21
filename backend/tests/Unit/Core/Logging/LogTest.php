@@ -9,8 +9,8 @@ use Kcms\Core\Logging\PublicApi\ActivityEvent;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\InvalidArgumentException;
 
 /**
  * @internal
@@ -192,9 +192,9 @@ final class LogTest extends TestCase
         self::assertSame(['count' => 5], $batch[1000]->context);
     }
 
-    public function testUnknownLevelsAreRejected(): void
+    public function testUnknownLevelsAreBugs(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         $this->log()->channel('http')->log('loud', 'Message');
     }
@@ -203,7 +203,7 @@ final class LogTest extends TestCase
     {
         self::assertSame('plugin:gallery', $this->log()->channel('plugin:gallery')->channel);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
         $this->log()->channel('Not a channel');
     }
 
