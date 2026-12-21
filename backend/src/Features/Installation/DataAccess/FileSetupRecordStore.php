@@ -133,6 +133,7 @@ final class FileSetupRecordStore implements SetupRecordStore
         }
     }
 
+    #[\NoDiscard]
     private function invalid(string $key): ReadSetupRecordFailure
     {
         $this->logger->error('Setup record not read', ['failure' => ReadSetupRecordFailure::FileInvalid, 'entry' => $key]);

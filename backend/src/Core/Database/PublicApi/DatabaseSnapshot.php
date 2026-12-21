@@ -279,6 +279,7 @@ final readonly class DatabaseSnapshot
         return null;
     }
 
+    #[\NoDiscard]
     private function restoreFailed(DbalException $e): RestoreSnapshotFailure
     {
         $this->logger->critical('Restoring the snapshot failed', ['exception' => $e]);
@@ -298,6 +299,7 @@ final readonly class DatabaseSnapshot
      * @param resource             $handle
      * @param array<string, mixed> $entry
      */
+    #[\NoDiscard]
     private static function writeLine(mixed $handle, array $entry): ?TakeSnapshotFailure
     {
         try {
@@ -318,6 +320,7 @@ final readonly class DatabaseSnapshot
         return $value;
     }
 
+    #[\NoDiscard]
     private static function decode(mixed $value): RestoreSnapshotFailure|SnapshotValue
     {
         if (is_array($value) && is_string($value['b64'] ?? null)) {

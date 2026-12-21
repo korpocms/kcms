@@ -108,6 +108,7 @@ final readonly class DocumentRootSetupCodeFile implements SetupCodeFile
      *
      * @return F
      */
+    #[\NoDiscard]
     private function failed(DeleteSetupCodeFailure|WriteSetupCodeFailure $failure, string $path): DeleteSetupCodeFailure|WriteSetupCodeFailure
     {
         $this->logger->error('Setup code file not changed', ['failure' => $failure, 'path' => $path]);

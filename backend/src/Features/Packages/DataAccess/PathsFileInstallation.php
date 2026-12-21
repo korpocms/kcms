@@ -166,6 +166,7 @@ final readonly class PathsFileInstallation implements ActiveInstallation
      * Copies a file under a temporary name and renames it over the target,
      * unless the target has the same content already.
      */
+    #[\NoDiscard]
     private static function copy(string $source, string $target): ?SwitchReleaseFailure
     {
         if (is_file($target) && hash_file('sha256', $target) === hash_file('sha256', $source)) {

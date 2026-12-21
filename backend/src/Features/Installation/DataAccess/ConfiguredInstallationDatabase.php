@@ -126,6 +126,7 @@ final readonly class ConfiguredInstallationDatabase implements InstallationDatab
         return $versions instanceof MigrateFailure ? MigrateDatabaseFailure::MigrationFailed : $versions;
     }
 
+    #[\NoDiscard]
     private function persistence(DatabaseSettings $settings): CacheDirectoryFailure|Persistence
     {
         $cacheDirectory = $this->configuration->cacheDirectory();

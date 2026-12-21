@@ -177,6 +177,7 @@ final readonly class RequestService
     /**
      * The steps of create(), which commits or rolls back what they wrote.
      */
+    #[\NoDiscard]
     private function createInTransaction(string $id, ?string $memberId): CreateFailure|RegistrationRequest
     {
         $request = $this->requests->pendingById($id);
@@ -212,6 +213,7 @@ final readonly class RequestService
         return $this->requests->markAccepted($id, $this->clock->now()) instanceof MarkAcceptedFailure ? CreateRefused::DatabaseFailed : $request;
     }
 
+    #[\NoDiscard]
     private static function fromCreateMember(CreateMemberFailure $failure): CreateFailure
     {
         return match (true) {
@@ -224,6 +226,7 @@ final readonly class RequestService
         };
     }
 
+    #[\NoDiscard]
     private static function fromLinkMember(LinkMemberFailure $failure): CreateFailure
     {
         return match (true) {

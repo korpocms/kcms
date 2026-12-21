@@ -282,6 +282,7 @@ final class InstallationConfiguration
         return new ConfigurationStore($this->paths->tmpDirectory());
     }
 
+    #[\NoDiscard]
     private function developmentDatabase(): DatabaseFailure|DatabaseLookup
     {
         $host = $this->environment['DB_HOST'] ?? '';

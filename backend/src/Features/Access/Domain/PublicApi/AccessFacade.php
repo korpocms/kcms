@@ -384,6 +384,7 @@ final class AccessFacade
         return $permissions instanceof GrantedToFailure ? SetGroupPermissionsRefused::DatabaseFailed : $permissions;
     }
 
+    #[\NoDiscard]
     private function permissionsOf(string $groupReference): GrantedToFailure|GroupPermissions
     {
         $granted = $this->assembly()->groupPermissions()->grantedTo([$groupReference]);

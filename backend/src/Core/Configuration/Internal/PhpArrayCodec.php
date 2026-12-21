@@ -71,6 +71,7 @@ final class PhpArrayCodec
     /**
      * @return array<mixed>|DecodeConfigurationFailure
      */
+    #[\NoDiscard]
     private function parseFile(): array|DecodeConfigurationFailure
     {
         $failure = $this->expect('<?php')
@@ -101,6 +102,7 @@ final class PhpArrayCodec
      *
      * @return array{mixed}|DecodeConfigurationFailure
      */
+    #[\NoDiscard]
     private function parseValue(): array|DecodeConfigurationFailure
     {
         $this->skipSpace();
@@ -121,6 +123,7 @@ final class PhpArrayCodec
     /**
      * @return array<mixed>|DecodeConfigurationFailure
      */
+    #[\NoDiscard]
     private function parseArray(): array|DecodeConfigurationFailure
     {
         $this->skipSpace();
@@ -166,6 +169,7 @@ final class PhpArrayCodec
         return $values;
     }
 
+    #[\NoDiscard]
     private function parseSingleQuoted(): DecodeConfigurationFailure|string
     {
         ++$this->position;
@@ -185,6 +189,7 @@ final class PhpArrayCodec
         return $this->failure(SyntaxError::UnterminatedString);
     }
 
+    #[\NoDiscard]
     private function parseDoubleQuoted(): DecodeConfigurationFailure|string
     {
         ++$this->position;
@@ -213,6 +218,7 @@ final class PhpArrayCodec
      *
      * @return array{null|bool|float|int}|DecodeConfigurationFailure
      */
+    #[\NoDiscard]
     private function parseScalar(): array|DecodeConfigurationFailure
     {
         if (1 !== preg_match('/\G(?:true|false|null)\b/i', $this->source, $match, 0, $this->position)
@@ -245,6 +251,7 @@ final class PhpArrayCodec
     /**
      * Accepts the tokens in this order; fails at the first one missing.
      */
+    #[\NoDiscard]
     private function expect(string ...$tokens): ?DecodeConfigurationFailure
     {
         foreach ($tokens as $token) {
@@ -263,6 +270,7 @@ final class PhpArrayCodec
         }
     }
 
+    #[\NoDiscard]
     private function failure(SyntaxError $error): DecodeConfigurationFailure
     {
         return new DecodeConfigurationFailure($error, substr_count(substr($this->source, 0, $this->position), "\n") + 1);

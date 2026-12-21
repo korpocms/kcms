@@ -308,6 +308,7 @@ final class SemestersFacade
      * The semester with who holds which position, for the public methods,
      * which map the failure to their own.
      */
+    #[\NoDiscard]
     private function details(string $id): SemesterDetails|SemesterFailure
     {
         $semesters = $this->assembly()->semesters();

@@ -604,6 +604,7 @@ final class MembersFacade
      * The member with its status changes, for the public methods, which
      * map the failure to their own.
      */
+    #[\NoDiscard]
     private function details(string $id): MemberDetails|ServiceMemberFailure
     {
         $members = $this->assembly()->members();

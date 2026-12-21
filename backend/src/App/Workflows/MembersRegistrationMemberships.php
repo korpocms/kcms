@@ -106,6 +106,7 @@ final readonly class MembersRegistrationMemberships implements Memberships
     /**
      * The steps of linkMember(), which run with the lent permissions.
      */
+    #[\NoDiscard]
     private function link(string $memberId, string $accountId): ?LinkMemberFailure
     {
         $member = $this->members->member($memberId);

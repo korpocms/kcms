@@ -73,6 +73,7 @@ final class KartellverbandFacade
      * map the failure to their own. Only DatabaseFailed is returned: a
      * member without a number has a view without one.
      */
+    #[\NoDiscard]
     private function view(string $memberRef): KvNumberView|NumberOfFailure
     {
         $kvNumber = $this->assembly()->numbers()->numberOf($memberRef);

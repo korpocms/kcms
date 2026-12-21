@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-36",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/ItemStore.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemStore::load() returns a failure but has no #[\\NoDiscard]." },
+    { "file": "Features/Gamma/Domain/Internal/ItemStore.php", "message": "A (void) cast discards a result; application code handles it instead." }
+  ]
+}

@@ -97,6 +97,7 @@ final readonly class UpdateCheck
      *
      * @return CheckUpdatesFailure|list<UpdateCandidate> the newest candidate of each package
      */
+    #[\NoDiscard]
     private function check(RepositorySource $source): array|CheckUpdatesFailure
     {
         $now = $this->clock->now();
@@ -135,6 +136,7 @@ final readonly class UpdateCheck
     /**
      * @return CheckUpdatesFailure|list<UpdateCandidate> no candidates once the outcome is recorded
      */
+    #[\NoDiscard]
     private function unreachable(RepositorySource $source, \DateTimeImmutable $now, FetchFailure $failure, string $url, int $maxBytes): array|CheckUpdatesFailure
     {
         $this->logger->warning('Repository index not fetched', ['source' => $source->id, 'url' => $url, 'failure' => $failure]);
@@ -142,6 +144,7 @@ final readonly class UpdateCheck
         return $this->recordCheck($source->id, $source->trust, $now, ErrorText::ofFetch($failure, $url, $maxBytes)) ?? [];
     }
 
+    #[\NoDiscard]
     private function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $now, ?string $error): ?CheckUpdatesFailure
     {
         return null === $this->sources->recordCheck($sourceId, $trust, $now, $error) ? null : CheckUpdatesFailure::CheckNotRecorded;
@@ -184,6 +187,7 @@ final readonly class UpdateCheck
     /**
      * @param list<PackageUpdate> $existing
      */
+    #[\NoDiscard]
     private function record(UpdateCandidate $candidate, array $existing): CheckUpdatesFailure|PackageUpdate
     {
         $now = $this->clock->now();
@@ -215,6 +219,7 @@ final readonly class UpdateCheck
     /**
      * @return CheckUpdatesFailure|list<PackageUpdate>
      */
+    #[\NoDiscard]
     private function updatesOf(string $packageId): array|CheckUpdatesFailure
     {
         $updates = $this->updates->ofPackage($packageId);
@@ -227,6 +232,7 @@ final readonly class UpdateCheck
         return $updates;
     }
 
+    #[\NoDiscard]
     private function save(PackageUpdate $update, \DateTimeImmutable $now): ?CheckUpdatesFailure
     {
         $failure = $this->updates->save($update, $now);

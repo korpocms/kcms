@@ -135,6 +135,7 @@ final readonly class UpdateRunner
     /**
      * @param \Closure(): bool $hasTime
      */
+    #[\NoDiscard]
     private function continue(PackageUpdate $update, \Closure $hasTime): bool|RunUpdatesFailure
     {
         if (null !== $update->stepStartedAt) {

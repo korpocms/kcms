@@ -310,6 +310,7 @@ final readonly class SetupService
      *
      * @return F
      */
+    #[\NoDiscard]
     private function refused(string $event, array $context, DatabaseConnectionFailed|DatabasePrivilegeMissing $failure): DatabaseConnectionFailed|DatabasePrivilegeMissing
     {
         $this->logger->notice($event, $context);
@@ -321,6 +322,7 @@ final readonly class SetupService
      * The code in the code file. If the file is missing, a new code is
      * written and the earlier claim and wrong codes are forgotten.
      */
+    #[\NoDiscard]
     private function currentCode(SetupRecord $record): SetupCode|SetupStatusFailure
     {
         $code = $this->codeFile->read();
@@ -346,6 +348,7 @@ final readonly class SetupService
      * The record, if the setup is not finished and the token holds a
      * valid claim.
      */
+    #[\NoDiscard]
     private function claimedRecord(?string $claimToken): ClaimedRecordFailure|SetupRecord
     {
         $record = $this->records->read();

@@ -184,6 +184,7 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
     /**
      * Extracts the checked entries into the emptied directory.
      */
+    #[\NoDiscard]
     private function extractEntries(\ZipArchive $zip, string $directory, PackageType $type): ?ExtractPackageFailure
     {
         if (!self::remove($directory)) {
@@ -227,6 +228,7 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
     /**
      * @return array<int, string>|ExtractPackageFailure the checked entry names by index
      */
+    #[\NoDiscard]
     private function checkedEntries(\ZipArchive $zip, PackageType $type): array|ExtractPackageFailure
     {
         if ($zip->numFiles > self::MAX_ENTRIES) {

@@ -100,6 +100,7 @@ final readonly class SqlSourceStore implements SourceStore
         return null;
     }
 
+    #[\NoDiscard]
     private function addConfiguredSources(): ?AllSourcesFailure
     {
         $read = $this->configuration->read(self::CONFIGURATION);
@@ -133,6 +134,7 @@ final readonly class SqlSourceStore implements SourceStore
         return null;
     }
 
+    #[\NoDiscard]
     private function addConfiguredSource(string $url, string $repository, string $rootPublicKey, bool $official): ?AllSourcesFailure
     {
         $rows = $this->persistence->fetchAll('SELECT id, root_public_key FROM '.self::TABLE.' WHERE url = ?', [$url]);
@@ -214,6 +216,7 @@ final readonly class SqlSourceStore implements SourceStore
     /**
      * @param list<null|int|string> $parameters
      */
+    #[\NoDiscard]
     private function execute(string $sql, array $parameters): ?AllSourcesFailure
     {
         $affected = $this->persistence->executeStatement($sql, $parameters);

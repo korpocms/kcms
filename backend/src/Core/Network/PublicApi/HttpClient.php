@@ -116,6 +116,7 @@ final readonly class HttpClient
      *
      * @param null|resource $sink
      */
+    #[\NoDiscard]
     private function request(string $url, mixed $sink, int $maxBytes, int $timeoutSeconds): GetFailure|string
     {
         $target = TargetUrl::parse($url);
@@ -166,6 +167,7 @@ final readonly class HttpClient
         }
     }
 
+    #[\NoDiscard]
     private static function downloadFailure(GetFailure $failure): DownloadFailure
     {
         return match (true) {

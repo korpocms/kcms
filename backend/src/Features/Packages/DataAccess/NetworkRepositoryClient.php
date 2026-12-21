@@ -69,6 +69,7 @@ final readonly class NetworkRepositoryClient implements RepositoryClient
         };
     }
 
+    #[\NoDiscard]
     private static function fetchFailure(GetFailure $failure): FetchFailure
     {
         return match (true) {

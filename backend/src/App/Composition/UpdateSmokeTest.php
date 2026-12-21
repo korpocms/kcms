@@ -60,6 +60,7 @@ final readonly class UpdateSmokeTest implements SmokeTest
         );
     }
 
+    #[\NoDiscard]
     private function check(): ?RunSmokeTestFailure
     {
         $kernel = ($this->openKernel)();

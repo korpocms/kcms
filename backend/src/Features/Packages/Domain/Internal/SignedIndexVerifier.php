@@ -106,6 +106,7 @@ final class SignedIndexVerifier
         }
     }
 
+    #[\NoDiscard]
     private static function rejectedDocument(ParseIndexFailure $failure): VerifyIndexFailure
     {
         return match (true) {
@@ -126,6 +127,7 @@ final class SignedIndexVerifier
     /**
      * @return array{keyVersion: int, publicKeyBase64: string, publicKey: non-empty-string, certificateSignature: non-empty-string, indexSignature: non-empty-string}|VerifyIndexFailure
      */
+    #[\NoDiscard]
     private function parseEnvelope(string $bytes): array|VerifyIndexFailure
     {
         if (strlen($bytes) > self::MAX_ENVELOPE_BYTES) {
