@@ -34,6 +34,16 @@ final readonly class MigrationSet
     }
 
     /**
+     * The migrations of a plugin, with the history table
+     * plugin_<id>_migrations, hyphens of the ID replaced by underscores
+     * (ADR 007, ADR 008).
+     */
+    public static function plugin(string $pluginId, string $namespace, string $directory): self
+    {
+        return new self('plugin_'.str_replace('-', '_', $pluginId).'_migrations', $namespace, $directory);
+    }
+
+    /**
      * The migrations of the core release: backend/migrations/Core of the
      * active code release, covering the tables of all core modules and
      * features, which ship together.
