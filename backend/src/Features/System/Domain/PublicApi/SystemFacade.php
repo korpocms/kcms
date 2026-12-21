@@ -7,12 +7,11 @@ namespace Kcms\Features\System\Domain\PublicApi;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
-use Kcms\Core\Scheduler\PublicApi\RunJobsFailure;
+use Kcms\Core\Scheduler\PublicApi\RunJobsFailure as SchedulerRunJobsFailure;
 use Kcms\Core\Scheduler\PublicApi\RunReport;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 
@@ -44,10 +43,13 @@ final readonly class SystemFacade
      * Runs the jobs that are due by their stored state now, without
      * waiting for a trigger.
      */
-    public function runDueJobs(): JobsRunReport
+    #[\NoDiscard]
+    public function runDueJobs(): JobsRunReport|RunDueJobsFailure
     {
-        // Transitional (ADR 037): System is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SystemPermission::RunJobs));
+        $denied = $this->security->require(SystemPermission::RunJobs);
+        if (null !== $denied) {
+            return new RunDueJobsFailure($denied->principalIsAnonymous);
+        }
 
         return self::report($this->scheduler->runDueWork(Trigger::Manual));
     }
@@ -56,18 +58,18 @@ final readonly class SystemFacade
      * Runs the listed jobs now, due or not, in the listed order.
      *
      * @param list<string> $jobIds
-     *
-     * @throws SystemFailed with SystemProblem::UnknownJob when a listed job is not registered
      */
-    public function runJobs(array $jobIds): JobsRunReport
+    #[\NoDiscard]
+    public function runJobs(array $jobIds): JobsRunReport|RunJobsFailure
     {
-        // Transitional (ADR 037): System is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SystemPermission::RunJobs));
+        $denied = $this->security->require(SystemPermission::RunJobs);
+        if (null !== $denied) {
+            return new RunJobsDenied($denied->principalIsAnonymous);
+        }
 
         $report = $this->scheduler->runJobs($jobIds);
-        if ($report instanceof RunJobsFailure) {
-            // Transitional (ADR 037): System is migrated in a later slice.
-            throw new SystemFailed(SystemProblem::UnknownJob, sprintf('Unknown jobs: %s.', implode(', ', $report->unknownJobIds)));
+        if ($report instanceof SchedulerRunJobsFailure) {
+            return new UnknownJobs($report->unknownJobIds);
         }
 
         return self::report($report);
@@ -76,10 +78,13 @@ final readonly class SystemFacade
     /**
      * Information about the installation, by group.
      */
-    public function info(): SystemInfo
+    #[\NoDiscard]
+    public function info(): InfoFailure|SystemInfo
     {
-        // Transitional (ADR 037): System is migrated in a later slice.
-        AuthorizationFailed::throwIf($this->security->require(SystemPermission::ReadInfo));
+        $denied = $this->security->require(SystemPermission::ReadInfo);
+        if (null !== $denied) {
+            return new InfoFailure($denied->principalIsAnonymous);
+        }
 
         return new SystemInfo(new KcmsInfo($this->paths->releaseId, $this->paths->isDevelopmentRelease()));
     }

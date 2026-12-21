@@ -10,9 +10,11 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\System\Domain\PublicApi\JobRunSummary;
+use Kcms\Features\System\Domain\PublicApi\RunDueJobsFailure;
+use Kcms\Features\System\Domain\PublicApi\RunJobsDenied;
+use Kcms\Features\System\Domain\PublicApi\RunJobsFailure;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
-use Kcms\Features\System\Domain\PublicApi\SystemFailed;
-use Kcms\Features\System\Domain\PublicApi\SystemProblem;
+use Kcms\Features\System\Domain\PublicApi\UnknownJobs;
 use Kcms\Features\System\Presentation\Api\Models\HydrateJobsRunRequestFailure;
 use Kcms\Features\System\Presentation\Api\Models\JobsRun;
 use Kcms\Features\System\Presentation\Api\Models\JobsRunJobsItem;
@@ -39,25 +41,22 @@ final readonly class JobsRunController implements OperationHandler
         }
         $jobs = $input->jobs;
 
-        try {
-            $report = null === $jobs ? $this->system->runDueJobs() : $this->system->runJobs($jobs);
-        } catch (SystemFailed $failed) {
-            // Transitional (ADR 037): System is migrated in a later slice.
-            return self::problem($failed)->toResponse();
+        $report = null === $jobs ? $this->system->runDueJobs() : $this->system->runJobs($jobs);
+        if ($report instanceof RunDueJobsFailure) {
+            return Problem::permissionDenied($report->principalIsAnonymous)->toResponse();
+        }
+        if ($report instanceof RunJobsFailure) {
+            $problem = match (true) {
+                $report instanceof RunJobsDenied => Problem::permissionDenied($report->principalIsAnonymous),
+                $report instanceof UnknownJobs => Problem::businessError(SystemErrorCode::UnknownJob->value, sprintf('Unknown jobs: %s.', implode(', ', $report->jobIds))),
+            };
+
+            return $problem->toResponse();
         }
 
         return Response::model(new JobsRun(
             $report->status->value,
             array_map(static fn (JobRunSummary $job): JobsRunJobsItem => new JobsRunJobsItem($job->jobId, $job->outcome->value), $report->jobs),
         ));
-    }
-
-    private static function problem(SystemFailed $failed): Problem
-    {
-        $code = match ($failed->problem) {
-            SystemProblem::UnknownJob => SystemErrorCode::UnknownJob,
-        };
-
-        return Problem::businessError($code->value, $failed->getMessage());
     }
 }

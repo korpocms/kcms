@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\System\Domain\PublicApi\InfoFailure;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
 use Kcms\Features\System\Presentation\Api\Models\HydrateInfoGetRequestFailure;
 use Kcms\Features\System\Presentation\Api\Models\InfoGetRequestHydrator;
@@ -34,6 +35,9 @@ final readonly class InfoGetController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
         $info = $this->system->info();
+        if ($info instanceof InfoFailure) {
+            return Problem::permissionDenied($info->principalIsAnonymous)->toResponse();
+        }
 
         return Response::model(new SystemInfo(new SystemInfoKcms($info->kcms->version, $info->kcms->development)));
     }
