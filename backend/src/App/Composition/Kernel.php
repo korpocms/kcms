@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\App\Composition;
 
+use Kcms\App\Plugins\DiscoveryPluginInspector;
+use Kcms\App\Plugins\PluginRuntime;
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
@@ -35,9 +37,14 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
+use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Packages\Domain\PublicApi\PackagesPermission;
+use Kcms\Features\Packages\Presentation\Api\PackagesApiEntry;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
 use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Features\System\Presentation\Api\SystemApiEntry;
+use Kcms\PluginApi\PluginDatabase;
+use Psr\Log\LoggerInterface;
 
 /**
  * Builds the application for one request and handles it. The front
@@ -80,6 +87,14 @@ final class Kernel
     private bool $schedulerResolved = false;
 
     private ?Scheduler $scheduler = null;
+
+    private bool $packagesResolved = false;
+
+    private ?PackagesFacade $packages = null;
+
+    private bool $pluginRuntimeResolved = false;
+
+    private ?PluginRuntime $pluginRuntime = null;
 
     /**
      * @param array<string, string> $environment
@@ -284,6 +299,57 @@ final class Kernel
     }
 
     /**
+     * The Packages facade, or null while no database is configured.
+     */
+    public function packages(): ?PackagesFacade
+    {
+        if (!$this->packagesResolved) {
+            $persistence = $this->persistence();
+            $this->packages = null === $persistence ? null : new PackagesFacade(
+                $persistence,
+                $this->clock(),
+                $this->security(),
+                $this->log()->channel('packages'),
+                new DiscoveryPluginInspector(),
+                new LazyPluginFrontends($this->pluginRuntime(...)),
+                $this->configuration()->linkedPluginDirectories(),
+                $this->paths->isDevelopmentRelease(),
+            );
+            $this->packagesResolved = true;
+        }
+
+        return $this->packages;
+    }
+
+    /**
+     * The enabled plugins of this request and their contributions
+     * (ADR 011), or null before the setup is finished or while no
+     * database is configured. Plugins register on first use.
+     */
+    public function pluginRuntime(): ?PluginRuntime
+    {
+        if (!$this->pluginRuntimeResolved) {
+            $this->pluginRuntimeResolved = true;
+            $persistence = $this->persistence();
+            $packages = $this->installation()->isInstalled() ? $this->packages() : null;
+            $this->pluginRuntime = null === $persistence || null === $packages ? null : new PluginRuntime(
+                $packages,
+                $this->security(),
+                $this->log()->channel('plugins'),
+                fn (string $channel): LoggerInterface => $this->log()->channel($channel),
+                $this->paths->storageDirectory().'/plugins',
+                static fn (string $tablePrefix): PluginDatabase => new PersistencePluginDatabase($persistence, $tablePrefix),
+                array_values(array_unique(array_map(
+                    static fn (Permission $permission): string => explode('.', $permission->permissionName())[0],
+                    $this->featurePermissions(),
+                ))),
+            );
+        }
+
+        return $this->pluginRuntime;
+    }
+
+    /**
      * The Installation facade: the setup flow and whether it is finished.
      */
     public function installation(): InstallationFacade
@@ -299,14 +365,21 @@ final class Kernel
 
     /**
      * Every registered permission: the cases of each feature's permission
-     * enum (ADR 027). Plugin permissions are added with the plugin
-     * contract.
+     * enum and the permissions of the registered plugins (ADR 027).
      *
      * @return list<Permission>
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...SystemPermission::cases()];
+        return [...$this->featurePermissions(), ...$this->pluginRuntime()?->permissions() ?? []];
+    }
+
+    /**
+     * @return list<Permission>
+     */
+    private function featurePermissions(): array
+    {
+        return [...AccessPermission::cases(), ...PackagesPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -317,7 +390,7 @@ final class Kernel
      */
     private function visitorGrantablePermissions(): array
     {
-        return [...AccessPermission::visitorGrantable()];
+        return [...AccessPermission::visitorGrantable(), ...$this->pluginRuntime()?->visitorGrantablePermissions() ?? []];
     }
 
     /**
@@ -422,6 +495,14 @@ final class Kernel
         $system = $installed ? $this->system() : null;
         if (null !== $system) {
             $entries[] = new SystemApiEntry($system);
+        }
+        $packages = $installed ? $this->packages() : null;
+        if (null !== $packages) {
+            $entries[] = new PackagesApiEntry($packages);
+        }
+        $plugins = $installed ? $this->pluginRuntime() : null;
+        if (null !== $plugins) {
+            $entries[] = new PluginApiRoutes($plugins->operations());
         }
 
         return $entries;
