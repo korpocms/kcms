@@ -1,0 +1,7 @@
+# The permissions of the Semesters feature (ADR 027). npm run api:generate
+# turns this catalog into the PHP enum SemestersPermission and the
+# TypeScript constants of the frontend feature (ADR 029).
+View:
+  name: semesters.view
+Manage:
+  name: semesters.manage

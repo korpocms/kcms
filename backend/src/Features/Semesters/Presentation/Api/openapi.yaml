@@ -1,0 +1,584 @@
+# Operations and business error codes of the Semesters feature:
+# semesters, positions, and who holds which position in a semester
+# (PRD 005).
+paths:
+  /v1/semesters.list:
+    post:
+      operationId: v1/semesters.list
+      summary: List the semesters.
+      description: >-
+        Every semester, ordered by start date, newest first. Needs semesters.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The semesters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.get:
+    post:
+      operationId: v1/semesters.get
+      summary: Get a semester.
+      description: >-
+        The semester with who holds which position. Needs semesters.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterReference"
+      responses:
+        "200":
+          description: The semester.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester: no semester has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.save:
+    post:
+      operationId: v1/semesters.save
+      summary: Create or change a semester.
+      description: >-
+        Creates a semester when id is null, otherwise changes it. Semesters must not overlap. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterInput"
+      responses:
+        "200":
+          description: The saved semester.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Semester"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: it ends before it starts or overlaps another semester.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.delete:
+    post:
+      operationId: v1/semesters.delete
+      summary: Delete a semester.
+      description: >-
+        Deletes a semester in which no position is held. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterReference"
+      responses:
+        "200":
+          description: The semester is gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemestersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester: no semester has this ID. InUse: positions are held in it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.positions.list:
+    post:
+      operationId: v1/semesters.positions.list
+      summary: List the positions.
+      description: >-
+        Every position, ordered by sort order and display name. Needs semesters.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The positions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PositionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.positions.save:
+    post:
+      operationId: v1/semesters.positions.save
+      summary: Create or change a position.
+      description: >-
+        Creates a position at the end of the order when id is null, otherwise changes it. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PositionInput"
+      responses:
+        "200":
+          description: The saved position.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Position"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownPosition: no position has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.positions.delete:
+    post:
+      operationId: v1/semesters.positions.delete
+      summary: Delete a position.
+      description: >-
+        Deletes a position that is held in no semester. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PositionReference"
+      responses:
+        "200":
+          description: The position is gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemestersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownPosition: no position has this ID. InUse: it is held in a semester.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.assignments.add:
+    post:
+      operationId: v1/semesters.assignments.add
+      summary: Let a member hold a position.
+      description: >-
+        The member holds the position in the semester. Adding it twice changes nothing. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentInput"
+      responses:
+        "200":
+          description: The semester with its assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester, UnknownPosition, or UnknownMember: no such semester, position, or member.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.assignments.remove:
+    post:
+      operationId: v1/semesters.assignments.remove
+      summary: End holding a position.
+      description: >-
+        The member no longer holds the position in the semester. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentInput"
+      responses:
+        "200":
+          description: The semester with its assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownSemester: no semester has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.members.list:
+    post:
+      operationId: v1/semesters.members.list
+      summary: List the members to choose from.
+      description: >-
+        Every member with a display name, for assigning positions. Needs semesters.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberChoiceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.positions.reorder:
+    post:
+      operationId: v1/semesters.positions.reorder
+      summary: Order the positions.
+      description: >-
+        Puts the positions in the order of the IDs. IDs of positions that do
+        not exist are ignored; positions left out keep their place after
+        the listed ones. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PositionOrder"
+      responses:
+        "200":
+          description: The positions in their new order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PositionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    SemestersForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission semesters.view or semesters.manage, as the operation says.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    SemestersErrorCode:
+      type: integer
+      description: The business error codes of the Semesters feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+      x-enum-varnames:
+        - UnknownSemester
+        - UnknownPosition
+        - UnknownMember
+        - InvalidPeriod
+        - InUse
+    SemestersDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
+    SemesterReference:
+      type: object
+      description: Names one semester.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    SemesterInput:
+      type: object
+      description: A new or changed semester.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The semester to change, or null for a new semester.
+          maxLength: 36
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+      required:
+        - id
+        - displayName
+        - startsOn
+        - endsOn
+      additionalProperties: false
+    SemesterList:
+      type: object
+      description: The semesters.
+      properties:
+        semesters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Semester"
+      required:
+        - semesters
+      additionalProperties: false
+    Semester:
+      type: object
+      description: A semester.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+      required:
+        - id
+        - displayName
+        - startsOn
+        - endsOn
+      additionalProperties: false
+    SemesterDetails:
+      type: object
+      description: A semester with who holds which position.
+      properties:
+        semester:
+          $ref: "#/components/schemas/Semester"
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assignment"
+      required:
+        - semester
+        - assignments
+      additionalProperties: false
+    Assignment:
+      type: object
+      description: A member holds a position in the semester.
+      properties:
+        positionId:
+          type: string
+        memberId:
+          type: string
+        memberName:
+          type: string
+          description: The member's name, or an empty string if it is gone.
+      required:
+        - positionId
+        - memberId
+        - memberName
+      additionalProperties: false
+    AssignmentInput:
+      type: object
+      description: A member and a position in a semester.
+      properties:
+        semesterId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        positionId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - semesterId
+        - positionId
+        - memberId
+      additionalProperties: false
+    PositionReference:
+      type: object
+      description: Names one position.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    PositionInput:
+      type: object
+      description: A new or changed position.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The position to change, or null for a new position.
+          maxLength: 36
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - id
+        - displayName
+      additionalProperties: false
+    PositionList:
+      type: object
+      description: The positions.
+      properties:
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+      required:
+        - positions
+      additionalProperties: false
+    Position:
+      type: object
+      description: A position members can hold in a semester.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - id
+        - displayName
+        - sortOrder
+      additionalProperties: false
+    MemberChoiceList:
+      type: object
+      description: The members that can hold a position.
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+            required:
+              - id
+              - name
+            additionalProperties: false
+      required:
+        - members
+      additionalProperties: false
+    PositionOrder:
+      type: object
+      description: The positions in their new order.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - ids
+      additionalProperties: false

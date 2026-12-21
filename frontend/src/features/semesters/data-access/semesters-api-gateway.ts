@@ -1,0 +1,91 @@
+import { ApiProblem } from "../../../core/network/public-api/api-problem";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type {
+  ChangeOutcome,
+  MemberChoice,
+  Position,
+  Semester,
+  SemesterWithAssignments,
+} from "../domain/model/semesters";
+import type { SemestersGateway } from "../domain/ports/semesters-gateway";
+import type { components, operations } from "./semesters-api-types";
+
+type Body<Operation extends keyof operations> =
+  operations[Operation]["requestBody"]["content"]["application/json"];
+type Schemas = components["schemas"];
+
+const UNPROCESSABLE = 422;
+/** SemestersErrorCode InvalidPeriod of the Semesters API spec. */
+const INVALID_PERIOD = 4;
+
+/**
+ * The SemestersGateway on the Semesters operations of the API (PRD 005).
+ * Business errors become a refused outcome; every other error is thrown.
+ */
+export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
+  const change = async <Operation extends keyof operations>(
+    operation: Operation,
+    body: Body<Operation>,
+  ): Promise<ChangeOutcome> => {
+    try {
+      await rpc.call<unknown>(operation, body);
+      return "done";
+    } catch (error) {
+      if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+        return error.code === INVALID_PERIOD ? "invalid-period" : "refused";
+      }
+      throw error;
+    }
+  };
+  return {
+    async semesters(): Promise<readonly Semester[]> {
+      const body: Body<"v1/semesters.list"> = {};
+      return (
+        await rpc.call<Schemas["SemesterList"]>("v1/semesters.list", body)
+      ).semesters;
+    },
+    semester(id): Promise<SemesterWithAssignments> {
+      const body: Body<"v1/semesters.get"> = { id };
+      return rpc.call<Schemas["SemesterDetails"]>("v1/semesters.get", body);
+    },
+    saveSemester(semester) {
+      return change("v1/semesters.save", { ...semester });
+    },
+    deleteSemester(id) {
+      return change("v1/semesters.delete", { id });
+    },
+    async positions(): Promise<readonly Position[]> {
+      const body: Body<"v1/semesters.positions.list"> = {};
+      return (
+        await rpc.call<Schemas["PositionList"]>(
+          "v1/semesters.positions.list",
+          body,
+        )
+      ).positions;
+    },
+    savePosition(position) {
+      return change("v1/semesters.positions.save", { ...position });
+    },
+    reorderPositions(ids) {
+      return change("v1/semesters.positions.reorder", { ids: [...ids] });
+    },
+    deletePosition(id) {
+      return change("v1/semesters.positions.delete", { id });
+    },
+    addAssignment(assignment) {
+      return change("v1/semesters.assignments.add", { ...assignment });
+    },
+    removeAssignment(assignment) {
+      return change("v1/semesters.assignments.remove", { ...assignment });
+    },
+    async members(): Promise<readonly MemberChoice[]> {
+      const body: Body<"v1/semesters.members.list"> = {};
+      return (
+        await rpc.call<Schemas["MemberChoiceList"]>(
+          "v1/semesters.members.list",
+          body,
+        )
+      ).members;
+    },
+  };
+}
