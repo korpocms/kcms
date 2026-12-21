@@ -109,3 +109,28 @@ export const SidePanel: Story = {
     await expect(args.onClose).toHaveBeenCalled();
   },
 };
+
+export const WithDelete: Story = {
+  args: { deleteAction: { label: "Löschen", onPress: fn() } },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // Each theme copy holds a dialog; only the topmost one takes input.
+    const remove = body.getAllByRole("button", { name: "Löschen" }).at(-1);
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.deleteAction?.onPress).toHaveBeenCalledTimes(1);
+    await expect(args.onSubmit).not.toHaveBeenCalled();
+  },
+};
+
+export const WithDeletePending: Story = {
+  args: {
+    submitState: "pending",
+    deleteAction: { label: "Löschen", onPress: fn() },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const remove of body.getAllByRole("button", { name: "Löschen" })) {
+      await expect(remove).toBeDisabled();
+    }
+  },
+};

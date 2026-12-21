@@ -6,3 +6,8 @@ export const fieldList = style({
   flexDirection: "column",
   gap: vars.space.element.relaxed,
 });
+
+/** Pushes the destructive action to the start, away from Save. */
+export const deleteSlot = style({
+  marginInlineEnd: "auto",
+});
