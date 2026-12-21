@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Core\Scheduler\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\Internal\StoredTime;
 use Psr\Log\LoggerInterface;
@@ -54,7 +55,7 @@ final readonly class ExpiryJob implements Job
 
                     return JobResult::MoreWork;
                 }
-                $batch = $this->persistence->executeStatement(
+                $batch = $this->executeStatement(
                     sprintf('DELETE FROM %s WHERE %s <= ? LIMIT %d', $table->table, $table->expiryColumn, self::BATCH_SIZE),
                     [$now],
                 );
@@ -71,5 +72,19 @@ final readonly class ExpiryJob implements Job
         if ($deleted > 0) {
             $this->logger->info('Expired rows deleted', ['table' => $table->table, 'rows' => $deleted]);
         }
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     */
+    private function executeStatement(string $sql, array $parameters = []): int
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+        }
+
+        return $affected;
     }
 }

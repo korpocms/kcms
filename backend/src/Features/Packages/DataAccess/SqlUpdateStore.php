@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\DataAccess;
 
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
+use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\PackageType;
@@ -26,7 +28,7 @@ final readonly class SqlUpdateStore implements UpdateStore
 
     public function ofPackage(string $packageId): array
     {
-        return array_map(self::update(...), $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' WHERE package_id = ? ORDER BY created_at DESC', [$packageId]));
+        return array_map(self::update(...), $this->fetchAll('SELECT * FROM '.self::TABLE.' WHERE package_id = ? ORDER BY created_at DESC', [$packageId]));
     }
 
     public function open(): array
@@ -39,7 +41,7 @@ final readonly class SqlUpdateStore implements UpdateStore
         // Open plugin updates of an earlier release are left alone: plugins are deferred.
         return array_map(
             self::update(...),
-            $this->persistence->fetchAll(
+            $this->fetchAll(
                 'SELECT * FROM '.self::TABLE.' WHERE package_type = ? AND status IN ('.implode(', ', array_fill(0, count($open), '?')).') ORDER BY created_at, id',
                 [PackageType::Core->value, ...$open],
             ),
@@ -48,14 +50,14 @@ final readonly class SqlUpdateStore implements UpdateStore
 
     public function find(string $id): ?PackageUpdate
     {
-        $rows = $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' WHERE id = ?', [$id]);
+        $rows = $this->fetchAll('SELECT * FROM '.self::TABLE.' WHERE id = ?', [$id]);
 
         return [] === $rows ? null : self::update($rows[0]);
     }
 
     public function save(PackageUpdate $update, \DateTimeImmutable $now): void
     {
-        $this->persistence->executeStatement(
+        $this->executeStatement(
             'INSERT INTO '.self::TABLE.' (id, package_id, package_type, from_version, to_version, source_id, entry, status, step, attempts, last_error, progress, step_started_at, retry_at, created_at, updated_at)'
             .' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             .' ON DUPLICATE KEY UPDATE status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
@@ -83,7 +85,7 @@ final readonly class SqlUpdateStore implements UpdateStore
 
     public function claim(string $id, UpdateStatus $expected, UpdateStatus $next, \DateTimeImmutable $now): bool
     {
-        return 1 === $this->persistence->executeStatement(
+        return 1 === $this->executeStatement(
             'UPDATE '.self::TABLE.' SET status = ?, step_started_at = ?, updated_at = ? WHERE id = ? AND status = ?',
             [$next->value, self::time($now), self::time($now), $id, $expected->value],
         );
@@ -191,5 +193,35 @@ final readonly class SqlUpdateStore implements UpdateStore
     private static function invalid(string $column): \UnexpectedValueException
     {
         return new \UnexpectedValueException(sprintf('Invalid %s in %s.', $column, self::TABLE));
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     */
+    private function executeStatement(string $sql, array $parameters = []): int
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+        }
+
+        return $affected;
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchAll(string $sql, array $parameters = []): array
+    {
+        $rows = $this->persistence->fetchAll($sql, $parameters);
+        if ($rows instanceof FetchAllFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
+        }
+
+        return $rows;
     }
 }

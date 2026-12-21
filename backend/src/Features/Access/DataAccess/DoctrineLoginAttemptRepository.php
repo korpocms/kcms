@@ -16,7 +16,7 @@ final readonly class DoctrineLoginAttemptRepository implements LoginAttemptRepos
 
     public function unexpiredFailures(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $now): FailedLogins
     {
-        $query = $this->persistence->entityManager()->createQueryBuilder()
+        $query = EntityManagers::of($this->persistence)->createQueryBuilder()
             ->from(LoginAttemptEntity::class, 'a')
             ->where('a.kind = :kind')
             ->andWhere('a.subjectHash = :subject')
@@ -33,14 +33,14 @@ final readonly class DoctrineLoginAttemptRepository implements LoginAttemptRepos
 
     public function addFailure(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $failedAt, \DateTimeImmutable $expiresAt): void
     {
-        $entityManager = $this->persistence->entityManager();
+        $entityManager = EntityManagers::of($this->persistence);
         $entityManager->persist(new LoginAttemptEntity($kind->value, $subjectHash, UtcTime::toStored($failedAt), UtcTime::toStored($expiresAt)));
         $entityManager->flush();
     }
 
     public function clear(LoginAttemptKind $kind, string $subjectHash): void
     {
-        $this->persistence->entityManager()->createQueryBuilder()
+        EntityManagers::of($this->persistence)->createQueryBuilder()
             ->delete(LoginAttemptEntity::class, 'a')
             ->where('a.kind = :kind')
             ->andWhere('a.subjectHash = :subject')

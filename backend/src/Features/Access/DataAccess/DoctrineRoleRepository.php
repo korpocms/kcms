@@ -18,7 +18,7 @@ final readonly class DoctrineRoleRepository implements RoleRepository
 
     public function builtin(BuiltinRole $role): ?Role
     {
-        $entity = $this->persistence->entityManager()->createQueryBuilder()
+        $entity = EntityManagers::of($this->persistence)->createQueryBuilder()
             ->select('r', 'p')
             ->from(RoleEntity::class, 'r')
             ->leftJoin('r.permissions', 'p')
@@ -33,7 +33,7 @@ final readonly class DoctrineRoleRepository implements RoleRepository
 
     public function ofUser(string $userId): array
     {
-        $user = $this->persistence->entityManager()->createQueryBuilder()
+        $user = EntityManagers::of($this->persistence)->createQueryBuilder()
             ->select('u', 'r', 'p')
             ->from(UserEntity::class, 'u')
             ->leftJoin('u.roles', 'r')

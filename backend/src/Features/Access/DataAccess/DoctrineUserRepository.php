@@ -16,26 +16,26 @@ final readonly class DoctrineUserRepository implements UserRepository
 
     public function byId(string $id): ?User
     {
-        $entity = $this->persistence->entityManager()->find(UserEntity::class, $id);
+        $entity = EntityManagers::of($this->persistence)->find(UserEntity::class, $id);
 
         return null === $entity ? null : self::toModel($entity);
     }
 
     public function byEmail(string $email): ?User
     {
-        $entity = $this->persistence->entityManager()->getRepository(UserEntity::class)->findOneBy(['email' => $email]);
+        $entity = EntityManagers::of($this->persistence)->getRepository(UserEntity::class)->findOneBy(['email' => $email]);
 
         return null === $entity ? null : self::toModel($entity);
     }
 
     public function count(): int
     {
-        return $this->persistence->entityManager()->getRepository(UserEntity::class)->count();
+        return EntityManagers::of($this->persistence)->getRepository(UserEntity::class)->count();
     }
 
     public function add(User $user, array $roleIds): void
     {
-        $entityManager = $this->persistence->entityManager();
+        $entityManager = EntityManagers::of($this->persistence);
         $entity = new UserEntity($user->id, $user->email, $user->displayName, $user->passwordHash, $user->blocked, UtcTime::toStored($user->createdAt));
         foreach ($roleIds as $roleId) {
             $entity->roles->add($entityManager->getReference(RoleEntity::class, $roleId) ?? throw new \LogicException('No role reference.'));
@@ -46,7 +46,7 @@ final readonly class DoctrineUserRepository implements UserRepository
 
     public function changePasswordHash(string $userId, string $passwordHash): void
     {
-        $entityManager = $this->persistence->entityManager();
+        $entityManager = EntityManagers::of($this->persistence);
         $entity = $entityManager->find(UserEntity::class, $userId);
         if (null !== $entity) {
             $entity->passwordHash = $passwordHash;

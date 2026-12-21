@@ -8,6 +8,8 @@ use Kcms\Core\Configuration\PublicApi\ConfigurationFileError;
 use Kcms\Core\Configuration\PublicApi\ConfigurationMalformed;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
+use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
@@ -55,14 +57,14 @@ final readonly class SqlSourceStore implements SourceStore
                 (bool) $row['official'],
                 new SourceTrust(self::string($row, 'root_public_key'), (int) self::scalar($row, 'highest_sequence'), (int) self::scalar($row, 'highest_key_version')),
             ),
-            $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' ORDER BY official DESC, url'),
+            $this->fetchAll('SELECT * FROM '.self::TABLE.' ORDER BY official DESC, url'),
         );
     }
 
     public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): void
     {
         // GREATEST keeps the accepted state from going back, whatever a caller passes.
-        $this->persistence->executeStatement(
+        $this->executeStatement(
             'UPDATE '.self::TABLE.' SET highest_sequence = GREATEST(highest_sequence, ?), highest_key_version = GREATEST(highest_key_version, ?),'
             .' checked_at = ?, last_error = ? WHERE id = ? AND root_public_key = ?',
             [
@@ -95,9 +97,9 @@ final readonly class SqlSourceStore implements SourceStore
                 throw new \UnexpectedValueException('Each source in repositories.php needs "url", "repository", and "rootPublicKey".');
             }
             $official = (bool) ($source['official'] ?? false);
-            $rows = $this->persistence->fetchAll('SELECT id, root_public_key FROM '.self::TABLE.' WHERE url = ?', [$source['url']]);
+            $rows = $this->fetchAll('SELECT id, root_public_key FROM '.self::TABLE.' WHERE url = ?', [$source['url']]);
             if ([] === $rows) {
-                $this->persistence->executeStatement(
+                $this->executeStatement(
                     'INSERT INTO '.self::TABLE.' (id, url, repository, root_public_key, official, highest_sequence, highest_key_version) VALUES (?, ?, ?, ?, ?, 0, 0)',
                     [self::newId(), $source['url'], $source['repository'], $source['rootPublicKey'], $official ? 1 : 0],
                 );
@@ -106,12 +108,12 @@ final readonly class SqlSourceStore implements SourceStore
             }
             if (($rows[0]['root_public_key'] ?? null) !== $source['rootPublicKey']) {
                 $this->logger->warning('Repository root key replaced from the configuration', ['url' => $source['url']]);
-                $this->persistence->executeStatement(
+                $this->executeStatement(
                     'UPDATE '.self::TABLE.' SET root_public_key = ?, highest_sequence = 0, highest_key_version = 0 WHERE url = ?',
                     [$source['rootPublicKey'], $source['url']],
                 );
             }
-            $this->persistence->executeStatement(
+            $this->executeStatement(
                 'UPDATE '.self::TABLE.' SET repository = ?, official = ? WHERE url = ?',
                 [$source['repository'], $official ? 1 : 0, $source['url']],
             );
@@ -143,5 +145,35 @@ final readonly class SqlSourceStore implements SourceStore
         $value = $row[$column] ?? null;
 
         return is_int($value) || is_string($value) ? $value : throw new \UnexpectedValueException(sprintf('Invalid column %s in %s.', $column, self::TABLE));
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     */
+    private function executeStatement(string $sql, array $parameters = []): int
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+        }
+
+        return $affected;
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchAll(string $sql, array $parameters = []): array
+    {
+        $rows = $this->persistence->fetchAll($sql, $parameters);
+        if ($rows instanceof FetchAllFailure) {
+            // Transitional (ADR 036): Features/Packages is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database query failed: SQLSTATE %s, error %d.', $rows->sqlState ?? 'unknown', $rows->errorCode));
+        }
+
+        return $rows;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Scheduler\Internal;
 
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 
 /**
@@ -28,12 +29,12 @@ final readonly class RunnerLock
     public function acquire(int $now, int $lifetimeSeconds): ?string
     {
         // The row normally comes from the migration; this recreates it.
-        $this->persistence->executeStatement(
+        $this->executeStatement(
             'INSERT IGNORE INTO '.self::TABLE.' (name, token, expires_at) VALUES (?, NULL, ?)',
             [self::NAME, StoredTime::toStored(0)],
         );
         $token = bin2hex(random_bytes(16));
-        $taken = $this->persistence->executeStatement(
+        $taken = $this->executeStatement(
             'UPDATE '.self::TABLE.' SET token = ?, expires_at = ? WHERE name = ? AND expires_at <= ?',
             [$token, StoredTime::toStored($now + $lifetimeSeconds), self::NAME, StoredTime::toStored($now)],
         );
@@ -43,9 +44,23 @@ final readonly class RunnerLock
 
     public function release(string $token): void
     {
-        $this->persistence->executeStatement(
+        $this->executeStatement(
             'UPDATE '.self::TABLE.' SET token = NULL, expires_at = ? WHERE name = ? AND token = ?',
             [StoredTime::toStored(0), self::NAME, $token],
         );
+    }
+
+    /**
+     * @param list<null|int|string> $parameters
+     */
+    private function executeStatement(string $sql, array $parameters = []): int
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            // Transitional (ADR 036): Core/Scheduler is migrated in a later slice.
+            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+        }
+
+        return $affected;
     }
 }

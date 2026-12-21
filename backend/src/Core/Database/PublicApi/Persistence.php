@@ -6,12 +6,16 @@ namespace Kcms\Core\Database\PublicApi;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception as DbalException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
 use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\PhpFilesAdapter;
+use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheArgumentException;
 
 /**
  * The handle to the installation's database (ADR 006). Assemblies pass it
@@ -37,27 +41,45 @@ final class Persistence
         private readonly array $entityDirectories = [],
     ) {}
 
+    /**
+     * The DBAL connection. It connects on its first query, so the errors of
+     * connecting come from the calls on it.
+     */
     public function connection(): Connection
     {
-        return $this->connection ??= DriverManager::getConnection([
-            'driver' => 'pdo_mysql',
-            'host' => $this->settings->host,
-            'port' => $this->settings->port,
-            'dbname' => $this->settings->name,
-            'user' => $this->settings->user,
-            'password' => $this->settings->password,
-            'charset' => 'utf8mb4',
-        ]);
+        if (null === $this->connection) {
+            try {
+                $this->connection = DriverManager::getConnection([
+                    'driver' => 'pdo_mysql',
+                    'host' => $this->settings->host,
+                    'port' => $this->settings->port,
+                    'dbname' => $this->settings->name,
+                    'user' => $this->settings->user,
+                    'password' => $this->settings->password,
+                    'charset' => 'utf8mb4',
+                ]);
+            } catch (DbalException $e) {
+                throw new Unrecoverable('pdo_mysql is a driver DBAL knows', $e);
+            }
+        }
+
+        return $this->connection;
     }
 
-    public function entityManager(): EntityManagerInterface
+    #[\NoDiscard]
+    public function entityManager(): EntityManagerFailure|EntityManagerInterface
     {
         if (null === $this->entityManager) {
             // The development checkout changes its mapping all the time, so
             // it keeps the metadata in memory instead of the generation cache.
-            $cache = $this->developmentMode
-                ? new ArrayAdapter()
-                : new PhpFilesAdapter('doctrine', 0, $this->cacheDirectory);
+            try {
+                $cache = $this->developmentMode
+                    ? new ArrayAdapter()
+                    : new PhpFilesAdapter('doctrine', 0, $this->cacheDirectory);
+            } catch (CacheArgumentException) {
+                // The namespace is fixed, so only the directory can be refused: its path is too long for Windows.
+                return EntityManagerFailure::CacheDirectoryUnusable;
+            }
             $configuration = ORMSetup::createAttributeMetadataConfig(
                 paths: $this->entityDirectories,
                 isDevMode: $this->developmentMode,
@@ -78,9 +100,14 @@ final class Persistence
      *
      * @param list<null|int|string> $parameters
      */
-    public function executeStatement(string $sql, array $parameters = []): int
+    #[\NoDiscard]
+    public function executeStatement(string $sql, array $parameters = []): ExecuteStatementFailure|int
     {
-        return (int) $this->connection()->executeStatement($sql, $parameters);
+        try {
+            return (int) $this->connection()->executeStatement($sql, $parameters);
+        } catch (DbalException $e) {
+            return new ExecuteStatementFailure(self::sqlState($e), $e->getCode());
+        }
     }
 
     /**
@@ -89,11 +116,16 @@ final class Persistence
      *
      * @param list<null|int|string> $parameters
      *
-     * @return list<array<string, mixed>>
+     * @return FetchAllFailure|list<array<string, mixed>>
      */
-    public function fetchAll(string $sql, array $parameters = []): array
+    #[\NoDiscard]
+    public function fetchAll(string $sql, array $parameters = []): array|FetchAllFailure
     {
-        return $this->connection()->fetchAllAssociative($sql, $parameters);
+        try {
+            return $this->connection()->fetchAllAssociative($sql, $parameters);
+        } catch (DbalException $e) {
+            return new FetchAllFailure(self::sqlState($e), $e->getCode());
+        }
     }
 
     /**
@@ -105,8 +137,13 @@ final class Persistence
             $this->connection()->executeQuery('SELECT 1')->fetchOne();
 
             return true;
-        } catch (\Throwable) {
+        } catch (DbalException) {
             return false;
         }
+    }
+
+    private static function sqlState(DbalException $error): ?string
+    {
+        return $error instanceof DriverException ? $error->getSQLState() : null;
     }
 }

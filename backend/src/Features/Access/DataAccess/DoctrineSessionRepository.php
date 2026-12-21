@@ -16,7 +16,7 @@ final readonly class DoctrineSessionRepository implements SessionRepository
 
     public function add(Session $session): void
     {
-        $entityManager = $this->persistence->entityManager();
+        $entityManager = EntityManagers::of($this->persistence);
         $entityManager->persist(new SessionEntity(
             $session->tokenHash,
             $entityManager->getReference(UserEntity::class, $session->userId) ?? throw new \LogicException('No user reference.'),
@@ -29,7 +29,7 @@ final readonly class DoctrineSessionRepository implements SessionRepository
 
     public function unexpired(string $tokenHash, \DateTimeImmutable $now): ?Session
     {
-        $entity = $this->persistence->entityManager()->createQueryBuilder()
+        $entity = EntityManagers::of($this->persistence)->createQueryBuilder()
             ->select('s')
             ->from(SessionEntity::class, 's')
             ->where('s.tokenHash = :hash')
@@ -51,7 +51,7 @@ final readonly class DoctrineSessionRepository implements SessionRepository
 
     public function touch(string $tokenHash, \DateTimeImmutable $lastSeenAt, \DateTimeImmutable $expiresAt): void
     {
-        $this->persistence->entityManager()->createQueryBuilder()
+        EntityManagers::of($this->persistence)->createQueryBuilder()
             ->update(SessionEntity::class, 's')
             ->set('s.lastSeenAt', ':lastSeenAt')
             ->set('s.expiresAt', ':expiresAt')
@@ -66,7 +66,7 @@ final readonly class DoctrineSessionRepository implements SessionRepository
 
     public function delete(string $tokenHash): void
     {
-        $this->persistence->entityManager()->createQueryBuilder()
+        EntityManagers::of($this->persistence)->createQueryBuilder()
             ->delete(SessionEntity::class, 's')
             ->where('s.tokenHash = :hash')
             ->setParameter('hash', $tokenHash)
