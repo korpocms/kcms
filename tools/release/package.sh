@@ -66,6 +66,7 @@ echo "==> Staging package contents"
 mkdir -p "$stage/backend"
 cp backend/composer.json "$stage/backend/"
 cp backend/bootstrap.php "$stage/backend/"
+cp -R backend/bin "$stage/backend/"
 cp -R backend/vendor "$stage/backend/"
 if [ -d backend/src ]; then
     cp -R backend/src "$stage/backend/"
