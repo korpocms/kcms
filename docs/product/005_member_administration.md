@@ -77,6 +77,24 @@ hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
 held.
 
+### Positions no longer in use are archived
+
+A position that has been held cannot be deleted, so the history of
+past semesters stays complete. A position the association no longer
+uses, such as a former "Datenbankwart", is archived instead: its menu
+offers "Archivieren", and "Wiederherstellen" brings it back unchanged.
+Archiving is always allowed, also while someone holds the position.
+
+An archived position is only hidden where positions are chosen: it can
+no longer be assigned in any semester, and the server rejects a new
+assignment. Everything that exists stays as it is: its holders in past,
+current, and future semesters remain listed and can still be removed,
+they keep its permissions in the semester they hold it, a Charge can
+still be discharged, and its Kürzel stays reserved and is still written
+behind its holders' names. The list of positions hides archived ones
+unless "Archivierte anzeigen" is selected; they then follow the active
+ones, sorted by name, and take no part in the sort order.
+
 ### The Convent discharges Chargen
 
 Each Charge held in a semester is either discharged ("dechargiert") or
@@ -180,8 +198,8 @@ not as a rule for all members.
 ## Scope
 
 -   In scope: members with names, statuses with history and
-    permissions, semesters, positions with permissions, and their
-    assignment per semester.
+    permissions, semesters, positions with permissions, archiving of
+    positions, and their assignment per semester.
 -   Later step, once the member administration is approved: popups in
     the design system, the member details page in the management area,
     the profile page with an edit popup per section, "My profile",
