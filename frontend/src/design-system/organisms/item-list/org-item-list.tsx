@@ -12,7 +12,6 @@ import {
   entry,
   firstLine,
   item,
-  optionBadges,
   placeholder,
   placeholderDetail,
   placeholderLabel,
@@ -149,6 +148,7 @@ export function OrgItemList(props: {
             <AtomListOption
               label={listItem.label}
               detail={listItem.detail}
+              end={badges(listItem)}
               isSelected={listItem.id === props.selectedId}
               onPress={() => onSelect(listItem.id)}
               onMove={
@@ -162,9 +162,6 @@ export function OrgItemList(props: {
                     }
               }
             />
-          )}
-          {onSelect !== undefined && listItem.badges !== undefined && (
-            <div className={optionBadges}>{badges(listItem)}</div>
           )}
           {action !== undefined && (
             <AtomButton

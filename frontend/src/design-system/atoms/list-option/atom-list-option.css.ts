@@ -3,9 +3,8 @@ import { vars } from "../../tokens/contract.css.ts";
 
 export const option = style({
   display: "flex",
-  flexDirection: "column",
   alignItems: "flex-start",
-  justifyContent: "center",
+  gap: vars.space.element.compact,
   width: "100%",
   minWidth: 0,
   minHeight: vars.size.interaction.regular,
@@ -67,4 +66,18 @@ export const detail = style({
   selectors: {
     [`${selected} &`]: { color: "inherit" },
   },
+});
+
+export const text = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  flex: 1,
+  minWidth: 0,
+});
+
+export const end = style({
+  display: "flex",
+  flexShrink: 0,
+  gap: vars.space.element.compact,
 });

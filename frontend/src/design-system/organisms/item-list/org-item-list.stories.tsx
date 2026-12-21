@@ -94,7 +94,7 @@ export const SelectableWithBadges: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Gesperrt")).toHaveLength(2);
     const [option] = canvas.getAllByRole("button", { name: /Max Muster/ });
-    await expect(option).not.toHaveTextContent("Gesperrt");
+    await expect(option).toHaveTextContent("Gesperrt");
   },
 };
 

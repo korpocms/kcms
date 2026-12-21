@@ -1,20 +1,24 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   detail as detailText,
+  end as endSlot,
   label as labelText,
   option,
   selected,
+  text,
 } from "./atom-list-option.css.ts";
 
 /**
  * An entry of a list that can be chosen, with an optional second line.
  * The chosen entry is marked as current for assistive technology. With
  * onMove, Alt with the up or down arrow moves the entry by one place, so
- * a list that can be reordered by dragging works by keyboard too.
+ * a list that can be reordered by dragging works by keyboard too. `end`
+ * shows inside the entry, at the end of its first line, such as badges.
  */
 export function AtomListOption(props: {
   label: string;
   detail?: string;
+  end?: ReactNode;
   isSelected: boolean;
   onPress: () => void;
   onMove?: (direction: "up" | "down") => void;
@@ -39,10 +43,13 @@ export function AtomListOption(props: {
         }
       }}
     >
-      <span className={labelText}>{props.label}</span>
-      {props.detail !== undefined && (
-        <span className={detailText}>{props.detail}</span>
-      )}
+      <span className={text}>
+        <span className={labelText}>{props.label}</span>
+        {props.detail !== undefined && (
+          <span className={detailText}>{props.detail}</span>
+        )}
+      </span>
+      {props.end !== undefined && <span className={endSlot}>{props.end}</span>}
     </button>
   );
 }
