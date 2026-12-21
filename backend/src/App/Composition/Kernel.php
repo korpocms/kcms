@@ -746,7 +746,7 @@ final class Kernel
             static function (\Throwable $error) use ($log): Response {
                 $log->channel('kernel')->critical('Request failed', ['exception' => $error]);
 
-                return Problem::internalError()->toResponse();
+                return Problem::internalError()->toResponse()->withHeader(self::CORRELATION_HEADER, $log->correlationId());
             },
         );
 

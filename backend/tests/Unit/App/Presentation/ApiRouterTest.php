@@ -91,14 +91,11 @@ final class ApiRouterTest extends TestCase
         self::assertStringContainsString('"code":7', $response->body);
     }
 
-    public function testUnexpectedErrorsAreLoggedButNotShown(): void
+    public function testCrashesAreLeftToTheCrashHandler(): void
     {
-        $response = $this->router()->handle(new Request('POST', '/api/v1/members.delete', self::SAME_ORIGIN, '{}'));
+        $this->expectExceptionObject(new \RuntimeException('SQLSTATE[42S02] table missing'));
 
-        self::assertSame(500, $response->status);
-        self::assertStringNotContainsString('SQLSTATE', $response->body);
-        self::assertSame('error', $this->logger->records[0][0]);
-        self::assertInstanceOf(\RuntimeException::class, $this->logger->records[0][2]['exception']);
+        $this->router()->handle(new Request('POST', '/api/v1/members.delete', self::SAME_ORIGIN, '{}'));
     }
 
     private function router(): ApiRouter

@@ -14,8 +14,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Routes every request below /api/ (ADR 032): body size, Origin check,
- * authentication of the request's principal, then the operation registry. Errors become problem details; unexpected
- * errors are logged and answered with 500 without details.
+ * authentication of the request's principal, then the operation registry.
+ * Failures become problem details. A crash is left to the crash handler of
+ * the kernel, which logs it and answers with 500 without details.
  */
 final readonly class ApiRouter
 {
@@ -39,12 +40,7 @@ final readonly class ApiRouter
 
     public function handle(Request $request): Response
     {
-        try {
-            $response = $this->route($request);
-        } catch (\Throwable $error) {
-            $this->logger->error('API request failed', ['exception' => $error]);
-            $response = Problem::internalError()->toResponse();
-        }
+        $response = $this->route($request);
 
         // Request log (ADR 032): operation and status, never the body.
         $this->logger->info('API request handled', [
