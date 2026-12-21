@@ -62,7 +62,7 @@ function content(
     case "sent":
       return (
         <OrgEmptyState
-          glyph={glyphs.info}
+          glyph={glyphs.check}
           title={messages.sentTitle}
           message={messages.sentMessage}
           link={{ label: messages.toLogin, href: props.loginHref }}
@@ -85,9 +85,11 @@ function form(
     label: string,
     type: "text" | "email" | "date",
     autoComplete: "email" | "given-name" | "family-name" | "bday",
+    hint?: string,
   ): ReactNode => (
     <MolTextField
       label={label}
+      hint={hint}
       type={type}
       autoComplete={autoComplete}
       isRequired={true}
@@ -104,10 +106,16 @@ function form(
       notice={notice(props.state.status, messages)}
       fields={
         <>
-          {field("email", messages.email, "email", "email")}
+          {field("email", messages.email, "email", "email", messages.emailHint)}
           {field("firstName", messages.firstName, "text", "given-name")}
           {field("lastName", messages.lastName, "text", "family-name")}
-          {field("birthday", messages.birthday, "date", "bday")}
+          {field(
+            "birthday",
+            messages.birthday,
+            "date",
+            "bday",
+            messages.birthdayHint,
+          )}
           <AtomHoneypot
             label={messages.honeypot}
             value={props.state.honeypot}

@@ -4,15 +4,25 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
+import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import {
+  type DataSectionRow,
+  OrgDataSection,
+} from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { registrationMessages } from "../messages/registration-messages";
 
@@ -50,9 +60,21 @@ export type MemberChoice = {
 };
 
 /**
+ * A decision that just succeeded, shown once as a toast. key names one
+ * occurrence, so the same decision twice shows the toast twice.
+ */
+export type RequestsToast =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "done";
+      readonly key: string;
+      readonly decision: "created" | "archived";
+    };
+
+/**
  * What the request administration shows. memberChoice is the chosen
  * member's ID or NEW_MEMBER; members is empty when the caller may not see
- * them.
+ * them. confirmArchive is open while archiving waits for confirmation.
  */
 export type RequestsState = {
   readonly shown: RequestsShown;
@@ -67,22 +89,19 @@ export type RequestsState = {
   readonly members: readonly MemberChoice[];
   readonly notice:
     | "none"
-    | "saved"
     | "email-taken"
     | "member-has-account"
     | "not-permitted"
     | "refused"
     | "failed";
+  readonly confirmArchive: "closed" | "open";
+  readonly toast: RequestsToast;
   readonly busy: ButtonState;
 };
 
 type Messages = (typeof registrationMessages)["de-DE"]["requests"];
 
-/**
- * The pending registration requests next to the chosen one, from which
- * an account and a member are created, or which is archived.
- */
-export function RequestsView(props: {
+type Props = {
   state: RequestsState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
@@ -90,12 +109,26 @@ export function RequestsView(props: {
   onMemberChange: (memberId: string) => void;
   onCreate: () => void;
   onArchive: () => void;
-}): ReactElement {
+  onArchiveConfirm: () => void;
+  onArchiveCancel: () => void;
+};
+
+/**
+ * The pending registration requests next to the chosen one, from which
+ * an account and a member are created, or which is archived after a
+ * confirmation.
+ */
+export function RequestsView(props: Props): ReactElement {
   const messages = useMessages(registrationMessages).requests;
   const format = useFormat();
   return (
     <TemplateMasterDetail
-      navigation={props.navigation}
+      navigation={
+        <>
+          {props.navigation}
+          <OrgPageHeader title={messages.title} description={messages.lead} />
+        </>
+      }
       master={
         <>
           <AtomSelect
@@ -111,6 +144,7 @@ export function RequestsView(props: {
         <>
           {notice(props.state.notice, messages)}
           {detail(props, messages, format)}
+          <AtomToast state={toast(props.state.toast, messages)} />
         </>
       }
     />
@@ -125,14 +159,21 @@ function requestList(
 ): ReactNode {
   switch (state.list.kind) {
     case "loading":
-      return <AtomText text={messages.loading} font="body" />;
+      return (
+        <OrgItemList
+          label={messages.list}
+          emptyText={emptyTitle(state.shown, messages)}
+          items={[]}
+          loadingLabel={messages.loading}
+        />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.loadFailed} />;
     case "loaded":
       return (
         <OrgItemList
           label={messages.list}
-          emptyText={emptyText(state.shown, messages)}
+          emptyText={emptyTitle(state.shown, messages)}
           items={state.list.requests.map((request) => ({
             id: request.id,
             label: request.name,
@@ -145,21 +186,11 @@ function requestList(
   }
 }
 
-function detail(
-  props: Parameters<typeof RequestsView>[0],
-  messages: Messages,
-  format: Format,
-): ReactNode {
+function detail(props: Props, messages: Messages, format: Format): ReactNode {
   const selected = props.state.selected;
   switch (selected.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.nothingSelectedTitle}
-          message={messages.nothingSelectedMessage}
-        />
-      );
+      return placeholder(props.state, messages);
     case "request":
       return (
         <>
@@ -168,69 +199,168 @@ function detail(
             message={selected.request.email}
             titleElement="h2"
           />
-          <AtomText
-            text={messages.birthday(
-              format.date(selected.request.birthday, "long"),
-            )}
-            font="body"
+          {statusBadge(selected.request, messages)}
+          <OrgDataSection
+            title={messages.details}
+            rows={detailRows(selected.request, messages, format)}
           />
-          <AtomText
-            text={messages.submittedOn(
-              format.dateTime(selected.request.submittedAt, "long"),
-            )}
-            font="body"
-          />
-          {decision(props, selected.request, messages, format)}
+          {decision(props, selected.request, messages)}
         </>
       );
   }
 }
 
-function decision(
-  props: Parameters<typeof RequestsView>[0],
+function placeholder(state: RequestsState, messages: Messages): ReactNode {
+  switch (state.list.kind) {
+    case "loading":
+      return <AtomSkeleton shape="block" />;
+    case "failed":
+      return null;
+    case "loaded":
+      switch (state.list.requests.length > 0) {
+        case true:
+          return (
+            <OrgEmptyState
+              glyph={glyphs.info}
+              title={messages.nothingSelectedTitle}
+              message={messages.nothingSelectedMessage}
+            />
+          );
+        case false:
+          return (
+            <OrgEmptyState
+              glyph={glyphs.check}
+              title={emptyTitle(state.shown, messages)}
+              message={emptyMessage(state.shown, messages)}
+            />
+          );
+      }
+  }
+}
+
+function statusBadge(request: RequestEntry, messages: Messages): ReactNode {
+  switch (request.status.kind) {
+    case "open":
+      return <AtomBadge label={messages.statusOpen} tone="primary" />;
+    case "archived":
+      return <AtomBadge label={messages.statusArchived} tone="neutral" />;
+  }
+}
+
+function detailRows(
   request: RequestEntry,
   messages: Messages,
   format: Format,
+): readonly DataSectionRow[] {
+  const rows: DataSectionRow[] = [
+    { label: messages.email, value: request.email },
+    { label: messages.birthday, value: format.date(request.birthday, "long") },
+    {
+      label: messages.submittedAt,
+      value: format.dateTime(request.submittedAt, "long"),
+    },
+  ];
+  switch (request.status.kind) {
+    case "open":
+      return rows;
+    case "archived":
+      return [
+        ...rows,
+        {
+          label: messages.archivedAt,
+          value: format.dateTime(request.status.archivedAt, "long"),
+        },
+      ];
+  }
+}
+
+function decision(
+  props: Props,
+  request: RequestEntry,
+  messages: Messages,
 ): ReactNode {
   switch (request.status.kind) {
     case "archived":
-      return (
-        <AtomText
-          text={messages.archivedOn(
-            format.dateTime(request.status.archivedAt, "long"),
-          )}
-          font="body"
-        />
-      );
+      return null;
     case "open":
       return (
         <>
-          <AtomSelect
-            label={messages.member}
-            value={props.state.memberChoice}
-            options={[
-              { value: NEW_MEMBER, label: messages.newMember },
-              ...props.state.members.map((member) => ({
-                value: member.id,
-                label: member.name,
-              })),
-            ]}
-            onChange={props.onMemberChange}
+          <OrgForm
+            title={messages.decisionTitle}
+            description={messages.decisionDescription}
+            titleElement="h3"
+            fields={
+              <AtomSelect
+                label={messages.member}
+                value={props.state.memberChoice}
+                options={[
+                  { value: NEW_MEMBER, label: messages.newMember },
+                  ...props.state.members.map((member) => ({
+                    value: member.id,
+                    label: member.name,
+                  })),
+                ]}
+                onChange={props.onMemberChange}
+              />
+            }
+            submitLabel={messages.create}
+            submitState={props.state.busy}
+            onSubmit={props.onCreate}
+            footer={
+              <AtomButton
+                label={messages.archive}
+                appearance="secondary"
+                state={props.state.busy}
+                onPress={props.onArchive}
+              />
+            }
           />
-          <AtomButton
-            label={messages.create}
-            appearance="primary"
-            state={props.state.busy}
-            onPress={props.onCreate}
-          />
-          <AtomButton
-            label={messages.archive}
-            appearance="secondary"
-            state={props.state.busy}
-            onPress={props.onArchive}
+          <OrgConfirmDialog
+            isOpen={isOpen(props.state.confirmArchive)}
+            title={messages.archiveConfirmTitle}
+            description={messages.archiveConfirmDescription(request.name)}
+            confirmLabel={messages.archive}
+            cancelLabel={messages.cancel}
+            confirmState={props.state.busy}
+            onConfirm={props.onArchiveConfirm}
+            onClose={props.onArchiveCancel}
           />
         </>
       );
+  }
+}
+
+function isOpen(confirm: RequestsState["confirmArchive"]): boolean {
+  switch (confirm) {
+    case "open":
+      return true;
+    case "closed":
+      return false;
+  }
+}
+
+function toast(toast: RequestsToast, messages: Messages): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "done":
+      return {
+        status: "shown",
+        key: toast.key,
+        message: doneMessage(toast.decision, messages),
+      };
+  }
+}
+
+function doneMessage(
+  decision: "created" | "archived",
+  messages: Messages,
+): string {
+  switch (decision) {
+    case "created":
+      return messages.created;
+    case "archived":
+      return messages.archived;
   }
 }
 
@@ -243,12 +373,21 @@ function shownOptions(
   ];
 }
 
-function emptyText(shown: RequestsShown, messages: Messages): string {
+function emptyTitle(shown: RequestsShown, messages: Messages): string {
   switch (shown) {
     case "open":
       return messages.empty;
     case "archived":
       return messages.emptyArchived;
+  }
+}
+
+function emptyMessage(shown: RequestsShown, messages: Messages): string {
+  switch (shown) {
+    case "open":
+      return messages.emptyMessage;
+    case "archived":
+      return messages.emptyArchivedMessage;
   }
 }
 
@@ -285,8 +424,6 @@ function notice(
   switch (notice) {
     case "none":
       return null;
-    case "saved":
-      return <MolNotice tone="info" text={messages.saved} />;
     case "email-taken":
       return <MolNotice tone="danger" text={messages.emailTaken} />;
     case "member-has-account":

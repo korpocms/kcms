@@ -41,6 +41,8 @@ const loaded: RequestsState = {
     { id: "m-2", name: "David Dorn" },
   ],
   notice: "none",
+  confirmArchive: "closed",
+  toast: { kind: "none" },
   busy: "enabled",
 };
 
@@ -59,6 +61,8 @@ const meta = preview.meta({
     onMemberChange: fn(),
     onCreate: fn(),
     onArchive: fn(),
+    onArchiveConfirm: fn(),
+    onArchiveCancel: fn(),
   },
 });
 
@@ -84,7 +88,7 @@ export const Selected = meta.story({
     await expect(member).toHaveTextContent("Neues Mitglied anlegen");
     await userEvent.selectOptions(member, "m-2");
     await expect(args.onMemberChange).toHaveBeenCalledWith("m-2");
-    const [create] = canvas.getAllByRole("button", { name: "Anlegen" });
+    const [create] = canvas.getAllByRole("button", { name: "Konto anlegen" });
     await userEvent.click(create);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
     const [archive] = canvas.getAllByRole("button", { name: "Archivieren" });
@@ -113,8 +117,55 @@ export const EmailTaken = meta.story({
   },
 });
 
-export const Saved = meta.story({
-  args: { state: { ...loaded, notice: "saved" } },
+export const Created = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      toast: { kind: "done", key: "t-1", decision: "created" },
+    },
+  },
+  play: async ({ canvas }) => {
+    for (const status of canvas.getAllByRole("status")) {
+      await expect(status).toHaveTextContent("Konto angelegt.");
+    }
+  },
+});
+
+export const Archived = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      toast: { kind: "done", key: "t-2", decision: "archived" },
+    },
+  },
+});
+
+export const ConfirmArchive = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      confirmArchive: "open",
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [cancel] = await canvas.findAllByRole("button", {
+      name: "Abbrechen",
+    });
+    await expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    await expect(args.onArchiveCancel).toHaveBeenCalled();
+  },
+});
+
+export const Deciding = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      busy: "pending",
+    },
+  },
 });
 
 export const Empty = meta.story({
@@ -122,7 +173,11 @@ export const Empty = meta.story({
 });
 
 export const Loading = meta.story({
-  args: { state: { ...loaded, list: { kind: "loading" }, notice: "refused" } },
+  args: { state: { ...loaded, list: { kind: "loading" } } },
+});
+
+export const Refused = meta.story({
+  args: { state: { ...loaded, notice: "refused" } },
 });
 
 export const Failed = meta.story({
@@ -198,8 +253,11 @@ export const ArchivedSelected = meta.story({
     state: { ...archived, selected: { kind: "request", request: archivedBen } },
   },
   play: async ({ canvas }) => {
+    for (const badge of canvas.getAllByText("Archiviert am")) {
+      await expect(badge).toBeVisible();
+    }
     await expect(
-      canvas.queryAllByRole("button", { name: "Anlegen" }),
+      canvas.queryAllByRole("button", { name: "Konto anlegen" }),
     ).toHaveLength(0);
     await expect(
       canvas.queryAllByRole("combobox", { name: "Mitglied" }),
@@ -212,7 +270,7 @@ export const ArchivedEmpty = meta.story({
     state: { ...archived, list: { kind: "loaded", requests: [] } },
   },
   play: async ({ canvas }) => {
-    for (const text of canvas.getAllByText("Keine archivierten Anträge.")) {
+    for (const text of canvas.getAllByText("Keine archivierten Anträge")) {
       await expect(text).toBeVisible();
     }
   },

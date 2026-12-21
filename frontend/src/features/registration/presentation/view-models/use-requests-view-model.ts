@@ -10,11 +10,17 @@ import {
   type RequestEntry,
   type RequestsShown,
   type RequestsState,
+  type RequestsToast,
 } from "../views/requests-view";
 import {
   ARCHIVED_REQUESTS_QUERY_KEY,
   REQUESTS_QUERY_KEY,
 } from "./requests-query";
+
+type Decision = {
+  readonly kind: "created" | "archived";
+  readonly run: () => Promise<RegistrationDecisionResult>;
+};
 
 const MEMBER_CHOICES_QUERY_KEY = ["registration", "member-choices"] as const;
 
@@ -28,6 +34,9 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const [notice, setNotice] = useState<RequestsState["notice"]>("none");
   const [memberChoice, setMemberChoice] = useState<string>(NEW_MEMBER);
   const [shown, setShown] = useState<RequestsShown>("open");
+  const [confirmArchive, setConfirmArchive] =
+    useState<RequestsState["confirmArchive"]>("closed");
+  const [toast, setToast] = useState<RequestsToast>({ kind: "none" });
   const openRequests = useQuery({
     queryKey: REQUESTS_QUERY_KEY,
     queryFn: () => facade.requests(false),
@@ -44,10 +53,22 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     queryFn: () => facade.memberChoices(),
   });
   const decide = useMutation({
-    mutationFn: (run: () => Promise<RegistrationDecisionResult>) => run(),
-    onSuccess: (result) => setNotice(result === "done" ? "saved" : result),
+    mutationFn: (decision: Decision) => decision.run(),
+    onSuccess: (result, decision) => {
+      if (result === "done") {
+        setNotice("none");
+        setToast({
+          kind: "done",
+          key: crypto.randomUUID(),
+          decision: decision.kind,
+        });
+        return;
+      }
+      setNotice(result);
+    },
     onError: () => setNotice("failed"),
     onSettled: () => {
+      setConfirmArchive("closed");
       setMemberChoice(NEW_MEMBER);
       void queryClient.invalidateQueries({ queryKey: REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({
@@ -74,12 +95,17 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     memberChoice,
     members: Array.isArray(memberChoices.data) ? memberChoices.data : [],
     notice,
+    confirmArchive,
+    toast,
     busy: decide.isPending ? "pending" : "enabled",
   };
 
-  const run = (action: (id: string) => Promise<RegistrationDecisionResult>) => {
+  const run = (
+    kind: Decision["kind"],
+    action: (id: string) => Promise<RegistrationDecisionResult>,
+  ) => {
     if (selected !== undefined && !decide.isPending) {
-      decide.mutate(() => action(selected.id));
+      decide.mutate({ kind, run: () => action(selected.id) });
     }
   };
 
@@ -87,6 +113,7 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     state,
     onSelect: (id: string) => {
       setSelectedId(id);
+      setConfirmArchive("closed");
       setMemberChoice(NEW_MEMBER);
       setNotice("none");
     },
@@ -97,10 +124,12 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     },
     onMemberChange: setMemberChoice,
     onCreate: () =>
-      run((id) =>
+      run("created", (id) =>
         facade.create(id, memberChoice === NEW_MEMBER ? null : memberChoice),
       ),
-    onArchive: () => run((id) => facade.archive(id)),
+    onArchive: () => setConfirmArchive("open"),
+    onArchiveConfirm: () => run("archived", (id) => facade.archive(id)),
+    onArchiveCancel: () => setConfirmArchive("closed"),
   };
 }
 
