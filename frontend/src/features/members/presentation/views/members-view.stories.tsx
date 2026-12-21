@@ -1,0 +1,335 @@
+import { expect, fn, userEvent, within } from "storybook/test";
+import preview from "../../../../../.storybook/preview";
+import {
+  type MemberDetailState,
+  type MembersState,
+  MembersView,
+} from "./members-view";
+
+const loaded: MembersState = {
+  list: {
+    kind: "loaded",
+    members: [
+      {
+        id: "m-1",
+        name: "Max Muster",
+        status: { kind: "status", name: "Bursch" },
+      },
+      { id: "m-2", name: "Erika Beispiel", status: { kind: "none" } },
+    ],
+  },
+  selectedId: undefined,
+  detail: { kind: "none" },
+  dialog: { kind: "none" },
+  notice: "none",
+  busy: "enabled",
+};
+
+const maxMuster: MemberDetailState = {
+  kind: "existing",
+  title: "Max Muster",
+  firstName: "Max",
+  lastName: "Muster",
+  history: [
+    {
+      id: "c-1",
+      status: { kind: "status", name: "Fux" },
+      since: "2020-10-15",
+    },
+    { id: "c-2", status: { kind: "unknown" }, since: "2021-06-20" },
+  ],
+  canManageStatusChanges: true,
+  account: { kind: "account", name: "Max Muster", email: "max@verein.example" },
+  fieldGroups: {
+    kind: "loaded",
+    groups: [
+      {
+        key: "kartellverband",
+        title: "Kartellverband",
+        rows: [
+          {
+            label: "KV-Nummer",
+            value: { kind: "value", text: "A123" },
+          },
+        ],
+        links: [
+          {
+            label: "Profil im KV-Intern",
+            href: "https://kv-intern.example/bundesbrueder/A123",
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const meta = preview.meta({
+  title: "Features/Members/Members",
+  component: MembersView,
+  parameters: {
+    layout: "fullscreen",
+    overlay: true,
+    screenshot: { widths: [390, 1280] },
+  },
+  args: {
+    state: loaded,
+    navigation: null,
+    onSelect: fn(),
+    onCreate: fn(),
+    onEditNames: fn(),
+    onDelete: fn(),
+    onAddStatusChange: fn(),
+    onEditStatusChange: fn(),
+    onRemoveStatusChange: fn(),
+    onEditFields: fn(),
+    onEditAccount: fn(),
+    onAccountChange: fn(),
+    onFirstNameChange: fn(),
+    onLastNameChange: fn(),
+    onStatusChange: fn(),
+    onSinceChange: fn(),
+    onFieldChange: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
+  },
+});
+
+export const NothingSelected = meta.story({
+  play: async ({ args, canvas }) => {
+    const [member] = canvas.getAllByRole("button", { name: /Max Muster/ });
+    await userEvent.click(member);
+    await expect(args.onSelect).toHaveBeenCalledWith("m-1");
+  },
+});
+
+export const Loading = meta.story({
+  args: { state: { ...loaded, list: { kind: "loading" } } },
+});
+
+export const DataRecord = meta.story({
+  args: {
+    state: { ...loaded, selectedId: "m-1", notice: "saved", detail: maxMuster },
+  },
+  play: async ({ args, canvas }) => {
+    const [history] = canvas.getAllByRole("list", { name: "Statusverlauf" });
+    const [edit] = within(history as HTMLElement).getAllByRole("button", {
+      name: "Bearbeiten",
+    });
+    await userEvent.click(edit);
+    await expect(args.onEditStatusChange).toHaveBeenCalledWith("c-1");
+    const [remove] = canvas.getAllByRole("button", { name: "Entfernen" });
+    await userEvent.click(remove);
+    await expect(args.onRemoveStatusChange).toHaveBeenCalledWith("c-1");
+    const [heading] = canvas.getAllByRole("heading", {
+      name: "Kartellverband",
+    });
+    const section = heading.closest("section");
+    await expect(section).not.toBeNull();
+    await userEvent.click(
+      within(section as HTMLElement).getByRole("button", {
+        name: "Bearbeiten",
+      }),
+    );
+    await expect(args.onEditFields).toHaveBeenCalledWith("kartellverband");
+  },
+});
+
+export const WithoutStatusPermissions = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: {
+        ...maxMuster,
+        canManageStatusChanges: false,
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Entfernen" }),
+    ).toHaveLength(0);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Status eintragen" }),
+    ).toHaveLength(0);
+  },
+});
+
+export const EmptyField = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: {
+        ...maxMuster,
+        fieldGroups: {
+          kind: "loaded",
+          groups: [
+            {
+              key: "kartellverband",
+              title: "Kartellverband",
+              rows: [{ label: "KV-Nummer", value: { kind: "empty" } }],
+              links: [],
+            },
+          ],
+        },
+      },
+    },
+  },
+});
+
+export const RenameDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      dialog: {
+        kind: "rename",
+        form: { firstName: "Max", lastName: "", problem: "missing" },
+      },
+    },
+  },
+});
+
+export const CreateDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      notice: "failed",
+      dialog: {
+        kind: "create",
+        form: { firstName: "", lastName: "", problem: "none" },
+      },
+    },
+  },
+});
+
+export const StatusDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      busy: "pending",
+      dialog: {
+        kind: "status",
+        mode: "new",
+        statusOptions: [
+          { value: "s-1", label: "Fux" },
+          { value: "s-2", label: "Bursch" },
+        ],
+        statusId: "s-2",
+        since: "2021-06",
+        sinceProblem: "invalid",
+      },
+    },
+  },
+});
+
+export const CorrectStatusDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      dialog: {
+        kind: "status",
+        mode: "correct",
+        statusOptions: [
+          { value: "s-1", label: "Fux" },
+          { value: "s-2", label: "Bursch" },
+        ],
+        statusId: "s-1",
+        since: "2020-10-15",
+        sinceProblem: "none",
+      },
+    },
+  },
+});
+
+export const FieldsDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: maxMuster,
+      notice: "refused",
+      dialog: {
+        kind: "fields",
+        title: "Kartellverband",
+        fields: [
+          {
+            key: "kvNumber",
+            label: "KV-Nummer",
+            value: "a12345",
+            hint: "Ein Großbuchstabe und eine Zahl mit 1 bis 4 Ziffern, zum Beispiel A123.",
+            problem: "too-long",
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [save] = body.getAllByRole("button", { name: "Speichern" });
+    await userEvent.click(save);
+    await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const AccountDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: { ...maxMuster, account: { kind: "none" } },
+      notice: "refused",
+      dialog: {
+        kind: "account",
+        choices: [
+          { kind: "none", value: "" },
+          {
+            kind: "account",
+            value: "u-1",
+            name: "Max Muster",
+            email: "max@verein.example",
+          },
+          {
+            kind: "account",
+            value: "u-2",
+            name: "Webmaster",
+            email: "web@verein.example",
+          },
+        ],
+        accountId: "",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [select] = body.getAllByRole("combobox", { name: "Konto" });
+    await userEvent.selectOptions(select as HTMLElement, "u-2");
+    await expect(args.onAccountChange).toHaveBeenCalledWith("u-2");
+  },
+});
+
+export const Failed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      list: { kind: "failed" },
+      detail: { kind: "failed" },
+      notice: "failed",
+    },
+  },
+});
+
+export const DetailLoading = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      detail: { ...maxMuster, fieldGroups: { kind: "loading" } },
+    },
+  },
+});

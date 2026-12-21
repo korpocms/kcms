@@ -1,0 +1,57 @@
+import type {
+  AccountChoice,
+  ChangeOutcome,
+  Member,
+  MemberFieldGroup,
+  MemberStatus,
+  MemberSummary,
+} from "../model/members";
+
+/**
+ * The Members operations of the API, which the data access layer
+ * implements.
+ */
+export type MembersGateway = {
+  members(): Promise<readonly MemberSummary[]>;
+  member(id: string): Promise<Member>;
+  saveMember(
+    id: string | null,
+    firstName: string,
+    lastName: string,
+  ): Promise<ChangeOutcome>;
+  deleteMember(id: string): Promise<ChangeOutcome>;
+  addStatusChange(
+    memberId: string,
+    statusId: string,
+    since: string,
+  ): Promise<ChangeOutcome>;
+  updateStatusChange(
+    memberId: string,
+    changeId: string,
+    statusId: string,
+    since: string,
+  ): Promise<ChangeOutcome>;
+  removeStatusChange(
+    memberId: string,
+    changeId: string,
+  ): Promise<ChangeOutcome>;
+  statuses(): Promise<readonly MemberStatus[]>;
+  saveStatus(status: {
+    readonly id: string | null;
+    readonly displayName: string;
+    readonly isMember: boolean;
+  }): Promise<ChangeOutcome>;
+  reorderStatuses(ids: readonly string[]): Promise<ChangeOutcome>;
+  deleteStatus(id: string): Promise<ChangeOutcome>;
+  accountChoices(): Promise<readonly AccountChoice[]>;
+  linkAccount(
+    memberId: string,
+    accountId: string | null,
+  ): Promise<ChangeOutcome>;
+  memberFields(memberId: string): Promise<readonly MemberFieldGroup[]>;
+  saveMemberFields(
+    memberId: string,
+    groupKey: string,
+    values: Readonly<Record<string, string | null>>,
+  ): Promise<ChangeOutcome>;
+};

@@ -1,0 +1,15 @@
+# The permissions of the Members feature (ADR 027). npm run api:generate
+# turns this catalog into the PHP enum MembersPermission and the
+# TypeScript constants of the frontend feature (ADR 029).
+View:
+  name: members.view
+Manage:
+  name: members.manage
+Create:
+  name: members.create
+# Recording, correcting, and removing status changes. Separate from
+# members.manage, so editing member data never includes changing anyone's
+# status. No status or office holds it by default, so at first only
+# administrators can.
+ManageStatusChanges:
+  name: members.statusChanges.manage

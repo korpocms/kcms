@@ -1,0 +1,85 @@
+/**
+ * A member with the ID of the status in effect today, or null.
+ */
+export type MemberSummary = {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly statusId: string | null;
+};
+
+/**
+ * A member has a status from a date on, in the form YYYY-MM-DD.
+ */
+export type StatusChange = {
+  readonly id: string;
+  readonly statusId: string;
+  readonly since: string;
+};
+
+/**
+ * A member with its status changes, oldest first.
+ */
+export type Member = {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly statusChanges: readonly StatusChange[];
+  /** The account linked to the member, or null. */
+  readonly accountId: string | null;
+  /** Whether the caller may record, correct, and remove status changes; for display only. */
+  readonly canManageStatusChanges: boolean;
+};
+
+/**
+ * An account a member can be linked to, with the member it is linked to,
+ * or null.
+ */
+export type AccountChoice = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly email: string;
+  readonly memberId: string | null;
+};
+
+/**
+ * A membership status, such as Fux or Alter Herr.
+ */
+export type MemberStatus = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly sortOrder: number;
+  readonly isMember: boolean;
+};
+
+/**
+ * How a change ended: done, or refused by the server, for example because
+ * a status change still uses a status.
+ */
+export type ChangeOutcome = "done" | "refused";
+
+/**
+ * One field another feature keeps about a member. pattern and maxLength
+ * only let the editor warn early; the feature decides. required applies
+ * within that feature's own data.
+ */
+export type MemberField = {
+  readonly key: string;
+  readonly label: string;
+  readonly type: "text" | "number" | "date" | "email" | "url";
+  readonly required: boolean;
+  readonly maxLength: number;
+  readonly pattern: string | null;
+  readonly hint: string | null;
+  readonly value: string | null;
+};
+
+/**
+ * The fields of one feature about a member, with links it offers.
+ */
+export type MemberFieldGroup = {
+  readonly key: string;
+  readonly title: string;
+  readonly fields: readonly MemberField[];
+  readonly links: readonly { readonly label: string; readonly url: string }[];
+};

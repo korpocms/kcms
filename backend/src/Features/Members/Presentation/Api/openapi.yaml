@@ -1,0 +1,947 @@
+# Operations and business error codes of the Members feature: members,
+# their status history, and the membership statuses (PRD 005).
+paths:
+  /v1/members.list:
+    post:
+      operationId: v1/members.list
+      summary: List the members.
+      description: >-
+        Every member with the status in effect today, ordered by last and first name. Needs members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.get:
+    post:
+      operationId: v1/members.get
+      summary: Get a member.
+      description: >-
+        The member with its status changes, oldest first. Needs members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.save:
+    post:
+      operationId: v1/members.save
+      summary: Create or change a member.
+      description: >-
+        Creates a member when id is null, otherwise changes the names of the member. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "200":
+          description: The saved member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.delete:
+    post:
+      operationId: v1/members.delete
+      summary: Delete a member.
+      description: >-
+        Deletes the member and its status changes. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The member is gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statusChanges.add:
+    post:
+      operationId: v1/members.statusChanges.add
+      summary: Record a status change.
+      description: >-
+        Records that the member has the status from the given date on. A change on the same date is replaced. Needs members.statusChanges.manage, which members.manage does not include.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusChangeInput"
+      responses:
+        "200":
+          description: The member with its changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. UnknownStatus: no status has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statusChanges.update:
+    post:
+      operationId: v1/members.statusChanges.update
+      summary: Correct a status change.
+      description: >-
+        Changes the status and the date of one recorded status change of
+        the member. Needs members.statusChanges.manage, which by default
+        only administrators hold.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusChangeUpdate"
+      responses:
+        "200":
+          description: The member with its changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+            UnknownStatus: no status has this ID. UnknownStatusChange: the
+            member has no change with this ID. StatusChangeDateTaken: the
+            member has another change on this date.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statusChanges.remove:
+    post:
+      operationId: v1/members.statusChanges.remove
+      summary: Remove a status change.
+      description: >-
+        Removes one status change of the member, to correct the history.
+        Needs members.statusChanges.manage, which by default only
+        administrators hold.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusChangeReference"
+      responses:
+        "200":
+          description: The member with its changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.accounts.list:
+    post:
+      operationId: v1/members.accounts.list
+      summary: List the accounts a member can be linked to.
+      description: >-
+        Every account, each with the member it is linked to. Needs members.manage and access.users.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountChoiceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.account.set:
+    post:
+      operationId: v1/members.account.set
+      summary: Link an account to a member.
+      description: >-
+        Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountLink"
+      responses:
+        "200":
+          description: The member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. UnknownAccount: no account has this ID. AccountLinked: the account is linked to another member.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statuses.list:
+    post:
+      operationId: v1/members.statuses.list
+      summary: List the membership statuses.
+      description: >-
+        Every status, ordered by sort order and display name. Needs members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The statuses.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.statuses.save:
+    post:
+      operationId: v1/members.statuses.save
+      summary: Create or change a status.
+      description: >-
+        Creates a status at the end of the order when id is null, otherwise changes it. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusInput"
+      responses:
+        "200":
+          description: The saved status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownStatus: no status has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statuses.delete:
+    post:
+      operationId: v1/members.statuses.delete
+      summary: Delete a status.
+      description: >-
+        Deletes a status that no status change uses. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusReference"
+      responses:
+        "200":
+          description: The status is gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownStatus: no status has this ID. StatusInUse: a status change uses it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statuses.reorder:
+    post:
+      operationId: v1/members.statuses.reorder
+      summary: Order the statuses.
+      description: >-
+        Puts the statuses in the order of the IDs. IDs of statuses that do
+        not exist are ignored; statuses left out keep their place after
+        the listed ones. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusOrder"
+      responses:
+        "200":
+          description: The statuses in their new order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.fields.get:
+    post:
+      operationId: v1/members.fields.get
+      summary: Get the fields other features keep about a member.
+      description: >-
+        One group per feature whose fields the caller may see, with the member's values and the links the feature offers (ADR 036). Needs members.view and the permission of each feature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberFieldGroupList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.fields.save:
+    post:
+      operationId: v1/members.fields.save
+      summary: Save the fields of one group.
+      description: >-
+        Passes the values to the feature that keeps them, which validates them. A null or empty value clears a field. Needs members.manage and the permission of the feature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberFieldsInput"
+      responses:
+        "200":
+          description: The group with the saved values.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberFieldGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. UnknownFieldGroup: no group has this key. FieldsRejected: the feature refused a value; the detail says why.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    MembersForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission members.view or members.manage, as the operation says.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    MembersErrorCode:
+      type: integer
+      description: The business error codes of the Members feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+      x-enum-varnames:
+        - UnknownMember
+        - UnknownStatus
+        - StatusInUse
+        - UnknownFieldGroup
+        - FieldsRejected
+        - UnknownAccount
+        - AccountLinked
+        - UnknownStatusChange
+        - StatusChangeDateTaken
+    MembersDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
+    MemberReference:
+      type: object
+      description: Names one member.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    MemberInput:
+      type: object
+      description: The names of a new or existing member.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The member to change, or null for a new member.
+          maxLength: 36
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - id
+        - firstName
+        - lastName
+      additionalProperties: false
+    MemberList:
+      type: object
+      description: The members.
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSummary"
+      required:
+        - members
+      additionalProperties: false
+    MemberSummary:
+      type: object
+      description: A member with the status in effect today.
+      properties:
+        id:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        statusId:
+          type:
+            - string
+            - "null"
+          description: The status in effect today, or null without one.
+      required:
+        - id
+        - firstName
+        - lastName
+        - statusId
+      additionalProperties: false
+    Member:
+      type: object
+      description: A member with its status changes, oldest first.
+      properties:
+        id:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        statusChanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusChange"
+        accountId:
+          type:
+            - string
+            - "null"
+          description: The account linked to the member, or null.
+        canManageStatusChanges:
+          type: boolean
+          description: >-
+            Whether the caller may record, correct, and remove status
+            changes. For UI visibility only (ADR 027).
+      required:
+        - id
+        - firstName
+        - lastName
+        - statusChanges
+        - accountId
+        - canManageStatusChanges
+      additionalProperties: false
+    AccountLink:
+      type: object
+      description: The account to link to a member, or null to remove the link.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        accountId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberId
+        - accountId
+      additionalProperties: false
+    AccountChoiceList:
+      type: object
+      description: The accounts a member can be linked to.
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountChoice"
+      required:
+        - accounts
+      additionalProperties: false
+    AccountChoice:
+      type: object
+      description: An account with the member it is linked to.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        memberId:
+          type:
+            - string
+            - "null"
+          description: The member the account is linked to, or null.
+      required:
+        - id
+        - displayName
+        - email
+        - memberId
+      additionalProperties: false
+    StatusChange:
+      type: object
+      description: The member has the status from this date on.
+      properties:
+        id:
+          type: string
+        statusId:
+          type: string
+        since:
+          type: string
+          format: date
+      required:
+        - id
+        - statusId
+        - since
+      additionalProperties: false
+    StatusChangeInput:
+      type: object
+      description: A status a member has from a date on.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        statusId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        since:
+          type: string
+          format: date
+      required:
+        - memberId
+        - statusId
+        - since
+      additionalProperties: false
+    StatusChangeReference:
+      type: object
+      description: Names one status change of a member.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        changeId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberId
+        - changeId
+      additionalProperties: false
+    StatusChangeUpdate:
+      type: object
+      description: The corrected status and date of a status change.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        changeId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        statusId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        since:
+          type: string
+          format: date
+      required:
+        - memberId
+        - changeId
+        - statusId
+        - since
+      additionalProperties: false
+    StatusReference:
+      type: object
+      description: Names one status.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    StatusInput:
+      type: object
+      description: A new or changed membership status.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The status to change, or null for a new status.
+          maxLength: 36
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        isMember:
+          type: boolean
+          description: Whether a member with this status counts as a member.
+      required:
+        - id
+        - displayName
+        - isMember
+      additionalProperties: false
+    StatusList:
+      type: object
+      description: The membership statuses.
+      properties:
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Status"
+      required:
+        - statuses
+      additionalProperties: false
+    Status:
+      type: object
+      description: A membership status.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        sortOrder:
+          type: integer
+        isMember:
+          type: boolean
+      required:
+        - id
+        - displayName
+        - sortOrder
+        - isMember
+      additionalProperties: false
+    StatusOrder:
+      type: object
+      description: The statuses in their new order.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - ids
+      additionalProperties: false
+    MemberFieldGroupList:
+      type: object
+      description: The fields other features keep about a member.
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberFieldGroup"
+      required:
+        - groups
+      additionalProperties: false
+    MemberFieldGroup:
+      type: object
+      description: The fields of one feature about a member, with its links.
+      properties:
+        key:
+          type: string
+          description: The stable key of the group, such as "kartellverband".
+        title:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberField"
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberFieldLink"
+      required:
+        - key
+        - title
+        - fields
+        - links
+      additionalProperties: false
+    MemberField:
+      type: object
+      description: >-
+        One field about a member. The pattern and the limits only let the
+        editor warn early; the feature decides. required applies within
+        the feature's own data.
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+            - text
+            - number
+            - date
+            - email
+            - url
+        required:
+          type: boolean
+        maxLength:
+          type: integer
+        pattern:
+          type:
+            - string
+            - "null"
+          description: A regular expression without delimiters, or null.
+        hint:
+          type:
+            - string
+            - "null"
+        value:
+          type:
+            - string
+            - "null"
+      required:
+        - key
+        - label
+        - type
+        - required
+        - maxLength
+        - pattern
+        - hint
+        - value
+      additionalProperties: false
+    MemberFieldLink:
+      type: object
+      description: A link a feature offers next to its fields.
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+      required:
+        - label
+        - url
+      additionalProperties: false
+    MemberFieldsInput:
+      type: object
+      description: New values for the fields of one group.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        groupKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+        values:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                minLength: 1
+                maxLength: 64
+              value:
+                type:
+                  - string
+                  - "null"
+                maxLength: 1000
+            required:
+              - key
+              - value
+            additionalProperties: false
+      required:
+        - memberId
+        - groupKey
+        - values
+      additionalProperties: false

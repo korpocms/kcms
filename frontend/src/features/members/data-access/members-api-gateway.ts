@@ -1,0 +1,117 @@
+import { ApiProblem } from "../../../core/network/public-api/api-problem";
+import type { RpcClient } from "../../../core/network/public-api/rpc-client";
+import type {
+  AccountChoice,
+  ChangeOutcome,
+  Member,
+  MemberFieldGroup,
+  MemberStatus,
+  MemberSummary,
+} from "../domain/model/members";
+import type { MembersGateway } from "../domain/ports/members-gateway";
+import type { components, operations } from "./members-api-types";
+
+type Body<Operation extends keyof operations> =
+  operations[Operation]["requestBody"]["content"]["application/json"];
+type Schemas = components["schemas"];
+
+const UNPROCESSABLE = 422;
+
+/**
+ * The MembersGateway on the Members operations of the API (PRD 005).
+ * Business errors become a refused outcome; every other error is thrown.
+ */
+export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
+  const change = async <Operation extends keyof operations>(
+    operation: Operation,
+    body: Body<Operation>,
+  ): Promise<ChangeOutcome> => {
+    try {
+      await rpc.call<unknown>(operation, body);
+      return "done";
+    } catch (error) {
+      if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+        return "refused";
+      }
+      throw error;
+    }
+  };
+  return {
+    async members(): Promise<readonly MemberSummary[]> {
+      const body: Body<"v1/members.list"> = {};
+      return (await rpc.call<Schemas["MemberList"]>("v1/members.list", body))
+        .members;
+    },
+    member(id): Promise<Member> {
+      const body: Body<"v1/members.get"> = { id };
+      return rpc.call<Schemas["Member"]>("v1/members.get", body);
+    },
+    saveMember(id, firstName, lastName) {
+      return change("v1/members.save", { id, firstName, lastName });
+    },
+    deleteMember(id) {
+      return change("v1/members.delete", { id });
+    },
+    addStatusChange(memberId, statusId, since) {
+      return change("v1/members.statusChanges.add", {
+        memberId,
+        statusId,
+        since,
+      });
+    },
+    updateStatusChange(memberId, changeId, statusId, since) {
+      return change("v1/members.statusChanges.update", {
+        memberId,
+        changeId,
+        statusId,
+        since,
+      });
+    },
+    removeStatusChange(memberId, changeId) {
+      return change("v1/members.statusChanges.remove", { memberId, changeId });
+    },
+    async statuses(): Promise<readonly MemberStatus[]> {
+      const body: Body<"v1/members.statuses.list"> = {};
+      return (
+        await rpc.call<Schemas["StatusList"]>("v1/members.statuses.list", body)
+      ).statuses;
+    },
+    saveStatus(status) {
+      return change("v1/members.statuses.save", { ...status });
+    },
+    reorderStatuses(ids) {
+      return change("v1/members.statuses.reorder", { ids: [...ids] });
+    },
+    deleteStatus(id) {
+      return change("v1/members.statuses.delete", { id });
+    },
+    async accountChoices(): Promise<readonly AccountChoice[]> {
+      const body: Body<"v1/members.accounts.list"> = {};
+      return (
+        await rpc.call<Schemas["AccountChoiceList"]>(
+          "v1/members.accounts.list",
+          body,
+        )
+      ).accounts;
+    },
+    linkAccount(memberId, accountId) {
+      return change("v1/members.account.set", { memberId, accountId });
+    },
+    async memberFields(memberId): Promise<readonly MemberFieldGroup[]> {
+      const body: Body<"v1/members.fields.get"> = { id: memberId };
+      return (
+        await rpc.call<Schemas["MemberFieldGroupList"]>(
+          "v1/members.fields.get",
+          body,
+        )
+      ).groups;
+    },
+    saveMemberFields(memberId, groupKey, values) {
+      return change("v1/members.fields.save", {
+        memberId,
+        groupKey,
+        values: Object.entries(values).map(([key, value]) => ({ key, value })),
+      });
+    },
+  };
+}
