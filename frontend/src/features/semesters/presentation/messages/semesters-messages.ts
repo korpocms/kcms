@@ -68,7 +68,7 @@ export const semestersMessages = defineCatalog({
         `${member} hält „${position}“ in diesem Semester dann nicht mehr.`,
     },
     positions: {
-      title: "Funktionen",
+      title: "Funktionsträger",
       description:
         "Die Funktionen, die Mitglieder in einem Semester innehaben können, in ihrer Reihenfolge.",
       list: "Funktionen, zum Sortieren ziehen",
