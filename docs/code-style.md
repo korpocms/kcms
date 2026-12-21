@@ -206,27 +206,39 @@ final readonly class Email
 }
 ```
 
-### The cause as typed data
+### No nesting
 
-A generic seam that cannot know the failures behind it carries the
-cause as a `Failure`, never as text.
+A failure never holds another failure as its cause. When the caller
+needs more detail about an error, choose one of two ways:
+
+- Lift the detail into a specific case of the caller's own failure:
+  an enum case, or a field of a variant class.
+- Log the detailed failure where it happens, and return a coarser
+  failure of the caller's own.
 
 ```php
+// Bad: the cause nests
 final readonly class JobFailed implements RunJobFailure
 {
-    public function __construct(public Failure $cause)
-    {
-    }
+    public function __construct(public Failure $cause) {}
+}
+
+// Good: the job logs the detail where it happens and returns a coarse case
+$checked = $this->updateCheck->run();
+if ($checked instanceof CheckUpdatesFailure) {
+    $this->logger->warning('Update check failed', ['failure' => $checked]);
+
+    return RunJobFailure::Failed;
 }
 ```
 
 ### Logging a failure
 
 Pass the failure in the context. Core `Logging` turns it into
-structured data: type, case or fields, and cause.
+structured data: its type, and its case or fields.
 
 ```php
-$this->logger->warning('Scheduled job failed', ['failure' => $failure]);
+$this->logger->warning('Update check failed', ['failure' => $failure]);
 ```
 
 ### Handling every case

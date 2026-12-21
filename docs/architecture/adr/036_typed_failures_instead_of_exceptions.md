@@ -156,12 +156,17 @@ Adopt option 3.
 -   Failures carry no free text such as `string $message`. The reason is
     an enum case or typed data; human text is produced only at the
     presentation or log boundary.
--   Generic seams carry the cause as typed data, for example
-    `final readonly class JobFailed implements RunJobFailure` with a
-    `public Failure $cause` property (ADR 033).
+-   Failures never nest: no failure holds another failure as its
+    cause. When a caller needs more detail about an error, the detail
+    is lifted into a specific case of the caller's own failure, such as
+    an enum case or a field of a variant class. Otherwise the detailed
+    failure is logged where it happens, and the caller receives a
+    coarser failure of its own. A generic seam such as a scheduled job
+    therefore logs its detailed failure itself and returns a data-less
+    failure (ADR 033).
 -   Failures are logged by passing them in the context
     (`['failure' => $failure]`). Core `Logging` turns them into
-    structured data: type, case or fields, and cause (ADR 035).
+    structured data: type, and case or fields (ADR 035).
 
 ### Return types
 
@@ -394,5 +399,10 @@ keeps them from crossing modules, and checked exceptions without
                           can throw for
                           unreachable vendor
                           exceptions
+
+  2026-12-21              Failures never nest;    Project stakeholders
+                          detail is lifted into
+                          a case or logged where
+                          it happens
 
   -----------------------------------------------------------------------

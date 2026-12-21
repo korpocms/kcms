@@ -175,7 +175,7 @@ of that table.
     filterable and no personal data enters through string building.
 -   Expected failures are logged as the failure value in `context`
     (`['failure' => $failure]`); the log turns it into structured data
-    with its type, case or fields, and cause (ADR 036).
+    with its type, and its case or fields (ADR 036).
 -   Unrecoverable errors, which only the crash handler of the kernel
     catches, are logged with class, message, and stack trace in
     `context`. Visitors never see them (ADR 001).
@@ -331,7 +331,8 @@ plugins compatible without it.
   2026-12-21              Log failures as         Project stakeholders
                           structured values;
                           stack traces only for
-                          unrecoverable errors
+                          unrecoverable errors;
+                          failures never nest
                           (ADR 036)
 
   2026-12-21              Grant the views through Project stakeholders
