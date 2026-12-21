@@ -41,6 +41,21 @@ final class KartellverbandFacade
     }
 
     /**
+     * The member's KV section on the profile page, with whether the caller
+     * may change it.
+     */
+    public function profile(string $memberRef): KvProfileView
+    {
+        $principal = $this->security->principal();
+        $this->security->require(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+
+        return new KvProfileView(
+            self::view($this->assembly()->numbers()->numberOf($memberRef)),
+            $principal->holds(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage)),
+        );
+    }
+
+    /**
      * Sets the member's KV number, or removes it when null or empty.
      *
      * @throws KvNumberFailed if the number is malformed or another member has it

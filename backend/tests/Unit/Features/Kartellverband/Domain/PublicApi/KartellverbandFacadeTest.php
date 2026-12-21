@@ -62,6 +62,8 @@ final class KartellverbandFacadeTest extends TestCase
     {
         yield 'kvNumber' => [static function (KartellverbandFacade $facade): void { $facade->kvNumber('m-1'); }];
 
+        yield 'profile' => [static function (KartellverbandFacade $facade): void { $facade->profile('m-1'); }];
+
         yield 'setKvNumber' => [static function (KartellverbandFacade $facade): void { $facade->setKvNumber('m-1', 'A12'); }];
     }
 

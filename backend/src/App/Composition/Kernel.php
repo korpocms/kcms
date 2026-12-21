@@ -48,6 +48,7 @@ use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
+use Kcms\Features\Kartellverband\Presentation\Api\KartellverbandApiEntry;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
@@ -113,6 +114,8 @@ final class Kernel
     private ?PackagesFacade $packages = null;
 
     private ?MembersFacade $members = null;
+
+    private ?KartellverbandFacade $kartellverband = null;
 
     private ?SemestersFacade $semesters = null;
 
@@ -367,6 +370,16 @@ final class Kernel
     }
 
     /**
+     * The Kartellverband facade, or null while no database is configured.
+     */
+    public function kartellverband(): ?KartellverbandFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->kartellverband ??= new KartellverbandFacade($persistence, $this->security());
+    }
+
+    /**
      * The Members facade, or null while no database is configured.
      */
     public function members(): ?MembersFacade
@@ -377,7 +390,7 @@ final class Kernel
             $persistence,
             $this->clock(),
             $this->security(),
-            [new KartellverbandMemberFields(new KartellverbandFacade($persistence, $this->security()), $this->security())],
+            [new KartellverbandMemberFields($this->kartellverband ??= new KartellverbandFacade($persistence, $this->security()), $this->security())],
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
         );
@@ -637,6 +650,10 @@ final class Kernel
         $members = $installed ? $this->members() : null;
         if (null !== $members) {
             $entries[] = new MembersApiEntry($members);
+        }
+        $kartellverband = $installed ? $this->kartellverband() : null;
+        if (null !== $kartellverband) {
+            $entries[] = new KartellverbandApiEntry($kartellverband);
         }
         $semesters = $installed ? $this->semesters() : null;
         if (null !== $semesters) {
