@@ -9,7 +9,7 @@ import type {
 import { positionsQuery } from "./semester-queries";
 import { useChange } from "./use-change";
 
-type Dialog = "none" | "create" | "rename" | "delete";
+type Dialog = "none" | "create" | "duplicate" | "rename" | "delete";
 
 const EMPTY_FORM: PositionForm = {
   displayName: "",
@@ -19,9 +19,14 @@ const EMPTY_FORM: PositionForm = {
 };
 
 /**
- * The state and actions of the position administration.
+ * The state and actions of the position administration. With
+ * copyPermissions, a duplicate also gets the permissions of the position
+ * it copies; the copy's ID comes second.
  */
-export function usePositionsViewModel(facade: SemestersFacade) {
+export function usePositionsViewModel(
+  facade: SemestersFacade,
+  copyPermissions?: (fromId: string, toId: string) => Promise<void>,
+) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
@@ -38,6 +43,12 @@ export function usePositionsViewModel(facade: SemestersFacade) {
     change.clearNotice();
   };
   const close = (): void => setDialog("none");
+  const selectedForm = (): PositionForm => ({
+    ...EMPTY_FORM,
+    displayName: selected?.displayName ?? "",
+    abbreviation: selected?.abbreviation ?? "",
+    kind: selected?.isCharge === false ? "office" : "charge",
+  });
 
   const state: PositionsState = {
     list: positions.isPending
@@ -70,13 +81,8 @@ export function usePositionsViewModel(facade: SemestersFacade) {
       change.clearNotice();
     },
     onCreate: () => open("create", EMPTY_FORM),
-    onRename: () =>
-      open("rename", {
-        ...EMPTY_FORM,
-        displayName: selected?.displayName ?? "",
-        abbreviation: selected?.abbreviation ?? "",
-        kind: selected?.isCharge === false ? "office" : "charge",
-      }),
+    onDuplicate: () => open("duplicate", selectedForm()),
+    onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
@@ -109,16 +115,51 @@ export function usePositionsViewModel(facade: SemestersFacade) {
             return;
           }
           change.run(
-            () =>
-              facade.savePosition(
-                dialog === "rename" ? (selectedId ?? null) : null,
-                form.displayName,
-                form.abbreviation,
-                form.kind === "charge",
-              ),
+            async () =>
+              (
+                await facade.savePosition(
+                  dialog === "rename" ? (selectedId ?? null) : null,
+                  form.displayName,
+                  form.abbreviation,
+                  form.kind === "charge",
+                )
+              ).outcome,
             { toast: "saved", onDone: close },
           );
           return;
+        case "duplicate": {
+          const sourceId = selectedId;
+          if (form.displayName.trim() === "") {
+            setForm({ ...form, nameProblem: "invalid" });
+            return;
+          }
+          let copyId: string | undefined;
+          change.run(
+            async () => {
+              const saved = await facade.savePosition(
+                null,
+                form.displayName,
+                form.abbreviation,
+                form.kind === "charge",
+              );
+              if (saved.outcome === "done") {
+                copyId = saved.id;
+                if (sourceId !== undefined) {
+                  await copyPermissions?.(sourceId, saved.id);
+                }
+              }
+              return saved.outcome;
+            },
+            {
+              toast: "saved",
+              onDone: () => setSelectedId(copyId),
+              // The copy may exist even when copying its permissions
+              // failed; submitting again would create a second one.
+              onEnd: close,
+            },
+          );
+          return;
+        }
         case "delete":
           if (selectedId !== undefined) {
             change.run(() => facade.deletePosition(selectedId), {
@@ -143,6 +184,7 @@ function dialogState(
     case "none":
       return { kind: "none" };
     case "create":
+    case "duplicate":
     case "rename":
       return { kind: dialog, form };
     case "delete":

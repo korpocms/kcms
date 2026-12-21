@@ -60,3 +60,10 @@ export type ChangeOutcome =
   | "invalid-period"
   | "own-charge"
   | "refused";
+
+/**
+ * How saving ended: done with the ID of the saved one, or not done.
+ */
+export type SaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: Exclude<ChangeOutcome, "done"> };

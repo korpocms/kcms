@@ -100,6 +100,13 @@ export type MemberFieldGroupView = {
 export type MembersChangeOutcome = "done" | "refused";
 
 /**
+ * How saving ended: done with the ID of the saved one, or refused.
+ */
+export type MembersSaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: "refused" };
+
+/**
  * The Members feature for the rest of the frontend (PRD 005): members,
  * their status history, and the statuses. A plain object; app/composition
  * creates it and passes it to the feature's screens.
@@ -136,7 +143,7 @@ export type MembersFacade = {
     id: string | null,
     displayName: string,
     isMember: boolean,
-  ): Promise<MembersChangeOutcome>;
+  ): Promise<MembersSaveOutcome>;
   /** Puts the statuses in the order of the IDs. */
   reorderStatuses(ids: readonly string[]): Promise<MembersChangeOutcome>;
   deleteStatus(id: string): Promise<MembersChangeOutcome>;

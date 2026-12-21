@@ -54,6 +54,7 @@ const meta = preview.meta({
     navigation: null,
     onSelect: fn(),
     onCreate: fn(),
+    onDuplicate: fn(),
     onRename: fn(),
     onDelete: fn(),
     onMove: fn(),
@@ -83,6 +84,9 @@ export const Existing = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
+    const [duplicate] = canvas.getAllByRole("button", { name: "Duplizieren" });
+    await userEvent.click(duplicate);
+    await expect(args.onDuplicate).toHaveBeenCalledTimes(1);
     const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
     await userEvent.click(deleteButton);
     await expect(args.onDelete).toHaveBeenCalledTimes(1);

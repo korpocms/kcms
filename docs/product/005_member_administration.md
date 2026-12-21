@@ -102,6 +102,13 @@ handle registration requests; at the turn of the semester the rights
 move with the position to its next holder. A status grants its
 permissions to every member who currently has it.
 
+"Duplizieren" next to the button that creates a new position or status
+copies the selected one: a popup opens filled with its values, and
+saving creates the copy with the same permissions. An administrator who
+sets up a "Kassenwart" like the "Fuchsmajor" thus only renames the copy
+instead of ticking every permission again. Whoever may not change
+permissions gets the copy without them.
+
 Some permissions include others: whoever may edit an area may also see
 it. Ticking "KV-Daten bearbeiten" shows "KV-Daten ansehen" as ticked and
 greyed out, with a note that it is included. Data about one's own member

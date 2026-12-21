@@ -12,7 +12,10 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import {
+  OrgPageHeader,
+  type PageHeaderAction,
+} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
@@ -66,12 +69,14 @@ export type PositionDetailState =
     };
 
 /**
- * The open dialog: none, creating or renaming a position, or confirming
+ * The open dialog: none, creating, duplicating, or renaming a position,
+ * or confirming
  * that it is deleted.
  */
 export type PositionDialogState =
   | { readonly kind: "none" }
   | { readonly kind: "create"; readonly form: PositionForm }
+  | { readonly kind: "duplicate"; readonly form: PositionForm }
   | { readonly kind: "rename"; readonly form: PositionForm }
   | { readonly kind: "delete"; readonly name: string };
 
@@ -98,6 +103,7 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onDuplicate: () => void;
   onRename: () => void;
   onDelete: () => void;
   onMove: (id: string, toIndex: number) => void;
@@ -127,6 +133,7 @@ export function PositionsView(props: Props): ReactElement {
               label: messages.positions.create,
               onPress: props.onCreate,
             }}
+            secondaryActions={duplicateAction(props, messages)}
           />
         </>
       }
@@ -275,6 +282,14 @@ function dialog(props: Props, messages: Messages): ReactNode {
           fields={formFields(state.dialog.form, props, messages)}
         />
       );
+    case "duplicate":
+      return (
+        <OrgEditDialog
+          {...edit}
+          title={messages.positions.duplicateTitle}
+          fields={formFields(state.dialog.form, props, messages)}
+        />
+      );
     case "rename":
       return (
         <OrgEditDialog
@@ -359,7 +374,22 @@ function pageNotice(state: PositionsState, messages: Messages): ReactNode {
     case "delete":
       return changeNotice(state.notice, messages);
     case "create":
+    case "duplicate":
     case "rename":
       return null;
+  }
+}
+
+function duplicateAction(
+  props: Props,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (props.state.detail.kind) {
+    case "none":
+      return [];
+    case "existing":
+      return [
+        { label: messages.positions.duplicate, onPress: props.onDuplicate },
+      ];
   }
 }

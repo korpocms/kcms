@@ -8,6 +8,7 @@ import type {
   MemberStatus,
   MemberSummary,
   ProfileOutcome,
+  SaveOutcome,
 } from "../domain/model/members";
 import type { MembersGateway } from "../domain/ports/members-gateway";
 import type { components, operations } from "./members-api-types";
@@ -24,6 +25,12 @@ const NO_OWN_MEMBER = 10;
  * Business errors become a refused outcome; every other error is thrown.
  */
 export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
+  const refusal = (error: unknown): "refused" => {
+    if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+      return "refused";
+    }
+    throw error;
+  };
   const change = async <Operation extends keyof operations>(
     operation: Operation,
     body: Body<Operation>,
@@ -32,10 +39,7 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
       await rpc.call<unknown>(operation, body);
       return "done";
     } catch (error) {
-      if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-        return "refused";
-      }
-      throw error;
+      return refusal(error);
     }
   };
   return {
@@ -95,8 +99,17 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
         await rpc.call<Schemas["StatusList"]>("v1/members.statuses.list", body)
       ).statuses;
     },
-    saveStatus(status) {
-      return change("v1/members.statuses.save", { ...status });
+    async saveStatus(status): Promise<SaveOutcome> {
+      const body: Body<"v1/members.statuses.save"> = { ...status };
+      try {
+        const saved = await rpc.call<Schemas["Status"]>(
+          "v1/members.statuses.save",
+          body,
+        );
+        return { outcome: "done", id: saved.id };
+      } catch (error) {
+        return { outcome: refusal(error) };
+      }
     },
     reorderStatuses(ids) {
       return change("v1/members.statuses.reorder", { ids: [...ids] });

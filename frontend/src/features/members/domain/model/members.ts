@@ -77,6 +77,13 @@ export type MemberStatus = {
 export type ChangeOutcome = "done" | "refused";
 
 /**
+ * How saving ended: done with the ID of the saved one, or refused.
+ */
+export type SaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: "refused" };
+
+/**
  * One field another feature keeps about a member. pattern and maxLength
  * only let the editor warn early; the feature decides. required applies
  * within that feature's own data.

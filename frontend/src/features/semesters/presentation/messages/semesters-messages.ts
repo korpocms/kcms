@@ -86,6 +86,8 @@ export const semestersMessages = defineCatalog({
       create: "Neue Funktion",
       newTitle: "Neue Funktion",
       editTitle: "Funktion bearbeiten",
+      duplicate: "Duplizieren",
+      duplicateTitle: "Funktion duplizieren",
       details: "Funktion",
       abbreviation: "Kürzel",
       abbreviationHint:

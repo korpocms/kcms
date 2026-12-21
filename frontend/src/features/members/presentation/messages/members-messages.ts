@@ -89,6 +89,8 @@ export const membersMessages = defineCatalog({
         "Lege Status wie Fux oder Bursch an, um sie Mitgliedern einzutragen.",
       create: "Status anlegen",
       editTitle: "Status bearbeiten",
+      duplicate: "Duplizieren",
+      duplicateTitle: "Status duplizieren",
       delete: "Status löschen",
       deleteTitle: "Status löschen?",
       deleteConsequence: (name: string): string =>

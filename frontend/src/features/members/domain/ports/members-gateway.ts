@@ -6,6 +6,7 @@ import type {
   MemberStatus,
   MemberSummary,
   ProfileOutcome,
+  SaveOutcome,
 } from "../model/members";
 
 /**
@@ -43,7 +44,7 @@ export type MembersGateway = {
     readonly id: string | null;
     readonly displayName: string;
     readonly isMember: boolean;
-  }): Promise<ChangeOutcome>;
+  }): Promise<SaveOutcome>;
   reorderStatuses(ids: readonly string[]): Promise<ChangeOutcome>;
   deleteStatus(id: string): Promise<ChangeOutcome>;
   accountChoices(): Promise<readonly AccountChoice[]>;

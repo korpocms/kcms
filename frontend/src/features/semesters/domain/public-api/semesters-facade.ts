@@ -56,6 +56,13 @@ export type SemestersChangeOutcome =
   | "refused";
 
 /**
+ * How saving ended: done with the ID of the saved one, or not done.
+ */
+export type SemestersSaveOutcome =
+  | { readonly outcome: "done"; readonly id: string }
+  | { readonly outcome: Exclude<SemestersChangeOutcome, "done"> };
+
+/**
  * The Semesters feature for the rest of the frontend (PRD 005):
  * semesters, positions, and who holds which position.
  */
@@ -80,7 +87,7 @@ export type SemestersFacade = {
     displayName: string,
     abbreviation: string,
     isCharge: boolean,
-  ): Promise<SemestersChangeOutcome>;
+  ): Promise<SemestersSaveOutcome>;
   /** Puts the positions in the order of the IDs. */
   reorderPositions(ids: readonly string[]): Promise<SemestersChangeOutcome>;
   deletePosition(id: string): Promise<SemestersChangeOutcome>;

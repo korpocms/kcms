@@ -4,6 +4,7 @@ import type {
   ChangeOutcome,
   MemberChoice,
   Position,
+  SaveOutcome,
   Semester,
   SemesterWithAssignments,
 } from "../domain/model/semesters";
@@ -25,6 +26,19 @@ const OWN_CHARGE = 7;
  * Business errors become a refused outcome; every other error is thrown.
  */
 export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
+  const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
+    if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+      switch (error.code) {
+        case INVALID_PERIOD:
+          return "invalid-period";
+        case OWN_CHARGE:
+          return "own-charge";
+        default:
+          return "refused";
+      }
+    }
+    throw error;
+  };
   const change = async <Operation extends keyof operations>(
     operation: Operation,
     body: Body<Operation>,
@@ -33,17 +47,7 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
       await rpc.call<unknown>(operation, body);
       return "done";
     } catch (error) {
-      if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-        switch (error.code) {
-          case INVALID_PERIOD:
-            return "invalid-period";
-          case OWN_CHARGE:
-            return "own-charge";
-          default:
-            return "refused";
-        }
-      }
-      throw error;
+      return refusal(error);
     }
   };
   return {
@@ -72,8 +76,17 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
         )
       ).positions;
     },
-    savePosition(position) {
-      return change("v1/semesters.positions.save", { ...position });
+    async savePosition(position): Promise<SaveOutcome> {
+      const body: Body<"v1/semesters.positions.save"> = { ...position };
+      try {
+        const saved = await rpc.call<Schemas["Position"]>(
+          "v1/semesters.positions.save",
+          body,
+        );
+        return { outcome: "done", id: saved.id };
+      } catch (error) {
+        return { outcome: refusal(error) };
+      }
     },
     reorderPositions(ids) {
       return change("v1/semesters.positions.reorder", { ids: [...ids] });

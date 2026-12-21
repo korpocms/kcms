@@ -7,6 +7,7 @@ import {
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgNavigationList } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
+import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
@@ -105,12 +106,42 @@ function usePermissionsSection():
   }
 }
 
+/**
+ * Gives a group the permissions of another, for duplicating a status or a
+ * position, only for users who may change them.
+ */
+function useCopyPermissions():
+  | ((fromGroup: string, toGroup: string) => Promise<void>)
+  | undefined {
+  const { user } = shell.useRouteContext();
+  const access = useAccessFacade();
+  switch (user.managesGroupPermissions) {
+    case false:
+      return undefined;
+    case true:
+      return async (fromGroup, toGroup) => {
+        const source = await access.groupPermissions(fromGroup);
+        const result = await access.setGroupPermissions(
+          toGroup,
+          source.permissions,
+        );
+        switch (result.kind) {
+          case "done":
+            return;
+          case "unknown-permission":
+            throw new Error(`Permissions not copied to ${toGroup}`);
+        }
+      };
+  }
+}
+
 /** The membership statuses at /app/manage/statuses. */
 export function ManageStatusesRoute(): ReactElement {
   return (
     <StatusesScreen
       navigation={<ManageNavigation />}
       permissionsSection={usePermissionsSection()}
+      copyPermissions={useCopyPermissions()}
     />
   );
 }
@@ -126,6 +157,7 @@ export function ManagePositionsRoute(): ReactElement {
     <PositionsScreen
       navigation={<ManageNavigation />}
       permissionsSection={usePermissionsSection()}
+      copyPermissions={useCopyPermissions()}
     />
   );
 }

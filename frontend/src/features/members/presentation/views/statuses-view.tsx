@@ -11,7 +11,10 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import {
+  OrgPageHeader,
+  type PageHeaderAction,
+} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
@@ -59,12 +62,13 @@ export type StatusDetailState =
     };
 
 /**
- * The popup that is open: none, a new status, the chosen one, or the
- * question before deleting it.
+ * The popup that is open: none, a new status, a copy of the chosen one,
+ * the chosen one, or the question before deleting it.
  */
 export type StatusDialogState =
   | { readonly kind: "none" }
   | { readonly kind: "create"; readonly form: StatusForm }
+  | { readonly kind: "duplicate"; readonly form: StatusForm }
   | { readonly kind: "edit"; readonly form: StatusForm }
   | { readonly kind: "delete"; readonly name: string };
 
@@ -88,6 +92,7 @@ type Props = {
   navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onDuplicate: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onDisplayNameChange: (value: string) => void;
@@ -118,6 +123,7 @@ export function StatusesView(props: Props): ReactElement {
               label: messages.statuses.create,
               onPress: props.onCreate,
             }}
+            secondaryActions={duplicateAction(props, messages)}
           />
         </>
       }
@@ -227,6 +233,14 @@ function dialog(props: Props, messages: Messages): ReactNode {
         props,
         messages,
       );
+    case "duplicate":
+      return editDialog(
+        messages.statuses.duplicateTitle,
+        state.dialog.form,
+        undefined,
+        props,
+        messages,
+      );
     case "edit":
       return editDialog(
         messages.statuses.editTitle,
@@ -322,6 +336,7 @@ function pageNotice(state: StatusesState, messages: Messages): ReactNode {
     case "delete":
       return notice(state.notice, messages);
     case "create":
+    case "duplicate":
     case "edit":
       return null;
   }
@@ -349,5 +364,19 @@ function fieldError(
     case "too-long":
     case "invalid":
       return message;
+  }
+}
+
+function duplicateAction(
+  props: Props,
+  messages: Messages,
+): readonly PageHeaderAction[] {
+  switch (props.state.detail.kind) {
+    case "none":
+      return [];
+    case "existing":
+      return [
+        { label: messages.statuses.duplicate, onPress: props.onDuplicate },
+      ];
   }
 }
