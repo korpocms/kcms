@@ -221,6 +221,16 @@ same network client through the plugin context.
 -   Add test fixtures that prove a loopback through the core client is
     rejected and that a direct network call outside the networking
     module fails the static rule.
+-   First implementation (proposed overnight, pending review): the
+    marker is the first 32 hexadecimal digits of a SHA-256 hash over
+    the data directory and is sent as `X-Kcms-Loop`; a request carrying
+    the own marker is answered with `508 Loop Detected`. The core
+    client only sends HTTPS requests to public addresses, pins the
+    connection to the checked address, and follows at most three
+    redirects to the same origin. `network.allowedPrivateHosts` in the
+    configuration lists hosts, optionally with port, that may be
+    reached over HTTP on private addresses, for local test
+    repositories only.
 
 ## Security Considerations
 
@@ -262,6 +272,10 @@ rejected.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the marker and   Project stakeholders
+                          the private host list
+                          (proposed overnight,
+                          pending review)
   2026-12-20              Run health checks       Project stakeholders
                           in-process only
   2026-12-20              Forbid stream wrapper   Project stakeholders
