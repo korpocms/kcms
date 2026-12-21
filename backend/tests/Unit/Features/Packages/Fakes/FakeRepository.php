@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Unit\Features\Packages\Fakes;
+
+use Kcms\Features\Packages\Domain\Model\RepositorySource;
+use Kcms\Features\Packages\Domain\Model\SourceTrust;
+use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
+use Kcms\Features\Packages\Domain\Ports\SourceStore;
+
+/**
+ * A repository with its files in memory, and the source store with that
+ * one source.
+ */
+final class FakeRepository implements RepositoryClient, SourceStore
+{
+    /** @var array<string, string> file contents by URL */
+    public array $files = [];
+
+    public RepositorySource $source;
+
+    /** @var list<array{SourceTrust, ?string}> */
+    public array $checks = [];
+
+    public function __construct(bool $official = true, string $rootKey = '')
+    {
+        $this->source = new RepositorySource('source-1', 'https://packages.example/', 'kcms-test', $official, new SourceTrust($rootKey));
+    }
+
+    public function fetch(string $url, int $maxBytes): string
+    {
+        return $this->files[$url] ?? throw new UpdateRejected('Request failed: 404 for '.$url);
+    }
+
+    public function download(string $url, string $target, int $maxBytes): void
+    {
+        file_put_contents($target, $this->fetch($url, $maxBytes));
+    }
+
+    public function all(): array
+    {
+        return [$this->source];
+    }
+
+    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): void
+    {
+        $this->checks[] = [$trust, $error];
+        if (null === $error) {
+            $this->source = new RepositorySource($this->source->id, $this->source->url, $this->source->repository, $this->source->official, $trust);
+        }
+    }
+}
