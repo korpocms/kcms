@@ -103,6 +103,48 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(['status' => 'ran', 'jobs' => []], self::body($this->call('v1/system.jobs.run', token: $this->login())));
     }
 
+    public function testTheListedJobsRunNowInTheirOrder(): void
+    {
+        $token = $this->login();
+        $this->call('v1/system.jobs.run', token: $token);
+
+        $response = $this->call('v1/system.jobs.run', ['jobs' => ['packages.update-check', 'packages.update-run']], $token);
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['status' => 'ran', 'jobs' => [
+            ['id' => 'packages.update-check', 'outcome' => 'done'],
+            ['id' => 'packages.update-run', 'outcome' => 'done'],
+        ]], self::body($response));
+    }
+
+    public function testAnUnknownJobRunsNothing(): void
+    {
+        $response = $this->call('v1/system.jobs.run', ['jobs' => ['core.expiry', 'nobody.nothing']], $this->login());
+
+        $problem = self::body($response);
+        self::assertSame([422, 1], [$response->status, $problem['code']]);
+        self::assertIsString($problem['detail']);
+        self::assertStringContainsString('nobody.nothing', $problem['detail']);
+        self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+    }
+
+    public function testRunningTheListedJobsNeedsThePermission(): void
+    {
+        $jobs = ['jobs' => ['packages.update-check']];
+        self::assertSame(401, $this->call('v1/system.jobs.run', $jobs)->status);
+
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('DELETE FROM access_user_role');
+
+        self::assertSame(403, $this->call('v1/system.jobs.run', $jobs, $token)->status);
+        self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
+    }
+
+    public function testTheListOfJobsIsNotEmpty(): void
+    {
+        self::assertSame(400, $this->call('v1/system.jobs.run', ['jobs' => []], $this->login())->status);
+    }
+
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
     {
         $token = $this->login();
@@ -131,7 +173,7 @@ final class SystemApiTest extends DatabaseTestCase
     }
 
     /**
-     * @param array<string, string> $body
+     * @param array<string, mixed> $body
      */
     private function call(string $operation, array $body = [], ?string $token = null, string $origin = 'https://kcms.test'): Response
     {

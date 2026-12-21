@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace Kcms\Features\System\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\System\Domain\PublicApi\JobRunSummary;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
+use Kcms\Features\System\Domain\PublicApi\SystemFailed;
+use Kcms\Features\System\Domain\PublicApi\SystemProblem;
 use Kcms\Features\System\Presentation\Api\Models\JobsRun;
 use Kcms\Features\System\Presentation\Api\Models\JobsRunJobsItem;
 use Kcms\Features\System\Presentation\Api\Models\JobsRunRequestHydrator;
+use Kcms\Features\System\Presentation\Api\Models\SystemErrorCode;
 
 /**
- * v1/system.jobs.run: runs the due jobs now and reports how each ended.
+ * v1/system.jobs.run: runs the due jobs, or the listed jobs, now and
+ * reports how each ended.
  */
 final readonly class JobsRunController implements OperationHandler
 {
@@ -22,12 +28,26 @@ final readonly class JobsRunController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        JobsRunRequestHydrator::hydrate($request->jsonObject());
-        $report = $this->system->runDueJobs();
+        $jobs = JobsRunRequestHydrator::hydrate($request->jsonObject())->jobs;
+
+        try {
+            $report = null === $jobs ? $this->system->runDueJobs() : $this->system->runJobs($jobs);
+        } catch (SystemFailed $failed) {
+            throw self::problem($failed);
+        }
 
         return Response::model(new JobsRun(
             $report->status->value,
             array_map(static fn (JobRunSummary $job): JobsRunJobsItem => new JobsRunJobsItem($job->jobId, $job->outcome->value), $report->jobs),
         ));
+    }
+
+    private static function problem(SystemFailed $failed): HttpProblem
+    {
+        $code = match ($failed->problem) {
+            SystemProblem::UnknownJob => SystemErrorCode::UnknownJob,
+        };
+
+        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
     }
 }

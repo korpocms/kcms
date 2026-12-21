@@ -6,16 +6,18 @@ namespace Kcms\Features\System\Domain\PublicApi;
 
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
+use Kcms\Core\Scheduler\PublicApi\RunReport;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
+use Kcms\Core\Scheduler\PublicApi\UnknownJobs;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 
 /**
  * The triggers of the scheduled work that callers reach through the API
  * (ADR 033): the browser's tick and, for administrators, running the due
- * jobs now.
+ * or the listed jobs now.
  */
 final readonly class SystemFacade
 {
@@ -41,8 +43,30 @@ final readonly class SystemFacade
     public function runDueJobs(): JobsRunReport
     {
         $this->security->require(SystemPermission::RunJobs);
-        $report = $this->scheduler->runDueWork(Trigger::Manual);
 
+        return self::report($this->scheduler->runDueWork(Trigger::Manual));
+    }
+
+    /**
+     * Runs the listed jobs now, due or not, in the listed order.
+     *
+     * @param list<string> $jobIds
+     *
+     * @throws SystemFailed with SystemProblem::UnknownJob when a listed job is not registered
+     */
+    public function runJobs(array $jobIds): JobsRunReport
+    {
+        $this->security->require(SystemPermission::RunJobs);
+
+        try {
+            return self::report($this->scheduler->runJobs($jobIds));
+        } catch (UnknownJobs $unknown) {
+            throw new SystemFailed(SystemProblem::UnknownJob, $unknown->getMessage(), $unknown);
+        }
+    }
+
+    private static function report(RunReport $report): JobsRunReport
+    {
         return new JobsRunReport(
             match ($report->status) {
                 RunStatus::Locked => JobsRunStatus::Locked,
