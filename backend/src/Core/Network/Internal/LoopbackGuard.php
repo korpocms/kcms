@@ -29,28 +29,27 @@ final readonly class LoopbackGuard
     }
 
     /**
-     * @return non-empty-list<string> the addresses the request may connect to
-     *
-     * @throws RequestFailed if the target is not allowed
+     * @return CheckTargetFailure|non-empty-list<string> the addresses the request may connect to
      */
-    public function check(TargetUrl $url): array
+    #[\NoDiscard]
+    public function check(TargetUrl $url): array|CheckTargetFailure
     {
         $allowedPrivate = $this->policy->allowsPrivateHost($url->host, $url->port);
         if ('https' !== $url->scheme && !$allowedPrivate) {
-            throw RequestFailed::refused(sprintf('Only HTTPS is allowed, not %s.', $url->scheme));
+            return CheckTargetFailure::NotHttps;
         }
         if ($this->policy->isOwnOrigin($url->origin())) {
-            throw RequestFailed::refused('The target is this instance itself (ADR 024).');
+            return CheckTargetFailure::OwnOrigin;
         }
 
         $addresses = null === self::literalAddress($url->host) ? ($this->resolve)($url->host) : [self::literalAddress($url->host)];
         if ([] === $addresses) {
-            throw RequestFailed::unreachable(sprintf('The host %s does not resolve.', $url->host));
+            return CheckTargetFailure::HostNotResolved;
         }
         if (!$allowedPrivate) {
             foreach ($addresses as $address) {
                 if (!self::isPublicAddress($address)) {
-                    throw RequestFailed::refused(sprintf('The host %s resolves to the non-public address %s (ADR 024).', $url->host, $address));
+                    return CheckTargetFailure::NonPublicAddress;
                 }
             }
         }

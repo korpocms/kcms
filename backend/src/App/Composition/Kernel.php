@@ -39,6 +39,7 @@ use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\OpenLogFailure;
+use Kcms\Core\Network\PublicApi\ForInstallationFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
 use Kcms\Core\Result\PublicApi\Failure;
@@ -469,7 +470,7 @@ final class Kernel
                 $this->log()->channel('packages'),
                 $this->configuration(),
                 $this->documentRoot(),
-                HttpClient::forInstallation($this->configuration()),
+                $this->httpClient(),
             );
             $this->packagesResolved = true;
         }
@@ -579,6 +580,20 @@ final class Kernel
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
             fn (): AccessFacade => $this->access() ?? throw new \LogicException('No database is configured.'),
         );
+    }
+
+    /**
+     * The guarded HTTP client of this installation (ADR 024).
+     */
+    private function httpClient(): HttpClient
+    {
+        $http = HttpClient::forInstallation($this->configuration());
+        if ($http instanceof ForInstallationFailure) {
+            // Transitional (ADR 037): App/Composition is migrated in a later slice.
+            throw self::invalidConfiguration($http);
+        }
+
+        return $http;
     }
 
     /**
