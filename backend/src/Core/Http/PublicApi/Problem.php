@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+
 /**
  * An error response in the problem details format of RFC 9457
  * (application/problem+json), with the extensions of ADR 032: "code" for
@@ -44,6 +46,18 @@ final readonly class Problem
         return new self(400, 'Bad Request', $detail, errors: $errors);
     }
 
+    /**
+     * A request body that does not match its request schema (ADR 032),
+     * with every invalid field.
+     */
+    public static function fromValidationFailure(RequestValidationFailed $failure): self
+    {
+        return self::badRequest(
+            'The request body does not match the request schema.',
+            array_map(static fn (RequestViolation $violation): array => ['pointer' => $violation->pointer, 'detail' => $violation->detail], $failure->violations),
+        );
+    }
+
     public static function unauthorized(string $detail = 'This operation needs a session.'): self
     {
         return new self(401, 'Unauthorized', $detail);
@@ -52,6 +66,16 @@ final readonly class Problem
     public static function forbidden(string $detail = 'You do not have the permission for this operation.'): self
     {
         return new self(403, 'Forbidden', $detail);
+    }
+
+    /**
+     * A failed permission check (ADR 027): 401 for an anonymous principal,
+     * which a session might give the permission, 403 for a user. The
+     * permission name is not revealed.
+     */
+    public static function fromAuthorizationFailure(AuthorizationFailed $failure): self
+    {
+        return $failure->principalIsAnonymous ? self::unauthorized() : self::forbidden();
     }
 
     public static function notFound(string $detail = 'This operation does not exist.'): self
