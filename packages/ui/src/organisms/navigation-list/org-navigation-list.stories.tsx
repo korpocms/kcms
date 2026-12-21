@@ -1,0 +1,40 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { OrgNavigationList } from "./org-navigation-list.tsx";
+
+const meta = {
+  title: "Organisms/NavigationList",
+  component: OrgNavigationList,
+  args: {
+    label: "Bereiche",
+    items: [
+      { label: "Übersicht", href: "#uebersicht", isCurrent: true },
+      { label: "Termine", href: "#termine", isCurrent: false },
+      { label: "Mitglieder", href: "#mitglieder", isCurrent: false },
+    ],
+  },
+} satisfies Meta<typeof OrgNavigationList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const WithCurrentEntry: Story = {
+  play: async ({ canvas }) => {
+    for (const list of canvas.getAllByRole("list", { name: "Bereiche" })) {
+      await expect(list).toBeVisible();
+    }
+    for (const link of canvas.getAllByRole("link", { name: "Übersicht" })) {
+      await expect(link).toHaveAttribute("aria-current", "page");
+    }
+    for (const link of canvas.getAllByRole("link", { name: "Termine" })) {
+      await expect(link).not.toHaveAttribute("aria-current");
+    }
+  },
+};
+
+export const SingleEntry: Story = {
+  args: {
+    items: [{ label: "Übersicht", href: "#uebersicht", isCurrent: true }],
+  },
+};
