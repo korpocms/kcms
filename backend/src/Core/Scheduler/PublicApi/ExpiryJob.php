@@ -44,7 +44,8 @@ final readonly class ExpiryJob implements Job
         return self::INTERVAL_SECONDS;
     }
 
-    public function run(TimeBudget $budget): JobResult
+    #[\NoDiscard]
+    public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
         $now = StoredTime::toStored($this->clock->now()->getTimestamp());
         foreach ($this->tables as $table) {
@@ -55,10 +56,15 @@ final readonly class ExpiryJob implements Job
 
                     return JobResult::MoreWork;
                 }
-                $batch = $this->executeStatement(
+                $batch = $this->persistence->executeStatement(
                     sprintf('DELETE FROM %s WHERE %s <= ? LIMIT %d', $table->table, $table->expiryColumn, self::BATCH_SIZE),
                     [$now],
                 );
+                if ($batch instanceof ExecuteStatementFailure) {
+                    $this->logger->error('Expired rows not deleted', ['table' => $table->table, 'failure' => $batch]);
+
+                    return RunJobFailure::Failed;
+                }
                 $deleted += $batch;
             } while (self::BATCH_SIZE === $batch);
             $this->report($table, $deleted);
@@ -72,19 +78,5 @@ final readonly class ExpiryJob implements Job
         if ($deleted > 0) {
             $this->logger->info('Expired rows deleted', ['table' => $table->table, 'rows' => $deleted]);
         }
-    }
-
-    /**
-     * @param list<null|int|string> $parameters
-     */
-    private function executeStatement(string $sql, array $parameters = []): int
-    {
-        $affected = $this->persistence->executeStatement($sql, $parameters);
-        if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
-        }
-
-        return $affected;
     }
 }

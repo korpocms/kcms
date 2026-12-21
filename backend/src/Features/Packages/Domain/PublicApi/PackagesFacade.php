@@ -47,8 +47,8 @@ final class PackagesFacade
     public function jobs(): array
     {
         return [
-            new UpdateCheckJob(fn (): UpdateCheck => $this->assembly()->updateCheck()),
-            new UpdateRunJob(fn (): UpdateRunner => $this->assembly()->updateRunner()),
+            new UpdateCheckJob(fn (): UpdateCheck => $this->assembly()->updateCheck(), $this->logger),
+            new UpdateRunJob(fn (): UpdateRunner => $this->assembly()->updateRunner(), $this->logger),
         ];
     }
 

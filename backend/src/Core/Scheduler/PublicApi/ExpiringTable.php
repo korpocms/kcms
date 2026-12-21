@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Scheduler\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * A table whose rows expire (ADR 033): a row whose expiry column lies in
  * the past is deleted by the scheduler's expiry job. Features declare
@@ -19,10 +21,10 @@ final readonly class ExpiringTable
         public string $expiryColumn = 'expires_at',
     ) {
         // The names become part of SQL statements, so only plain
-        // identifiers are accepted.
+        // identifiers are accepted. They are constants of the code.
         foreach ([$table, $expiryColumn] as $name) {
             if (1 !== preg_match(self::IDENTIFIER, $name)) {
-                throw new \InvalidArgumentException(sprintf('Invalid table or column name "%s".', $name));
+                throw new Unrecoverable(sprintf('an expiring table declares the plain identifiers of its table and column, not "%s"', $name));
             }
         }
     }

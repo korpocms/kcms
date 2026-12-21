@@ -6,6 +6,7 @@ namespace Kcms\Core\Scheduler\Internal;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
+use Kcms\Core\Configuration\PublicApi\WriteConfigurationFailure;
 
 /**
  * The one timestamp that the due check of every request reads (ADR 033):
@@ -38,14 +39,19 @@ final class DueFile
         return $this->cached;
     }
 
-    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt): void
+    #[\NoDiscard]
+    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt): ?WriteDueFileFailure
     {
         $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
         $this->read = true;
-        if (null !== $this->store->write(self::NAME, $this->cached)) {
-            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
-            throw new \RuntimeException('Cannot write the configuration file scheduler.php.');
-        }
+
+        return match ($this->store->write(self::NAME, $this->cached)) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteDueFileFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteDueFileFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteDueFileFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteDueFileFailure::FileNotReplaced,
+        };
     }
 
     /**

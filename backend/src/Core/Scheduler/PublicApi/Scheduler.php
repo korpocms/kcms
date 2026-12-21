@@ -8,9 +8,13 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Result\PublicApi\Failure;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\Scheduler\Internal\AcquireLockFailure;
 use Kcms\Core\Scheduler\Internal\DueFile;
 use Kcms\Core\Scheduler\Internal\JobState;
 use Kcms\Core\Scheduler\Internal\JobStateStore;
+use Kcms\Core\Scheduler\Internal\ReadJobStatesFailure;
 use Kcms\Core\Scheduler\Internal\RetryDelay;
 use Kcms\Core\Scheduler\Internal\RunnerLock;
 use Kcms\Core\Scheduler\Internal\Schedule;
@@ -78,17 +82,17 @@ final class Scheduler
         $ids = [];
         foreach ($jobs as $job) {
             if (1 !== preg_match('/^[a-z][a-z0-9_.:-]{0,127}$/', $job->id()) || $job->interval() < 1) {
-                throw new \InvalidArgumentException(sprintf('Invalid job "%s": use a lower-case ID and an interval of at least one second.', $job->id()));
+                throw new Unrecoverable(sprintf('a job has a lower-case ID and an interval of at least one second, not "%s" every %d seconds', $job->id(), $job->interval()));
             }
             if (isset($ids[$job->id()])) {
-                throw new \LogicException(sprintf('The job "%s" is registered twice.', $job->id()));
+                throw new Unrecoverable(sprintf('each job is registered once, but "%s" is registered twice', $job->id()));
             }
             $ids[$job->id()] = true;
         }
         $this->jobs = $jobs;
         $this->dueFile = new DueFile(new ConfigurationStore($paths->tmpDirectory()));
-        $this->states = new JobStateStore($persistence);
-        $this->lock = new RunnerLock($persistence);
+        $this->states = new JobStateStore($persistence, $logger);
+        $this->lock = new RunnerLock($persistence, $logger);
     }
 
     /**
@@ -113,37 +117,45 @@ final class Scheduler
     /**
      * Runs the due jobs, if the trigger should, within the budget.
      * Failures of the scheduler itself are logged and reported, never
-     * thrown, so a trigger cannot break the request that carries it.
+     * returned, so a trigger cannot break the request that carries it. A
+     * bug in a job or in the scheduler ends the run (ADR 037).
      *
      * @param null|TimeBudget $budget the default budget of this process if null
      */
     public function runDueWork(Trigger $trigger, ?TimeBudget $budget = null): RunReport
     {
-        try {
-            if (!$this->shouldRun($trigger)) {
-                return new RunReport(RunStatus::NotDue);
+        if (Trigger::Cron === $trigger) {
+            // Records that cron runs, so request triggers back off, and
+            // decides whether work is due without the back-off.
+            $now = $this->now();
+            $due = $this->dueFile->read();
+            $fingerprint = Schedule::fingerprint($this->intervals());
+            $isDue = null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
+            $failure = $this->dueFile->write($isDue ? $now : $due['nextDueAt'], $fingerprint, $now);
+            if (null !== $failure) {
+                return $this->failed($trigger, false, $failure);
             }
-
-            return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states));
-        } catch (\Throwable $error) {
-            $this->logger->error('Scheduler run failed', ['trigger' => $trigger->name, 'exception' => $error]);
-            $this->pauseAfterFailure();
-
-            return new RunReport(RunStatus::Failed);
+        } else {
+            $isDue = Trigger::Manual === $trigger || $this->isDue();
         }
+        if (!$isDue) {
+            return new RunReport(RunStatus::NotDue);
+        }
+
+        return $this->run($budget ?? $this->defaultBudget(), $trigger, fn (array $states): array => $this->dueJobs($states));
     }
 
     /**
      * Runs the listed jobs now, due or not, in the given order, each ID once,
      * within the lock and the time budget (ADR 033). A job that does not start
-     * before the budget ends is not in the report.
+     * before the budget ends is not in the report. If an ID is not
+     * registered, nothing runs.
      *
      * @param list<string>    $jobIds
      * @param null|TimeBudget $budget the default budget of this process if null
-     *
-     * @throws UnknownJobs before anything runs, if an ID is not registered
      */
-    public function runJobs(array $jobIds, ?TimeBudget $budget = null): RunReport
+    #[\NoDiscard]
+    public function runJobs(array $jobIds, ?TimeBudget $budget = null): RunJobsFailure|RunReport
     {
         $registered = [];
         foreach ($this->jobs as $job) {
@@ -159,81 +171,80 @@ final class Scheduler
             }
         }
         if ([] !== $unknown) {
-            throw new UnknownJobs($unknown);
+            return new RunJobsFailure($unknown);
         }
 
-        try {
-            return $this->run($budget ?? $this->defaultBudget(), Trigger::Manual, static fn (): array => $selected, forced: true);
-        } catch (\Throwable $error) {
-            $this->logger->error('Scheduler run failed', ['trigger' => Trigger::Manual->name, 'forced' => true, 'exception' => $error]);
-            $this->pauseAfterFailure();
-
-            return new RunReport(RunStatus::Failed);
-        }
-    }
-
-    private function shouldRun(Trigger $trigger): bool
-    {
-        return match ($trigger) {
-            Trigger::Request => $this->isDue(),
-            Trigger::Cron => $this->recordCron(),
-            Trigger::Manual => true,
-        };
+        return $this->run($budget ?? $this->defaultBudget(), Trigger::Manual, static fn (): array => $selected, forced: true);
     }
 
     /**
-     * Records that cron runs, so request triggers back off, and tells
-     * whether work is due without the back-off.
-     */
-    private function recordCron(): bool
-    {
-        $now = $this->now();
-        $due = $this->dueFile->read();
-        $fingerprint = Schedule::fingerprint($this->intervals());
-        $isDue = null === $due || $fingerprint !== $due['jobs'] || $due['nextDueAt'] <= $now;
-        $this->dueFile->write($isDue ? $now : $due['nextDueAt'], $fingerprint, $now);
-
-        return $isDue;
-    }
-
-    /**
+     * Takes the lock, runs the selected jobs, and releases the lock, also
+     * when a bug unwinds the run.
+     *
      * @param \Closure(array<string, JobState>): list<Job> $select picks the jobs to run from the job states
      */
     private function run(TimeBudget $budget, Trigger $trigger, \Closure $select, bool $forced = false): RunReport
     {
         $token = $this->lock->acquire($this->now(), (int) ceil($budget->remainingSeconds()) + self::LOCK_MARGIN_SECONDS);
-        if (null === $token) {
-            return new RunReport(RunStatus::Locked);
+        if ($token instanceof AcquireLockFailure) {
+            return match ($token) {
+                AcquireLockFailure::HeldByAnotherRunner => new RunReport(RunStatus::Locked),
+                AcquireLockFailure::RandomnessUnavailable, AcquireLockFailure::DatabaseFailed => $this->failed($trigger, $forced, $token),
+            };
         }
 
         try {
-            $states = $this->states->all();
-            $runs = [];
-            foreach ($select($states) as $job) {
-                if ($budget->isExhausted()) {
-                    break;
-                }
-                [$states[$job->id()], $runs[]] = $this->runJob($job, $budget, $states[$job->id()] ?? null, $trigger, $forced);
-            }
-            $now = $this->now();
-            $this->dueFile->write(Schedule::nextDueAt($this->intervals(), $states, $now), Schedule::fingerprint($this->intervals()), $this->dueFile->read()['cronSeenAt'] ?? null);
-
-            return new RunReport(RunStatus::Ran, $runs);
+            $report = $this->runLocked($budget, $trigger, $select, $forced);
         } finally {
-            $this->lock->release($token);
+            // The lock logs a failure to release itself; it expires on its own.
+            $released = $this->lock->release($token);
         }
+        if (null !== $released && RunStatus::Failed !== $report->status) {
+            return $this->failed($trigger, $forced, $released);
+        }
+
+        return $report;
     }
 
     /**
+     * @param \Closure(array<string, JobState>): list<Job> $select picks the jobs to run from the job states
+     */
+    private function runLocked(TimeBudget $budget, Trigger $trigger, \Closure $select, bool $forced): RunReport
+    {
+        $states = $this->states->all();
+        if ($states instanceof ReadJobStatesFailure) {
+            return $this->failed($trigger, $forced, $states);
+        }
+        $runs = [];
+        foreach ($select($states) as $job) {
+            if ($budget->isExhausted()) {
+                break;
+            }
+            [$states[$job->id()], $runs[]] = $this->runJob($job, $budget, $states[$job->id()] ?? null, $trigger, $forced);
+            $failure = $this->states->save($states[$job->id()], $this->now());
+            if (null !== $failure) {
+                return $this->failed($trigger, $forced, $failure);
+            }
+        }
+        $failure = $this->dueFile->write(Schedule::nextDueAt($this->intervals(), $states, $this->now()), Schedule::fingerprint($this->intervals()), $this->dueFile->read()['cronSeenAt'] ?? null);
+        if (null !== $failure) {
+            return $this->failed($trigger, $forced, $failure);
+        }
+
+        return new RunReport(RunStatus::Ran, $runs);
+    }
+
+    /**
+     * Runs one job and returns its next state, which the caller saves.
+     *
      * @return array{JobState, JobRun}
      */
     private function runJob(Job $job, TimeBudget $budget, ?JobState $state, Trigger $trigger, bool $forced): array
     {
         $started = hrtime(true);
-
-        try {
-            $result = $job->run($budget);
-        } catch (\Throwable $error) {
+        $result = $job->run($budget);
+        $now = $this->now();
+        if ($result instanceof RunJobFailure) {
             $failures = ($state->failures ?? 0) + 1;
             $delay = RetryDelay::afterFailures($failures);
             $this->logger->error('Scheduled job failed', [
@@ -242,17 +253,16 @@ final class Scheduler
                 ...($forced ? ['forced' => true] : []),
                 'failures' => $failures,
                 'retryInSeconds' => $delay,
-                'exception' => $error,
+                'failure' => $result,
             ]);
-            $now = $this->now();
-            $failed = new JobState($job->id(), $now + $delay, $failures);
-            $this->states->save($failed, $now);
 
-            return [$failed, new JobRun($job->id(), JobOutcome::Failed)];
+            return [new JobState($job->id(), $now + $delay, $failures), new JobRun($job->id(), JobOutcome::Failed)];
         }
 
-        $now = $this->now();
-        $outcome = JobResult::Done === $result ? JobOutcome::Done : JobOutcome::MoreWork;
+        $outcome = match ($result) {
+            JobResult::Done => JobOutcome::Done,
+            JobResult::MoreWork => JobOutcome::MoreWork,
+        };
         $this->logger->info('Scheduled job ran', [
             'job' => $job->id(),
             'trigger' => $trigger->name,
@@ -260,10 +270,8 @@ final class Scheduler
             'outcome' => $outcome->name,
             'durationMs' => intdiv(hrtime(true) - $started, 1_000_000),
         ]);
-        $next = new JobState($job->id(), JobOutcome::Done === $outcome ? $now + $job->interval() : $now);
-        $this->states->save($next, $now);
 
-        return [$next, new JobRun($job->id(), $outcome)];
+        return [new JobState($job->id(), JobOutcome::Done === $outcome ? $now + $job->interval() : $now), new JobRun($job->id(), $outcome)];
     }
 
     /**
@@ -303,13 +311,28 @@ final class Scheduler
         );
     }
 
+    /**
+     * Logs a failure of the scheduler itself and pauses the request
+     * triggers.
+     */
+    private function failed(Trigger $trigger, bool $forced, Failure $failure): RunReport
+    {
+        $this->logger->error('Scheduler run failed', [
+            'trigger' => $trigger->name,
+            ...($forced ? ['forced' => true] : []),
+            'failure' => $failure,
+        ]);
+        $this->pauseAfterFailure();
+
+        return new RunReport(RunStatus::Failed);
+    }
+
     private function pauseAfterFailure(): void
     {
-        try {
-            $due = $this->dueFile->read();
-            $this->dueFile->write($this->now() + self::FAILURE_PAUSE_SECONDS, Schedule::fingerprint($this->intervals()), $due['cronSeenAt'] ?? null);
-        } catch (\Throwable $error) {
-            $this->logger->error('Scheduler due time not written', ['exception' => $error]);
+        $due = $this->dueFile->read();
+        $failure = $this->dueFile->write($this->now() + self::FAILURE_PAUSE_SECONDS, Schedule::fingerprint($this->intervals()), $due['cronSeenAt'] ?? null);
+        if (null !== $failure) {
+            $this->logger->error('Scheduler due time not written', ['failure' => $failure]);
         }
     }
 

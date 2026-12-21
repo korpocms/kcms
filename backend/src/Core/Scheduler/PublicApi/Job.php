@@ -26,8 +26,11 @@ interface Job
     public function interval(): int;
 
     /**
-     * Does the work, or the next step of it. An exception counts as a
-     * failure: it is logged and the job is retried with increasing delay.
+     * Does the work, or the next step of it. A job that fails logs the
+     * details itself and returns RunJobFailure; the scheduler records it
+     * and retries the job with increasing delay. An Unrecoverable is a
+     * bug: it ends the whole run (ADR 037).
      */
-    public function run(TimeBudget $budget): JobResult;
+    #[\NoDiscard]
+    public function run(TimeBudget $budget): JobResult|RunJobFailure;
 }

@@ -6,6 +6,8 @@ namespace Kcms\Core\Scheduler\Internal;
 
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Psr\Log\LoggerInterface;
+use Random\RandomException;
 
 /**
  * The lock that allows one scheduler run at a time (ADR 033): a row in
@@ -19,48 +21,61 @@ final readonly class RunnerLock
 
     private const string NAME = 'runner';
 
-    public function __construct(private Persistence $persistence) {}
+    public function __construct(
+        private Persistence $persistence,
+        private LoggerInterface $logger,
+    ) {}
 
     /**
      * Takes the lock if it is free or stale.
      *
-     * @return null|string the token for release(), or null if another runner holds the lock
+     * @return AcquireLockFailure|string the token for release()
      */
-    public function acquire(int $now, int $lifetimeSeconds): ?string
+    #[\NoDiscard]
+    public function acquire(int $now, int $lifetimeSeconds): AcquireLockFailure|string
     {
         // The row normally comes from the migration; this recreates it.
-        $this->executeStatement(
+        $created = $this->persistence->executeStatement(
             'INSERT IGNORE INTO '.self::TABLE.' (name, token, expires_at) VALUES (?, NULL, ?)',
             [self::NAME, StoredTime::toStored(0)],
         );
-        $token = bin2hex(random_bytes(16));
-        $taken = $this->executeStatement(
+        if ($created instanceof ExecuteStatementFailure) {
+            $this->logger->error('Runner lock not acquired', ['failure' => $created]);
+
+            return AcquireLockFailure::DatabaseFailed;
+        }
+
+        try {
+            $token = bin2hex(random_bytes(16));
+        } catch (RandomException) {
+            return AcquireLockFailure::RandomnessUnavailable;
+        }
+        $taken = $this->persistence->executeStatement(
             'UPDATE '.self::TABLE.' SET token = ?, expires_at = ? WHERE name = ? AND expires_at <= ?',
             [$token, StoredTime::toStored($now + $lifetimeSeconds), self::NAME, StoredTime::toStored($now)],
         );
+        if ($taken instanceof ExecuteStatementFailure) {
+            $this->logger->error('Runner lock not acquired', ['failure' => $taken]);
 
-        return 1 === $taken ? $token : null;
+            return AcquireLockFailure::DatabaseFailed;
+        }
+
+        return 1 === $taken ? $token : AcquireLockFailure::HeldByAnotherRunner;
     }
 
-    public function release(string $token): void
+    #[\NoDiscard]
+    public function release(string $token): ?ReleaseLockFailure
     {
-        $this->executeStatement(
+        $released = $this->persistence->executeStatement(
             'UPDATE '.self::TABLE.' SET token = NULL, expires_at = ? WHERE name = ? AND token = ?',
             [StoredTime::toStored(0), self::NAME, $token],
         );
-    }
+        if ($released instanceof ExecuteStatementFailure) {
+            $this->logger->error('Runner lock not released', ['failure' => $released]);
 
-    /**
-     * @param list<null|int|string> $parameters
-     */
-    private function executeStatement(string $sql, array $parameters = []): int
-    {
-        $affected = $this->persistence->executeStatement($sql, $parameters);
-        if ($affected instanceof ExecuteStatementFailure) {
-            // Transitional (ADR 037): Core/Scheduler is migrated in a later slice.
-            throw new \RuntimeException(sprintf('Database statement failed: SQLSTATE %s, error %d.', $affected->sqlState ?? 'unknown', $affected->errorCode));
+            return ReleaseLockFailure::DatabaseFailed;
         }
 
-        return $affected;
+        return null;
     }
 }

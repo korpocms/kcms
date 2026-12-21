@@ -7,6 +7,8 @@ namespace Kcms\Tests\Integration\Scheduler;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\Scheduler\Internal\AcquireLockFailure;
 use Kcms\Core\Scheduler\Internal\RunnerLock;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Scheduler\PublicApi\ExpiryJob;
@@ -14,11 +16,13 @@ use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobResult;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
+use Kcms\Core\Scheduler\PublicApi\RunJobFailure;
+use Kcms\Core\Scheduler\PublicApi\RunJobsFailure;
+use Kcms\Core\Scheduler\PublicApi\RunReport;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
-use Kcms\Core\Scheduler\PublicApi\UnknownJobs;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
@@ -171,21 +175,19 @@ final class SchedulerTest extends DatabaseTestCase
     {
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $now = $clock->now()->getTimestamp();
-        $lock = new RunnerLock($this->persistence);
+        $lock = new RunnerLock($this->persistence, new NullLogger());
 
-        $first = $lock->acquire($now, 60);
-        self::assertNotNull($first);
-        self::assertNull($lock->acquire($now + 59, 60));
+        $first = self::token($lock->acquire($now, 60));
+        self::assertSame(AcquireLockFailure::HeldByAnotherRunner, $lock->acquire($now + 59, 60));
         self::assertSame(RunStatus::Locked, $this->scheduler($clock)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20))->status);
 
         // A runner that died leaves its lock; it expires.
-        $second = $lock->acquire($now + 60, 60);
-        self::assertNotNull($second);
-        $lock->release($first);
-        self::assertNull($lock->acquire($now + 61, 60), 'A stale holder cannot release the lock of its successor.');
+        $second = self::token($lock->acquire($now + 60, 60));
+        self::assertNull($lock->release($first));
+        self::assertSame(AcquireLockFailure::HeldByAnotherRunner, $lock->acquire($now + 61, 60), 'A stale holder cannot release the lock of its successor.');
 
-        $lock->release($second);
-        self::assertNotNull($lock->acquire($now + 61, 60));
+        self::assertNull($lock->release($second));
+        self::token($lock->acquire($now + 61, 60));
     }
 
     public function testCronMakesRequestTriggersBackOff(): void
@@ -210,7 +212,7 @@ final class SchedulerTest extends DatabaseTestCase
         $job = new RecordingJob('test.done', 600, JobResult::Done);
         $this->scheduler($clock, $job)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
 
-        $report = $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+        $report = self::forced($this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20)));
 
         self::assertSame(RunStatus::Ran, $report->status);
         self::assertEquals([new JobRun('test.done', JobOutcome::Done)], $report->jobs);
@@ -224,7 +226,7 @@ final class SchedulerTest extends DatabaseTestCase
         $second = new RecordingJob('test.second', 600, JobResult::MoreWork);
         $unlisted = new RecordingJob('test.unlisted', 600, JobResult::Done);
 
-        $report = $this->scheduler($clock, $first, $second, $unlisted)->runJobs(['test.second', 'test.first'], TimeBudget::of($clock, 20));
+        $report = self::forced($this->scheduler($clock, $first, $second, $unlisted)->runJobs(['test.second', 'test.first'], TimeBudget::of($clock, 20)));
 
         self::assertEquals([new JobRun('test.second', JobOutcome::MoreWork), new JobRun('test.first', JobOutcome::Done)], $report->jobs);
         self::assertSame(0, $unlisted->runs);
@@ -235,7 +237,7 @@ final class SchedulerTest extends DatabaseTestCase
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $job = new RecordingJob('test.done', 600, JobResult::Done);
 
-        $report = $this->scheduler($clock, $job)->runJobs(['test.done', ExpiryJob::ID, 'test.done'], TimeBudget::of($clock, 20));
+        $report = self::forced($this->scheduler($clock, $job)->runJobs(['test.done', ExpiryJob::ID, 'test.done'], TimeBudget::of($clock, 20)));
 
         self::assertEquals([new JobRun('test.done', JobOutcome::Done), new JobRun(ExpiryJob::ID, JobOutcome::Done)], $report->jobs);
         self::assertSame(1, $job->runs);
@@ -246,13 +248,9 @@ final class SchedulerTest extends DatabaseTestCase
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $job = new RecordingJob('test.done', 600, JobResult::Done);
 
-        try {
-            $this->scheduler($clock, $job)->runJobs(['test.done', 'test.missing', 'test.other'], TimeBudget::of($clock, 20));
-            self::fail('Unknown jobs must be refused.');
-        } catch (UnknownJobs $error) {
-            self::assertSame(['test.missing', 'test.other'], $error->jobIds);
-            self::assertStringContainsString('test.missing', $error->getMessage());
-        }
+        $refused = $this->scheduler($clock, $job)->runJobs(['test.done', 'test.missing', 'test.other'], TimeBudget::of($clock, 20));
+
+        self::assertEquals(new RunJobsFailure(['test.missing', 'test.other']), $refused);
 
         self::assertSame(0, $job->runs);
         self::assertSame(0, self::rowCount($this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM core_scheduler_job')));
@@ -262,9 +260,9 @@ final class SchedulerTest extends DatabaseTestCase
     {
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $job = new RecordingJob('test.done', 600, JobResult::Done);
-        self::assertNotNull(new RunnerLock($this->persistence)->acquire($clock->now()->getTimestamp(), 60));
+        self::token(new RunnerLock($this->persistence, new NullLogger())->acquire($clock->now()->getTimestamp(), 60));
 
-        $report = $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+        $report = self::forced($this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20)));
 
         self::assertSame(RunStatus::Locked, $report->status);
         self::assertSame(0, $job->runs);
@@ -276,7 +274,7 @@ final class SchedulerTest extends DatabaseTestCase
         $slow = new SlowJob('test.slow', $clock, 20);
         $later = new RecordingJob('test.later', 600, JobResult::Done);
 
-        $report = $this->scheduler($clock, $slow, $later)->runJobs(['test.slow', 'test.later'], TimeBudget::of($clock, 20));
+        $report = self::forced($this->scheduler($clock, $slow, $later)->runJobs(['test.slow', 'test.later'], TimeBudget::of($clock, 20)));
 
         self::assertEquals([new JobRun('test.slow', JobOutcome::Done)], $report->jobs);
         self::assertSame(0, $later->runs);
@@ -287,7 +285,7 @@ final class SchedulerTest extends DatabaseTestCase
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $job = new RecordingJob('test.done', 600, JobResult::Done);
 
-        $this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20));
+        self::forced($this->scheduler($clock, $job)->runJobs(['test.done'], TimeBudget::of($clock, 20)));
         $clock->advance(599);
         $this->scheduler($clock, $job)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
         self::assertSame(1, $job->runs);
@@ -302,12 +300,52 @@ final class SchedulerTest extends DatabaseTestCase
         $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $log = new SchedulerLog();
 
-        $this->schedulerLoggingTo($log, $clock, new RecordingJob('test.done', 600, JobResult::Done))->runJobs(['test.done'], TimeBudget::of($clock, 20));
+        self::forced($this->schedulerLoggingTo($log, $clock, new RecordingJob('test.done', 600, JobResult::Done))->runJobs(['test.done'], TimeBudget::of($clock, 20)));
 
         self::assertSame([['job' => 'test.done', 'trigger' => 'Manual', 'forced' => true]], array_map(
             static fn (array $context): array => array_intersect_key($context, ['job' => true, 'trigger' => true, 'forced' => true]),
             $log->contexts('Scheduled job ran'),
         ));
+    }
+
+    public function testAFailedJobDoesNotStopTheOthers(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $failing = new RecordingJob('test.failing', 600, null);
+        $later = new RecordingJob('test.later', 600, JobResult::Done);
+        $log = new SchedulerLog();
+
+        $report = $this->schedulerLoggingTo($log, $clock, $failing, $later)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+
+        self::assertSame(RunStatus::Ran, $report->status);
+        self::assertEquals([
+            new JobRun('test.failing', JobOutcome::Failed),
+            new JobRun('test.later', JobOutcome::Done),
+            new JobRun(ExpiryJob::ID, JobOutcome::Done),
+        ], $report->jobs);
+        self::assertSame(1, $later->runs);
+        self::assertSame(['1', 60], $this->failuresAndDelay('test.failing', $clock));
+        self::assertSame([['job' => 'test.failing', 'failure' => RunJobFailure::Failed]], array_map(
+            static fn (array $context): array => array_intersect_key($context, ['job' => true, 'failure' => true]),
+            $log->contexts('Scheduled job failed'),
+        ));
+    }
+
+    public function testABugInAJobEndsTheRunAndReleasesTheLock(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $later = new RecordingJob('test.later', 600, JobResult::Done);
+        $scheduler = $this->scheduler($clock, new BuggyJob(), $later);
+
+        try {
+            $scheduler->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+            self::fail('The scheduler must not catch a bug.');
+        } catch (Unrecoverable $bug) {
+            self::assertSame('the test job has a bug', $bug->getMessage());
+        }
+
+        self::assertSame(0, $later->runs);
+        self::token(new RunnerLock($this->persistence, new NullLogger())->acquire($clock->now()->getTimestamp(), 60));
     }
 
     private function trigger(Clock $clock, Job $job, Trigger $trigger): RunStatus
@@ -330,6 +368,20 @@ final class SchedulerTest extends DatabaseTestCase
             array_values($jobs),
             [new ExpiringTable('access_session'), new ExpiringTable('access_login_attempt'), new ExpiringTable('core_log')],
         );
+    }
+
+    private static function token(AcquireLockFailure|string $token): string
+    {
+        self::assertIsString($token, 'The lock must be free.');
+
+        return $token;
+    }
+
+    private static function forced(RunJobsFailure|RunReport $report): RunReport
+    {
+        self::assertInstanceOf(RunReport::class, $report);
+
+        return $report;
     }
 
     private static function rowCount(mixed $value): int
@@ -379,11 +431,32 @@ final class RecordingJob implements Job
         return $this->interval;
     }
 
-    public function run(TimeBudget $budget): JobResult
+    public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
         ++$this->runs;
 
-        return $this->result ?? throw new \RuntimeException('The job failed.');
+        return $this->result ?? RunJobFailure::Failed;
+    }
+}
+
+/**
+ * A job with a bug: it throws an Unrecoverable.
+ */
+final class BuggyJob implements Job
+{
+    public function id(): string
+    {
+        return 'test.buggy';
+    }
+
+    public function interval(): int
+    {
+        return 600;
+    }
+
+    public function run(TimeBudget $budget): JobResult
+    {
+        throw new Unrecoverable('the test job has a bug');
     }
 }
 

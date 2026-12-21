@@ -7,11 +7,11 @@ namespace Kcms\Features\System\Domain\PublicApi;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
+use Kcms\Core\Scheduler\PublicApi\RunJobsFailure;
 use Kcms\Core\Scheduler\PublicApi\RunReport;
 use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
-use Kcms\Core\Scheduler\PublicApi\UnknownJobs;
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
@@ -64,11 +64,13 @@ final readonly class SystemFacade
         // Transitional (ADR 037): System is migrated in a later slice.
         AuthorizationFailed::throwIf($this->security->require(SystemPermission::RunJobs));
 
-        try {
-            return self::report($this->scheduler->runJobs($jobIds));
-        } catch (UnknownJobs $unknown) {
-            throw new SystemFailed(SystemProblem::UnknownJob, $unknown->getMessage(), $unknown);
+        $report = $this->scheduler->runJobs($jobIds);
+        if ($report instanceof RunJobsFailure) {
+            // Transitional (ADR 037): System is migrated in a later slice.
+            throw new SystemFailed(SystemProblem::UnknownJob, sprintf('Unknown jobs: %s.', implode(', ', $report->unknownJobIds)));
         }
+
+        return self::report($report);
     }
 
     /**
