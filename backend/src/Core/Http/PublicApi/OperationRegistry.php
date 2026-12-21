@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * The API operations of the installation, by operation ID (ADR 032):
  * "v<n>/<feature>.<operation>". An operation is requested as
@@ -27,10 +29,10 @@ final class OperationRegistry
     public function register(string $operationId, \Closure $factory): void
     {
         if (1 !== preg_match(self::OPERATION_ID, $operationId)) {
-            throw new \InvalidArgumentException(sprintf('Invalid operation ID "%s"; use "v<n>/<feature>.<operation>".', $operationId));
+            throw new Unrecoverable(sprintf('Operation IDs have the form "v<n>/<feature>.<operation>", but "%s" does not.', $operationId));
         }
         if (isset($this->factories[$operationId])) {
-            throw new \LogicException(sprintf('The operation "%s" is registered twice.', $operationId));
+            throw new Unrecoverable(sprintf('Each operation is registered once, but "%s" is registered twice.', $operationId));
         }
         $this->factories[$operationId] = $factory;
     }

@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Core\Http;
 use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -38,7 +39,7 @@ final class ProblemTest extends TestCase
 
     public function testOnlyBusinessErrorsCarryACode(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         new Problem(400, 'Bad Request', 'Invalid', code: 3);
     }

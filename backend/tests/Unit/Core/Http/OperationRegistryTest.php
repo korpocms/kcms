@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -97,7 +98,7 @@ final class OperationRegistryTest extends TestCase
     #[DataProvider('invalidOperationIds')]
     public function testOperationIdsFollowTheRpcConventions(string $operationId): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         new OperationRegistry()->register($operationId, static fn (): OperationHandler => new EchoHandler(''));
     }
@@ -125,7 +126,7 @@ final class OperationRegistryTest extends TestCase
         $registry = new OperationRegistry();
         $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler(''));
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(Unrecoverable::class);
 
         $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler(''));
     }

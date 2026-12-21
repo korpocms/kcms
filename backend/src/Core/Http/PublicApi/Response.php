@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * An HTTP response. Changes return a new response.
  */
@@ -30,7 +32,7 @@ final readonly class Response
         return new self(
             $status,
             [['Content-Type', 'application/json; charset=utf-8']],
-            json_encode([] === $data ? new \stdClass() : $data, self::JSON_FLAGS),
+            self::encode([] === $data ? new \stdClass() : $data),
         );
     }
 
@@ -43,7 +45,7 @@ final readonly class Response
         return new self(
             $status,
             [['Content-Type', 'application/json; charset=utf-8']],
-            json_encode($model, self::JSON_FLAGS),
+            self::encode($model),
         );
     }
 
@@ -55,7 +57,7 @@ final readonly class Response
     public function withHeader(string $name, string $value): self
     {
         if (1 !== preg_match('/^[A-Za-z0-9-]+$/', $name) || 1 === preg_match('/[\r\n]/', $value)) {
-            throw new \InvalidArgumentException(sprintf('Invalid header "%s".', $name));
+            throw new Unrecoverable(sprintf('Header names are tokens and values have no line breaks, but the header "%s" breaks this.', $name));
         }
         $headers = array_values(array_filter(
             $this->headers,
@@ -96,6 +98,21 @@ final readonly class Response
         }
         if ($withBody) {
             echo $this->body;
+        }
+    }
+
+    /**
+     * Response data comes from KCMS's own models and from the database,
+     * which stores valid UTF-8 only, so it always encodes.
+     *
+     * @param array<string, mixed>|\JsonSerializable|\stdClass $data
+     */
+    private static function encode(array|\JsonSerializable|\stdClass $data): string
+    {
+        try {
+            return json_encode($data, self::JSON_FLAGS);
+        } catch (\JsonException $e) {
+            throw new Unrecoverable('response data is finite, valid UTF-8, and nested less than 512 levels deep', $e);
         }
     }
 }

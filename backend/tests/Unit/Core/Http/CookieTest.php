@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\Cookie;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Http\PublicApi\SameSite;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -36,7 +37,7 @@ final class CookieTest extends TestCase
             try {
                 $create();
                 self::fail(sprintf('Cookie %d was accepted.', $index));
-            } catch (\InvalidArgumentException) {
+            } catch (Unrecoverable) {
                 $this->addToAssertionCount(1);
             }
         }
@@ -44,7 +45,7 @@ final class CookieTest extends TestCase
 
     public function testValuesThatCouldInjectAttributesAreRefused(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         new Cookie('a', 'v; Domain=evil.example');
     }

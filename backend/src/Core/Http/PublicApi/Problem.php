@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 
 /**
@@ -31,10 +32,10 @@ final readonly class Problem
         public array $headers = [],
     ) {
         if ($status < 400 || $status > 599) {
-            throw new \InvalidArgumentException(sprintf('A problem needs an error status, not %d.', $status));
+            throw new Unrecoverable(sprintf('Problems have an error status, but %d is none.', $status));
         }
         if (null !== $code && 422 !== $status) {
-            throw new \InvalidArgumentException('Only business errors (422) carry a code.');
+            throw new Unrecoverable('only business errors (422) carry a code');
         }
     }
 
