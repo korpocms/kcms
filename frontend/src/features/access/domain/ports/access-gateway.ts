@@ -1,3 +1,4 @@
+import type { Account, AccountChangeOutcome } from "../model/accounts";
 import type { LoginOutcome, Session } from "../model/session";
 
 /**
@@ -8,4 +9,10 @@ export type AccessGateway = {
   session(): Promise<Session>;
   login(email: string, password: string): Promise<LoginOutcome>;
   logout(): Promise<void>;
+  users(): Promise<readonly Account[]>;
+  setAdministrator(
+    id: string,
+    administrator: boolean,
+  ): Promise<AccountChangeOutcome>;
+  setBlocked(id: string, blocked: boolean): Promise<AccountChangeOutcome>;
 };

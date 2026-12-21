@@ -1,6 +1,7 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type { AccessGateway } from "../domain/ports/access-gateway";
+import type { Account, AccountChangeOutcome } from "../domain/model/accounts";
 import type { LoginOutcome, Session } from "../domain/model/session";
 import type { components, operations } from "./access-api-types";
 
@@ -10,6 +11,8 @@ type ApiSession = components["schemas"]["Session"];
 
 /** AccessErrorCode InvalidCredentials of the Access API spec. */
 const INVALID_CREDENTIALS = 1;
+/** AccessErrorCode LastAdministrator of the Access API spec. */
+const LAST_ADMINISTRATOR = 3;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
@@ -57,6 +60,27 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
       const body: Body<"v1/access.logout"> = {};
       await rpc.call<Record<string, never>>("v1/access.logout", body);
     },
+
+    async users(): Promise<readonly Account[]> {
+      const body: Body<"v1/access.users.list"> = {};
+      return (
+        await rpc.call<components["schemas"]["UserList"]>(
+          "v1/access.users.list",
+          body,
+        )
+      ).users;
+    },
+
+    setAdministrator(id, administrator) {
+      return accountChange(rpc, "v1/access.users.setAdministrator", {
+        id,
+        administrator,
+      });
+    },
+
+    setBlocked(id, blocked) {
+      return accountChange(rpc, "v1/access.users.setBlocked", { id, blocked });
+    },
   };
 }
 
@@ -71,4 +95,22 @@ function sessionOf(session: ApiSession): Session {
           },
     permissions: [...session.permissions],
   };
+}
+
+async function accountChange<Operation extends keyof operations>(
+  rpc: RpcClient,
+  operation: Operation,
+  body: Body<Operation>,
+): Promise<AccountChangeOutcome> {
+  try {
+    await rpc.call<unknown>(operation, body);
+    return "done";
+  } catch (error) {
+    if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+      return error.code === LAST_ADMINISTRATOR
+        ? "last-administrator"
+        : "refused";
+    }
+    throw error;
+  }
 }

@@ -9,7 +9,14 @@ import { currentSession } from "../../features/access/presentation/entry/session
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
+import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
+import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
+import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
+import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
+import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createPackagesFacade } from "../../features/packages/domain/public-api/packages-facade";
+import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
+import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { createPluginContributions } from "../plugins/plugin-contributions";
 import { App } from "../presentation/app";
 import { createAppRouter } from "../presentation/router";
@@ -23,6 +30,9 @@ export function composeApp(): ReactElement {
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
   const packagesFacade = createPackagesFacade(rpc);
+  const membersFacade = createMembersFacade(rpc);
+  const semestersFacade = createSemestersFacade(rpc);
+  const registrationFacade = createRegistrationFacade(rpc);
   const pluginStorage = createPluginBrowserStorage();
   const pluginContributions = createPluginContributions(packagesFacade, {
     rpc,
@@ -38,8 +48,17 @@ export function composeApp(): ReactElement {
   const router = createAppRouter({
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
-    currentUser: async () =>
-      (await currentSession(queryClient, accessFacade)).user,
+    currentUser: async () => {
+      const session = await currentSession(queryClient, accessFacade);
+      return session.user === null
+        ? null
+        : {
+            displayName: session.user.displayName,
+            managesRegistrations: session.permissions.includes(
+              RegistrationPermission.Manage,
+            ),
+          };
+    },
     // Loaded once per session: the query cache is cleared at logout, so
     // the next user registers the plugins anew with their own host.
     plugins: () =>
@@ -69,7 +88,13 @@ export function composeApp(): ReactElement {
   return (
     <InstallationFacadeProvider facade={installationFacade}>
       <AccessFacadeProvider facade={accessFacade}>
-        <App router={router} queryClient={queryClient} />
+        <MembersFacadeProvider facade={membersFacade}>
+          <SemestersFacadeProvider facade={semestersFacade}>
+            <RegistrationFacadeProvider facade={registrationFacade}>
+              <App router={router} queryClient={queryClient} />
+            </RegistrationFacadeProvider>
+          </SemestersFacadeProvider>
+        </MembersFacadeProvider>
       </AccessFacadeProvider>
     </InstallationFacadeProvider>
   );

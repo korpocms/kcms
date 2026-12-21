@@ -9,7 +9,13 @@ use Kcms\App\Plugins\PluginRuntime;
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
+use Kcms\App\Workflows\AccessAccountDirectory;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
+use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\App\Workflows\KartellverbandMemberFields;
+use Kcms\App\Workflows\MemberPermissionSource;
+use Kcms\App\Workflows\MembersMemberDirectory;
+use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
@@ -40,9 +46,20 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
+use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesPermission;
 use Kcms\Features\Packages\Presentation\Api\PackagesApiEntry;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
+use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
+use Kcms\Features\Registration\Presentation\Api\RegistrationApiEntry;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersPermission;
+use Kcms\Features\Semesters\Presentation\Api\SemestersApiEntry;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
 use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Features\System\Presentation\Api\SystemApiEntry;
@@ -94,6 +111,12 @@ final class Kernel
     private bool $packagesResolved = false;
 
     private ?PackagesFacade $packages = null;
+
+    private ?MembersFacade $members = null;
+
+    private ?SemestersFacade $semesters = null;
+
+    private ?RegistrationFacade $registration = null;
 
     private bool $pluginRuntimeResolved = false;
 
@@ -265,13 +288,16 @@ final class Kernel
     {
         if (!$this->accessResolved) {
             $persistence = $this->persistence();
-            $this->access = null === $persistence ? null : new AccessFacade(
+            $members = $this->members();
+            $semesters = $this->semesters();
+            $this->access = null === $persistence || null === $members || null === $semesters ? null : new AccessFacade(
                 $persistence,
                 $this->clock(),
                 $this->security(),
                 $this->log()->channel('access'),
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
+                [new MemberPermissionSource($members, $semesters, $this->clock())],
             );
             $this->accessResolved = true;
         }
@@ -335,6 +361,60 @@ final class Kernel
         $scheduler = $this->installation()->isInstalled() ? $this->scheduler() : null;
 
         return null === $scheduler ? null : new SystemFacade($scheduler, $this->security());
+    }
+
+    /**
+     * The Members facade, or null while no database is configured.
+     */
+    public function members(): ?MembersFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->members ??= new MembersFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            [new KartellverbandMemberFields(new KartellverbandFacade($persistence, $this->security()))],
+            // Lazy: building Access needs this facade for its permission source.
+            new AccessAccountDirectory($this->lazyAccess()),
+        );
+    }
+
+    /**
+     * The Registration facade, or null while no database is configured.
+     * It creates accounts and members through the Access and Members
+     * facades, which check their own permissions.
+     */
+    public function registration(): ?RegistrationFacade
+    {
+        $persistence = $this->persistence();
+        $access = $this->access();
+        $members = $this->members();
+
+        return null === $persistence || null === $access || null === $members ? null : $this->registration ??= new RegistrationFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('registration'),
+            new AccessRegistrationAccountCreator($access),
+            new MembersRegistrationMemberships($members),
+        );
+    }
+
+    /**
+     * The Semesters facade, or null while no database is configured. It
+     * gets its member names from the Members feature.
+     */
+    public function semesters(): ?SemestersFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+
+        return null === $persistence || null === $members ? null : $this->semesters ??= new SemestersFacade(
+            $persistence,
+            $this->security(),
+            new MembersMemberDirectory($members),
+        );
     }
 
     /**
@@ -444,7 +524,7 @@ final class Kernel
      */
     private function featurePermissions(): array
     {
-        return [...AccessPermission::cases(), ...PackagesPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...PackagesPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -454,7 +534,7 @@ final class Kernel
      */
     private function alwaysGrantedPermissions(): array
     {
-        return [...AccessPermission::alwaysGranted(), ...$this->pluginRuntime()?->alwaysGrantedPermissions() ?? []];
+        return [...AccessPermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted(), ...$this->pluginRuntime()?->alwaysGrantedPermissions() ?? []];
     }
 
     /**
@@ -550,6 +630,18 @@ final class Kernel
         $packages = $installed ? $this->packages() : null;
         if (null !== $packages) {
             $entries[] = new PackagesApiEntry($packages);
+        }
+        $members = $installed ? $this->members() : null;
+        if (null !== $members) {
+            $entries[] = new MembersApiEntry($members);
+        }
+        $semesters = $installed ? $this->semesters() : null;
+        if (null !== $semesters) {
+            $entries[] = new SemestersApiEntry($semesters);
+        }
+        $registration = $installed ? $this->registration() : null;
+        if (null !== $registration) {
+            $entries[] = new RegistrationApiEntry($registration);
         }
         $plugins = $installed ? $this->pluginRuntime() : null;
         if (null !== $plugins) {

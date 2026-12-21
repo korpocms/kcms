@@ -52,9 +52,69 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the current session.
-     * @description The logged-in user and the granted permission names, or a null user and the permissions of the Visitor role when there is no valid session. The permission names control UI visibility only (ADR 027).
+     * @description The logged-in user and the granted permission names, or a null user and the always-granted permissions when there is no valid session. The permission names control UI visibility only (ADR 027).
      */
     readonly post: operations["v1/access.session.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.users.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the accounts.
+     * @description Every account, ordered by display name. Needs access.users.manage.
+     */
+    readonly post: operations["v1/access.users.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.users.setAdministrator": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Grant or revoke administration.
+     * @description Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.manage.
+     */
+    readonly post: operations["v1/access.users.setAdministrator"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.users.setBlocked": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Block or unblock an account.
+     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.manage.
+     */
+    readonly post: operations["v1/access.users.setBlocked"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -65,6 +125,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description Whether an account is to be an administrator. */
+    readonly AdministratorChange: {
+      readonly id: string;
+      readonly administrator: boolean;
+    };
+    /** @description Whether an account is to be blocked. */
+    readonly BlockChange: {
+      readonly id: string;
+      readonly blocked: boolean;
+    };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -92,11 +162,47 @@ export interface components {
         readonly displayName: string;
         readonly email: string;
       } | null;
-      /** @description The granted permission names, first-party or opaque plugin names, including those of the Visitor role. */
+      /** @description The granted permission names, first-party or opaque plugin names, including the always-granted ones. */
       readonly permissions: readonly string[];
+    };
+    /** @description An account. */
+    readonly UserAccount: {
+      readonly id: string;
+      readonly email: string;
+      readonly displayName: string;
+      /** @description Whether it holds every permission. */
+      readonly administrator: boolean;
+      readonly blocked: boolean;
+      /** @description Whether a password is set, so it can log in. */
+      readonly hasPassword: boolean;
+      /** @description The groups it belongs to, ordered by display name (ADR 036). */
+      readonly groups: readonly components["schemas"]["UserGroup"][];
+      /** @description The names of every permission it holds, ordered by name. Those of a blocked account are what it would hold unblocked. */
+      readonly permissions: readonly string[];
+    };
+    /** @description A group an account belongs to. */
+    readonly UserGroup: {
+      /** @description The stable reference in the form <feature>.<kind>:<id>. */
+      readonly reference: string;
+      readonly displayName: string;
+      /** @description What the group stands for, such as a status, as display text. */
+      readonly kind: string;
+    };
+    /** @description The accounts. */
+    readonly UserList: {
+      readonly users: readonly components["schemas"]["UserAccount"][];
     };
   };
   responses: {
+    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission access.users.manage. */
+    readonly AccessForbiddenOrNotPermitted: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+      };
+    };
     /** @description The body is not a JSON object matching the request schema. */
     readonly BadRequest: {
       headers: {
@@ -108,6 +214,15 @@ export interface components {
     };
     /** @description The Origin header is missing or foreign (ADR 030). */
     readonly Forbidden: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+      };
+    };
+    /** @description The operation needs a session with the permission. */
+    readonly Unauthorized: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -226,6 +341,105 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 403: components["responses"]["Forbidden"];
+    };
+  };
+  readonly "v1/access.users.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The accounts after the change. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["UserList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/access.users.setAdministrator": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AdministratorChange"];
+      };
+    };
+    readonly responses: {
+      /** @description The accounts after the change. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["UserList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.users.setBlocked": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["BlockChange"];
+      };
+    };
+    readonly responses: {
+      /** @description The accounts after the change. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["UserList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
 }

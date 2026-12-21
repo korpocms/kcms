@@ -12,6 +12,19 @@ export const appMessages = defineCatalog({
     },
     navigation: {
       home: "Übersicht",
+      manage: "Verwaltung",
+      manageOpen: (count: number): string =>
+        `Verwaltung, ${count} ${count === 1 ? "offener Antrag" : "offene Anträge"}`,
+    },
+    manage: {
+      navigationLabel: "Verwaltung",
+      members: "Mitglieder",
+      statuses: "Status",
+      semesters: "Semester",
+      positions: "Chargen und Ämter",
+      users: "Benutzer",
+      registrations: "Anträge",
+      registrationsOpen: (count: number): string => `Anträge, ${count} offen`,
     },
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
