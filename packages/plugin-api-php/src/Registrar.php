@@ -28,11 +28,11 @@ interface Registrar
     /**
      * Declares a permission (ADR 027). Its name starts with the plugin ID
      * and a dot, such as "example.notes.read". Administrators hold it
-     * implicitly; other roles get it granted.
+     * implicitly; others get it granted.
      *
-     * @param bool $visitorGrantable whether it may be granted to visitors without a session
+     * @param bool $alwaysGranted whether every caller holds it, visitors without a session included
      */
-    public function permission(string $name, string $label, string $description, bool $visitorGrantable = false): void;
+    public function permission(string $name, string $label, string $description, bool $alwaysGranted = false): void;
 
     /**
      * Adds an entry to the navigation of the app. The path lies below

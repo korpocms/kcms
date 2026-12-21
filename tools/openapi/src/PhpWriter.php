@@ -45,7 +45,7 @@ final class PhpWriter
             ->line('public function permissionName(): string')
             ->open('{')
         ;
-        $code = $this->enumBody($code, $permissions->visitorGrantable, count($permissions->cases));
+        $code = $this->enumBody($code, $permissions->alwaysGranted, count($permissions->cases));
 
         return $code->close()->toString();
     }
@@ -455,9 +455,9 @@ final class PhpWriter
             ->close()
             ->line()
             ->line('/**')
-            ->line(' * Whether the permission may be granted to the Visitor role (ADR 030).')
+            ->line(' * Whether every principal holds the permission (ADR 027).')
             ->line(' */')
-            ->line('public function isVisitorGrantable(): bool')
+            ->line('public function isAlwaysGranted(): bool')
             ->open('{')
         ;
         if ([] === $grantable || count($grantable) === $caseCount) {
@@ -473,16 +473,16 @@ final class PhpWriter
         return $code->close()
             ->line()
             ->line('/**')
-            ->line(' * @return list<self> the permissions that may be granted to the Visitor role')
+            ->line(' * @return list<self> the permissions every principal holds')
             ->line(' */')
-            ->line('public static function visitorGrantable(): array')
+            ->line('public static function alwaysGranted(): array')
             ->open('{')
             // A filter over a known result fails PHPStan, so the trivial
             // cases are written out.
             ->line(match (count($grantable)) {
                 0 => 'return [];',
                 $caseCount => 'return self::cases();',
-                default => 'return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isVisitorGrantable()));',
+                default => 'return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isAlwaysGranted()));',
             })
             ->close()
         ;

@@ -36,10 +36,10 @@ final readonly class TypeScriptWriter
             ["export type {$name} =", "  (typeof {$name})[keyof typeof {$name}];"],
         )];
         $lines[] = '';
-        $lines[] = '/** Whether the Visitor role may hold a permission (ADR 030). */';
-        $lines[] = 'export const '.lcfirst($name).'IsVisitorGrantable = {';
+        $lines[] = '/** Whether every principal holds a permission (ADR 027). */';
+        $lines[] = 'export const '.lcfirst($name).'IsAlwaysGranted = {';
         foreach ($permissions->cases as $case => $value) {
-            $grantable = in_array($case, $permissions->visitorGrantable, true) ? 'true' : 'false';
+            $grantable = in_array($case, $permissions->alwaysGranted, true) ? 'true' : 'false';
             $lines[] = '  '.self::string($value).": {$grantable},";
         }
         $lines = [...$lines, ...self::fit(

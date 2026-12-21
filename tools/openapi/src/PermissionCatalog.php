@@ -7,19 +7,18 @@ namespace Kcms\Tools\OpenApi;
 /**
  * The permissions of one feature from its catalog
  * Features/<Feature>/Domain/permissions.yaml (ADR 027): case names mapped
- * to <feature>.<action> names, and the cases the Visitor role may hold
- * (ADR 030).
+ * to <feature>.<action> names, and the cases every principal holds.
  */
 final readonly class PermissionCatalog
 {
     /**
-     * @param array<string, string> $cases            permission names by case name, in catalog order
-     * @param list<string>          $visitorGrantable the case names marked visitorGrantable
+     * @param array<string, string> $cases         permission names by case name, in catalog order
+     * @param list<string>          $alwaysGranted the case names marked alwaysGranted
      */
     private function __construct(
         public string $source,
         public array $cases,
-        public array $visitorGrantable,
+        public array $alwaysGranted,
     ) {}
 
     /**
@@ -38,8 +37,8 @@ final readonly class PermissionCatalog
             if (1 !== preg_match('/^[A-Z][A-Za-z0-9]*$/D', $case)) {
                 throw new GenerationFailed("{$source}: the case name \"{$case}\" must be PascalCase.");
             }
-            if (!is_array($permission) || [] !== array_diff(array_keys($permission), ['name', 'visitorGrantable'])) {
-                throw new GenerationFailed("{$source}: {$case} may contain only name and visitorGrantable.");
+            if (!is_array($permission) || [] !== array_diff(array_keys($permission), ['name', 'alwaysGranted'])) {
+                throw new GenerationFailed("{$source}: {$case} may contain only name and alwaysGranted.");
             }
             $name = $permission['name'] ?? null;
             if (!is_string($name) || !str_starts_with($name, $feature->name.'.')) {
@@ -48,12 +47,12 @@ final readonly class PermissionCatalog
             if (in_array($name, $cases, true)) {
                 throw new GenerationFailed("{$source}: the name {$name} is used twice.");
             }
-            $visitorGrantable = $permission['visitorGrantable'] ?? false;
-            if (!is_bool($visitorGrantable)) {
-                throw new GenerationFailed("{$source}: visitorGrantable of {$case} must be true or false.");
+            $alwaysGranted = $permission['alwaysGranted'] ?? false;
+            if (!is_bool($alwaysGranted)) {
+                throw new GenerationFailed("{$source}: alwaysGranted of {$case} must be true or false.");
             }
             $cases[$case] = $name;
-            if ($visitorGrantable) {
+            if ($alwaysGranted) {
                 $grantable[] = $case;
             }
         }

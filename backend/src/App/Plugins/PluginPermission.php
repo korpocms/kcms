@@ -16,7 +16,7 @@ final readonly class PluginPermission implements Permission
         public string $name,
         public string $label,
         public string $description,
-        public bool $visitorGrantable,
+        public bool $alwaysGranted,
     ) {}
 
     public function permissionName(): string

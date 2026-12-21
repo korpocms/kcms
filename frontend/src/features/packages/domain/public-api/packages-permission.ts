@@ -8,7 +8,7 @@ export const PackagesPermission = {
 export type PackagesPermission =
   (typeof PackagesPermission)[keyof typeof PackagesPermission];
 
-/** Whether the Visitor role may hold a permission (ADR 030). */
-export const packagesPermissionIsVisitorGrantable = {
+/** Whether every principal holds a permission (ADR 027). */
+export const packagesPermissionIsAlwaysGranted = {
   "packages.manage": false,
 } as const satisfies Record<PackagesPermission, boolean>;

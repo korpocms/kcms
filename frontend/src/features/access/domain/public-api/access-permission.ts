@@ -2,15 +2,15 @@
 
 /** The permissions of the access feature (ADR 027). */
 export const AccessPermission = {
-  SubmitApplication: "access.applications.submit",
   ManageUsers: "access.users.manage",
+  CreateUsers: "access.users.create",
 } as const;
 
 export type AccessPermission =
   (typeof AccessPermission)[keyof typeof AccessPermission];
 
-/** Whether the Visitor role may hold a permission (ADR 030). */
-export const accessPermissionIsVisitorGrantable = {
-  "access.applications.submit": true,
+/** Whether every principal holds a permission (ADR 027). */
+export const accessPermissionIsAlwaysGranted = {
   "access.users.manage": false,
+  "access.users.create": false,
 } as const satisfies Record<AccessPermission, boolean>;

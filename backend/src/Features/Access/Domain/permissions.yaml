@@ -1,8 +1,7 @@
 # The permissions of the Access feature (ADR 027). npm run api:generate
 # turns this catalog into the PHP enum AccessPermission and the TypeScript
 # constants of the frontend feature (ADR 029).
-SubmitApplication:
-  name: access.applications.submit
-  visitorGrantable: true
 ManageUsers:
   name: access.users.manage
+CreateUsers:
+  name: access.users.create

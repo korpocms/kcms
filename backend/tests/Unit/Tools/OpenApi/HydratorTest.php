@@ -229,12 +229,12 @@ final class HydratorTest extends TestCase
         self::assertSame('{"id":1,"name":"Ada","nickname":"ada","phones":[],"codes":[1]}', json_encode($withCodes, JSON_THROW_ON_ERROR));
     }
 
-    public function testEnumsCarryNamesCodesAndVisitorGrants(): void
+    public function testEnumsCarryNamesCodesAndAlwaysGranted(): void
     {
         self::assertSame('members.profile.edit-own', MembersPermission::EditOwnProfile->permissionName());
-        self::assertTrue(MembersPermission::SubmitApplication->isVisitorGrantable());
-        self::assertFalse(MembersPermission::Edit->isVisitorGrantable());
-        self::assertSame([MembersPermission::SubmitApplication], MembersPermission::visitorGrantable());
+        self::assertTrue(MembersPermission::SubmitApplication->isAlwaysGranted());
+        self::assertFalse(MembersPermission::Edit->isAlwaysGranted());
+        self::assertSame([MembersPermission::SubmitApplication], MembersPermission::alwaysGranted());
         $code = self::decode('2');
         self::assertIsInt($code);
         self::assertSame(MembersErrorCode::MemberNotFound, MembersErrorCode::tryFrom($code));

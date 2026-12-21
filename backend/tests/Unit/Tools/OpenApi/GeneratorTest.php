@@ -161,13 +161,13 @@ final class GeneratorTest extends TestCase
 
         yield 'case name not PascalCase' => [['edit' => ['name' => 'members.edit']], 'must be PascalCase'];
 
-        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', 'grantable' => true]], 'may contain only name and visitorGrantable'];
+        yield 'unknown key' => [['Edit' => ['name' => 'members.edit', 'grantable' => true]], 'may contain only name and alwaysGranted'];
 
         yield 'permission of another feature' => [['Edit' => ['name' => 'pages.edit']], 'must start with "members."'];
 
         yield 'name used twice' => [['Edit' => ['name' => 'members.edit'], 'Change' => ['name' => 'members.edit']], 'is used twice'];
 
-        yield 'visitorGrantable not boolean' => [['Edit' => ['name' => 'members.edit', 'visitorGrantable' => 'yes']], 'must be true or false'];
+        yield 'alwaysGranted not boolean' => [['Edit' => ['name' => 'members.edit', 'alwaysGranted' => 'yes']], 'must be true or false'];
     }
 
     /**

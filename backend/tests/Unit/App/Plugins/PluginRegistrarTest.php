@@ -32,7 +32,7 @@ final class PluginRegistrarTest extends TestCase
 
         self::assertSame(['plugins/example/v1/notes.list'], array_map(static fn ($operation): string => $operation->operationId, $contributions->operations));
         self::assertSame('example.notes.read', $contributions->permissions[0]->permissionName());
-        self::assertTrue($contributions->permissions[0]->visitorGrantable);
+        self::assertTrue($contributions->permissions[0]->alwaysGranted);
         self::assertSame('/plugins/example', $contributions->navigation[0]->path);
     }
 

@@ -70,9 +70,9 @@ final class PluginRuntime implements PluginFrontends
     /**
      * @return list<PluginPermission>
      */
-    public function visitorGrantablePermissions(): array
+    public function alwaysGrantedPermissions(): array
     {
-        return array_values(array_filter($this->permissions(), static fn (PluginPermission $permission): bool => $permission->visitorGrantable));
+        return array_values(array_filter($this->permissions(), static fn (PluginPermission $permission): bool => $permission->alwaysGranted));
     }
 
     public function registeredPlugins(): array

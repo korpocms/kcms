@@ -271,7 +271,7 @@ final class Kernel
                 $this->security(),
                 $this->log()->channel('access'),
                 $this->permissions(),
-                $this->visitorGrantablePermissions(),
+                $this->alwaysGrantedPermissions(),
             );
             $this->accessResolved = true;
         }
@@ -448,14 +448,13 @@ final class Kernel
     }
 
     /**
-     * The registered permissions that may be granted to the Visitor role
-     * (ADR 030).
+     * The registered permissions every principal holds (ADR 027).
      *
      * @return list<Permission>
      */
-    private function visitorGrantablePermissions(): array
+    private function alwaysGrantedPermissions(): array
     {
-        return [...AccessPermission::visitorGrantable(), ...$this->pluginRuntime()?->visitorGrantablePermissions() ?? []];
+        return [...AccessPermission::alwaysGranted(), ...$this->pluginRuntime()?->alwaysGrantedPermissions() ?? []];
     }
 
     /**

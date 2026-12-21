@@ -23,9 +23,9 @@ enum MembersPermission: string implements Permission
     }
 
     /**
-     * Whether the permission may be granted to the Visitor role (ADR 030).
+     * Whether every principal holds the permission (ADR 027).
      */
-    public function isVisitorGrantable(): bool
+    public function isAlwaysGranted(): bool
     {
         return match ($this) {
             self::SubmitApplication => true,
@@ -34,10 +34,10 @@ enum MembersPermission: string implements Permission
     }
 
     /**
-     * @return list<self> the permissions that may be granted to the Visitor role
+     * @return list<self> the permissions every principal holds
      */
-    public static function visitorGrantable(): array
+    public static function alwaysGranted(): array
     {
-        return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isVisitorGrantable()));
+        return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isAlwaysGranted()));
     }
 }

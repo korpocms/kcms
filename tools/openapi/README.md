@@ -17,7 +17,7 @@ permission catalog `backend/src/Features/<Feature>/Domain/permissions.yaml`
 ```yaml
 SubmitApplication:              # the case name in PHP and TypeScript
   name: access.applications.submit
-  visitorGrantable: true        # optional; the Visitor role may hold it (ADR 030)
+  alwaysGranted: true           # optional; every principal holds it (ADR 027)
 ```
 
 The generator is development tooling outside the backend and frontend
@@ -78,8 +78,8 @@ the generation: features never share code (ARCH-04).
 
 | Source | File |
 | --- | --- |
-| `Domain/permissions.yaml`: case names, permission names, and `visitorGrantable` | `Features/<Feature>/Domain/PublicApi/<Feature>Permission.php`, a backed enum implementing `Kcms\Core\Security\PublicApi\Permission` with `isVisitorGrantable()` and `visitorGrantable()` |
-| the same | `features/<feature>/domain/public-api/<feature>-permission.ts`, a const object, its union type, and `<feature>PermissionIsVisitorGrantable` |
+| `Domain/permissions.yaml`: case names, permission names, and `alwaysGranted` | `Features/<Feature>/Domain/PublicApi/<Feature>Permission.php`, a backed enum implementing `Kcms\Core\Security\PublicApi\Permission` with `isAlwaysGranted()` and `alwaysGranted()` |
+| the same | `features/<feature>/domain/public-api/<feature>-permission.ts`, a const object, its union type, and `<feature>PermissionIsAlwaysGranted` |
 | `<Feature>ErrorCode`: integer enum with `x-enum-varnames` | `Features/<Feature>/Presentation/Api/Models/<Feature>ErrorCode.php`, an int-backed enum; the domain throws its own failure types, which controllers map to it (ADR 032) |
 | every object schema reachable from a request or `200` response | `Features/<Feature>/Presentation/Api/Models/<Name>.php`, a readonly class that serializes to JSON |
 | every object schema reachable from a request | `Features/<Feature>/Presentation/Api/Models/<Name>Hydrator.php` |

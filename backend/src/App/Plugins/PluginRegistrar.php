@@ -50,7 +50,7 @@ final class PluginRegistrar implements Registrar
         $this->operations[$operation] = [$permission, $handler(...)];
     }
 
-    public function permission(string $name, string $label, string $description, bool $visitorGrantable = false): void
+    public function permission(string $name, string $label, string $description, bool $alwaysGranted = false): void
     {
         $prefix = $this->pluginId.'.';
         if (!str_starts_with($name, $prefix) || 1 !== preg_match(self::ACTION, substr($name, strlen($prefix))) || strlen($name) > self::MAX_PERMISSION_LENGTH) {
@@ -59,7 +59,7 @@ final class PluginRegistrar implements Registrar
         if (isset($this->permissions[$name])) {
             throw new \InvalidArgumentException(sprintf('The permission "%s" is declared twice.', $name));
         }
-        $this->permissions[$name] = new PluginPermission($name, self::label($label), $description, $visitorGrantable);
+        $this->permissions[$name] = new PluginPermission($name, self::label($label), $description, $alwaysGranted);
     }
 
     public function navigation(string $label, string $path, ?string $permission = null): void
