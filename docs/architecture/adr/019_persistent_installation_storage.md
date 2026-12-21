@@ -198,7 +198,9 @@ Proposed overnight, pending review:
     controllers answer `503`.
 -   **Files:** `config/database.php` holds the database connection,
     `config/instance.php` the instance's origins, debug mode, and log
-    retention, and `config/cache.php` the cache generation. While no
+    retention, `config/cache.php` the cache generation, and
+    `config/installation.php` the progress and claim of the setup
+    (ADR 025). While no
     generation is recorded, the release ID is the generation. The update
     pause of ADR 018 is the file `tmp/update-pause.php`.
 -   **Reading:** the application never includes a configuration file.
@@ -251,6 +253,10 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Add the setup state     Project stakeholders
+                          file (proposed
+                          overnight, pending
+                          review)
   2026-12-21              Define the paths file   Project stakeholders
                           and the configuration
                           files (proposed

@@ -251,6 +251,49 @@ with each release.
     fixed relative path.
 -   **Networking:** Downloads use the core networking module (ADR 024).
 
+### Setup flow
+
+Proposed overnight, pending review. The `Installation` feature
+implements the setup flow inside the application:
+
+-   **Steps:** `v1/installation.claim` with the setup code,
+    `v1/installation.database.configure`, which tests the connection
+    before writing `config/database.php`, `v1/installation.migrate`, which
+    runs the core migrations and can be repeated, and
+    `v1/installation.administrator.create`, which creates the first
+    administrator through the `Access` feature and finishes the setup.
+    `v1/installation.status` reports the state: `unclaimed`,
+    `claimed-by-other`, or `installed` to everyone; `claimed-by-you`,
+    `database-configured`, or `migrated` only to the claimant.
+-   **Routing:** until the setup is finished, the API routes only the
+    setup operations and the health check, and every caller is
+    anonymous: no session is looked up. Once it is finished, every setup
+    operation except the status answers with the business error
+    `WrongState`.
+-   **Code file:** `kcms-setup-code.php` lies in the document root, next
+    to the front controllers and the paths file. Like a front controller,
+    it first requires `backend/bootstrap.php` of the active release, so
+    it passes the stream wrapper check of ARCH-12, and returns the code.
+    The application reads the code from the file without including it.
+    The first status request without a code file writes a new one. A code
+    has three groups of four characters from an alphabet without `0`,
+    `O`, `1`, `I`, and `L`; letter case, spaces, and dashes are ignored
+    when it is entered.
+-   **Claim:** a correct code sets the cookie `__Host-kcms-setup` with
+    the settings of the session cookie (ADR 030). `config/installation.php`
+    stores the SHA-256 hash of its token and a fingerprint of the code,
+    so a new code file ends the claim. A new claim replaces the earlier
+    one. Once the setup is finished, the claim is deleted and the cookie
+    is cleared.
+-   **Throttling:** wrong codes are counted for all callers together,
+    because there is one code: five are free, then the delay of ADR 030
+    applies. They are forgotten after 24 hours, after a correct code, and
+    when a new code is written. The count lives in
+    `config/installation.php`, because there may be no database yet.
+-   **Development:** a development release suggests the connection from
+    its configuration or the `DB_*` environment variables to the
+    claimant, never the password.
+
 ## Security Considerations
 
 The installer is the starting point of trust. Distribute it only over
@@ -329,6 +372,11 @@ and retried at the next check.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Define the setup flow   Project stakeholders
+                          inside the application
+                          (proposed overnight,
+                          pending review)
+
   2026-12-20              Keep all files in the   Project stakeholders
                           document root; test
                           write access in the
