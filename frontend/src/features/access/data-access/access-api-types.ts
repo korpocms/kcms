@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the accounts.
-     * @description Every account, ordered by display name. Needs access.users.administer.
+     * @description Every account, ordered by display name. Needs access.users.manage.
      */
     readonly post: operations["v1/access.users.list"];
     readonly delete?: never;

@@ -155,7 +155,7 @@ final class AccessFacade
      */
     public function users(): array
     {
-        $this->security->require(AccessPermission::AdministerUsers);
+        $this->security->require(AccessPermission::ManageUsers);
         $principals = $this->assembly()->principalFactory();
 
         return array_map(

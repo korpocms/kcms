@@ -131,7 +131,7 @@ paths:
       operationId: v1/access.users.list
       summary: List the accounts.
       description: >-
-        Every account, ordered by display name. Needs access.users.administer.
+        Every account, ordered by display name. Needs access.users.manage.
       requestBody:
         required: true
         content:

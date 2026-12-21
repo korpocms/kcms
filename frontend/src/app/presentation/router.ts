@@ -33,6 +33,8 @@ export type AppUser = {
   readonly managesRegistrations: boolean;
   /** Whether they may change the permissions of statuses and positions. */
   readonly managesGroupPermissions: boolean;
+  /** Whether they may block accounts and grant administration. */
+  readonly administersUsers: boolean;
 };
 
 /**

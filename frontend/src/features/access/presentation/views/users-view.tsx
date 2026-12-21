@@ -81,6 +81,8 @@ type Messages = (typeof accessMessages)["de-DE"]["users"];
 type Props = {
   state: UsersState;
   navigation: ReactNode;
+  /** Whether the danger zone with blocking and administration shows. */
+  administers: boolean;
   onSelect: (id: string) => void;
   onRequest: (change: UserChange) => void;
   onConfirm: () => void;
@@ -89,8 +91,8 @@ type Props = {
 
 /**
  * The accounts next to the chosen one. Granting or revoking
- * administration and blocking or unblocking sit in a danger zone, and
- * each asks first.
+ * administration and blocking or unblocking sit in a danger zone, shown
+ * only to administrators, and each asks first.
  */
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
@@ -196,20 +198,36 @@ function record(props: Props, messages: Messages): ReactNode {
             items={selected.user.permissions.map((name) => ({ name }))}
             emptyText={messages.noPermissions}
           />
-          <OrgDangerZone
-            title={messages.dangerZone}
-            rows={changes(selected.user).map((change) => ({
-              title: messages.changes[change].title,
-              description: messages.changes[change].hint,
-              action: {
-                label: messages.changes[change].action,
-                onPress: () => props.onRequest(change),
-                state: actionState(props.state.busy),
-              },
-            }))}
-          />
+          {dangerZone(props, selected.user, messages)}
           {confirmDialog(props, selected.user.displayName, messages)}
         </>
+      );
+  }
+}
+
+/** Blocking and administration of the account, for administrators only. */
+function dangerZone(
+  props: Props,
+  user: UserEntry,
+  messages: Messages,
+): ReactNode {
+  switch (props.administers) {
+    case false:
+      return null;
+    case true:
+      return (
+        <OrgDangerZone
+          title={messages.dangerZone}
+          rows={changes(user).map((change) => ({
+            title: messages.changes[change].title,
+            description: messages.changes[change].hint,
+            action: {
+              label: messages.changes[change].action,
+              onPress: () => props.onRequest(change),
+              state: actionState(props.state.busy),
+            },
+          }))}
+        />
       );
   }
 }

@@ -4,7 +4,7 @@
 AdministerUsers:
   name: access.users.administer
   label: Konten administrieren
-  description: Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.
+  description: Konten sperren und Administratorrechte vergeben.
   adminOnly: true
 # Reading which accounts exist, without their groups or permissions, for
 # example to link an account to a member.
@@ -15,7 +15,7 @@ ViewUsers:
 ManageUsers:
   name: access.users.manage
   label: Konten verwalten
-  description: Konten ansehen und ohne Passwort anlegen.
+  description: Die Kontenverwaltung öffnen, Konten ansehen und ohne Passwort anlegen.
   implies: [ViewUsers]
 # Granting permissions to groups such as statuses and positions. Reserved
 # for administrators, so no group can grant it to itself.

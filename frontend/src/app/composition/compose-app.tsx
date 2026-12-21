@@ -64,6 +64,9 @@ export function composeApp(): ReactElement {
             managesGroupPermissions: session.permissions.includes(
               AccessPermission.ManageGroupPermissions,
             ),
+            administersUsers: session.permissions.includes(
+              AccessPermission.AdministerUsers,
+            ),
           };
     },
     // Loaded once per session: the query cache is cleared at logout, so

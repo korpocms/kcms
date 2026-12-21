@@ -58,9 +58,9 @@ enum AccessPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::AdministerUsers => 'Die Kontenverwaltung öffnen, Konten sperren und Administratorrechte vergeben.',
+            self::AdministerUsers => 'Konten sperren und Administratorrechte vergeben.',
             self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
-            self::ManageUsers => 'Konten ansehen und ohne Passwort anlegen.',
+            self::ManageUsers => 'Die Kontenverwaltung öffnen, Konten ansehen und ohne Passwort anlegen.',
             self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Funktion gewährt.',
         };
     }

@@ -164,7 +164,13 @@ export function ManagePositionsRoute(): ReactElement {
 
 /** The accounts at /app/manage/users. */
 export function ManageUsersRoute(): ReactElement {
-  return <UsersScreen navigation={<ManageNavigation />} />;
+  const { user } = shell.useRouteContext();
+  return (
+    <UsersScreen
+      navigation={<ManageNavigation />}
+      administers={user.administersUsers}
+    />
+  );
 }
 
 /** The registration requests at /app/manage/registrations. */

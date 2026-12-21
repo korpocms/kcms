@@ -67,6 +67,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     navigation: null,
+    administers: true,
     onSelect: fn(),
     onRequest: fn(),
     onConfirm: fn(),
@@ -114,6 +115,21 @@ export const Administrator = meta.story({
     await expect(permissions).toHaveTextContent(
       "access.users.managemembers.edit",
     );
+  },
+});
+
+export const AccountManager = meta.story({
+  args: {
+    administers: false,
+    state: { ...loaded, selected: { kind: "user", user: anna } },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("list", { name: "Rechte" })).toHaveLength(
+      2,
+    );
+    await expect(
+      canvas.queryAllByRole("button", { name: "Sperren" }),
+    ).toHaveLength(0);
   },
 });
 
