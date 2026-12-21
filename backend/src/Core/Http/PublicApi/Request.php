@@ -12,11 +12,13 @@ final readonly class Request
     public const int DEFAULT_MAX_BODY_BYTES = 1048576;
 
     /**
-     * @param string                $method       upper case, such as "POST"
-     * @param string                $path         the URL path without query string, such as "/api/v1/access.login"
-     * @param array<string, string> $headers      header values by lower-case name
-     * @param string                $scheme       "http" or "https", as the web server reports it
-     * @param bool                  $bodyTooLarge whether the body exceeded the limit and was cut off
+     * @param string                $method        upper case, such as "POST"
+     * @param string                $path          the URL path without query string, such as "/api/v1/access.login"
+     * @param array<string, string> $headers       header values by lower-case name
+     * @param string                $scheme        "http" or "https", as the web server reports it
+     * @param bool                  $bodyTooLarge  whether the body exceeded the limit and was cut off
+     * @param null|string           $remoteAddress the address of the connecting client as the web server reports it (REMOTE_ADDR);
+     *                                             proxy headers such as X-Forwarded-For are never read, because any client can send them
      */
     public function __construct(
         public string $method,
@@ -25,6 +27,7 @@ final readonly class Request
         public string $body = '',
         public string $scheme = 'https',
         public bool $bodyTooLarge = false,
+        public ?string $remoteAddress = null,
     ) {}
 
     /**
@@ -64,6 +67,7 @@ final readonly class Request
             body: $tooLarge ? '' : $body,
             scheme: is_string($https) && '' !== $https && 'off' !== strtolower($https) ? 'https' : 'http',
             bodyTooLarge: $tooLarge,
+            remoteAddress: is_string($server['REMOTE_ADDR'] ?? null) && '' !== $server['REMOTE_ADDR'] ? $server['REMOTE_ADDR'] : null,
         );
     }
 
