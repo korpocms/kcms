@@ -19,6 +19,7 @@ const roleStyles: Record<LinkRole, StyleRule> = {
   inline: {
     color: vars.color.primary,
     textDecoration: "underline",
+    textDecorationThickness: vars.border.width.regular,
     selectors: {
       "&[data-hovered]": { textDecorationThickness: vars.border.width.strong },
     },
@@ -29,20 +30,23 @@ const roleStyles: Record<LinkRole, StyleRule> = {
     minHeight: vars.size.interaction.regular,
     paddingInline: vars.space.element.regular,
     borderRadius: vars.radius.m,
-    color: vars.color.onSurface,
+    color: vars.color.onSurfaceMuted,
     fontSize: vars.font.size.label,
     fontWeight: vars.font.weight.label,
     lineHeight: vars.font.lineHeight.label,
     textDecoration: "none",
-    transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+    transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
     selectors: {
       "&[data-hovered], &[data-pressed]": {
         backgroundColor: vars.color.surfaceHover,
+        color: vars.color.onSurface,
       },
       '&[aria-current="page"]': {
-        backgroundColor: vars.color.primaryContainer,
-        color: vars.color.onPrimaryContainer,
+        backgroundColor: vars.color.selected,
+        color: vars.color.onSelected,
       },
+      '&[aria-current="page"][data-hovered], &[aria-current="page"][data-pressed]':
+        { backgroundColor: vars.color.selectedHover },
     },
     "@media": {
       "(prefers-reduced-motion: reduce)": { transition: "none" },

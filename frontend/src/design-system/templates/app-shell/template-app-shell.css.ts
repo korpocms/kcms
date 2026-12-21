@@ -5,6 +5,7 @@ export const shell = style({
   display: "flex",
   flexDirection: "column",
   minHeight: vars.size.page.minHeight,
+  backgroundColor: vars.color.background,
 });
 
 // The navigation always takes a row of its own below the name and the
@@ -20,7 +21,7 @@ export const bar = style({
   rowGap: vars.space.stack.regular,
   paddingBlock: vars.space.stack.regular,
   paddingInline: vars.space.screen.compact,
-  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outline}`,
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   backgroundColor: vars.color.surfaceRaised,
 });
 
@@ -43,5 +44,6 @@ export const actions = style({
 
 export const content = style({
   flexGrow: 1,
-  padding: vars.space.screen.regular,
+  paddingBlock: vars.space.screen.regular,
+  paddingInline: vars.space.screen.compact,
 });
