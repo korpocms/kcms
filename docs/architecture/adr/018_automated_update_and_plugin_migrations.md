@@ -139,6 +139,28 @@ chunks across several steps where time limits require it, like the
 installer's steps (ADR 025). Prefer forward fixes over automatic destructive down
 migrations.
 
+First implementation (proposed overnight, pending review):
+
+-   Two scheduled jobs (ADR 033): `packages.update-check` every six
+    hours and `packages.update-run` every minute. The run works through
+    the steps download, extract, check, place, pause, snapshot, migrate,
+    activate, and verify, and saves its progress after each step in the
+    `packages_update` table. A step that was started but never saved
+    counts as failed, so no step runs twice.
+-   A failure before the pause removes the staged files and leaves the
+    site untouched. A failure after the pause restores the snapshot,
+    reactivates the previous code release or plugin version, and ends
+    the pause. A failed update is retried after one hour and abandoned
+    after three attempts.
+-   The snapshot is one JSON lines file in `data/tmp/updates/<id>/`,
+    guarded by a leading `<?php exit; ?>` line. A core update snapshots
+    all tables except the log, the scheduler state, and the update
+    tables; a plugin update only the plugin's own tables. The snapshot
+    is not yet split across several requests.
+-   The compile check uses `opcache_compile_file()` where OPcache is
+    enabled and otherwise parses each file with `token_get_all()` and
+    `TOKEN_PARSE`, which finds syntax errors but no compile-time errors.
+
 ## Security Considerations
 
 Only execute migrations from verified packages and under an
@@ -168,6 +190,10 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Record the first        Project stakeholders
+                          implementation
+                          (proposed overnight,
+                          pending review)
   2026-12-20              Keep the log table out  Project stakeholders
                           of snapshots; end the
                           pause after the health
