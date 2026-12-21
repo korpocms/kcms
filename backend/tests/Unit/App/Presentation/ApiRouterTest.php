@@ -6,7 +6,6 @@ namespace Kcms\Tests\Unit\App\Presentation;
 
 use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\RequestAuthenticator;
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
@@ -81,7 +80,7 @@ final class ApiRouterTest extends TestCase
         self::assertSame(413, $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, bodyTooLarge: true))->status);
     }
 
-    public function testProblemsThrownByControllersBecomeResponses(): void
+    public function testProblemsReturnedByControllersAreSent(): void
     {
         $response = $this->router()->handle(new Request('POST', '/api/v1/members.update', self::SAME_ORIGIN, '{}'));
 
@@ -103,7 +102,7 @@ final class ApiRouterTest extends TestCase
     {
         $operations = new OperationRegistry();
         $operations->register('v1/members.get', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['id' => 'm-1'])));
-        $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new HttpProblem(Problem::businessError(7, 'Member is locked.'))));
+        $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Problem::businessError(7, 'Member is locked.')->toResponse()));
         $operations->register('v1/members.export', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.export', true)));
         $operations->register('v1/members.purge', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.purge', false)));
         $operations->register('v1/members.delete', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new \RuntimeException('SQLSTATE[42S02] table missing')));

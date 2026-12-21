@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
@@ -41,9 +40,11 @@ final readonly class LoginController implements OperationHandler
         try {
             $result = $this->access->login($input->email, $input->password, $request->cookie(SessionCookie::NAME), $request->remoteAddress);
         } catch (LoginThrottled $throttled) {
-            throw new HttpProblem(Problem::tooManyRequests($throttled->retryAfterSeconds), $throttled);
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            return Problem::tooManyRequests($throttled->retryAfterSeconds)->toResponse();
         } catch (LoginFailed $failed) {
-            throw new HttpProblem(Problem::businessError(AccessErrorCode::InvalidCredentials->value, 'The e-mail address or the password is wrong.'), $failed);
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            return Problem::businessError(AccessErrorCode::InvalidCredentials->value, 'The e-mail address or the password is wrong.')->toResponse();
         }
 
         return Response::model(SessionModel::of($result->session))->withCookie(SessionCookie::carrying($result->sessionToken));

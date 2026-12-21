@@ -35,7 +35,8 @@ final readonly class PositionsSaveController implements OperationHandler
         try {
             return Response::model(SemestersModel::position($this->semesters->savePosition($input->id, $input->displayName)));
         } catch (SemestersFailed $failed) {
-            throw SemestersModel::problem($failed);
+            // Transitional (ADR 037): Semesters is migrated in a later slice.
+            return SemestersModel::problem($failed)->toResponse();
         }
     }
 }

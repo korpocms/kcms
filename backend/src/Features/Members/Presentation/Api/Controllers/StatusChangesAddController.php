@@ -35,7 +35,8 @@ final readonly class StatusChangesAddController implements OperationHandler
         try {
             return Response::model(MembersModel::member($this->members->addStatusChange($input->memberId, $input->statusId, $input->since)));
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }

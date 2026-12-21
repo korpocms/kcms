@@ -38,7 +38,8 @@ final readonly class SemestersDeleteController implements OperationHandler
 
             return Response::model(new SemestersDone());
         } catch (SemestersFailed $failed) {
-            throw SemestersModel::problem($failed);
+            // Transitional (ADR 037): Semesters is migrated in a later slice.
+            return SemestersModel::problem($failed)->toResponse();
         }
     }
 }

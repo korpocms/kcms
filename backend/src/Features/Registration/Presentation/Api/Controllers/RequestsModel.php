@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationProblem;
@@ -30,7 +29,7 @@ final class RequestsModel
         ));
     }
 
-    public static function problem(RegistrationRejected $rejected): HttpProblem
+    public static function problem(RegistrationRejected $rejected): Problem
     {
         $code = match ($rejected->problem) {
             RegistrationProblem::InvalidData => RegistrationErrorCode::InvalidRequest,
@@ -40,6 +39,6 @@ final class RequestsModel
             RegistrationProblem::MemberHasAccount => RegistrationErrorCode::MemberHasAccount,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $rejected->getMessage()), $rejected);
+        return Problem::businessError($code->value, $rejected->getMessage());
     }
 }

@@ -35,7 +35,8 @@ final readonly class UsersSetBlockedController implements OperationHandler
         try {
             $this->access->setBlocked($change->id, $change->blocked);
         } catch (AccountChangeRejected $rejected) {
-            throw UsersModel::problem($rejected);
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            return UsersModel::problem($rejected)->toResponse();
         }
 
         return Response::model(UsersModel::list($this->access));

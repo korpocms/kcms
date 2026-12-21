@@ -35,7 +35,8 @@ final readonly class DatabaseConfigureController implements OperationHandler
         try {
             $status = $this->installation->configureDatabase($request->cookie(ClaimCookie::NAME), $input->host, $input->port, $input->name, $input->user, $input->password);
         } catch (InstallationFailed $failed) {
-            throw FailureProblem::of($failed);
+            // Transitional (ADR 037): Installation is migrated in a later slice.
+            return FailureProblem::of($failed)->toResponse();
         }
 
         return Response::model(StatusModel::of($status));

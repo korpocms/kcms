@@ -35,7 +35,8 @@ final readonly class AssignmentsRemoveController implements OperationHandler
         try {
             return Response::model(SemestersModel::details($this->semesters->removeAssignment($input->semesterId, $input->positionId, $input->memberId)));
         } catch (SemestersFailed $failed) {
-            throw SemestersModel::problem($failed);
+            // Transitional (ADR 037): Semesters is migrated in a later slice.
+            return SemestersModel::problem($failed)->toResponse();
         }
     }
 }

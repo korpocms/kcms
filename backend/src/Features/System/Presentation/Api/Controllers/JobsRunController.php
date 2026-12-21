@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\System\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
@@ -43,7 +42,8 @@ final readonly class JobsRunController implements OperationHandler
         try {
             $report = null === $jobs ? $this->system->runDueJobs() : $this->system->runJobs($jobs);
         } catch (SystemFailed $failed) {
-            throw self::problem($failed);
+            // Transitional (ADR 037): System is migrated in a later slice.
+            return self::problem($failed)->toResponse();
         }
 
         return Response::model(new JobsRun(
@@ -52,12 +52,12 @@ final readonly class JobsRunController implements OperationHandler
         ));
     }
 
-    private static function problem(SystemFailed $failed): HttpProblem
+    private static function problem(SystemFailed $failed): Problem
     {
         $code = match ($failed->problem) {
             SystemProblem::UnknownJob => SystemErrorCode::UnknownJob,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
+        return Problem::businessError($code->value, $failed->getMessage());
     }
 }

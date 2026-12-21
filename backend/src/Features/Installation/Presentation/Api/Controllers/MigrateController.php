@@ -35,7 +35,8 @@ final readonly class MigrateController implements OperationHandler
         try {
             $status = $this->installation->migrate($request->cookie(ClaimCookie::NAME));
         } catch (InstallationFailed $failed) {
-            throw FailureProblem::of($failed);
+            // Transitional (ADR 037): Installation is migrated in a later slice.
+            return FailureProblem::of($failed)->toResponse();
         }
 
         return Response::model(StatusModel::of($status));

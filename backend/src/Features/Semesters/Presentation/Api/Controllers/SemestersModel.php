@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Semesters\Domain\PublicApi\AssignmentView;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
@@ -43,7 +42,7 @@ final class SemestersModel
         return new Position($position->id, $position->displayName, $position->sortOrder);
     }
 
-    public static function problem(SemestersFailed $failed): HttpProblem
+    public static function problem(SemestersFailed $failed): Problem
     {
         $code = match ($failed->problem) {
             SemestersProblem::UnknownSemester => SemestersErrorCode::UnknownSemester,
@@ -53,6 +52,6 @@ final class SemestersModel
             SemestersProblem::InUse => SemestersErrorCode::InUse,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
+        return Problem::businessError($code->value, $failed->getMessage());
     }
 }

@@ -36,7 +36,8 @@ final readonly class FieldsGetController implements OperationHandler
         try {
             return Response::model(new MemberFieldGroupList(array_map(MembersModel::fieldGroup(...), $this->members->memberFields($input->id))));
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }

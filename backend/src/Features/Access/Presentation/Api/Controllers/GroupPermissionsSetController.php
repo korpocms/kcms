@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
@@ -37,7 +36,8 @@ final readonly class GroupPermissionsSetController implements OperationHandler
         try {
             $permissions = $this->access->setGroupPermissions($change->group, $change->permissions);
         } catch (GroupPermissionsRejected $rejected) {
-            throw new HttpProblem(Problem::businessError(AccessErrorCode::UnknownPermission->value, $rejected->getMessage()), $rejected);
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            return Problem::businessError(AccessErrorCode::UnknownPermission->value, $rejected->getMessage())->toResponse();
         }
 
         return Response::model(GroupPermissionsModel::of($permissions));

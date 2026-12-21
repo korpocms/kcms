@@ -53,8 +53,6 @@ final class OperationRegistry
     /**
      * Dispatches an API request: 405 for any method but POST, 404 for an
      * operation or version that does not exist.
-     *
-     * @throws HttpProblem from the handler
      */
     public function dispatch(Request $request): Response
     {

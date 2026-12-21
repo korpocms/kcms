@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
@@ -37,9 +36,11 @@ final readonly class ClaimController implements OperationHandler
         try {
             $claimed = $this->installation->claim($input->code);
         } catch (SetupCodeThrottled $throttled) {
-            throw new HttpProblem(Problem::tooManyRequests($throttled->retryAfterSeconds), $throttled);
+            // Transitional (ADR 037): Installation is migrated in a later slice.
+            return Problem::tooManyRequests($throttled->retryAfterSeconds)->toResponse();
         } catch (InstallationFailed $failed) {
-            throw FailureProblem::of($failed);
+            // Transitional (ADR 037): Installation is migrated in a later slice.
+            return FailureProblem::of($failed)->toResponse();
         }
 
         return Response::model(StatusModel::of($claimed->status))->withCookie(ClaimCookie::carrying($claimed->claimToken));

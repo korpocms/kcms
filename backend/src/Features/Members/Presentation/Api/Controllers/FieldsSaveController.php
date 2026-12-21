@@ -41,7 +41,8 @@ final readonly class FieldsSaveController implements OperationHandler
         try {
             return Response::model(MembersModel::fieldGroup($this->members->saveMemberFields($input->memberId, $input->groupKey, $values)));
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }

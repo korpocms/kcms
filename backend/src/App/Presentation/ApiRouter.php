@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\App\Presentation;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
@@ -43,8 +42,6 @@ final readonly class ApiRouter
     {
         try {
             $response = $this->route($request);
-        } catch (HttpProblem $problem) {
-            $response = $problem->problem->toResponse();
         } catch (AuthorizationFailed $failure) {
             $response = Problem::fromAuthorizationFailure($failure)->toResponse();
         } catch (\Throwable $error) {

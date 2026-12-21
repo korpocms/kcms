@@ -35,7 +35,8 @@ final readonly class StatusChangesRemoveController implements OperationHandler
         try {
             return Response::model(MembersModel::member($this->members->removeStatusChange($input->memberId, $input->changeId)));
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }

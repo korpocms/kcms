@@ -35,7 +35,8 @@ final readonly class SemestersSaveController implements OperationHandler
         try {
             return Response::model(SemestersModel::semester($this->semesters->saveSemester($input->id, $input->displayName, $input->startsOn, $input->endsOn)));
         } catch (SemestersFailed $failed) {
-            throw SemestersModel::problem($failed);
+            // Transitional (ADR 037): Semesters is migrated in a later slice.
+            return SemestersModel::problem($failed)->toResponse();
         }
     }
 }

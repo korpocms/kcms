@@ -35,7 +35,8 @@ final readonly class UsersSetAdministratorController implements OperationHandler
         try {
             $this->access->setAdministrator($change->id, $change->administrator);
         } catch (AccountChangeRejected $rejected) {
-            throw UsersModel::problem($rejected);
+            // Transitional (ADR 037): Access is migrated in a later slice.
+            return UsersModel::problem($rejected)->toResponse();
         }
 
         return Response::model(UsersModel::list($this->access));

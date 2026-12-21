@@ -36,7 +36,8 @@ final readonly class SubmitController implements OperationHandler
         try {
             $this->registration->submit($draft->email, $draft->firstName, $draft->lastName, $draft->birthday, $draft->website);
         } catch (RegistrationRejected $rejected) {
-            throw RequestsModel::problem($rejected);
+            // Transitional (ADR 037): Registration is migrated in a later slice.
+            return RequestsModel::problem($rejected)->toResponse();
         }
 
         return Response::model(new SubmitResponse());

@@ -35,7 +35,8 @@ final readonly class RequestsCreateController implements OperationHandler
         try {
             $this->registration->create($decision->id, $decision->memberId);
         } catch (RegistrationRejected $rejected) {
-            throw RequestsModel::problem($rejected);
+            // Transitional (ADR 037): Registration is migrated in a later slice.
+            return RequestsModel::problem($rejected)->toResponse();
         }
 
         return Response::model(RequestsModel::list($this->registration));

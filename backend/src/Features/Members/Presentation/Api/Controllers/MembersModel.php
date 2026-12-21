@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Members\Domain\PublicApi\FieldGroupView;
 use Kcms\Features\Members\Domain\PublicApi\FieldView;
@@ -58,7 +57,7 @@ final class MembersModel
         );
     }
 
-    public static function problem(MembersFailed $failed): HttpProblem
+    public static function problem(MembersFailed $failed): Problem
     {
         $code = match ($failed->problem) {
             MembersProblem::UnknownMember => MembersErrorCode::UnknownMember,
@@ -72,6 +71,6 @@ final class MembersModel
             MembersProblem::StatusChangeDateTaken => MembersErrorCode::StatusChangeDateTaken,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
+        return Problem::businessError($code->value, $failed->getMessage());
     }
 }

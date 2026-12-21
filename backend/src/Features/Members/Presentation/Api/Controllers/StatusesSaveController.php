@@ -35,7 +35,8 @@ final readonly class StatusesSaveController implements OperationHandler
         try {
             return Response::model(MembersModel::status($this->members->saveStatus($input->id, $input->displayName, $input->isMember)));
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }

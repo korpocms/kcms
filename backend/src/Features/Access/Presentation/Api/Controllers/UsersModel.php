@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccountChangeProblem;
@@ -40,13 +39,13 @@ final class UsersModel
         ));
     }
 
-    public static function problem(AccountChangeRejected $rejected): HttpProblem
+    public static function problem(AccountChangeRejected $rejected): Problem
     {
         $code = match ($rejected->problem) {
             AccountChangeProblem::UnknownUser => AccessErrorCode::UnknownUser,
             AccountChangeProblem::LastAdministrator => AccessErrorCode::LastAdministrator,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $rejected->getMessage()), $rejected);
+        return Problem::businessError($code->value, $rejected->getMessage());
     }
 }

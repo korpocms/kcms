@@ -36,7 +36,8 @@ final readonly class AdministratorCreateController implements OperationHandler
         try {
             $status = $this->installation->createAdministrator($request->cookie(ClaimCookie::NAME), $input->email, $input->displayName, $input->password);
         } catch (InstallationFailed $failed) {
-            throw FailureProblem::of($failed);
+            // Transitional (ADR 037): Installation is migrated in a later slice.
+            return FailureProblem::of($failed)->toResponse();
         }
 
         return Response::model(StatusModel::of($status))->withCookie(ClaimCookie::cleared());

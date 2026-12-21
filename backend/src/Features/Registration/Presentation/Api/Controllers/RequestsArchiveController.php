@@ -35,7 +35,8 @@ final readonly class RequestsArchiveController implements OperationHandler
         try {
             $this->registration->archive($decision->id);
         } catch (RegistrationRejected $rejected) {
-            throw RequestsModel::problem($rejected);
+            // Transitional (ADR 037): Registration is migrated in a later slice.
+            return RequestsModel::problem($rejected)->toResponse();
         }
 
         return Response::model(RequestsModel::list($this->registration));

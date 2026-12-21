@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFailed;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationProblem;
@@ -17,7 +16,7 @@ use Kcms\Features\Installation\Presentation\Api\Models\InstallationErrorCode;
  */
 final class FailureProblem
 {
-    public static function of(InstallationFailed $failed): HttpProblem
+    public static function of(InstallationFailed $failed): Problem
     {
         $code = match ($failed->problem) {
             InstallationProblem::WrongCode => InstallationErrorCode::WrongCode,
@@ -28,6 +27,6 @@ final class FailureProblem
             InstallationProblem::PrivilegeMissing => InstallationErrorCode::PrivilegeMissing,
         };
 
-        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
+        return Problem::businessError($code->value, $failed->getMessage());
     }
 }

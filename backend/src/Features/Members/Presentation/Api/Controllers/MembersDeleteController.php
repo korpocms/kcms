@@ -38,7 +38,8 @@ final readonly class MembersDeleteController implements OperationHandler
 
             return Response::model(new MembersDone());
         } catch (MembersFailed $failed) {
-            throw MembersModel::problem($failed);
+            // Transitional (ADR 037): Members is migrated in a later slice.
+            return MembersModel::problem($failed)->toResponse();
         }
     }
 }
