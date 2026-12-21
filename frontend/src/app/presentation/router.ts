@@ -8,6 +8,7 @@ import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import { NotFoundRoute } from "./not-found-route";
+import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
 /**
@@ -22,15 +23,42 @@ export type AppUser = {
  * it, so the routes know no feature facade (ADR 026).
  */
 export type AppRouterContext = {
+  /** Whether the setup is finished, so the installation can be used. */
+  readonly setupFinished: () => Promise<boolean>;
   /** The signed-in user, or null without a valid session. */
   readonly currentUser: () => Promise<AppUser | null>;
   /** Ends the session and shows the login. */
   readonly signOut: () => Promise<void>;
 };
 
+/**
+ * The path of the setup, relative to /app/.
+ */
+const SETUP_PATH = "/setup";
+
+/**
+ * Until the setup is finished, the API offers nothing but the setup, so
+ * every address shows it; afterwards the setup is gone (ADR 025).
+ */
 const rootRoute = createRootRouteWithContext<AppRouterContext>()({
+  beforeLoad: async ({ context, location }) => {
+    const finished = await context.setupFinished();
+    const onSetup = location.pathname === SETUP_PATH;
+    if (!finished && !onSetup) {
+      throw redirect({ to: SETUP_PATH, replace: true });
+    }
+    if (finished && onSetup) {
+      throw redirect({ to: "/", replace: true });
+    }
+  },
   errorComponent: ErrorRoute,
   notFoundComponent: NotFoundRoute,
+});
+
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: SETUP_PATH,
+  component: SetupRoute,
 });
 
 const loginRoute = createRoute({
@@ -68,6 +96,7 @@ const homeRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  setupRoute,
   loginRoute,
   shellRoute.addChildren([homeRoute]),
 ]);

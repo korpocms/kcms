@@ -68,10 +68,18 @@ services:
       dockerfile: docker/e2e/Dockerfile
     environment:
       CI: ${CI:-false}
-      E2E_BASE_URL: http://web
+      # The browser shares the network of the web server and reaches it
+      # as localhost, a secure context even over HTTP, so it keeps the
+      # __Host- session and setup cookies (ADR 030).
+      E2E_BASE_URL: http://localhost
+      # The setup asks for the database password (ADR 025).
+      E2E_DATABASE_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
+    network_mode: service:web
     shm_size: 1gb
     volumes:
       - ./frontend/e2e:/workspace/frontend/e2e
+      # The tests read the setup code file that the PHP container writes.
+      - ./public:/workspace/public:ro
       - ./frontend/playwright.config.ts:/workspace/frontend/playwright.config.ts:ro
       - ./frontend/test-results:/workspace/frontend/test-results
     depends_on:

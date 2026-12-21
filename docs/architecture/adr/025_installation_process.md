@@ -293,6 +293,16 @@ implements the setup flow inside the application:
 -   **Development:** a development release suggests the connection from
     its configuration or the `DB_*` environment variables to the
     claimant, never the password.
+-   **Screens:** proposed overnight, pending review. The app loads the
+    setup state before any route. Until the setup is finished, every
+    address below `/app/` shows the setup at `/app/setup`; afterwards
+    `/app/setup` leads to the login. The setup shows one step at a time:
+    the code, with where to find the file, the database form with the
+    suggested fields and an empty password, one button that creates the
+    tables, and the administrator form, which states the password rule
+    of 12 to 128 characters. A browser without the claim sees only that
+    the setup is in progress. A step refused for a missing claim or a
+    wrong state loads the state again and shows the step it is at.
 
 ## Security Considerations
 
@@ -372,6 +382,11 @@ and retried at the next check.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Describe the setup      Project stakeholders
+                          screens (proposed
+                          overnight, pending
+                          review)
+
   2026-12-21              Define the setup flow   Project stakeholders
                           inside the application
                           (proposed overnight,
