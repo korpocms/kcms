@@ -1,0 +1,54 @@
+import { glyphs } from "@kcms/ui/icons/glyphs.ts";
+import { OrgEmptyState } from "@kcms/ui/organisms/empty-state/org-empty-state.tsx";
+import { TemplateCenteredContent } from "@kcms/ui/templates/centered-content/template-centered-content.tsx";
+import type { ReactElement } from "react";
+import { useMessages } from "../../core/i18n/public-api/catalog";
+import { appMessages } from "./messages/app-messages";
+
+/**
+ * Why a page cannot be shown: the API failed, or there is no page at the
+ * address.
+ */
+export type Problem = "failed" | "not-found";
+
+/**
+ * The page shown instead of another one that cannot be shown, with the
+ * action that most likely helps: trying again, or going to the overview.
+ */
+export function ProblemPage(props: {
+  problem: Problem;
+  onAction: () => void;
+}): ReactElement {
+  const messages = useMessages(appMessages);
+  switch (props.problem) {
+    case "failed":
+      return (
+        <TemplateCenteredContent
+          content={
+            <OrgEmptyState
+              glyph={glyphs.alertCircle}
+              title={messages.failed.title}
+              message={messages.failed.message}
+              action={{ label: messages.failed.retry, onPress: props.onAction }}
+            />
+          }
+        />
+      );
+    case "not-found":
+      return (
+        <TemplateCenteredContent
+          content={
+            <OrgEmptyState
+              glyph={glyphs.info}
+              title={messages.notFound.title}
+              message={messages.notFound.message}
+              action={{
+                label: messages.notFound.home,
+                onPress: props.onAction,
+              }}
+            />
+          }
+        />
+      );
+  }
+}
