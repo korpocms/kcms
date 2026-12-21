@@ -311,10 +311,10 @@ final readonly class PluginManifest
      *
      * @throws PluginRejected for an absolute path, "..", a backslash, a path outside the role directory, or one that leaves the plugin directory through a link
      */
-    private static function directory(string $root, string $path, string $role, string $field): string
+    private static function directory(string $root, string $path, string $roleDirectory, string $field): string
     {
-        if (!self::isRelativePath($path) || !str_starts_with($path, $role)) {
-            throw new PluginRejected(sprintf('%s must be a relative path inside the %s directory of the plugin.', $field, rtrim($role, '/')));
+        if (!self::isRelativePath($path) || !str_starts_with($path, $roleDirectory)) {
+            throw new PluginRejected(sprintf('%s must be a relative path inside the %s directory of the plugin.', $field, rtrim($roleDirectory, '/')));
         }
         $resolved = realpath($root.'/'.$path);
         if (false === $resolved || !is_dir($resolved) || !str_starts_with($resolved, rtrim($root, '/').'/')) {

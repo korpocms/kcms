@@ -185,7 +185,7 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
         if ($zip->numFiles > self::MAX_ENTRIES) {
             throw new UpdateRejected(sprintf('The archive has more than %d entries.', self::MAX_ENTRIES));
         }
-        $roles = self::ROLE_DIRECTORIES[$type->value];
+        $roleDirectories = self::ROLE_DIRECTORIES[$type->value];
         $entries = [];
         $total = 0;
         $hasManifest = false;
@@ -206,8 +206,8 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
             $root = explode('/', $name)[0];
             if (self::MANIFEST === $name) {
                 $hasManifest = true;
-            } elseif (!in_array($root, $roles, true) || $root === $name) {
-                throw new UpdateRejected(sprintf('The archive entry %s is outside the role directories %s.', $name, implode(', ', $roles)));
+            } elseif (!in_array($root, $roleDirectories, true) || $root === $name) {
+                throw new UpdateRejected(sprintf('The archive entry %s is outside the role directories %s.', $name, implode(', ', $roleDirectories)));
             }
             $total += $stat['size'];
             if ($total > self::MAX_EXTRACTED_BYTES) {

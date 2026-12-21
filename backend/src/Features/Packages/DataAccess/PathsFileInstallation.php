@@ -87,12 +87,12 @@ final readonly class PathsFileInstallation implements ActiveInstallation
     public function publishPluginFiles(string $pluginDirectory, string $pluginId, string $version): void
     {
         $target = $this->pluginFilesDirectory($pluginId, $version);
-        foreach (['frontend' => '', 'assets' => '/assets'] as $role => $subdirectory) {
-            if (!is_dir($pluginDirectory.'/'.$role)) {
+        foreach (['frontend' => '', 'assets' => '/assets'] as $roleDirectory => $subdirectory) {
+            if (!is_dir($pluginDirectory.'/'.$roleDirectory)) {
                 continue;
             }
-            foreach (self::files($pluginDirectory.'/'.$role) as $file) {
-                self::copy($pluginDirectory.'/'.$role.'/'.$file, $target.$subdirectory.'/'.$file);
+            foreach (self::files($pluginDirectory.'/'.$roleDirectory) as $file) {
+                self::copy($pluginDirectory.'/'.$roleDirectory.'/'.$file, $target.$subdirectory.'/'.$file);
             }
         }
     }
