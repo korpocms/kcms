@@ -54,6 +54,32 @@ final readonly class PrincipalResolver
     }
 
     /**
+     * The principal of the account, as a session of it would have it, or
+     * the anonymous principal if the account does not exist or is
+     * blocked.
+     */
+    #[\NoDiscard]
+    public function accountPrincipal(string $userId): AccountPrincipalFailure|Principal
+    {
+        $user = $this->activeUser($userId);
+        if ($user instanceof ActiveUserFailure) {
+            return match ($user) {
+                ActiveUserFailure::NotFound, ActiveUserFailure::Blocked => $this->principals->visitor(),
+                ActiveUserFailure::DatabaseFailed => AccountPrincipalFailure::DatabaseFailed,
+            };
+        }
+        $principal = $this->principals->user($user);
+        if ($principal instanceof UserPrincipalFailure) {
+            return match ($principal) {
+                UserPrincipalFailure::CorruptUserId => AccountPrincipalFailure::CorruptUserId,
+                UserPrincipalFailure::DatabaseFailed => AccountPrincipalFailure::DatabaseFailed,
+            };
+        }
+
+        return $principal;
+    }
+
+    /**
      * The user with this ID, unless it does not exist or is blocked.
      */
     #[\NoDiscard]

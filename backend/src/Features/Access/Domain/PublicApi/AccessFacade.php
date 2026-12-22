@@ -15,6 +15,7 @@ use Kcms\Features\Access\Domain\Extensions\GroupLock;
 use Kcms\Features\Access\Domain\Extensions\IsLockedFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
+use Kcms\Features\Access\Domain\Internal\AccountPrincipalFailure as ResolveAccountPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\ActiveUserFailure;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
@@ -92,6 +93,28 @@ final class AccessFacade
             return match ($principal) {
                 ResolveRequestPrincipalFailure::CorruptUserId => ResolvePrincipalFailure::CorruptUserId,
                 ResolveRequestPrincipalFailure::DatabaseFailed => ResolvePrincipalFailure::DatabaseFailed,
+            };
+        }
+
+        return $principal;
+    }
+
+    /**
+     * The principal of the account without a session, for requests that
+     * an account authorizes by other means, such as its personal calendar
+     * feed (ADR 038). A blocked or deleted account gets the anonymous
+     * principal with the always-granted permissions.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function accountPrincipal(string $userId): AccountPrincipalFailure|Principal
+    {
+        $principal = $this->assembly()->principals()->accountPrincipal($userId);
+
+        if ($principal instanceof ResolveAccountPrincipalFailure) {
+            return match ($principal) {
+                ResolveAccountPrincipalFailure::CorruptUserId => AccountPrincipalFailure::CorruptUserId,
+                ResolveAccountPrincipalFailure::DatabaseFailed => AccountPrincipalFailure::DatabaseFailed,
             };
         }
 

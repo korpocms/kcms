@@ -51,7 +51,7 @@ final class AccessFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['expiringTables', 'resolvePrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
+        self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
         self::assertSame(['users', 'accountSummaries', 'createUser', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
     }
 
