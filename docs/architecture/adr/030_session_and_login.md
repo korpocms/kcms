@@ -201,7 +201,9 @@ Adopt option 3.
 
 Failed logins and application submissions are counted per account and
 per IP address in the database. Repeated failures cause increasing
-delays before the next attempt is accepted.
+delays before the next attempt is accepted. Password reset requests are
+counted the same way: per IP address with the delays of failed logins,
+and per e-mail address with a fixed limit per hour.
 
 ### Visitors
 
@@ -384,6 +386,27 @@ Proposed overnight, pending review:
     `registration.memberChoices` tells whether invitations can be
     mailed now, from `AccessFacade::linkMailAvailability`, so the
     decision panel warns before accepting.
+-   **Reset requests:** `v1/access.passwordReset.request` needs no
+    session and answers `200` with an empty object whether or not an
+    account exists. Unknown and blocked accounts get no mail; any other
+    account, one without a password included, gets a `reset` link
+    valid for 1 hour, issued by nobody, which replaces its live link.
+    If the link cannot be issued or its mail fails, this is only
+    logged. Only failures that do not depend on the address reach the
+    caller: without a mail server or main address, `422` with
+    `MailUnavailable`, checked first so nothing is counted or issued;
+    a failing database before the account is looked up, `500`.
+-   **Reset throttling:** reset requests reuse `access_login_attempt`
+    with two more kinds. `reset_ip` counts every request per client
+    address, keyed and delayed exactly like failed logins (five free,
+    then 2^(n-5) seconds, at most 15 minutes, kept 24 hours), so too
+    many give `429` with `Retry-After`. `reset` counts every request
+    per e-mail address as entered, whether or not the account exists,
+    kept for 1 hour; from the fourth request within the hour, the
+    address gets the same answer and no mail. Only SHA-256 hashes are
+    stored, and neither address is logged. A known address takes
+    longer to answer, because its mail is sent during the request;
+    this timing difference is accepted for now.
 -   **Not yet:** the leaked-password blocklist and configurable
     timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
@@ -443,6 +466,11 @@ Proposed overnight, pending review:
                           after the commit; lend
                           only
                           access.users.manage
+  2026-12-22              Throttle reset requests Project stakeholders
+                          per client and e-mail
+                          address with two more
+                          login attempt kinds;
+                          answer them alike
   2026-12-22              Mail password links     Project stakeholders
                           and invitations; check
                           mail and main address

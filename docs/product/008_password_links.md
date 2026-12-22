@@ -134,19 +134,32 @@ an administrator if they did not expect it. The notice contains no link.
 
 ### Members who forgot their password get a link themselves
 
-Below the password field of the login page, "Passwort vergessen?" leads
-to a form with only the e-mail address, filled in from the login form.
-The answer is always the same, whether or not an account exists: a
-link is on its way if the address belongs to an account, with a hint to
-check the spam folder and to ask an administrator otherwise. Unknown
-and blocked accounts get no mail. An account without a password gets a
-reset link as well, which sets its first password. While e-mail is not
-set up, the form answers "Mailversand ist nicht eingerichtet. Wende
-dich an einen Administrator."
+Next to the button of the login page, "Passwort vergessen?" leads to the
+form "Passwort vergessen" (`/app/password/forgot`), which asks only for
+the e-mail address. The field starts empty: the address typed on the
+login page is not carried over, because it would have to travel in the
+page address and end up in the browser history and server logs.
+
+The answer is always the same, whether or not an account exists: "Wenn
+ein Konto mit dieser Adresse existiert, haben wir dir einen Link
+geschickt. Er ist eine Stunde gültig.", with a hint to check the spam
+folder and to ask an administrator otherwise, and a link back to the
+login. Unknown and blocked accounts get no mail. An account without a
+password gets a reset link as well, which sets its first password. If
+the link cannot be issued or its mail fails, this is only logged; the
+member sees the same answer.
+
+While e-mail is not set up, either because no mail server is configured
+or because the Hauptadresse is missing, the form answers
+"Passwort-Zurücksetzen per E-Mail ist nicht eingerichtet. Wende dich an
+einen Administrator." and nothing is issued, so an older link stays
+valid.
 
 An address gets at most 3 reset mails per hour; further requests are
-answered the same way and send nothing. Repeated requests from one
-client address are delayed like failed logins.
+answered the same way and send nothing. Requests from one client
+address are delayed like failed logins: after five requests within a
+day, the form asks to wait, such as "Zu viele Anfragen. Bitte versuche
+es in 32 Sekunden erneut."
 
 ### Mails are short plain text
 
