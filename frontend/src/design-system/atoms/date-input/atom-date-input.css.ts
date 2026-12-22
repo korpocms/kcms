@@ -43,6 +43,8 @@ export const input = style({
 });
 
 export const segment = style({
+  // Keeps the space of literals such as ", " between date and time in the flex row.
+  whiteSpace: "pre",
   borderRadius: vars.radius.s,
   outline: "none",
   selectors: {

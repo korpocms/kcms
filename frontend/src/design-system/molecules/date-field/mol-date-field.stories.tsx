@@ -100,3 +100,23 @@ export const CalendarOpen: Story = {
     await screen.findByRole("grid");
   },
 };
+
+/** 19:15 UTC in January is 20:15 in Berlin, whatever the browser's zone. */
+export const WithTime: Story = {
+  args: {
+    label: "Beginn",
+    value: "2027-01-16T19:15:00.000Z",
+    timeZone: "Europe/Berlin",
+  },
+  play: async ({ args, canvas }) => {
+    const [hour] = canvas.getAllByRole("spinbutton", { name: /Stunde/ });
+    const [minute] = canvas.getAllByRole("spinbutton", { name: /Minute/ });
+    await expect(hour).toHaveTextContent("20");
+    await expect(minute).toHaveTextContent("15");
+    await userEvent.click(hour);
+    await userEvent.keyboard("21");
+    await expect(args.onChange).toHaveBeenLastCalledWith(
+      "2027-01-16T20:15:00.000Z",
+    );
+  },
+};
