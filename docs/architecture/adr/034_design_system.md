@@ -365,7 +365,11 @@ Files are kebab-case, components PascalCase.
         page.
     -   `TemplateMasterDetail`: one record next to its list. The record
         is shown in titled sections of label and value rows; each
-        section has its own edit action.
+        section has its own edit action. A line divides list and
+        record, and on wide screens both stay together at most the
+        wide content width, centred. On a phone the list shows on its
+        own; a chosen record replaces it, with a secondary button back
+        to the list above it.
     -   `TemplateEmbedded`: what one feature places into another
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
@@ -654,6 +658,9 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Centre master-detail    Project stakeholders
+                          pages; open records on
+                          their own on phones
   2026-12-22              Open the app shell's    Project stakeholders
                           navigation from a menu
                           on phones
