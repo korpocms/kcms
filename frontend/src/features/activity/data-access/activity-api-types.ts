@@ -121,7 +121,7 @@ export interface components {
       };
     };
     /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission activity.log.read. */
-    readonly "Forbidden-2": {
+    readonly LogForbidden: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -188,7 +188,7 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
-      readonly 403: components["responses"]["Forbidden-2"];
+      readonly 403: components["responses"]["LogForbidden"];
     };
   };
   readonly "v1/activity.log.channels": {
@@ -215,7 +215,7 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
-      readonly 403: components["responses"]["Forbidden-2"];
+      readonly 403: components["responses"]["LogForbidden"];
     };
   };
 }

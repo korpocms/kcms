@@ -65,7 +65,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/LogForbidden"
   /v1/activity.log.channels:
     post:
       operationId: v1/activity.log.channels
@@ -93,7 +93,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/LogForbidden"
 components:
   responses:
     BadRequest:
@@ -108,7 +108,7 @@ components:
         application/problem+json:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
-    Forbidden:
+    LogForbidden:
       description: >-
         The Origin header is missing or foreign (ADR 030), or the user
         lacks the permission activity.log.read.
