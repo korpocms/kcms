@@ -170,6 +170,15 @@ The app has a management area with a master-detail view each for
 members, semesters, and positions. Members show their status history;
 semesters show who holds which position.
 
+The navigation splits it by how often each part changes. "Verwaltung"
+holds what is maintained every semester: Mitglieder, Semester with their
+Funktionsträger, Termine, and Registrierungen. "Konfiguration" holds what
+is set up once and seldom changed: Status, Funktionen,
+Verbindlichkeiten, Benutzer, and "Allgemein" with the settings of the
+installation. Only the holders of a Funktion change each semester, so
+they stay with the semester; the Funktionen themselves are
+configuration.
+
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
 button always shows its text, never the icon alone. Each section of the

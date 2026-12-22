@@ -14,7 +14,7 @@ import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
   ManageEventsRoute,
-  ManageConfigurationRoute,
+  ConfigurationGeneralRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -209,9 +209,9 @@ const settingsRoute = createRoute({
 });
 
 /**
- * The management of members, statuses, semesters, positions, events,
- * Verbindlichkeiten, accounts, registration requests (PRD 005, 007), and
- * the configuration. Its start page is the member list.
+ * The management of what changes every semester: members, semesters with
+ * their Funktionsträger, events, and registration requests (PRD 005, 006,
+ * 007). Its start page is the member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -238,22 +238,10 @@ const manageMemberRoute = createRoute({
   component: ManageMembersRoute,
 });
 
-const manageStatusesRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/statuses",
-  component: ManageStatusesRoute,
-});
-
 const manageSemestersRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/semesters",
   component: ManageSemestersRoute,
-});
-
-const managePositionsRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/positions",
-  component: ManagePositionsRoute,
 });
 
 const manageEventsRoute = createRoute({
@@ -262,32 +250,62 @@ const manageEventsRoute = createRoute({
   component: ManageEventsRoute,
 });
 
-const manageObligationsRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/obligations",
-  component: ManageObligationsRoute,
-});
-
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
   component: ManageRegistrationsRoute,
 });
 
-const manageUsersRoute = createRoute({
-  getParentRoute: () => manageRoute,
+/**
+ * The configuration of what is set up once: statuses, Funktionen,
+ * Verbindlichkeiten, accounts, and the settings of the installation. Its
+ * start page is the statuses.
+ */
+const configurationRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/configuration",
+});
+
+const configurationIndexRoute = createRoute({
+  getParentRoute: () => configurationRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/configuration/statuses", replace: true });
+  },
+});
+
+const configurationStatusesRoute = createRoute({
+  getParentRoute: () => configurationRoute,
+  path: "/statuses",
+  component: ManageStatusesRoute,
+});
+
+const configurationPositionsRoute = createRoute({
+  getParentRoute: () => configurationRoute,
+  path: "/positions",
+  component: ManagePositionsRoute,
+});
+
+const configurationObligationsRoute = createRoute({
+  getParentRoute: () => configurationRoute,
+  path: "/obligations",
+  component: ManageObligationsRoute,
+});
+
+const configurationUsersRoute = createRoute({
+  getParentRoute: () => configurationRoute,
   path: "/users",
   component: ManageUsersRoute,
 });
 
 /**
- * The configuration of the installation, such as the sending of mail,
- * apart from the settings of the user in this browser.
+ * The settings of the installation, such as the sending of mail, apart
+ * from the settings of the user in this browser.
  */
-const manageConfigurationRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/configuration",
-  component: ManageConfigurationRoute,
+const configurationGeneralRoute = createRoute({
+  getParentRoute: () => configurationRoute,
+  path: "/general",
+  component: ConfigurationGeneralRoute,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -306,14 +324,17 @@ const routeTree = rootRoute.addChildren([
       manageIndexRoute,
       manageMembersRoute,
       manageMemberRoute,
-      manageStatusesRoute,
       manageSemestersRoute,
-      managePositionsRoute,
       manageEventsRoute,
-      manageObligationsRoute,
-      manageUsersRoute,
       manageRegistrationsRoute,
-      manageConfigurationRoute,
+    ]),
+    configurationRoute.addChildren([
+      configurationIndexRoute,
+      configurationStatusesRoute,
+      configurationPositionsRoute,
+      configurationObligationsRoute,
+      configurationUsersRoute,
+      configurationGeneralRoute,
     ]),
   ]),
 ]);

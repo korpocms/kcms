@@ -51,8 +51,8 @@ the Verbindlichkeit is shown only to those who see internal events.
 
 ### Verbindlichkeiten are a list the Verbindung names
 
-A Verbindlichkeit says how binding an event is. The management area
-lists them with name, Kürzel, and order; a new installation starts with
+A Verbindlichkeit says how binding an event is. Konfiguration ›
+Verbindlichkeiten lists them with name, Kürzel, and order; a new installation starts with
 "inoffiziell" (io), "offiziell" (o), and "hochoffiziell" (ho). They
 carry no rules: they do not yet decide who must attend or who may send
 regrets. All Verbindlichkeiten look the same; the Kürzel tells them

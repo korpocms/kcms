@@ -110,8 +110,8 @@ display name and the layout names KCMS.
 
 ### Settings page and permission
 
-Administrators edit the settings on the page "Konfiguration"
-(`/app/manage/configuration`), in the section "E-Mail-Versand", which
+Administrators edit the settings on the page "Konfiguration › Allgemein"
+(`/app/configuration/general`), in the section "E-Mail-Versand", which
 needs the permission `system.mail.manage` of the `System` feature. The
 permission is reserved for administrators. The page is separate from the
 user's own settings in this browser.
@@ -299,6 +299,9 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Move the settings page  Project stakeholders
+                          to Konfiguration ›
+                          Allgemein
   2026-12-22              Configure mail in       Project stakeholders
                           config/mail.php and on
                           the configuration page;

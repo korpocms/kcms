@@ -94,7 +94,7 @@ function useCopyPermissions():
   }
 }
 
-/** The membership statuses at /app/manage/statuses. */
+/** The membership statuses at /app/configuration/statuses. */
 export function ManageStatusesRoute(): ReactElement {
   return (
     <StatusesScreen
@@ -109,7 +109,7 @@ export function ManageSemestersRoute(): ReactElement {
   return <SemestersScreen />;
 }
 
-/** The positions at /app/manage/positions. */
+/** The positions at /app/configuration/positions. */
 export function ManagePositionsRoute(): ReactElement {
   return (
     <PositionsScreen
@@ -124,12 +124,12 @@ export function ManageEventsRoute(): ReactElement {
   return <EventsScreen />;
 }
 
-/** The Verbindlichkeiten at /app/manage/obligations. */
+/** The Verbindlichkeiten at /app/configuration/obligations. */
 export function ManageObligationsRoute(): ReactElement {
   return <ObligationsScreen />;
 }
 
-/** The accounts at /app/manage/users. */
+/** The accounts at /app/configuration/users. */
 export function ManageUsersRoute(): ReactElement {
   const { user } = shell.useRouteContext();
   return <UsersScreen administers={user.administersUsers} />;
@@ -141,11 +141,11 @@ export function ManageRegistrationsRoute(): ReactElement {
 }
 
 /**
- * The configuration of the installation at /app/manage/configuration,
+ * The configuration of the installation at /app/configuration/general,
  * apart from the settings of the user in this browser. Each section
  * shows only for users who may change it.
  */
-export function ManageConfigurationRoute(): ReactElement {
+export function ConfigurationGeneralRoute(): ReactElement {
   const messages = useMessages(appMessages).configuration;
   const { user } = shell.useRouteContext();
   const mail = useMailSettingsSection();

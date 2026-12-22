@@ -38,6 +38,7 @@ export function ShellRoute(): ReactElement {
       navigation={appNavigation(
         messages.navigation,
         messages.manage,
+        messages.configure,
         isCurrent,
         openRegistrations,
         user.managesEvents,

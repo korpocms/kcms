@@ -12,14 +12,14 @@ export type NavigationPath =
   | "/people"
   | "/events"
   | "/manage/members"
-  | "/manage/statuses"
   | "/manage/semesters"
-  | "/manage/positions"
   | "/manage/events"
-  | "/manage/obligations"
-  | "/manage/users"
   | "/manage/registrations"
-  | "/manage/configuration";
+  | "/configuration/statuses"
+  | "/configuration/positions"
+  | "/configuration/obligations"
+  | "/configuration/users"
+  | "/configuration/general";
 
 /**
  * The address of a member's profile page.
@@ -47,12 +47,13 @@ export function withBadge<
 /**
  * The entries of the app's navigation. isCurrent tells whether an app
  * path, or with includingSubpages a page below it, is the page shown now.
- * The management pages sit in a group that opens below its entry.
+ * The management holds what changes every semester, the configuration
+ * what is set up once; each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
  * management entry and the registrations show. managesEvents adds the
- * events and their Verbindlichkeiten. The configuration shows only for
- * users who may change at least one of its sections. The links load the
- * page anew until design system links can use the router.
+ * events and their Verbindlichkeiten. The general configuration shows
+ * only for users who may change at least one of its sections. The links
+ * load the page anew until design system links can use the router.
  */
 export function appNavigation(
   labels: {
@@ -61,23 +62,26 @@ export function appNavigation(
     readonly events: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
+    readonly configure: string;
   },
   manageLabels: {
     readonly members: string;
-    readonly statuses: string;
     readonly semesters: string;
-    readonly positions: string;
     readonly events: string;
-    readonly obligations: string;
-    readonly users: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
-    readonly configuration: string;
+  },
+  configureLabels: {
+    readonly statuses: string;
+    readonly positions: string;
+    readonly obligations: string;
+    readonly users: string;
+    readonly general: string;
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
   managesEvents: boolean,
-  showsConfiguration: boolean,
+  showsGeneralConfiguration: boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem => ({
     label,
@@ -101,28 +105,33 @@ export function appNavigation(
         label: labels.manage,
         items: [
           page(manageLabels.members, "/manage/members"),
-          page(manageLabels.statuses, "/manage/statuses"),
           page(manageLabels.semesters, "/manage/semesters"),
-          page(manageLabels.positions, "/manage/positions"),
           ...(managesEvents
-            ? [
-                page(manageLabels.events, "/manage/events"),
-                page(manageLabels.obligations, "/manage/obligations"),
-              ]
+            ? [page(manageLabels.events, "/manage/events")]
             : []),
-          page(manageLabels.users, "/manage/users"),
           withBadge(
             page(manageLabels.registrations, "/manage/registrations"),
             openRegistrations,
             manageLabels.registrationsOpen,
           ),
-          ...(showsConfiguration
-            ? [page(manageLabels.configuration, "/manage/configuration")]
-            : []),
         ],
       },
       openRegistrations,
       labels.manageOpen,
     ),
+    {
+      label: labels.configure,
+      items: [
+        page(configureLabels.statuses, "/configuration/statuses"),
+        page(configureLabels.positions, "/configuration/positions"),
+        ...(managesEvents
+          ? [page(configureLabels.obligations, "/configuration/obligations")]
+          : []),
+        page(configureLabels.users, "/configuration/users"),
+        ...(showsGeneralConfiguration
+          ? [page(configureLabels.general, "/configuration/general")]
+          : []),
+      ],
+    },
   ];
 }
