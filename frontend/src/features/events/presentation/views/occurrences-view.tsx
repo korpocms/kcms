@@ -4,7 +4,7 @@ import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ChipToneRole } from "../../../../design-system/atoms/chip/roles/chip-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
-import { AtomTabs } from "../../../../design-system/atoms/tabs/atom-tabs.tsx";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import {
   type LegendEntry,
@@ -116,7 +116,7 @@ type Props = {
   onToday: () => void;
 };
 
-/** The ids of the two views, as AtomTabs reports them. */
+/** The values of the two views in the view choice. */
 const VIEWS = { list: "list", calendar: "calendar" } as const;
 
 /**
@@ -129,13 +129,30 @@ export function OccurrencesView(props: Props): ReactElement {
   return (
     <TemplateCollection
       header={
-        <OrgPageHeader
-          title={occurrences.title}
-          description={occurrences.description}
-        />
+        <>
+          <OrgPageHeader
+            title={occurrences.title}
+            description={occurrences.description}
+          />
+          <MolLegend
+            label={occurrences.legend}
+            entries={legendEntries(props.state.canSeeInternal, messages)}
+            badges={legendBadges(props.state)}
+          />
+        </>
       }
+      isToolbarSticky={true}
       toolbar={
         <>
+          <AtomSelect
+            label={occurrences.views}
+            value={props.state.view}
+            options={[
+              { value: VIEWS.list, label: occurrences.list },
+              { value: VIEWS.calendar, label: occurrences.calendar },
+            ]}
+            onChange={props.onViewChange}
+          />
           <MolMonthPicker
             label={occurrences.pickMonth}
             year={props.state.currentYear}
@@ -150,52 +167,34 @@ export function OccurrencesView(props: Props): ReactElement {
             appearance="secondary"
             onPress={props.onToday}
           />
-          <MolLegend
-            label={occurrences.legend}
-            entries={legendEntries(props.state.canSeeInternal, messages)}
-            badges={legendBadges(props.state)}
-          />
         </>
       }
       content={
-        <AtomTabs
-          label={occurrences.views}
-          selectedId={props.state.view}
-          onSelectionChange={props.onViewChange}
-          items={[
-            {
-              id: VIEWS.list,
-              label: occurrences.list,
-              content: (
-                <OrgEndlessScroll
-                  sections={props.state.months.map((month) =>
-                    listSection(month, props.state, messages),
-                  )}
-                  onReachStart={props.onReachStart}
-                  onReachEnd={props.onReachEnd}
-                  scrollTo={props.state.scrollTo}
-                />
-              ),
-            },
-            {
-              id: VIEWS.calendar,
-              label: occurrences.calendar,
-              content: (
-                <OrgEndlessScroll
-                  sections={props.state.months.map((month) =>
-                    calendarSection(month, props.state, messages),
-                  )}
-                  onReachStart={props.onReachStart}
-                  onReachEnd={props.onReachEnd}
-                  scrollTo={props.state.scrollTo}
-                />
-              ),
-            },
-          ]}
+        <OrgEndlessScroll
+          sections={props.state.months.map((month) =>
+            section(month, props.state, messages),
+          )}
+          onReachStart={props.onReachStart}
+          onReachEnd={props.onReachEnd}
+          scrollTo={props.state.scrollTo}
         />
       }
     />
   );
+}
+
+/** A month as the chosen view shows it. */
+function section(
+  month: OccurrenceMonth,
+  state: OccurrencesState,
+  messages: Messages,
+): EndlessScrollSection {
+  switch (state.view) {
+    case "list":
+      return listSection(month, state, messages);
+    case "calendar":
+      return calendarSection(month, state, messages);
+  }
 }
 
 function legendEntries(

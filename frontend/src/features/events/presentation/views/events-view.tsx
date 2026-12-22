@@ -294,16 +294,14 @@ export function EventsView(props: Props): ReactElement {
           }}
         />
       }
-      master={
-        <>
-          <MolSearchField
-            label={messages.events.search}
-            value={props.state.search}
-            onChange={props.onSearchChange}
-          />
-          {eventList(props, messages)}
-        </>
+      masterToolbar={
+        <MolSearchField
+          label={messages.events.search}
+          value={props.state.search}
+          onChange={props.onSearchChange}
+        />
       }
+      master={eventList(props, messages)}
       detail={
         <>
           {pageNotice(props.state, messages)}

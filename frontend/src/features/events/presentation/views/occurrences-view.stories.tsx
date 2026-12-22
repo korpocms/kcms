@@ -117,8 +117,8 @@ export const List = meta.story({
     const [today] = canvas.getAllByRole("button", { name: "Heute" });
     await userEvent.click(today);
     await expect(args.onToday).toHaveBeenCalledTimes(1);
-    const [calendar] = canvas.getAllByRole("tab", { name: "Kalender" });
-    await userEvent.click(calendar);
+    const [views] = canvas.getAllByRole("combobox", { name: "Ansicht" });
+    await userEvent.selectOptions(views, "calendar");
     await expect(args.onViewChange).toHaveBeenCalledWith("calendar");
   },
 });
