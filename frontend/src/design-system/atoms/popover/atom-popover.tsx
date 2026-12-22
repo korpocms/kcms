@@ -27,7 +27,8 @@ import type { PopoverWidthRole } from "./roles/popover-width-role.ts";
  * may show, it keeps the width of the widest, so it does not jump while
  * the label changes. appearance picks the colours of the button,
  * primary unless it says otherwise; width picks the width of the panel,
- * narrow unless it says otherwise.
+ * narrow unless it says otherwise. A narrow panel ends below the button's
+ * end, a wide one starts below its start.
  */
 export function AtomPopover(props: {
   label: string;
@@ -58,7 +59,10 @@ export function AtomPopover(props: {
       </Button>
       <Popover
         className={popoverWidths[props.width ?? "narrow"]}
-        placement="bottom end"
+        // A wide panel starts below its button, so it does not reach back
+        // over what lies before it, such as the sidebar; where it would
+        // overflow the screen, React Aria shifts it.
+        placement={props.width === "wide" ? "bottom start" : "bottom end"}
       >
         <Dialog className={dialog} aria-label={props.panelLabel ?? props.label}>
           {props.children}

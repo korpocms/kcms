@@ -109,7 +109,9 @@ export const popoverWidths = styleVariants({
   wide: [
     popover,
     {
-      width: "100%",
+      // React Aria keeps a popover a little away from the screen's edges,
+      // so on a phone the panel leaves a margin on both sides.
+      width: `calc(100% - ${vars.space.stack.loose} * 2)`,
       "@media": {
         [besideTheSidebar]: {
           width: `calc(${vars.size.content.narrow} + ${vars.size.content.sidebar})`,
