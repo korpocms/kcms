@@ -196,7 +196,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertIsArray($saved['fields']);
         self::assertIsArray($saved['fields'][0]);
         self::assertSame('K9999', $saved['fields'][0]['value']);
-        self::assertSame([['label' => 'Profil im KV-Intern', 'url' => 'https://kv-intern.example/bundesbrueder/K9999']], $saved['links']);
+        self::assertSame([], $saved['links']);
         self::assertSame(422, $this->call('v1/members.fields.save', ['memberId' => $member, 'groupKey' => 'unknown', 'values' => []], $this->token)->status);
     }
 

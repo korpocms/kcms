@@ -6,7 +6,7 @@ paths:
       operationId: v1/kartellverband.profile.get
       summary: Get the KV section of a member's profile.
       description: >-
-        The member's KV number, the link to the member's page in the KV's internal area, and whether the caller may change the number. Needs kartellverband.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
+        The member's KV number and whether the caller may change the number. Needs kartellverband.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
       requestBody:
         required: true
         content:
@@ -127,16 +127,10 @@ components:
           type:
             - string
             - "null"
-        link:
-          type:
-            - string
-            - "null"
-          description: The member's page in the KV's internal area, or null without a number.
         canEdit:
           type: boolean
           description: Whether the caller may change the number.
       required:
         - kvNumber
-        - link
         - canEdit
       additionalProperties: false

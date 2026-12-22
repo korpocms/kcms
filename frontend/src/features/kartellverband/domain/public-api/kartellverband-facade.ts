@@ -2,13 +2,11 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createKartellverbandAssembly } from "../internal/assembly/kartellverband-assembly";
 
 /**
- * The KV section of a member's profile: the number, the link to the
- * member's page in the KV's internal area, both null without a number,
+ * The KV section of a member's profile: the number, null without one,
  * and whether the caller may change the number.
  */
 export type KvProfileView = {
   readonly kvNumber: string | null;
-  readonly link: string | null;
   readonly canEdit: boolean;
 };
 

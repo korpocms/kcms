@@ -302,9 +302,7 @@ side before upload; the server accepts JPEG, PNG, and WebP up to 700 KB
 and 4000 pixels on each side, checked by the file's content, and stores
 it in persistent storage (ADR 019). Deleting a member deletes the photo. Whoever may see the profile sees the photo.
 
-The Kartellverband section lets a member enter their optional KV number
-and shows a link to their page in the KV's internal area. The link is
-mocked until the real address is known.
+The Kartellverband section lets a member enter their optional KV number.
 
 ### The Bierfamilie records Leibbursch and Leibfüchse
 
