@@ -9,6 +9,11 @@
     [013_plugin_lifecycle_and_dependencies.md](./013_plugin_lifecycle_and_dependencies.md);
     [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md)
 
+**Plugin parts deferred:** The implementation of the plugin parts of
+this decision was removed on 2026-12-21. They return once the plugin
+boundary is redesigned for typed failures instead of exceptions. The
+parts for the core stay as described.
+
 ## Context
 
 Core and plugin releases may introduce database schema changes. The
@@ -196,6 +201,8 @@ outcome without logging sensitive data.
   2026-12-21              Let a testing           Project stakeholders
                           deployment force the
                           check and the run
+  2026-12-21              Mark the plugin parts   Project stakeholders
+                          as deferred
   2026-12-21              Record the first        Project stakeholders
                           implementation
                           (proposed overnight,

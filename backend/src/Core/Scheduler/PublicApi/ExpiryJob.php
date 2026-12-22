@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Core\Scheduler\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\Internal\StoredTime;
 use Psr\Log\LoggerInterface;
@@ -43,7 +44,8 @@ final readonly class ExpiryJob implements Job
         return self::INTERVAL_SECONDS;
     }
 
-    public function run(TimeBudget $budget): JobResult
+    #[\NoDiscard]
+    public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
         $now = StoredTime::toStored($this->clock->now()->getTimestamp());
         foreach ($this->tables as $table) {
@@ -58,6 +60,11 @@ final readonly class ExpiryJob implements Job
                     sprintf('DELETE FROM %s WHERE %s <= ? LIMIT %d', $table->table, $table->expiryColumn, self::BATCH_SIZE),
                     [$now],
                 );
+                if ($batch instanceof ExecuteStatementFailure) {
+                    $this->logger->error('Expired rows not deleted', ['table' => $table->table, 'failure' => $batch]);
+
+                    return RunJobFailure::Failed;
+                }
                 $deleted += $batch;
             } while (self::BATCH_SIZE === $batch);
             $this->report($table, $deleted);

@@ -354,8 +354,8 @@ components:
         permissions:
           type: array
           description: >-
-            The granted permission names, first-party or opaque plugin
-            names, including the always-granted ones.
+            The granted permission names, including the always-granted
+            ones.
           items:
             type: string
       required:
@@ -533,7 +533,7 @@ components:
           type: string
         source:
           type: string
-          description: The feature or plugin that declares it, the part of the name before the first dot.
+          description: The feature that declares it, the part of the name before the first dot.
         implies:
           type: array
           description: The names of the grantable permissions that granting it includes.

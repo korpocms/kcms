@@ -12,11 +12,11 @@ namespace Kcms\Core\Logging\PublicApi;
 interface LogSink
 {
     /**
-     * Stores the entries in one batch.
+     * Stores the entries in one batch. On a failure, the log writes them to
+     * its fallback sink.
      *
      * @param list<LogEntry> $entries
-     *
-     * @throws \Throwable if the entries could not be stored; the log then writes them to its fallback sink
      */
-    public function write(array $entries): void;
+    #[\NoDiscard]
+    public function write(array $entries): ?WriteLogFailure;
 }

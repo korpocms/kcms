@@ -13,6 +13,10 @@
     [026_source_layout.md](./026_source_layout.md);
     [028_server_side_rendering.md](./028_server_side_rendering.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Public pages are assembled from configurable blocks. The editor runs in
@@ -157,7 +161,7 @@ extension port of the pages feature, implemented by an adapter in
 `App/Workflows` with that feature's facade (ADR 026). The event
 calendar block is the first case: the pages feature defines an event
 source port with its own types, and `App/Workflows` implements it with
-the events feature's facade (ADR 037). The port receives the viewer's
+the events feature's facade (ADR 038). The port receives the viewer's
 principal, and the events feature decides what it may see: public
 events for everyone, internal events as well for principals with
 `events.view`. Search engines and visitors who are not logged in
@@ -256,6 +260,8 @@ exceptions or stack traces to public visitors.
                           events.view; answer
                           event addresses below
                           the calendar page
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-20              Deliver plugin block    Project stakeholders
                           assets as static files;
                           postpone the block

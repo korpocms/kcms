@@ -31,6 +31,13 @@
             <exclude>tests/Architecture/Rules/Packages/PackagesDoNotUseApplicationCode.php</exclude>
             <exclude>tests/Architecture/Rules/Tooling/ApplicationDoesNotUseTools.php</exclude>
             <exclude>tests/Architecture/Rules/Plugins/PluginNamespacesStayInDiscovery.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/ThrowOnlyUnrecoverable.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/CatchOnlyVendorExceptions.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/NoThrowsTags.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/FailureReturnShapesAreAllowed.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/FailureTypesAreSealedValues.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/FailureResultsCannotBeDiscarded.php</exclude>
+            <exclude>tests/Architecture/Rules/Failures/EachFailureBelongsToOneFunction.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

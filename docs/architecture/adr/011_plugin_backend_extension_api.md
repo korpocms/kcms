@@ -11,6 +11,10 @@
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md);
     [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Plugins need to contribute backend behavior such as API routes,
@@ -342,6 +346,8 @@ code (ADR 009).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-21              Record contract 0.1.0   Project stakeholders
                           (proposed overnight,
                           pending review)

@@ -9,10 +9,19 @@ use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Installation\Domain\Extensions\FirstAdministratorCreator;
 use Kcms\Features\Installation\Domain\Internal\Assembly\InstallationAssembly;
+use Kcms\Features\Installation\Domain\Internal\ClaimDelayed;
+use Kcms\Features\Installation\Domain\Internal\ClaimFailure as SetupClaimFailure;
+use Kcms\Features\Installation\Domain\Internal\ClaimRefused as SetupClaimRefused;
+use Kcms\Features\Installation\Domain\Internal\ConfigureDatabaseFailure as SetupConfigureDatabaseFailure;
+use Kcms\Features\Installation\Domain\Internal\ConfigureDatabaseRefused as SetupConfigureDatabaseRefused;
+use Kcms\Features\Installation\Domain\Internal\CreateAdministratorFailure as SetupCreateAdministratorFailure;
+use Kcms\Features\Installation\Domain\Internal\DatabaseConnectionFailed as SetupDatabaseConnectionFailed;
+use Kcms\Features\Installation\Domain\Internal\DatabasePrivilegeMissing as SetupDatabasePrivilegeMissing;
+use Kcms\Features\Installation\Domain\Internal\IsInstalledFailure as SetupIsInstalledFailure;
+use Kcms\Features\Installation\Domain\Internal\MigrateFailure as SetupMigrateFailure;
+use Kcms\Features\Installation\Domain\Internal\SetupStatusFailure as SetupServiceStatusFailure;
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
-use Kcms\Features\Installation\Domain\Model\SetupDelayed;
-use Kcms\Features\Installation\Domain\Model\SetupProblem;
-use Kcms\Features\Installation\Domain\Model\SetupRejected;
+use Kcms\Features\Installation\Domain\Model\SchemaStep as ModelSchemaStep;
 use Kcms\Features\Installation\Domain\Model\SetupState;
 use Kcms\Features\Installation\Domain\Model\SetupView;
 use Psr\Log\LoggerInterface;
@@ -46,9 +55,17 @@ final class InstallationFacade
      * operations are available.
      */
     #[Unprotected]
-    public function isInstalled(): bool
+    #[\NoDiscard]
+    public function isInstalled(): bool|IsInstalledFailure
     {
-        return $this->assembly()->setup()->isInstalled();
+        $installed = $this->assembly()->setup()->isInstalled();
+        if ($installed instanceof SetupIsInstalledFailure) {
+            return match ($installed) {
+                SetupIsInstalledFailure::StorageFailed => IsInstalledFailure::StorageFailed,
+            };
+        }
+
+        return $installed;
     }
 
     /**
@@ -57,74 +74,116 @@ final class InstallationFacade
      * written.
      */
     #[Unprotected]
-    public function status(#[\SensitiveParameter] ?string $claimToken): SetupStatus
+    #[\NoDiscard]
+    public function status(#[\SensitiveParameter] ?string $claimToken): SetupStatus|SetupStatusFailure
     {
-        return self::toStatus($this->assembly()->setup()->status($claimToken));
+        $view = $this->assembly()->setup()->status($claimToken);
+        if ($view instanceof SetupServiceStatusFailure) {
+            return match ($view) {
+                SetupServiceStatusFailure::StorageFailed => SetupStatusFailure::StorageFailed,
+                SetupServiceStatusFailure::RandomnessFailed => SetupStatusFailure::RandomnessFailed,
+            };
+        }
+
+        return self::toStatus($view);
     }
 
     /**
      * Claims the setup with the code from the setup code file.
-     *
-     * @throws SetupCodeThrottled while wrong codes delay the next attempt
-     * @throws InstallationFailed if the code is wrong or the setup is finished
      */
     #[Unprotected]
-    public function claim(#[\SensitiveParameter] string $code): SetupClaimed
+    #[\NoDiscard]
+    public function claim(#[\SensitiveParameter] string $code): ClaimFailure|SetupClaimed
     {
-        try {
-            [$token, $view] = $this->assembly()->setup()->claim($code);
-        } catch (SetupDelayed $delayed) {
-            throw new SetupCodeThrottled($delayed->retryAfterSeconds, $delayed);
-        } catch (SetupRejected $rejected) {
-            throw self::failed($rejected);
+        $claimed = $this->assembly()->setup()->claim($code);
+        if ($claimed instanceof SetupClaimFailure) {
+            return match (true) {
+                $claimed instanceof ClaimDelayed => new ClaimThrottled($claimed->retryAfterSeconds),
+                $claimed instanceof SetupClaimRefused => match ($claimed) {
+                    SetupClaimRefused::WrongCode => ClaimRefused::WrongCode,
+                    SetupClaimRefused::SetupFinished => ClaimRefused::SetupFinished,
+                    SetupClaimRefused::StorageFailed => ClaimRefused::StorageFailed,
+                    SetupClaimRefused::RandomnessFailed => ClaimRefused::RandomnessFailed,
+                },
+            };
         }
+        [$token, $view] = $claimed;
 
         return new SetupClaimed($token, self::toStatus($view));
     }
 
     /**
      * Tests the database connection and writes it to the configuration.
-     *
-     * @throws InstallationFailed if the claim is missing, the connection fails, or the setup is finished
      */
     #[Unprotected]
-    public function configureDatabase(#[\SensitiveParameter] ?string $claimToken, string $host, int $port, string $name, string $user, #[\SensitiveParameter] string $password): SetupStatus
+    #[\NoDiscard]
+    public function configureDatabase(#[\SensitiveParameter] ?string $claimToken, string $host, int $port, string $name, string $user, #[\SensitiveParameter] string $password): ConfigureDatabaseFailure|SetupStatus
     {
-        try {
-            return self::toStatus($this->assembly()->setup()->configureDatabase($claimToken, new DatabaseConnection($host, $port, $name, $user, $password)));
-        } catch (SetupRejected $rejected) {
-            throw self::failed($rejected);
+        $connection = DatabaseConnection::parse($host, $port, $name, $user, $password);
+        if (!$connection instanceof DatabaseConnection) {
+            return ConfigureDatabaseRefused::InvalidConnection;
         }
+        $view = $this->assembly()->setup()->configureDatabase($claimToken, $connection);
+        if ($view instanceof SetupConfigureDatabaseFailure) {
+            return match (true) {
+                $view instanceof SetupDatabaseConnectionFailed => new DatabaseConnectionFailed(null === $view->step ? null : self::toSchemaStep($view->step), $view->serverMessage),
+                $view instanceof SetupDatabasePrivilegeMissing => new DatabasePrivilegeMissing(self::toSchemaStep($view->step), $view->serverMessage),
+                $view instanceof SetupConfigureDatabaseRefused => match ($view) {
+                    SetupConfigureDatabaseRefused::ClaimMissing => ConfigureDatabaseRefused::ClaimMissing,
+                    SetupConfigureDatabaseRefused::SetupFinished => ConfigureDatabaseRefused::SetupFinished,
+                    SetupConfigureDatabaseRefused::StorageFailed => ConfigureDatabaseRefused::StorageFailed,
+                },
+            };
+        }
+
+        return self::toStatus($view);
     }
 
     /**
      * Runs the core migrations that have not run yet.
-     *
-     * @throws InstallationFailed if the claim is missing, no database is configured, or the setup is finished
      */
     #[Unprotected]
-    public function migrate(#[\SensitiveParameter] ?string $claimToken): SetupStatus
+    #[\NoDiscard]
+    public function migrate(#[\SensitiveParameter] ?string $claimToken): MigrateFailure|SetupStatus
     {
-        try {
-            return self::toStatus($this->assembly()->setup()->migrate($claimToken));
-        } catch (SetupRejected $rejected) {
-            throw self::failed($rejected);
+        $view = $this->assembly()->setup()->migrate($claimToken);
+        if ($view instanceof SetupMigrateFailure) {
+            return match ($view) {
+                SetupMigrateFailure::ClaimMissing => MigrateFailure::ClaimMissing,
+                SetupMigrateFailure::SetupFinished => MigrateFailure::SetupFinished,
+                SetupMigrateFailure::DatabaseNotConfigured => MigrateFailure::DatabaseNotConfigured,
+                SetupMigrateFailure::StorageFailed => MigrateFailure::StorageFailed,
+                SetupMigrateFailure::MigrationFailed => MigrateFailure::MigrationFailed,
+            };
         }
+
+        return self::toStatus($view);
     }
 
     /**
      * Creates the first administrator and finishes the setup.
-     *
-     * @throws InstallationFailed if the claim is missing, the migrations have not run, the setup is finished, or the administrator is rejected
      */
     #[Unprotected]
-    public function createAdministrator(#[\SensitiveParameter] ?string $claimToken, string $email, string $displayName, #[\SensitiveParameter] string $password): SetupStatus
+    #[\NoDiscard]
+    public function createAdministrator(#[\SensitiveParameter] ?string $claimToken, string $email, string $displayName, #[\SensitiveParameter] string $password): CreateAdministratorFailure|SetupStatus
     {
-        try {
-            return self::toStatus($this->assembly()->setup()->createAdministrator($claimToken, $email, $displayName, $password));
-        } catch (SetupRejected $rejected) {
-            throw self::failed($rejected);
+        $view = $this->assembly()->setup()->createAdministrator($claimToken, $email, $displayName, $password);
+        if ($view instanceof SetupCreateAdministratorFailure) {
+            return match ($view) {
+                SetupCreateAdministratorFailure::ClaimMissing => CreateAdministratorFailure::ClaimMissing,
+                SetupCreateAdministratorFailure::SetupFinished => CreateAdministratorFailure::SetupFinished,
+                SetupCreateAdministratorFailure::NotMigrated => CreateAdministratorFailure::NotMigrated,
+                SetupCreateAdministratorFailure::UsersExist => CreateAdministratorFailure::UsersExist,
+                SetupCreateAdministratorFailure::InvalidEmail => CreateAdministratorFailure::InvalidEmail,
+                SetupCreateAdministratorFailure::InvalidDisplayName => CreateAdministratorFailure::InvalidDisplayName,
+                SetupCreateAdministratorFailure::PasswordTooShort => CreateAdministratorFailure::PasswordTooShort,
+                SetupCreateAdministratorFailure::PasswordTooLong => CreateAdministratorFailure::PasswordTooLong,
+                SetupCreateAdministratorFailure::AccountsUnavailable => CreateAdministratorFailure::AccountsUnavailable,
+                SetupCreateAdministratorFailure::StorageFailed => CreateAdministratorFailure::StorageFailed,
+            };
         }
+
+        return self::toStatus($view);
     }
 
     private static function toStatus(SetupView $view): SetupStatus
@@ -142,16 +201,15 @@ final class InstallationFacade
         return new SetupStatus($state, null === $database ? null : new SuggestedDatabase($database->host, $database->port, $database->name, $database->user));
     }
 
-    private static function failed(SetupRejected $rejected): InstallationFailed
+    private static function toSchemaStep(ModelSchemaStep $step): SchemaStep
     {
-        return new InstallationFailed(match ($rejected->problem) {
-            SetupProblem::WrongCode => InstallationProblem::WrongCode,
-            SetupProblem::ClaimMissing => InstallationProblem::ClaimMissing,
-            SetupProblem::ConnectionFailed => InstallationProblem::ConnectionFailed,
-            SetupProblem::WrongState => InstallationProblem::WrongState,
-            SetupProblem::AdministratorRejected => InstallationProblem::AdministratorRejected,
-            SetupProblem::PrivilegeMissing => InstallationProblem::PrivilegeMissing,
-        }, $rejected->getMessage(), $rejected);
+        return match ($step) {
+            ModelSchemaStep::DropTables => SchemaStep::DropTables,
+            ModelSchemaStep::CreateTables => SchemaStep::CreateTables,
+            ModelSchemaStep::CreateForeignKeys => SchemaStep::CreateForeignKeys,
+            ModelSchemaStep::AlterTables => SchemaStep::AlterTables,
+            ModelSchemaStep::WriteRows => SchemaStep::WriteRows,
+        };
     }
 
     private function assembly(): InstallationAssembly

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Logging\Internal;
 
+use Kcms\Core\Result\PublicApi\Failure;
+
 /**
  * Applies the content rules of ADR 035 to the values of an entry:
  *
@@ -11,6 +13,9 @@ namespace Kcms\Core\Logging\Internal;
  *   cookies, credentials, keys, setup codes) are replaced by "[redacted]".
  * - Exceptions become class, message, code, file, line, and a stack trace
  *   without call arguments, which could hold personal data or secrets.
+ * - Failures (ADR 037) become their type with their case, for an enum, or
+ *   their public fields, for a class. Enums in the fields become their
+ *   case names; failures never nest, so there is no cause chain.
  * - Objects other than exceptions, dates, and enums are reduced to their
  *   class name, so no string conversion leaks their contents.
  * - Long strings are shortened and deep structures cut off, so one entry
@@ -59,6 +64,7 @@ final class ContextNormalizer
             is_float($value) => is_finite($value) ? $value : (string) $value,
             is_string($value) => self::string($value),
             $value instanceof \Throwable => self::throwable($value, $depth),
+            $value instanceof Failure => self::failure($value, $depth),
             $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::ATOM),
             $value instanceof \BackedEnum => $value->value,
             $value instanceof \UnitEnum => $value->name,
@@ -84,6 +90,52 @@ final class ContextNormalizer
         }
 
         return $normalized;
+    }
+
+    /**
+     * @return array<string, mixed>|string
+     */
+    private static function failure(Failure $failure, int $depth): array|string
+    {
+        if ($failure instanceof \UnitEnum) {
+            return ['type' => $failure::class, 'case' => $failure->name];
+        }
+        if ($depth >= self::MAX_DEPTH) {
+            return '[too deep]';
+        }
+        $fields = [];
+        foreach (get_object_vars($failure) as $name => $value) {
+            $fields[$name] = self::field($value, $name, $depth + 1);
+        }
+
+        return ['type' => $failure::class, 'fields' => $fields];
+    }
+
+    /**
+     * A field of a failure: like any other value, except that enums are
+     * shown by their case name, also inside arrays.
+     */
+    private static function field(mixed $value, string $key, int $depth): mixed
+    {
+        if (1 === preg_match(self::SENSITIVE_KEY, $key)) {
+            return self::value($value, $key, $depth);
+        }
+        if ($value instanceof \UnitEnum && !$value instanceof Failure) {
+            return $value->name;
+        }
+        if (is_array($value)) {
+            if ($depth >= self::MAX_DEPTH) {
+                return '[too deep]';
+            }
+            $normalized = [];
+            foreach ($value as $index => $element) {
+                $normalized[$index] = self::field($element, (string) $index, $depth + 1);
+            }
+
+            return $normalized;
+        }
+
+        return self::value($value, $key, $depth);
     }
 
     private static function string(string $value): string

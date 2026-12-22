@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-33",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/Decoder.php", "message": "The PHPDoc has a @throws tag; application code catches exceptions instead of declaring them." }
+  ]
+}

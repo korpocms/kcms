@@ -19,11 +19,12 @@ final class StoredTime
         return gmdate(self::FORMAT, $timestamp);
     }
 
-    public static function fromStored(mixed $value): int
+    #[\NoDiscard]
+    public static function fromStored(mixed $value): int|ParseStoredTimeFailure
     {
         $time = is_string($value) ? \DateTimeImmutable::createFromFormat(self::FORMAT, $value, new \DateTimeZone('UTC')) : false;
         if (false === $time) {
-            throw new \UnexpectedValueException('Invalid stored time.');
+            return ParseStoredTimeFailure::Malformed;
         }
 
         return $time->getTimestamp();

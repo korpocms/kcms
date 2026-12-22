@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Kcms\Migrations\Core;
 
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Exception\TypesException;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\AbstractMigration;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 
 /**
  * Creates the repository sources and the update runs of the Packages
@@ -98,7 +101,7 @@ final class Version20261222000000 extends AbstractMigration
      */
     private static function string(string $name, int $length): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength($length)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength($length));
     }
 
     /**
@@ -106,6 +109,15 @@ final class Version20261222000000 extends AbstractMigration
      */
     private static function integer(string $name): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::INTEGER)->setUnsigned(true)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::INTEGER)->setUnsigned(true));
+    }
+
+    private static function create(ColumnEditor $column): Column
+    {
+        try {
+            return $column->create();
+        } catch (TypesException $e) {
+            throw new Unrecoverable('every column of the migration has a name and a type', $e);
+        }
     }
 }

@@ -179,24 +179,24 @@ are not listed: their dependencies are the core module tables.
 
 | Unit | Path | May use |
 | --- | --- | --- |
-| `feature:presentation.api-entry` | `Features/{feature}/Presentation/Api`, files directly in it | `feature:presentation.api`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.api` | `Features/{feature}/Presentation/Api` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.html-entry` | `Features/{feature}/Presentation/Html`, files directly in it | `feature:presentation.html-view-models`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.media-entry` | `Features/{feature}/Presentation/Media`, files directly in it | `feature:presentation.media`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.media` | `Features/{feature}/Presentation/Media` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.html-view-models` | `Features/{feature}/Presentation/Html/ViewModels` | `feature:presentation.html-views`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `feature:presentation.html-views` | `Features/{feature}/Presentation/Html/Views` | `core:Rendering` |
-| `feature:domain.public-api` | `Features/{feature}/Domain/PublicApi` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `feature:domain.assembly` | `Features/{feature}/Domain/Internal/Assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `feature:domain.internal` | `Features/{feature}/Domain/Internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting` |
-| `feature:domain.ports` | `Features/{feature}/Domain/Ports` | `feature:domain.model` |
-| `feature:domain.extensions` | `Features/{feature}/Domain/Extensions` | nothing |
-| `feature:domain.model` | `Features/{feature}/Domain/Model` | nothing |
-| `feature:data-access` | `Features/{feature}/DataAccess` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting` |
-| `app:composition` | `App/Composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.api-entry`, `feature:presentation.html-entry`, `feature:presentation.media-entry`, `core:layer:presentation`, `core:layer:data-access`, `core:layer:cross-cutting`, `package:plugin-api` |
-| `app:presentation` | `App/Presentation` | `app:workflows`, `core:layer:presentation`, `core:layer:cross-cutting` |
-| `app:workflows` | `App/Workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting` |
-| `app:plugins` | `App/Plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:PluginDiscovery`, `core:layer:cross-cutting`, `package:plugin-api` |
+| `feature:presentation.api-entry` | `Features/{feature}/Presentation/Api`, files directly in it | `feature:presentation.api`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.api` | `Features/{feature}/Presentation/Api` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.html-entry` | `Features/{feature}/Presentation/Html`, files directly in it | `feature:presentation.html-view-models`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.media-entry` | `Features/{feature}/Presentation/Media`, files directly in it | `feature:presentation.media`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.media` | `Features/{feature}/Presentation/Media` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.html-view-models` | `Features/{feature}/Presentation/Html/ViewModels` | `feature:presentation.html-views`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.html-views` | `Features/{feature}/Presentation/Html/Views` | `core:Rendering`, `core:layer:foundation` |
+| `feature:domain.public-api` | `Features/{feature}/Domain/PublicApi` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.assembly` | `Features/{feature}/Domain/Internal/Assembly` | `feature:domain.internal`, `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `feature:data-access`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.internal` | `Features/{feature}/Domain/Internal` | `feature:domain.ports`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:domain.ports` | `Features/{feature}/Domain/Ports` | `feature:domain.model`, `core:layer:foundation` |
+| `feature:domain.extensions` | `Features/{feature}/Domain/Extensions` | `core:layer:foundation` |
+| `feature:domain.model` | `Features/{feature}/Domain/Model` | `core:layer:foundation` |
+| `feature:data-access` | `Features/{feature}/DataAccess` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `app:composition` | `App/Composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.api-entry`, `feature:presentation.html-entry`, `feature:presentation.media-entry`, `core:layer:presentation`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
+| `app:presentation` | `App/Presentation` | `app:workflows`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `app:workflows` | `App/Workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `app:plugins` | `App/Plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:PluginDiscovery`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
 
 **TypeScript units** (root `frontend/src`):
 
@@ -230,18 +230,19 @@ are not listed: their dependencies are the core module tables.
 
 | Module | Layer | Restricted | Uses |
 | --- | --- | --- | --- |
-| `Clock` | cross-cutting | | nothing |
-| `Logging` | cross-cutting | | `Clock`, `Configuration` |
-| `Security` | cross-cutting | | `Logging` |
-| `Configuration` | data-access | | nothing |
-| `Database` | data-access | | `Configuration`, `Logging`, `Clock` |
-| `Network` | data-access | | `Configuration`, `Logging`, `Clock` |
-| `Storage` | data-access | | `Configuration`, `Logging`, `Clock` |
-| `Mail` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering` |
-| `Scheduler` | data-access | | `Configuration`, `Logging`, `Clock`, `Database` |
-| `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `package:plugin-api` |
-| `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security` |
-| `Rendering` | presentation | | `Logging` |
+| `Clock` | cross-cutting | | `Result` |
+| `Logging` | cross-cutting | | `Clock`, `Configuration`, `Result` |
+| `Security` | cross-cutting | | `Logging`, `Result` |
+| `Configuration` | data-access | | `Result` |
+| `Database` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
+| `Network` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
+| `Storage` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
+| `Mail` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering`, `Result` |
+| `Scheduler` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Result` |
+| `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `Result`, `package:plugin-api` |
+| `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security`, `Result` |
+| `Rendering` | presentation | | `Logging`, `Result` |
+| `Result` | foundation | | nothing |
 
 **TypeScript core modules:**
 
@@ -316,10 +317,15 @@ ADRs:
 -   `Logging`: the log, written through a sink port that `Database`
     implements; `logging` in TypeScript has a sink port that `network`
     implements (ADR 035).
+-   `Result`: the `Failure` marker and the `Unrecoverable` error
+    (ADR 037).
 
-Cross-cutting modules may be used by every layer. Further core modules,
-for example migrations, signatures, archives, or scheduling, are added to
-the allow-list when they are introduced. Package management and updates
+Cross-cutting modules may be used by every layer. Foundation modules,
+such as `Result` in PHP, hold the types that every unit and every core
+module may use, including `Model`, `Ports`, `Extensions`, and views: each
+unit lists `core:layer:foundation`, and each core module uses them.
+Further core modules, for example migrations, signatures, archives, or
+scheduling, are added to the allow-list when they are introduced. Package management and updates
 are features, not core modules.
 
 ### Facades and models
@@ -541,6 +547,9 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Add the Result core     Project stakeholders
+                          module in a foundation
+                          layer (ADR 037)
   2026-12-21              Move the API spec into  Project stakeholders
                           the feature Api
                           directories (ADR 029)

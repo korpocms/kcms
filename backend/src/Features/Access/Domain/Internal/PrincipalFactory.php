@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Domain\Internal;
 
+use Kcms\Core\Security\PublicApi\ParseUserReferenceFailure;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\UserReference;
+use Kcms\Features\Access\Domain\Extensions\GrantsForFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
@@ -16,8 +18,8 @@ use Kcms\Features\Access\Domain\Model\User;
  * ADR 036). Every principal holds the always-granted permissions; a user
  * adds those of the permission sources and those its groups grant, with
  * the permissions they imply, and an administrator holds every registered
- * permission. Source permissions that are not registered, for
- * example of a removed plugin, are ignored.
+ * permission. Source permissions that are not registered, for example of a
+ * removed permission, are ignored.
  */
 final readonly class PrincipalFactory
 {
@@ -40,22 +42,34 @@ final readonly class PrincipalFactory
         return Principal::anonymous($this->alwaysGranted);
     }
 
-    public function user(User $user): Principal
+    #[\NoDiscard]
+    public function user(User $user): Principal|UserPrincipalFailure
     {
-        return $this->principal($user, $this->grants($user));
+        $grants = $this->grants($user);
+        if ($grants instanceof GrantsFailure) {
+            return UserPrincipalFailure::DatabaseFailed;
+        }
+        $principal = $this->principal($user, $grants);
+
+        return $principal instanceof PrincipalFailure ? UserPrincipalFailure::CorruptUserId : $principal;
     }
 
     /**
      * The principal of the user with grants from grants().
      */
-    public function principal(User $user, SourceGrants $grants): Principal
+    #[\NoDiscard]
+    public function principal(User $user, SourceGrants $grants): Principal|PrincipalFailure
     {
         $permissions = null === $user->adminAt
             ? [...$this->alwaysGranted, ...$this->withImplied(array_values(array_intersect($grants->permissionNames, $this->registered)))]
             : $this->registered;
+        $reference = UserReference::parse($user->id);
+        if ($reference instanceof ParseUserReferenceFailure) {
+            return PrincipalFailure::CorruptUserId;
+        }
 
         return Principal::user(
-            new UserReference($user->id),
+            $reference,
             $permissions,
             array_map(static fn (NamedGroup $group): string => $group->reference, $grants->groups),
         );
@@ -65,19 +79,27 @@ final readonly class PrincipalFactory
      * What all sources and the user's groups grant the user, groups
      * without duplicates and ordered by display name.
      */
-    public function grants(User $user): SourceGrants
+    #[\NoDiscard]
+    public function grants(User $user): GrantsFailure|SourceGrants
     {
         $permissions = [];
         $groups = [];
         foreach ($this->sources as $source) {
             $grants = $source->grantsFor($user->id);
+            if ($grants instanceof GrantsForFailure) {
+                return GrantsFailure::DatabaseFailed;
+            }
             $permissions = [...$permissions, ...$grants->permissionNames];
             foreach ($grants->groups as $group) {
                 $groups[$group->reference] = $group;
             }
         }
         usort($groups, static fn (NamedGroup $a, NamedGroup $b): int => strnatcasecmp($a->displayName, $b->displayName));
-        $permissions = [...$permissions, ...$this->groupPermissions->grantedTo(array_map(static fn (NamedGroup $group): string => $group->reference, $groups))];
+        $granted = $this->groupPermissions->grantedTo(array_map(static fn (NamedGroup $group): string => $group->reference, $groups));
+        if ($granted instanceof GrantedToFailure) {
+            return GrantsFailure::DatabaseFailed;
+        }
+        $permissions = [...$permissions, ...$granted];
 
         return new SourceGrants(array_values(array_unique($permissions)), $groups);
     }

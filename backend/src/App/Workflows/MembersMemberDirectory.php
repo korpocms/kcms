@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace Kcms\App\Workflows;
 
 use Kcms\Features\Members\Domain\PublicApi\MemberName;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesFailure;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
+use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
+use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 
 /**
  * The members of the Members feature for the Semesters feature. Reading
@@ -18,11 +24,20 @@ final readonly class MembersMemberDirectory implements MemberDirectory
 {
     public function __construct(private MembersFacade $members) {}
 
-    public function members(): array
+    #[\NoDiscard]
+    public function members(): array|MembersFailure
     {
+        $names = $this->members->memberNames();
+        if ($names instanceof MemberNamesFailure) {
+            return match (true) {
+                $names instanceof MemberNamesDenied => new MembersDenied($names->principalIsAnonymous),
+                $names instanceof MemberNamesUnavailable => MembersUnavailable::Failed,
+            };
+        }
+
         return array_map(
             static fn (MemberName $member): DirectoryMember => new DirectoryMember($member->id, $member->name),
-            $this->members->memberNames(),
+            $names,
         );
     }
 }

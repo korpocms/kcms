@@ -6,13 +6,10 @@ namespace Kcms\Tests\Integration\Database;
 
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Logging\PublicApi\ActivityEvent;
+use Kcms\Core\Logging\PublicApi\FallbackLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
-use Kcms\Core\Logging\PublicApi\LogSink;
-use Psr\Log\NullLogger;
 
 /**
  * @internal
@@ -26,7 +23,7 @@ final class DatabaseLogSinkTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
     }
 
     protected function tearDown(): void
@@ -40,7 +37,8 @@ final class DatabaseLogSinkTest extends DatabaseTestCase
     public function testTheLogIsFlushedIntoTheLogTable(): void
     {
         $fallback = new FailingSink();
-        $log = new Log(new SystemClock(), new DatabaseLogSink($this->persistence), $fallback, retentionDays: 90);
+        $log = Log::open(new SystemClock(), new DatabaseLogSink($this->persistence), $fallback, retentionDays: 90);
+        self::assertInstanceOf(Log::class, $log);
         $this->correlation = $log->correlationId();
         $log->setActor('3f1c2a9e-0000-4000-8000-000000000001');
         $log->channel('http')->info('API request handled', ['operation' => 'v1/members.get', 'status' => 200, 'password' => 'never stored']);
@@ -94,7 +92,7 @@ enum IntegrationActivity: string implements ActivityEvent
     case PluginEnabled = 'plugin.enabled';
 }
 
-final class FailingSink implements LogSink
+final class FailingSink implements FallbackLogSink
 {
     public function write(array $entries): void
     {

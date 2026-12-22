@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace Kcms\App\Workflows;
 
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
+use Kcms\Features\Access\Domain\PublicApi\AccountSummariesFailure;
+use Kcms\Features\Access\Domain\PublicApi\AccountSummariesUnavailable;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummary;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
+use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
+use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
+use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
 
 /**
@@ -18,11 +24,20 @@ final readonly class AccessAccountDirectory implements AccountDirectory
 {
     public function __construct(private AccessFacade $access) {}
 
-    public function accounts(): array
+    #[\NoDiscard]
+    public function accounts(): AccountsFailure|array
     {
+        $accounts = $this->access->accountSummaries();
+        if ($accounts instanceof AccountSummariesFailure) {
+            return match (true) {
+                $accounts instanceof AccountSummariesDenied => new AccountsDenied($accounts->principalIsAnonymous),
+                $accounts instanceof AccountSummariesUnavailable => AccountsUnavailable::Failed,
+            };
+        }
+
         return array_map(
             static fn (AccountSummary $account): DirectoryAccount => new DirectoryAccount($account->id, $account->displayName, $account->email),
-            $this->access->accountSummaries(),
+            $accounts,
         );
     }
 }

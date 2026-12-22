@@ -209,7 +209,7 @@ function checkbox(
   }
 }
 
-/** The heading of a source; a plugin's shows its prefix as it is. */
+/** The heading of a source; an unknown one shows its prefix as it is. */
 function sourceName(source: string, messages: Messages): string {
   switch (source) {
     case "members":

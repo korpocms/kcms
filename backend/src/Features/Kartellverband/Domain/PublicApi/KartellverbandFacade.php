@@ -8,8 +8,10 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Kartellverband\Domain\Internal\Assembly\KartellverbandAssembly;
 use Kcms\Features\Kartellverband\Domain\Internal\KvNumbers;
+use Kcms\Features\Kartellverband\Domain\Internal\NumberOfFailure;
 use Kcms\Features\Kartellverband\Domain\Internal\OwnMember;
-use Kcms\Features\Kartellverband\Domain\Model\KvNumberRejected;
+use Kcms\Features\Kartellverband\Domain\Internal\SetNumberFailure;
+use Psr\Log\LoggerInterface;
 
 /**
  * The members' numbers in the Kartellverband (PRD 005). Members are
@@ -31,56 +33,86 @@ final class KartellverbandFacade
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Security $security,
+        private readonly LoggerInterface $logger,
     ) {}
 
-    public function kvNumber(string $memberRef): KvNumberView
+    #[\NoDiscard]
+    public function kvNumber(string $memberRef): KvNumberFailure|KvNumberView
     {
-        $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        if (null !== $denied) {
+            return new KvNumberDenied($denied->principalIsAnonymous);
+        }
+        $view = $this->view($memberRef);
 
-        return self::view($this->assembly()->numbers()->numberOf($memberRef));
+        return $view instanceof NumberOfFailure ? KvNumberUnavailable::DatabaseFailed : $view;
     }
 
     /**
      * The member's KV section on the profile page, with whether the caller
      * may change it.
      */
-    public function profile(string $memberRef): KvProfileView
+    #[\NoDiscard]
+    public function profile(string $memberRef): KvProfileView|ProfileFailure
     {
         $principal = $this->security->principal();
-        $this->security->require(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        if (null !== $denied) {
+            return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $view = $this->view($memberRef);
+        if ($view instanceof NumberOfFailure) {
+            return ProfileUnavailable::DatabaseFailed;
+        }
 
         return new KvProfileView(
-            self::view($this->assembly()->numbers()->numberOf($memberRef)),
+            $view,
             $principal->holds(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage)),
         );
     }
 
     /**
      * Sets the member's KV number, or removes it when null or empty.
-     *
-     * @throws KvNumberFailed if the number is malformed or another member has it
      */
-    public function setKvNumber(string $memberRef, ?string $kvNumber): KvNumberView
+    #[\NoDiscard]
+    public function setKvNumber(string $memberRef, ?string $kvNumber): KvNumberView|SetKvNumberFailure
     {
-        $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
-        $numbers = $this->assembly()->numbers();
-
-        try {
-            $numbers->setNumber($memberRef, $kvNumber);
-        } catch (KvNumberRejected $rejected) {
-            throw new KvNumberFailed($rejected->taken ? KvNumberProblem::Taken : KvNumberProblem::Malformed, $rejected->getMessage(), $rejected);
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
+        if (null !== $denied) {
+            return new SetKvNumberDenied($denied->principalIsAnonymous);
         }
+        $refused = $this->assembly()->numbers()->setNumber($memberRef, $kvNumber);
+        if (null !== $refused) {
+            return match ($refused) {
+                SetNumberFailure::Malformed => SetKvNumberRefused::Malformed,
+                SetNumberFailure::Taken => SetKvNumberRefused::Taken,
+                SetNumberFailure::DatabaseFailed => SetKvNumberRefused::DatabaseFailed,
+            };
+        }
+        $view = $this->view($memberRef);
 
-        return self::view($numbers->numberOf($memberRef));
+        return $view instanceof NumberOfFailure ? SetKvNumberRefused::DatabaseFailed : $view;
     }
 
-    private static function view(?string $kvNumber): KvNumberView
+    /**
+     * The member's number with its link, for the public methods, which
+     * map the failure to their own. Only DatabaseFailed is returned: a
+     * member without a number has a view without one.
+     */
+    #[\NoDiscard]
+    private function view(string $memberRef): KvNumberView|NumberOfFailure
     {
-        return new KvNumberView($kvNumber, null === $kvNumber ? null : KvNumbers::linkOf($kvNumber));
+        $kvNumber = $this->assembly()->numbers()->numberOf($memberRef);
+
+        return match ($kvNumber) {
+            NumberOfFailure::NoNumber => new KvNumberView(null, null),
+            NumberOfFailure::DatabaseFailed => NumberOfFailure::DatabaseFailed,
+            default => new KvNumberView($kvNumber, KvNumbers::linkOf($kvNumber)),
+        };
     }
 
     private function assembly(): KartellverbandAssembly
     {
-        return $this->assembly ??= new KartellverbandAssembly($this->persistence);
+        return $this->assembly ??= new KartellverbandAssembly($this->persistence, $this->logger);
     }
 }

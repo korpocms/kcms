@@ -3,9 +3,15 @@ name: Release
 # Publishes the official repository (tools/release/README.md, Official
 # Pipeline). A v* tag builds and publishes a release. The weekly schedule
 # and a manual start only re-sign the index before it expires.
+#
+# Temporary, for the current sprint: every push to main runs the CI
+# workflows and, if they pass, tags the next alpha version (job tag) and
+# publishes it as a release.
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   schedule:
@@ -28,12 +34,89 @@ env:
   KCMS_REPOSITORY_URL: https://korpocms.github.io/kcms/
 
 jobs:
+  # Temporary, for the current sprint: a push to main runs the CI
+  # workflows first and is released only if all of them pass.
+  api-generated-code:
+    name: API generated code
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    uses: ./.github/workflows/api-generated-code.yml
+    permissions:
+      contents: read
+
+  end-to-end:
+    name: End-to-end tests
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    uses: ./.github/workflows/end-to-end.yml
+    permissions:
+      contents: read
+
+  frontend-quality:
+    name: Frontend quality
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    uses: ./.github/workflows/frontend-quality.yml
+    permissions:
+      contents: read
+
+  php-quality:
+    name: PHP quality
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    uses: ./.github/workflows/php-quality.yml
+    permissions:
+      contents: read
+
+  # Temporary, for the current sprint: tags a push to main that passed CI
+  # with the next alpha version. A tag pushed with the workflow token
+  # starts no new run, so this run releases it.
+  tag:
+    name: Tag the next alpha version
+    needs: [api-generated-code, end-to-end, frontend-quality, php-quality]
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      # Pushes the tag.
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag commit
+        id: tag
+        env:
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          # A commit tagged by hand is released by the run of its tag.
+          if [ -n "$(git tag --points-at "$GITHUB_SHA" --list 'v*')" ]; then
+            echo "Commit $GITHUB_SHA is already tagged"
+            exit 0
+          fi
+          latest="$(git tag --list 'v*-alpha.*' --sort=-v:refname | head -n 1)"
+          if ! [[ "$latest" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+-alpha\.)([0-9]+)$ ]]; then
+            echo "error: no alpha tag to continue from (latest: '$latest')" >&2
+            exit 1
+          fi
+          tag="${BASH_REMATCH[1]}$((BASH_REMATCH[2] + 1))"
+          echo "==> Tagging $GITHUB_SHA as $tag"
+          git tag -a "$tag" -m "KCMS ${tag#v}" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build release files
-    if: github.event_name == 'push'
+    needs: tag
+    # Runs for a pushed tag, or for a tag that the job tag created.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push'
+      && (github.ref_type == 'tag' || needs.tag.outputs.tag != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -55,8 +138,16 @@ jobs:
         with:
           node-version: 26
 
+      - name: Name tag
+        id: tag
+        env:
+          TAG: ${{ needs.tag.outputs.tag || github.ref_name }}
+        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Build release files
-        run: tools/release/ci/build.sh "$GITHUB_REF_NAME" out
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: tools/release/ci/build.sh "$TAG" out
 
       - name: Upload release files
         uses: actions/upload-artifact@v5
@@ -81,6 +172,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.build.outputs.tag }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -132,7 +224,7 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            message="🔖 Publish ${GITHUB_REF_NAME#v}"
+            message="🔖 Publish ${RELEASE_TAG#v}"
           else
             message="🔏 Re-sign the index"
           fi

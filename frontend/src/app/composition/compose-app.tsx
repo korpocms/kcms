@@ -2,7 +2,6 @@ import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { localPreference } from "../../core/storage/public-api/local-preference";
-import { createPluginBrowserStorage } from "../../core/storage/public-api/plugin-browser-storage";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
@@ -18,33 +17,25 @@ import { MembersFacadeProvider } from "../../features/members/presentation/entry
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
-import { createPackagesFacade } from "../../features/packages/domain/public-api/packages-facade";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
-import { createPluginContributions } from "../plugins/plugin-contributions";
 import { App } from "../presentation/app";
 import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
 
 /**
  * Builds the app: the API client, the feature facades, the query cache,
- * the plugin loader, and the router, wired by hand (ADR 026).
+ * and the router, wired by hand (ADR 026).
  */
 export function composeApp(): ReactElement {
   const rpc = createRpcClient();
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
-  const packagesFacade = createPackagesFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
-  const pluginStorage = createPluginBrowserStorage();
-  const pluginContributions = createPluginContributions(packagesFacade, {
-    rpc,
-    storage: (pluginId, userKey) => pluginStorage.scope(pluginId, userKey),
-  });
   const queryClient = new QueryClient({
     defaultOptions: {
       // The API client already retries while an update pauses the
@@ -73,26 +64,10 @@ export function composeApp(): ReactElement {
             ),
           };
     },
-    // Loaded once per session: the query cache is cleared at logout, so
-    // the next user registers the plugins anew with their own host.
-    plugins: () =>
-      queryClient.ensureQueryData({
-        queryKey: ["app", "plugins"],
-        queryFn: async () => {
-          const session = await currentSession(queryClient, accessFacade);
-          return pluginContributions({
-            key: session.user?.email ?? "",
-            permissions: session.permissions,
-          });
-        },
-        staleTime: Number.POSITIVE_INFINITY,
-      }),
     signOut: async () => {
       try {
         await accessFacade.logout();
       } finally {
-        // Plugin data must not outlive the session (ADR 012, ADR 030).
-        pluginStorage.clearAll();
         // Forget the session and every answer loaded for the user.
         queryClient.clear();
         await router.navigate({ to: "/login" });

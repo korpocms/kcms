@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\DataAccess;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * Times are stored as UTC wall-clock values. Doctrine reads them back in
  * PHP's default time zone, so they are reinterpreted as UTC, whatever the
@@ -20,6 +22,10 @@ final class UtcTime
 
     public static function fromStored(\DateTimeImmutable $time): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($time->format(self::FORMAT), new \DateTimeZone('UTC'));
+        try {
+            return new \DateTimeImmutable($time->format(self::FORMAT), new \DateTimeZone('UTC'));
+        } catch (\DateMalformedStringException $e) {
+            throw new Unrecoverable('a date formatted as Y-m-d H:i:s always parses', $e);
+        }
     }
 }

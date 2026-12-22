@@ -43,13 +43,12 @@ export function withBadge<
 }
 
 /**
- * The entries of the app's navigation: the app's own, then those of
- * plugins, which the backend filtered by permission (ADR 012). isCurrent
- * tells whether an app path, or with includingSubpages a page below it,
- * is the page shown now. The management pages sit in a group that opens
- * below its entry. openRegistrations is the count of open registration
- * requests the management entry and the registrations show. The links
- * load the page anew until design system links can use the router.
+ * The entries of the app's navigation. isCurrent tells whether an app
+ * path, or with includingSubpages a page below it, is the page shown now.
+ * The management pages sit in a group that opens below its entry.
+ * openRegistrations is the count of open registration requests the
+ * management entry and the registrations show. The links load the page
+ * anew until design system links can use the router.
  */
 export function appNavigation(
   labels: {
@@ -70,13 +69,6 @@ export function appNavigation(
     readonly registrationsOpen: (count: number) => string;
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
-  plugins: {
-    readonly entries: readonly {
-      readonly label: string;
-      readonly path: string;
-    }[];
-    readonly currentPath: string;
-  },
   openRegistrations: number | undefined,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem => ({
@@ -120,12 +112,5 @@ export function appNavigation(
       href: "/app/settings",
       isCurrent: isCurrent("/settings", false),
     },
-    ...plugins.entries.map((entry) => ({
-      label: entry.label,
-      href: `/app${entry.path}`,
-      isCurrent:
-        plugins.currentPath === entry.path ||
-        plugins.currentPath.startsWith(`${entry.path}/`),
-    })),
   ];
 }

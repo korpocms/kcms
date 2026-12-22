@@ -6,12 +6,27 @@ namespace Kcms\Features\Registration\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
-use Kcms\Features\Registration\Domain\Extensions\MemberChoice;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountRefused;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberRefused;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\Model\RegistrationRequest;
-use Kcms\Features\Registration\Domain\Model\RequestProblem;
-use Kcms\Features\Registration\Domain\Model\RequestRejected;
+use Kcms\Features\Registration\Domain\Ports\AddRequestFailure;
+use Kcms\Features\Registration\Domain\Ports\ArchivedRequestsFailure;
+use Kcms\Features\Registration\Domain\Ports\BeginTransactionFailure;
+use Kcms\Features\Registration\Domain\Ports\CommitTransactionFailure;
+use Kcms\Features\Registration\Domain\Ports\FindArchivedRequestFailure;
+use Kcms\Features\Registration\Domain\Ports\FindPendingRequestFailure;
+use Kcms\Features\Registration\Domain\Ports\MarkAcceptedFailure;
+use Kcms\Features\Registration\Domain\Ports\MarkArchivedFailure;
+use Kcms\Features\Registration\Domain\Ports\MarkRestoredFailure;
+use Kcms\Features\Registration\Domain\Ports\PendingRequestsFailure;
 use Kcms\Features\Registration\Domain\Ports\RequestRepository;
 use Kcms\Features\Registration\Domain\Ports\Transaction;
 
@@ -42,10 +57,9 @@ final readonly class RequestService
      * dropped, but the caller cannot tell.
      *
      * @param string $birthday as Y-m-d
-     *
-     * @throws RequestRejected if the data is invalid
      */
-    public function submit(string $email, string $firstName, string $lastName, string $birthday, string $honeypot): void
+    #[\NoDiscard]
+    public function submit(string $email, string $firstName, string $lastName, string $birthday, string $honeypot): ?SubmitFailure
     {
         $email = mb_strtolower(trim($email), 'UTF-8');
         $firstName = trim($firstName);
@@ -60,29 +74,41 @@ final readonly class RequestService
             || $date->format('Y-m-d') !== $birthday
             || $birthday < self::OLDEST_BIRTHDAY
             || $date > $now) {
-            throw new RequestRejected(RequestProblem::InvalidData);
+            return SubmitFailure::InvalidData;
         }
         if ('' !== $honeypot) {
-            return;
+            return null;
+        }
+        $id = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return SubmitFailure::RandomnessFailed;
         }
 
-        $this->requests->add(new RegistrationRequest(Uuid::generate(), $email, $firstName, $lastName, $date, $now));
+        return $this->requests->add(new RegistrationRequest($id, $email, $firstName, $lastName, $date, $now)) instanceof AddRequestFailure
+            ? SubmitFailure::DatabaseFailed
+            : null;
     }
 
     /**
-     * @return list<RegistrationRequest> oldest first
+     * @return list<RegistrationRequest>|PendingFailure oldest first
      */
-    public function pending(): array
+    #[\NoDiscard]
+    public function pending(): array|PendingFailure
     {
-        return $this->requests->pending();
+        $requests = $this->requests->pending();
+
+        return $requests instanceof PendingRequestsFailure ? PendingFailure::DatabaseFailed : $requests;
     }
 
     /**
-     * @return list<RegistrationRequest> most recently archived first
+     * @return ArchivedFailure|list<RegistrationRequest> most recently archived first
      */
-    public function archived(): array
+    #[\NoDiscard]
+    public function archived(): ArchivedFailure|array
     {
-        return $this->requests->archived();
+        $requests = $this->requests->archived();
+
+        return $requests instanceof ArchivedRequestsFailure ? ArchivedFailure::DatabaseFailed : $requests;
     }
 
     /**
@@ -90,57 +116,129 @@ final readonly class RequestService
      * and marks the request accepted, all or nothing.
      *
      * @param null|string $memberId the existing member to link, or null for a new member
-     *
-     * @throws RequestRejected  if the request is not pending
-     * @throws CreationRejected if the account or the member is refused
      */
-    public function create(string $id, ?string $memberId): RegistrationRequest
+    #[\NoDiscard]
+    public function create(string $id, ?string $memberId): CreateFailure|RegistrationRequest
     {
-        return $this->transaction->run(function () use ($id, $memberId): RegistrationRequest {
-            $request = $this->pendingRequest($id);
-            $accountId = $this->accounts->createAccount($request->email, $request->firstName.' '.$request->lastName);
-            if (null === $memberId) {
-                $this->members->createMember($request->firstName, $request->lastName, $accountId);
-            } else {
-                $this->members->linkMember($memberId, $accountId);
+        if ($this->transaction->begin() instanceof BeginTransactionFailure) {
+            return CreateRefused::DatabaseFailed;
+        }
+        $committed = false;
+
+        try {
+            $request = $this->createInTransaction($id, $memberId);
+            if ($request instanceof CreateFailure) {
+                return $request;
             }
-            $this->requests->markAccepted($id, $this->clock->now());
+            if ($this->transaction->commit() instanceof CommitTransactionFailure) {
+                return CreateRefused::DatabaseFailed;
+            }
+            $committed = true;
 
             return $request;
-        });
+        } finally {
+            if (!$committed) {
+                $this->transaction->rollBack();
+            }
+        }
     }
 
-    /**
-     * @return list<MemberChoice>
-     */
-    public function memberChoices(): array
+    #[\NoDiscard]
+    public function archive(string $id): ?ArchiveFailure
     {
-        return $this->members->members();
-    }
+        $request = $this->requests->pendingById($id);
+        if ($request instanceof FindPendingRequestFailure) {
+            return match ($request) {
+                FindPendingRequestFailure::NotFound => ArchiveFailure::UnknownRequest,
+                FindPendingRequestFailure::DatabaseFailed => ArchiveFailure::DatabaseFailed,
+            };
+        }
 
-    /**
-     * @throws RequestRejected if the request is not pending
-     */
-    public function archive(string $id): void
-    {
-        $this->pendingRequest($id);
-        $this->requests->markArchived($id, $this->clock->now());
+        return $this->requests->markArchived($id, $this->clock->now()) instanceof MarkArchivedFailure ? ArchiveFailure::DatabaseFailed : null;
     }
 
     /**
      * Opens an archived request again, so it can be decided on.
-     *
-     * @throws RequestRejected if the request is not archived
      */
-    public function restore(string $id): void
+    #[\NoDiscard]
+    public function restore(string $id): ?RestoreFailure
     {
-        $this->requests->archivedById($id) ?? throw new RequestRejected(RequestProblem::UnknownRequest);
-        $this->requests->markRestored($id);
+        $request = $this->requests->archivedById($id);
+        if ($request instanceof FindArchivedRequestFailure) {
+            return match ($request) {
+                FindArchivedRequestFailure::NotFound => RestoreFailure::UnknownRequest,
+                FindArchivedRequestFailure::DatabaseFailed => RestoreFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->requests->markRestored($id) instanceof MarkRestoredFailure ? RestoreFailure::DatabaseFailed : null;
     }
 
-    private function pendingRequest(string $id): RegistrationRequest
+    /**
+     * The steps of create(), which commits or rolls back what they wrote.
+     */
+    #[\NoDiscard]
+    private function createInTransaction(string $id, ?string $memberId): CreateFailure|RegistrationRequest
     {
-        return $this->requests->pendingById($id) ?? throw new RequestRejected(RequestProblem::UnknownRequest);
+        $request = $this->requests->pendingById($id);
+        if ($request instanceof FindPendingRequestFailure) {
+            return match ($request) {
+                FindPendingRequestFailure::NotFound => CreateRefused::UnknownRequest,
+                FindPendingRequestFailure::DatabaseFailed => CreateRefused::DatabaseFailed,
+            };
+        }
+        $accountId = $this->accounts->createAccount($request->email, $request->firstName.' '.$request->lastName);
+        if ($accountId instanceof CreateAccountFailure) {
+            return match (true) {
+                $accountId instanceof CreateAccountDenied => new CreateDenied($accountId->principalIsAnonymous),
+                $accountId instanceof CreateAccountRefused => match ($accountId) {
+                    CreateAccountRefused::InvalidData => CreateRefused::InvalidAccountData,
+                    CreateAccountRefused::EmailTaken => CreateRefused::EmailTaken,
+                    CreateAccountRefused::Failed => CreateRefused::AccountsUnavailable,
+                },
+            };
+        }
+        if (null === $memberId) {
+            $created = $this->members->createMember($request->firstName, $request->lastName, $accountId);
+            if (null !== $created) {
+                return self::fromCreateMember($created);
+            }
+        } else {
+            $linked = $this->members->linkMember($memberId, $accountId);
+            if (null !== $linked) {
+                return self::fromLinkMember($linked);
+            }
+        }
+
+        return $this->requests->markAccepted($id, $this->clock->now()) instanceof MarkAcceptedFailure ? CreateRefused::DatabaseFailed : $request;
+    }
+
+    #[\NoDiscard]
+    private static function fromCreateMember(CreateMemberFailure $failure): CreateFailure
+    {
+        return match (true) {
+            $failure instanceof CreateMemberDenied => new CreateDenied($failure->principalIsAnonymous),
+            $failure instanceof CreateMemberRefused => match ($failure) {
+                CreateMemberRefused::UnknownMember => CreateRefused::UnknownMember,
+                CreateMemberRefused::AccountLinked => CreateRefused::AccountLinked,
+                CreateMemberRefused::Failed => CreateRefused::MembersUnavailable,
+            },
+        };
+    }
+
+    #[\NoDiscard]
+    private static function fromLinkMember(LinkMemberFailure $failure): CreateFailure
+    {
+        return match (true) {
+            $failure instanceof LinkMemberDenied => new CreateDenied($failure->principalIsAnonymous),
+            $failure instanceof LinkMemberRefused => match ($failure) {
+                LinkMemberRefused::UnknownMember => CreateRefused::UnknownMember,
+                LinkMemberRefused::MemberHasAccount => CreateRefused::MemberHasAccount,
+                LinkMemberRefused::UnknownAccount => CreateRefused::UnknownAccount,
+                LinkMemberRefused::AccountLinked => CreateRefused::AccountLinked,
+                LinkMemberRefused::Failed => CreateRefused::MembersUnavailable,
+            },
+        };
     }
 
     private static function isValidName(string $name): bool

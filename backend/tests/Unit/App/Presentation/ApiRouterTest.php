@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\App\Presentation;
 
 use Kcms\App\Presentation\ApiRouter;
+use Kcms\App\Presentation\AuthenticateFailure;
 use Kcms\App\Presentation\RequestAuthenticator;
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
-use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Http\PublicApi\Response;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -70,20 +67,15 @@ final class ApiRouterTest extends TestCase
         self::assertSame(1, $this->authenticator->calls);
     }
 
-    public function testFailedPermissionChecksNeedASessionOrAreForbidden(): void
+    public function testAnUnresolvedPrincipalIsLoggedButNotShown(): void
     {
-        $router = $this->router();
+        $this->authenticator->failure = AuthenticateFailure::DatabaseFailed;
 
-        self::assertSame(401, $router->handle(new Request('POST', '/api/v1/members.export', self::SAME_ORIGIN, '{}'))->status);
-        self::assertSame(403, $router->handle(new Request('POST', '/api/v1/members.purge', self::SAME_ORIGIN, '{}'))->status);
-    }
+        $response = $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, '{}'));
 
-    public function testInvalidRequestBodiesListTheirViolations(): void
-    {
-        $response = $this->router()->handle(new Request('POST', '/api/v1/members.create', self::SAME_ORIGIN, '{}'));
-
-        self::assertSame(400, $response->status);
-        self::assertStringContainsString('{"pointer":"/name","detail":"is required"}', $response->body);
+        self::assertSame(500, $response->status);
+        self::assertSame('{"type":"about:blank","title":"Internal Server Error","status":500,"detail":"An unexpected error occurred."}', $response->body);
+        self::assertSame(['error', 'API request failed', ['failure' => AuthenticateFailure::DatabaseFailed]], $this->logger->records[0]);
     }
 
     public function testTooLargeBodiesAreRejected(): void
@@ -91,7 +83,7 @@ final class ApiRouterTest extends TestCase
         self::assertSame(413, $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, bodyTooLarge: true))->status);
     }
 
-    public function testProblemsThrownByControllersBecomeResponses(): void
+    public function testProblemsReturnedByControllersAreSent(): void
     {
         $response = $this->router()->handle(new Request('POST', '/api/v1/members.update', self::SAME_ORIGIN, '{}'));
 
@@ -99,24 +91,18 @@ final class ApiRouterTest extends TestCase
         self::assertStringContainsString('"code":7', $response->body);
     }
 
-    public function testUnexpectedErrorsAreLoggedButNotShown(): void
+    public function testCrashesAreLeftToTheCrashHandler(): void
     {
-        $response = $this->router()->handle(new Request('POST', '/api/v1/members.delete', self::SAME_ORIGIN, '{}'));
+        $this->expectExceptionObject(new \RuntimeException('SQLSTATE[42S02] table missing'));
 
-        self::assertSame(500, $response->status);
-        self::assertStringNotContainsString('SQLSTATE', $response->body);
-        self::assertSame('error', $this->logger->records[0][0]);
-        self::assertInstanceOf(\RuntimeException::class, $this->logger->records[0][2]['exception']);
+        $this->router()->handle(new Request('POST', '/api/v1/members.delete', self::SAME_ORIGIN, '{}'));
     }
 
     private function router(): ApiRouter
     {
         $operations = new OperationRegistry();
         $operations->register('v1/members.get', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['id' => 'm-1'])));
-        $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new HttpProblem(Problem::businessError(7, 'Member is locked.'))));
-        $operations->register('v1/members.export', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.export', true)));
-        $operations->register('v1/members.purge', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new AuthorizationFailed('members.purge', false)));
-        $operations->register('v1/members.create', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new RequestValidationFailed([new RequestViolation('/name', 'is required')])));
+        $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Problem::businessError(7, 'Member is locked.')->toResponse()));
         $operations->register('v1/members.delete', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new \RuntimeException('SQLSTATE[42S02] table missing')));
 
         return new ApiRouter(
@@ -146,9 +132,13 @@ final class CountingAuthenticator implements RequestAuthenticator
 {
     public int $calls = 0;
 
-    public function authenticate(Request $request): void
+    public ?AuthenticateFailure $failure = null;
+
+    public function authenticate(Request $request): ?AuthenticateFailure
     {
         ++$this->calls;
+
+        return $this->failure;
     }
 }
 

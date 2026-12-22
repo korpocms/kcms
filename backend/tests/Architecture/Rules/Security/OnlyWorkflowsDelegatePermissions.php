@@ -43,7 +43,7 @@ final readonly class OnlyWorkflowsDelegatePermissions extends MessageRule
     {
         return new LintRuleMessage(
             rule: 'Only the app workflows in App/Workflows call Security::delegate() of Core/Security/PublicApi.',
-            why: 'Delegation lends a caller permissions for the steps of one use case in other features (ADR 027). Only app may know several features, so only app can judge that a step belongs to the use case. A feature or plugin that delegated could lend itself any permission and so bypass the checks of other facades.',
+            why: 'Delegation lends a caller permissions for the steps of one use case in other features (ADR 027). Only app may know several features, so only app can judge that a step belongs to the use case. A feature that delegated could lend itself any permission and so bypass the checks of other facades.',
             howToFix: 'Move the cross-feature use case into a workflow in App/Workflows and delegate there. Inside a feature, check the feature\'s own permission with Security::require() instead.',
             bad: <<<'PHP'
                 namespace Kcms\Features\Registration\Domain\Internal;

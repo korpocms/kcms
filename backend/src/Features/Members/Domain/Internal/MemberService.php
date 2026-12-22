@@ -6,11 +6,28 @@ namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Members\Domain\Model\Member;
-use Kcms\Features\Members\Domain\Model\MembersRejected;
-use Kcms\Features\Members\Domain\Model\MembersRejection;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\StatusChange;
+use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
+use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
+use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
+use Kcms\Features\Members\Domain\Ports\FindStatusFailure;
+use Kcms\Features\Members\Domain\Ports\HasStatusChangeOnFailure;
+use Kcms\Features\Members\Domain\Ports\IsStatusUsedFailure;
+use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
+use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
+use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
+use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
+use Kcms\Features\Members\Domain\Ports\RemoveStatusChangeFailure as StoreRemoveStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\ReorderStatusesFailure as StoreReorderStatusesFailure;
+use Kcms\Features\Members\Domain\Ports\SaveDatesFailure as StoreSaveDatesFailure;
+use Kcms\Features\Members\Domain\Ports\SaveMemberFailure as StoreSaveMemberFailure;
+use Kcms\Features\Members\Domain\Ports\SaveStatusFailure as StoreSaveStatusFailure;
+use Kcms\Features\Members\Domain\Ports\StatusChangesFailure as StoreStatusChangesFailure;
+use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
+use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure as StoreUpdateStatusChangeFailure;
 
 /**
  * Members, their status history, and the statuses (PRD 005).
@@ -23,73 +40,115 @@ final readonly class MemberService
     ) {}
 
     /**
-     * @return list<array{Member, ?string}>
+     * @return list<array{Member, ?string}>|MembersWithCurrentStatusFailure
      */
-    public function membersWithCurrentStatus(): array
+    #[\NoDiscard]
+    public function membersWithCurrentStatus(): array|MembersWithCurrentStatusFailure
     {
-        return $this->store->membersWithStatusOn($this->clock->now()->format('Y-m-d'));
+        $members = $this->store->membersWithStatusOn($this->today());
+
+        return $members instanceof MembersWithStatusOnFailure ? MembersWithCurrentStatusFailure::DatabaseFailed : $members;
     }
 
     /**
-     * The member linked to the account, with its status today, or null.
+     * The member linked to the account, with its status today.
      *
-     * @return null|array{Member, ?MemberStatus}
+     * @return array{Member, ?MemberStatus}|MemberOfUserFailure
      */
-    public function memberOfUser(string $userRef): ?array
+    #[\NoDiscard]
+    public function memberOfUser(string $userRef): array|MemberOfUserFailure
     {
-        $today = $this->clock->now()->format('Y-m-d');
+        $today = $this->today();
         $entry = $this->store->memberOfUserWithStatusOn($userRef, $today);
-        if (null === $entry) {
-            return null;
+        if ($entry instanceof MemberOfUserWithStatusOnFailure) {
+            return match ($entry) {
+                MemberOfUserWithStatusOnFailure::NotFound => MemberOfUserFailure::NotLinked,
+                MemberOfUserWithStatusOnFailure::DatabaseFailed => MemberOfUserFailure::DatabaseFailed,
+            };
         }
+        [$member, $statusId] = $entry;
         // From the day they left or died, the status no longer counts.
-        $statusId = $entry[0]->isFormerOn($today) ? null : $entry[1];
+        if (null === $statusId || $member->isFormerOn($today)) {
+            return [$member, null];
+        }
+        $status = $this->store->findStatus($statusId);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => [$member, null],
+                FindStatusFailure::DatabaseFailed => MemberOfUserFailure::DatabaseFailed,
+            };
+        }
 
-        return [$entry[0], null === $statusId ? null : $this->store->status($statusId)];
+        return [$member, $status];
+    }
+
+    #[\NoDiscard]
+    public function member(string $id): Member|MemberFailure
+    {
+        $member = $this->store->findMember($id);
+        if ($member instanceof FindMemberFailure) {
+            return match ($member) {
+                FindMemberFailure::NotFound => MemberFailure::UnknownMember,
+                FindMemberFailure::DatabaseFailed => MemberFailure::DatabaseFailed,
+            };
+        }
+
+        return $member;
     }
 
     /**
-     * @throws MembersRejected if the member does not exist
+     * @return list<StatusChange>|StatusChangesFailure
      */
-    public function member(string $id): Member
+    #[\NoDiscard]
+    public function statusChanges(string $memberId): array|StatusChangesFailure
     {
-        return $this->store->member($id) ?? throw new MembersRejected(MembersRejection::UnknownMember, 'No member has this ID.');
-    }
+        $changes = $this->store->statusChanges($memberId);
 
-    /**
-     * @return list<StatusChange>
-     */
-    public function statusChanges(string $memberId): array
-    {
-        return $this->store->statusChanges($memberId);
+        return $changes instanceof StoreStatusChangesFailure ? StatusChangesFailure::DatabaseFailed : $changes;
     }
 
     /**
      * Links the account to the member, or removes the link with null.
-     *
-     * @throws MembersRejected if the member does not exist or the account is linked to another member
      */
-    public function linkAccount(string $memberId, ?string $userRef): void
+    #[\NoDiscard]
+    public function linkAccount(string $memberId, ?string $userRef): ?LinkAccountFailure
     {
-        $this->member($memberId);
-        $other = null === $userRef ? null : $this->memberOfUser($userRef);
-        if (null !== $other && $other[0]->id !== $memberId) {
-            throw new MembersRejected(MembersRejection::AccountLinked, 'The account is linked to another member.');
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => LinkAccountFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => LinkAccountFailure::DatabaseFailed,
+            };
         }
-        $this->store->linkUser($memberId, $userRef);
+        if (null !== $userRef) {
+            $other = $this->store->memberOfUserWithStatusOn($userRef, $this->today());
+            if ($other instanceof MemberOfUserWithStatusOnFailure) {
+                if (MemberOfUserWithStatusOnFailure::DatabaseFailed === $other) {
+                    return LinkAccountFailure::DatabaseFailed;
+                }
+            } elseif ($other[0]->id !== $memberId) {
+                return LinkAccountFailure::AccountLinked;
+            }
+        }
+
+        return $this->store->linkUser($memberId, $userRef) instanceof LinkUserFailure ? LinkAccountFailure::DatabaseFailed : null;
     }
 
     /**
      * Sets the days the member left and died, each YYYY-MM-DD or null.
-     *
-     * @throws MembersRejected if the member does not exist
      */
-    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): Member
+    #[\NoDiscard]
+    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): ?SaveDatesFailure
     {
-        $this->member($memberId);
-        $this->store->saveDates($memberId, $leftAt, $diedAt);
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => SaveDatesFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => SaveDatesFailure::DatabaseFailed,
+            };
+        }
 
-        return $this->member($memberId);
+        return $this->store->saveDates($memberId, $leftAt, $diedAt) instanceof StoreSaveDatesFailure ? SaveDatesFailure::DatabaseFailed : null;
     }
 
     /**
@@ -97,86 +156,159 @@ final readonly class MemberService
      */
     public function isFormer(Member $member): bool
     {
-        return $member->isFormerOn($this->clock->now()->format('Y-m-d'));
+        return $member->isFormerOn($this->today());
     }
 
-    /**
-     * @throws MembersRejected if a member to change does not exist
-     */
-    public function saveMember(?string $id, string $firstName, string $lastName): Member
+    #[\NoDiscard]
+    public function saveMember(?string $id, string $firstName, string $lastName): Member|SaveMemberFailure
     {
         if (null !== $id) {
-            $this->member($id);
+            $existing = $this->member($id);
+            if ($existing instanceof MemberFailure) {
+                return match ($existing) {
+                    MemberFailure::UnknownMember => SaveMemberFailure::UnknownMember,
+                    MemberFailure::DatabaseFailed => SaveMemberFailure::DatabaseFailed,
+                };
+            }
         }
-        $member = new Member($id ?? Uuid::generate(), trim($firstName), trim($lastName));
-        $this->store->saveMember($member, $this->clock->now());
+        $id ??= Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return SaveMemberFailure::RandomnessFailed;
+        }
+        $member = new Member($id, trim($firstName), trim($lastName));
 
-        return $member;
+        return $this->store->saveMember($member, $this->clock->now()) instanceof StoreSaveMemberFailure ? SaveMemberFailure::DatabaseFailed : $member;
     }
 
-    /**
-     * @throws MembersRejected if the member does not exist
-     */
-    public function deleteMember(string $id): void
+    #[\NoDiscard]
+    public function deleteMember(string $id): ?DeleteMemberFailure
     {
-        $this->member($id);
-        $this->store->deleteMember($id);
+        $member = $this->member($id);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => DeleteMemberFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => DeleteMemberFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->deleteMember($id) instanceof StoreDeleteMemberFailure ? DeleteMemberFailure::DatabaseFailed : null;
     }
 
-    /**
-     * @throws MembersRejected if the member or the status does not exist
-     */
-    public function addStatusChange(string $memberId, string $statusId, string $since): void
+    #[\NoDiscard]
+    public function addStatusChange(string $memberId, string $statusId, string $since): ?AddStatusChangeFailure
     {
-        $this->member($memberId);
-        $this->status($statusId);
-        $this->store->addStatusChange($memberId, new StatusChange(Uuid::generate(), $statusId, $since));
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => AddStatusChangeFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => AddStatusChangeFailure::DatabaseFailed,
+            };
+        }
+        $status = $this->store->findStatus($statusId);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => AddStatusChangeFailure::UnknownStatus,
+                FindStatusFailure::DatabaseFailed => AddStatusChangeFailure::DatabaseFailed,
+            };
+        }
+        $id = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure) {
+            return AddStatusChangeFailure::RandomnessFailed;
+        }
+
+        return $this->store->addStatusChange($memberId, new StatusChange($id, $statusId, $since)) instanceof StoreAddStatusChangeFailure
+            ? AddStatusChangeFailure::DatabaseFailed
+            : null;
     }
 
     /**
      * Corrects the status and date of a recorded change.
-     *
-     * @throws MembersRejected if the member, the status, or the change does not exist, or another change has the date
      */
-    public function updateStatusChange(string $memberId, string $changeId, string $statusId, string $since): void
+    #[\NoDiscard]
+    public function updateStatusChange(string $memberId, string $changeId, string $statusId, string $since): ?UpdateStatusChangeFailure
     {
-        $this->member($memberId);
-        $this->status($statusId);
-        if ($this->store->hasStatusChangeOn($memberId, $since, $changeId)) {
-            throw new MembersRejected(MembersRejection::StatusChangeDateTaken, 'The member has another status change on this date.');
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => UpdateStatusChangeFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => UpdateStatusChangeFailure::DatabaseFailed,
+            };
         }
-        if (!$this->store->updateStatusChange($memberId, new StatusChange($changeId, $statusId, $since))) {
-            throw new MembersRejected(MembersRejection::UnknownStatusChange, 'The member has no status change with this ID.');
+        $status = $this->store->findStatus($statusId);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => UpdateStatusChangeFailure::UnknownStatus,
+                FindStatusFailure::DatabaseFailed => UpdateStatusChangeFailure::DatabaseFailed,
+            };
         }
+        $taken = $this->store->hasStatusChangeOn($memberId, $since, $changeId);
+        if ($taken instanceof HasStatusChangeOnFailure) {
+            return UpdateStatusChangeFailure::DatabaseFailed;
+        }
+        if ($taken) {
+            return UpdateStatusChangeFailure::StatusChangeDateTaken;
+        }
+        $updated = $this->store->updateStatusChange($memberId, new StatusChange($changeId, $statusId, $since));
+        if (null !== $updated) {
+            return match ($updated) {
+                StoreUpdateStatusChangeFailure::NotFound => UpdateStatusChangeFailure::UnknownStatusChange,
+                StoreUpdateStatusChangeFailure::DatabaseFailed => UpdateStatusChangeFailure::DatabaseFailed,
+            };
+        }
+
+        return null;
+    }
+
+    #[\NoDiscard]
+    public function removeStatusChange(string $memberId, string $changeId): ?RemoveStatusChangeFailure
+    {
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => RemoveStatusChangeFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => RemoveStatusChangeFailure::DatabaseFailed,
+            };
+        }
+
+        return $this->store->removeStatusChange($memberId, $changeId) instanceof StoreRemoveStatusChangeFailure ? RemoveStatusChangeFailure::DatabaseFailed : null;
     }
 
     /**
-     * @throws MembersRejected if the member does not exist
+     * @return list<MemberStatus>|StatusesFailure
      */
-    public function removeStatusChange(string $memberId, string $changeId): void
+    #[\NoDiscard]
+    public function statuses(): array|StatusesFailure
     {
-        $this->member($memberId);
-        $this->store->removeStatusChange($memberId, $changeId);
+        $statuses = $this->store->statuses();
+
+        return $statuses instanceof StoreStatusesFailure ? StatusesFailure::DatabaseFailed : $statuses;
     }
 
-    /**
-     * @return list<MemberStatus>
-     */
-    public function statuses(): array
+    #[\NoDiscard]
+    public function saveStatus(?string $id, string $displayName): MemberStatus|SaveStatusFailure
     {
-        return $this->store->statuses();
-    }
+        if (null === $id) {
+            $sortOrder = $this->store->nextStatusSortOrder();
+            if ($sortOrder instanceof NextStatusSortOrderFailure) {
+                return SaveStatusFailure::DatabaseFailed;
+            }
+            $id = Uuid::generate();
+            if ($id instanceof GenerateUuidFailure) {
+                return SaveStatusFailure::RandomnessFailed;
+            }
+        } else {
+            $existing = $this->store->findStatus($id);
+            if ($existing instanceof FindStatusFailure) {
+                return match ($existing) {
+                    FindStatusFailure::NotFound => SaveStatusFailure::UnknownStatus,
+                    FindStatusFailure::DatabaseFailed => SaveStatusFailure::DatabaseFailed,
+                };
+            }
+            $sortOrder = $existing->sortOrder;
+        }
+        $status = new MemberStatus($id, trim($displayName), $sortOrder);
 
-    /**
-     * @throws MembersRejected if a status to change does not exist
-     */
-    public function saveStatus(?string $id, string $displayName): MemberStatus
-    {
-        $sortOrder = null === $id ? $this->store->nextStatusSortOrder() : $this->status($id)->sortOrder;
-        $status = new MemberStatus($id ?? Uuid::generate(), trim($displayName), $sortOrder);
-        $this->store->saveStatus($status);
-
-        return $status;
+        return $this->store->saveStatus($status) instanceof StoreSaveStatusFailure ? SaveStatusFailure::DatabaseFailed : $status;
     }
 
     /**
@@ -184,25 +316,35 @@ final readonly class MemberService
      *
      * @param list<string> $ids
      */
-    public function reorderStatuses(array $ids): void
+    #[\NoDiscard]
+    public function reorderStatuses(array $ids): ?ReorderStatusesFailure
     {
-        $this->store->reorderStatuses($ids);
+        return $this->store->reorderStatuses($ids) instanceof StoreReorderStatusesFailure ? ReorderStatusesFailure::DatabaseFailed : null;
     }
 
-    /**
-     * @throws MembersRejected if the status does not exist or a status change uses it
-     */
-    public function deleteStatus(string $id): void
+    #[\NoDiscard]
+    public function deleteStatus(string $id): ?DeleteStatusFailure
     {
-        $this->status($id);
-        if ($this->store->isStatusUsed($id)) {
-            throw new MembersRejected(MembersRejection::StatusInUse, 'A status change uses this status.');
+        $status = $this->store->findStatus($id);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => DeleteStatusFailure::UnknownStatus,
+                FindStatusFailure::DatabaseFailed => DeleteStatusFailure::DatabaseFailed,
+            };
         }
-        $this->store->deleteStatus($id);
+        $used = $this->store->isStatusUsed($id);
+        if ($used instanceof IsStatusUsedFailure) {
+            return DeleteStatusFailure::DatabaseFailed;
+        }
+        if ($used) {
+            return DeleteStatusFailure::StatusInUse;
+        }
+
+        return $this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure ? DeleteStatusFailure::DatabaseFailed : null;
     }
 
-    private function status(string $id): MemberStatus
+    private function today(): string
     {
-        return $this->store->status($id) ?? throw new MembersRejected(MembersRejection::UnknownStatus, 'No status has this ID.');
+        return $this->clock->now()->format('Y-m-d');
     }
 }

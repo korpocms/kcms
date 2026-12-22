@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
+use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
-use Kcms\Features\Access\Domain\PublicApi\UserCreationProblem;
-use Kcms\Features\Access\Domain\PublicApi\UserCreationRejected;
+use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
+use Kcms\Features\Access\Domain\PublicApi\CreateUserFailure;
+use Kcms\Features\Access\Domain\PublicApi\CreateUserRefused;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
-use Kcms\Features\Registration\Domain\Extensions\CreationProblem;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateAccountRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 
 /**
@@ -27,14 +30,20 @@ final readonly class AccessRegistrationAccountCreator implements AccountCreator
         private Security $security,
     ) {}
 
-    public function createAccount(string $email, string $displayName): string
+    #[\NoDiscard]
+    public function createAccount(string $email, string $displayName): CreateAccountFailure|string
     {
-        return $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::ManageUsers], function () use ($email, $displayName): string {
-            try {
-                return $this->access->createUser($email, $displayName);
-            } catch (UserCreationRejected $rejected) {
-                throw new CreationRejected($rejected->getMessage(), UserCreationProblem::EmailTaken === $rejected->problem ? CreationProblem::EmailTaken : CreationProblem::Refused, $rejected);
-            }
-        });
+        $id = $this->security->delegate(RegistrationPermission::Manage, [AccessPermission::ManageUsers], fn (): CreateUserFailure|string => $this->access->createUser($email, $displayName));
+
+        return match (true) {
+            $id instanceof DelegateFailure => new CreateAccountDenied($id->principalIsAnonymous),
+            $id instanceof CreateUserDenied => new CreateAccountDenied($id->principalIsAnonymous),
+            $id instanceof CreateUserRefused => match ($id) {
+                CreateUserRefused::InvalidData => CreateAccountRefused::InvalidData,
+                CreateUserRefused::EmailTaken => CreateAccountRefused::EmailTaken,
+                CreateUserRefused::RandomnessFailed, CreateUserRefused::DatabaseFailed => CreateAccountRefused::Failed,
+            },
+            is_string($id) => $id,
+        };
     }
 }

@@ -14,7 +14,7 @@ final readonly class GrantablePermission
         public string $name,
         public string $label,
         public string $description,
-        /** The feature or plugin that declares it, the part of the name before the first dot. */
+        /** The feature that declares it, the part of the name before the first dot. */
         public string $source,
         /** @var list<string> the names of the grantable permissions that granting it includes */
         public array $implies,

@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\DataAccess;
 
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
+use Kcms\Features\Packages\Domain\Internal\ErrorText;
 use Kcms\Features\Packages\Domain\Model\PackageType;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\ArchiveEntryDefect;
+use Kcms\Features\Packages\Domain\Ports\ArchiveEntryRejected;
+use Kcms\Features\Packages\Domain\Ports\CompileErrorsFailure;
+use Kcms\Features\Packages\Domain\Ports\DigestFailure;
+use Kcms\Features\Packages\Domain\Ports\PlaceReleaseFailure;
+use Kcms\Features\Packages\Domain\Ports\PlaceReleaseProblem;
+use Kcms\Features\Packages\Domain\Ports\ReadManifestFailure;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +40,7 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         $this->directory = new TemporaryDirectory();
         mkdir($this->directory->path.'/kcms/data', 0o777, true);
         mkdir($this->directory->path.'/kcms/releases/0.1.0/backend', 0o777, true);
-        $this->workspace = new FilesystemPackageWorkspace(new InstallationPaths($this->directory->path.'/kcms/releases/0.1.0', $this->directory->path.'/kcms/data', '0.1.0'));
+        $this->workspace = new FilesystemPackageWorkspace(ConfigurationFixtures::paths($this->directory->path.'/kcms/releases/0.1.0', $this->directory->path.'/kcms/data', '0.1.0'));
     }
 
     protected function tearDown(): void
@@ -50,10 +58,12 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         ]);
         $stage = $this->directory->path.'/stage';
 
-        $this->workspace->extract($archive, $stage, PackageType::Core);
+        self::assertNull($this->workspace->extract($archive, $stage, PackageType::Core));
 
         self::assertSame('<?php echo 1;', file_get_contents($stage.'/backend/src/Example.php'));
-        self::assertSame('kcms-core', $this->workspace->manifest($stage)['id']);
+        $manifest = $this->workspace->manifest($stage);
+        self::assertIsArray($manifest);
+        self::assertSame('kcms-core', $manifest['id']);
         self::assertSame([], $this->workspace->compileErrors($stage));
     }
 
@@ -65,12 +75,10 @@ final class FilesystemPackageWorkspaceTest extends TestCase
     {
         $archive = $this->archive($entries);
 
-        try {
-            $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Core);
-            self::fail('The archive was extracted.');
-        } catch (UpdateRejected $rejected) {
-            self::assertStringContainsString($reason, $rejected->getMessage());
-        }
+        $failure = $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Core);
+
+        self::assertNotNull($failure, 'The archive was extracted.');
+        self::assertStringContainsString($reason, ErrorText::ofExtract($failure));
         self::assertFileDoesNotExist($this->directory->path.'/escape.php');
         self::assertSame([], glob($this->directory->path.'/stage/*') ?: []);
     }
@@ -96,7 +104,7 @@ final class FilesystemPackageWorkspaceTest extends TestCase
 
         yield 'role directory name as a file' => [['kcms-package.json' => self::MANIFEST, 'backend' => 'x'], 'outside the role directories'];
 
-        yield 'plugin role in a core package' => [['kcms-package.json' => self::MANIFEST, 'frontend/index.js' => 'x'], 'outside the role directories'];
+        yield 'frontend directory in a core package' => [['kcms-package.json' => self::MANIFEST, 'frontend/index.js' => 'x'], 'outside the role directories'];
 
         yield 'no manifest' => [['backend/x.php' => 'x'], 'no kcms-package.json'];
     }
@@ -109,24 +117,10 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         $zip->setExternalAttributesName('backend/link', \ZipArchive::OPSYS_UNIX, 0o120777 << 16);
         $zip->close();
 
-        $this->expectException(UpdateRejected::class);
-        $this->expectExceptionMessage('symbolic link');
-
-        $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Core);
-    }
-
-    public function testAPluginPackageMayHaveFrontendWithAssets(): void
-    {
-        $archive = $this->archive([
-            'kcms-package.json' => '{"format": 1}',
-            'backend/src/Plugin.php' => '<?php',
-            'frontend/index.js' => 'export {}',
-            'assets/logo.svg' => '<svg/>',
-        ]);
-
-        $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Plugin);
-
-        self::assertFileExists($this->directory->path.'/stage/assets/logo.svg');
+        self::assertEquals(
+            new ArchiveEntryRejected(ArchiveEntryDefect::SymbolicLink, 1, 'backend/link'),
+            $this->workspace->extract($archive, $this->directory->path.'/stage', PackageType::Core),
+        );
     }
 
     public function testCompileErrorsAreReportedPerFile(): void
@@ -137,6 +131,7 @@ final class FilesystemPackageWorkspaceTest extends TestCase
 
         $errors = $this->workspace->compileErrors($this->directory->path.'/stage');
 
+        self::assertIsArray($errors);
         self::assertCount(1, $errors);
         self::assertStringStartsWith('backend/broken.php', $errors[0]);
     }
@@ -151,8 +146,10 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         self::assertDirectoryExists($placed.'/backend');
 
         mkdir($this->directory->path.'/stage2', 0o777, true);
-        $this->expectException(UpdateRejected::class);
-        $this->workspace->placeRelease($this->directory->path.'/stage2', '0.1.0', $this->directory->path.'/kcms/releases/0.1.0');
+        self::assertEquals(
+            new PlaceReleaseFailure(PlaceReleaseProblem::ActiveVersion, $this->directory->path.'/kcms/releases/0.1.0'),
+            $this->workspace->placeRelease($this->directory->path.'/stage2', '0.1.0', $this->directory->path.'/kcms/releases/0.1.0'),
+        );
     }
 
     public function testOnlyInstalledCodeOtherThanTheActiveReleaseIsRemoved(): void
@@ -160,13 +157,61 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         mkdir($this->directory->path.'/kcms/releases/0.0.9', 0o777, true);
         mkdir($this->directory->path.'/elsewhere', 0o777, true);
 
-        $this->workspace->removeInstalled($this->directory->path.'/kcms/releases/0.0.9');
-        $this->workspace->removeInstalled($this->directory->path.'/kcms/releases/0.1.0');
-        $this->workspace->removeInstalled($this->directory->path.'/elsewhere');
+        self::assertNull($this->workspace->removeInstalled($this->directory->path.'/kcms/releases/0.0.9'));
+        self::assertNull($this->workspace->removeInstalled($this->directory->path.'/kcms/releases/0.1.0'));
+        self::assertNull($this->workspace->removeInstalled($this->directory->path.'/elsewhere'));
 
         self::assertDirectoryDoesNotExist($this->directory->path.'/kcms/releases/0.0.9');
         self::assertDirectoryExists($this->directory->path.'/kcms/releases/0.1.0');
         self::assertDirectoryExists($this->directory->path.'/elsewhere');
+    }
+
+    public function testAMissingArchiveIsNoZip(): void
+    {
+        $failure = $this->workspace->extract($this->directory->path.'/missing.zip', $this->directory->path.'/stage', PackageType::Core);
+
+        self::assertNotNull($failure);
+        self::assertSame('The archive is not a valid ZIP file.', ErrorText::ofExtract($failure));
+    }
+
+    #[DataProvider('invalidManifests')]
+    public function testAnInvalidManifestIsReported(?string $json, ReadManifestFailure $failure): void
+    {
+        mkdir($this->directory->path.'/stage', 0o777, true);
+        if (null !== $json) {
+            file_put_contents($this->directory->path.'/stage/kcms-package.json', $json);
+        }
+
+        self::assertSame($failure, $this->workspace->manifest($this->directory->path.'/stage'));
+    }
+
+    /**
+     * @return iterable<string, array{?string, ReadManifestFailure}>
+     */
+    public static function invalidManifests(): iterable
+    {
+        yield 'missing' => [null, ReadManifestFailure::Unreadable];
+
+        yield 'no JSON' => ['{"format": 1', ReadManifestFailure::NotJson];
+
+        yield 'no object' => ['"core"', ReadManifestFailure::NotObject];
+    }
+
+    public function testAMissingFileHasNoDigest(): void
+    {
+        self::assertSame(DigestFailure::FileUnreadable, $this->workspace->digest($this->directory->path.'/missing.zip'));
+    }
+
+    public function testAMissingDirectoryHasNoCompileErrorsToList(): void
+    {
+        self::assertSame(CompileErrorsFailure::FilesUnreadable, $this->workspace->compileErrors($this->directory->path.'/missing'));
+    }
+
+    public function testAnInvalidDirectoryNameIsABug(): void
+    {
+        $this->expectException(Unrecoverable::class);
+
+        (void) $this->workspace->workDirectory('../escape');
     }
 
     /**

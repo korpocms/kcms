@@ -8,6 +8,10 @@
     [007_database_schema_and_migrations.md](./007_database_schema_and_migrations.md);
     [009_plugin_architecture.md](./009_plugin_architecture.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Plugins may introduce their own tables and persistent data. The CMS
@@ -150,6 +154,8 @@ authorization model.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-20              Reference core data by  Project stakeholders
                           opaque IDs
   2026-12-20              Give each plugin its    Project stakeholders

@@ -15,6 +15,8 @@ final class PhpWriter
 
     private const string PERMISSION = 'Kcms\Core\Security\PublicApi\Permission';
 
+    private const string FAILURE = 'Kcms\Core\Result\PublicApi\Failure';
+
     private const string DATE = '/^(\d{4})-(\d{2})-(\d{2})$/D';
 
     private const string DATE_TIME = '/^(\d{4})-(\d{2})-(\d{2})[Tt]([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/D';
@@ -155,7 +157,7 @@ final class PhpWriter
     {
         $this->counter = 0;
         $properties = $this->orderedProperties($schema);
-        $imports = [self::HTTP.'\RequestValidationFailed', self::HTTP.'\RequestViolation'];
+        $imports = [self::HTTP.'\RequestViolation'];
         $body = new Code(depth: 2);
         $this->hydrateProperties($body, $class, $schema, $properties, $imports);
 
@@ -171,15 +173,19 @@ final class PhpWriter
             $names = implode(', ', array_map(self::export(...), array_keys($schema->properties)));
             $code->line("private const array PROPERTIES = [{$names}];")->line();
         }
+        // In the order PHP-CS-Fixer sorts union types.
+        $returns = [$class, "Hydrate{$class}Failure"];
+        usort($returns, strcasecmp(...));
         $code->line('/**')
-            ->line(' * @throws RequestValidationFailed with every violation when the data does not match the schema')
+            ->line(' * Returns the failure with every violation when the data does not match the schema.')
             ->line(' */')
-            ->line("public static function hydrate(mixed \$input): {$class}")
+            ->line('#[\NoDiscard]')
+            ->line('public static function hydrate(mixed $input): '.implode('|', $returns))
             ->open('{')
             ->line('$violations = [];')
             ->line("\$result = self::hydrateAt(\$input, '', \$violations);")
             ->open('if (null === $result || [] !== $violations) {')
-            ->line('throw new RequestValidationFailed($violations);')
+            ->line("return new Hydrate{$class}Failure(\$violations);")
             ->close()
             ->line()
             ->line('return $result;')
@@ -197,6 +203,27 @@ final class PhpWriter
         $code->append($body);
 
         return $code->close()->close()->toString();
+    }
+
+    public function hydrateFailure(string $class, Schema $schema): string
+    {
+        $code = $this->file('Presentation\Api\Models', [self::FAILURE, self::HTTP.'\RequestViolation']);
+
+        return $code->line('/**')
+            ->line(" * Request data that does not match {$schema->pointer},")
+            ->line(" * with every violation (ADR 032). Returned by {$class}Hydrator::hydrate().")
+            ->line(' */')
+            ->line("final readonly class Hydrate{$class}Failure implements Failure")
+            ->open('{')
+            ->line('/**')
+            ->line(' * @param list<RequestViolation> $violations')
+            ->line(' */')
+            ->open('public function __construct(')
+            ->line('public array $violations,')
+            ->close(') {}')
+            ->close()
+            ->toString()
+        ;
     }
 
     /**

@@ -8,11 +8,15 @@ use Kcms\Features\Kartellverband\Domain\Model\KvMembership;
 
 interface KvMembershipStore
 {
-    public function ofMember(string $memberRef): ?KvMembership;
+    #[\NoDiscard]
+    public function ofMember(string $memberRef): KvMembership|MembershipOfMemberFailure;
 
-    public function byNumber(string $kvNumber): ?KvMembership;
+    #[\NoDiscard]
+    public function byNumber(string $kvNumber): KvMembership|MembershipByNumberFailure;
 
-    public function save(KvMembership $membership): void;
+    #[\NoDiscard]
+    public function save(KvMembership $membership): ?SaveMembershipFailure;
 
-    public function delete(string $memberRef): void;
+    #[\NoDiscard]
+    public function delete(string $memberRef): ?DeleteMembershipFailure;
 }

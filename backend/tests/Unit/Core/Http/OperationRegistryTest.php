@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -97,7 +98,7 @@ final class OperationRegistryTest extends TestCase
     #[DataProvider('invalidOperationIds')]
     public function testOperationIdsFollowTheRpcConventions(string $operationId): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         new OperationRegistry()->register($operationId, static fn (): OperationHandler => new EchoHandler(''));
     }
@@ -117,15 +118,7 @@ final class OperationRegistryTest extends TestCase
 
         yield 'leading slash' => ['/v1/members.get'];
 
-        yield 'plugin without area operation' => ['plugins/gallery/v1/albums'];
-    }
-
-    public function testPluginOperationsAreMountedUnderThePluginId(): void
-    {
-        $registry = new OperationRegistry();
-        $registry->register('plugins/gallery/v1/albums.list', static fn (): OperationHandler => new EchoHandler('albums'));
-
-        self::assertSame(200, $registry->dispatch(new Request('POST', '/api/plugins/gallery/v1/albums.list', body: '{}'))->status);
+        yield 'path prefix' => ['plugins/gallery/v1/albums.list'];
     }
 
     public function testAnOperationCannotBeRegisteredTwice(): void
@@ -133,7 +126,7 @@ final class OperationRegistryTest extends TestCase
         $registry = new OperationRegistry();
         $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler(''));
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(Unrecoverable::class);
 
         $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler(''));
     }

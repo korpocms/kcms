@@ -36,6 +36,6 @@ final class InstallationFacadeTest extends TestCase
         }
 
         self::assertSame(['isInstalled', 'status', 'claim', 'configureDatabase', 'migrate', 'createAdministrator'], $unprotected);
-        self::assertSame([], $protected, 'Add a test that calls the new method without its permission and expects AuthorizationFailed.');
+        self::assertSame([], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
     }
 }

@@ -6,8 +6,11 @@ namespace Kcms\Features\Packages\Domain\PublicApi;
 
 use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobResult;
+use Kcms\Core\Scheduler\PublicApi\RunJobFailure;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
+use Kcms\Features\Packages\Domain\Internal\RunUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
+use Psr\Log\LoggerInterface;
 
 /**
  * Continues open updates step by step (ADR 018, ADR 033). A step starts
@@ -27,7 +30,10 @@ final readonly class UpdateRunJob implements Job
     /**
      * @param \Closure(): UpdateRunner $runner
      */
-    public function __construct(private \Closure $runner) {}
+    public function __construct(
+        private \Closure $runner,
+        private LoggerInterface $logger,
+    ) {}
 
     public function id(): string
     {
@@ -39,9 +45,15 @@ final readonly class UpdateRunJob implements Job
         return self::INTERVAL_SECONDS;
     }
 
-    public function run(TimeBudget $budget): JobResult
+    #[\NoDiscard]
+    public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
         $more = ($this->runner)()->run(static fn (): bool => $budget->remainingSeconds() >= self::MIN_STEP_SECONDS);
+        if ($more instanceof RunUpdatesFailure) {
+            $this->logger->error('Update run failed', ['failure' => $more]);
+
+            return RunJobFailure::Failed;
+        }
 
         return $more ? JobResult::MoreWork : JobResult::Done;
     }

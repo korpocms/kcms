@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * The API operations of the installation, by operation ID (ADR 032):
- * "v<n>/<feature>.<operation>" for features and
- * "plugins/<plugin-id>/v<n>/<area>.<operation>" for plugins. An operation
- * is requested as POST /api/<operation ID>.
+ * "v<n>/<feature>.<operation>". An operation is requested as
+ * POST /api/<operation ID>.
  */
 final class OperationRegistry
 {
     public const string PATH_PREFIX = '/api/';
 
-    private const string OPERATION_ID = '#^(plugins/[a-z][a-z0-9-]*/)?v[1-9][0-9]*/[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$#';
+    private const string OPERATION_ID = '#^v[1-9][0-9]*/[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$#';
 
     /** @var array<string, \Closure(): OperationHandler> */
     private array $factories = [];
@@ -28,10 +29,10 @@ final class OperationRegistry
     public function register(string $operationId, \Closure $factory): void
     {
         if (1 !== preg_match(self::OPERATION_ID, $operationId)) {
-            throw new \InvalidArgumentException(sprintf('Invalid operation ID "%s"; use "v<n>/<feature>.<operation>".', $operationId));
+            throw new Unrecoverable(sprintf('Operation IDs have the form "v<n>/<feature>.<operation>", but "%s" does not.', $operationId));
         }
         if (isset($this->factories[$operationId])) {
-            throw new \LogicException(sprintf('The operation "%s" is registered twice.', $operationId));
+            throw new Unrecoverable(sprintf('Each operation is registered once, but "%s" is registered twice.', $operationId));
         }
         $this->factories[$operationId] = $factory;
     }
@@ -52,8 +53,6 @@ final class OperationRegistry
     /**
      * Dispatches an API request: 405 for any method but POST, 404 for an
      * operation or version that does not exist.
-     *
-     * @throws HttpProblem from the handler
      */
     public function dispatch(Request $request): Response
     {

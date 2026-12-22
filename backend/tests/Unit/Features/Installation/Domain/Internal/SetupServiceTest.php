@@ -4,17 +4,34 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Installation\Domain\Internal;
 
+use Kcms\Core\Result\PublicApi\Failure;
+use Kcms\Features\Installation\Domain\Extensions\CreateFirstAdministratorFailure;
+use Kcms\Features\Installation\Domain\Internal\ClaimDelayed;
+use Kcms\Features\Installation\Domain\Internal\ClaimRefused;
+use Kcms\Features\Installation\Domain\Internal\ConfigureDatabaseRefused;
+use Kcms\Features\Installation\Domain\Internal\CreateAdministratorFailure;
+use Kcms\Features\Installation\Domain\Internal\DatabaseConnectionFailed;
+use Kcms\Features\Installation\Domain\Internal\DatabasePrivilegeMissing;
+use Kcms\Features\Installation\Domain\Internal\IsInstalledFailure;
+use Kcms\Features\Installation\Domain\Internal\MigrateFailure;
 use Kcms\Features\Installation\Domain\Internal\SetupCodes;
 use Kcms\Features\Installation\Domain\Internal\SetupCodeThrottle;
 use Kcms\Features\Installation\Domain\Internal\SetupService;
+use Kcms\Features\Installation\Domain\Internal\SetupStatusFailure;
 use Kcms\Features\Installation\Domain\Model\DatabaseConnection;
 use Kcms\Features\Installation\Domain\Model\DatabaseSuggestion;
+use Kcms\Features\Installation\Domain\Model\SchemaStep;
 use Kcms\Features\Installation\Domain\Model\SetupCode;
-use Kcms\Features\Installation\Domain\Model\SetupDelayed;
-use Kcms\Features\Installation\Domain\Model\SetupProblem;
 use Kcms\Features\Installation\Domain\Model\SetupProgress;
-use Kcms\Features\Installation\Domain\Model\SetupRejected;
 use Kcms\Features\Installation\Domain\Model\SetupState;
+use Kcms\Features\Installation\Domain\Model\SetupView;
+use Kcms\Features\Installation\Domain\Ports\DeleteSetupCodeFailure;
+use Kcms\Features\Installation\Domain\Ports\LockSetupRecordFailure;
+use Kcms\Features\Installation\Domain\Ports\MigrateDatabaseFailure;
+use Kcms\Features\Installation\Domain\Ports\ReadSetupRecordFailure;
+use Kcms\Features\Installation\Domain\Ports\SaveDatabaseFailure;
+use Kcms\Features\Installation\Domain\Ports\WriteSetupCodeFailure;
+use Kcms\Features\Installation\Domain\Ports\WriteSetupRecordFailure;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Installation\Fakes\FakeAdministratorCreator;
 use Kcms\Tests\Unit\Features\Installation\Fakes\FakeInstallationDatabase;
@@ -63,7 +80,7 @@ final class SetupServiceTest extends TestCase
 
     public function testTheFirstStatusWritesACode(): void
     {
-        self::assertSame(SetupState::Unclaimed, $this->setup->status(null)->state);
+        self::assertSame(SetupState::Unclaimed, $this->view($this->setup->status(null))->state);
 
         self::assertNotNull($this->codeFile->code);
         self::assertMatchesRegularExpression('/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/', $this->codeFile->code->value);
@@ -74,16 +91,16 @@ final class SetupServiceTest extends TestCase
         $this->database->suggestion = new DatabaseSuggestion('database', 3306, 'kcms', 'kcms');
         $token = $this->claim();
 
-        $status = $this->setup->status($token);
+        $status = $this->view($this->setup->status($token));
         self::assertSame(SetupState::ClaimedByYou, $status->state);
         self::assertSame($this->database->suggestion, $status->database);
 
-        self::assertSame(SetupState::DatabaseConfigured, $this->setup->configureDatabase($token, self::connection())->state);
+        self::assertSame(SetupState::DatabaseConfigured, $this->view($this->setup->configureDatabase($token, self::connection()))->state);
         self::assertSame('secret', $this->database->saved?->password);
-        self::assertSame(SetupState::Migrated, $this->setup->migrate($token)->state);
-        self::assertSame(SetupState::Migrated, $this->setup->migrate($token)->state, 'Migrating again changes nothing.');
+        self::assertSame(SetupState::Migrated, $this->view($this->setup->migrate($token))->state);
+        self::assertSame(SetupState::Migrated, $this->view($this->setup->migrate($token))->state, 'Migrating again changes nothing.');
 
-        $finished = $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple');
+        $finished = $this->view($this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
 
         self::assertSame(SetupState::Installed, $finished->state);
         self::assertNull($finished->database);
@@ -91,7 +108,7 @@ final class SetupServiceTest extends TestCase
         self::assertTrue($this->setup->isInstalled());
         self::assertNull($this->codeFile->code, 'The code file is deleted.');
         self::assertNull($this->records->record->claim, 'The claim is deleted.');
-        self::assertSame(SetupState::Installed, $this->setup->status($token)->state);
+        self::assertSame(SetupState::Installed, $this->view($this->setup->status($token))->state);
         self::assertNull($this->codeFile->code, 'No new code once installed.');
     }
 
@@ -99,32 +116,32 @@ final class SetupServiceTest extends TestCase
     {
         $this->claim();
 
-        $status = $this->setup->status(null);
+        $status = $this->view($this->setup->status(null));
         self::assertSame(SetupState::ClaimedByOther, $status->state);
         self::assertNull($status->database);
-        self::assertSame(SetupState::ClaimedByOther, $this->setup->status('forged-token')->state);
+        self::assertSame(SetupState::ClaimedByOther, $this->view($this->setup->status('forged-token'))->state);
     }
 
     public function testStepsWithoutTheClaimAreRefused(): void
     {
         $token = $this->claim();
 
-        $this->assertRefused(SetupProblem::ClaimMissing, fn () => $this->setup->configureDatabase(null, self::connection()));
-        $this->assertRefused(SetupProblem::ClaimMissing, fn () => $this->setup->configureDatabase('forged-token', self::connection()));
-        $this->assertRefused(SetupProblem::ClaimMissing, fn () => $this->setup->migrate(null));
-        $this->assertRefused(SetupProblem::ClaimMissing, fn () => $this->setup->createAdministrator(null, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+        self::assertSame(ConfigureDatabaseRefused::ClaimMissing, $this->setup->configureDatabase(null, self::connection()));
+        self::assertSame(ConfigureDatabaseRefused::ClaimMissing, $this->setup->configureDatabase('forged-token', self::connection()));
+        self::assertSame(MigrateFailure::ClaimMissing, $this->setup->migrate(null));
+        self::assertSame(CreateAdministratorFailure::ClaimMissing, $this->setup->createAdministrator(null, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
         self::assertNull($this->database->saved);
-        self::assertSame(SetupState::ClaimedByYou, $this->setup->status($token)->state);
+        self::assertSame(SetupState::ClaimedByYou, $this->view($this->setup->status($token))->state);
     }
 
     public function testStepsOutOfOrderAreRefused(): void
     {
         $token = $this->claim();
 
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->migrate($token));
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
-        $this->setup->configureDatabase($token, self::connection());
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+        self::assertSame(MigrateFailure::DatabaseNotConfigured, $this->setup->migrate($token));
+        self::assertSame(CreateAdministratorFailure::NotMigrated, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+        $this->view($this->setup->configureDatabase($token, self::connection()));
+        self::assertSame(CreateAdministratorFailure::NotMigrated, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
         self::assertSame(0, $this->database->migrations);
         self::assertSame([], $this->administrators->created);
     }
@@ -133,7 +150,7 @@ final class SetupServiceTest extends TestCase
     {
         $token = $this->claim();
 
-        $this->assertRefused(SetupProblem::ConnectionFailed, fn () => $this->setup->configureDatabase($token, new DatabaseConnection('database', 3306, 'kcms', 'kcms', 'wrong')));
+        self::assertEquals(new DatabaseConnectionFailed(null, 'Access denied'), $this->setup->configureDatabase($token, self::connection('wrong')));
 
         self::assertNull($this->database->saved);
         self::assertSame(SetupProgress::Started, $this->records->record->progress);
@@ -143,10 +160,38 @@ final class SetupServiceTest extends TestCase
     {
         $token = $this->claim();
 
-        $this->assertRefused(SetupProblem::PrivilegeMissing, fn () => $this->setup->configureDatabase($token, new DatabaseConnection('database', 3306, 'kcms', 'kcms', 'no-ddl')));
+        self::assertEquals(new DatabasePrivilegeMissing(SchemaStep::CreateTables, 'CREATE command denied'), $this->setup->configureDatabase($token, self::connection('no-ddl')));
 
         self::assertNull($this->database->saved);
         self::assertSame(SetupProgress::Started, $this->records->record->progress);
+    }
+
+    public function testAnUnusableConfigurationOrStorageRefusesTheDatabase(): void
+    {
+        $token = $this->claim();
+
+        self::assertSame(ConfigureDatabaseRefused::StorageFailed, $this->setup->configureDatabase($token, self::connection('no-cache')));
+        $this->database->saveFailure = SaveDatabaseFailure::FileNotWritten;
+        self::assertSame(ConfigureDatabaseRefused::StorageFailed, $this->setup->configureDatabase($token, self::connection()));
+        $this->database->saveFailure = null;
+        $this->records->lockFailure = LockSetupRecordFailure::LockUnavailable;
+        self::assertSame(ConfigureDatabaseRefused::StorageFailed, $this->setup->configureDatabase($token, self::connection()));
+
+        self::assertNull($this->database->saved);
+        self::assertSame(SetupProgress::Started, $this->records->record->progress);
+    }
+
+    public function testFailedMigrationsKeepTheProgress(): void
+    {
+        $token = $this->claim();
+        $this->view($this->setup->configureDatabase($token, self::connection()));
+
+        $this->database->migrateFailure = MigrateDatabaseFailure::MigrationFailed;
+        self::assertSame(MigrateFailure::MigrationFailed, $this->setup->migrate($token));
+        $this->database->migrateFailure = MigrateDatabaseFailure::NotConfigured;
+        self::assertSame(MigrateFailure::StorageFailed, $this->setup->migrate($token));
+
+        self::assertSame(SetupProgress::DatabaseConfigured, $this->records->record->progress);
     }
 
     public function testARejectedAdministratorKeepsTheSetupOpen(): void
@@ -154,31 +199,73 @@ final class SetupServiceTest extends TestCase
         $token = $this->migrated();
         $this->administrators->created = ['someone@verein.example'];
 
-        $this->assertRefused(SetupProblem::AdministratorRejected, fn () => $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+        self::assertSame(CreateAdministratorFailure::UsersExist, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+        $this->administrators->failure = CreateFirstAdministratorFailure::Unavailable;
+        self::assertSame(CreateAdministratorFailure::AccountsUnavailable, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
 
         self::assertFalse($this->setup->isInstalled());
         self::assertNotNull($this->codeFile->code);
-        self::assertSame(SetupState::Migrated, $this->setup->status($token)->state);
+        self::assertSame(SetupState::Migrated, $this->view($this->setup->status($token))->state);
+    }
+
+    public function testAnUndeletableCodeFileIsReported(): void
+    {
+        $token = $this->migrated();
+        $this->codeFile->deleteFailure = DeleteSetupCodeFailure::FileNotDeleted;
+
+        self::assertSame(CreateAdministratorFailure::StorageFailed, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
     }
 
     public function testEveryStepIsRefusedOnceInstalled(): void
     {
         $token = $this->migrated();
-        $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple');
+        $this->view($this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
 
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->claim('AAAA-BBBB-CCCC'));
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->configureDatabase($token, self::connection()));
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->migrate($token));
-        $this->assertRefused(SetupProblem::WrongState, fn () => $this->setup->createAdministrator($token, 'bob@verein.example', 'Bob', 'correct horse battery staple'));
+        self::assertSame(ClaimRefused::SetupFinished, $this->setup->claim('AAAA-BBBB-CCCC'));
+        self::assertSame(ConfigureDatabaseRefused::SetupFinished, $this->setup->configureDatabase($token, self::connection()));
+        self::assertSame(MigrateFailure::SetupFinished, $this->setup->migrate($token));
+        self::assertSame(CreateAdministratorFailure::SetupFinished, $this->setup->createAdministrator($token, 'bob@verein.example', 'Bob', 'correct horse battery staple'));
+    }
+
+    public function testAnUnreadableRecordFailsEveryStep(): void
+    {
+        $token = $this->migrated();
+        $this->records->readFailure = ReadSetupRecordFailure::FileInvalid;
+
+        self::assertSame(IsInstalledFailure::StorageFailed, $this->setup->isInstalled());
+        self::assertSame(SetupStatusFailure::StorageFailed, $this->setup->status($token));
+        self::assertSame(ClaimRefused::StorageFailed, $this->setup->claim($this->code()->value));
+        self::assertSame(ConfigureDatabaseRefused::StorageFailed, $this->setup->configureDatabase($token, self::connection()));
+        self::assertSame(MigrateFailure::StorageFailed, $this->setup->migrate($token));
+        self::assertSame(CreateAdministratorFailure::StorageFailed, $this->setup->createAdministrator($token, 'anna@verein.example', 'Anna', 'correct horse battery staple'));
+    }
+
+    public function testAnUnwritableCodeFileFailsTheStatus(): void
+    {
+        $this->codeFile->writeFailure = WriteSetupCodeFailure::TemporaryFileNotWritten;
+
+        self::assertSame(SetupStatusFailure::StorageFailed, $this->setup->status(null));
+        self::assertSame(ClaimRefused::StorageFailed, $this->setup->claim('AAAA-BBBB-CCCC'));
+        self::assertNull($this->codeFile->code);
+    }
+
+    public function testAnUnwritableRecordRefusesTheClaim(): void
+    {
+        $this->view($this->setup->status(null));
+        $this->records->writeFailure = WriteSetupRecordFailure::FileNotWritten;
+
+        self::assertSame(ClaimRefused::StorageFailed, $this->setup->claim($this->code()->value));
+        self::assertSame(ClaimRefused::StorageFailed, $this->setup->claim('AAAA-AAAA-AAAA'));
+        self::assertNull($this->records->record->claim);
     }
 
     public function testDeletingTheCodeFileEndsTheClaim(): void
     {
         $token = $this->claim();
-        $this->codeFile->delete();
+        self::assertNull($this->codeFile->delete());
 
-        $this->assertRefused(SetupProblem::ClaimMissing, fn () => $this->setup->migrate($token));
-        self::assertSame(SetupState::Unclaimed, $this->setup->status($token)->state);
+        self::assertSame(MigrateFailure::ClaimMissing, $this->setup->migrate($token));
+        self::assertSame(SetupState::Unclaimed, $this->view($this->setup->status($token))->state);
         self::assertNotNull($this->codeFile->code, 'The next status writes a new code.');
         self::assertNull($this->records->record->claim);
     }
@@ -189,70 +276,61 @@ final class SetupServiceTest extends TestCase
         $second = $this->claim();
 
         self::assertNotSame($first, $second);
-        self::assertSame(SetupState::ClaimedByOther, $this->setup->status($first)->state);
-        self::assertSame(SetupState::ClaimedByYou, $this->setup->status($second)->state);
+        self::assertSame(SetupState::ClaimedByOther, $this->view($this->setup->status($first))->state);
+        self::assertSame(SetupState::ClaimedByYou, $this->view($this->setup->status($second))->state);
     }
 
     public function testTheCodeIgnoresCaseSpacesAndDashes(): void
     {
-        $this->setup->status(null);
+        $this->view($this->setup->status(null));
         $code = $this->code();
 
-        [$token] = $this->setup->claim(' '.strtolower(str_replace('-', ' ', $code->value)).' ');
+        $token = $this->token($this->setup->claim(' '.strtolower(str_replace('-', ' ', $code->value)).' '));
 
-        self::assertSame(SetupState::ClaimedByYou, $this->setup->status($token)->state);
+        self::assertSame(SetupState::ClaimedByYou, $this->view($this->setup->status($token))->state);
     }
 
     public function testWrongCodesAreThrottledForEveryone(): void
     {
-        $this->setup->status(null);
+        $this->view($this->setup->status(null));
         for ($i = 0; $i < SetupCodeThrottle::FREE_FAILURES + 1; ++$i) {
-            $this->assertRefused(SetupProblem::WrongCode, fn () => $this->setup->claim('AAAA-AAAA-AAAA'));
+            self::assertSame(ClaimRefused::WrongCode, $this->setup->claim('AAAA-AAAA-AAAA'));
         }
 
-        try {
-            $this->setup->claim($this->code()->value);
-            self::fail('The correct code was accepted during the delay.');
-        } catch (SetupDelayed $delayed) {
-            self::assertSame(2, $delayed->retryAfterSeconds);
-        }
+        self::assertEquals(new ClaimDelayed(2), $this->setup->claim($this->code()->value), 'The correct code is refused during the delay.');
 
         $this->clock->advance(2);
-        [$token] = $this->setup->claim($this->code()->value);
-        self::assertSame(SetupState::ClaimedByYou, $this->setup->status($token)->state);
+        $token = $this->token($this->setup->claim($this->code()->value));
+        self::assertSame(SetupState::ClaimedByYou, $this->view($this->setup->status($token))->state);
         self::assertSame(0, $this->records->record->failedCodes, 'A correct code forgets the wrong ones.');
     }
 
     public function testANewCodeForgetsTheWrongCodes(): void
     {
-        $this->setup->status(null);
+        $this->view($this->setup->status(null));
         for ($i = 0; $i < SetupCodeThrottle::FREE_FAILURES + 3; ++$i) {
-            try {
-                $this->setup->claim('AAAA-AAAA-AAAA');
-            } catch (SetupDelayed|SetupRejected) {
-            }
+            self::assertInstanceOf(Failure::class, $this->setup->claim('AAAA-AAAA-AAAA'));
         }
-        $this->codeFile->delete();
+        self::assertNull($this->codeFile->delete());
 
-        $this->setup->status(null);
-        [$token] = $this->setup->claim($this->code()->value);
+        $this->view($this->setup->status(null));
+        $token = $this->token($this->setup->claim($this->code()->value));
 
-        self::assertSame(SetupState::ClaimedByYou, $this->setup->status($token)->state);
+        self::assertSame(SetupState::ClaimedByYou, $this->view($this->setup->status($token))->state);
     }
 
     private function claim(): string
     {
-        $this->setup->status(null);
-        [$token] = $this->setup->claim($this->code()->value);
+        $this->view($this->setup->status(null));
 
-        return $token;
+        return $this->token($this->setup->claim($this->code()->value));
     }
 
     private function migrated(): string
     {
         $token = $this->claim();
-        $this->setup->configureDatabase($token, self::connection());
-        $this->setup->migrate($token);
+        $this->view($this->setup->configureDatabase($token, self::connection()));
+        $this->view($this->setup->migrate($token));
 
         return $token;
     }
@@ -265,21 +343,28 @@ final class SetupServiceTest extends TestCase
         return $code;
     }
 
-    private static function connection(): DatabaseConnection
+    private function view(Failure|SetupView $view): SetupView
     {
-        return new DatabaseConnection('database', 3306, 'kcms', 'kcms', 'secret');
+        self::assertInstanceOf(SetupView::class, $view);
+
+        return $view;
     }
 
     /**
-     * @param \Closure(): mixed $step
+     * @param array{string, SetupView}|Failure $claimed
      */
-    private function assertRefused(SetupProblem $problem, \Closure $step): void
+    private function token(array|Failure $claimed): string
     {
-        try {
-            $step();
-            self::fail('The step was not refused.');
-        } catch (SetupRejected $rejected) {
-            self::assertSame($problem, $rejected->problem, $rejected->getMessage());
-        }
+        self::assertIsArray($claimed);
+
+        return $claimed[0];
+    }
+
+    private static function connection(string $password = 'secret'): DatabaseConnection
+    {
+        $connection = DatabaseConnection::parse('database', 3306, 'kcms', 'kcms', $password);
+        self::assertInstanceOf(DatabaseConnection::class, $connection);
+
+        return $connection;
     }
 }

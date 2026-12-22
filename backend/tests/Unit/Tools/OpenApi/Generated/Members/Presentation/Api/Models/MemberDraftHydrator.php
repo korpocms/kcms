@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -18,14 +17,15 @@ final class MemberDraftHydrator
     private const array PROPERTIES = ['name', 'email', 'active', 'status', 'tags', 'birthday', 'joinedAt', 'nickname', 'age', 'score', 'address', 'primaryPhone', 'phones', 'codes', 'matrix'];
 
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): MemberDraft
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): HydrateMemberDraftFailure|MemberDraft
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydrateMemberDraftFailure($violations);
         }
 
         return $result;

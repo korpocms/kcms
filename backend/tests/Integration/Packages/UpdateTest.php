@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Packages;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
-use Psr\Log\NullLogger;
 
 /**
  * Updates end to end (ADR 016, ADR 017, ADR 018): a signed test repository
@@ -70,7 +68,7 @@ final class UpdateTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
         $connection = $this->persistence->connection();
         foreach (['packages_source', 'packages_update', 'packages_installed', 'core_scheduler_job'] as $table) {
             $this->setAside[$table] = $connection->fetchAllAssociative('SELECT * FROM '.$table);
@@ -137,7 +135,12 @@ final class UpdateTest extends DatabaseTestCase
         self::assertSame(['pending', 'download'], [$failed['status'], $failed['step']]);
         self::assertEquals(1, $failed['attempts']);
         self::assertIsString($failed['last_error']);
-        self::assertStringContainsString('Broken release', $failed['last_error']);
+        self::assertSame('verify: The health check failed with an unexpected error; see the log.', $failed['last_error']);
+        $crashes = $this->persistence->connection()->fetchFirstColumn('SELECT context FROM core_log WHERE message = ?', ['Update smoke test crashed']);
+        $this->persistence->connection()->executeStatement('DELETE FROM core_log WHERE message = ?', ['Update smoke test crashed']);
+        self::assertCount(1, $crashes);
+        self::assertIsString($crashes[0]);
+        self::assertStringContainsString('Broken release', $crashes[0]);
         self::assertSame('0.1.1', $this->pathsFile()['release']);
         self::assertSame($this->root.'/kcms/releases/0.1.1', $this->pathsFile()['code'] ?? null);
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
@@ -160,25 +163,6 @@ final class UpdateTest extends DatabaseTestCase
         self::assertFileDoesNotExist($this->root.'/kcms/data/tmp/update-pause.php');
     }
 
-    public function testAPluginUpdateSwitchesTheRegistryWithItsStaticFiles(): void
-    {
-        $connection = $this->persistence->connection();
-        $plugin = $this->root.'/kcms/plugins/example/0.1.0';
-        self::copyDirectory(self::checkout().'/plugins/example', $plugin);
-        $source = $this->sourceId();
-        $connection->insert('packages_installed', ['id' => 'example', 'type' => 'plugin', 'version' => '0.1.0', 'source_id' => $source, 'state' => 'enabled', 'path' => $plugin, 'installed_at' => '2026-12-21 00:00:00']);
-        $this->publish(['example-0.1.1' => $this->pluginRelease('0.1.1')]);
-
-        $this->cron();
-        $this->cron();
-
-        self::assertSame(['completed', 'done'], $this->updateState('0.1.1'));
-        $row = $connection->fetchAssociative("SELECT version, path, state FROM packages_installed WHERE id = 'example'");
-        self::assertSame(['version' => '0.1.1', 'path' => $this->root.'/kcms/plugins/example/0.1.1', 'state' => 'enabled'], $row);
-        self::assertFileExists($this->root.'/app/plugins/example/0.1.1/README.md');
-        self::assertDirectoryDoesNotExist($plugin);
-    }
-
     /**
      * Writes the installation of release 0.1.0: the ADR 025 layout, the
      * configuration, and the paths file.
@@ -194,22 +178,22 @@ final class UpdateTest extends DatabaseTestCase
             }
         }
         $config = new ConfigurationStore($this->root.'/kcms/data/config');
-        $config->write('database', [
+        self::assertNull($config->write('database', [
             'host' => (string) getenv('DB_HOST'),
             'port' => (int) (getenv('DB_PORT') ?: '3306'),
             'name' => (string) getenv('DB_NAME'),
             'user' => (string) getenv('DB_USER'),
             'password' => (string) getenv('DB_PASSWORD'),
-        ]);
-        $config->write('installation', ['progress' => 'installed']);
-        $config->write('network', ['allowedPrivateHosts' => ['127.0.0.1:'.$this->port]]);
-        $config->write('repositories', ['sources' => [[
+        ]));
+        self::assertNull($config->write('installation', ['progress' => 'installed']));
+        self::assertNull($config->write('network', ['allowedPrivateHosts' => ['127.0.0.1:'.$this->port]]));
+        self::assertNull($config->write('repositories', ['sources' => [[
             'url' => 'http://127.0.0.1:'.$this->port.'/',
             'repository' => self::REPOSITORY,
             'rootPublicKey' => base64_encode(sodium_crypto_sign_publickey($this->rootKeys)),
             'official' => true,
-        ]]]);
-        new ConfigurationStore($this->root)->write('kcms-paths', ['code' => $this->root.'/kcms/releases/0.1.0', 'data' => $this->root.'/kcms/data', 'release' => '0.1.0']);
+        ]]]));
+        self::assertNull(new ConfigurationStore($this->root)->write('kcms-paths', ['code' => $this->root.'/kcms/releases/0.1.0', 'data' => $this->root.'/kcms/data', 'release' => '0.1.0']));
     }
 
     /**
@@ -244,19 +228,6 @@ final class UpdateTest extends DatabaseTestCase
         file_put_contents($tree.'/kcms-package.json', json_encode(['format' => 1, 'id' => 'kcms-core', 'type' => 'core', 'version' => $version, 'requires' => ['php' => '>=8.5']], JSON_THROW_ON_ERROR));
 
         return $this->zip($tree, 'kcms-core/kcms-core-'.$version.'.zip');
-    }
-
-    private function pluginRelease(string $version): string
-    {
-        $tree = $this->directory->path.'/build/example-'.$version;
-        self::copyDirectory(self::checkout().'/plugins/example', $tree);
-        unlink($tree.'/README.md');
-        $manifest = json_decode((string) file_get_contents($tree.'/kcms-package.json'), true, 16, JSON_THROW_ON_ERROR);
-        self::assertIsArray($manifest);
-        $manifest['version'] = $version;
-        file_put_contents($tree.'/kcms-package.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-
-        return $this->zip($tree, 'example/example-'.$version.'.zip');
     }
 
     /**
@@ -407,22 +378,15 @@ final class UpdateTest extends DatabaseTestCase
         return $row;
     }
 
-    private function sourceId(): string
-    {
-        // The source is added from the configuration on its first read.
-        $this->cron();
-        $id = $this->persistence->connection()->fetchOne('SELECT id FROM packages_source');
-        self::assertIsString($id);
-
-        return $id;
-    }
-
     /**
      * @return array<mixed>
      */
     private function pathsFile(): array
     {
-        return new ConfigurationStore($this->root)->read('kcms-paths') ?? [];
+        $read = new ConfigurationStore($this->root)->read('kcms-paths');
+        self::assertInstanceOf(ConfigurationLookup::class, $read);
+
+        return $read->values ?? [];
     }
 
     private static function copyRelease(string $target, string $version): void

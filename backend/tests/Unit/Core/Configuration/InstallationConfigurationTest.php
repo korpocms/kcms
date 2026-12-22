@@ -4,11 +4,21 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Core\Configuration;
 
+use Kcms\Core\Configuration\PublicApi\AllowedPrivateHostsFailure;
+use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
+use Kcms\Core\Configuration\PublicApi\DatabaseFailure;
+use Kcms\Core\Configuration\PublicApi\DatabaseLookup;
+use Kcms\Core\Configuration\PublicApi\DebugFailure;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
-use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
+use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
+use Kcms\Core\Configuration\PublicApi\UpdatePause;
+use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
+use Kcms\Core\Configuration\PublicApi\WriteDatabaseFailure;
+use Kcms\Core\Configuration\PublicApi\WriteUpdatePauseFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -43,38 +53,69 @@ final class InstallationConfigurationTest extends TestCase
 
     public function testTheDevelopmentReleaseFallsBackToTheEnvironment(): void
     {
-        $settings = $this->configuration('development', self::ENVIRONMENT)->database();
+        $lookup = $this->configuration('development', self::ENVIRONMENT)->database();
 
-        self::assertEquals(new DatabaseSettings('database', 3307, 'kcms', 'kcms', 'local'), $settings);
+        self::assertEquals(new DatabaseLookup(ConfigurationFixtures::database('database', 3307, 'kcms', 'kcms', 'local')), $lookup);
     }
 
     public function testOtherReleasesNeverReadTheEnvironment(): void
     {
-        self::assertNull($this->configuration('1.0.0', self::ENVIRONMENT)->database());
-    }
-
-    public function testOnlyTheDevelopmentReleaseLinksPluginDirectories(): void
-    {
-        $environment = ['KCMS_LINKED_PLUGINS' => 'plugins/example, plugins/gallery/ ,'];
-
-        self::assertSame(['/srv/kcms/code/plugins/example', '/srv/kcms/code/plugins/gallery'], $this->configuration('development', $environment)->linkedPluginDirectories());
-        self::assertSame([], $this->configuration('1.0.0', $environment)->linkedPluginDirectories());
-        self::assertSame([], $this->configuration('development')->linkedPluginDirectories());
-    }
-
-    public function testLinkedPluginDirectoriesStayInsideTheCodeDirectory(): void
-    {
-        $this->expectException(\UnexpectedValueException::class);
-
-        $this->configuration('development', ['KCMS_LINKED_PLUGINS' => 'plugins/../../etc'])->linkedPluginDirectories();
+        self::assertEquals(new DatabaseLookup(null), $this->configuration('1.0.0', self::ENVIRONMENT)->database());
     }
 
     public function testWrittenDatabaseSettingsWinOverTheEnvironment(): void
     {
-        $settings = new DatabaseSettings('db.example', 3306, 'verein', 'verein', 'secret');
-        $this->configuration('development', self::ENVIRONMENT)->writeDatabase($settings);
+        $settings = ConfigurationFixtures::database('db.example', 3306, 'verein', 'verein', 'secret');
+        self::assertNull($this->configuration('development', self::ENVIRONMENT)->writeDatabase($settings));
 
-        self::assertEquals($settings, $this->configuration('development', self::ENVIRONMENT)->database());
+        self::assertEquals(new DatabaseLookup($settings), $this->configuration('development', self::ENVIRONMENT)->database());
+    }
+
+    public function testInvalidEnvironmentSettingsAreReported(): void
+    {
+        $configuration = $this->configuration('development', ['DB_PORT' => 'none'] + self::ENVIRONMENT);
+
+        self::assertSame(DatabaseFailure::EnvironmentInvalid, $configuration->database());
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    #[DataProvider('invalidDatabaseFiles')]
+    public function testInvalidDatabaseFilesAreReported(array $values): void
+    {
+        $this->writeConfig('database', $values);
+
+        self::assertSame(DatabaseFailure::FileInvalid, $this->configuration('development', self::ENVIRONMENT)->database());
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>}>
+     */
+    public static function invalidDatabaseFiles(): iterable
+    {
+        yield 'missing password' => [['host' => 'db', 'port' => 3306, 'name' => 'kcms', 'user' => 'kcms']];
+
+        yield 'port as string' => [['host' => 'db', 'port' => '3306', 'name' => 'kcms', 'user' => 'kcms', 'password' => '']];
+
+        yield 'empty host' => [['host' => '', 'port' => 3306, 'name' => 'kcms', 'user' => 'kcms', 'password' => '']];
+    }
+
+    public function testAMalformedDatabaseFileIsReported(): void
+    {
+        mkdir($this->directory.'/data/config', 0o777, true);
+        file_put_contents($this->directory.'/data/config/database.php', '<?php return getenv();');
+
+        self::assertSame(DatabaseFailure::FileMalformed, $this->configuration('1.0.0')->database());
+    }
+
+    public function testAFailedDatabaseWriteIsReported(): void
+    {
+        mkdir($this->directory);
+        file_put_contents($this->directory.'/data', '');
+        $settings = ConfigurationFixtures::database('db.example', 3306, 'verein', 'verein', 'secret');
+
+        self::assertSame(WriteDatabaseFailure::DirectoryNotCreated, $this->configuration('1.0.0')->writeDatabase($settings));
     }
 
     public function testInstanceSettingsHaveDefaults(): void
@@ -82,61 +123,104 @@ final class InstallationConfigurationTest extends TestCase
         $configuration = $this->configuration('1.0.0');
 
         self::assertSame([], $configuration->instanceOrigins());
+        self::assertSame([], $configuration->allowedPrivateHosts());
         self::assertFalse($configuration->debug());
         self::assertSame(90, $configuration->logRetentionDays());
     }
 
     public function testInstanceSettingsAreRead(): void
     {
-        new ConfigurationStore($this->directory.'/data/config')->write('instance', [
+        $this->writeConfig('instance', [
             'origins' => ['https://verein.example'],
             'debug' => true,
             'logRetentionDays' => 30,
         ]);
+        $this->writeConfig('network', ['allowedPrivateHosts' => ['repository:8080']]);
         $configuration = $this->configuration('1.0.0');
 
         self::assertSame(['https://verein.example'], $configuration->instanceOrigins());
+        self::assertSame(['repository:8080'], $configuration->allowedPrivateHosts());
         self::assertTrue($configuration->debug());
         self::assertSame(30, $configuration->logRetentionDays());
+    }
+
+    public function testInvalidEntriesAreReported(): void
+    {
+        $this->writeConfig('instance', ['origins' => ['https://verein.example', 7], 'debug' => 'yes', 'logRetentionDays' => 0]);
+        $this->writeConfig('network', ['allowedPrivateHosts' => ['http://repository']]);
+        $this->writeConfig('cache', ['generation' => '../outside']);
+        $configuration = $this->configuration('1.0.0');
+
+        self::assertSame(InstanceOriginsFailure::EntryInvalid, $configuration->instanceOrigins());
+        self::assertSame(AllowedPrivateHostsFailure::EntryInvalid, $configuration->allowedPrivateHosts());
+        self::assertSame(DebugFailure::EntryInvalid, $configuration->debug());
+        self::assertSame(LogRetentionDaysFailure::EntryInvalid, $configuration->logRetentionDays());
+        self::assertSame(CacheDirectoryFailure::EntryInvalid, $configuration->cacheDirectory());
+    }
+
+    public function testMalformedFilesAreReported(): void
+    {
+        mkdir($this->directory.'/data/config', 0o777, true);
+        mkdir($this->directory.'/data/tmp', 0o777, true);
+        foreach (['instance', 'network', 'cache'] as $name) {
+            file_put_contents($this->directory.'/data/config/'.$name.'.php', '<?php return [FOO];');
+        }
+        file_put_contents($this->directory.'/data/tmp/update-pause.php', '<?php return [FOO];');
+        $configuration = $this->configuration('1.0.0');
+
+        self::assertSame(InstanceOriginsFailure::FileMalformed, $configuration->instanceOrigins());
+        self::assertSame(AllowedPrivateHostsFailure::FileMalformed, $configuration->allowedPrivateHosts());
+        self::assertSame(DebugFailure::FileMalformed, $configuration->debug());
+        self::assertSame(LogRetentionDaysFailure::FileMalformed, $configuration->logRetentionDays());
+        self::assertSame(CacheDirectoryFailure::FileMalformed, $configuration->cacheDirectory());
+        self::assertSame(UpdatePauseFailure::FileMalformed, $configuration->updatePause());
     }
 
     public function testTheCacheDirectoryBelongsToTheCodeGeneration(): void
     {
         self::assertSame($this->directory.'/data/cache/1.0.0', $this->configuration('1.0.0')->cacheDirectory());
 
-        new ConfigurationStore($this->directory.'/data/config')->write('cache', ['generation' => '1.0.0-plugins-3']);
+        $this->writeConfig('cache', ['generation' => '1.0.0-plugins-3']);
 
         self::assertSame($this->directory.'/data/cache/1.0.0-plugins-3', $this->configuration('1.0.0')->cacheDirectory());
     }
 
     public function testTheUpdatePauseFileSetsTheRetryTime(): void
     {
-        self::assertNull($this->configuration('1.0.0')->updatePauseRetryAfter());
+        $configuration = $this->configuration('1.0.0');
+        self::assertEquals(new UpdatePause(), $configuration->updatePause());
 
-        new ConfigurationStore($this->directory.'/data/tmp')->write('update-pause', ['retryAfter' => 5]);
+        self::assertNull($configuration->writeUpdatePause(5, 'update-1'));
 
-        self::assertSame(5, $this->configuration('1.0.0')->updatePauseRetryAfter());
+        self::assertEquals(new UpdatePause(5, 'update-1'), $configuration->updatePause());
+
+        self::assertNull($configuration->removeUpdatePause());
+
+        self::assertEquals(new UpdatePause(), $configuration->updatePause());
     }
 
-    public function testInvalidEntriesAreReported(): void
+    public function testInvalidPauseValuesFallBackToDefaults(): void
     {
-        new ConfigurationStore($this->directory.'/data/config')->write('instance', ['debug' => 'yes']);
+        self::assertNull(new ConfigurationStore($this->directory.'/data/tmp')->write('update-pause', ['retryAfter' => -1, 'verifying' => '']));
 
-        $this->expectException(\UnexpectedValueException::class);
-
-        $this->configuration('1.0.0')->debug();
+        self::assertEquals(new UpdatePause(30), $this->configuration('1.0.0')->updatePause());
     }
 
-    public function testThePathsFileIsValidated(): void
+    public function testAFailedPauseWriteIsReported(): void
     {
-        $paths = InstallationPaths::fromPathsFile(['code' => '/srv/kcms/releases/1.0.0/', 'data' => '/srv/kcms/data', 'release' => '1.0.0']);
+        mkdir($this->directory.'/data/tmp/update-pause.php', 0o777, true);
+        file_put_contents($this->directory.'/data/tmp/update-pause.php/keep', '');
+        $configuration = $this->configuration('1.0.0');
 
-        self::assertSame('/srv/kcms/releases/1.0.0', $paths->codeDirectory);
-        self::assertSame('/srv/kcms/data/config', $paths->configDirectory());
-        self::assertFalse($paths->isDevelopmentRelease());
+        self::assertSame(WriteUpdatePauseFailure::FileNotReplaced, $configuration->writeUpdatePause(5));
+    }
 
-        $this->expectException(\InvalidArgumentException::class);
-        InstallationPaths::fromPathsFile(['code' => 'relative/path', 'data' => '/srv/kcms/data', 'release' => '1.0.0']);
+    /**
+     * @param array<mixed> $values
+     */
+    private function writeConfig(string $name, array $values): void
+    {
+        self::assertNull(new ConfigurationStore($this->directory.'/data/config')->write($name, $values));
     }
 
     /**
@@ -144,7 +228,7 @@ final class InstallationConfigurationTest extends TestCase
      */
     private function configuration(string $release, array $environment = []): InstallationConfiguration
     {
-        $paths = new InstallationPaths('/srv/kcms/code', $this->directory.'/data', $release);
+        $paths = ConfigurationFixtures::paths('/srv/kcms/code', $this->directory.'/data', $release);
 
         return new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()), $environment);
     }

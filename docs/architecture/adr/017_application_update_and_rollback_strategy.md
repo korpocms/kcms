@@ -10,6 +10,11 @@
     [018_automated_update_and_plugin_migrations.md](./018_automated_update_and_plugin_migrations.md);
     [019_persistent_installation_storage.md](./019_persistent_installation_storage.md)
 
+**Plugin parts deferred:** The implementation of the plugin parts of
+this decision was removed on 2026-12-21. They return once the plugin
+boundary is redesigned for typed failures instead of exceptions. The
+parts for the core stay as described.
+
 ## Context
 
 Installations should be able to update themselves by fetching and
@@ -207,6 +212,8 @@ secrets.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the plugin parts   Project stakeholders
+                          as deferred
   2026-12-20              Fail gracefully instead Project stakeholders
                           of checking disk space;
                           check health in two

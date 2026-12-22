@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\App\Composition;
 
+use Kcms\App\Presentation\AuthenticateFailure;
 use Kcms\App\Presentation\RequestAuthenticator;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 
 /**
@@ -26,10 +28,19 @@ final readonly class SessionAuthenticator implements RequestAuthenticator
         private Log $log,
     ) {}
 
-    public function authenticate(Request $request): void
+    #[\NoDiscard]
+    public function authenticate(Request $request): ?AuthenticateFailure
     {
         $principal = $this->access?->resolvePrincipal($request->cookie(AccessApiEntry::SESSION_COOKIE)) ?? Principal::anonymous();
+        if ($principal instanceof ResolvePrincipalFailure) {
+            return match ($principal) {
+                ResolvePrincipalFailure::CorruptUserId => AuthenticateFailure::CorruptUserId,
+                ResolvePrincipalFailure::DatabaseFailed => AuthenticateFailure::DatabaseFailed,
+            };
+        }
         $this->security->authenticate($principal);
         $this->log->setActor($principal->user?->value);
+
+        return null;
     }
 }

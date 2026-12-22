@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Configuration\Internal;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * Encodes configuration as a PHP file that returns an array (ADR 019) and
  * decodes such files without executing them.
@@ -35,11 +37,13 @@ final class PhpArrayCodec
     }
 
     /**
-     * @return array<mixed>
+     * The array the source returns, or why the source is not a PHP file
+     * returning an array literal.
      *
-     * @throws \UnexpectedValueException if the source is not a PHP file returning an array literal
+     * @return array<mixed>|DecodeConfigurationFailure
      */
-    public static function decode(string $source): array
+    #[\NoDiscard]
+    public static function decode(string $source): array|DecodeConfigurationFailure
     {
         $parser = new self();
         $parser->source = $source;
@@ -57,79 +61,106 @@ final class PhpArrayCodec
             return;
         }
         if (is_float($value) && !is_finite($value)) {
-            throw new \InvalidArgumentException(sprintf('Cannot store the non-finite number in %s.', $where));
+            throw new Unrecoverable(sprintf('Configuration values are finite numbers, but %s is not.', $where));
         }
         if (null !== $value && !is_scalar($value)) {
-            throw new \InvalidArgumentException(sprintf('Cannot store a value of type %s in %s.', get_debug_type($value), $where));
+            throw new Unrecoverable(sprintf('Configuration values are scalars, null, or arrays of them, but %s is of type %s.', $where, get_debug_type($value)));
         }
     }
 
     /**
-     * @return array<mixed>
+     * @return array<mixed>|DecodeConfigurationFailure
      */
-    private function parseFile(): array
+    #[\NoDiscard]
+    private function parseFile(): array|DecodeConfigurationFailure
     {
-        $this->expect('<?php');
-        $this->skipSpace();
-        if ($this->accept('declare')) {
-            $this->expect('(');
-            $this->expect('strict_types');
-            $this->expect('=');
-            $this->expect('1');
-            $this->expect(')');
-            $this->expect(';');
+        $failure = $this->expect('<?php')
+            ?? ($this->accept('declare') ? $this->expect('(', 'strict_types', '=', '1', ')', ';') : null)
+            ?? $this->expect('return');
+        if (null !== $failure) {
+            return $failure;
         }
-        $this->expect('return');
         $value = $this->parseArray();
-        $this->expect(';');
+        if ($value instanceof DecodeConfigurationFailure) {
+            return $value;
+        }
+        $failure = $this->expect(';');
+        if (null !== $failure) {
+            return $failure;
+        }
         $this->skipSpace();
         if ($this->position !== strlen($this->source)) {
-            throw $this->error('end of file');
+            return $this->failure(SyntaxError::CodeAfterArray);
         }
 
         return $value;
     }
 
-    private function parseValue(): mixed
+    /**
+     * The value wrapped in a one-element array, because the value itself
+     * may be null.
+     *
+     * @return array{mixed}|DecodeConfigurationFailure
+     */
+    #[\NoDiscard]
+    private function parseValue(): array|DecodeConfigurationFailure
     {
         $this->skipSpace();
         $char = $this->source[$this->position] ?? '';
+        if ('[' === $char || 0 === substr_compare($this->source, 'array', $this->position, 5, true)) {
+            $value = $this->parseArray();
+        } elseif ("'" === $char) {
+            $value = $this->parseSingleQuoted();
+        } elseif ('"' === $char) {
+            $value = $this->parseDoubleQuoted();
+        } else {
+            return $this->parseScalar();
+        }
 
-        return match (true) {
-            '[' === $char, 0 === substr_compare($this->source, 'array', $this->position, 5, true) => $this->parseArray(),
-            "'" === $char => $this->parseSingleQuoted(),
-            '"' === $char => $this->parseDoubleQuoted(),
-            default => $this->parseScalar(),
-        };
+        return $value instanceof DecodeConfigurationFailure ? $value : [$value];
     }
 
     /**
-     * @return array<mixed>
+     * @return array<mixed>|DecodeConfigurationFailure
      */
-    private function parseArray(): array
+    #[\NoDiscard]
+    private function parseArray(): array|DecodeConfigurationFailure
     {
         $this->skipSpace();
         if ($this->accept('[')) {
             $close = ']';
         } else {
-            $this->expect('array');
-            $this->expect('(');
+            $failure = $this->expect('array', '(');
+            if (null !== $failure) {
+                return $failure;
+            }
             $close = ')';
         }
 
         $values = [];
         while (!$this->accept($close)) {
             $first = $this->parseValue();
+            if ($first instanceof DecodeConfigurationFailure) {
+                return $first;
+            }
             if ($this->accept('=>')) {
-                if (!is_int($first) && !is_string($first)) {
-                    throw $this->error('an integer or string key');
+                $key = $first[0];
+                if (!is_int($key) && !is_string($key)) {
+                    return $this->failure(SyntaxError::InvalidKey);
                 }
-                $values[$first] = $this->parseValue();
+                $value = $this->parseValue();
+                if ($value instanceof DecodeConfigurationFailure) {
+                    return $value;
+                }
+                $values[$key] = $value[0];
             } else {
-                $values[] = $first;
+                $values[] = $first[0];
             }
             if (!$this->accept(',')) {
-                $this->expect($close);
+                $failure = $this->expect($close);
+                if (null !== $failure) {
+                    return $failure;
+                }
 
                 break;
             }
@@ -138,7 +169,8 @@ final class PhpArrayCodec
         return $values;
     }
 
-    private function parseSingleQuoted(): string
+    #[\NoDiscard]
+    private function parseSingleQuoted(): DecodeConfigurationFailure|string
     {
         ++$this->position;
         $value = '';
@@ -154,10 +186,11 @@ final class PhpArrayCodec
             $value .= $char;
         }
 
-        throw $this->error('the end of the string');
+        return $this->failure(SyntaxError::UnterminatedString);
     }
 
-    private function parseDoubleQuoted(): string
+    #[\NoDiscard]
+    private function parseDoubleQuoted(): DecodeConfigurationFailure|string
     {
         ++$this->position;
         $value = '';
@@ -169,7 +202,7 @@ final class PhpArrayCodec
                 return $value;
             }
             if ('$' === $char) {
-                throw $this->error('a string without variables');
+                return $this->failure(SyntaxError::VariableInString);
             }
             if ('\\' === $char && isset($escapes[$this->source[$this->position] ?? ''])) {
                 $char = $escapes[$this->source[$this->position++]];
@@ -177,25 +210,31 @@ final class PhpArrayCodec
             $value .= $char;
         }
 
-        throw $this->error('the end of the string');
+        return $this->failure(SyntaxError::UnterminatedString);
     }
 
-    private function parseScalar(): bool|float|int|null
+    /**
+     * The scalar wrapped in a one-element array, because it may be null.
+     *
+     * @return array{null|bool|float|int}|DecodeConfigurationFailure
+     */
+    #[\NoDiscard]
+    private function parseScalar(): array|DecodeConfigurationFailure
     {
         if (1 !== preg_match('/\G(?:true|false|null)\b/i', $this->source, $match, 0, $this->position)
             && 1 !== preg_match('/\G-?\s*\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/', $this->source, $match, 0, $this->position)) {
-            throw $this->error('a value');
+            return $this->failure(SyntaxError::InvalidValue);
         }
         $this->position += strlen($match[0]);
         $token = strtolower(str_replace(' ', '', $match[0]));
 
-        return match (true) {
+        return [match (true) {
             'true' === $token => true,
             'false' === $token => false,
             'null' === $token => null,
             false !== strpbrk($token, '.eE') => (float) $token,
             default => (int) $token,
-        };
+        }];
     }
 
     private function accept(string $token): bool
@@ -209,11 +248,19 @@ final class PhpArrayCodec
         return true;
     }
 
-    private function expect(string $token): void
+    /**
+     * Accepts the tokens in this order; fails at the first one missing.
+     */
+    #[\NoDiscard]
+    private function expect(string ...$tokens): ?DecodeConfigurationFailure
     {
-        if (!$this->accept($token)) {
-            throw $this->error(sprintf('"%s"', $token));
+        foreach ($tokens as $token) {
+            if (!$this->accept($token)) {
+                return $this->failure(SyntaxError::MissingToken);
+            }
         }
+
+        return null;
     }
 
     private function skipSpace(): void
@@ -223,8 +270,9 @@ final class PhpArrayCodec
         }
     }
 
-    private function error(string $expected): \UnexpectedValueException
+    #[\NoDiscard]
+    private function failure(SyntaxError $error): DecodeConfigurationFailure
     {
-        return new \UnexpectedValueException(sprintf('Expected %s at offset %d of the configuration file.', $expected, $this->position));
+        return new DecodeConfigurationFailure($error, substr_count(substr($this->source, 0, $this->position), "\n") + 1);
     }
 }

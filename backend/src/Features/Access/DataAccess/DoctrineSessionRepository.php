@@ -4,32 +4,44 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\DataAccess;
 
-use Kcms\Core\Database\PublicApi\Persistence;
+use Doctrine\ORM\EntityManagerInterface;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
 use Kcms\Features\Access\DataAccess\Entities\UserEntity;
 use Kcms\Features\Access\Domain\Model\Session;
+use Kcms\Features\Access\Domain\Ports\AddSessionFailure;
+use Kcms\Features\Access\Domain\Ports\DeleteSessionFailure;
+use Kcms\Features\Access\Domain\Ports\FindSessionFailure;
 use Kcms\Features\Access\Domain\Ports\SessionRepository;
+use Kcms\Features\Access\Domain\Ports\TouchSessionFailure;
 
 final readonly class DoctrineSessionRepository implements SessionRepository
 {
-    public function __construct(private Persistence $persistence) {}
+    public function __construct(private DoctrineWork $doctrine) {}
 
-    public function add(Session $session): void
+    #[\NoDiscard]
+    public function add(Session $session): ?AddSessionFailure
     {
-        $entityManager = $this->persistence->entityManager();
-        $entityManager->persist(new SessionEntity(
-            $session->tokenHash,
-            $entityManager->getReference(UserEntity::class, $session->userId) ?? throw new \LogicException('No user reference.'),
-            UtcTime::toStored($session->createdAt),
-            UtcTime::toStored($session->lastSeenAt),
-            UtcTime::toStored($session->expiresAt),
-        ));
-        $entityManager->flush();
+        $added = $this->doctrine->run('Adding a session', static function (EntityManagerInterface $entityManager) use ($session): null {
+            $entityManager->persist(new SessionEntity(
+                $session->tokenHash,
+                $entityManager->getReference(UserEntity::class, $session->userId) ?? throw new Unrecoverable('UserEntity is a mapped entity, so Doctrine returns a reference to it'),
+                UtcTime::toStored($session->createdAt),
+                UtcTime::toStored($session->lastSeenAt),
+                UtcTime::toStored($session->expiresAt),
+            ));
+            $entityManager->flush();
+
+            return null;
+        });
+
+        return $added instanceof RunDoctrineWorkFailure ? AddSessionFailure::DatabaseFailed : null;
     }
 
-    public function unexpired(string $tokenHash, \DateTimeImmutable $now): ?Session
+    #[\NoDiscard]
+    public function findUnexpired(string $tokenHash, \DateTimeImmutable $now): FindSessionFailure|Session
     {
-        $entity = $this->persistence->entityManager()->createQueryBuilder()
+        $entity = $this->doctrine->run('Reading a session', static fn (EntityManagerInterface $entityManager): mixed => $entityManager->createQueryBuilder()
             ->select('s')
             ->from(SessionEntity::class, 's')
             ->where('s.tokenHash = :hash')
@@ -37,21 +49,25 @@ final readonly class DoctrineSessionRepository implements SessionRepository
             ->setParameter('hash', $tokenHash)
             ->setParameter('now', UtcTime::toStored($now), 'datetime_immutable')
             ->getQuery()
-            ->getOneOrNullResult()
-        ;
+            ->getOneOrNullResult());
 
-        return $entity instanceof SessionEntity ? new Session(
-            $entity->tokenHash,
-            $entity->user->id,
-            UtcTime::fromStored($entity->createdAt),
-            UtcTime::fromStored($entity->lastSeenAt),
-            UtcTime::fromStored($entity->expiresAt),
-        ) : null;
+        return match (true) {
+            $entity instanceof RunDoctrineWorkFailure => FindSessionFailure::DatabaseFailed,
+            $entity instanceof SessionEntity => new Session(
+                $entity->tokenHash,
+                $entity->user->id,
+                UtcTime::fromStored($entity->createdAt),
+                UtcTime::fromStored($entity->lastSeenAt),
+                UtcTime::fromStored($entity->expiresAt),
+            ),
+            default => FindSessionFailure::NotFound,
+        };
     }
 
-    public function touch(string $tokenHash, \DateTimeImmutable $lastSeenAt, \DateTimeImmutable $expiresAt): void
+    #[\NoDiscard]
+    public function touch(string $tokenHash, \DateTimeImmutable $lastSeenAt, \DateTimeImmutable $expiresAt): ?TouchSessionFailure
     {
-        $this->persistence->entityManager()->createQueryBuilder()
+        $touched = $this->doctrine->run('Touching a session', static fn (EntityManagerInterface $entityManager): mixed => $entityManager->createQueryBuilder()
             ->update(SessionEntity::class, 's')
             ->set('s.lastSeenAt', ':lastSeenAt')
             ->set('s.expiresAt', ':expiresAt')
@@ -60,18 +76,21 @@ final readonly class DoctrineSessionRepository implements SessionRepository
             ->setParameter('expiresAt', UtcTime::toStored($expiresAt), 'datetime_immutable')
             ->setParameter('hash', $tokenHash)
             ->getQuery()
-            ->execute()
-        ;
+            ->execute());
+
+        return $touched instanceof RunDoctrineWorkFailure ? TouchSessionFailure::DatabaseFailed : null;
     }
 
-    public function delete(string $tokenHash): void
+    #[\NoDiscard]
+    public function delete(string $tokenHash): ?DeleteSessionFailure
     {
-        $this->persistence->entityManager()->createQueryBuilder()
+        $deleted = $this->doctrine->run('Deleting a session', static fn (EntityManagerInterface $entityManager): mixed => $entityManager->createQueryBuilder()
             ->delete(SessionEntity::class, 's')
             ->where('s.tokenHash = :hash')
             ->setParameter('hash', $tokenHash)
             ->getQuery()
-            ->execute()
-        ;
+            ->execute());
+
+        return $deleted instanceof RunDoctrineWorkFailure ? DeleteSessionFailure::DatabaseFailed : null;
     }
 }

@@ -6,8 +6,11 @@ namespace Kcms\Features\Packages\Domain\PublicApi;
 
 use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobResult;
+use Kcms\Core\Scheduler\PublicApi\RunJobFailure;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
+use Kcms\Features\Packages\Domain\Internal\CheckUpdatesFailure;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
+use Psr\Log\LoggerInterface;
 
 /**
  * Checks the repository sources for updates every six hours (ADR 015,
@@ -22,7 +25,10 @@ final readonly class UpdateCheckJob implements Job
     /**
      * @param \Closure(): UpdateCheck $check
      */
-    public function __construct(private \Closure $check) {}
+    public function __construct(
+        private \Closure $check,
+        private LoggerInterface $logger,
+    ) {}
 
     public function id(): string
     {
@@ -34,9 +40,15 @@ final readonly class UpdateCheckJob implements Job
         return self::INTERVAL_SECONDS;
     }
 
-    public function run(TimeBudget $budget): JobResult
+    #[\NoDiscard]
+    public function run(TimeBudget $budget): JobResult|RunJobFailure
     {
-        ($this->check)()->run();
+        $checked = ($this->check)()->run();
+        if ($checked instanceof CheckUpdatesFailure) {
+            $this->logger->error('Update check failed', ['failure' => $checked]);
+
+            return RunJobFailure::Failed;
+        }
 
         return JobResult::Done;
     }

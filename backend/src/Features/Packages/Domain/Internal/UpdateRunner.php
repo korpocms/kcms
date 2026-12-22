@@ -6,23 +6,26 @@ namespace Kcms\Features\Packages\Domain\Internal;
 
 use Composer\Semver\Semver;
 use Kcms\Core\Clock\PublicApi\Clock;
-use Kcms\Features\Packages\Domain\Extensions\PluginInspectionFailed;
-use Kcms\Features\Packages\Domain\Extensions\PluginInspector;
-use Kcms\Features\Packages\Domain\Model\PackageType;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
-use Kcms\Features\Packages\Domain\Model\PluginRecord;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
+use Kcms\Features\Packages\Domain\Ports\AllSourcesFailure;
+use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\CompileErrorsFailure;
 use Kcms\Features\Packages\Domain\Ports\CoreMigrations;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
+use Kcms\Features\Packages\Domain\Ports\DigestFailure;
+use Kcms\Features\Packages\Domain\Ports\MigrateCoreFailure;
+use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
-use Kcms\Features\Packages\Domain\Ports\PluginMigrations;
-use Kcms\Features\Packages\Domain\Ports\PluginRegistry;
+use Kcms\Features\Packages\Domain\Ports\PlaceReleaseFailure;
+use Kcms\Features\Packages\Domain\Ports\ReadManifestFailure;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
+use Kcms\Features\Packages\Domain\Ports\WorkDirectoryFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -50,24 +53,30 @@ final readonly class UpdateRunner
         private ActiveInstallation $installation,
         private DatabaseBackup $backup,
         private CoreMigrations $coreMigrations,
-        private PluginMigrations $pluginMigrations,
-        private PluginRegistry $registry,
-        private PluginInspector $inspector,
         private UpdateRecovery $recovery,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
 
     /**
-     * Continues the open updates while $hasTime allows.
+     * Continues the open updates while $hasTime allows. A step that fails
+     * rolls its update back and records the reason as its last error.
      *
      * @param \Closure(): bool $hasTime whether another step may start
      *
-     * @return bool whether work is left for the next run
+     * @return bool|RunUpdatesFailure whether work is left for the next run
      */
-    public function run(\Closure $hasTime): bool
+    #[\NoDiscard]
+    public function run(\Closure $hasTime): bool|RunUpdatesFailure
     {
-        foreach ($this->updates->open() as $update) {
+        $open = $this->updates->open();
+        if ($open instanceof OpenUpdatesFailure) {
+            $this->logger->error('Update run failed', ['failure' => $open]);
+
+            return RunUpdatesFailure::UpdatesUnavailable;
+        }
+
+        foreach ($open as $update) {
             $now = $this->clock->now();
 
             switch ($update->status) {
@@ -76,7 +85,13 @@ final readonly class UpdateRunner
                     if ($now->getTimestamp() - $since < self::VERIFY_TIMEOUT_SECONDS) {
                         return true;
                     }
-                    if ($this->updates->claim($update->id, UpdateStatus::Verifying, UpdateStatus::Settling, $now)) {
+                    $claimed = $this->updates->claim($update->id, UpdateStatus::Verifying, UpdateStatus::Settling, $now);
+                    if ($claimed instanceof ClaimUpdateFailure) {
+                        $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $claimed]);
+
+                        return RunUpdatesFailure::UpdatesUnavailable;
+                    }
+                    if ($claimed) {
                         $this->recovery->fail($update, 'No request on the new code passed the health check in time.');
                     }
 
@@ -96,7 +111,12 @@ final readonly class UpdateRunner
                         continue 2;
                     }
                     $update = $update->withStatus(UpdateStatus::Running);
-                    $this->updates->save($update, $now);
+                    $failure = $this->updates->save($update, $now);
+                    if (null !== $failure) {
+                        $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $failure]);
+
+                        return RunUpdatesFailure::UpdatesUnavailable;
+                    }
                     $this->logger->info('Update started', ['package' => $update->packageId(), 'from' => $update->fromVersion, 'to' => $update->toVersion(), 'attempt' => $update->attempts + 1]);
 
                     return $this->continue($update, $hasTime);
@@ -115,7 +135,8 @@ final readonly class UpdateRunner
     /**
      * @param \Closure(): bool $hasTime
      */
-    private function continue(PackageUpdate $update, \Closure $hasTime): bool
+    #[\NoDiscard]
+    private function continue(PackageUpdate $update, \Closure $hasTime): bool|RunUpdatesFailure
     {
         if (null !== $update->stepStartedAt) {
             $this->recovery->fail($update, 'The step was interrupted.');
@@ -124,17 +145,36 @@ final readonly class UpdateRunner
         }
         while (UpdateStatus::Running === $update->status && $hasTime()) {
             $started = $update->startingStep($this->clock->now());
-            $this->updates->save($started, $this->clock->now());
+            $failure = $this->updates->save($started, $this->clock->now());
+            if (null !== $failure) {
+                $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $failure]);
+
+                return RunUpdatesFailure::UpdatesUnavailable;
+            }
+
+            // A bug unwinds through the step; the update is rolled back
+            // before the run ends, as for a step that failed, unless the
+            // bug was in the rollback of a failed step, which recorded it.
+            $performed = false;
 
             try {
-                $update = $this->perform($started);
-            } catch (\Throwable $error) {
-                // A step may have saved progress, such as the previous release, before it failed.
-                $this->recovery->fail($this->updates->find($started->id) ?? $started, $error->getMessage());
-
+                $next = $this->perform($started);
+                $performed = true;
+            } finally {
+                if (!$performed && !$this->isRecordedAsFailed($started)) {
+                    $this->stepFailed($started, 'The step broke off with an unexpected error.');
+                }
+            }
+            if (null === $next) {
                 return true;
             }
-            $this->updates->save($update, $this->clock->now());
+            $failure = $this->updates->save($next, $this->clock->now());
+            if (null !== $failure) {
+                $this->logger->error('Update run failed', ['update' => $update->id, 'failure' => $failure]);
+
+                return RunUpdatesFailure::UpdatesUnavailable;
+            }
+            $update = $next;
         }
 
         return true;
@@ -143,9 +183,9 @@ final readonly class UpdateRunner
     /**
      * Runs the update's current step and returns it at the next one.
      *
-     * @throws UpdateRejected
+     * @return null|PackageUpdate null if the step failed and the update is rolled back
      */
-    private function perform(PackageUpdate $update): PackageUpdate
+    private function perform(PackageUpdate $update): ?PackageUpdate
     {
         return match ($update->step) {
             UpdateStep::Download => $this->download($update),
@@ -156,155 +196,223 @@ final readonly class UpdateRunner
             UpdateStep::Snapshot => $this->snapshot($update),
             UpdateStep::Migrate => $this->migrate($update),
             UpdateStep::Activate => $this->activate($update),
-            UpdateStep::Verify, UpdateStep::Done => throw new UpdateRejected(sprintf('The update run does not handle the step %s.', $update->step->value)),
+            UpdateStep::Verify, UpdateStep::Done => throw new Unrecoverable(sprintf('a running update is at a step up to Activate, not %s', $update->step->value)),
         };
     }
 
-    private function download(PackageUpdate $update): PackageUpdate
+    private function download(PackageUpdate $update): ?PackageUpdate
     {
+        $sources = $this->sources->all();
+        if ($sources instanceof AllSourcesFailure) {
+            return $this->stepFailed($update, sprintf('The repository sources cannot be read: %s.', $sources->name));
+        }
         $source = null;
-        foreach ($this->sources->all() as $candidate) {
+        foreach ($sources as $candidate) {
             if ($candidate->id === $update->sourceId) {
                 $source = $candidate;
             }
         }
         if (null === $source) {
-            throw new UpdateRejected('The source of the update no longer exists.');
+            return $this->stepFailed($update, 'The source of the update no longer exists.');
         }
-        $archive = $this->workspace->workDirectory($update->id).'/package.zip';
-        $this->repository->download($source->fileUrl($update->entry->location), $archive, $update->entry->size);
-        [$sha256, $size] = $this->workspace->digest($archive);
+        $work = $this->workspace->workDirectory($update->id);
+        if ($work instanceof WorkDirectoryFailure) {
+            return $this->stepFailed($update, ErrorText::ofWorkDirectory($work));
+        }
+        $archive = $work.'/package.zip';
+        $url = $source->fileUrl($update->entry->location);
+        $failure = $this->repository->download($url, $archive, $update->entry->size);
+        if (null !== $failure) {
+            return $this->stepFailed($update, ErrorText::ofDownload($failure, $url, $update->entry->size, $archive));
+        }
+        $digest = $this->workspace->digest($archive);
+        if ($digest instanceof DigestFailure) {
+            return $this->stepFailed($update, ErrorText::ofDigest($digest));
+        }
+        [$sha256, $size] = $digest;
         if ($size !== $update->entry->size || !hash_equals($update->entry->sha256, $sha256)) {
-            throw new UpdateRejected('The archive does not match the size and SHA-256 digest of the index entry.');
+            return $this->stepFailed($update, 'The archive does not match the size and SHA-256 digest of the index entry.');
         }
 
         return $update->withProgress([UpdateRecovery::ARCHIVE => $archive])->at(UpdateStep::Extract);
     }
 
-    private function extract(PackageUpdate $update): PackageUpdate
+    private function extract(PackageUpdate $update): ?PackageUpdate
     {
-        $stage = $this->workspace->workDirectory($update->id).'/stage';
-        $this->workspace->extract(self::required($update, UpdateRecovery::ARCHIVE), $stage, $update->type());
-        ManifestMatch::check($this->workspace->manifest($stage), $update->entry);
+        $archive = $this->required($update, UpdateRecovery::ARCHIVE);
+        if (null === $archive) {
+            return null;
+        }
+        $work = $this->workspace->workDirectory($update->id);
+        if ($work instanceof WorkDirectoryFailure) {
+            return $this->stepFailed($update, ErrorText::ofWorkDirectory($work));
+        }
+        $stage = $work.'/stage';
+        $failure = $this->workspace->extract($archive, $stage, $update->type());
+        if (null !== $failure) {
+            return $this->stepFailed($update, ErrorText::ofExtract($failure));
+        }
+        $manifest = $this->workspace->manifest($stage);
+        if ($manifest instanceof ReadManifestFailure) {
+            return $this->stepFailed($update, ErrorText::ofManifest($manifest));
+        }
+        $mismatch = ManifestMatch::check($manifest, $update->entry);
+        if (null !== $mismatch) {
+            return $this->stepFailed($update, ErrorText::ofManifestCheck($mismatch));
+        }
 
         return $update->withProgress([UpdateRecovery::STAGE => $stage])->at(UpdateStep::Check);
     }
 
-    private function check(PackageUpdate $update): PackageUpdate
+    private function check(PackageUpdate $update): ?PackageUpdate
     {
-        $stage = self::required($update, UpdateRecovery::STAGE);
-        if (PackageType::Core === $update->type()) {
-            if ($this->installation->isDevelopmentRelease()) {
-                throw new UpdateRejected('The development release is never replaced by an update.');
-            }
-            $php = $update->entry->requires['php'] ?? null;
-            if (null !== $php && !Semver::satisfies(PHP_VERSION, $php)) {
-                throw new UpdateRejected(sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
-            }
-        } else {
+        $stage = $this->required($update, UpdateRecovery::STAGE);
+        if (null === $stage) {
+            return null;
+        }
+        if ($this->installation->isDevelopmentRelease()) {
+            return $this->stepFailed($update, 'The development release is never replaced by an update.');
+        }
+        $php = $update->entry->requires['php'] ?? null;
+        if (null !== $php) {
             try {
-                $this->inspector->inspect($stage);
-            } catch (PluginInspectionFailed $failed) {
-                throw new UpdateRejected($failed->getMessage(), 0, $failed);
+                $satisfied = Semver::satisfies(PHP_VERSION, $php);
+            } catch (\UnexpectedValueException) {
+                return $this->stepFailed($update, sprintf('The release requires PHP %s, which is no valid version constraint.', $php));
+            }
+            if (!$satisfied) {
+                return $this->stepFailed($update, sprintf('The release requires PHP %s; this server runs %s.', $php, PHP_VERSION));
             }
         }
         $errors = $this->workspace->compileErrors($stage);
+        if ($errors instanceof CompileErrorsFailure) {
+            return $this->stepFailed($update, ErrorText::ofCompile($errors, $stage));
+        }
         if ([] !== $errors) {
-            throw new UpdateRejected('PHP files do not compile: '.implode('; ', array_slice($errors, 0, 5)));
+            return $this->stepFailed($update, 'PHP files do not compile: '.implode('; ', array_slice($errors, 0, 5)));
         }
 
         return $update->at(UpdateStep::Place);
     }
 
-    private function place(PackageUpdate $update): PackageUpdate
+    private function place(PackageUpdate $update): ?PackageUpdate
     {
-        $stage = self::required($update, UpdateRecovery::STAGE);
-        $placed = PackageType::Core === $update->type()
-            ? $this->workspace->placeRelease($stage, $update->toVersion(), $this->installation->activeRelease()[0])
-            : $this->workspace->placePlugin($stage, $update->packageId(), $update->toVersion(), $this->plugin($update)->path);
+        $stage = $this->required($update, UpdateRecovery::STAGE);
+        if (null === $stage) {
+            return null;
+        }
+        $placed = $this->workspace->placeRelease($stage, $update->toVersion(), $this->installation->activeRelease()[0]);
+        if ($placed instanceof PlaceReleaseFailure) {
+            return $this->stepFailed($update, ErrorText::ofPlace($placed));
+        }
 
         return $update->withProgress([UpdateRecovery::PLACED => $placed])->at(UpdateStep::Pause);
     }
 
-    private function pause(PackageUpdate $update): PackageUpdate
+    private function pause(PackageUpdate $update): ?PackageUpdate
     {
-        $this->installation->pause();
+        $failure = $this->installation->pause();
+        if (null !== $failure) {
+            return $this->stepFailed($update, ErrorText::ofPause($failure));
+        }
 
         return $update->withProgress([UpdateRecovery::PAUSED => '1'])->at(UpdateStep::Snapshot);
     }
 
-    private function snapshot(PackageUpdate $update): PackageUpdate
+    private function snapshot(PackageUpdate $update): ?PackageUpdate
     {
-        $file = $this->workspace->workDirectory($update->id).'/snapshot.php';
-        $this->backup->take(PackageType::Plugin === $update->type() ? $update->packageId() : null, $file);
+        $work = $this->workspace->workDirectory($update->id);
+        if ($work instanceof WorkDirectoryFailure) {
+            return $this->stepFailed($update, ErrorText::ofWorkDirectory($work));
+        }
+        $file = $work.'/snapshot.php';
+        $failure = $this->backup->take($file);
+        if (null !== $failure) {
+            return $this->stepFailed($update, ErrorText::ofTakeBackup($failure, $file));
+        }
 
         return $update->withProgress([UpdateRecovery::SNAPSHOT => $file])->at(UpdateStep::Migrate);
     }
 
-    private function migrate(PackageUpdate $update): PackageUpdate
+    private function migrate(PackageUpdate $update): ?PackageUpdate
     {
-        $placed = self::required($update, UpdateRecovery::PLACED);
-        if (PackageType::Core === $update->type()) {
-            $versions = $this->coreMigrations->migrate($placed);
-        } else {
-            try {
-                $description = $this->inspector->inspect($placed);
-            } catch (PluginInspectionFailed $failed) {
-                throw new UpdateRejected($failed->getMessage(), 0, $failed);
-            }
-            $versions = null === $description->migrationsNamespace || null === $description->migrationsDirectory
-                ? []
-                : $this->pluginMigrations->migrate($update->packageId(), $description->migrationsNamespace, $description->migrationsDirectory);
+        $placed = $this->required($update, UpdateRecovery::PLACED);
+        if (null === $placed) {
+            return null;
+        }
+        $versions = $this->coreMigrations->migrate($placed);
+        if ($versions instanceof MigrateCoreFailure) {
+            return $this->stepFailed($update, ErrorText::ofMigrations($versions));
         }
         $this->logger->info('Update migrations ran', ['package' => $update->packageId(), 'versions' => $versions]);
 
         return $update->at(UpdateStep::Activate);
     }
 
-    private function activate(PackageUpdate $update): PackageUpdate
+    private function activate(PackageUpdate $update): ?PackageUpdate
     {
-        $placed = self::required($update, UpdateRecovery::PLACED);
-        if (PackageType::Core === $update->type()) {
-            [$code, $release] = $this->installation->activeRelease();
-            $update = $update->withProgress([UpdateRecovery::PREVIOUS_CODE => $code, UpdateRecovery::PREVIOUS_RELEASE => $release, UpdateRecovery::ACTIVATED => '1']);
-            // Saved first: a rollback must know the previous release even if the switch breaks off.
-            $this->updates->save($update, $this->clock->now());
-            $this->installation->switchRelease($placed, $update->toVersion());
-        } else {
-            $record = $this->plugin($update);
-            $update = $update->withProgress([UpdateRecovery::PREVIOUS_PATH => $record->path, UpdateRecovery::PREVIOUS_VERSION => $record->version, UpdateRecovery::ACTIVATED => '1']);
-            $this->updates->save($update, $this->clock->now());
-            $this->installation->publishPluginFiles($placed, $update->packageId(), $update->toVersion());
-            $this->registry->save(new PluginRecord($record->id, $update->toVersion(), $record->sourceId, $record->state, $placed, $record->installedAt, $record->failedReason));
+        $placed = $this->required($update, UpdateRecovery::PLACED);
+        if (null === $placed) {
+            return null;
+        }
+        [$code, $release] = $this->installation->activeRelease();
+        $update = $update->withProgress([UpdateRecovery::PREVIOUS_CODE => $code, UpdateRecovery::PREVIOUS_RELEASE => $release, UpdateRecovery::ACTIVATED => '1']);
+        // Saved first: a rollback must know the previous release even if the switch breaks off.
+        if (null !== $this->updates->save($update, $this->clock->now())) {
+            return $this->stepFailed($update, 'The progress of the update cannot be saved.');
+        }
+        $failure = $this->installation->switchRelease($placed, $update->toVersion());
+        if (null !== $failure) {
+            return $this->stepFailed($update, ErrorText::ofSwitch($failure));
         }
 
         $now = $this->clock->now();
         $update = $update->withProgress([UpdateRecovery::VERIFYING_SINCE => (string) $now->getTimestamp()])->withStatus(UpdateStatus::Verifying)->at(UpdateStep::Verify);
-        $this->updates->save($update, $now);
-        $this->installation->pause($update->id);
+        if (null !== $this->updates->save($update, $now)) {
+            return $this->stepFailed($update, 'The progress of the update cannot be saved.');
+        }
+        $paused = $this->installation->pause($update->id);
+        if (null !== $paused) {
+            return $this->stepFailed($update, ErrorText::ofPause($paused));
+        }
         $this->logger->info('Update activated', ['package' => $update->packageId(), 'to' => $update->toVersion()]);
 
         return $update;
     }
 
     /**
-     * @throws UpdateRejected
+     * The saved progress under the key; null if it is missing, which fails
+     * the step.
      */
-    private function plugin(PackageUpdate $update): PluginRecord
+    private function required(PackageUpdate $update, string $key): ?string
     {
-        $record = $this->registry->find($update->packageId());
-        if (null === $record || $record->sourceId !== $update->sourceId) {
-            throw new UpdateRejected('The plugin is no longer installed from the source of the update.');
+        $value = $update->progress($key);
+        if (null === $value) {
+            $this->stepFailed($update, sprintf('The progress of the update has no "%s".', $key));
         }
 
-        return $record;
+        return $value;
     }
 
     /**
-     * @throws UpdateRejected
+     * Whether a failed attempt of the started update is recorded already.
      */
-    private static function required(PackageUpdate $update, string $key): string
+    private function isRecordedAsFailed(PackageUpdate $started): bool
     {
-        return $update->progress($key) ?? throw new UpdateRejected(sprintf('The progress of the update has no "%s".', $key));
+        $saved = $this->updates->find($started->id);
+
+        return $saved instanceof PackageUpdate && $saved->attempts > $started->attempts;
+    }
+
+    /**
+     * Rolls the update back and records the reason as its last error.
+     */
+    private function stepFailed(PackageUpdate $update, string $reason): null
+    {
+        // A step may have saved progress, such as the previous release, before it failed.
+        $saved = $this->updates->find($update->id);
+        $this->recovery->fail($saved instanceof PackageUpdate ? $saved : $update, $reason);
+
+        return null;
     }
 }

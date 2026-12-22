@@ -11,7 +11,8 @@ namespace Kcms\Features\Packages\Domain\Ports;
 interface CoreMigrations
 {
     /**
-     * @return list<string> the versions that ran
+     * @return list<string>|MigrateCoreFailure the versions that ran
      */
-    public function migrate(string $codeDirectory): array;
+    #[\NoDiscard]
+    public function migrate(string $codeDirectory): array|MigrateCoreFailure;
 }

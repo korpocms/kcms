@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Database;
 
+use Kcms\Core\Database\PublicApi\MigrateFailure;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
+use Kcms\Core\Database\PublicApi\PendingMigrationsFailure;
 use Psr\Log\NullLogger;
 
 /**
@@ -56,10 +58,19 @@ final class MigrationRunnerTest extends DatabaseTestCase
         $runner = new MigrationRunner($this->persistence, new NullLogger());
         $core = MigrationSet::core(self::checkoutPaths());
 
-        $runner->migrate($core);
+        self::assertIsList($runner->migrate($core));
 
         self::assertSame([], $runner->pending($core));
         self::assertTrue($this->tableExists('core_migrations'));
         self::assertTrue($this->tableExists('core_log'));
+    }
+
+    public function testAMissingDirectoryIsAFailure(): void
+    {
+        $runner = new MigrationRunner($this->persistence, new NullLogger());
+        $set = new MigrationSet($this->historyTable, __NAMESPACE__.'\Fixtures\Missing', __DIR__.'/Fixtures/Missing');
+
+        self::assertSame(PendingMigrationsFailure::DirectoryMissing, $runner->pending($set));
+        self::assertSame(MigrateFailure::DirectoryMissing, $runner->migrate($set));
     }
 }

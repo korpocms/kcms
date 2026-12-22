@@ -4,17 +4,28 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Packages\DataAccess;
 
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
+use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
+use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\FindUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\OpenUpdatesFailure;
+use Kcms\Features\Packages\Domain\Ports\SaveUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\UpdatesOfPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
+use Psr\Log\LoggerInterface;
 
 /**
  * The rows of packages_update, read and written with plain SQL. The index
  * entry and the progress are JSON columns; times are stored in UTC.
+ *
+ * A failed statement and a stored row that cannot be read are logged
+ * here, with the details the failures leave out.
  */
 final readonly class SqlUpdateStore implements UpdateStore
 {
@@ -22,39 +33,73 @@ final readonly class SqlUpdateStore implements UpdateStore
 
     private const string TIME_FORMAT = 'Y-m-d H:i:s';
 
-    public function __construct(private Persistence $persistence) {}
+    private const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
-    public function ofPackage(string $packageId): array
+    public function __construct(
+        private Persistence $persistence,
+        private LoggerInterface $logger,
+    ) {}
+
+    #[\NoDiscard]
+    public function ofPackage(string $packageId): array|UpdatesOfPackageFailure
     {
-        return array_map(self::update(...), $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' WHERE package_id = ? ORDER BY created_at DESC', [$packageId]));
+        $rows = $this->fetchAll('SELECT * FROM '.self::TABLE.' WHERE package_id = ? ORDER BY created_at DESC', [$packageId]);
+        if (null === $rows) {
+            return UpdatesOfPackageFailure::DatabaseFailed;
+        }
+
+        return $this->updates($rows) ?? UpdatesOfPackageFailure::CorruptRecord;
     }
 
-    public function open(): array
+    #[\NoDiscard]
+    public function open(): array|OpenUpdatesFailure
     {
         $open = array_map(
             static fn (UpdateStatus $status): string => $status->value,
             array_values(array_filter(UpdateStatus::cases(), static fn (UpdateStatus $status): bool => $status->isOpen())),
         );
 
-        return array_map(
-            self::update(...),
-            $this->persistence->fetchAll(
-                'SELECT * FROM '.self::TABLE.' WHERE status IN ('.implode(', ', array_fill(0, count($open), '?')).') ORDER BY created_at, id',
-                $open,
-            ),
+        // Open plugin updates of an earlier release are left alone: plugins are deferred.
+        $rows = $this->fetchAll(
+            'SELECT * FROM '.self::TABLE.' WHERE package_type = ? AND status IN ('.implode(', ', array_fill(0, count($open), '?')).') ORDER BY created_at, id',
+            [PackageType::Core->value, ...$open],
         );
+        if (null === $rows) {
+            return OpenUpdatesFailure::DatabaseFailed;
+        }
+
+        return $this->updates($rows) ?? OpenUpdatesFailure::CorruptRecord;
     }
 
-    public function find(string $id): ?PackageUpdate
+    #[\NoDiscard]
+    public function find(string $id): FindUpdateFailure|PackageUpdate
     {
-        $rows = $this->persistence->fetchAll('SELECT * FROM '.self::TABLE.' WHERE id = ?', [$id]);
+        $rows = $this->fetchAll('SELECT * FROM '.self::TABLE.' WHERE id = ?', [$id]);
+        if (null === $rows) {
+            return FindUpdateFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            return FindUpdateFailure::NotFound;
+        }
 
-        return [] === $rows ? null : self::update($rows[0]);
+        $updates = $this->updates($rows);
+
+        return null === $updates ? FindUpdateFailure::CorruptRecord : $updates[0];
     }
 
-    public function save(PackageUpdate $update, \DateTimeImmutable $now): void
+    #[\NoDiscard]
+    public function save(PackageUpdate $update, \DateTimeImmutable $now): ?SaveUpdateFailure
     {
-        $this->persistence->executeStatement(
+        try {
+            $entry = json_encode(self::entryData($update->entry), self::JSON_FLAGS);
+            $progress = json_encode($update->progress, self::JSON_FLAGS);
+        } catch (\JsonException $error) {
+            $this->logger->error('Update not saved', ['update' => $update->id, 'failure' => SaveUpdateFailure::NotEncodable, 'exception' => $error]);
+
+            return SaveUpdateFailure::NotEncodable;
+        }
+
+        $affected = $this->persistence->executeStatement(
             'INSERT INTO '.self::TABLE.' (id, package_id, package_type, from_version, to_version, source_id, entry, status, step, attempts, last_error, progress, step_started_at, retry_at, created_at, updated_at)'
             .' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             .' ON DUPLICATE KEY UPDATE status = VALUES(status), step = VALUES(step), attempts = VALUES(attempts), last_error = VALUES(last_error),'
@@ -66,26 +111,41 @@ final readonly class SqlUpdateStore implements UpdateStore
                 $update->fromVersion,
                 $update->toVersion(),
                 $update->sourceId,
-                self::json(self::entryData($update->entry)),
+                $entry,
                 $update->status->value,
                 $update->step->value,
                 $update->attempts,
                 $update->lastError,
-                self::json($update->progress),
+                $progress,
                 self::time($update->stepStartedAt),
                 self::time($update->retryAt),
                 self::time($update->createdAt),
                 self::time($now),
             ],
         );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not saved', ['update' => $update->id, 'failure' => $affected]);
+
+            return SaveUpdateFailure::DatabaseFailed;
+        }
+
+        return null;
     }
 
-    public function claim(string $id, UpdateStatus $expected, UpdateStatus $next, \DateTimeImmutable $now): bool
+    #[\NoDiscard]
+    public function claim(string $id, UpdateStatus $expected, UpdateStatus $next, \DateTimeImmutable $now): bool|ClaimUpdateFailure
     {
-        return 1 === $this->persistence->executeStatement(
+        $affected = $this->persistence->executeStatement(
             'UPDATE '.self::TABLE.' SET status = ?, step_started_at = ?, updated_at = ? WHERE id = ? AND status = ?',
             [$next->value, self::time($now), self::time($now), $id, $expected->value],
         );
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error('Update not claimed', ['update' => $id, 'failure' => $affected]);
+
+            return ClaimUpdateFailure::DatabaseFailed;
+        }
+
+        return 1 === $affected;
     }
 
     /**
@@ -106,53 +166,123 @@ final readonly class SqlUpdateStore implements UpdateStore
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return null|list<PackageUpdate> null if a row cannot be read, which is logged
      */
-    private static function update(array $row): PackageUpdate
+    private function updates(array $rows): ?array
+    {
+        $updates = [];
+        foreach ($rows as $row) {
+            $update = self::update($row);
+            if (is_string($update)) {
+                $this->logger->error('Stored update not read', ['update' => is_string($row['id'] ?? null) ? $row['id'] : null, 'column' => $update]);
+
+                return null;
+            }
+            $updates[] = $update;
+        }
+
+        return $updates;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return PackageUpdate|string the update, or the column that is missing or invalid
+     */
+    private static function update(array $row): PackageUpdate|string
     {
         $entry = self::decode($row['entry'] ?? null);
+        $progress = self::decode($row['progress'] ?? null);
+        if (null === $entry) {
+            return 'entry';
+        }
+        if (null === $progress) {
+            return 'progress';
+        }
         $requires = is_array($entry['requires'] ?? null) ? array_filter($entry['requires'], is_string(...)) : [];
         $provides = is_array($entry['provides'] ?? null) ? array_values(array_filter($entry['provides'], is_string(...))) : [];
-        $progress = array_filter(self::decode($row['progress'] ?? null), is_string(...));
+        $progress = array_filter($progress, is_string(...));
+
+        $strings = [];
+        foreach (['id', 'from_version', 'source_id', 'status', 'step'] as $column) {
+            $value = $row[$column] ?? null;
+            if (!is_string($value)) {
+                return $column;
+            }
+            $strings[$column] = $value;
+        }
+        foreach (['id', 'type', 'version', 'location', 'sha256'] as $field) {
+            $value = $entry[$field] ?? null;
+            if (!is_string($value)) {
+                return 'entry';
+            }
+            $strings['entry.'.$field] = $value;
+        }
+        $type = PackageType::tryFrom($strings['entry.type']);
+        $size = $entry['size'] ?? null;
+        if (null === $type || !is_int($size)) {
+            return 'entry';
+        }
+        $status = UpdateStatus::tryFrom($strings['status']);
+        if (null === $status) {
+            return 'status';
+        }
+        $step = UpdateStep::tryFrom($strings['step']);
+        if (null === $step) {
+            return 'step';
+        }
+        $attempts = $row['attempts'] ?? null;
+        if (!is_int($attempts) && !is_string($attempts)) {
+            return 'attempts';
+        }
+        $stepStartedAt = self::parseTime($row['step_started_at'] ?? null);
+        $retryAt = self::parseTime($row['retry_at'] ?? null);
+        $createdAt = self::parseTime($row['created_at'] ?? null);
+        if (false === $stepStartedAt) {
+            return 'step_started_at';
+        }
+        if (false === $retryAt) {
+            return 'retry_at';
+        }
+        if (null === $createdAt || false === $createdAt) {
+            return 'created_at';
+        }
 
         return new PackageUpdate(
-            self::string($row, 'id'),
+            $strings['id'],
             new IndexEntry(
-                self::string($entry, 'id'),
-                PackageType::from(self::string($entry, 'type')),
-                self::string($entry, 'version'),
+                $strings['entry.id'],
+                $type,
+                $strings['entry.version'],
                 array_combine(array_map(strval(...), array_keys($requires)), array_values($requires)),
                 $provides,
-                self::string($entry, 'location'),
-                is_int($entry['size'] ?? null) ? $entry['size'] : throw self::invalid('entry'),
-                self::string($entry, 'sha256'),
+                $strings['entry.location'],
+                $size,
+                $strings['entry.sha256'],
             ),
-            self::string($row, 'from_version'),
-            self::string($row, 'source_id'),
-            UpdateStatus::from(self::string($row, 'status')),
-            UpdateStep::from(self::string($row, 'step')),
-            (int) self::scalar($row, 'attempts'),
+            $strings['from_version'],
+            $strings['source_id'],
+            $status,
+            $step,
+            (int) $attempts,
             is_string($row['last_error'] ?? null) ? $row['last_error'] : null,
             array_combine(array_map(strval(...), array_keys($progress)), array_values($progress)),
-            self::parseTime($row['step_started_at'] ?? null),
-            self::parseTime($row['retry_at'] ?? null),
-            self::parseTime($row['created_at'] ?? null) ?? throw self::invalid('created_at'),
+            $stepStartedAt,
+            $retryAt,
+            $createdAt,
         );
     }
 
     /**
-     * @return array<mixed>
+     * @return null|array<mixed> null if the column holds no JSON object or array
      */
-    private static function decode(mixed $json): array
+    private static function decode(mixed $json): ?array
     {
         $value = is_string($json) ? json_decode($json, true) : null;
 
-        return is_array($value) ? $value : throw self::invalid('JSON column');
-    }
-
-    private static function json(mixed $value): string
-    {
-        return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return is_array($value) ? $value : null;
     }
 
     private static function time(?\DateTimeImmutable $time): ?string
@@ -160,35 +290,32 @@ final readonly class SqlUpdateStore implements UpdateStore
         return $time?->setTimezone(new \DateTimeZone('UTC'))->format(self::TIME_FORMAT);
     }
 
-    private static function parseTime(mixed $value): ?\DateTimeImmutable
+    /**
+     * @return null|\DateTimeImmutable|false null for no time, false for an invalid one
+     */
+    private static function parseTime(mixed $value): \DateTimeImmutable|false|null
     {
-        if (!is_string($value)) {
+        if (null === $value) {
             return null;
         }
 
-        return \DateTimeImmutable::createFromFormat(self::TIME_FORMAT, $value, new \DateTimeZone('UTC')) ?: throw self::invalid('time');
+        return is_string($value) ? \DateTimeImmutable::createFromFormat(self::TIME_FORMAT, $value, new \DateTimeZone('UTC')) : false;
     }
 
     /**
-     * @param array<mixed> $row
+     * @param list<null|int|string> $parameters
+     *
+     * @return null|list<array<string, mixed>> null if the query failed, which is logged
      */
-    private static function string(array $row, string $column): string
+    private function fetchAll(string $sql, array $parameters): ?array
     {
-        return is_string($row[$column] ?? null) ? $row[$column] : throw self::invalid($column);
-    }
+        $rows = $this->persistence->fetchAll($sql, $parameters);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Updates not read', ['failure' => $rows]);
 
-    /**
-     * @param array<mixed> $row
-     */
-    private static function scalar(array $row, string $column): int|string
-    {
-        $value = $row[$column] ?? null;
+            return null;
+        }
 
-        return is_int($value) || is_string($value) ? $value : throw self::invalid($column);
-    }
-
-    private static function invalid(string $column): \UnexpectedValueException
-    {
-        return new \UnexpectedValueException(sprintf('Invalid %s in %s.', $column, self::TABLE));
+        return $rows;
     }
 }

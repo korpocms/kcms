@@ -54,7 +54,7 @@ final readonly class FacadeMethodsCheckPermissions extends MessageRule
         return new LintRuleMessage(
             rule: 'Every public method of a feature facade, except the constructor, calls Security::require() of Core/Security/PublicApi directly in its own body, or carries the #[Unprotected] attribute of the same unit.',
             why: 'The facade is the only way into a feature, for the JSON API, HTML pages, and workflows alike, so the permission check there protects every delivery path (ADR 027). A method without a check exposes protected data or changes as soon as any path calls it. Hiding a button is never access control.',
-            howToFix: 'Call Security::require() with the feature\'s permission before the method reads protected data or changes data. Keep the call in the method itself; a call in a private helper does not count. If the method really is public to everyone, such as data every visitor may read, mark it with #[Unprotected] so that a reviewer sees the decision.',
+            howToFix: 'Call Security::require() with the feature\'s permission before the method reads protected data or changes data, and turn its failure into a failure of the method. Keep the call in the method itself; a call in a private helper does not count. If the method really is public to everyone, such as data every visitor may read, mark it with #[Unprotected] so that a reviewer sees the decision.',
             bad: <<<'PHP'
                 public function deleteMember(string $id): void
                 {
@@ -62,10 +62,15 @@ final readonly class FacadeMethodsCheckPermissions extends MessageRule
                 }
                 PHP,
             good: <<<'PHP'
-                public function deleteMember(string $id): void
+                #[\NoDiscard]
+                public function deleteMember(string $id): ?DeleteMemberFailure
                 {
-                    $this->security->require(MembersPermission::Delete);
-                    $this->members()->delete($id);
+                    $denied = $this->security->require(MembersPermission::Delete);
+                    if (null !== $denied) {
+                        return new DeleteMemberDenied($denied->principalIsAnonymous);
+                    }
+
+                    return $this->members()->delete($id);
                 }
 
                 #[Unprotected]

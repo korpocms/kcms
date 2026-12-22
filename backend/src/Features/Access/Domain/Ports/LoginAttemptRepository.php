@@ -13,11 +13,16 @@ use Kcms\Features\Access\Domain\Model\LoginAttemptKind;
 interface LoginAttemptRepository
 {
     /**
+     * The unexpired failed logins of the subject.
+     *
      * @param string $subjectHash SHA-256 of the account or client address, never the value itself
      */
-    public function unexpiredFailures(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $now): FailedLogins;
+    #[\NoDiscard]
+    public function failedLogins(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $now): FailedLogins|FailedLoginsFailure;
 
-    public function addFailure(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $failedAt, \DateTimeImmutable $expiresAt): void;
+    #[\NoDiscard]
+    public function addFailedLogin(LoginAttemptKind $kind, string $subjectHash, \DateTimeImmutable $failedAt, \DateTimeImmutable $expiresAt): ?AddFailedLoginFailure;
 
-    public function clear(LoginAttemptKind $kind, string $subjectHash): void;
+    #[\NoDiscard]
+    public function clearFailedLogins(LoginAttemptKind $kind, string $subjectHash): ?ClearFailedLoginsFailure;
 }

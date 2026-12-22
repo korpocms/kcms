@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -16,14 +15,15 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
 final class PositionsListRequestHydrator
 {
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): PositionsListRequest
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): HydratePositionsListRequestFailure|PositionsListRequest
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydratePositionsListRequestFailure($violations);
         }
 
         return $result;

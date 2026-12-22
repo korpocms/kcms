@@ -14,12 +14,12 @@ use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\Version;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Psr\Log\NullLogger;
 
 /**
@@ -70,13 +70,13 @@ final class AlphaFourUpgradeTest extends DatabaseTestCase
         if (!is_string($rootPassword) || '' === $rootPassword) {
             self::fail('The test needs DB_ROOT_PASSWORD to create a database: run it with `docker compose run --rm php composer test:integration`.');
         }
-        $this->root = new Persistence(new DatabaseSettings(self::env('DB_HOST'), self::port(), self::env('DB_NAME'), 'root', $rootPassword), sys_get_temp_dir(), developmentMode: true);
+        $this->root = new Persistence(ConfigurationFixtures::database(self::env('DB_HOST'), self::port(), self::env('DB_NAME'), 'root', $rootPassword), sys_get_temp_dir(), developmentMode: true);
         $this->database = 'kcms_test_upgrade_'.bin2hex(random_bytes(4));
         $this->root->connection()->executeStatement('CREATE DATABASE `'.$this->database.'`');
         $this->root->connection()->executeStatement(sprintf("GRANT ALL ON `%s`.* TO '%s'@'%%'", $this->database, self::env('DB_USER')));
 
         $this->upgraded = new Persistence(
-            new DatabaseSettings(self::env('DB_HOST'), self::port(), $this->database, self::env('DB_USER'), self::env('DB_PASSWORD')),
+            ConfigurationFixtures::database(self::env('DB_HOST'), self::port(), $this->database, self::env('DB_USER'), self::env('DB_PASSWORD')),
             sys_get_temp_dir(),
             developmentMode: true,
         );
@@ -106,7 +106,7 @@ final class AlphaFourUpgradeTest extends DatabaseTestCase
         $this->migrateToAlphaFour($core);
         $this->insertAlphaFourData();
 
-        new MigrationRunner($this->upgraded, new NullLogger())->migrate($core);
+        self::assertIsList(new MigrationRunner($this->upgraded, new NullLogger())->migrate($core));
 
         $connection = $this->upgraded->connection();
         $users = $connection->fetchAllAssociativeIndexed('SELECT id, created_at, admin_at, blocked_at FROM access_user');
@@ -162,11 +162,12 @@ final class AlphaFourUpgradeTest extends DatabaseTestCase
     private function login(string $email): array
     {
         // A finished setup (ADR 025): only then are the Access operations routed.
-        new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']);
-        $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
+        $kernel = Kernel::open(
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
             ['DB_NAME' => $this->database] + array_filter(getenv(), is_string(...)),
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         $this->kernels[] = $kernel;
         $body = json_encode(['email' => $email, 'password' => self::PASSWORD], JSON_THROW_ON_ERROR);
         $response = $kernel->respondToApi(new Request('POST', '/api/v1/access.login', ['host' => 'kcms.test', 'origin' => 'https://kcms.test', 'content-type' => 'application/json'], $body, remoteAddress: '192.0.2.10'));

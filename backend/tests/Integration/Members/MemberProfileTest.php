@@ -7,22 +7,28 @@ namespace Kcms\Tests\Integration\Members;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
-use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Kartellverband\Domain\PublicApi\KvProfileView;
+use Kcms\Features\Kartellverband\Domain\PublicApi\ProfileDenied as KvProfileDenied;
+use Kcms\Features\Members\Domain\PublicApi\AccountMember;
+use Kcms\Features\Members\Domain\PublicApi\Directory;
 use Kcms\Features\Members\Domain\PublicApi\DirectoryPerson;
+use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
-use Kcms\Features\Members\Domain\PublicApi\MembersProblem;
+use Kcms\Features\Members\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
- * The profile page's frame, its KV section, and the directory against
- * the database (ADR 036, PRD 005): who sees which profile and person,
- * and who may edit them. The test removes the rows it creates.
+ * The profile page's frame and its KV section against the database
+ * (ADR 036): who sees which profile, and who may edit it. The test
+ * removes the rows it creates.
  *
  * @internal
  *
@@ -39,14 +45,20 @@ final class MemberProfileTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-admin'), ['members.manage', 'members.statusChanges.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage', 'members.statusChanges.manage']));
         $members = $this->members($security);
-        $this->own = $members->saveMember(null, 'Karl', 'Profil')->id;
-        $this->other = $members->saveMember(null, 'Kurt', 'Profil')->id;
-        $this->status = $members->saveStatus(null, 'Profilstatus')->id;
-        $members->addStatusChange($this->own, $this->status, '2020-01-01');
+        $own = $members->saveMember(null, 'Karl', 'Profil');
+        $other = $members->saveMember(null, 'Kurt', 'Profil');
+        $status = $members->saveStatus(null, 'Profilstatus');
+        self::assertInstanceOf(MemberDetails::class, $own);
+        self::assertInstanceOf(MemberDetails::class, $other);
+        self::assertInstanceOf(StatusView::class, $status);
+        $this->own = $own->id;
+        $this->other = $other->id;
+        $this->status = $status->id;
+        self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($this->own, $this->status, '2020-01-01'));
     }
 
     protected function tearDown(): void
@@ -65,39 +77,42 @@ final class MemberProfileTest extends DatabaseTestCase
 
         $profile = $members->profile(null);
 
+        self::assertInstanceOf(MemberProfile::class, $profile);
         self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true], [$profile->id, $profile->name, $profile->status, $profile->isOwn]);
     }
 
     public function testOthersNeedASession(): void
     {
-        self::assertFalse($this->members($this->caller([]))->profile($this->other)->isOwn);
+        $profile = $this->members($this->caller([]))->profile($this->other);
+
+        self::assertInstanceOf(MemberProfile::class, $profile);
+        self::assertFalse($profile->isOwn);
+        self::assertSame(ProfileRefused::UnknownMember, $this->members($this->caller([]))->profile('no-such-member'));
         $visitor = new Security(new NullLogger());
         $visitor->authenticate(Principal::anonymous());
-        $this->expectException(AuthorizationFailed::class);
-        $this->members($visitor)->profile($this->other);
+        self::assertInstanceOf(ProfileDenied::class, $this->members($visitor)->profile($this->other));
     }
 
     public function testThoseWhoLeftOrDiedAreUnknownWithoutViewingMembers(): void
     {
-        $this->members($this->admin())->saveDates($this->other, '2021-05-01', null);
+        self::assertInstanceOf(MemberDetails::class, $this->members($this->admin())->saveDates($this->other, '2021-05-01', null));
 
-        self::assertFalse($this->members($this->caller(['members.view']))->profile($this->other)->isOwn);
+        $profile = $this->members($this->caller(['members.view']))->profile($this->other);
 
-        try {
-            $this->members($this->caller([]))->profile($this->other);
-            self::fail('The profile was shown.');
-        } catch (MembersFailed $failed) {
-            self::assertSame(MembersProblem::UnknownMember, $failed->problem);
-        }
+        self::assertInstanceOf(MemberProfile::class, $profile);
+        self::assertFalse($profile->isOwn);
+        self::assertSame(ProfileRefused::UnknownMember, $this->members($this->caller([]))->profile($this->other));
     }
 
     public function testTheDirectoryShowsThoseWhoLeftOrDiedOnlyToThoseWhoViewMembers(): void
     {
-        $this->members($this->admin())->saveDates($this->other, null, '2022-02-02');
+        self::assertInstanceOf(MemberDetails::class, $this->members($this->admin())->saveDates($this->other, null, '2022-02-02'));
 
         $everyone = $this->members($this->caller([]))->directory();
         $viewer = $this->members($this->caller(['members.view']))->directory();
 
+        self::assertInstanceOf(Directory::class, $everyone);
+        self::assertInstanceOf(Directory::class, $viewer);
         self::assertContains($this->own, array_map(static fn (DirectoryPerson $person): string => $person->id, $everyone->people));
         self::assertNotContains($this->other, array_map(static fn (DirectoryPerson $person): string => $person->id, $everyone->people));
         self::assertFalse($everyone->includesFormer);
@@ -117,35 +132,37 @@ final class MemberProfileTest extends DatabaseTestCase
     {
         $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', ['u-profile-test', $this->own]);
         $members = $this->members($this->admin());
-        self::assertSame($this->status, $members->accountMember('u-profile-test')?->status?->id);
+        $before = $members->accountMember('u-profile-test');
+        self::assertInstanceOf(AccountMember::class, $before);
+        self::assertSame($this->status, $before->status?->id);
 
-        $members->saveDates($this->own, '2021-05-01', null);
+        self::assertInstanceOf(MemberDetails::class, $members->saveDates($this->own, '2021-05-01', null));
 
-        self::assertNull($members->accountMember('u-profile-test')->status);
+        $after = $members->accountMember('u-profile-test');
+        self::assertInstanceOf(AccountMember::class, $after);
+        self::assertNull($after->status);
     }
 
     public function testAnAccountWithoutMemberHasNoOwnProfile(): void
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), []));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), []));
 
-        try {
-            $this->members($security)->profile(null);
-            self::fail('A profile was found.');
-        } catch (MembersFailed $failed) {
-            self::assertSame(MembersProblem::NoOwnMember, $failed->problem);
-        }
+        self::assertSame(ProfileRefused::NoOwnMember, $this->members($security)->profile(null));
     }
 
     public function testTheKvSectionTellsWhetherTheCallerMayEditIt(): void
     {
-        $viewer = new KartellverbandFacade($this->persistence, $this->caller(['kartellverband.own.view']));
-        $editor = new KartellverbandFacade($this->persistence, $this->caller(['kartellverband.own.manage', 'kartellverband.own.view']));
+        $viewer = new KartellverbandFacade($this->persistence, $this->caller(['kartellverband.own.view']), new NullLogger());
+        $editor = new KartellverbandFacade($this->persistence, $this->caller(['kartellverband.own.manage', 'kartellverband.own.view']), new NullLogger());
 
-        self::assertFalse($viewer->profile($this->own)->canEdit);
-        self::assertTrue($editor->profile($this->own)->canEdit);
-        $this->expectException(AuthorizationFailed::class);
-        $editor->profile($this->other);
+        $viewed = $viewer->profile($this->own);
+        $edited = $editor->profile($this->own);
+        self::assertInstanceOf(KvProfileView::class, $viewed);
+        self::assertInstanceOf(KvProfileView::class, $edited);
+        self::assertFalse($viewed->canEdit);
+        self::assertTrue($edited->canEdit);
+        self::assertInstanceOf(KvProfileDenied::class, $editor->profile($this->other));
     }
 
     /**
@@ -156,7 +173,7 @@ final class MemberProfileTest extends DatabaseTestCase
     private function caller(array $permissions): Security
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), $permissions, [MembersFacade::OWN_MEMBER_GROUP.$this->own]));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions, [MembersFacade::OWN_MEMBER_GROUP.$this->own]));
 
         return $security;
     }
@@ -164,13 +181,13 @@ final class MemberProfileTest extends DatabaseTestCase
     private function admin(): Security
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
 
         return $security;
     }
 
     private function members(Security $security): MembersFacade
     {
-        return new MembersFacade($this->persistence, new SystemClock(), $security);
+        return new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
     }
 }

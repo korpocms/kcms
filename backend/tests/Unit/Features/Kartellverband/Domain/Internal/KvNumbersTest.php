@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Kartellverband\Domain\Internal;
 
 use Kcms\Features\Kartellverband\Domain\Internal\KvNumbers;
+use Kcms\Features\Kartellverband\Domain\Internal\NumberOfFailure;
+use Kcms\Features\Kartellverband\Domain\Internal\SetNumberFailure;
 use Kcms\Features\Kartellverband\Domain\Model\KvMembership;
-use Kcms\Features\Kartellverband\Domain\Model\KvNumberRejected;
+use Kcms\Features\Kartellverband\Domain\Ports\DeleteMembershipFailure;
 use Kcms\Features\Kartellverband\Domain\Ports\KvMembershipStore;
+use Kcms\Features\Kartellverband\Domain\Ports\MembershipByNumberFailure;
+use Kcms\Features\Kartellverband\Domain\Ports\MembershipOfMemberFailure;
+use Kcms\Features\Kartellverband\Domain\Ports\SaveMembershipFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,26 +31,30 @@ final class KvNumbersTest extends TestCase
             /** @var array<string, string> */
             private array $numbers = [];
 
-            public function ofMember(string $memberRef): ?KvMembership
+            public function ofMember(string $memberRef): KvMembership|MembershipOfMemberFailure
             {
-                return isset($this->numbers[$memberRef]) ? new KvMembership($memberRef, $this->numbers[$memberRef]) : null;
+                return isset($this->numbers[$memberRef]) ? new KvMembership($memberRef, $this->numbers[$memberRef]) : MembershipOfMemberFailure::NotFound;
             }
 
-            public function byNumber(string $kvNumber): ?KvMembership
+            public function byNumber(string $kvNumber): KvMembership|MembershipByNumberFailure
             {
                 $memberRef = array_search($kvNumber, $this->numbers, true);
 
-                return false === $memberRef ? null : new KvMembership($memberRef, $kvNumber);
+                return false === $memberRef ? MembershipByNumberFailure::NotFound : new KvMembership($memberRef, $kvNumber);
             }
 
-            public function save(KvMembership $membership): void
+            public function save(KvMembership $membership): ?SaveMembershipFailure
             {
                 $this->numbers[$membership->memberRef] = $membership->kvNumber;
+
+                return null;
             }
 
-            public function delete(string $memberRef): void
+            public function delete(string $memberRef): ?DeleteMembershipFailure
             {
                 unset($this->numbers[$memberRef]);
+
+                return null;
             }
         });
     }
@@ -53,7 +62,7 @@ final class KvNumbersTest extends TestCase
     #[DataProvider('validNumbers')]
     public function testAcceptsOneCapitalLetterWithOneToFourDigits(string $number): void
     {
-        $this->numbers->setNumber('m-1', $number);
+        self::assertNull($this->numbers->setNumber('m-1', $number));
 
         self::assertSame(trim($number), $this->numbers->numberOf('m-1'));
     }
@@ -73,9 +82,7 @@ final class KvNumbersTest extends TestCase
     #[DataProvider('malformedNumbers')]
     public function testRefusesMalformedNumbers(string $number): void
     {
-        $this->expectException(KvNumberRejected::class);
-
-        $this->numbers->setNumber('m-1', $number);
+        self::assertSame(SetNumberFailure::Malformed, $this->numbers->setNumber('m-1', $number));
     }
 
     /**
@@ -98,23 +105,18 @@ final class KvNumbersTest extends TestCase
 
     public function testANumberBelongsToOneMember(): void
     {
-        $this->numbers->setNumber('m-1', 'A12');
+        self::assertNull($this->numbers->setNumber('m-1', 'A12'));
 
-        try {
-            $this->numbers->setNumber('m-2', 'A12');
-            self::fail('The number was given twice.');
-        } catch (KvNumberRejected $rejected) {
-            self::assertTrue($rejected->taken);
-        }
-        $this->numbers->setNumber('m-1', 'A12');
+        self::assertSame(SetNumberFailure::Taken, $this->numbers->setNumber('m-2', 'A12'));
+        self::assertNull($this->numbers->setNumber('m-1', 'A12'));
         self::assertSame('A12', $this->numbers->numberOf('m-1'));
     }
 
     public function testAnEmptyNumberRemovesIt(): void
     {
-        $this->numbers->setNumber('m-1', 'A12');
-        $this->numbers->setNumber('m-1', ' ');
+        self::assertNull($this->numbers->setNumber('m-1', 'A12'));
+        self::assertNull($this->numbers->setNumber('m-1', ' '));
 
-        self::assertNull($this->numbers->numberOf('m-1'));
+        self::assertSame(NumberOfFailure::NoNumber, $this->numbers->numberOf('m-1'));
     }
 }

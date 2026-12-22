@@ -6,11 +6,14 @@ namespace Kcms\Tests\Unit\Core\Logging;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Logging\PublicApi\ActivityEvent;
+use Kcms\Core\Logging\PublicApi\FallbackLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\LogEntry;
 use Kcms\Core\Logging\PublicApi\LogSink;
+use Kcms\Core\Logging\PublicApi\WriteLogFailure;
+use Kcms\Core\Result\PublicApi\Failure;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\InvalidArgumentException;
 
 /**
  * @internal
@@ -21,12 +24,12 @@ final class LogTest extends TestCase
 {
     private MemorySink $sink;
 
-    private MemorySink $fallback;
+    private MemoryFallbackSink $fallback;
 
     protected function setUp(): void
     {
         $this->sink = new MemorySink();
-        $this->fallback = new MemorySink();
+        $this->fallback = new MemoryFallbackSink();
     }
 
     public function testEntriesAreWrittenInOneBatchWhenFlushed(): void
@@ -48,8 +51,18 @@ final class LogTest extends TestCase
         self::assertSame('2026-12-21T10:00:00+00:00', $first->time->format(DATE_ATOM));
         self::assertSame('2027-03-21T10:00:00+00:00', $first->expiresAt->format(DATE_ATOM));
         self::assertSame($log->correlationId(), $first->correlation);
-        self::assertSame($first->correlation, $second->correlation);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $first->correlation);
+        self::assertSame('c0ffee', $second->correlation);
+    }
+
+    public function testAnOpenedLogHasARandomCorrelationId(): void
+    {
+        $log = Log::open(new FixedClock(), $this->sink, $this->fallback);
+        $other = Log::open(new FixedClock(), $this->sink, $this->fallback);
+
+        self::assertInstanceOf(Log::class, $log);
+        self::assertInstanceOf(Log::class, $other);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $log->correlationId());
+        self::assertNotSame($log->correlationId(), $other->correlationId());
     }
 
     public function testDebugEntriesAreStoredOnlyInDebugMode(): void
@@ -142,6 +155,33 @@ final class LogTest extends TestCase
         self::assertSame('INF', $context['infinite']);
     }
 
+    public function testFailuresBecomeTheirTypeWithCaseOrFields(): void
+    {
+        $log = $this->log();
+        $log->channel('packages')->warning('Update check failed', ['failure' => TestFailure::SourceUnreachable]);
+        $log->channel('access')->notice('Login throttled', ['failure' => new TestThrottled(
+            new \DateTimeImmutable('2026-01-02T03:04:05+00:00'),
+            3,
+            [TestReason::TooManyAttempts, TestReason::NewDevice],
+            TestReason::TooManyAttempts,
+            'secret-token',
+        )]);
+        $log->flush();
+
+        [$enum, $class] = $this->sink->batches[0];
+        self::assertSame(['failure' => ['type' => TestFailure::class, 'case' => 'SourceUnreachable']], $enum->context);
+        self::assertSame(['failure' => [
+            'type' => TestThrottled::class,
+            'fields' => [
+                'retryAt' => '2026-01-02T03:04:05+00:00',
+                'attempts' => 3,
+                'reasons' => ['TooManyAttempts', 'NewDevice'],
+                'reason' => 'TooManyAttempts',
+                'token' => '[redacted]',
+            ],
+        ]], $class->context);
+    }
+
     public function testActivityEventsCarryTheirCodeParametersAndActor(): void
     {
         $log = $this->log();
@@ -167,11 +207,30 @@ final class LogTest extends TestCase
         [$entry, $failure] = $this->fallback->batches[0];
         self::assertSame('API request handled', $entry->message);
         self::assertSame(['error', 'logging', 'Log sink failed'], [$failure->level, $failure->channel, $failure->message]);
+        self::assertSame(['failure' => ['type' => WriteLogFailure::class, 'case' => 'StoreUnreachable']], $failure->context);
+    }
+
+    public function testEntriesGoToTheFallbackWhenTheSinkCrashes(): void
+    {
+        $this->sink->crash = true;
+        $log = $this->log();
+        $log->channel('http')->info('API request handled');
+
+        try {
+            $log->flush();
+            self::fail('The log must not catch a bug.');
+        } catch (Unrecoverable) {
+        }
+
+        self::assertCount(1, $this->fallback->batches);
+        [$entry, $crash] = $this->fallback->batches[0];
+        self::assertSame('API request handled', $entry->message);
+        self::assertSame(['error', 'logging', 'Log sink crashed'], [$crash->level, $crash->channel, $crash->message]);
     }
 
     public function testEntriesGoToTheFallbackWithoutASink(): void
     {
-        $log = new Log(new FixedClock(), null, $this->fallback);
+        $log = new Log(new FixedClock(), null, $this->fallback, 'c0ffee');
         $log->channel('installation')->info('Setup started');
         $log->flush();
 
@@ -192,9 +251,9 @@ final class LogTest extends TestCase
         self::assertSame(['count' => 5], $batch[1000]->context);
     }
 
-    public function testUnknownLevelsAreRejected(): void
+    public function testUnknownLevelsAreBugs(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         $this->log()->channel('http')->log('loud', 'Message');
     }
@@ -203,13 +262,13 @@ final class LogTest extends TestCase
     {
         self::assertSame('plugin:gallery', $this->log()->channel('plugin:gallery')->channel);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
         $this->log()->channel('Not a channel');
     }
 
     private function log(bool $debug = false): Log
     {
-        return new Log(new FixedClock(), $this->sink, $this->fallback, $debug, 90);
+        return new Log(new FixedClock(), $this->sink, $this->fallback, 'c0ffee', $debug, 90);
     }
 
     private static function failingCall(string $argument): \RuntimeException
@@ -227,6 +286,31 @@ enum TestActivity: string implements ActivityEvent
     case PluginEnabled = 'plugin.enabled';
 }
 
+enum TestFailure implements Failure
+{
+    case SourceUnreachable;
+}
+
+enum TestReason: string
+{
+    case TooManyAttempts = 'too-many-attempts';
+    case NewDevice = 'new-device';
+}
+
+final readonly class TestThrottled implements Failure
+{
+    /**
+     * @param list<TestReason> $reasons
+     */
+    public function __construct(
+        public \DateTimeImmutable $retryAt,
+        public int $attempts,
+        public array $reasons,
+        public TestReason $reason,
+        public string $token,
+    ) {}
+}
+
 final class FixedClock implements Clock
 {
     public function now(): \DateTimeImmutable
@@ -242,16 +326,34 @@ final class MemorySink implements LogSink
 
     public bool $fail = false;
 
+    public bool $crash = false;
+
     public function batchCount(): int
     {
         return count($this->batches);
     }
 
+    public function write(array $entries): ?WriteLogFailure
+    {
+        if ($this->crash) {
+            throw new Unrecoverable('the test sink has a bug');
+        }
+        if ($this->fail) {
+            return WriteLogFailure::StoreUnreachable;
+        }
+        $this->batches[] = $entries;
+
+        return null;
+    }
+}
+
+final class MemoryFallbackSink implements FallbackLogSink
+{
+    /** @var list<list<LogEntry>> */
+    public array $batches = [];
+
     public function write(array $entries): void
     {
-        if ($this->fail) {
-            throw new \RuntimeException('Database gone');
-        }
         $this->batches[] = $entries;
     }
 }

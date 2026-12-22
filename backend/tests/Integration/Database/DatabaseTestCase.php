@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Database;
 
-use Kcms\Core\Configuration\PublicApi\DatabaseSettings;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Database\PublicApi\MigrationRunner;
+use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * Base of the tests that need the database of the Docker environment,
@@ -39,7 +42,7 @@ abstract class DatabaseTestCase extends TestCase
         }
 
         $this->persistence = new Persistence(
-            new DatabaseSettings(
+            ConfigurationFixtures::database(
                 host: $host,
                 port: (int) (getenv('DB_PORT') ?: '3306'),
                 name: (string) getenv('DB_NAME'),
@@ -61,7 +64,15 @@ abstract class DatabaseTestCase extends TestCase
      */
     protected static function checkoutPaths(): InstallationPaths
     {
-        return new InstallationPaths(dirname(__DIR__, 4), sys_get_temp_dir().'/kcms-integration', InstallationPaths::DEVELOPMENT_RELEASE);
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), sys_get_temp_dir().'/kcms-integration', InstallationPaths::DEVELOPMENT_RELEASE);
+    }
+
+    /**
+     * Applies the core migrations of this checkout, as the setup does.
+     */
+    protected function migrateCore(): void
+    {
+        self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
     }
 
     protected function tableExists(string $table): bool

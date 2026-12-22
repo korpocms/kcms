@@ -7,14 +7,12 @@ namespace Kcms\Tests\Integration\System;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
-use Kcms\Core\Database\PublicApi\MigrationRunner;
-use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
-use Psr\Log\NullLogger;
 
 /**
  * The triggers of the System feature through the kernel (ADR 033). Every
@@ -44,14 +42,14 @@ final class SystemApiTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        $this->migrateCore();
         $this->setAsideAccessRows();
         $connection = $this->persistence->connection();
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');
         $connection->executeStatement('DELETE FROM core_scheduler_job');
         $this->data = new TemporaryDirectory();
-        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']);
-        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
     }
 
     protected function tearDown(): void
@@ -169,10 +167,32 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(403, $this->call('v1/system.info.get', token: $token)->status);
     }
 
+    public function testTheProtectedOperationsAnswerWithTheirProblems(): void
+    {
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $forbidden = ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'];
+        $calls = [
+            'v1/system.jobs.run' => [],
+            'v1/system.jobs.run with jobs' => ['jobs' => ['packages.update-check']],
+            'v1/system.info.get' => [],
+        ];
+        foreach ($calls as $name => $body) {
+            self::assertSame($unauthorized, self::body($this->call(explode(' ', $name)[0], $body)), $name);
+        }
+
+        $token = $this->login();
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'Unknown jobs: a.unknown, b.unknown.', 'code' => 1], self::body($this->call('v1/system.jobs.run', ['jobs' => ['a.unknown', 'core.expiry', 'b.unknown']], $token)));
+
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+        foreach ($calls as $name => $body) {
+            self::assertSame($forbidden, self::body($this->call(explode(' ', $name)[0], $body, $token)), $name);
+        }
+    }
+
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
     {
         $token = $this->login();
-        new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]);
+        self::assertNull(new ConfigurationStore($this->data->path.'/tmp')->write('update-pause', ['retryAfter' => 5]));
 
         self::assertSame(200, $this->call('v1/system.tick')->status);
         self::assertSame(self::JOBS, $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job ORDER BY job_id'));
@@ -183,7 +203,7 @@ final class SystemApiTest extends DatabaseTestCase
 
     public function testBeforeTheSetupIsFinishedThereIsNoTick(): void
     {
-        new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'migrated']);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'migrated']));
 
         self::assertSame(404, $this->call('v1/system.tick')->status);
         self::assertSame([], $this->persistence->connection()->fetchFirstColumn('SELECT job_id FROM core_scheduler_job'));
@@ -216,7 +236,8 @@ final class SystemApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel($this->paths(), array_filter(getenv(), is_string(...)));
+        $kernel = Kernel::open($this->paths(), array_filter(getenv(), is_string(...)));
+        self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
 
@@ -225,7 +246,7 @@ final class SystemApiTest extends DatabaseTestCase
 
     private function paths(): InstallationPaths
     {
-        return new InstallationPaths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE);
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE);
     }
 
     /**

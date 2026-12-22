@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Core\Http;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\RequestViolation;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -38,7 +40,7 @@ final class ProblemTest extends TestCase
 
     public function testOnlyBusinessErrorsCarryACode(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(Unrecoverable::class);
 
         new Problem(400, 'Bad Request', 'Invalid', code: 3);
     }
@@ -66,16 +68,40 @@ final class ProblemTest extends TestCase
         self::assertSame('60', $response->header('Retry-After'));
     }
 
+    public function testABodyThatIsNoJsonObjectIsAFailure(): void
+    {
+        foreach ([
+            '' => JsonObjectFailure::EmptyBody,
+            ' ' => JsonObjectFailure::EmptyBody,
+            'not json' => JsonObjectFailure::InvalidJson,
+            str_repeat('[', 65).str_repeat(']', 65) => JsonObjectFailure::InvalidJson,
+            '[1, 2]' => JsonObjectFailure::NotAnObject,
+            '"text"' => JsonObjectFailure::NotAnObject,
+            'null' => JsonObjectFailure::NotAnObject,
+        ] as $body => $failure) {
+            self::assertSame($failure, new Request('POST', '/api/v1/members.get', body: (string) $body)->jsonObject(), var_export($body, true));
+        }
+    }
+
     public function testABodyThatIsNoJsonObjectIsABadRequest(): void
     {
-        foreach (['', 'not json', '[1, 2]', '"text"', 'null'] as $body) {
-            try {
-                new Request('POST', '/api/v1/members.get', body: $body)->jsonObject();
-                self::fail(sprintf('The body %s was accepted.', var_export($body, true)));
-            } catch (HttpProblem $problem) {
-                self::assertSame(400, $problem->problem->status);
-            }
-        }
+        self::assertSame(
+            '{"type":"about:blank","title":"Bad Request","status":400,"detail":"The request body must be a JSON object, also when it is empty ({})."}',
+            Problem::fromJsonObjectFailure(JsonObjectFailure::EmptyBody)->toResponse()->body,
+        );
+        self::assertSame('The request body is not valid JSON.', Problem::fromJsonObjectFailure(JsonObjectFailure::InvalidJson)->detail);
+        self::assertSame('The request body must be a JSON object.', Problem::fromJsonObjectFailure(JsonObjectFailure::NotAnObject)->detail);
+    }
+
+    public function testInvalidRequestBodiesListTheirViolations(): void
+    {
+        $response = Problem::fromViolations([new RequestViolation('/name', 'is required')])->toResponse();
+
+        self::assertSame(400, $response->status);
+        self::assertSame(
+            '{"type":"about:blank","title":"Bad Request","status":400,"detail":"The request body does not match the request schema.","errors":[{"pointer":"/name","detail":"is required"}]}',
+            $response->body,
+        );
     }
 
     public function testAJsonObjectIsRead(): void

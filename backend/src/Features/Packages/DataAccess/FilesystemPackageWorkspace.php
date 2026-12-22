@@ -5,15 +5,31 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\DataAccess;
 
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Model\PackageType;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\ArchiveEntryDefect;
+use Kcms\Features\Packages\Domain\Ports\ArchiveEntryOutsideRoleDirectories;
+use Kcms\Features\Packages\Domain\Ports\ArchiveEntryRejected;
+use Kcms\Features\Packages\Domain\Ports\ArchiveLimit;
+use Kcms\Features\Packages\Domain\Ports\ArchiveLimitExceeded;
+use Kcms\Features\Packages\Domain\Ports\CompileErrorsFailure;
+use Kcms\Features\Packages\Domain\Ports\DigestFailure;
+use Kcms\Features\Packages\Domain\Ports\ExtractDirectoryFailed;
+use Kcms\Features\Packages\Domain\Ports\ExtractDirectoryProblem;
+use Kcms\Features\Packages\Domain\Ports\ExtractPackageError;
+use Kcms\Features\Packages\Domain\Ports\ExtractPackageFailure;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
+use Kcms\Features\Packages\Domain\Ports\PlaceReleaseFailure;
+use Kcms\Features\Packages\Domain\Ports\PlaceReleaseProblem;
+use Kcms\Features\Packages\Domain\Ports\ReadManifestFailure;
+use Kcms\Features\Packages\Domain\Ports\RemoveInstalledFailure;
+use Kcms\Features\Packages\Domain\Ports\RemoveWorkDirectoryFailure;
+use Kcms\Features\Packages\Domain\Ports\WorkDirectoryFailure;
 
 /**
  * The files of updates: work directories in tmp/updates/<update id>/ of
  * the data directory, and the version directories of installed code in
- * releases/<version>/ and plugins/<id>/<version>/ of the packages
- * directory (ADR 017, ADR 025).
+ * releases/<version>/ of the packages directory (ADR 017, ADR 025).
  *
  * Archives are extracted entry by entry, never with ZipArchive::extractTo,
  * after every entry was checked: no absolute paths, backslashes, "." or
@@ -34,7 +50,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
 
     private const array ROLE_DIRECTORIES = [
         'core' => ['backend', 'public'],
-        'plugin' => ['backend', 'frontend', 'assets'],
     ];
 
     private const int MAX_ENTRIES = 50_000;
@@ -50,140 +65,174 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
 
     public function __construct(private InstallationPaths $paths) {}
 
-    public function workDirectory(string $updateId): string
+    #[\NoDiscard]
+    public function workDirectory(string $updateId): string|WorkDirectoryFailure
     {
         $directory = $this->paths->tmpDirectory().'/updates/'.self::name($updateId);
-        self::makeDirectory($directory);
 
-        return $directory;
+        return self::makeDirectory($directory) ? $directory : new WorkDirectoryFailure($directory);
     }
 
-    public function removeWorkDirectory(string $updateId): void
+    #[\NoDiscard]
+    public function removeWorkDirectory(string $updateId): ?RemoveWorkDirectoryFailure
     {
-        self::remove($this->paths->tmpDirectory().'/updates/'.self::name($updateId));
+        return self::remove($this->paths->tmpDirectory().'/updates/'.self::name($updateId)) ? null : RemoveWorkDirectoryFailure::NotRemoved;
     }
 
-    public function digest(string $file): array
+    #[\NoDiscard]
+    public function digest(string $file): array|DigestFailure
     {
-        $sha256 = hash_file('sha256', $file);
-        $size = filesize($file);
+        $sha256 = @hash_file('sha256', $file);
+        $size = @filesize($file);
         if (false === $sha256 || false === $size) {
-            throw new UpdateRejected('The downloaded archive cannot be read.');
+            return DigestFailure::FileUnreadable;
         }
 
         return [$sha256, $size];
     }
 
-    public function extract(string $archive, string $directory, PackageType $type): void
+    #[\NoDiscard]
+    public function extract(string $archive, string $directory, PackageType $type): ?ExtractPackageFailure
     {
         $zip = new \ZipArchive();
-        if (true !== $zip->open($archive, \ZipArchive::RDONLY | \ZipArchive::CHECKCONS)) {
-            throw new UpdateRejected('The archive is not a valid ZIP file.');
+        if (true !== @$zip->open($archive, \ZipArchive::RDONLY | \ZipArchive::CHECKCONS)) {
+            return ExtractPackageError::NotZip;
         }
 
         try {
-            self::remove($directory);
-            self::makeDirectory($directory);
-            $entries = $this->checkedEntries($zip, $type);
-            foreach ($entries as $index => $name) {
-                $target = $directory.'/'.$name;
-                if (str_ends_with($name, '/')) {
-                    self::makeDirectory($target);
-
-                    continue;
-                }
-                self::makeDirectory(dirname($target));
-                $source = $zip->getStream($name);
-                $sink = @fopen($target, 'xb');
-                if (false === $source || false === $sink) {
-                    throw new UpdateRejected(sprintf('The archive entry %d cannot be extracted.', $index));
-                }
-                $copied = stream_copy_to_stream($source, $sink);
-                fclose($source);
-                fclose($sink);
-                if (false === $copied) {
-                    throw new UpdateRejected(sprintf('The archive entry %s cannot be extracted; the disk may be full.', $name));
-                }
-            }
+            return $this->extractEntries($zip, $directory, $type);
         } finally {
             $zip->close();
         }
     }
 
-    public function manifest(string $directory): array
+    #[\NoDiscard]
+    public function manifest(string $directory): array|ReadManifestFailure
     {
         $file = $directory.'/'.self::MANIFEST;
         $json = is_file($file) && filesize($file) <= self::MAX_MANIFEST_BYTES ? @file_get_contents($file) : false;
         if (false === $json) {
-            throw new UpdateRejected('The package has no readable manifest at its root.');
+            return ReadManifestFailure::Unreadable;
         }
 
-        try {
-            $manifest = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
-        } catch (\JsonException $error) {
-            throw new UpdateRejected('The manifest is not valid JSON: '.$error->getMessage());
+        $manifest = json_decode($json, true, 16);
+        if (null === $manifest && JSON_ERROR_NONE !== json_last_error()) {
+            return ReadManifestFailure::NotJson;
         }
 
-        return is_array($manifest) ? $manifest : throw new UpdateRejected('The manifest must be a JSON object.');
+        return is_array($manifest) ? $manifest : ReadManifestFailure::NotObject;
     }
 
-    public function compileErrors(string $directory): array
+    #[\NoDiscard]
+    public function compileErrors(string $directory): array|CompileErrorsFailure
     {
         $useOpcache = self::opcacheEnabled();
         $errors = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if (!$file instanceof \SplFileInfo || !$file->isFile() || 'php' !== $file->getExtension()) {
-                continue;
-            }
-            $relative = substr($file->getPathname(), strlen($directory) + 1);
 
-            try {
-                if ($useOpcache) {
-                    if (!@opcache_compile_file($file->getPathname())) {
-                        $errors[] = $relative.': '.(error_get_last()['message'] ?? 'does not compile');
-                    }
-                } else {
-                    token_get_all((string) file_get_contents($file->getPathname()), TOKEN_PARSE);
+        try {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || !$file->isFile() || 'php' !== $file->getExtension()) {
+                    continue;
                 }
-            } catch (\ParseError $error) {
-                $errors[] = sprintf('%s:%d: %s', $relative, $error->getLine(), $error->getMessage());
+                $relative = substr($file->getPathname(), strlen($directory) + 1);
+                $error = self::compileError($file->getPathname(), $useOpcache);
+                if (null !== $error) {
+                    $errors[] = $relative.$error;
+                }
             }
+        } catch (\UnexpectedValueException) {
+            return CompileErrorsFailure::FilesUnreadable;
         }
 
         return $errors;
     }
 
-    public function placeRelease(string $stage, string $version, string $activeCodeDirectory): string
+    #[\NoDiscard]
+    public function placeRelease(string $stage, string $version, string $activeCodeDirectory): PlaceReleaseFailure|string
     {
-        return $this->place($stage, $this->paths->packagesDirectory().'/releases/'.self::name($version), $activeCodeDirectory);
+        $target = $this->paths->packagesDirectory().'/releases/'.self::name($version);
+        if (realpath($target) === realpath($activeCodeDirectory) && false !== realpath($activeCodeDirectory)) {
+            return new PlaceReleaseFailure(PlaceReleaseProblem::ActiveVersion, $target);
+        }
+        if (!self::remove($target)) {
+            return new PlaceReleaseFailure(PlaceReleaseProblem::NotCleared, $target);
+        }
+        if (!self::makeDirectory(dirname($target))) {
+            return new PlaceReleaseFailure(PlaceReleaseProblem::DirectoryNotCreated, dirname($target));
+        }
+        if (!@rename($stage, $target)) {
+            return new PlaceReleaseFailure(PlaceReleaseProblem::NotMoved, $target);
+        }
+
+        return $target;
     }
 
-    public function placePlugin(string $stage, string $pluginId, string $version, string $activeDirectory): string
-    {
-        return $this->place($stage, $this->paths->packagesDirectory().'/plugins/'.self::name($pluginId).'/'.self::name($version), $activeDirectory);
-    }
-
-    public function removeInstalled(string $directory): void
+    #[\NoDiscard]
+    public function removeInstalled(string $directory): ?RemoveInstalledFailure
     {
         $packages = realpath($this->paths->packagesDirectory());
         $active = $this->paths->codeDirectory;
         $real = realpath($directory);
         if (false === $real || false === $packages || !str_starts_with($real, $packages.'/') || $real === realpath($active)) {
-            return;
+            return null;
         }
-        self::remove($real);
+
+        return self::remove($real) ? null : RemoveInstalledFailure::NotRemoved;
     }
 
     /**
-     * @return array<int, string> the checked entry names by index
-     *
-     * @throws UpdateRejected
+     * Extracts the checked entries into the emptied directory.
      */
-    private function checkedEntries(\ZipArchive $zip, PackageType $type): array
+    #[\NoDiscard]
+    private function extractEntries(\ZipArchive $zip, string $directory, PackageType $type): ?ExtractPackageFailure
+    {
+        if (!self::remove($directory)) {
+            return new ExtractDirectoryFailed(ExtractDirectoryProblem::NotCleared, $directory);
+        }
+        if (!self::makeDirectory($directory)) {
+            return new ExtractDirectoryFailed(ExtractDirectoryProblem::NotCreated, $directory);
+        }
+        $entries = $this->checkedEntries($zip, $type);
+        if (!is_array($entries)) {
+            return $entries;
+        }
+        foreach ($entries as $index => $name) {
+            $target = $directory.'/'.$name;
+            if (str_ends_with($name, '/')) {
+                if (!self::makeDirectory($target)) {
+                    return new ExtractDirectoryFailed(ExtractDirectoryProblem::NotCreated, $target);
+                }
+
+                continue;
+            }
+            if (!self::makeDirectory(dirname($target))) {
+                return new ExtractDirectoryFailed(ExtractDirectoryProblem::NotCreated, dirname($target));
+            }
+            $source = $zip->getStream($name);
+            $sink = @fopen($target, 'xb');
+            if (false === $source || false === $sink) {
+                return new ArchiveEntryRejected(ArchiveEntryDefect::NotExtracted, $index, $name);
+            }
+            $copied = stream_copy_to_stream($source, $sink);
+            fclose($source);
+            fclose($sink);
+            if (false === $copied) {
+                return new ArchiveEntryRejected(ArchiveEntryDefect::NotWritten, $index, $name);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, string>|ExtractPackageFailure the checked entry names by index
+     */
+    #[\NoDiscard]
+    private function checkedEntries(\ZipArchive $zip, PackageType $type): array|ExtractPackageFailure
     {
         if ($zip->numFiles > self::MAX_ENTRIES) {
-            throw new UpdateRejected(sprintf('The archive has more than %d entries.', self::MAX_ENTRIES));
+            return new ArchiveLimitExceeded(ArchiveLimit::Entries, self::MAX_ENTRIES);
         }
         $roleDirectories = self::ROLE_DIRECTORIES[$type->value];
         $entries = [];
@@ -192,34 +241,52 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
         for ($index = 0; $index < $zip->numFiles; ++$index) {
             $stat = $zip->statIndex($index);
             if (false === $stat) {
-                throw new UpdateRejected(sprintf('The archive entry %d cannot be read.', $index));
+                return new ArchiveEntryRejected(ArchiveEntryDefect::Unreadable, $index, '');
             }
             $name = $stat['name'];
             if (!self::isSafeName($name)) {
-                throw new UpdateRejected(sprintf('The archive entry %d has an unsafe path.', $index));
+                return new ArchiveEntryRejected(ArchiveEntryDefect::UnsafePath, $index, $name);
             }
             $system = 0;
             $attributes = 0;
             if ($zip->getExternalAttributesIndex($index, $system, $attributes) && \ZipArchive::OPSYS_UNIX === $system && is_int($attributes) && self::TYPE_LINK === (($attributes >> 16) & self::TYPE_MASK)) {
-                throw new UpdateRejected(sprintf('The archive entry %s is a symbolic link.', $name));
+                return new ArchiveEntryRejected(ArchiveEntryDefect::SymbolicLink, $index, $name);
             }
             $root = explode('/', $name)[0];
             if (self::MANIFEST === $name) {
                 $hasManifest = true;
             } elseif (!in_array($root, $roleDirectories, true) || $root === $name) {
-                throw new UpdateRejected(sprintf('The archive entry %s is outside the role directories %s.', $name, implode(', ', $roleDirectories)));
+                return new ArchiveEntryOutsideRoleDirectories($name, $roleDirectories);
             }
             $total += $stat['size'];
             if ($total > self::MAX_EXTRACTED_BYTES) {
-                throw new UpdateRejected(sprintf('The archive extracts to more than %d bytes.', self::MAX_EXTRACTED_BYTES));
+                return new ArchiveLimitExceeded(ArchiveLimit::ExtractedBytes, self::MAX_EXTRACTED_BYTES);
             }
             $entries[$index] = $name;
         }
         if (!$hasManifest) {
-            throw new UpdateRejected('The archive has no '.self::MANIFEST.' at its root; packages have no top-level folder.');
+            return ExtractPackageError::ManifestMissing;
         }
 
         return $entries;
+    }
+
+    /**
+     * The compile error of one file, as the text after its relative path,
+     * or null if it compiles.
+     */
+    private static function compileError(string $file, bool $useOpcache): ?string
+    {
+        try {
+            if ($useOpcache) {
+                return @opcache_compile_file($file) ? null : ': '.(error_get_last()['message'] ?? 'does not compile');
+            }
+            token_get_all((string) @file_get_contents($file), TOKEN_PARSE);
+        } catch (\ParseError $error) {
+            return sprintf(':%d: %s', $error->getLine(), $error->getMessage());
+        }
+
+        return null;
     }
 
     private static function isSafeName(string $name): bool
@@ -237,23 +304,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
         return true;
     }
 
-    /**
-     * @throws UpdateRejected
-     */
-    private function place(string $stage, string $target, string $active): string
-    {
-        if (realpath($target) === realpath($active) && false !== realpath($active)) {
-            throw new UpdateRejected('The version to install is the active one.');
-        }
-        self::remove($target);
-        self::makeDirectory(dirname($target));
-        if (!@rename($stage, $target)) {
-            throw new UpdateRejected(sprintf('Cannot move the staged package to %s.', $target));
-        }
-
-        return $target;
-    }
-
     private static function opcacheEnabled(): bool
     {
         if (!function_exists('opcache_compile_file') || !function_exists('opcache_get_status')) {
@@ -264,41 +314,58 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
         return is_array($status) && true === ($status['opcache_enabled'] ?? false);
     }
 
+    /**
+     * The name as a directory name. Callers pass update IDs and checked
+     * SemVer versions only.
+     */
     private static function name(string $name): string
     {
         if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/', $name)) {
-            throw new \InvalidArgumentException(sprintf('Invalid directory name "%s".', $name));
+            throw new Unrecoverable(sprintf('the directory name "%s" is an update ID or a checked version', $name));
         }
 
         return $name;
     }
 
-    private static function makeDirectory(string $directory): void
+    /**
+     * @return bool whether the directory exists afterwards
+     */
+    private static function makeDirectory(string $directory): bool
     {
-        if (!is_dir($directory) && !@mkdir($directory, 0o770, true) && !is_dir($directory)) {
-            throw new UpdateRejected(sprintf('Cannot create the directory %s.', $directory));
-        }
+        return is_dir($directory) || @mkdir($directory, 0o770, true) || is_dir($directory);
     }
 
-    private static function remove(string $path): void
+    /**
+     * Removes a file or a directory tree.
+     *
+     * @return bool whether nothing is left at the path
+     */
+    private static function remove(string $path): bool
     {
         if (is_link($path) || is_file($path)) {
             @unlink($path);
 
-            return;
+            return !file_exists($path) && !is_link($path);
         }
         if (!is_dir($path)) {
-            return;
+            return true;
         }
-        $entries = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($entries as $entry) {
-            if ($entry instanceof \SplFileInfo) {
-                $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+
+        try {
+            $entries = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST,
+            );
+            foreach ($entries as $entry) {
+                if ($entry instanceof \SplFileInfo) {
+                    $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+                }
             }
+        } catch (\UnexpectedValueException) {
+            // A directory that cannot be opened stays; the check below reports it.
         }
         @rmdir($path);
+
+        return !file_exists($path);
     }
 }

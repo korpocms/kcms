@@ -1,0 +1,8 @@
+{
+  "matrixId": "ARCH-37",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/ItemArchive.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemArchive::status() returns Kcms\\Features\\Gamma\\Domain\\Internal\\ItemMissing, which other functions return too." },
+    { "file": "Features/Gamma/Domain/Internal/ItemSource.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemSource::find() returns Kcms\\Features\\Gamma\\Domain\\Internal\\ItemMissing, which other functions return too." },
+    { "file": "Features/Gamma/Domain/Internal/ItemStore.php", "message": "Kcms\\Features\\Gamma\\Domain\\Internal\\ItemStore::find() returns Kcms\\Features\\Gamma\\Domain\\Internal\\ItemMissing, which other functions return too." }
+  ]
+}

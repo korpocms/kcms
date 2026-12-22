@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
-use Kcms\Core\Security\PublicApi\AuthorizationFailed;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 
 /**
  * An error response in the problem details format of RFC 9457
@@ -31,10 +31,10 @@ final readonly class Problem
         public array $headers = [],
     ) {
         if ($status < 400 || $status > 599) {
-            throw new \InvalidArgumentException(sprintf('A problem needs an error status, not %d.', $status));
+            throw new Unrecoverable(sprintf('Problems have an error status, but %d is none.', $status));
         }
         if (null !== $code && 422 !== $status) {
-            throw new \InvalidArgumentException('Only business errors (422) carry a code.');
+            throw new Unrecoverable('only business errors (422) carry a code');
         }
     }
 
@@ -47,14 +47,28 @@ final readonly class Problem
     }
 
     /**
-     * A request body that does not match its request schema (ADR 032),
-     * with every invalid field.
+     * A request body that is no JSON object (ADR 032).
      */
-    public static function fromValidationFailure(RequestValidationFailed $failure): self
+    public static function fromJsonObjectFailure(JsonObjectFailure $failure): self
+    {
+        return self::badRequest(match ($failure) {
+            JsonObjectFailure::EmptyBody => 'The request body must be a JSON object, also when it is empty ({}).',
+            JsonObjectFailure::InvalidJson => 'The request body is not valid JSON.',
+            JsonObjectFailure::NotAnObject => 'The request body must be a JSON object.',
+        });
+    }
+
+    /**
+     * A request body that does not match its request schema (ADR 032),
+     * with every invalid field, as the generated hydrators report them.
+     *
+     * @param list<RequestViolation> $violations
+     */
+    public static function fromViolations(array $violations): self
     {
         return self::badRequest(
             'The request body does not match the request schema.',
-            array_map(static fn (RequestViolation $violation): array => ['pointer' => $violation->pointer, 'detail' => $violation->detail], $failure->violations),
+            array_map(static fn (RequestViolation $violation): array => ['pointer' => $violation->pointer, 'detail' => $violation->detail], $violations),
         );
     }
 
@@ -69,13 +83,14 @@ final readonly class Problem
     }
 
     /**
-     * A failed permission check (ADR 027): 401 for an anonymous principal,
+     * A failed permission check (ADR 027), as the facade failure of
+     * Security::require() reports it: 401 for an anonymous principal,
      * which a session might give the permission, 403 for a user. The
      * permission name is not revealed.
      */
-    public static function fromAuthorizationFailure(AuthorizationFailed $failure): self
+    public static function permissionDenied(bool $principalIsAnonymous): self
     {
-        return $failure->principalIsAnonymous ? self::unauthorized() : self::forbidden();
+        return $principalIsAnonymous ? self::unauthorized() : self::forbidden();
     }
 
     public static function notFound(string $detail = 'This operation does not exist.'): self

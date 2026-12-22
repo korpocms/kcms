@@ -43,76 +43,84 @@
         }
       },
       "core": {
-        "Clock": { "layer": "cross-cutting", "uses": [] },
-        "Configuration": { "layer": "data-access", "uses": [] },
-        "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration"] },
-        "Security": { "layer": "cross-cutting", "uses": ["Logging"] },
-        "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
-        "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
-        "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock"] },
+        "Result": { "layer": "foundation", "uses": [] },
+        "Clock": { "layer": "cross-cutting", "uses": ["Result"] },
+        "Configuration": { "layer": "data-access", "uses": ["Result"] },
+        "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration", "Result"] },
+        "Security": { "layer": "cross-cutting", "uses": ["Logging", "Result"] },
+        "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
+        "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
+        "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Mail": {
           "layer": "data-access",
-          "uses": ["Configuration", "Logging", "Clock", "Database", "Rendering"]
+          "uses": ["Configuration", "Logging", "Clock", "Database", "Rendering", "Result"]
         },
         "Scheduler": {
           "layer": "data-access",
-          "uses": ["Configuration", "Logging", "Clock", "Database"]
+          "uses": ["Configuration", "Logging", "Clock", "Database", "Result"]
         },
         "PluginDiscovery": {
           "layer": "data-access",
           "restricted": true,
-          "uses": ["Configuration", "Storage", "Logging"],
+          "uses": ["Configuration", "Storage", "Logging", "Result"],
           "packages": ["package:plugin-api"]
         },
         "Http": {
           "layer": "presentation",
-          "uses": ["Configuration", "Logging", "Clock", "Security"]
+          "uses": ["Configuration", "Logging", "Clock", "Security", "Result"]
         },
-        "Rendering": { "layer": "presentation", "uses": ["Logging"] }
+        "Rendering": { "layer": "presentation", "uses": ["Logging", "Result"] }
       },
       "allow": {
         "feature:presentation.api-entry": [
           "feature:presentation.api",
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.html-entry": [
           "feature:presentation.html-view-models",
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.api": [
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.media-entry": [
           "feature:presentation.media",
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.media": [
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:presentation.html-view-models": [
           "feature:presentation.html-views",
           "feature:domain.public-api",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
-        "feature:presentation.html-views": ["core:Rendering"],
+        "feature:presentation.html-views": ["core:Rendering", "core:layer:foundation"],
         "feature:domain.public-api": [
           "feature:domain.assembly",
           "feature:domain.internal",
           "feature:domain.extensions",
           "feature:domain.model",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:domain.assembly": [
           "feature:domain.internal",
@@ -121,22 +129,25 @@
           "feature:domain.model",
           "feature:data-access",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "feature:domain.internal": [
           "feature:domain.ports",
           "feature:domain.extensions",
           "feature:domain.model",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
-        "feature:domain.ports": ["feature:domain.model"],
-        "feature:domain.extensions": [],
-        "feature:domain.model": [],
+        "feature:domain.ports": ["feature:domain.model", "core:layer:foundation"],
+        "feature:domain.extensions": ["core:layer:foundation"],
+        "feature:domain.model": ["core:layer:foundation"],
         "feature:data-access": [
           "feature:domain.ports",
           "feature:domain.model",
           "core:layer:data-access",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "app:composition": [
           "app:presentation",
@@ -150,23 +161,27 @@
           "core:layer:presentation",
           "core:layer:data-access",
           "core:layer:cross-cutting",
+          "core:layer:foundation",
           "package:plugin-api"
         ],
         "app:presentation": [
           "app:workflows",
           "core:layer:presentation",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "app:workflows": [
           "feature:domain.public-api",
           "feature:domain.extensions",
-          "core:layer:cross-cutting"
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
         ],
         "app:plugins": [
           "feature:domain.public-api",
           "feature:domain.extensions",
           "core:PluginDiscovery",
           "core:layer:cross-cutting",
+          "core:layer:foundation",
           "package:plugin-api"
         ]
       }

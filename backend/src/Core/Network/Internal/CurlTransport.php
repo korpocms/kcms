@@ -19,11 +19,10 @@ final readonly class CurlTransport
      * @param array<string, string>  $headers
      * @param null|resource          $sink      the stream the body is written to; collected in memory if null
      *
-     * @return array{status: int, location: ?string, body: string}
-     *
-     * @throws RequestFailed
+     * @return array{status: int, location: ?string, body: string}|SendFailure
      */
-    public function get(TargetUrl $url, array $addresses, array $headers, mixed $sink, int $maxBytes, int $timeoutSeconds): array
+    #[\NoDiscard]
+    public function send(TargetUrl $url, array $addresses, array $headers, mixed $sink, int $maxBytes, int $timeoutSeconds): array|SendFailure
     {
         $handle = curl_init();
         $body = '';
@@ -71,13 +70,18 @@ final readonly class CurlTransport
 
         $completed = curl_exec($handle);
         $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        $error = curl_error($handle);
+        $error = curl_errno($handle);
 
         if ($tooLarge) {
-            throw RequestFailed::unreachable(sprintf('The response of %s is larger than %d bytes.', $url->origin(), $maxBytes));
+            return SendFailure::TooLarge;
         }
         if (false === $completed) {
-            throw RequestFailed::unreachable(sprintf('%s: %s', $url->origin(), $error));
+            return match ($error) {
+                CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT => SendFailure::ConnectionFailed,
+                CURLE_SSL_CONNECT_ERROR, CURLE_SSL_PEER_CERTIFICATE, CURLE_SSL_CERTPROBLEM, CURLE_SSL_CIPHER, CURLE_SSL_CACERT_BADFILE => SendFailure::TlsFailed,
+                CURLE_OPERATION_TIMEDOUT => SendFailure::TimedOut,
+                default => SendFailure::TransferFailed,
+            };
         }
 
         return ['status' => $status, 'location' => $location, 'body' => $body];

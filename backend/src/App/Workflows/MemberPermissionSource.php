@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Kcms\App\Workflows;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Access\Domain\Extensions\GrantsForFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Extensions\SourceGrants;
+use Kcms\Features\Members\Domain\PublicApi\AccountMemberFailure;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 
@@ -26,11 +29,20 @@ final readonly class MemberPermissionSource implements PermissionSource
         private Clock $clock,
     ) {}
 
-    public function grantsFor(string $userId): SourceGrants
+    #[\NoDiscard]
+    public function grantsFor(string $userId): GrantsForFailure|SourceGrants
     {
         $member = $this->members->accountMember($userId);
-        if (null === $member) {
-            return new SourceGrants();
+        if ($member instanceof AccountMemberFailure) {
+            return match ($member) {
+                AccountMemberFailure::NotLinked => new SourceGrants(),
+                AccountMemberFailure::DatabaseFailed => GrantsForFailure::SourceFailed,
+            };
+        }
+
+        $positions = $this->semesters->positionsHeldOn($member->id, $this->clock->now()->format('Y-m-d'));
+        if ($positions instanceof PositionsHeldOnFailure) {
+            return GrantsForFailure::SourceFailed;
         }
 
         return new SourceGrants([], [
@@ -38,7 +50,7 @@ final readonly class MemberPermissionSource implements PermissionSource
             ...null === $member->status ? [] : [new NamedGroup('members.status:'.$member->status->id, $member->status->displayName, 'Status')],
             ...array_map(
                 static fn (PositionView $position): NamedGroup => new NamedGroup('semesters.position:'.$position->id, $position->displayName, 'Funktion'),
-                $this->semesters->positionsHeldOn($member->id, $this->clock->now()->format('Y-m-d')),
+                $positions,
             ),
         ]);
     }

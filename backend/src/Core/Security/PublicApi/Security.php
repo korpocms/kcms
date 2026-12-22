@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Security\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Psr\Log\LoggerInterface;
 
 /**
  * The permission check of one request (ADR 027). App/Composition creates
  * it per request and authenticates it once with the request's principal
  * before any feature code runs; facades then call require() before they
- * read protected data or change data. Until then the principal is
+ * read protected data or change data, and return its failure. Until then the principal is
  * anonymous without permissions.
  */
 final class Security
@@ -22,13 +23,11 @@ final class Security
     /**
      * Sets the principal of the request. It can be set only once, so
      * feature code cannot replace it.
-     *
-     * @throws \LogicException if the principal is already set
      */
     public function authenticate(Principal $principal): void
     {
         if (null !== $this->principal) {
-            throw new \LogicException('The principal of this request is already set.');
+            throw new Unrecoverable('the principal of a request is set only once, by App/Composition');
         }
         $this->principal = $principal;
     }
@@ -39,13 +38,14 @@ final class Security
     }
 
     /**
-     * @throws AuthorizationFailed if the principal lacks the permission
+     * Null if the principal holds the permission.
      */
-    public function require(Permission $permission): void
+    #[\NoDiscard]
+    public function require(Permission $permission): ?RequireFailure
     {
         $principal = $this->principal();
         if ($principal->holds($permission)) {
-            return;
+            return null;
         }
 
         // The user reference is the only personal data logged (ADR 027).
@@ -54,7 +54,7 @@ final class Security
             'user' => $principal->user?->value,
         ]);
 
-        throw new AuthorizationFailed($permission->permissionName(), $principal->isAnonymous());
+        return new RequireFailure($permission, $principal->isAnonymous());
     }
 
     /**
@@ -64,24 +64,26 @@ final class Security
      * authorizes lends the steps in other features exactly the
      * permissions they check. A step that needs a permission not granted
      * here fails as usual. The grants end when the call returns or throws.
+     * Without the required permission the call does not run.
      *
      * @template T
      *
      * @param list<Permission> $grants never reserved for administrators
      * @param \Closure(): T    $call
      *
-     * @return T
-     *
-     * @throws AuthorizationFailed if the principal lacks the required permission
-     * @throws \LogicException     if a granted permission is reserved for administrators
+     * @return DelegateFailure|T
      */
+    #[\NoDiscard]
     public function delegate(Permission $requires, array $grants, \Closure $call): mixed
     {
-        $this->require($requires);
+        $denied = $this->require($requires);
+        if (null !== $denied) {
+            return new DelegateFailure($denied->permission, $denied->principalIsAnonymous);
+        }
         $names = [];
         foreach ($grants as $grant) {
             if ($grant->isAdminOnly()) {
-                throw new \LogicException("The permission {$grant->permissionName()} is reserved for administrators and cannot be delegated.");
+                throw new Unrecoverable("the workflow lends only permissions that are not reserved for administrators, not {$grant->permissionName()}");
             }
             $names[] = $grant->permissionName();
         }

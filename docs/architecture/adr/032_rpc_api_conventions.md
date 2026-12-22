@@ -11,7 +11,7 @@
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [029_spec_first_api.md](./029_spec_first_api.md);
     [030_session_and_login.md](./030_session_and_login.md);
-    [038_hidden_records_answer_as_missing.md](./038_hidden_records_answer_as_missing.md)
+    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md)
 
 ## Context
 
@@ -105,7 +105,7 @@ HTTP status codes describe technical outcomes:
 | --- | --- |
 | `400` | The body is not valid JSON or does not match the request schema. |
 | `401` | The operation needs a session and there is none. |
-| `403` | The principal lacks the permission for the operation (ADR 027) or the `Origin` check fails (ADR 030). A record the caller may not see answers like a missing one instead (ADR 038). |
+| `403` | The principal lacks the permission for the operation (ADR 027) or the `Origin` check fails (ADR 030). A record the caller may not see answers like a missing one instead (ADR 039). |
 | `404` | The operation or its version does not exist. |
 | `405` | The method is not `POST`. |
 | `413` | The body is too large. |
@@ -124,9 +124,9 @@ and `detail`. Two extensions are added:
     several operations can share a case, and each operation lists the
     codes it can return. They are generated into a PHP enum per feature
     in `Presentation/Api/Models` and a TypeScript union per operation
-    (ADR 029). The codes are wire format: the domain throws its own
-    failure types, for example an enum of reasons, and the feature's
-    controllers map them to codes. Plugins define
+    (ADR 029). The codes are wire format: the domain returns its own
+    failure types, for example an enum of reasons (ADR 037), and the
+    feature's controllers map them to codes. Plugins define
     their codes in their own spec, scoped by plugin like their
     operations.
 -   **`errors`:** for `400`, a list of invalid request fields with their
@@ -227,7 +227,11 @@ rendered by PHP without the API.
   ----------------------- ----------------------- -----------------------
   2026-12-22              Answer hidden records   Project stakeholders
                           like missing ones (ADR
-                          038)
+                          039)
+  2026-12-21              The domain returns its  Project stakeholders
+                          failure types instead
+                          of throwing them (ADR
+                          037)
   2026-12-21              Generate error codes    Project stakeholders
                           into the API models;
                           the domain keeps its

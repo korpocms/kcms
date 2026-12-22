@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Migrations\Core;
 
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index;
@@ -12,8 +13,11 @@ use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Exception\TypesException;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\AbstractMigration;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Random\RandomException;
 
 /**
  * Creates the tables of the Access feature (ADR 027, ADR 030) and its two
@@ -119,8 +123,14 @@ final class Version20261221100000 extends AbstractMigration
         }
 
         $visitor = self::newUuid();
+        $administrator = self::newUuid();
+        if (null === $visitor || null === $administrator) {
+            $this->abortIf(true, 'The system provides no random bytes for the IDs of the built-in roles.');
+
+            return;
+        }
         $this->addSql('INSERT INTO access_role (id, name, builtin) VALUES (?, ?, ?)', [$visitor, 'Visitor', 'visitor']);
-        $this->addSql('INSERT INTO access_role (id, name, builtin) VALUES (?, ?, ?)', [self::newUuid(), 'Administrator', 'administrator']);
+        $this->addSql('INSERT INTO access_role (id, name, builtin) VALUES (?, ?, ?)', [$administrator, 'Administrator', 'administrator']);
         $this->addSql('INSERT INTO access_role_permission (role_id, permission) VALUES (?, ?)', [$visitor, 'access.applications.submit']);
     }
 
@@ -141,7 +151,7 @@ final class Version20261221100000 extends AbstractMigration
      */
     private static function uuid(string $name): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength(36)->setFixed(true)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength(36)->setFixed(true));
     }
 
     /**
@@ -149,7 +159,7 @@ final class Version20261221100000 extends AbstractMigration
      */
     private static function hash(string $name): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength(64)->setFixed(true)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength(64)->setFixed(true));
     }
 
     /**
@@ -157,7 +167,7 @@ final class Version20261221100000 extends AbstractMigration
      */
     private static function string(string $name, int $length): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength($length)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength($length));
     }
 
     /**
@@ -165,7 +175,7 @@ final class Version20261221100000 extends AbstractMigration
      */
     private static function time(string $name): Column
     {
-        return Column::editor()->setUnquotedName($name)->setTypeName(Types::DATETIME_IMMUTABLE)->create();
+        return self::create(Column::editor()->setUnquotedName($name)->setTypeName(Types::DATETIME_IMMUTABLE));
     }
 
     /**
@@ -204,14 +214,28 @@ final class Version20261221100000 extends AbstractMigration
     }
 
     /**
-     * A random UUID (version 4), as the Access feature creates them.
+     * A random UUID (version 4), as the Access feature creates them, or
+     * null if the system provides no random bytes.
      */
-    private static function newUuid(): string
+    private static function newUuid(): ?string
     {
-        $bytes = random_bytes(16);
+        try {
+            $bytes = random_bytes(16);
+        } catch (RandomException) {
+            return null;
+        }
         $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
         $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
 
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
+
+    private static function create(ColumnEditor $column): Column
+    {
+        try {
+            return $column->create();
+        } catch (TypesException $e) {
+            throw new Unrecoverable('every column of the migration has a name and a type', $e);
+        }
     }
 }

@@ -12,16 +12,12 @@ use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Features\Packages\DataAccess\DatabaseCoreMigrations;
-use Kcms\Features\Packages\DataAccess\DatabasePluginMigrations;
 use Kcms\Features\Packages\DataAccess\FilesystemPackageWorkspace;
 use Kcms\Features\Packages\DataAccess\NetworkRepositoryClient;
 use Kcms\Features\Packages\DataAccess\PathsFileInstallation;
 use Kcms\Features\Packages\DataAccess\SnapshotDatabaseBackup;
-use Kcms\Features\Packages\DataAccess\SqlPluginRegistry;
 use Kcms\Features\Packages\DataAccess\SqlSourceStore;
 use Kcms\Features\Packages\DataAccess\SqlUpdateStore;
-use Kcms\Features\Packages\Domain\Extensions\PluginInspector;
-use Kcms\Features\Packages\Domain\Internal\PluginLifecycle;
 use Kcms\Features\Packages\Domain\Internal\UpdateCheck;
 use Kcms\Features\Packages\Domain\Internal\UpdateRecovery;
 use Kcms\Features\Packages\Domain\Internal\UpdateRunner;
@@ -33,40 +29,20 @@ use Psr\Log\LoggerInterface;
  */
 final class PackagesAssembly
 {
-    private ?PluginLifecycle $plugins = null;
-
     private ?SqlUpdateStore $updates = null;
 
     private ?SqlSourceStore $sources = null;
 
     private ?UpdateRecovery $recovery = null;
 
-    /**
-     * @param list<string> $linkedDirectories
-     */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
-        private readonly PluginInspector $inspector,
-        private readonly array $linkedDirectories,
         private readonly InstallationConfiguration $configuration,
         private readonly string $documentRoot,
         private readonly HttpClient $http,
     ) {}
-
-    public function plugins(): PluginLifecycle
-    {
-        return $this->plugins ??= new PluginLifecycle(
-            $this->registry(),
-            $this->pluginMigrations(),
-            $this->inspector,
-            $this->clock,
-            $this->logger,
-            $this->linkedDirectories,
-            $this->configuration->paths->isDevelopmentRelease(),
-        );
-    }
 
     public function updateCheck(): UpdateCheck
     {
@@ -74,7 +50,6 @@ final class PackagesAssembly
             $this->sources(),
             $this->updates(),
             new NetworkRepositoryClient($this->http),
-            $this->registry(),
             $this->installation(),
             $this->clock,
             $this->logger,
@@ -89,11 +64,8 @@ final class PackagesAssembly
             new NetworkRepositoryClient($this->http),
             $this->workspace(),
             $this->installation(),
-            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence)),
+            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence, $this->logger)),
             new DatabaseCoreMigrations($this->migrationRunner()),
-            $this->pluginMigrations(),
-            $this->registry(),
-            $this->inspector,
             $this->recovery(),
             $this->clock,
             $this->logger,
@@ -102,7 +74,7 @@ final class PackagesAssembly
 
     public function updateVerification(): UpdateVerification
     {
-        return new UpdateVerification($this->updates(), $this->installation(), $this->recovery(), $this->clock);
+        return new UpdateVerification($this->updates(), $this->installation(), $this->recovery(), $this->clock, $this->logger);
     }
 
     private function recovery(): UpdateRecovery
@@ -111,8 +83,7 @@ final class PackagesAssembly
             $this->updates(),
             $this->workspace(),
             $this->installation(),
-            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence)),
-            $this->registry(),
+            new SnapshotDatabaseBackup(new DatabaseSnapshot($this->persistence, $this->logger)),
             $this->clock,
             $this->logger,
         );
@@ -120,17 +91,12 @@ final class PackagesAssembly
 
     private function updates(): SqlUpdateStore
     {
-        return $this->updates ??= new SqlUpdateStore($this->persistence);
+        return $this->updates ??= new SqlUpdateStore($this->persistence, $this->logger);
     }
 
     private function sources(): SqlSourceStore
     {
         return $this->sources ??= new SqlSourceStore($this->persistence, new ConfigurationStore($this->configuration->paths->configDirectory()), $this->logger);
-    }
-
-    private function registry(): SqlPluginRegistry
-    {
-        return new SqlPluginRegistry($this->persistence);
     }
 
     private function workspace(): FilesystemPackageWorkspace
@@ -146,10 +112,5 @@ final class PackagesAssembly
     private function migrationRunner(): MigrationRunner
     {
         return new MigrationRunner($this->persistence, $this->logger);
-    }
-
-    private function pluginMigrations(): DatabasePluginMigrations
-    {
-        return new DatabasePluginMigrations($this->migrationRunner());
     }
 }

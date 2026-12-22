@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Domain\Internal;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Access\Domain\Model\Session;
 
 /**
@@ -21,10 +22,14 @@ final readonly class SessionLifetime
 
     public function expiresAt(\DateTimeImmutable $createdAt, \DateTimeImmutable $lastSeenAt): \DateTimeImmutable
     {
-        return min(
-            $lastSeenAt->modify(sprintf('+%d seconds', $this->idleSeconds)),
-            $createdAt->modify(sprintf('+%d seconds', $this->maxSeconds)),
-        );
+        try {
+            return min(
+                $lastSeenAt->modify(sprintf('+%d seconds', $this->idleSeconds)),
+                $createdAt->modify(sprintf('+%d seconds', $this->maxSeconds)),
+            );
+        } catch (\DateMalformedStringException $e) {
+            throw new Unrecoverable('a whole number of seconds is a valid relative date', $e);
+        }
     }
 
     public function needsTouch(Session $session, \DateTimeImmutable $now): bool

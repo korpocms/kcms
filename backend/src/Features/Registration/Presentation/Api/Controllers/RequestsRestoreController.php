@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
+use Kcms\Core\Http\PublicApi\JsonObjectFailure;
 use Kcms\Core\Http\PublicApi\OperationHandler;
+use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Domain\PublicApi\RestoreDenied;
+use Kcms\Features\Registration\Domain\PublicApi\RestoreFailure;
+use Kcms\Features\Registration\Domain\PublicApi\RestoreRefused;
+use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestDecisionFailure;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestDecisionHydrator;
 
 /**
@@ -20,14 +25,29 @@ final readonly class RequestsRestoreController implements OperationHandler
 
     public function handle(Request $request): Response
     {
-        $decision = RequestDecisionHydrator::hydrate($request->jsonObject());
-
-        try {
-            $this->registration->restore($decision->id);
-        } catch (RegistrationRejected $rejected) {
-            throw RequestsModel::problem($rejected);
+        $body = $request->jsonObject();
+        if ($body instanceof JsonObjectFailure) {
+            return Problem::fromJsonObjectFailure($body)->toResponse();
+        }
+        $decision = RequestDecisionHydrator::hydrate($body);
+        if ($decision instanceof HydrateRequestDecisionFailure) {
+            return Problem::fromViolations($decision->violations)->toResponse();
         }
 
-        return Response::model(RequestsModel::list($this->registration));
+        $refused = $this->registration->restore($decision->id);
+        if ($refused instanceof RestoreFailure) {
+            $problem = match (true) {
+                $refused instanceof RestoreDenied => Problem::permissionDenied($refused->principalIsAnonymous),
+                $refused instanceof RestoreRefused => match ($refused) {
+                    RestoreRefused::UnknownRequest => RequestsModel::unknownRequest(),
+                    RestoreRefused::DatabaseFailed => Problem::internalError(),
+                },
+            };
+
+            return $problem->toResponse();
+        }
+        $list = RequestsModel::list($this->registration);
+
+        return $list instanceof Problem ? $list->toResponse() : Response::model($list);
     }
 }

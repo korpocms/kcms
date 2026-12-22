@@ -85,7 +85,7 @@ the generation: features never share code (ARCH-04).
 | the same | `features/<feature>/domain/public-api/<feature>-permission.ts`, a const object, its union type, and `<feature>PermissionIsAlwaysGranted` |
 | `<Feature>ErrorCode`: integer enum with `x-enum-varnames` | `Features/<Feature>/Presentation/Api/Models/<Feature>ErrorCode.php`, an int-backed enum; the domain throws its own failure types, which controllers map to it (ADR 032) |
 | every object schema reachable from a request or `200` response | `Features/<Feature>/Presentation/Api/Models/<Name>.php`, a readonly class that serializes to JSON |
-| every object schema reachable from a request | `Features/<Feature>/Presentation/Api/Models/<Name>Hydrator.php` |
+| every object schema reachable from a request | `Features/<Feature>/Presentation/Api/Models/<Name>Hydrator.php` and its failure `Hydrate<Name>Failure.php` |
 | the feature's paths | `features/<feature>/data-access/<feature>-api-types.ts`, types from `openapi-typescript` |
 
 A referenced object schema is named after its component. An inline object is
@@ -98,8 +98,9 @@ after its operation: `NotesAddRequest` for `v1/members.notes.add` and
 `<Name>Hydrator::hydrate(mixed $input)` takes the request body as
 `json_decode($body, true)` returns it and returns the typed request. It
 checks every keyword ADR 029 supports, collects all violations with their
-JSON pointers, and throws `Kcms\Core\Http\PublicApi\RequestValidationFailed`
-with the list for the `400` response (ADR 032). An optional property that is
+JSON pointers, and returns them as `Hydrate<Name>Failure`, a failure
+(ADR 037) that the controller answers with the `400` response (ADR 032),
+`Problem::fromViolations()`. An optional property that is
 absent becomes `null`; a nullable property cannot tell absent from `null`.
 Integers must be JSON integers; `1.0` is rejected. `date` and `date-time`
 values stay strings in their checked form.

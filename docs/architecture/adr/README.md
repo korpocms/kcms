@@ -81,7 +81,9 @@ and link to its replacement.
 -   [035_logging.md](./035_logging.md) --- Logging
 -   [036_groups_and_object_access.md](./036_groups_and_object_access.md)
     --- Groups and Access to Objects
--   [037_events_and_calendar_feeds.md](./037_events_and_calendar_feeds.md)
+-   [037_typed_failures_instead_of_exceptions.md](./037_typed_failures_instead_of_exceptions.md)
+    --- Typed Failures Instead of Exceptions
+-   [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md)
     --- Events and Calendar Feeds
--   [038_hidden_records_answer_as_missing.md](./038_hidden_records_answer_as_missing.md)
+-   [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md)
     --- Hidden Records Answer as Missing

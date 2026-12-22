@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Fakes;
 
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
+use Kcms\Features\Packages\Domain\Ports\PauseFailure;
+use Kcms\Features\Packages\Domain\Ports\ReleaseFileFailed;
+use Kcms\Features\Packages\Domain\Ports\ReleaseFileProblem;
+use Kcms\Features\Packages\Domain\Ports\SwitchReleaseFailure;
+use Kcms\Features\Packages\Domain\Ports\UnpauseFailure;
 
 final class FakeInstallation implements ActiveInstallation
 {
@@ -13,6 +18,11 @@ final class FakeInstallation implements ActiveInstallation
     public false|string|null $pause = false;
 
     public bool $failSwitch = false;
+
+    /** Whether switching to a new release breaks off with a bug. */
+    public bool $bugInSwitch = false;
+
+    public ?UnpauseFailure $unpauseFailure = null;
 
     /** @var list<string> */
     public array $events = [];
@@ -23,16 +33,25 @@ final class FakeInstallation implements ActiveInstallation
         public bool $development = false,
     ) {}
 
-    public function pause(?string $verifying = null): void
+    #[\NoDiscard]
+    public function pause(?string $verifying = null): ?PauseFailure
     {
         $this->pause = $verifying;
         $this->events[] = 'pause'.(null === $verifying ? '' : ':verifying');
+
+        return null;
     }
 
-    public function unpause(): void
+    #[\NoDiscard]
+    public function unpause(): ?UnpauseFailure
     {
+        if (null !== $this->unpauseFailure) {
+            return $this->unpauseFailure;
+        }
         $this->pause = false;
         $this->events[] = 'unpause';
+
+        return null;
     }
 
     public function isDevelopmentRelease(): bool
@@ -45,23 +64,23 @@ final class FakeInstallation implements ActiveInstallation
         return [$this->code, $this->release];
     }
 
-    public function switchRelease(string $codeDirectory, string $releaseId): void
+    #[\NoDiscard]
+    public function switchRelease(string $codeDirectory, string $releaseId): ?SwitchReleaseFailure
     {
-        if ($this->failSwitch && $releaseId !== $this->release && '0.1.0' !== $releaseId) {
-            throw new UpdateRejected('The disk is full.');
+        $isNew = $releaseId !== $this->release && '0.1.0' !== $releaseId;
+        if ($this->bugInSwitch && $isNew) {
+            // Half switched: the code directory changed, the release did not.
+            $this->code = $codeDirectory;
+
+            throw new Unrecoverable('the web root files of a release are listed once');
+        }
+        if ($this->failSwitch && $isNew) {
+            return new ReleaseFileFailed(ReleaseFileProblem::FileNotReplaced, '/srv/www/index.php');
         }
         $this->code = $codeDirectory;
         $this->release = $releaseId;
         $this->events[] = 'switch:'.$releaseId;
-    }
 
-    public function publishPluginFiles(string $pluginDirectory, string $pluginId, string $version): void
-    {
-        $this->events[] = 'publish:'.$pluginId.'@'.$version;
-    }
-
-    public function removePluginFiles(string $pluginId, string $version): void
-    {
-        $this->events[] = 'unpublish:'.$pluginId.'@'.$version;
+        return null;
     }
 }

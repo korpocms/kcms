@@ -10,6 +10,10 @@
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [012_plugin_frontend_extension_api.md](./012_plugin_frontend_extension_api.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 The CMS must be extensible. Plugins may add database tables, backend
@@ -224,6 +228,8 @@ them against current sources before accepting this ADR.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-20              Fix the extension       Project stakeholders
                           points of the first
                           release; reject plugin

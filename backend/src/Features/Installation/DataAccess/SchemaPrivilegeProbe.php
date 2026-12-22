@@ -6,8 +6,8 @@ namespace Kcms\Features\Installation\DataAccess;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
-use Kcms\Features\Installation\Domain\Model\DatabaseTestFailure;
-use Kcms\Features\Installation\Domain\Model\DatabaseTestProblem;
+use Doctrine\DBAL\Exception as DbalException;
+use Kcms\Features\Installation\Domain\Model\SchemaStep;
 
 /**
  * Tries the schema changes the migrations make (ADR 007) on two probe
@@ -38,24 +38,25 @@ final readonly class SchemaPrivilegeProbe
      * Runs the steps in order and stops at the first failure; null if all
      * of them work. No probe table is left behind.
      */
-    public function run(Connection $connection): ?DatabaseTestFailure
+    #[\NoDiscard]
+    public function run(Connection $connection): ?RunSchemaProbeFailure
     {
         $steps = [
-            ['drop tables', function () use ($connection): void {
+            [SchemaStep::DropTables, function () use ($connection): void {
                 foreach ([self::CHILD_TABLE, self::TABLE] as $table) {
                     if ($connection->createSchemaManager()->tablesExist([$table])) {
                         $connection->executeStatement('DROP TABLE '.$table);
                     }
                 }
             }],
-            ['create tables', static fn () => $connection->executeStatement(
+            [SchemaStep::CreateTables, static fn () => $connection->executeStatement(
                 'CREATE TABLE '.self::TABLE.' (id INT NOT NULL PRIMARY KEY, name VARCHAR(20) NULL, KEY '.self::TABLE.'_name (name)) ENGINE=InnoDB',
             )],
-            ['create foreign keys', static fn () => $connection->executeStatement(
+            [SchemaStep::CreateForeignKeys, static fn () => $connection->executeStatement(
                 'CREATE TABLE '.self::CHILD_TABLE.' (id INT NOT NULL PRIMARY KEY, parent INT NOT NULL, FOREIGN KEY (parent) REFERENCES '.self::TABLE.' (id)) ENGINE=InnoDB',
             )],
-            ['alter tables', static fn () => $connection->executeStatement('ALTER TABLE '.self::TABLE.' ADD COLUMN probe INT NULL')],
-            ['write rows', static function () use ($connection): void {
+            [SchemaStep::AlterTables, static fn () => $connection->executeStatement('ALTER TABLE '.self::TABLE.' ADD COLUMN probe INT NULL')],
+            [SchemaStep::WriteRows, static function () use ($connection): void {
                 $connection->insert(self::TABLE, ['id' => 1, 'name' => 'probe']);
                 $connection->insert(self::CHILD_TABLE, ['id' => 1, 'parent' => 1]);
                 $connection->fetchOne('SELECT name FROM '.self::TABLE.' WHERE id = 1');
@@ -63,20 +64,18 @@ final readonly class SchemaPrivilegeProbe
                 $connection->delete(self::CHILD_TABLE, ['id' => 1]);
                 $connection->delete(self::TABLE, ['id' => 1]);
             }],
-            ['drop tables', static function () use ($connection): void {
+            [SchemaStep::DropTables, static function () use ($connection): void {
                 $connection->executeStatement('DROP TABLE '.self::CHILD_TABLE);
                 $connection->executeStatement('DROP TABLE '.self::TABLE);
             }],
         ];
 
         try {
-            foreach ($steps as [$action, $step]) {
+            foreach ($steps as [$schemaStep, $step]) {
                 try {
                     $step();
-                } catch (\Throwable $error) {
-                    return self::isPrivilegeError($error)
-                        ? new DatabaseTestFailure(DatabaseTestProblem::PrivilegeMissing, sprintf('The database user may not %s: %s', $action, $error->getMessage()))
-                        : new DatabaseTestFailure(DatabaseTestProblem::ConnectionFailed, sprintf('The database cannot %s: %s', $action, $error->getMessage()));
+                } catch (DbalException $error) {
+                    return new RunSchemaProbeFailure($schemaStep, self::isPrivilegeError($error), $error->getMessage());
                 }
             }
 
@@ -110,7 +109,7 @@ final readonly class SchemaPrivilegeProbe
         foreach ([self::CHILD_TABLE, self::TABLE] as $table) {
             try {
                 $connection->executeStatement('DROP TABLE IF EXISTS '.$table);
-            } catch (\Throwable) {
+            } catch (DbalException) {
                 // The test has failed already, or the table is gone.
             }
         }

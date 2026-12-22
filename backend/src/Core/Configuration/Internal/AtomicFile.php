@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Configuration\Internal;
 
+use Random\RandomException;
+
 /**
  * Replaces a file in one step: the contents go to a temporary file in the
  * same directory, which is then renamed over the target. rename() within
@@ -14,22 +16,30 @@ final class AtomicFile
 {
     private function __construct() {}
 
-    public static function write(string $path, string $contents): void
+    #[\NoDiscard]
+    public static function write(string $path, string $contents): ?WriteFileFailure
     {
         $directory = dirname($path);
         if (!is_dir($directory) && !@mkdir($directory, 0o770, true) && !is_dir($directory)) {
-            throw new \RuntimeException(sprintf('Cannot create the directory %s.', $directory));
+            return WriteFileFailure::DirectoryNotCreated;
         }
 
-        $temporary = sprintf('%s/.%s.%s.tmp', $directory, basename($path), bin2hex(random_bytes(6)));
+        try {
+            $suffix = bin2hex(random_bytes(6));
+        } catch (RandomException) {
+            return WriteFileFailure::RandomnessUnavailable;
+        }
+        $temporary = sprintf('%s/.%s.%s.tmp', $directory, basename($path), $suffix);
         if (false === @file_put_contents($temporary, $contents, LOCK_EX)) {
-            throw new \RuntimeException(sprintf('Cannot write the file %s.', $temporary));
+            return WriteFileFailure::TemporaryFileNotWritten;
         }
         @chmod($temporary, 0o640);
         if (!@rename($temporary, $path)) {
             @unlink($temporary);
 
-            throw new \RuntimeException(sprintf('Cannot replace the file %s.', $path));
+            return WriteFileFailure::FileNotReplaced;
         }
+
+        return null;
     }
 }

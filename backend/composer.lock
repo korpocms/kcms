@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80cb5723a6b4dfb6d29952cbcfea028b",
+    "content-hash": "bc008b426ddfaa6cbe75013d5065320c",
     "packages": [
         {
             "name": "composer/semver",
@@ -948,32 +948,6 @@
             ],
             "time": "2026-10-03T14:15:35+00:00",
             "published-time": "2026-10-13T09:53:23+00:00"
-        },
-        {
-            "name": "kcms/plugin-api",
-            "version": "0.1.0",
-            "dist": {
-                "type": "path",
-                "url": "../packages/plugin-api-php",
-                "reference": "78500882ddf23fa59a1cb735bf318dd68ebb6fd5"
-            },
-            "require": {
-                "php": ">=8.5",
-                "psr/log": "^3.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Kcms\\PluginApi\\": "src/"
-                }
-            },
-            "license": [
-                "AGPL-3.0-or-later"
-            ],
-            "description": "The PHP plugin contract of KCMS: the interfaces and types plugins use (ADR 011).",
-            "transport-options": {
-                "relative": true
-            }
         },
         {
             "name": "psr/cache",

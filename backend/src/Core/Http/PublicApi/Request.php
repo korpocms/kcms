@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+
 /**
  * An incoming HTTP request.
  */
@@ -106,27 +108,32 @@ final readonly class Request
     /**
      * The body as a JSON object (ADR 032).
      *
-     * @return array<string, mixed>
-     *
-     * @throws HttpProblem with status 400 if the body is no JSON object
+     * @return array<string, mixed>|JsonObjectFailure
      */
-    public function jsonObject(): array
+    #[\NoDiscard]
+    public function jsonObject(): array|JsonObjectFailure
     {
         if ('' === trim($this->body)) {
-            throw new HttpProblem(Problem::badRequest('The request body must be a JSON object, also when it is empty ({}).'));
+            return JsonObjectFailure::EmptyBody;
         }
 
         try {
             $value = json_decode($this->body, false, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw new HttpProblem(Problem::badRequest('The request body is not valid JSON.'));
+            return JsonObjectFailure::InvalidJson;
         }
         if (!$value instanceof \stdClass) {
-            throw new HttpProblem(Problem::badRequest('The request body must be a JSON object.'));
+            return JsonObjectFailure::NotAnObject;
+        }
+
+        try {
+            $decoded = json_decode($this->body, true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new Unrecoverable('a body that decodes as an object also decodes as an array', $e);
         }
 
         $object = [];
-        foreach ((array) json_decode($this->body, true, 64, JSON_THROW_ON_ERROR) as $key => $item) {
+        foreach ((array) $decoded as $key => $item) {
             $object[(string) $key] = $item;
         }
 

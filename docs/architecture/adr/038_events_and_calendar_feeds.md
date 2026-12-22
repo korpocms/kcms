@@ -1,0 +1,292 @@
+# ADR 038: Events and Calendar Feeds
+
+-   **Number:** 038
+-   **Status:** Proposed
+-   **Date:** 2026-12-22
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [001_application_architecture.md](./001_application_architecture.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md);
+    [028_server_side_rendering.md](./028_server_side_rendering.md);
+    [030_session_and_login.md](./030_session_and_login.md)
+
+## Context
+
+PRD 007 introduces events: internal or public, optionally repeating,
+cancellable, and shown in the management area, on the website, and in
+calendar apps that subscribe to a feed. Apple Calendar, Google Calendar,
+and Outlook read iCalendar (RFC 5545) and fetch subscriptions with
+plain `GET` requests, without a session. The API accepts only `POST`
+(ADR 032), and public pages must not depend on browser JavaScript for
+their content (ADR 021).
+
+A test with Apple Calendar showed that it ignores `STATUS:TENTATIVE`
+and `STATUS:CANCELLED` in the display, cuts a location at an unescaped
+comma, and subscribes to `webcal://` only over HTTPS.
+
+## Decision Drivers
+
+-   Calendar apps must show the same events, times, and cancellations as
+    the website.
+-   A subscription must never show more than its account may see in the
+    app, also after permissions change.
+-   Weekly events must keep their local time across daylight saving.
+-   Runs on shared hosting with Composer packages only (ADR 005).
+-   As little own code for date and iCalendar rules as possible.
+
+## Considered Options
+
+### Option 1: Write iCalendar and expand repetitions ourselves
+
+**Advantages:**
+
+-   No dependency.
+
+**Disadvantages:**
+
+-   Escaping, line folding, time zones, and repetition rules are easy
+    to get subtly wrong; the comma in the test location is one example.
+
+### Option 2: Use `sabre/vobject`
+
+The iCalendar library of sabre/dav, also used by Nextcloud
+(BSD-3-Clause).
+
+**Advantages:**
+
+-   Writes valid iCalendar, including escaping and time zones.
+-   Expands repetitions with exceptions for any date range, for the
+    feeds and for the website alike.
+
+**Disadvantages:**
+
+-   A dependency of moderate size.
+
+### Option 3: A JavaScript calendar library on the website
+
+Such as FullCalendar or Schedule-X, fed with the feed or JSON.
+
+**Advantages:**
+
+-   Week and day views without own work.
+
+**Disadvantages:**
+
+-   The calendar exists only with JavaScript, against ADR 021, and adds
+    a second public rendering path and a styled third-party bundle.
+-   None of them scrolls through months endlessly.
+
+## Decision
+
+Adopt option 2 for iCalendar and repetitions. Render the website's
+list and month calendar on the server and enhance them with a small
+script; do not adopt option 3.
+
+### The events feature
+
+-   `Features/Events` in the backend and `features/events` in the
+    frontend hold events, Verbindlichkeiten, feeds, and their
+    management, in the three layers of ADR 001.
+-   Permissions: `events.view` to see internal events, `events.manage`
+    to change events and Verbindlichkeiten, implying `events.view`.
+    Installation grants `events.view` to the statuses that count as
+    members. Public events need no permission.
+-   The feature decides visibility from the principal it receives; the
+    API, the feeds, and the event source of the pages feature (ADR 023)
+    all use the same rule.
+-   Semester periods come through an extension port of the feature,
+    implemented in `App/Workflows` with the facade of the Semesters
+    feature. They serve the management filter and the website's lower
+    bound for visitors who are not logged in.
+
+### Data
+
+-   **`events_event`:** ID, which is also the iCalendar `UID`; title;
+    description; location name; address; dress code; start and end;
+    all-day flag; public flag; Verbindlichkeit; slug; cancellation time;
+    repetition (frequency, interval, end date); sequence; creation and
+    change times.
+-   **`events_skip`:** an event and a date its series skips.
+-   **`events_obligation`:** name, Kürzel, and order. A Verbindlichkeit
+    in use cannot be deleted.
+-   **`events_feed_token`:** an account reference, the SHA-256 hash of
+    the account's feed token, and its creation time; one per account.
+-   **Time zone:** start and end are stored as UTC timestamps, like all
+    other times in KCMS. Everything that turns them into dates and times
+    of day, such as display, the month grid, and the expansion of
+    repetitions, uses the instance's time zone. Repetitions expand in
+    that time zone, so a weekly event at 20:00 stays at 20:00 in summer
+    and winter. All-day events store dates only.
+-   **Instance time zone:** one system setting. Until it exists, the
+    code assumes `Europe/Berlin` in a single place that the setting
+    replaces later. Events do not store a time zone.
+-   **API:** every event carries its start and end as UTC timestamps
+    together with a `timeZone`, the instance's IANA time zone such as
+    `Europe/Berlin`, which is the same for all events. The frontend
+    shows and edits times in that time zone, never in the browser's,
+    so a member abroad still sees "20 Uhr c.t." for a Kneipe at 20:15
+    in Berlin. It converts with `@internationalized/date`, which the
+    frontend already uses; saving sends UTC timestamps again.
+-   **Slug:** generated from date and title when an event is created, in
+    ASCII (ADR 021), and kept when the title changes, so links stay
+    valid.
+
+### Repetitions
+
+-   Daily, weekly, or monthly; every n units; until a date. Skipped
+    dates are `EXDATE`s. These map one to one to `RRULE` and `EXDATE`.
+-   A change applies to the whole series. Changed single occurrences
+    (`RECURRENCE-ID`) are not supported; a changed date is skipped and
+    created as a single event.
+-   Repetitions are expanded per requested date range with
+    `sabre/vobject`. An occurrence is identified by its event and date.
+
+### Cancellation and changes
+
+-   `cancelled_at` marks a cancelled event; clearing it takes the
+    cancellation back. There is no tentative state.
+-   Every change increments `sequence`, which the feeds write as
+    `SEQUENCE`, so calendar apps replace their copy.
+
+### Feeds
+
+-   `GET /feeds/events.ics` is the public feed. `GET /feeds/<token>.ics`
+    is an account's personal feed. Both have their own front controller
+    under the reserved segment `/feeds/` (ADR 021).
+-   A personal feed request resolves the token through the events
+    facade to an account, the account through the `Access` facade to a
+    principal, and renders the feed for that principal. `App/Composition`
+    coordinates the two features. `Access` gains a facade method that
+    builds the principal of an account without a session; a blocked or
+    deleted account yields an anonymous principal.
+-   An unknown token answers `404`. Renewing the token replaces the old
+    one at once.
+-   A feed contains events from one year back onward, with their exact
+    times, `TZID` and the matching `VTIMEZONE`, location name and
+    address as `LOCATION`, and the dress code in the description.
+-   A cancelled event keeps its place with `STATUS:CANCELLED`,
+    `TRANSP:TRANSPARENT`, and "Abgesagt: " before its `SUMMARY`; the
+    prefix is the only sign Apple Calendar shows.
+-   Feeds are served over HTTPS, except in local development, and with
+    `Cache-Control: private`.
+
+### Times on screen
+
+The display rule of PRD 007, full hour as "20 Uhr s.t." and a quarter
+past as "20 Uhr c.t.", applies to start times on screen only. It exists
+once in PHP for the website and once in TypeScript for the app, both
+tested against the same table of cases. Feeds and stored data use the
+exact time.
+
+### The website's list and calendar
+
+-   The event calendar block of the pages feature renders a list and a
+    month grid from the event source port (ADR 023). Query parameters
+    `from=YYYY-MM` and `view=list|month` select the start month and the
+    view; without them the block opens on the current month.
+-   The server renders a few months as sections, each marked with its
+    month, between a link to earlier and a link to later months. Without
+    JavaScript these links page through the months.
+-   A block asset script of a few dozen lines watches both links, loads
+    their addresses, and inserts the new month sections below or above,
+    compensating the scroll position when it inserts above. It updates
+    `from` in the address bar to the month in view. Months that scroll
+    away stay in the page.
+-   Each month of the grid is at least as high as the screen; scrolling
+    is continuous, not paged.
+-   For visitors who are not logged in, the server clamps `from` to the
+    start of the current semester and omits the link to earlier months.
+
+## Rationale
+
+`sabre/vobject` removes the error-prone part, escaping, time zones, and
+repetition, from both the feeds and the website, which therefore show
+the same occurrences. Resolving the principal on every feed request
+keeps subscriptions in step with permissions. UTC timestamps keep the
+stored data independent of any time zone, and expanding repetitions in
+the instance's time zone keeps them stable across daylight saving. Server-rendered months keep the
+calendar readable without JavaScript, and appending months is enough
+for the number of events a Verbindung has.
+
+## Consequences
+
+### Positive Consequences
+
+-   One visibility rule for app, website, and feeds.
+-   Calendar apps receive correct escaping, time zones, and repetitions.
+-   The website's calendar works without JavaScript and for search
+    engines.
+
+### Negative Consequences / Trade-offs
+
+-   A new dependency and a new reserved path segment.
+-   Single occurrences of a series cannot be changed, only skipped.
+-   Changes reach subscribed calendars only on their next refresh, which
+    Google Calendar may delay by a day.
+
+### Neutral Consequences
+
+-   The website's list and calendar wait for the pages feature and core
+    `Rendering`; the management area and the feeds do not.
+
+## Implementation Notes
+
+-   Add `sabre/vobject` through Composer and declare any PHP extensions
+    it requires in `composer.json`.
+-   Read the instance time zone from one place, for now a constant
+    `Europe/Berlin`; a later system setting replaces it. Changing the
+    setting moves the time of day of existing repetitions.
+-   Index `events_event` by start so a month or a feed range is one
+    range query; repeating events are selected by their start and end
+    date of repetition.
+-   Generate the API from the spec as for other features (ADR 029).
+
+## Security Considerations
+
+-   A personal feed token grants read access to internal events without
+    a login. Generate it with 32 random bytes, show it only to its
+    account, store only its hash, never log it, and let the account
+    renew it.
+-   Calendar providers such as Google and Apple fetch subscriptions from
+    their own servers, so internal events of a subscribed personal feed
+    pass through them. The subscribe dialog says so.
+-   Resolve the principal on every feed request; a cached feed must
+    never outlive a permission change.
+-   The public feed and the website for visitors who are not logged in
+    contain public events only. Enforce the lower bound for those
+    visitors on the server.
+
+## Open Questions
+
+-   [ ] How does installation grant `events.view` to the member
+    statuses: through the default groups of ADR 036 or a migration?
+-   [ ] Where does the instance time zone setting live, and who may
+    change it?
+-   [ ] How do Google Calendar and Outlook display cancelled events?
+    Test on a staging instance once the feeds exist.
+
+## References
+
+-   [RFC 5545: iCalendar](https://www.rfc-editor.org/rfc/rfc5545)
+-   [sabre/vobject](https://sabre.io/vobject/)
+-   docs/product/007_events.md
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-22              Send the instance time  Project stakeholders
+                          zone with every event;
+                          show times in it
+  2026-12-22              Store times as UTC      Project stakeholders
+                          timestamps; assume
+                          Europe/Berlin until the
+                          time zone setting
+                          exists
+  2026-12-22              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

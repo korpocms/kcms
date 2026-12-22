@@ -166,11 +166,15 @@ recommendation in the publisher documentation:
 The workflow `.github/workflows/release.yml` of `korpocms/kcms`
 implements the signing workflow for the official repository (ADR 015).
 It runs for pushed `v*` tags, weekly on Monday at 03:00 UTC, and on
-manual start. Scheduled and manual runs only re-sign the index. Runs
+manual start. Scheduled and manual runs only re-sign the index.
+Temporarily, for the current sprint, it also runs for every push to
+`main`: it runs the CI workflows and, only if all of them pass, tags
+the pushed commit with the next alpha version and releases that tag. Runs
 never overlap. GitHub gives each job only one environment, so the
 workflow has three jobs:
 
--   **Build:** runs only for tags. It checks that the tag is `v`
+-   **Build:** runs only for tags, including the alpha tag created for a
+    push to `main`. It checks that the tag is `v`
     followed by a valid SemVer version and that the tagged commit is
     part of `main`. It builds the archives from a clean export of the
     tagged commit, with no access to secrets.
@@ -351,6 +355,11 @@ index expiry detects it for repositories that use one.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Release every push to   Project stakeholders
+                          main that passes CI as
+                          the next alpha during
+                          the sprint
+
   2026-12-21              Store the accepted      Project stakeholders
                           sequence as a 64-bit
                           number

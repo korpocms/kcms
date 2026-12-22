@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Installation\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -18,14 +17,15 @@ final class ClaimRequestHydrator
     private const array PROPERTIES = ['code'];
 
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): ClaimRequest
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): ClaimRequest|HydrateClaimRequestFailure
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydrateClaimRequestFailure($violations);
         }
 
         return $result;

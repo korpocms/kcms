@@ -14,16 +14,18 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
-use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\PublicApi\CreateRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationProblem;
-use Kcms\Features\Registration\Domain\PublicApi\RegistrationRejected;
+use Kcms\Features\Registration\Domain\PublicApi\RequestEntry;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
@@ -46,6 +48,8 @@ final class RegistrationApiTest extends DatabaseTestCase
 
     private const string COOKIE = '__Host-kcms-session';
 
+    private const string UNKNOWN = '00000000-0000-4000-8000-000000000000';
+
     private string $dataDirectory;
 
     /** @var list<Kernel> */
@@ -54,12 +58,12 @@ final class RegistrationApiTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths()));
+        self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
         // A finished setup (ADR 025): only then are the Access operations routed.
-        new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']);
-        $this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD);
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
     }
 
     protected function tearDown(): void
@@ -96,10 +100,10 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertIsString($requests[0]['id']);
 
         self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token)));
-        $accounts = $this->persistence->fetchAll('SELECT id, display_name, password_hash FROM access_user WHERE email = ?', ['ben@verein.example']);
+        $accounts = $this->persistence->connection()->fetchAllAssociative('SELECT id, display_name, password_hash FROM access_user WHERE email = ?', ['ben@verein.example']);
         self::assertCount(1, $accounts);
         self::assertSame(['Ben '.self::LAST_NAME, null], [$accounts[0]['display_name'], $accounts[0]['password_hash']]);
-        self::assertSame([['user_ref' => $accounts[0]['id']]], $this->persistence->fetchAll('SELECT user_ref FROM members_member WHERE first_name = ? AND last_name = ?', ['Ben', self::LAST_NAME]));
+        self::assertSame([['user_ref' => $accounts[0]['id']]], $this->persistence->connection()->fetchAllAssociative('SELECT user_ref FROM members_member WHERE first_name = ? AND last_name = ?', ['Ben', self::LAST_NAME]));
         self::assertSame(422, $this->call('v1/registration.requests.archive', ['id' => $requests[0]['id']], $token)->status);
         self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.list', ['archived' => true], $token)), 'A created request is not archived.');
     }
@@ -136,7 +140,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $this->call('v1/registration.submit', ['email' => 'carla@verein.example', 'firstName' => 'Carla', 'lastName' => self::LAST_NAME, 'birthday' => '2001-02-03', 'website' => ''], $token);
         $this->call('v1/registration.submit', ['email' => 'carla2@verein.example', 'firstName' => 'Carla', 'lastName' => self::LAST_NAME, 'birthday' => '2001-02-03', 'website' => ''], $token);
         $memberId = 'a1b2c3d4-0000-4000-8000-000000000001';
-        $this->persistence->executeStatement('INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)', [$memberId, 'Carla', self::LAST_NAME, '2026-12-21 12:00:00']);
+        $this->persistence->connection()->executeStatement('INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)', [$memberId, 'Carla', self::LAST_NAME, '2026-12-21 12:00:00']);
         $choices = self::body($this->call('v1/registration.memberChoices', [], $token))['members'];
         self::assertIsArray($choices);
         self::assertContains(['id' => $memberId, 'name' => 'Carla '.self::LAST_NAME], $choices);
@@ -152,7 +156,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $again = $this->call('v1/registration.requests.create', ['id' => $requests[1]['id'], 'memberId' => $memberId], $token);
 
         self::assertSame(5, self::body($again)['code'], 'A member keeps its account.');
-        self::assertCount(1, $this->persistence->fetchAll('SELECT id FROM access_user WHERE email IN (?, ?)', ['carla@verein.example', 'carla2@verein.example']), 'The refused account is rolled back.');
+        self::assertCount(1, $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email IN (?, ?)', ['carla@verein.example', 'carla2@verein.example']), 'The refused account is rolled back.');
     }
 
     public function testInvalidRequestsAreABusinessError(): void
@@ -167,7 +171,7 @@ final class RegistrationApiTest extends DatabaseTestCase
     {
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(new UserReference('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
         $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::ManageUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
@@ -175,26 +179,27 @@ final class RegistrationApiTest extends DatabaseTestCase
                 return [];
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): void
+            public function createMember(string $firstName, string $lastName, string $accountId): CreateMemberRefused
             {
-                throw new CreationRejected('Refused for the test.');
+                return CreateMemberRefused::AccountLinked;
             }
 
-            public function linkMember(string $memberId, string $accountId): void {}
+            public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
+            {
+                return null;
+            }
         };
         $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access, $security), $refusingMembers);
-        $registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', '');
-        $id = $registration->requests()[0]->id;
+        self::assertNull($registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', ''));
+        $requests = $registration->requests();
+        self::assertIsList($requests);
 
-        try {
-            $registration->create($id, null);
-            self::fail('The creation was accepted.');
-        } catch (RegistrationRejected $rejected) {
-            self::assertSame(RegistrationProblem::CreationRefused, $rejected->problem);
-        }
+        self::assertSame(CreateRefused::AccountLinked, $registration->create($requests[0]->id, null));
 
-        self::assertSame([], $this->persistence->fetchAll('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
-        self::assertCount(1, $registration->requests(), 'The request stays pending.');
+        self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
+        $pending = $registration->requests();
+        self::assertIsList($pending);
+        self::assertSame([$requests[0]->id], array_map(static fn (RequestEntry $request): string => $request->id, $pending), 'The request stays pending.');
     }
 
     public function testAMemberWhoseGroupMayHandleRequestsCreatesAndLinksWithThatPermissionAlone(): void
@@ -222,8 +227,73 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertContains($existing, array_column(self::listOf($choices['members'] ?? null), 'id'));
         self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($fuchs), 'memberId' => $existing], $fuchs)->status);
 
-        $linked = $this->persistence->fetchAll('SELECT a.email FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE m.id = ?', [$existing]);
+        $linked = $this->persistence->connection()->fetchAllAssociative('SELECT a.email FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE m.id = ?', [$existing]);
         self::assertSame([['email' => 'erik@verein.example']], $linked);
+    }
+
+    public function testEveryRequestOperationNeedsThePermissionToHandleRequests(): void
+    {
+        $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $this->accept($admin, 'fuchs@verein.example', 'Fritz');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
+        $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
+        $forbidden = ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'];
+        $calls = [
+            'v1/registration.requests.list' => [],
+            'v1/registration.requests.create' => ['id' => self::UNKNOWN, 'memberId' => null],
+            'v1/registration.memberChoices' => [],
+            'v1/registration.requests.archive' => ['id' => self::UNKNOWN],
+            'v1/registration.requests.restore' => ['id' => self::UNKNOWN],
+        ];
+
+        foreach ($calls as $operation => $body) {
+            self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
+            self::assertSame($forbidden, self::body($this->call($operation, $body, $fuchs)), $operation);
+        }
+    }
+
+    public function testRefusedRequestsAndDecisionsAnswerWithTheirProblem(): void
+    {
+        $token = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $unknownRequest = self::problem(2, 'No pending registration request has this ID.');
+
+        self::assertSame(self::problem(1, 'The e-mail address, a name, or the birthday is invalid.'), self::body($this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2999-01-01', 'website' => ''])));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.create', ['id' => self::UNKNOWN, 'memberId' => null], $token)));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.archive', ['id' => self::UNKNOWN], $token)));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.restore', ['id' => self::UNKNOWN], $token)));
+
+        $this->call('v1/registration.submit', ['email' => strtoupper(self::EMAIL), 'firstName' => 'Anna', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(3, 'An account with this e-mail address exists already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)));
+        self::assertSame(200, $this->call('v1/registration.requests.archive', ['id' => $this->pendingId($token)], $token)->status);
+
+        $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(4, 'The account or the member could not be created.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => self::UNKNOWN], $token)));
+        self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']), 'The account of the refused member is rolled back.');
+
+        $memberId = 'a1b2c3d4-0000-4000-8000-000000000002';
+        $this->persistence->connection()->executeStatement('INSERT INTO members_member (id, first_name, last_name, created_at) VALUES (?, ?, ?, ?)', [$memberId, 'Ben', self::LAST_NAME, '2026-12-21 12:00:00']);
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => $memberId], $token)->status);
+        $this->call('v1/registration.submit', ['email' => 'ben2@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        self::assertSame(self::problem(5, 'The member has an account already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => $memberId], $token)));
+    }
+
+    public function testKvFieldsFollowTheMembersPermissions(): void
+    {
+        $admin = self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+        $fuchsMember = $this->accept($admin, 'fuchs@verein.example', 'Fritz');
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), 'fuchs@verein.example']);
+        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$fuchsMember, 'permissions' => ['members.view']], $admin)->status);
+        $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+
+        $groups = self::body($this->call('v1/members.fields.get', ['id' => $fuchsMember], $fuchs))['groups'] ?? null;
+        self::assertIsArray($groups);
+        self::assertSame(['kartellverband'], array_column($groups, 'key'), 'members.view lends kartellverband.view.');
+        self::assertSame(
+            ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'],
+            self::body($this->call('v1/members.fields.save', ['memberId' => $fuchsMember, 'groupKey' => 'kartellverband', 'values' => [['key' => 'kvNumber', 'value' => 'K9997']]], $fuchs)),
+        );
+        self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT member_ref FROM kartellverband_member WHERE member_ref = ?', [$fuchsMember]));
     }
 
     /**
@@ -235,7 +305,7 @@ final class RegistrationApiTest extends DatabaseTestCase
     {
         $this->call('v1/registration.submit', ['email' => $email, 'firstName' => $firstName, 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
         self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)->status);
-        $member = $this->persistence->fetchAll('SELECT m.id FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE a.email = ?', [$email]);
+        $member = $this->persistence->connection()->fetchAllAssociative('SELECT m.id FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE a.email = ?', [$email]);
         self::assertCount(1, $member);
         self::assertIsString($member[0]['id']);
 
@@ -285,14 +355,23 @@ final class RegistrationApiTest extends DatabaseTestCase
 
     private function kernel(): Kernel
     {
-        $kernel = new Kernel(
-            new InstallationPaths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
+        $kernel = Kernel::open(
+            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
             array_filter(getenv(), is_string(...)),
         );
+        self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;
 
         return $kernel;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function problem(int $code, string $detail): array
+    {
+        return ['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => $detail, 'code' => $code];
     }
 
     /**

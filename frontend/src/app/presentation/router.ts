@@ -5,7 +5,6 @@ import {
   notFound,
   redirect,
 } from "@tanstack/react-router";
-import type { ComponentType } from "react";
 import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
@@ -21,8 +20,6 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { NotFoundRoute } from "./not-found-route";
-import { PluginErrorRoute } from "./plugin-error-route";
-import { PluginRoute } from "./plugin-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
@@ -43,29 +40,6 @@ export type AppUser = {
 };
 
 /**
- * What a plugin address below /plugins/<id> shows: a page the plugin
- * registered, or why there is none (ADR 012).
- */
-export type AppPluginPage =
-  | { readonly kind: "page"; readonly page: ComponentType }
-  | { readonly kind: "failed" }
-  | { readonly kind: "needs-built-app" }
-  | { readonly kind: "not-found" };
-
-/**
- * What the enabled plugins add for the signed-in user: navigation entries
- * with paths relative to /app/, and pages by plugin ID and the path below
- * /plugins/<id>, undefined for the plugin's start page.
- */
-export type AppPlugins = {
-  readonly navigation: readonly {
-    readonly label: string;
-    readonly path: string;
-  }[];
-  page(pluginId: string, path: string | undefined): AppPluginPage;
-};
-
-/**
  * What the routes need from the rest of the app. app/composition provides
  * it, so the routes know no feature facade (ADR 026).
  */
@@ -83,8 +57,6 @@ export type AppRouterContext = {
   readonly currentUser: () => Promise<AppUser | null>;
   /** Ends the session and shows the login. */
   readonly signOut: () => Promise<void>;
-  /** The plugins of the signed-in user, loaded once per session. */
-  readonly plugins: () => Promise<AppPlugins>;
 };
 
 /**
@@ -163,7 +135,7 @@ const shellRoute = createRoute({
       }
       throw redirect({ to: "/login", search: { next: location.href } });
     }
-    return { user, plugins: await context.plugins() };
+    return { user };
   },
   component: ShellRoute,
 });
@@ -199,17 +171,6 @@ const settingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/settings",
   component: SettingsRoute,
-});
-
-/**
- * The pages of plugins, each below its own error boundary, so a plugin
- * that fails while rendering leaves the shell working (ADR 012).
- */
-const pluginRoute = createRoute({
-  getParentRoute: () => shellRoute,
-  path: "/plugins/$pluginId/$",
-  component: PluginRoute,
-  errorComponent: PluginErrorRoute,
 });
 
 /**
@@ -291,7 +252,6 @@ const routeTree = rootRoute.addChildren([
       manageUsersRoute,
       manageRegistrationsRoute,
     ]),
-    pluginRoute,
   ]),
 ]);
 

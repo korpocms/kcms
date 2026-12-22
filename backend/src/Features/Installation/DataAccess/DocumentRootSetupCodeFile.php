@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Features\Installation\DataAccess;
 
 use Kcms\Features\Installation\Domain\Model\SetupCode;
+use Kcms\Features\Installation\Domain\Ports\DeleteSetupCodeFailure;
 use Kcms\Features\Installation\Domain\Ports\SetupCodeFile;
+use Kcms\Features\Installation\Domain\Ports\WriteSetupCodeFailure;
+use Psr\Log\LoggerInterface;
+use Random\RandomException;
 
 /**
  * The setup code in kcms-setup-code.php in the document root, next to the
@@ -26,6 +30,7 @@ final readonly class DocumentRootSetupCodeFile implements SetupCodeFile
     public function __construct(
         private string $documentRoot,
         private string $bootstrapFile,
+        private LoggerInterface $logger,
     ) {}
 
     public function read(): ?SetupCode
@@ -35,14 +40,16 @@ final readonly class DocumentRootSetupCodeFile implements SetupCodeFile
             return null;
         }
         $source = @file_get_contents($path);
-        if (false === $source || 1 !== preg_match(self::RETURN_STATEMENT, $source, $match) || 1 !== preg_match(SetupCode::PATTERN, $match[1])) {
+        if (false === $source || 1 !== preg_match(self::RETURN_STATEMENT, $source, $match)) {
             return null;
         }
+        $code = SetupCode::parse($match[1]);
 
-        return new SetupCode($match[1]);
+        return $code instanceof SetupCode ? $code : null;
     }
 
-    public function write(SetupCode $code): void
+    #[\NoDiscard]
+    public function write(SetupCode $code): ?WriteSetupCodeFailure
     {
         $source = <<<PHP
             <?php
@@ -61,24 +68,52 @@ final readonly class DocumentRootSetupCodeFile implements SetupCodeFile
             PHP;
 
         $path = $this->path();
-        $temporary = sprintf('%s/.%s.%s.tmp', $this->documentRoot, self::NAME, bin2hex(random_bytes(6)));
+
+        try {
+            $suffix = bin2hex(random_bytes(6));
+        } catch (RandomException) {
+            return $this->failed(WriteSetupCodeFailure::RandomnessUnavailable, $path);
+        }
+        $temporary = sprintf('%s/.%s.%s.tmp', $this->documentRoot, self::NAME, $suffix);
         if (false === @file_put_contents($temporary, $source, LOCK_EX)) {
-            throw new \RuntimeException(sprintf('Cannot write the setup code file in %s.', $this->documentRoot));
+            return $this->failed(WriteSetupCodeFailure::TemporaryFileNotWritten, $temporary);
         }
         @chmod($temporary, 0o640);
         if (!@rename($temporary, $path)) {
             @unlink($temporary);
 
-            throw new \RuntimeException(sprintf('Cannot write the setup code file %s.', $path));
+            return $this->failed(WriteSetupCodeFailure::FileNotReplaced, $path);
         }
+
+        return null;
     }
 
-    public function delete(): void
+    #[\NoDiscard]
+    public function delete(): ?DeleteSetupCodeFailure
     {
         $path = $this->path();
         if (is_file($path) && !@unlink($path)) {
-            throw new \RuntimeException(sprintf('Cannot delete the setup code file %s.', $path));
+            return $this->failed(DeleteSetupCodeFailure::FileNotDeleted, $path);
         }
+
+        return null;
+    }
+
+    /**
+     * Logs the failure with the file it concerns and returns it.
+     *
+     * @template F of DeleteSetupCodeFailure|WriteSetupCodeFailure
+     *
+     * @param F $failure
+     *
+     * @return F
+     */
+    #[\NoDiscard]
+    private function failed(DeleteSetupCodeFailure|WriteSetupCodeFailure $failure, string $path): DeleteSetupCodeFailure|WriteSetupCodeFailure
+    {
+        $this->logger->error('Setup code file not changed', ['failure' => $failure, 'path' => $path]);
+
+        return $failure;
     }
 
     private function path(): string

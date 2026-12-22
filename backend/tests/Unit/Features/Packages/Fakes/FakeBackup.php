@@ -5,20 +5,28 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Packages\Fakes;
 
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
+use Kcms\Features\Packages\Domain\Ports\RestoreBackupFailure;
+use Kcms\Features\Packages\Domain\Ports\TakeBackupFailure;
 
 final class FakeBackup implements DatabaseBackup
 {
     /** @var list<string> */
     public array $events = [];
 
-    public function take(?string $pluginId, string $file): void
+    #[\NoDiscard]
+    public function take(string $file): ?TakeBackupFailure
     {
         file_put_contents($file, 'snapshot');
-        $this->events[] = 'take:'.($pluginId ?? 'all');
+        $this->events[] = 'take';
+
+        return null;
     }
 
-    public function restore(?string $pluginId, string $file): void
+    #[\NoDiscard]
+    public function restore(string $file): ?RestoreBackupFailure
     {
-        $this->events[] = 'restore:'.($pluginId ?? 'all');
+        $this->events[] = 'restore';
+
+        return null;
     }
 }

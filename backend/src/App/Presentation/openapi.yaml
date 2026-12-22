@@ -8,8 +8,7 @@ info:
   version: 0.1.0
   description: >-
     The first-party JSON API of KCMS. Every operation is a POST to
-    /api/v<n>/<feature>.<operation> (ADR 032). Plugin operations are
-    documented in each plugin's own spec (ADR 029).
+    /api/v<n>/<feature>.<operation> (ADR 032).
   license:
     name: GNU Affero General Public License v3.0 or later
     identifier: AGPL-3.0-or-later

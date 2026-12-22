@@ -7,7 +7,9 @@ namespace Kcms\Core\Logging\PublicApi;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Logging\Internal\ContextNormalizer;
 use Kcms\Core\Logging\Internal\Levels;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Psr\Log\LogLevel;
+use Random\RandomException;
 
 /**
  * The log of one request or job (ADR 035). It hands out PSR-3 loggers per
@@ -34,8 +36,6 @@ final class Log
 
     private int $dropped = 0;
 
-    private readonly string $correlationId;
-
     private ?string $actor = null;
 
     private bool $flushing = false;
@@ -43,25 +43,47 @@ final class Log
     /** @var array<string, Logger> */
     private array $loggers = [];
 
+    /**
+     * @param string $correlationId the ID that links the entries; open() creates a random one
+     */
     public function __construct(
         private readonly Clock $clock,
         private readonly ?LogSink $sink,
-        private readonly LogSink $fallbackSink,
+        private readonly FallbackLogSink $fallbackSink,
+        private readonly string $correlationId,
         private readonly bool $debug = false,
         private readonly int $retentionDays = 90,
-        ?string $correlationId = null,
-    ) {
-        $this->correlationId = $correlationId ?? bin2hex(random_bytes(16));
+    ) {}
+
+    /**
+     * The log of a new request or job, with a random correlation ID.
+     */
+    #[\NoDiscard]
+    public static function open(
+        Clock $clock,
+        ?LogSink $sink,
+        FallbackLogSink $fallbackSink,
+        bool $debug = false,
+        int $retentionDays = 90,
+    ): OpenLogFailure|self {
+        try {
+            $correlationId = bin2hex(random_bytes(16));
+        } catch (RandomException) {
+            return OpenLogFailure::RandomnessUnavailable;
+        }
+
+        return new self($clock, $sink, $fallbackSink, $correlationId, $debug, $retentionDays);
     }
 
     /**
      * The PSR-3 logger of a channel: a core module, a feature, a library
-     * such as "doctrine", "frontend", or "plugin:<id>".
+     * such as "doctrine" or "frontend". Channel names are fixed by the
+     * code, so an invalid one is a bug.
      */
     public function channel(string $channel): Logger
     {
         if (strlen($channel) > self::MAX_CHANNEL_LENGTH || 1 !== preg_match(self::CHANNEL, $channel)) {
-            throw new \InvalidArgumentException(sprintf('Invalid log channel "%s".', $channel));
+            throw new Unrecoverable(sprintf('Log channels are lower-case names of at most 64 characters, but "%s" is not.', $channel));
         }
 
         return $this->loggers[$channel] ??= new Logger($this, $channel);
@@ -127,12 +149,25 @@ final class Log
                 return;
             }
 
+            $written = false;
+
             try {
-                $this->sink->write($entries);
-            } catch (\Throwable $error) {
+                $failure = $this->sink->write($entries);
+                $written = true;
+            } finally {
+                if (!$written) {
+                    // A bug unwinds through the sink: keep the entries,
+                    // above all the one that records the crash.
+                    $this->fallbackSink->write([
+                        ...$entries,
+                        $this->entry('logging', LogLevel::ERROR, 'Log sink crashed', []),
+                    ]);
+                }
+            }
+            if (null !== $failure) {
                 $this->fallbackSink->write([
                     ...$entries,
-                    $this->entry('logging', LogLevel::ERROR, 'Log sink failed', ['exception' => $error]),
+                    $this->entry('logging', LogLevel::ERROR, 'Log sink failed', ['failure' => $failure]),
                 ]);
             }
         } finally {
@@ -185,6 +220,12 @@ final class Log
     {
         $time = $this->clock->now();
 
+        try {
+            $expiresAt = $time->modify(sprintf('+%d days', $this->retentionDays));
+        } catch (\DateMalformedStringException $e) {
+            throw new Unrecoverable('a whole number of days is a valid relative date', $e);
+        }
+
         return new LogEntry(
             time: $time,
             level: $level,
@@ -195,7 +236,7 @@ final class Log
             params: ContextNormalizer::normalize($params),
             actor: $this->actor,
             correlation: $this->correlationId,
-            expiresAt: $time->modify(sprintf('+%d days', $this->retentionDays)),
+            expiresAt: $expiresAt,
         );
     }
 }

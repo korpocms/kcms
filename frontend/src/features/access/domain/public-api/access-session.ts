@@ -8,8 +8,8 @@ export type AccessUser = {
 
 /**
  * Who uses the app: a user, or null without a valid session, and the
- * permission names they hold, first-party or opaque plugin names. The
- * names control what the UI shows, never what is allowed (ADR 027).
+ * permission names they hold. The names control what the UI shows, never
+ * what is allowed (ADR 027).
  */
 export type AccessSession = {
   readonly user: AccessUser | null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Packages\Domain\Internal;
 
+use Kcms\Features\Packages\Domain\Internal\ParseSemanticVersionFailure;
 use Kcms\Features\Packages\Domain\Internal\SemanticVersion;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -18,8 +19,8 @@ final class SemanticVersionTest extends TestCase
     #[DataProvider('versionPairs')]
     public function testPrecedence(string $a, string $b, int $expected): void
     {
-        self::assertSame($expected, SemanticVersion::parse($a)->compareTo(SemanticVersion::parse($b)));
-        self::assertSame(-$expected, SemanticVersion::parse($b)->compareTo(SemanticVersion::parse($a)));
+        self::assertSame($expected, SemanticVersion::ofChecked($a)->compareTo(SemanticVersion::ofChecked($b)));
+        self::assertSame(-$expected, SemanticVersion::ofChecked($b)->compareTo(SemanticVersion::ofChecked($a)));
     }
 
     /**
@@ -52,10 +53,7 @@ final class SemanticVersionTest extends TestCase
     public function testRejectsInvalidVersions(string $version): void
     {
         self::assertFalse(SemanticVersion::isValid($version));
-
-        $this->expectException(\InvalidArgumentException::class);
-
-        SemanticVersion::parse($version);
+        self::assertSame(ParseSemanticVersionFailure::Malformed, SemanticVersion::parse($version));
     }
 
     /**
@@ -76,7 +74,7 @@ final class SemanticVersionTest extends TestCase
 
     public function testKnowsPrereleases(): void
     {
-        self::assertTrue(SemanticVersion::parse('1.0.0-rc.1')->isPrerelease());
-        self::assertFalse(SemanticVersion::parse('1.0.0+build')->isPrerelease());
+        self::assertTrue(SemanticVersion::ofChecked('1.0.0-rc.1')->isPrerelease());
+        self::assertFalse(SemanticVersion::ofChecked('1.0.0+build')->isPrerelease());
     }
 }

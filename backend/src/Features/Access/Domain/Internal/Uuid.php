@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Domain\Internal;
 
+use Random\RandomException;
+
 /**
  * Random UUIDs (version 4) for the feature's records.
  */
 final class Uuid
 {
-    public static function generate(): string
+    #[\NoDiscard]
+    public static function generate(): GenerateUuidFailure|string
     {
-        $bytes = random_bytes(16);
+        try {
+            $bytes = random_bytes(16);
+        } catch (RandomException) {
+            return GenerateUuidFailure::RandomnessFailed;
+        }
         $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
         $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
 

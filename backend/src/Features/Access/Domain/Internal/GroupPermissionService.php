@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Features\Access\Domain\Ports\GroupPermissionRepository;
+use Kcms\Features\Access\Domain\Ports\GroupPermissionsOfFailure;
+use Kcms\Features\Access\Domain\Ports\ReplaceGroupPermissionsFailure as ReplaceStoredGroupPermissionsFailure;
 
 /**
  * The permissions that groups grant their members (ADR 027, ADR 036).
@@ -27,11 +29,16 @@ final readonly class GroupPermissionService
     /**
      * @param list<string> $groupReferences
      *
-     * @return list<string> the grantable permission names that any of the groups grants, ordered by name
+     * @return GrantedToFailure|list<string> the grantable permission names that any of the groups grants, ordered by name
      */
-    public function grantedTo(array $groupReferences): array
+    #[\NoDiscard]
+    public function grantedTo(array $groupReferences): array|GrantedToFailure
     {
-        $names = array_values(array_intersect($this->grantableNames, $this->grants->permissionsOf($groupReferences)));
+        $stored = $this->grants->permissionsOf($groupReferences);
+        if ($stored instanceof GroupPermissionsOfFailure) {
+            return GrantedToFailure::DatabaseFailed;
+        }
+        $names = array_values(array_intersect($this->grantableNames, $stored));
         sort($names);
 
         return $names;
@@ -39,18 +46,20 @@ final readonly class GroupPermissionService
 
     /**
      * @param list<string> $permissionNames
-     *
-     * @throws \InvalidArgumentException if the reference is malformed or a name is not grantable
      */
-    public function replace(string $groupReference, array $permissionNames): void
+    #[\NoDiscard]
+    public function replace(string $groupReference, array $permissionNames): ?ReplaceGroupPermissionsFailure
     {
         if (1 !== preg_match(self::GROUP_REFERENCE, $groupReference)) {
-            throw new \InvalidArgumentException("{$groupReference} is not a group reference.");
+            return ReplaceGroupPermissionsRefused::MalformedGroupReference;
         }
-        $unknown = array_diff($permissionNames, $this->grantableNames);
+        $unknown = array_values(array_diff($permissionNames, $this->grantableNames));
         if ([] !== $unknown) {
-            throw new \InvalidArgumentException('A group cannot be granted '.implode(', ', $unknown).'.');
+            return new UngrantablePermissions($unknown);
         }
-        $this->grants->replace($groupReference, array_values(array_unique($permissionNames)));
+
+        return $this->grants->replace($groupReference, array_values(array_unique($permissionNames))) instanceof ReplaceStoredGroupPermissionsFailure
+            ? ReplaceGroupPermissionsRefused::DatabaseFailed
+            : null;
     }
 }

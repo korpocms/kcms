@@ -13,5 +13,6 @@ use Kcms\Core\Http\PublicApi\Request;
  */
 interface RequestAuthenticator
 {
-    public function authenticate(Request $request): void;
+    #[\NoDiscard]
+    public function authenticate(Request $request): ?AuthenticateFailure;
 }

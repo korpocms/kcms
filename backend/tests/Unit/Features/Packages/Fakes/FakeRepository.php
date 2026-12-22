@@ -6,7 +6,11 @@ namespace Kcms\Tests\Unit\Features\Packages\Fakes;
 
 use Kcms\Features\Packages\Domain\Model\RepositorySource;
 use Kcms\Features\Packages\Domain\Model\SourceTrust;
-use Kcms\Features\Packages\Domain\Model\UpdateRejected;
+use Kcms\Features\Packages\Domain\Ports\DownloadPackageFailure;
+use Kcms\Features\Packages\Domain\Ports\DownloadPackageUnexpectedStatus;
+use Kcms\Features\Packages\Domain\Ports\FetchFailure;
+use Kcms\Features\Packages\Domain\Ports\FetchUnexpectedStatus;
+use Kcms\Features\Packages\Domain\Ports\RecordCheckFailure;
 use Kcms\Features\Packages\Domain\Ports\RepositoryClient;
 use Kcms\Features\Packages\Domain\Ports\SourceStore;
 
@@ -29,26 +33,37 @@ final class FakeRepository implements RepositoryClient, SourceStore
         $this->source = new RepositorySource('source-1', 'https://packages.example/', 'kcms-test', $official, new SourceTrust($rootKey));
     }
 
-    public function fetch(string $url, int $maxBytes): string
+    #[\NoDiscard]
+    public function fetch(string $url, int $maxBytes): FetchFailure|string
     {
-        return $this->files[$url] ?? throw new UpdateRejected('Request failed: 404 for '.$url);
+        return $this->files[$url] ?? new FetchUnexpectedStatus(404);
     }
 
-    public function download(string $url, string $target, int $maxBytes): void
+    #[\NoDiscard]
+    public function download(string $url, string $target, int $maxBytes): ?DownloadPackageFailure
     {
-        file_put_contents($target, $this->fetch($url, $maxBytes));
+        if (!isset($this->files[$url])) {
+            return new DownloadPackageUnexpectedStatus(404);
+        }
+        file_put_contents($target, $this->files[$url]);
+
+        return null;
     }
 
+    #[\NoDiscard]
     public function all(): array
     {
         return [$this->source];
     }
 
-    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): void
+    #[\NoDiscard]
+    public function recordCheck(string $sourceId, SourceTrust $trust, \DateTimeImmutable $checkedAt, ?string $error): ?RecordCheckFailure
     {
         $this->checks[] = [$trust, $error];
         if (null === $error) {
             $this->source = new RepositorySource($this->source->id, $this->source->url, $this->source->repository, $this->source->official, $trust);
         }
+
+        return null;
     }
 }

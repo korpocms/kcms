@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-31",
+  "violations": [
+    { "file": "Features/Gamma/Domain/Internal/Thrower.php", "message": "Throws RuntimeException; only Kcms\\Core\\Result\\PublicApi\\Unrecoverable may be thrown." }
+  ]
+}

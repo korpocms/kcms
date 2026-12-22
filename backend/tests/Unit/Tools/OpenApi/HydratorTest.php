@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\OpenApi;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\HydrateMemberDraftFailure;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\Member;
+use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MemberDraft;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MemberDraftAddress;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MemberDraftHydrator;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\Members\Presentation\Api\Models\Phone;
+use Kcms\Tests\Unit\Tools\OpenApi\Generated\System\Presentation\Api\Models\HydrateTickRequestFailure;
+use Kcms\Tests\Unit\Tools\OpenApi\Generated\System\Presentation\Api\Models\TickRequest;
 use Kcms\Tests\Unit\Tools\OpenApi\Generated\System\Presentation\Api\Models\TickRequestHydrator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +30,7 @@ final class HydratorTest extends TestCase
 {
     public function testValidRequestBecomesTypedModel(): void
     {
-        $draft = MemberDraftHydrator::hydrate(self::decode(self::minimalDraft()));
+        $draft = self::draft(self::decode(self::minimalDraft()));
 
         self::assertSame('Ada', $draft->name);
         self::assertSame('ada@example.org', $draft->email);
@@ -42,7 +45,7 @@ final class HydratorTest extends TestCase
 
     public function testEveryPropertyIsHydrated(): void
     {
-        $draft = MemberDraftHydrator::hydrate(self::decode(self::minimalDraft([
+        $draft = self::draft(self::decode(self::minimalDraft([
             'birthday' => '1815-12-10',
             'joinedAt' => '2026-12-21T10:15:00.5+01:00',
             'nickname' => 'a/b',
@@ -67,7 +70,7 @@ final class HydratorTest extends TestCase
 
     public function testNullableValuesAcceptNull(): void
     {
-        $draft = MemberDraftHydrator::hydrate(self::decode(self::minimalDraft(['birthday' => null, 'address' => null])));
+        $draft = self::draft(self::decode(self::minimalDraft(['birthday' => null, 'address' => null])));
 
         self::assertNull($draft->birthday);
         self::assertNull($draft->address);
@@ -211,11 +214,8 @@ final class HydratorTest extends TestCase
 
     public function testEmptyRequestAcceptsOnlyAnEmptyObject(): void
     {
-        TickRequestHydrator::hydrate(self::decode('{}'));
-
-        $this->expectException(RequestValidationFailed::class);
-
-        TickRequestHydrator::hydrate(self::decode('{"force": true}'));
+        self::assertInstanceOf(TickRequest::class, TickRequestHydrator::hydrate(self::decode('{}')));
+        self::assertInstanceOf(HydrateTickRequestFailure::class, TickRequestHydrator::hydrate(self::decode('{"force": true}')));
     }
 
     public function testResponseOmitsAbsentOptionalPropertiesOnly(): void
@@ -263,22 +263,27 @@ final class HydratorTest extends TestCase
         return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
+    private static function draft(mixed $input): MemberDraft
+    {
+        $draft = MemberDraftHydrator::hydrate($input);
+        self::assertInstanceOf(MemberDraft::class, $draft);
+
+        return $draft;
+    }
+
     /**
      * @return array<string, string> detail by JSON pointer
      */
     private static function violations(mixed $input): array
     {
-        try {
-            MemberDraftHydrator::hydrate($input);
-        } catch (RequestValidationFailed $exception) {
-            $violations = [];
-            foreach ($exception->violations as $violation) {
-                $violations[$violation->pointer] = $violation->detail;
-            }
+        $failure = MemberDraftHydrator::hydrate($input);
+        self::assertInstanceOf(HydrateMemberDraftFailure::class, $failure, 'The hydrator accepted invalid input.');
 
-            return $violations;
+        $violations = [];
+        foreach ($failure->violations as $violation) {
+            $violations[$violation->pointer] = $violation->detail;
         }
 
-        self::fail('The hydrator accepted invalid input.');
+        return $violations;
     }
 }

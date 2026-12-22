@@ -203,6 +203,10 @@ Proposed overnight, pending review:
     every further failure, at most a day. A job that returns "more work"
     is due again at the next trigger. If the scheduler itself fails, for
     example without its tables, requests try again after 1 minute.
+-   **Failed jobs:** a job that fails logs the details itself and
+    returns a failure (ADR 037); the scheduler records it and the other
+    due jobs still run. A bug, an `Unrecoverable`, is not caught by the
+    scheduler: it ends the run after the lock is released.
 -   **Cron back-off:** while cron has run within the last hour, request
     triggers leave the work to it.
 -   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
@@ -258,6 +262,9 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Return failures from    Project stakeholders
+                          jobs instead of
+                          throwing (ADR 037)
   2026-12-21              Force listed jobs       Project stakeholders
                           through
                           `v1/system.jobs.run`

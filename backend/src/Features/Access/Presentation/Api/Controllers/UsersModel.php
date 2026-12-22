@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
-use Kcms\Features\Access\Domain\PublicApi\AccountChangeProblem;
-use Kcms\Features\Access\Domain\PublicApi\AccountChangeRejected;
 use Kcms\Features\Access\Domain\PublicApi\UserAccount;
 use Kcms\Features\Access\Domain\PublicApi\UserGroup;
+use Kcms\Features\Access\Domain\PublicApi\UsersDenied;
+use Kcms\Features\Access\Domain\PublicApi\UsersFailure;
+use Kcms\Features\Access\Domain\PublicApi\UsersUnavailable;
 use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
 use Kcms\Features\Access\Presentation\Api\Models\UserAccount as UserAccountModel;
 use Kcms\Features\Access\Presentation\Api\Models\UserGroup as UserGroupModel;
@@ -23,9 +24,22 @@ final class UsersModel
 {
     private function __construct() {}
 
-    public static function list(AccessFacade $access): UserList
+    /**
+     * The response with every account, or the problem why they cannot be listed.
+     */
+    public static function list(AccessFacade $access): Response
     {
-        return new UserList(array_map(
+        $users = $access->users();
+        if ($users instanceof UsersFailure) {
+            $problem = match (true) {
+                $users instanceof UsersDenied => Problem::permissionDenied($users->principalIsAnonymous),
+                $users instanceof UsersUnavailable => Problem::internalError(),
+            };
+
+            return $problem->toResponse();
+        }
+
+        return Response::model(new UserList(array_map(
             static fn (UserAccount $user): UserAccountModel => new UserAccountModel(
                 $user->id,
                 $user->email,
@@ -37,18 +51,22 @@ final class UsersModel
                 $user->permissionNames,
                 $user->canAdminister,
             ),
-            $access->users(),
-        ));
+            $users,
+        )));
     }
 
-    public static function problem(AccountChangeRejected $rejected): HttpProblem
+    public static function unknownUser(): Problem
     {
-        $code = match ($rejected->problem) {
-            AccountChangeProblem::UnknownUser => AccessErrorCode::UnknownUser,
-            AccountChangeProblem::LastAdministrator => AccessErrorCode::LastAdministrator,
-            AccountChangeProblem::OwnAccount => AccessErrorCode::OwnAccount,
-        };
+        return Problem::businessError(AccessErrorCode::UnknownUser->value, 'No user has this ID.');
+    }
 
-        return new HttpProblem(Problem::businessError($code->value, $rejected->getMessage()), $rejected);
+    public static function lastAdministrator(): Problem
+    {
+        return Problem::businessError(AccessErrorCode::LastAdministrator->value, 'The last active administrator can be neither blocked nor lose administration.');
+    }
+
+    public static function ownAccount(): Problem
+    {
+        return Problem::businessError(AccessErrorCode::OwnAccount->value, 'Nobody changes the administration or block of their own account.');
     }
 }

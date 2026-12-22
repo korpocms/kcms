@@ -7,13 +7,17 @@ namespace Kcms\Features\Packages\Domain\Internal;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
+use Kcms\Features\Packages\Domain\Ports\ClaimUpdateFailure;
+use Kcms\Features\Packages\Domain\Ports\FindUpdateFailure;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
+use Psr\Log\LoggerInterface;
 
 /**
  * The second stage of the health check (ADR 017): the first request on the
  * new code runs the smoke test while the site is still paused. A pass
- * completes the update; a problem, an exception, or a fatal error, which
- * a shutdown handler catches, rolls it back.
+ * completes the update; a problem rolls it back. So does a bug that
+ * unwinds through the smoke test, before it ends the request, and a fatal
+ * error, which a shutdown handler catches.
  *
  * Only one request settles an update: it claims the update first, and
  * concurrent requests keep answering with the pause.
@@ -25,24 +29,39 @@ final readonly class UpdateVerification
         private ActiveInstallation $installation,
         private UpdateRecovery $recovery,
         private Clock $clock,
+        private LoggerInterface $logger,
     ) {}
 
     /**
      * @param string              $updateId  the update the pause names
-     * @param \Closure(): ?string $smokeTest the problem that the new code has, or null if it is healthy
+     * @param \Closure(): ?string $smokeTest the problem that the new code has, as the text administrators read, or null if it is healthy
      *
      * @return bool whether the pause has ended with the new code active
      */
     public function settle(string $updateId, \Closure $smokeTest): bool
     {
         $update = $this->updates->find($updateId);
-        if (null === $update || !$update->status->isOpen()) {
-            // The pause outlived its update, for example after a crash during cleanup.
-            $this->installation->unpause();
-
-            return true;
+        if (FindUpdateFailure::NotFound === $update) {
+            // The pause outlived its update.
+            return $this->unpause($updateId);
         }
-        if (!$this->updates->claim($update->id, UpdateStatus::Verifying, UpdateStatus::Settling, $this->clock->now())) {
+        if ($update instanceof FindUpdateFailure) {
+            // The pause stays; the update run rolls the update back after its timeout.
+            $this->logger->error('Update not settled', ['update' => $updateId, 'failure' => $update]);
+
+            return false;
+        }
+        if (!$update->status->isOpen()) {
+            // The pause outlived its update, for example after a crash during cleanup.
+            return $this->unpause($updateId);
+        }
+        $claimed = $this->updates->claim($update->id, UpdateStatus::Verifying, UpdateStatus::Settling, $this->clock->now());
+        if ($claimed instanceof ClaimUpdateFailure) {
+            $this->logger->error('Update not settled', ['update' => $updateId, 'failure' => $claimed]);
+
+            return false;
+        }
+        if (!$claimed) {
             return false;
         }
 
@@ -57,10 +76,17 @@ final readonly class UpdateVerification
             $this->recovery->fail($update, 'The health check ended with a fatal error: '.($error['message'] ?? 'unknown'));
         });
 
+        $tested = false;
+
         try {
             $problem = $smokeTest();
-        } catch (\Throwable $error) {
-            $problem = sprintf('The health check failed with %s: %s', $error::class, $error->getMessage());
+            $tested = true;
+        } finally {
+            if (!$tested) {
+                // A bug unwinds through the smoke test.
+                $this->recovery->fail($update, 'The health check broke off with an unexpected error.');
+                $settlement['settled'] = true;
+            }
         }
 
         if (null === $problem) {
@@ -73,5 +99,17 @@ final readonly class UpdateVerification
         $settlement['settled'] = true;
 
         return false;
+    }
+
+    private function unpause(string $updateId): bool
+    {
+        $failure = $this->installation->unpause();
+        if (null !== $failure) {
+            $this->logger->critical('Update pause not ended', ['update' => $updateId, 'failure' => $failure]);
+
+            return false;
+        }
+
+        return true;
     }
 }

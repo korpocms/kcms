@@ -1,0 +1,7 @@
+{
+  "matrixId": "ARCH-32",
+  "violations": [
+    { "file": "App/Composition/Kernel.php", "message": "Catches Exception; only specific exceptions of PHP and libraries may be caught outside Kcms\\App\\Composition\\Kernel::guard()." },
+    { "file": "App/Composition/Kernel.php", "message": "Catches Kcms\\Core\\Result\\PublicApi\\Unrecoverable; only specific exceptions of PHP and libraries may be caught outside Kcms\\App\\Composition\\Kernel::guard()." }
+  ]
+}

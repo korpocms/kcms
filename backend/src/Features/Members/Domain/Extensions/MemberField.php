@@ -9,6 +9,10 @@ namespace Kcms\Features\Members\Domain\Extensions;
  * delimiters that PHP and JavaScript read alike; the editor uses it and
  * the limits only to warn early, the providing feature decides. required
  * applies within the feature's own data, never to every member.
+ *
+ * The rejection details are the English details of the problem the API
+ * answers when the feature refuses a value: one for a malformed value,
+ * one for a value another member has, if the field keeps values unique.
  */
 final readonly class MemberField
 {
@@ -21,5 +25,7 @@ final readonly class MemberField
         public ?string $pattern,
         public ?string $hint,
         public ?string $value,
+        public string $malformedDetail,
+        public ?string $takenDetail = null,
     ) {}
 }

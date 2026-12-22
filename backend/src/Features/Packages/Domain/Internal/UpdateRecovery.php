@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\PackageUpdate;
-use Kcms\Features\Packages\Domain\Model\PluginRecord;
 use Kcms\Features\Packages\Domain\Model\UpdateStatus;
 use Kcms\Features\Packages\Domain\Model\UpdateStep;
 use Kcms\Features\Packages\Domain\Ports\ActiveInstallation;
 use Kcms\Features\Packages\Domain\Ports\DatabaseBackup;
 use Kcms\Features\Packages\Domain\Ports\PackageWorkspace;
-use Kcms\Features\Packages\Domain\Ports\PluginRegistry;
 use Kcms\Features\Packages\Domain\Ports\UpdateStore;
 use Psr\Log\LoggerInterface;
 
@@ -49,10 +46,6 @@ final readonly class UpdateRecovery
 
     public const string PREVIOUS_RELEASE = 'previousRelease';
 
-    public const string PREVIOUS_PATH = 'previousPath';
-
-    public const string PREVIOUS_VERSION = 'previousVersion';
-
     public const string ACTIVATED = 'activated';
 
     public const string VERIFYING_SINCE = 'verifyingSince';
@@ -62,79 +55,179 @@ final readonly class UpdateRecovery
         private PackageWorkspace $workspace,
         private ActiveInstallation $installation,
         private DatabaseBackup $backup,
-        private PluginRegistry $registry,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
 
     /**
-     * Ends the pause, removes the previous version's files and the work
-     * directory, and records the update as completed.
+     * Ends the pause, records the update as completed, and removes the
+     * previous version's files and the work directory.
      */
-    public function complete(PackageUpdate $update): PackageUpdate
+    public function complete(PackageUpdate $update): void
     {
-        $this->installation->unpause();
-        $completed = $update->withStatus(UpdateStatus::Completed)->at(UpdateStep::Done);
-        $this->updates->save($completed, $this->clock->now());
-
-        try {
-            $previous = PackageType::Core === $update->type() ? $update->progress(self::PREVIOUS_CODE) : $update->progress(self::PREVIOUS_PATH);
-            if (null !== $previous && $previous !== $update->progress(self::PLACED)) {
-                $this->workspace->removeInstalled($previous);
-            }
-            $previousVersion = $update->progress(self::PREVIOUS_VERSION);
-            if (PackageType::Plugin === $update->type() && null !== $previousVersion && $previousVersion !== $update->toVersion()) {
-                $this->installation->removePluginFiles($update->packageId(), $previousVersion);
-            }
-            $this->workspace->removeWorkDirectory($update->id);
-        } catch (\Throwable $error) {
-            $this->logger->warning('Update cleanup failed', ['update' => $update->id, 'exception' => $error]);
+        $unpaused = $this->installation->unpause();
+        if (null !== $unpaused) {
+            // The next request finds the update completed and ends the pause.
+            $this->logger->critical('Update pause not ended', ['update' => $update->id, 'failure' => $unpaused]);
         }
-        $this->logger->info('Update completed', ['package' => $update->packageId(), 'from' => $update->fromVersion, 'to' => $update->toVersion()]);
+        $saved = $this->updates->save($update->withStatus(UpdateStatus::Completed)->at(UpdateStep::Done), $this->clock->now());
+        if (null !== $saved) {
+            // The update still counts as open, so a later rollback needs
+            // the previous release and the snapshot in the work directory.
+            $this->logger->critical('Completed update not recorded', ['update' => $update->id, 'failure' => $saved]);
 
-        return $completed;
+            return;
+        }
+
+        $previous = $update->progress(self::PREVIOUS_CODE);
+        if (null !== $previous && $previous !== $update->progress(self::PLACED)) {
+            $removed = $this->workspace->removeInstalled($previous);
+            if (null !== $removed) {
+                $this->logger->warning('Update cleanup failed', ['update' => $update->id, 'directory' => $previous, 'failure' => $removed]);
+            }
+        }
+        $this->removeWorkDirectory($update);
+        $this->logger->info('Update completed', ['package' => $update->packageId(), 'from' => $update->fromVersion, 'to' => $update->toVersion()]);
     }
 
     /**
      * Puts the installation back as it was before the update and records
      * the failed attempt.
+     *
+     * Each part of the rollback runs even if an earlier one fails, or
+     * breaks off with a bug; such a bug unwinds after the failed attempt
+     * is recorded.
      */
-    public function fail(PackageUpdate $update, string $reason): PackageUpdate
+    public function fail(PackageUpdate $update, string $reason): void
     {
         $problems = [];
-        $snapshot = $update->progress(self::SNAPSHOT);
-        if (null !== $snapshot) {
-            try {
-                $this->backup->restore(PackageType::Plugin === $update->type() ? $update->packageId() : null, $snapshot);
-            } catch (\Throwable $error) {
-                $problems[] = 'restoring the snapshot failed: '.$error->getMessage();
-                $this->logger->critical('Snapshot restore failed', ['update' => $update->id, 'exception' => $error]);
-            }
-        }
-        if (null !== $update->progress(self::ACTIVATED)) {
-            try {
-                $this->reactivate($update);
-            } catch (\Throwable $error) {
-                $problems[] = 'reactivating the previous version failed: '.$error->getMessage();
-                $this->logger->critical('Reactivation failed', ['update' => $update->id, 'exception' => $error]);
-            }
-        }
-        $placed = $update->progress(self::PLACED);
-        if (null !== $placed && null === $update->progress(self::ACTIVATED) && !$update->step->isPaused()) {
-            // Nothing has loaded code from it yet.
-            $this->workspace->removeInstalled($placed);
-        }
-        if (null !== $update->progress(self::PAUSED)) {
-            $this->installation->unpause();
-        }
-        $this->workspace->removeWorkDirectory($update->id);
+        $this->rollBack(
+            [
+                ['restoring the snapshot', fn (): ?string => $this->restoreSnapshot($update)],
+                ['reactivating the previous version', fn (): ?string => $this->reactivate($update)],
+                ['removing the new release', fn (): ?string => $this->removePlaced($update)],
+                ['ending the pause', fn (): ?string => $this->unpause($update)],
+                ['removing the work directory', fn (): ?string => $this->removeWorkDirectory($update)],
+            ],
+            $problems,
+            fn (array $problems): null => $this->record($update, $reason, $problems),
+        );
+    }
 
+    /**
+     * Runs the first action, then the others and the record, also while
+     * a bug in the action unwinds.
+     *
+     * @param list<array{string, \Closure(): ?string}> $actions  the label and the action, which returns its problem
+     * @param list<string>                             $problems the problems so far
+     * @param \Closure(list<string>): null             $record
+     */
+    private function rollBack(array $actions, array $problems, \Closure $record): void
+    {
+        if ([] === $actions) {
+            $record($problems);
+
+            return;
+        }
+        [$label, $action] = array_shift($actions);
+        $completed = false;
+
+        try {
+            $problem = $action();
+            if (null !== $problem) {
+                $problems[] = sprintf('%s failed: %s', $label, $problem);
+            }
+            $completed = true;
+        } finally {
+            if (!$completed) {
+                $problems[] = $label.' broke off with an unexpected error';
+            }
+            $this->rollBack($actions, $problems, $record);
+        }
+    }
+
+    private function restoreSnapshot(PackageUpdate $update): ?string
+    {
+        $snapshot = $update->progress(self::SNAPSHOT);
+        $failure = null === $snapshot ? null : $this->backup->restore($snapshot);
+        if (null === $failure) {
+            return null;
+        }
+        $this->logger->critical('Snapshot restore failed', ['update' => $update->id, 'failure' => $failure]);
+
+        return ErrorText::ofRestoreBackup($failure, (string) $snapshot);
+    }
+
+    private function reactivate(PackageUpdate $update): ?string
+    {
+        $code = $update->progress(self::PREVIOUS_CODE);
+        $release = $update->progress(self::PREVIOUS_RELEASE);
+        if (null === $update->progress(self::ACTIVATED) || null === $code || null === $release) {
+            return null;
+        }
+        $failure = $this->installation->switchRelease($code, $release);
+        if (null === $failure) {
+            return null;
+        }
+        $this->logger->critical('Reactivation failed', ['update' => $update->id, 'failure' => $failure]);
+
+        return ErrorText::ofSwitch($failure);
+    }
+
+    private function removePlaced(PackageUpdate $update): null
+    {
+        $placed = $update->progress(self::PLACED);
+        if (null === $placed || null !== $update->progress(self::ACTIVATED) || $update->step->isPaused()) {
+            // Code may have been loaded from it; the next attempt replaces it.
+            return null;
+        }
+        $failure = $this->workspace->removeInstalled($placed);
+        if (null !== $failure) {
+            $this->logger->warning('Update cleanup failed', ['update' => $update->id, 'directory' => $placed, 'failure' => $failure]);
+        }
+
+        return null;
+    }
+
+    private function unpause(PackageUpdate $update): ?string
+    {
+        $failure = null === $update->progress(self::PAUSED) ? null : $this->installation->unpause();
+        if (null === $failure) {
+            return null;
+        }
+        $this->logger->critical('Update pause not ended', ['update' => $update->id, 'failure' => $failure]);
+
+        return ErrorText::ofUnpause($failure);
+    }
+
+    private function removeWorkDirectory(PackageUpdate $update): null
+    {
+        $failure = $this->workspace->removeWorkDirectory($update->id);
+        if (null !== $failure) {
+            $this->logger->warning('Update cleanup failed', ['update' => $update->id, 'failure' => $failure]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Records the failed attempt with the reason and the problems of the
+     * rollback as its last error.
+     *
+     * @param list<string> $problems
+     */
+    private function record(PackageUpdate $update, string $reason, array $problems): null
+    {
         $now = $this->clock->now();
         $failed = $update->failed(
             implode('; ', [sprintf('%s: %s', $update->step->value, $reason), ...$problems]),
             $now->modify(sprintf('+%d seconds', self::RETRY_DELAY_SECONDS)),
         );
-        $this->updates->save($failed, $now);
+        $saved = $this->updates->save($failed, $now);
+        if (null !== $saved) {
+            // The update stays marked at its step; the next run fails it as interrupted.
+            $this->logger->critical('Failed update not recorded', ['update' => $update->id, 'failure' => $saved]);
+        }
         $this->logger->error('Update failed', [
             'package' => $update->packageId(),
             'from' => $update->fromVersion,
@@ -145,27 +238,6 @@ final readonly class UpdateRecovery
             'reason' => $failed->lastError,
         ]);
 
-        return $failed;
-    }
-
-    private function reactivate(PackageUpdate $update): void
-    {
-        if (PackageType::Core === $update->type()) {
-            $code = $update->progress(self::PREVIOUS_CODE);
-            $release = $update->progress(self::PREVIOUS_RELEASE);
-            if (null !== $code && null !== $release) {
-                $this->installation->switchRelease($code, $release);
-            }
-
-            return;
-        }
-
-        $path = $update->progress(self::PREVIOUS_PATH);
-        $version = $update->progress(self::PREVIOUS_VERSION);
-        $record = $this->registry->find($update->packageId());
-        if (null !== $record && null !== $path && null !== $version) {
-            $this->registry->save(new PluginRecord($record->id, $version, $record->sourceId, $record->state, $path, $record->installedAt, $record->failedReason));
-        }
-        $this->installation->removePluginFiles($update->packageId(), $update->toVersion());
+        return null;
     }
 }

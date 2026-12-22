@@ -6,7 +6,6 @@ namespace Kcms\Features\Packages\Domain\Internal;
 
 use Kcms\Features\Packages\Domain\Model\IndexEntry;
 use Kcms\Features\Packages\Domain\Model\InstalledPackage;
-use Kcms\Features\Packages\Domain\Model\PackageType;
 use Kcms\Features\Packages\Domain\Model\UpdateCandidate;
 use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
 
@@ -14,7 +13,7 @@ use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
  * Finds the versions in a verified index that may update installed packages:
  *
  * - only packages bound to this source (ADR 015), so another source can
- *   never take over an installed plugin;
+ *   never take over an installed package;
  * - core only from the official source (ADR 015);
  * - only versions strictly newer than the installed one, never equal or
  *   lower (ADR 017);
@@ -22,8 +21,7 @@ use Kcms\Features\Packages\Domain\Model\VerifiedIndex;
  *   so a stable installation stays on releases and a test installation
  *   keeps receiving test builds. (proposed overnight, pending review)
  *
- * Which candidate to apply, for example a major core release that plugins
- * block (ADR 014), is decided by the caller.
+ * Which candidate to apply is decided by the caller.
  */
 final class UpdateSelection
 {
@@ -36,14 +34,14 @@ final class UpdateSelection
     {
         $candidates = [];
         foreach ($installed as $package) {
-            if ($package->sourceId !== $sourceId || (PackageType::Core === $package->type && !$officialSource)) {
-                continue;
-            }
-            if (!SemanticVersion::isValid($package->version)) {
-                // Without a comparable installed version, nothing is provably newer.
+            if ($package->sourceId !== $sourceId || !$officialSource) {
                 continue;
             }
             $installedVersion = SemanticVersion::parse($package->version);
+            if ($installedVersion instanceof ParseSemanticVersionFailure) {
+                // Without a comparable installed version, nothing is provably newer.
+                continue;
+            }
 
             $newer = array_filter(
                 $index->packages,
@@ -59,7 +57,7 @@ final class UpdateSelection
 
             return 0 !== $byId
                 ? $byId
-                : SemanticVersion::parse($a->entry->version)->compareTo(SemanticVersion::parse($b->entry->version));
+                : SemanticVersion::ofChecked($a->entry->version)->compareTo(SemanticVersion::ofChecked($b->entry->version));
         });
 
         return $candidates;
@@ -67,10 +65,10 @@ final class UpdateSelection
 
     private static function isUpdate(IndexEntry $entry, InstalledPackage $package, SemanticVersion $installedVersion): bool
     {
-        if ($entry->id !== $package->id || $entry->type !== $package->type) {
+        if ($entry->id !== $package->id) {
             return false;
         }
-        $version = SemanticVersion::parse($entry->version);
+        $version = SemanticVersion::ofChecked($entry->version);
         if ($version->isPrerelease() && !$installedVersion->isPrerelease()) {
             return false;
         }

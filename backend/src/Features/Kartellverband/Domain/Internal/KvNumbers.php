@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Kcms\Features\Kartellverband\Domain\Internal;
 
 use Kcms\Features\Kartellverband\Domain\Model\KvMembership;
-use Kcms\Features\Kartellverband\Domain\Model\KvNumberRejected;
+use Kcms\Features\Kartellverband\Domain\Ports\DeleteMembershipFailure;
 use Kcms\Features\Kartellverband\Domain\Ports\KvMembershipStore;
+use Kcms\Features\Kartellverband\Domain\Ports\MembershipByNumberFailure;
+use Kcms\Features\Kartellverband\Domain\Ports\MembershipOfMemberFailure;
+use Kcms\Features\Kartellverband\Domain\Ports\SaveMembershipFailure;
 
 /**
  * The KV numbers of members. A number is one capital letter followed by
@@ -22,9 +25,18 @@ final readonly class KvNumbers
 
     public function __construct(private KvMembershipStore $store) {}
 
-    public function numberOf(string $memberRef): ?string
+    #[\NoDiscard]
+    public function numberOf(string $memberRef): NumberOfFailure|string
     {
-        return $this->store->ofMember($memberRef)?->kvNumber;
+        $membership = $this->store->ofMember($memberRef);
+        if ($membership instanceof MembershipOfMemberFailure) {
+            return match ($membership) {
+                MembershipOfMemberFailure::NotFound => NumberOfFailure::NoNumber,
+                MembershipOfMemberFailure::DatabaseFailed => NumberOfFailure::DatabaseFailed,
+            };
+        }
+
+        return $membership->kvNumber;
     }
 
     public static function linkOf(string $kvNumber): string
@@ -34,24 +46,25 @@ final readonly class KvNumbers
 
     /**
      * Sets the member's number, or removes it when null or empty.
-     *
-     * @throws KvNumberRejected if the number is malformed or another member has it
      */
-    public function setNumber(string $memberRef, ?string $kvNumber): void
+    #[\NoDiscard]
+    public function setNumber(string $memberRef, ?string $kvNumber): ?SetNumberFailure
     {
         $kvNumber = trim($kvNumber ?? '');
         if ('' === $kvNumber) {
-            $this->store->delete($memberRef);
-
-            return;
+            return $this->store->delete($memberRef) instanceof DeleteMembershipFailure ? SetNumberFailure::DatabaseFailed : null;
         }
         if (1 !== preg_match('/'.self::PATTERN.'/D', $kvNumber)) {
-            throw new KvNumberRejected(false, 'A KV number is one capital letter followed by one to four digits.');
+            return SetNumberFailure::Malformed;
         }
         $holder = $this->store->byNumber($kvNumber);
-        if (null !== $holder && $holder->memberRef !== $memberRef) {
-            throw new KvNumberRejected(true, 'Another member has this KV number.');
+        if (MembershipByNumberFailure::DatabaseFailed === $holder) {
+            return SetNumberFailure::DatabaseFailed;
         }
-        $this->store->save(new KvMembership($memberRef, $kvNumber));
+        if ($holder instanceof KvMembership && $holder->memberRef !== $memberRef) {
+            return SetNumberFailure::Taken;
+        }
+
+        return $this->store->save(new KvMembership($memberRef, $kvNumber)) instanceof SaveMembershipFailure ? SetNumberFailure::DatabaseFailed : null;
     }
 }

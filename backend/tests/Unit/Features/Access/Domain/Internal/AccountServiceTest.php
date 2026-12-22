@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 
 use Kcms\Features\Access\Domain\Internal\AccountService;
+use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure;
+use Kcms\Features\Access\Domain\Internal\CreateUserFailure;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
 use Kcms\Features\Access\Domain\Internal\PasswordHasher;
 use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
-use Kcms\Features\Access\Domain\Model\AccountProblem;
-use Kcms\Features\Access\Domain\Model\AccountRejected;
+use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure;
+use Kcms\Features\Access\Domain\Internal\SetBlockedFailure;
 use Kcms\Features\Access\Domain\Model\User;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Access\Fakes\InMemoryUsers;
@@ -22,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class AccountServiceTest extends TestCase
 {
+    private const string PASSWORD = 'correct horse battery staple';
+
     private InMemoryUsers $users;
 
     private AccountService $accounts;
@@ -34,7 +38,7 @@ final class AccountServiceTest extends TestCase
 
     public function testTheFirstUserIsAnAdministrator(): void
     {
-        $user = $this->accounts->createFirstAdministrator(' Anna@Verein.example ', ' Anna ', 'correct horse battery staple');
+        $user = $this->firstAdministrator(' Anna@Verein.example ', ' Anna ');
 
         self::assertSame('anna@verein.example', $user->email);
         self::assertSame('Anna', $user->displayName);
@@ -44,36 +48,53 @@ final class AccountServiceTest extends TestCase
 
     public function testOnlyTheFirstUserCanBeCreatedThisWay(): void
     {
-        $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
+        $this->firstAdministrator('anna@verein.example', 'Anna');
 
-        self::assertSame(AccountProblem::UsersExist, $this->problemOf('ben@verein.example', 'Ben', 'correct horse battery staple'));
+        self::assertSame(CreateFirstAdministratorFailure::UsersExist, $this->accounts->createFirstAdministrator('ben@verein.example', 'Ben', self::PASSWORD));
     }
 
     public function testInvalidDataIsRejected(): void
     {
-        self::assertSame(AccountProblem::InvalidEmail, $this->problemOf('anna', 'Anna', 'correct horse battery staple'));
-        self::assertSame(AccountProblem::InvalidDisplayName, $this->problemOf('anna@verein.example', ' ', 'correct horse battery staple'));
-        self::assertSame(AccountProblem::PasswordTooShort, $this->problemOf('anna@verein.example', 'Anna', 'too short'));
-        self::assertSame(0, $this->users->count());
+        self::assertSame(CreateFirstAdministratorFailure::InvalidEmail, $this->accounts->createFirstAdministrator('anna', 'Anna', self::PASSWORD));
+        self::assertSame(CreateFirstAdministratorFailure::InvalidDisplayName, $this->accounts->createFirstAdministrator('anna@verein.example', ' ', self::PASSWORD));
+        self::assertSame(CreateFirstAdministratorFailure::PasswordTooShort, $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'too short'));
+        self::assertSame([], $this->users->users);
+    }
+
+    public function testAnUnreachableDatabaseFailsTheFirstAdministrator(): void
+    {
+        $this->users->unavailable = true;
+
+        self::assertSame(CreateFirstAdministratorFailure::DatabaseFailed, $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', self::PASSWORD));
+    }
+
+    public function testAUserNeedsAnUnusedEmailAddress(): void
+    {
+        $this->firstAdministrator('anna@verein.example', 'Anna');
+
+        self::assertSame(CreateUserFailure::EmailTaken, $this->accounts->createUser('ANNA@verein.example', 'Anna B'));
+        self::assertSame(CreateUserFailure::InvalidEmail, $this->accounts->createUser('ben', 'Ben'));
+        self::assertInstanceOf(User::class, $this->accounts->createUser('ben@verein.example', 'Ben'));
     }
 
     public function testTheLastActiveAdministratorStaysAnAdministrator(): void
     {
-        $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna');
 
-        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, false)));
-        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true, false)));
-        self::assertSame(AccountProblem::UnknownUser, $this->changeProblem(fn () => $this->accounts->setBlocked('nobody', true, false)));
+        self::assertSame(SetAdministratorFailure::LastAdministrator, $this->accounts->setAdministrator($anna->id, false, false));
+        self::assertSame(SetBlockedFailure::LastAdministrator, $this->accounts->setBlocked($anna->id, true, false));
+        self::assertSame(SetBlockedFailure::UnknownUser, $this->accounts->setBlocked('nobody', true, false));
+        self::assertSame(SetAdministratorFailure::UnknownUser, $this->accounts->setAdministrator('nobody', true, false));
     }
 
     public function testAdministrationAndBlocksChangeWhileAnotherAdministratorRemains(): void
     {
-        $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
-        $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, null, new \DateTimeImmutable()));
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna');
+        self::assertNull($this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, null, new \DateTimeImmutable())));
 
-        $this->accounts->setAdministrator('u-ben', true, false);
-        $this->accounts->setBlocked($anna->id, true, false);
-        $this->accounts->setAdministrator($anna->id, false, false);
+        self::assertNull($this->accounts->setAdministrator('u-ben', true, false));
+        self::assertNull($this->accounts->setBlocked($anna->id, true, false));
+        self::assertNull($this->accounts->setAdministrator($anna->id, false, false));
 
         self::assertNotNull($this->users->users['u-ben']->adminAt);
         self::assertNotNull($this->users->users[$anna->id]->blockedAt);
@@ -82,37 +103,29 @@ final class AccountServiceTest extends TestCase
 
     public function testNobodyChangesTheirOwnAccount(): void
     {
-        $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
-        $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, new \DateTimeImmutable(), new \DateTimeImmutable()));
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna');
+        self::assertNull($this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, new \DateTimeImmutable(), new \DateTimeImmutable())));
 
-        self::assertSame(AccountProblem::OwnAccount, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, true)));
-        self::assertSame(AccountProblem::OwnAccount, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true, true)));
+        self::assertSame(SetAdministratorFailure::OwnAccount, $this->accounts->setAdministrator($anna->id, false, true));
+        self::assertSame(SetBlockedFailure::OwnAccount, $this->accounts->setBlocked($anna->id, true, true));
         self::assertNotNull($this->users->users[$anna->id]->adminAt);
         self::assertNull($this->users->users[$anna->id]->blockedAt);
     }
 
-    /**
-     * @param \Closure(): void $change
-     */
-    private function changeProblem(\Closure $change): ?AccountProblem
+    public function testAnUnreachableDatabaseFailsAccountChanges(): void
     {
-        try {
-            $change();
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna');
+        $this->users->unavailable = true;
 
-            return null;
-        } catch (AccountRejected $rejected) {
-            return $rejected->problem;
-        }
+        self::assertSame(SetAdministratorFailure::DatabaseFailed, $this->accounts->setAdministrator($anna->id, false, false));
+        self::assertSame(SetBlockedFailure::DatabaseFailed, $this->accounts->setBlocked($anna->id, true, false));
     }
 
-    private function problemOf(string $email, string $displayName, string $password): ?AccountProblem
+    private function firstAdministrator(string $email, string $displayName): User
     {
-        try {
-            $this->accounts->createFirstAdministrator($email, $displayName, $password);
+        $user = $this->accounts->createFirstAdministrator($email, $displayName, self::PASSWORD);
+        self::assertInstanceOf(User::class, $user);
 
-            return null;
-        } catch (AccountRejected $rejected) {
-            return $rejected->problem;
-        }
+        return $user;
     }
 }

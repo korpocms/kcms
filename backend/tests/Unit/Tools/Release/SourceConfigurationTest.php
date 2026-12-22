@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Tools\Release;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Features\Packages\DataAccess\SqlSourceStore;
 use Kcms\Tools\Release\IndexSignature;
@@ -55,7 +56,7 @@ final class SourceConfigurationTest extends TestCase
             'rootPublicKey' => $this->rootKey,
             'official' => true,
         ]]];
-        self::assertSame($expected, new ConfigurationStore($this->directory)->read(SqlSourceStore::CONFIGURATION), 'The application parses the file without running it.');
+        self::assertEquals(new ConfigurationLookup($expected), new ConfigurationStore($this->directory)->read(SqlSourceStore::CONFIGURATION), 'The application parses the file without running it.');
         self::assertSame($expected, require $file, 'Run by PHP, the file returns the same array.');
     }
 

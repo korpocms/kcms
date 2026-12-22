@@ -11,7 +11,7 @@
     [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md);
     [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
     [030_session_and_login.md](./030_session_and_login.md);
-    [037_events_and_calendar_feeds.md](./037_events_and_calendar_feeds.md)
+    [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md)
 
 ## Context
 
@@ -77,7 +77,7 @@ Use PHP to render public pages into complete HTML responses. The React
 application is the authenticated user application and is served under
 `/app/`. The PHP application API is served under `/api/`. Files are
 delivered under `/media/` (ADR 019), calendar feeds under `/feeds/`
-(ADR 037). Other paths are resolved as public URLs by the CMS page
+(ADR 038). Other paths are resolved as public URLs by the CMS page
 router; `app`, `api`, `media`, and `feeds` cannot be used as the first
 segment of a page path. Web-server rewrite
 rules must preserve these boundaries and must not send public paths to

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Core\Scheduler\Internal;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\ReadConfigurationFailure;
+use Kcms\Core\Configuration\PublicApi\WriteConfigurationFailure;
 
 /**
  * The one timestamp that the due check of every request reads (ADR 033):
@@ -37,11 +39,19 @@ final class DueFile
         return $this->cached;
     }
 
-    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt): void
+    #[\NoDiscard]
+    public function write(int $nextDueAt, string $jobs, ?int $cronSeenAt): ?WriteDueFileFailure
     {
         $this->cached = ['nextDueAt' => $nextDueAt, 'jobs' => $jobs, 'cronSeenAt' => $cronSeenAt];
         $this->read = true;
-        $this->store->write(self::NAME, $this->cached);
+
+        return match ($this->store->write(self::NAME, $this->cached)) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteDueFileFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteDueFileFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteDueFileFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteDueFileFailure::FileNotReplaced,
+        };
     }
 
     /**
@@ -49,11 +59,11 @@ final class DueFile
      */
     private function load(): ?array
     {
-        try {
-            $values = $this->store->read(self::NAME);
-        } catch (\RuntimeException) {
+        $read = $this->store->read(self::NAME);
+        if ($read instanceof ReadConfigurationFailure) {
             return null;
         }
+        $values = $read->values;
         $nextDueAt = $values['nextDueAt'] ?? null;
         $jobs = $values['jobs'] ?? null;
         $cronSeenAt = $values['cronSeenAt'] ?? null;

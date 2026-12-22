@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Kartellverband\Presentation\Api\Models;
 
-use Kcms\Core\Http\PublicApi\RequestValidationFailed;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 
 /**
@@ -18,14 +17,15 @@ final class KvProfileReferenceHydrator
     private const array PROPERTIES = ['memberId'];
 
     /**
-     * @throws RequestValidationFailed with every violation when the data does not match the schema
+     * Returns the failure with every violation when the data does not match the schema.
      */
-    public static function hydrate(mixed $input): KvProfileReference
+    #[\NoDiscard]
+    public static function hydrate(mixed $input): HydrateKvProfileReferenceFailure|KvProfileReference
     {
         $violations = [];
         $result = self::hydrateAt($input, '', $violations);
         if (null === $result || [] !== $violations) {
-            throw new RequestValidationFailed($violations);
+            return new HydrateKvProfileReferenceFailure($violations);
         }
 
         return $result;

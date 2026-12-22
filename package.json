@@ -3,8 +3,6 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "workspaces": [
-    "frontend",
-    "packages/plugin-api-ts",
-    "plugins/example/frontend"
+    "frontend"
   ]
 }

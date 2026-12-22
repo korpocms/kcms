@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Presentation\Api\Controllers;
 
-use Kcms\Core\Http\PublicApi\HttpProblem;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Semesters\Domain\PublicApi\AssignmentView;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterDetails;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersFailed;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersProblem;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterView;
 use Kcms\Features\Semesters\Presentation\Api\Models\Assignment;
 use Kcms\Features\Semesters\Presentation\Api\Models\Position;
@@ -43,20 +40,68 @@ final class SemestersModel
         return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
     }
 
-    public static function problem(SemestersFailed $failed): HttpProblem
+    public static function unknownSemester(): Problem
     {
-        $code = match ($failed->problem) {
-            SemestersProblem::UnknownSemester => SemestersErrorCode::UnknownSemester,
-            SemestersProblem::UnknownPosition => SemestersErrorCode::UnknownPosition,
-            SemestersProblem::UnknownMember => SemestersErrorCode::UnknownMember,
-            SemestersProblem::InvalidPeriod => SemestersErrorCode::InvalidPeriod,
-            SemestersProblem::InUse => SemestersErrorCode::InUse,
-            SemestersProblem::NotACharge => SemestersErrorCode::NotACharge,
-            SemestersProblem::OwnCharge => SemestersErrorCode::OwnCharge,
-            SemestersProblem::AbbreviationMissing => SemestersErrorCode::AbbreviationMissing,
-            SemestersProblem::Archived => SemestersErrorCode::Archived,
-        };
+        return Problem::businessError(SemestersErrorCode::UnknownSemester->value, 'No semester has this ID.');
+    }
 
-        return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);
+    public static function notHeld(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::UnknownMember->value, 'The member does not hold this position in the semester.');
+    }
+
+    public static function notACharge(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::NotACharge->value, 'Only a Charge is discharged.');
+    }
+
+    public static function ownCharge(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::OwnCharge->value, 'Nobody discharges their own Charge.');
+    }
+
+    public static function abbreviationMissing(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::AbbreviationMissing->value, 'A Charge needs a Kürzel.');
+    }
+
+    public static function unknownPosition(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::UnknownPosition->value, 'No position has this ID.');
+    }
+
+    public static function unknownMember(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::UnknownMember->value, 'No member has this ID.');
+    }
+
+    public static function semesterEndsBeforeStart(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::InvalidPeriod->value, 'The semester ends before it starts.');
+    }
+
+    public static function semesterOverlaps(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::InvalidPeriod->value, 'The semester overlaps another semester.');
+    }
+
+    public static function positionsHeldInSemester(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::InUse->value, 'Positions are held in this semester.');
+    }
+
+    public static function archivedNotChanged(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::Archived->value, 'An archived position is no longer changed.');
+    }
+
+    public static function archivedNotAssigned(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::Archived->value, 'An archived position is no longer assigned.');
+    }
+
+    public static function positionHeld(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::InUse->value, 'This position is held in a semester.');
     }
 }

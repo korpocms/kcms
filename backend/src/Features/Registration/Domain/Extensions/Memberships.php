@@ -12,21 +12,20 @@ namespace Kcms\Features\Registration\Domain\Extensions;
 interface Memberships
 {
     /**
-     * @return list<MemberChoice> the members without an account, which a new account can be linked to
+     * @return list<MemberChoice>|MembersFailure the members without an account, which a new account can be linked to
      */
-    public function members(): array;
+    #[\NoDiscard]
+    public function members(): array|MembersFailure;
 
     /**
      * Creates a member and links the account to it.
-     *
-     * @throws CreationRejected if the member is refused
      */
-    public function createMember(string $firstName, string $lastName, string $accountId): void;
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure;
 
     /**
      * Links the account to an existing member that has no account yet.
-     *
-     * @throws CreationRejected if the member does not exist or has an account
      */
-    public function linkMember(string $memberId, string $accountId): void;
+    #[\NoDiscard]
+    public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure;
 }

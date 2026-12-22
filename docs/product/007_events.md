@@ -146,7 +146,7 @@ from the answer whether something exists.
 ## Deferred to TDD
 
 -   Data model, recurrence, time zone, and feeds:
-    [ADR 037](../architecture/adr/037_events_and_calendar_feeds.md).
+    [ADR 038](../architecture/adr/038_events_and_calendar_feeds.md).
 -   The calendar block, addresses below a page, missing and restricted
     content, and path language:
     [ADR 021](../architecture/adr/021_public_page_rendering_and_seo.md)

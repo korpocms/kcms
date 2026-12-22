@@ -8,6 +8,10 @@
     [009_plugin_architecture.md](./009_plugin_architecture.md);
     [014_package_management_architecture.md](./014_package_management_architecture.md)
 
+**Deferred:** The implementation of this decision was removed on
+2026-12-21. It returns once the plugin boundary is redesigned for typed
+failures instead of exceptions.
+
 ## Context
 
 Plugins need a consistent distributable structure containing metadata,
@@ -189,6 +193,8 @@ trust manifest metadata as a substitute for authorization.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-21              Mark the implementation Project stakeholders
+                          as deferred
   2026-12-21              Define manifest format  Project stakeholders
                           1 (proposed overnight,
                           pending review)

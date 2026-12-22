@@ -4,16 +4,35 @@ declare(strict_types=1);
 
 namespace Kcms\App\Workflows;
 
+use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied as MembersCreateMemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberFailure as MembersCreateMemberFailure;
+use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused as MembersCreateMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\LinkAccountDenied;
+use Kcms\Features\Members\Domain\PublicApi\LinkAccountFailure;
+use Kcms\Features\Members\Domain\PublicApi\LinkAccountRefused;
+use Kcms\Features\Members\Domain\PublicApi\MemberDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberFailure;
 use Kcms\Features\Members\Domain\PublicApi\MemberName;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesFailure;
+use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
-use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
-use Kcms\Features\Registration\Domain\Extensions\CreationProblem;
-use Kcms\Features\Registration\Domain\Extensions\CreationRejected;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberDenied;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\LinkMemberRefused;
 use Kcms\Features\Registration\Domain\Extensions\MemberChoice;
+use Kcms\Features\Registration\Domain\Extensions\MembersDenied;
+use Kcms\Features\Registration\Domain\Extensions\MembersFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 
 /**
@@ -31,9 +50,19 @@ final readonly class MembersRegistrationMemberships implements Memberships
         private Security $security,
     ) {}
 
-    public function members(): array
+    #[\NoDiscard]
+    public function members(): array|MembersFailure
     {
-        $names = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View], fn (): array => $this->members->memberNames());
+        $names = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View], fn (): array|MemberNamesFailure => $this->members->memberNames());
+        if ($names instanceof DelegateFailure) {
+            return new MembersDenied($names->principalIsAnonymous);
+        }
+        if ($names instanceof MemberNamesFailure) {
+            return match (true) {
+                $names instanceof MemberNamesDenied => new MembersDenied($names->principalIsAnonymous),
+                $names instanceof MemberNamesUnavailable => MembersUnavailable::Failed,
+            };
+        }
 
         return array_values(array_map(
             static fn (MemberName $member): MemberChoice => new MemberChoice($member->id, $member->name),
@@ -41,29 +70,72 @@ final readonly class MembersRegistrationMemberships implements Memberships
         ));
     }
 
-    public function createMember(string $firstName, string $lastName, string $accountId): void
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
     {
-        $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::Create], function () use ($firstName, $lastName, $accountId): void {
-            try {
-                $this->members->createMember($firstName, $lastName, $accountId);
-            } catch (MembersFailed $failed) {
-                throw new CreationRejected($failed->getMessage(), CreationProblem::Refused, $failed);
-            }
-        });
+        $created = $this->security->delegate(
+            RegistrationPermission::Manage,
+            [MembersPermission::Create],
+            fn (): MembersCreateMemberFailure|string => $this->members->createMember($firstName, $lastName, $accountId),
+        );
+
+        return match (true) {
+            $created instanceof DelegateFailure => new CreateMemberDenied($created->principalIsAnonymous),
+            $created instanceof MembersCreateMemberDenied => new CreateMemberDenied($created->principalIsAnonymous),
+            $created instanceof MembersCreateMemberRefused => match ($created) {
+                MembersCreateMemberRefused::UnknownMember => CreateMemberRefused::UnknownMember,
+                MembersCreateMemberRefused::AccountLinked => CreateMemberRefused::AccountLinked,
+                MembersCreateMemberRefused::RandomnessFailed, MembersCreateMemberRefused::DatabaseFailed => CreateMemberRefused::Failed,
+            },
+            is_string($created) => null,
+        };
     }
 
-    public function linkMember(string $memberId, string $accountId): void
+    #[\NoDiscard]
+    public function linkMember(string $memberId, string $accountId): ?LinkMemberFailure
     {
-        $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers], function () use ($memberId, $accountId): void {
-            try {
-                // linkAccount() would move the member's link, so a member with an account is refused here.
-                if (null !== $this->members->member($memberId)->accountId) {
-                    throw new CreationRejected('The member has an account already.', CreationProblem::MemberHasAccount);
-                }
-                $this->members->linkAccount($memberId, $accountId);
-            } catch (MembersFailed $failed) {
-                throw new CreationRejected($failed->getMessage(), CreationProblem::Refused, $failed);
-            }
-        });
+        $linked = $this->security->delegate(
+            RegistrationPermission::Manage,
+            [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers],
+            fn (): ?LinkMemberFailure => $this->link($memberId, $accountId),
+        );
+
+        return $linked instanceof DelegateFailure ? new LinkMemberDenied($linked->principalIsAnonymous) : $linked;
+    }
+
+    /**
+     * The steps of linkMember(), which run with the lent permissions.
+     */
+    #[\NoDiscard]
+    private function link(string $memberId, string $accountId): ?LinkMemberFailure
+    {
+        $member = $this->members->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match (true) {
+                $member instanceof MemberDenied => new LinkMemberDenied($member->principalIsAnonymous),
+                $member instanceof MemberRefused => match ($member) {
+                    MemberRefused::UnknownMember => LinkMemberRefused::UnknownMember,
+                    MemberRefused::DatabaseFailed => LinkMemberRefused::Failed,
+                },
+            };
+        }
+        // linkAccount() would move the member's link, so a member with an account is refused here.
+        if (null !== $member->accountId) {
+            return LinkMemberRefused::MemberHasAccount;
+        }
+        $linked = $this->members->linkAccount($memberId, $accountId);
+        if ($linked instanceof LinkAccountFailure) {
+            return match (true) {
+                $linked instanceof LinkAccountDenied => new LinkMemberDenied($linked->principalIsAnonymous),
+                $linked instanceof LinkAccountRefused => match ($linked) {
+                    LinkAccountRefused::UnknownMember => LinkMemberRefused::UnknownMember,
+                    LinkAccountRefused::UnknownAccount => LinkMemberRefused::UnknownAccount,
+                    LinkAccountRefused::AccountLinked => LinkMemberRefused::AccountLinked,
+                    LinkAccountRefused::AccountsUnavailable, LinkAccountRefused::DatabaseFailed => LinkMemberRefused::Failed,
+                },
+            };
+        }
+
+        return null;
     }
 }

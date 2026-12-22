@@ -16,5 +16,6 @@ interface GroupLock
     /**
      * @param string $groupReference in the form <feature>.<kind>:<id> (ADR 036)
      */
-    public function isLocked(string $groupReference): bool;
+    #[\NoDiscard]
+    public function isLocked(string $groupReference): bool|IsLockedFailure;
 }

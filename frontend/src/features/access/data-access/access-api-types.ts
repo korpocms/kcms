@@ -180,7 +180,7 @@ export interface components {
       readonly name: string;
       readonly label: string;
       readonly description: string;
-      /** @description The feature or plugin that declares it, the part of the name before the first dot. */
+      /** @description The feature that declares it, the part of the name before the first dot. */
       readonly source: string;
       /** @description The names of the grantable permissions that granting it includes. */
       readonly implies: readonly string[];
@@ -231,7 +231,7 @@ export interface components {
         readonly displayName: string;
         readonly email: string;
       } | null;
-      /** @description The granted permission names, first-party or opaque plugin names, including the always-granted ones. */
+      /** @description The granted permission names, including the always-granted ones. */
       readonly permissions: readonly string[];
     };
     /** @description An account. */

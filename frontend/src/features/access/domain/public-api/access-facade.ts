@@ -46,7 +46,7 @@ export type AccessGroupPermissions = {
     readonly name: string;
     readonly label: string;
     readonly description: string;
-    /** The feature or plugin that declares it, such as members. */
+    /** The feature that declares it, such as members. */
     readonly source: string;
     /** The names of the permissions that granting it includes. */
     readonly implies: readonly string[];

@@ -8,34 +8,42 @@ use Kcms\Features\Registration\Domain\Model\RegistrationRequest;
 
 interface RequestRepository
 {
-    public function add(RegistrationRequest $request): void;
+    #[\NoDiscard]
+    public function add(RegistrationRequest $request): ?AddRequestFailure;
 
     /**
      * The request if it is still pending.
      */
-    public function pendingById(string $id): ?RegistrationRequest;
+    #[\NoDiscard]
+    public function pendingById(string $id): FindPendingRequestFailure|RegistrationRequest;
 
     /**
-     * @return list<RegistrationRequest> the pending requests, oldest first
+     * @return list<RegistrationRequest>|PendingRequestsFailure the pending requests, oldest first
      */
-    public function pending(): array;
+    #[\NoDiscard]
+    public function pending(): array|PendingRequestsFailure;
 
     /**
-     * @return list<RegistrationRequest> the archived requests, most recently archived first
+     * @return ArchivedRequestsFailure|list<RegistrationRequest> the archived requests, most recently archived first
      */
-    public function archived(): array;
+    #[\NoDiscard]
+    public function archived(): ArchivedRequestsFailure|array;
 
-    public function markAccepted(string $id, \DateTimeImmutable $acceptedAt): void;
+    #[\NoDiscard]
+    public function markAccepted(string $id, \DateTimeImmutable $acceptedAt): ?MarkAcceptedFailure;
 
-    public function markArchived(string $id, \DateTimeImmutable $archivedAt): void;
+    #[\NoDiscard]
+    public function markArchived(string $id, \DateTimeImmutable $archivedAt): ?MarkArchivedFailure;
 
     /**
      * The request if it is archived.
      */
-    public function archivedById(string $id): ?RegistrationRequest;
+    #[\NoDiscard]
+    public function archivedById(string $id): FindArchivedRequestFailure|RegistrationRequest;
 
     /**
      * Opens the archived request again.
      */
-    public function markRestored(string $id): void;
+    #[\NoDiscard]
+    public function markRestored(string $id): ?MarkRestoredFailure;
 }
