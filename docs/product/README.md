@@ -39,3 +39,4 @@ technical choices and their consequences.
 - [005 — Member Administration](005_member_administration.md)
 - [006 — Registration Requests](006_registration_requests.md)
 - [007 — Events](007_events.md)
+- [008 — Passwort-Links und Zugangshilfe](008_password_links.md)

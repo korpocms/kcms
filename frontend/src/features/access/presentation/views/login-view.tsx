@@ -38,11 +38,13 @@ type LoginMessages = (typeof accessMessages)["de-DE"]["login"];
 
 /**
  * The login form: e-mail address and password, centred on the page,
- * with a link to the registration for visitors without an account.
+ * with a link to the form for a forgotten password next to the button and
+ * one to the registration for visitors without an account.
  */
 export function LoginView(props: {
   state: LoginState;
   registerHref: string;
+  forgotHref: string;
   onEmailChange: (email: string) => void;
   onPasswordChange: (password: string) => void;
   onSubmit: () => void;
@@ -87,6 +89,9 @@ export function LoginView(props: {
           submitLabel={messages.submit}
           submitState={submitState(props.state.status)}
           onSubmit={props.onSubmit}
+          secondaryActions={
+            <AtomLink label={messages.forgot} href={props.forgotHref} />
+          }
           footer={
             <AtomLink label={messages.register} href={props.registerHref} />
           }

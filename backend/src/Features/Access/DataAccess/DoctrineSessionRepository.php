@@ -11,6 +11,7 @@ use Kcms\Features\Access\DataAccess\Entities\UserEntity;
 use Kcms\Features\Access\Domain\Model\Session;
 use Kcms\Features\Access\Domain\Ports\AddSessionFailure;
 use Kcms\Features\Access\Domain\Ports\DeleteSessionFailure;
+use Kcms\Features\Access\Domain\Ports\DeleteUserSessionsFailure;
 use Kcms\Features\Access\Domain\Ports\FindSessionFailure;
 use Kcms\Features\Access\Domain\Ports\SessionRepository;
 use Kcms\Features\Access\Domain\Ports\TouchSessionFailure;
@@ -92,5 +93,18 @@ final readonly class DoctrineSessionRepository implements SessionRepository
             ->execute());
 
         return $deleted instanceof RunDoctrineWorkFailure ? DeleteSessionFailure::DatabaseFailed : null;
+    }
+
+    #[\NoDiscard]
+    public function deleteForUser(string $userId): ?DeleteUserSessionsFailure
+    {
+        $deleted = $this->doctrine->run('Deleting the sessions of a user', static fn (EntityManagerInterface $entityManager): mixed => $entityManager->createQueryBuilder()
+            ->delete(SessionEntity::class, 's')
+            ->where('s.user = :user')
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->execute());
+
+        return $deleted instanceof RunDoctrineWorkFailure ? DeleteUserSessionsFailure::DatabaseFailed : null;
     }
 }

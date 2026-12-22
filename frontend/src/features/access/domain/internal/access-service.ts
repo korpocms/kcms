@@ -1,8 +1,16 @@
-import type { Account, AccountChangeOutcome } from "../model/accounts";
+import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
+import type {
+  InvitationOutcome,
+  LinkCheck,
+  LinkDelivery,
+  LinkIssueOutcome,
+  LinkUseOutcome,
+  ResetRequestOutcome,
+} from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 import type { AccessGateway } from "../ports/access-gateway";
 
@@ -29,7 +37,7 @@ export class AccessService {
     return this.gateway.logout();
   }
 
-  users(): Promise<readonly Account[]> {
+  users(): Promise<AccountDirectory> {
     return this.gateway.users();
   }
 
@@ -42,6 +50,37 @@ export class AccessService {
 
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeOutcome> {
     return this.gateway.setBlocked(id, blocked);
+  }
+
+  issuePasswordLink(
+    id: string,
+    delivery: LinkDelivery,
+  ): Promise<LinkIssueOutcome> {
+    return this.gateway.issuePasswordLink(id, delivery);
+  }
+
+  sendInvitation(id: string): Promise<InvitationOutcome> {
+    return this.gateway.sendInvitation(id);
+  }
+
+  /**
+   * Asks for a reset link. Surrounding spaces of the address are dropped,
+   * as for the login.
+   */
+  requestPasswordReset(email: string): Promise<ResetRequestOutcome> {
+    return this.gateway.requestPasswordReset(email.trim());
+  }
+
+  inspectPasswordLink(token: string): Promise<LinkCheck> {
+    return this.gateway.inspectPasswordLink(token);
+  }
+
+  /** Sets the password exactly as typed. */
+  setPasswordWithLink(
+    token: string,
+    password: string,
+  ): Promise<LinkUseOutcome> {
+    return this.gateway.setPasswordWithLink(token, password);
   }
 
   groupPermissions(group: string): Promise<GroupPermissions> {

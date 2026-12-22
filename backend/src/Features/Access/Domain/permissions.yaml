@@ -24,3 +24,12 @@ ManageGroupPermissions:
   label: Rechte vergeben
   description: Festlegen, welche Rechte ein Status oder eine Funktion gewährt.
   adminOnly: true
+# Issuing links that set or reset the password of an account, and seeing
+# such a link once instead of mailing it (ADR 030). Holding it includes
+# the user administration, where the links are issued. It is never lent
+# by a workflow, so only those who hold it see a link.
+PasswordLinksIssue:
+  name: access.passwordLinks.issue
+  label: Passwort-Links ausstellen
+  description: Links erstellen, mit denen jemand das Passwort eines Kontos festlegt oder zurücksetzt, und einen solchen Link einmal anzeigen.
+  implies: [ManageUsers]

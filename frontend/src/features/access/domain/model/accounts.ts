@@ -26,3 +26,31 @@ export type Account = {
  * active administrator, or refused for another reason.
  */
 export type AccountChangeOutcome = "done" | "last-administrator" | "refused";
+
+/**
+ * Why a password link was not mailed (ADR 030): the instance lacks its
+ * main address or a mail server, which an administrator sets up, or the
+ * mail server could not be reached or refused the mail.
+ */
+export type LinkMailProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered";
+
+/**
+ * Whether password links can be mailed now, and if not, why.
+ */
+export type LinkMail =
+  | { readonly kind: "available" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: Exclude<LinkMailProblem, "not-delivered">;
+    };
+
+/**
+ * The accounts, and whether links to them can be mailed now.
+ */
+export type AccountDirectory = {
+  readonly accounts: readonly Account[];
+  readonly linkMail: LinkMail;
+};

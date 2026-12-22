@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
+  RegistrationCreationResult,
   RegistrationDecisionResult,
   RegistrationFacade,
+  RegistrationInvitation,
   RegistrationRequest,
 } from "../../domain/public-api/registration-facade";
 import type {
+  InvitationDialog,
+  InvitationMailState,
   RequestDecision,
   RequestEntry,
   RequestsFilter,
@@ -18,9 +22,23 @@ import {
   REQUESTS_QUERY_KEY,
 } from "./requests-query";
 
+/**
+ * A decision that ended: done, with the invitation of a created account,
+ * or refused.
+ */
+type Settled =
+  | {
+      readonly kind: "done";
+      readonly invitation: RegistrationInvitation | null;
+    }
+  | {
+      readonly kind: "refused";
+      readonly result: Exclude<RegistrationDecisionResult, "done">;
+    };
+
 type Decision = {
   readonly kind: "created" | "archived" | "restored";
-  readonly run: () => Promise<RegistrationDecisionResult>;
+  readonly run: () => Promise<Settled>;
 };
 
 const MEMBER_CHOICES_QUERY_KEY = ["registration", "member-choices"] as const;
@@ -43,6 +61,9 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const [confirmArchive, setConfirmArchive] =
     useState<RequestsState["confirmArchive"]>("closed");
   const [toast, setToast] = useState<RequestsToast>({ kind: "none" });
+  const [invitation, setInvitation] = useState<InvitationDialog>({
+    kind: "closed",
+  });
   const openRequests = useQuery({
     queryKey: REQUESTS_QUERY_KEY,
     queryFn: () => facade.requests(false),
@@ -60,17 +81,14 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   });
   const decide = useMutation({
     mutationFn: (decision: Decision) => decision.run(),
-    onSuccess: (result, decision) => {
-      if (result === "done") {
-        setNotice("none");
-        setToast({
-          kind: "done",
-          key: crypto.randomUUID(),
-          decision: decision.kind,
-        });
-        return;
+    onSuccess: (settled, decision) => {
+      switch (settled.kind) {
+        case "refused":
+          return setNotice(settled.result);
+        case "done":
+          setNotice("none");
+          return settle(decision.kind, settled.invitation);
       }
-      setNotice(result);
     },
     onError: () => setNotice("failed"),
     onSettled: () => {
@@ -86,8 +104,48 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       });
     },
   });
+  const settle = (
+    kind: Decision["kind"],
+    invitation: RegistrationInvitation | null,
+  ) => {
+    const key = crypto.randomUUID();
+    switch (kind) {
+      case "archived":
+      case "restored":
+        return setToast({ kind: "done", key, decision: kind });
+      case "created":
+        if (invitation === null) {
+          return;
+        }
+        switch (invitation.kind) {
+          case "sent":
+            return setToast({
+              kind: "created",
+              key,
+              expiresAt: invitation.expiresAt,
+            });
+          case "not-sent":
+            return setInvitation({
+              kind: "not-sent",
+              reason: invitation.reason,
+              link:
+                invitation.link === null
+                  ? { kind: "withheld" }
+                  : { kind: "shown", ...invitation.link },
+            });
+        }
+    }
+  };
   const selected = requests.data?.find((request) => request.id === selectedId);
-  const members = Array.isArray(memberChoices.data) ? memberChoices.data : [];
+  const choices =
+    memberChoices.data === undefined || memberChoices.data === "not-permitted"
+      ? undefined
+      : memberChoices.data;
+  const members = choices?.members ?? [];
+  // Until the choices are loaded, nothing is known to be missing.
+  const invitationMail: InvitationMailState = choices?.invitationMail ?? {
+    kind: "available",
+  };
   const memberId = memberChoice ?? members[0]?.id ?? "";
 
   const state: RequestsState = {
@@ -108,6 +166,8 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     decision,
     memberChoice: memberId,
     members,
+    invitationMail,
+    invitation,
     notice,
     confirmArchive,
     toast,
@@ -116,12 +176,18 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
 
   const run = (
     kind: Decision["kind"],
-    action: (id: string) => Promise<RegistrationDecisionResult>,
+    action: (id: string) => Promise<Settled>,
   ) => {
     if (selected !== undefined && !decide.isPending) {
       decide.mutate({ kind, run: () => action(selected.id) });
     }
   };
+  const create = (memberId: string | null) =>
+    run("created", async (id) => created(await facade.create(id, memberId)));
+  const decided = (
+    kind: "archived" | "restored",
+    action: (id: string) => Promise<RegistrationDecisionResult>,
+  ) => run(kind, async (id) => settledOf(await action(id)));
 
   return {
     state,
@@ -152,17 +218,42 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       setReview("closed");
       switch (decision) {
         case "create":
-          return run("created", (id) => facade.create(id, null));
+          return create(null);
         case "link":
-          return run("created", (id) => facade.create(id, memberId));
+          return create(memberId);
         case "archive":
           return setConfirmArchive("open");
       }
     },
-    onArchiveConfirm: () => run("archived", (id) => facade.archive(id)),
+    onArchiveConfirm: () => decided("archived", (id) => facade.archive(id)),
     onArchiveCancel: () => setConfirmArchive("closed"),
-    onRestore: () => run("restored", (id) => facade.restore(id)),
+    onRestore: () => decided("restored", (id) => facade.restore(id)),
+    onInvitationClose: () => setInvitation({ kind: "closed" }),
   };
+}
+
+function created(result: RegistrationCreationResult): Settled {
+  switch (result.kind) {
+    case "created":
+      return { kind: "done", invitation: result.invitation };
+    case "email-taken":
+    case "member-has-account":
+    case "not-permitted":
+    case "refused":
+      return { kind: "refused", result: result.kind };
+  }
+}
+
+function settledOf(result: RegistrationDecisionResult): Settled {
+  switch (result) {
+    case "done":
+      return { kind: "done", invitation: null };
+    case "email-taken":
+    case "member-has-account":
+    case "not-permitted":
+    case "refused":
+      return { kind: "refused", result };
+  }
 }
 
 function entry(request: RegistrationRequest): RequestEntry {

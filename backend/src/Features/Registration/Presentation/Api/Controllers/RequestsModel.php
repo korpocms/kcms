@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Kcms\Features\Registration\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationOutcome;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationProblem;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationStatus;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RequestEntry;
 use Kcms\Features\Registration\Domain\PublicApi\RequestsDenied;
 use Kcms\Features\Registration\Domain\PublicApi\RequestsFailure;
 use Kcms\Features\Registration\Domain\PublicApi\RequestsUnavailable;
+use Kcms\Features\Registration\Presentation\Api\Models\AccountInvitation;
 use Kcms\Features\Registration\Presentation\Api\Models\RegistrationErrorCode;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestEntry as RequestEntryModel;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestList;
@@ -42,6 +46,34 @@ final class RequestsModel
             static fn (RequestEntry $request): RequestEntryModel => new RequestEntryModel($request->id, $request->email, $request->firstName, $request->lastName, $request->birthday, $request->submittedAt, $request->archivedAt),
             $requests,
         ));
+    }
+
+    /**
+     * The invitation of a new account, in the shape of
+     * v1/access.users.sendInvitation.
+     */
+    public static function invitation(InvitationOutcome $outcome): AccountInvitation
+    {
+        return new AccountInvitation(
+            match ($outcome->status) {
+                InvitationStatus::Sent => 'sent',
+                InvitationStatus::Failed => 'failed',
+                InvitationStatus::Unavailable => 'unavailable',
+            },
+            null === $outcome->problem ? null : self::invitationProblem($outcome->problem),
+            $outcome->link,
+            $outcome->expiresAt?->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
+        );
+    }
+
+    public static function invitationProblem(InvitationProblem $problem): string
+    {
+        return match ($problem) {
+            InvitationProblem::MainAddressMissing => 'mainAddressMissing',
+            InvitationProblem::MailNotConfigured => 'mailNotConfigured',
+            InvitationProblem::NotDelivered => 'notDelivered',
+            InvitationProblem::NotIssued => 'notIssued',
+        };
     }
 
     public static function invalidRequest(): Problem

@@ -68,6 +68,18 @@ cp backend/composer.json "$stage/backend/"
 cp backend/bootstrap.php "$stage/backend/"
 cp -R backend/bin "$stage/backend/"
 cp -R backend/vendor "$stage/backend/"
+# KCMS never runs the command-line scripts of its dependencies. Some of
+# them do not compile next to each other, such as two scripts declaring
+# the same function, and the update check compiles every PHP file of a
+# package (ADR 017), so an installation would reject the update.
+rm -rf "$stage/backend/vendor/bin"
+find "$stage/backend/vendor" -mindepth 3 -maxdepth 3 -type d -name bin -prune -exec rm -rf {} +
+removed="\\\$vendorDir \\. '/([^/']+/[^/']+/)?bin/"
+if grep -Eq "$removed" "$stage"/backend/vendor/composer/autoload_*.php; then
+    echo "error: the autoloader loads files from a removed bin directory:" >&2
+    grep -En "$removed" "$stage"/backend/vendor/composer/autoload_*.php >&2
+    exit 1
+fi
 if [ -d backend/src ]; then
     cp -R backend/src "$stage/backend/"
     # The API specs and permission catalogs next to the code are

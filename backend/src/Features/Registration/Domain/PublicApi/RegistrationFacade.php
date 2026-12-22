@@ -8,6 +8,11 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
+use Kcms\Features\Registration\Domain\Extensions\AvailabilityFailure;
+use Kcms\Features\Registration\Domain\Extensions\Invitation;
+use Kcms\Features\Registration\Domain\Extensions\InvitationProblem as ExtensionInvitationProblem;
+use Kcms\Features\Registration\Domain\Extensions\Invitations;
+use Kcms\Features\Registration\Domain\Extensions\InvitationStatus as ExtensionInvitationStatus;
 use Kcms\Features\Registration\Domain\Extensions\MemberChoice;
 use Kcms\Features\Registration\Domain\Extensions\MembersDenied;
 use Kcms\Features\Registration\Domain\Extensions\MembersFailure;
@@ -30,7 +35,8 @@ use Psr\Log\LoggerInterface;
  * member from a request goes through AccountCreator and Memberships,
  * whose features check their own permissions: the caller needs
  * registration.requests.manage, the permission to create accounts, and
- * the permission to create a member or to change the existing one.
+ * the permission to create a member or to change the existing one. The
+ * new account is then invited through Invitations.
  */
 final class RegistrationFacade
 {
@@ -43,6 +49,7 @@ final class RegistrationFacade
         private readonly LoggerInterface $logger,
         private readonly AccountCreator $accounts,
         private readonly Memberships $members,
+        private readonly Invitations $invitations,
     ) {}
 
     /**
@@ -102,12 +109,15 @@ final class RegistrationFacade
 
     /**
      * Creates an account without a password from the request and either a
-     * new member or a link to an existing one, all or nothing.
+     * new member or a link to an existing one, all or nothing. Once that
+     * is committed, the account is mailed its activation link; the
+     * outcome says whether that worked, and an invitation that fails
+     * never undoes the acceptance.
      *
      * @param null|string $memberId the existing member to link, or null for a new member
      */
     #[\NoDiscard]
-    public function create(string $id, ?string $memberId): ?CreateFailure
+    public function create(string $id, ?string $memberId): CreateFailure|InvitationOutcome
     {
         $denied = $this->security->require(RegistrationPermission::Manage);
         if (null !== $denied) {
@@ -131,9 +141,36 @@ final class RegistrationFacade
                 },
             };
         }
-        $this->logger->info('Account created from registration request', ['request' => $id, 'member' => $memberId ?? 'new']);
+        $invitation = self::outcome($created->invitation);
+        // The status only: the link is a credential and never logged.
+        $this->logger->info('Account created from registration request', [
+            'request' => $id,
+            'member' => $memberId ?? 'new',
+            'user' => $created->accountId,
+            'invitation' => strtolower($invitation->status->name),
+            'problem' => $invitation->problem?->name,
+        ]);
 
-        return null;
+        return $invitation;
+    }
+
+    /**
+     * Whether accepting a request mails its account the invitation now,
+     * so the decision can warn before it is made.
+     */
+    #[\NoDiscard]
+    public function invitationMail(): InvitationMail|InvitationMailFailure
+    {
+        $denied = $this->security->require(RegistrationPermission::Manage);
+        if (null !== $denied) {
+            return new InvitationMailFailure($denied->principalIsAnonymous);
+        }
+        $availability = $this->invitations->availability();
+        if ($availability instanceof AvailabilityFailure) {
+            return new InvitationMailFailure($availability->principalIsAnonymous);
+        }
+
+        return new InvitationMail(null === $availability->problem ? null : self::problem($availability->problem));
     }
 
     /**
@@ -208,8 +245,38 @@ final class RegistrationFacade
         return null;
     }
 
+    /**
+     * @param null|Invitation $invitation null if no link could be issued
+     */
+    private static function outcome(?Invitation $invitation): InvitationOutcome
+    {
+        if (null === $invitation) {
+            return new InvitationOutcome(InvitationStatus::Failed, InvitationProblem::NotIssued, null, null);
+        }
+
+        return new InvitationOutcome(
+            match ($invitation->status) {
+                ExtensionInvitationStatus::Sent => InvitationStatus::Sent,
+                ExtensionInvitationStatus::Failed => InvitationStatus::Failed,
+                ExtensionInvitationStatus::Unavailable => InvitationStatus::Unavailable,
+            },
+            null === $invitation->problem ? null : self::problem($invitation->problem),
+            $invitation->link,
+            $invitation->expiresAt,
+        );
+    }
+
+    private static function problem(ExtensionInvitationProblem $problem): InvitationProblem
+    {
+        return match ($problem) {
+            ExtensionInvitationProblem::MainAddressMissing => InvitationProblem::MainAddressMissing,
+            ExtensionInvitationProblem::MailNotConfigured => InvitationProblem::MailNotConfigured,
+            ExtensionInvitationProblem::NotDelivered => InvitationProblem::NotDelivered,
+        };
+    }
+
     private function assembly(): RegistrationAssembly
     {
-        return $this->assembly ??= new RegistrationAssembly($this->persistence, $this->clock, $this->logger, $this->accounts, $this->members);
+        return $this->assembly ??= new RegistrationAssembly($this->persistence, $this->clock, $this->logger, $this->accounts, $this->members, $this->invitations);
     }
 }

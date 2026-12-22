@@ -133,6 +133,40 @@ final class InstallationConfiguration
     }
 
     /**
+     * Replaces the instance's origins in instance.php and keeps its other
+     * entries. The first origin is the main address, which links in mails
+     * use. An empty list accepts the origin each request was sent to
+     * again (ADR 030).
+     *
+     * @param list<string> $origins in the form of InstanceOrigin::normalize()
+     */
+    #[\NoDiscard]
+    public function writeInstanceOrigins(array $origins): ?WriteInstanceOriginsFailure
+    {
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => WriteInstanceOriginsFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => WriteInstanceOriginsFailure::FileMalformed,
+            };
+        }
+        $values = ['origins' => $origins] + ($read->values ?? []);
+
+        $failure = $this->store->write(self::INSTANCE, $values);
+        if (null === $failure) {
+            $this->files[self::INSTANCE] = new ConfigurationLookup($values);
+        }
+
+        return match ($failure) {
+            null => null,
+            WriteConfigurationFailure::DirectoryNotCreated => WriteInstanceOriginsFailure::DirectoryNotCreated,
+            WriteConfigurationFailure::RandomnessUnavailable => WriteInstanceOriginsFailure::RandomnessUnavailable,
+            WriteConfigurationFailure::TemporaryFileNotWritten => WriteInstanceOriginsFailure::TemporaryFileNotWritten,
+            WriteConfigurationFailure::FileNotReplaced => WriteInstanceOriginsFailure::FileNotReplaced,
+        };
+    }
+
+    /**
      * The hosts that outgoing requests may reach although they resolve to
      * private addresses, from config/network.php "allowedPrivateHosts":
      * host names, optionally with ":port". Only development and the update

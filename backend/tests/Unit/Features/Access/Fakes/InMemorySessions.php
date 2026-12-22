@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Features\Access\Fakes;
 use Kcms\Features\Access\Domain\Model\Session;
 use Kcms\Features\Access\Domain\Ports\AddSessionFailure;
 use Kcms\Features\Access\Domain\Ports\DeleteSessionFailure;
+use Kcms\Features\Access\Domain\Ports\DeleteUserSessionsFailure;
 use Kcms\Features\Access\Domain\Ports\FindSessionFailure;
 use Kcms\Features\Access\Domain\Ports\SessionRepository;
 use Kcms\Features\Access\Domain\Ports\TouchSessionFailure;
@@ -59,6 +60,16 @@ final class InMemorySessions implements SessionRepository
             return DeleteSessionFailure::DatabaseFailed;
         }
         unset($this->sessions[$tokenHash]);
+
+        return null;
+    }
+
+    public function deleteForUser(string $userId): ?DeleteUserSessionsFailure
+    {
+        if ($this->unavailable) {
+            return DeleteUserSessionsFailure::DatabaseFailed;
+        }
+        $this->sessions = array_filter($this->sessions, static fn (Session $session): bool => $session->userId !== $userId);
 
         return null;
     }

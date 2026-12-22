@@ -17,21 +17,20 @@ export type RegistrationFacade = {
    */
   requests(archived: boolean): Promise<readonly RegistrationRequest[]>;
   /**
-   * The members an account can be linked to; "not-permitted" without
-   * members.view, so only a new member can be chosen.
+   * The members an account can be linked to, and whether accepting a
+   * request mails the invitation now; "not-permitted" without the
+   * permission to handle requests, so only a new member can be chosen.
    */
-  memberChoices(): Promise<
-    readonly RegistrationLinkableMember[] | "not-permitted"
-  >;
+  memberChoices(): Promise<RegistrationMemberChoices | "not-permitted">;
   /**
    * Creates an account from the request with a new member, if memberId is
-   * null, or linked to that member. The permission to handle requests
-   * covers both steps.
+   * null, or linked to that member, then mails the account its
+   * activation link. The permission to handle requests covers all steps.
    */
   create(
     id: string,
     memberId: string | null,
-  ): Promise<RegistrationDecisionResult>;
+  ): Promise<RegistrationCreationResult>;
   /** Puts the request aside without creating anything. */
   archive(id: string): Promise<RegistrationDecisionResult>;
   /** Opens an archived request again, so it can be decided on. */
@@ -74,6 +73,60 @@ export type RegistrationLinkableMember = {
   readonly id: string;
   readonly name: string;
 };
+
+/**
+ * Why an invitation was not mailed: the instance has no main address,
+ * mail is not configured, the mail server did not take it, or no link
+ * could be issued.
+ */
+export type RegistrationInvitationProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered"
+  | "not-issued";
+
+/**
+ * Whether accepting a request mails the invitation now, and if not, why.
+ */
+export type RegistrationInvitationMail =
+  | { readonly kind: "available" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: "main-address-missing" | "mail-not-configured";
+    };
+
+/**
+ * The members an account can be linked to, and whether accepting a
+ * request mails the invitation now.
+ */
+export type RegistrationMemberChoices = {
+  readonly members: readonly RegistrationLinkableMember[];
+  readonly invitationMail: RegistrationInvitationMail;
+};
+
+/**
+ * What became of the invitation of a new account: mailed, or not mailed
+ * with the reason and the link, which only those who hold
+ * access.passwordLinks.issue get. The link is shown this once.
+ */
+export type RegistrationInvitation =
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "not-sent";
+      readonly reason: RegistrationInvitationProblem;
+      readonly link: {
+        readonly url: string;
+        readonly expiresAt: Date;
+      } | null;
+    };
+
+/**
+ * How creating an account ended: created, with what became of its
+ * invitation, or refused like any decision.
+ */
+export type RegistrationCreationResult =
+  | { readonly kind: "created"; readonly invitation: RegistrationInvitation }
+  | { readonly kind: Exclude<RegistrationDecisionResult, "done"> };
 
 /**
  * How sending a request ended: received, or refused as invalid.

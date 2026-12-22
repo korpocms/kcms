@@ -17,6 +17,7 @@ enum AccessPermission: string implements Permission
     case ViewUsers = 'access.users.view';
     case ManageUsers = 'access.users.manage';
     case ManageGroupPermissions = 'access.groupPermissions.manage';
+    case PasswordLinksIssue = 'access.passwordLinks.issue';
 
     public function permissionName(): string
     {
@@ -49,6 +50,7 @@ enum AccessPermission: string implements Permission
             self::ViewUsers => 'Konten ansehen',
             self::ManageUsers => 'Konten verwalten',
             self::ManageGroupPermissions => 'Rechte vergeben',
+            self::PasswordLinksIssue => 'Passwort-Links ausstellen',
         };
     }
 
@@ -62,6 +64,7 @@ enum AccessPermission: string implements Permission
             self::ViewUsers => 'Namen und E-Mail-Adressen der Konten sehen, etwa um ein Konto mit einem Mitglied zu verknüpfen.',
             self::ManageUsers => 'Die Kontenverwaltung öffnen, Konten ansehen und ohne Passwort anlegen.',
             self::ManageGroupPermissions => 'Festlegen, welche Rechte ein Status oder eine Funktion gewährt.',
+            self::PasswordLinksIssue => 'Links erstellen, mit denen jemand das Passwort eines Kontos festlegt oder zurücksetzt, und einen solchen Link einmal anzeigen.',
         };
     }
 
@@ -85,6 +88,7 @@ enum AccessPermission: string implements Permission
     {
         return match ($this) {
             self::ManageUsers => [self::ViewUsers],
+            self::PasswordLinksIssue => [self::ManageUsers, self::ViewUsers],
             default => [],
         };
     }

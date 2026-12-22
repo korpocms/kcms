@@ -1,5 +1,6 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createAccessAssembly } from "../internal/assembly/access-assembly";
+import type { LinkUseOutcome } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 import type { AccessSession, LoginResult } from "./access-session";
 
@@ -15,8 +16,11 @@ export type AccessFacade = {
   login(email: string, password: string): Promise<LoginResult>;
   /** Ends the current session. It succeeds without a session as well. */
   logout(): Promise<void>;
-  /** Every account; needs access.users.manage. */
-  users(): Promise<readonly AccessAccount[]>;
+  /**
+   * Every account, and whether password links can be mailed now; needs
+   * access.users.manage.
+   */
+  users(): Promise<AccessAccountDirectory>;
   /** Grants or revokes administration of an account. */
   setAdministrator(
     id: string,
@@ -24,6 +28,33 @@ export type AccessFacade = {
   ): Promise<AccountChangeResult>;
   /** Blocks or unblocks an account. */
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeResult>;
+  /**
+   * Issues a password link for an account and mails it or returns it
+   * once; needs access.passwordLinks.issue (ADR 030).
+   */
+  issuePasswordLink(
+    id: string,
+    delivery: "mail" | "show",
+  ): Promise<PasswordLinkIssueResult>;
+  /**
+   * Mails an account without a password a new activation link; needs
+   * access.users.manage. The result carries the link only if it was not
+   * mailed and the user may see links.
+   */
+  sendInvitation(id: string): Promise<InvitationResult>;
+  /**
+   * Asks for a link that resets the password of the account with this
+   * e-mail address. It needs no session, and the result never tells
+   * whether the account exists.
+   */
+  requestPasswordReset(email: string): Promise<PasswordResetRequestResult>;
+  /** The account of a password link, without using the link up. */
+  inspectPasswordLink(token: string): Promise<PasswordLinkCheckResult>;
+  /** Sets the password with a link and signs in with a new session. */
+  setPasswordWithLink(
+    token: string,
+    password: string,
+  ): Promise<PasswordLinkUseResult>;
   /** The permissions a group grants; needs access.groupPermissions.manage. */
   groupPermissions(group: string): Promise<AccessGroupPermissions>;
   /** Replaces the permissions a group grants. */
@@ -85,10 +116,122 @@ export type AccessAccount = {
 };
 
 /**
+ * Why a password link was not mailed: the instance lacks its main
+ * address or a mail server, or the mail server could not be reached or
+ * refused the mail.
+ */
+export type LinkMailProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered";
+
+/**
+ * The accounts, and whether password links can be mailed now.
+ */
+export type AccessAccountDirectory = {
+  readonly accounts: readonly AccessAccount[];
+  readonly linkMail:
+    | { readonly kind: "available" }
+    | {
+        readonly kind: "unavailable";
+        readonly reason: Exclude<LinkMailProblem, "not-delivered">;
+      };
+};
+
+/**
  * How a change of an account ended: done, refused because it is the last
  * active administrator, or refused for another reason.
  */
 export type AccountChangeResult = "done" | "last-administrator" | "refused";
+
+/**
+ * What a password link is for: activation sets the first password of an
+ * account, reset replaces the password it has.
+ */
+export type PasswordLinkKind = "activation" | "reset";
+
+/**
+ * How issuing a password link ended: shown with its address, which is
+ * never available again, mailed, issued but its mail failed, so it is
+ * shown instead, refused because links cannot be mailed now, or refused
+ * because the account no longer exists.
+ */
+export type PasswordLinkIssueResult =
+  | {
+      readonly kind: "shown";
+      readonly linkKind: PasswordLinkKind;
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
+  | {
+      readonly kind: "mailed";
+      readonly linkKind: PasswordLinkKind;
+      readonly expiresAt: Date;
+    }
+  | {
+      readonly kind: "mail-failed";
+      readonly linkKind: PasswordLinkKind;
+      readonly reason: LinkMailProblem;
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
+  | { readonly kind: "mail-unavailable" }
+  | { readonly kind: "unknown-account" };
+
+/**
+ * How sending an invitation ended: mailed, failed after its link was
+ * issued, or not mailed because links cannot be mailed now. A failed or
+ * unavailable invitation carries its link, shown only this once, only
+ * for those who may see links. It is refused for accounts with a
+ * password, blocked accounts, and accounts that no longer exist.
+ */
+export type InvitationResult =
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "failed" | "unavailable";
+      readonly reason: LinkMailProblem;
+      readonly link: {
+        readonly url: string;
+        readonly expiresAt: Date;
+      } | null;
+    }
+  | { readonly kind: "has-password" }
+  | { readonly kind: "blocked" }
+  | { readonly kind: "unknown-account" };
+
+/**
+ * How asking for a reset link ended: requested, which says nothing about
+ * whether the address belongs to an account, refused because links
+ * cannot be mailed now, or refused for retryAfterSeconds after too many
+ * requests (ADR 030). Other failures reject the promise.
+ */
+export type PasswordResetRequestResult =
+  | { readonly kind: "requested" }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number };
+
+/**
+ * Whether a password link can be used, and for which account. Unknown,
+ * expired, used, and replaced links are not told apart.
+ */
+export type PasswordLinkCheckResult =
+  | {
+      readonly kind: "valid";
+      readonly linkKind: PasswordLinkKind;
+      readonly displayName: string;
+      readonly email: string;
+    }
+  | { readonly kind: "invalid" };
+
+/**
+ * How setting a password with a link ended: signed in, the link is no
+ * longer valid, or the password breaks a rule. Other failures reject the
+ * promise.
+ */
+export type PasswordLinkUseResult =
+  | { readonly kind: "signed-in"; readonly session: AccessSession }
+  | { readonly kind: "invalid-link" }
+  | { readonly kind: "password-rejected" };
 
 /**
  * Creates the facade on the API client of the installation.
@@ -115,6 +258,23 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
     },
     setBlocked(id, blocked) {
       return assembly.accessService().setBlocked(id, blocked);
+    },
+    issuePasswordLink(id, delivery) {
+      return assembly.accessService().issuePasswordLink(id, delivery);
+    },
+    sendInvitation(id) {
+      return assembly.accessService().sendInvitation(id);
+    },
+    requestPasswordReset(email) {
+      return assembly.accessService().requestPasswordReset(email);
+    },
+    inspectPasswordLink(token) {
+      return assembly.accessService().inspectPasswordLink(token);
+    },
+    async setPasswordWithLink(token, password) {
+      return externalLinkUseResult(
+        await assembly.accessService().setPasswordWithLink(token, password),
+      );
     },
     groupPermissions(group) {
       return assembly.accessService().groupPermissions(group);
@@ -149,5 +309,16 @@ function externalLoginResult(outcome: LoginOutcome): LoginResult {
         kind: "throttled",
         retryAfterSeconds: outcome.retryAfterSeconds,
       };
+  }
+}
+
+function externalLinkUseResult(outcome: LinkUseOutcome): PasswordLinkUseResult {
+  switch (outcome.kind) {
+    case "signed-in":
+      return { kind: "signed-in", session: externalSession(outcome.session) };
+    case "invalid-link":
+      return { kind: "invalid-link" };
+    case "password-rejected":
+      return { kind: "password-rejected" };
   }
 }

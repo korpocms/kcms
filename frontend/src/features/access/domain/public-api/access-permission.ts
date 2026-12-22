@@ -6,6 +6,7 @@ export const AccessPermission = {
   ViewUsers: "access.users.view",
   ManageUsers: "access.users.manage",
   ManageGroupPermissions: "access.groupPermissions.manage",
+  PasswordLinksIssue: "access.passwordLinks.issue",
 } as const;
 
 export type AccessPermission =
@@ -17,4 +18,5 @@ export const accessPermissionIsAlwaysGranted = {
   "access.users.view": false,
   "access.users.manage": false,
   "access.groupPermissions.manage": false,
+  "access.passwordLinks.issue": false,
 } as const satisfies Record<AccessPermission, boolean>;
