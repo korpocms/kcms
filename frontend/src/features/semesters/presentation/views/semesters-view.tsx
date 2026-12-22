@@ -6,6 +6,7 @@ import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -333,13 +334,7 @@ function detail(
               onPress: props.onAssign,
             }}
           />
-          <OrgItemList
-            label={messages.semesters.assignments}
-            emptyText={messages.semesters.assignmentsEmpty}
-            items={state.detail.assignments.map((assignment) =>
-              assignmentItem(assignment, props, messages),
-            )}
-          />
+          {assignmentGroups(state.detail.assignments, props, messages)}
           <OrgDangerZone
             title={messages.common.dangerZone}
             rows={[
@@ -531,6 +526,34 @@ function pageNotice(state: SemestersState, messages: Messages): ReactNode {
     case "assign":
       return null;
   }
+}
+
+/** Chargen first, then Ämter, each under its heading. */
+function assignmentGroups(
+  assignments: readonly AssignmentEntry[],
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <>
+      <AtomText text={messages.semesters.charges} font="label" element="h3" />
+      <OrgItemList
+        label={messages.semesters.charges}
+        emptyText={messages.semesters.chargesEmpty}
+        items={assignments
+          .filter((entry) => entry.charge !== "none")
+          .map((assignment) => assignmentItem(assignment, props, messages))}
+      />
+      <AtomText text={messages.semesters.offices} font="label" element="h3" />
+      <OrgItemList
+        label={messages.semesters.offices}
+        emptyText={messages.semesters.officesEmpty}
+        items={assignments
+          .filter((entry) => entry.charge === "none")
+          .map((assignment) => assignmentItem(assignment, props, messages))}
+      />
+    </>
+  );
 }
 
 type AssignmentEntry = Extract<

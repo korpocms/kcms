@@ -99,7 +99,8 @@ ones, sorted by name, and take no part in the sort order.
 ### The Convent discharges Chargen
 
 Each Charge held in a semester is either discharged ("dechargiert") or
-not; an Amt never is. In the semester's list of Funktionsträger, every
+not; an Amt never is. The semester's list of Funktionsträger shows the
+Chargen and the Ämter as two sections, Chargen first. Every
 Charge shows "Dechargiert" or "Nicht dechargiert", and its menu offers
 "Dechargieren" or "Dechargierung zurücknehmen". This needs the
 permission "Chargen dechargieren", which can be granted like any other,

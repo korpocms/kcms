@@ -58,7 +58,10 @@ export const semestersMessages = defineCatalog({
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       assignments: "Funktionsträger",
-      assignmentsEmpty: "In diesem Semester ist noch keine Funktion besetzt.",
+      charges: "Chargen",
+      chargesEmpty: "In diesem Semester ist noch keine Charge besetzt.",
+      offices: "Ämter",
+      officesEmpty: "In diesem Semester ist noch kein Amt besetzt.",
       assignment: (position: string, member: string): string =>
         `${position}: ${member}`,
       unknown: "Unbekannt",
