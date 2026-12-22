@@ -1,12 +1,15 @@
 import type { ReactElement, ReactNode } from "react";
 import {
+  Button,
   Cell,
   Checkbox,
   Column,
+  DropIndicator,
   Row,
   Table,
   TableBody,
   TableHeader,
+  useDragAndDrop,
 } from "react-aria-components";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
@@ -19,6 +22,10 @@ import {
   column,
   columnContent,
   container,
+  dragCell,
+  dragHandle,
+  dropIndicator,
+  hiddenLabel,
   empty,
   header,
   row,
@@ -70,6 +77,10 @@ export type AtomTableProps = {
   selected?: readonly string[];
   onSelectionChange?: (selected: readonly string[]) => void;
   onRowAction?: (id: string) => void;
+  /** Moves a row to its new index; the caller reorders the rows. */
+  onMove?: (id: string, toIndex: number) => void;
+  /** Names the column of drag handles for assistive technology. */
+  moveLabel?: string;
   empty?: ReactNode;
 };
 
@@ -80,11 +91,32 @@ export type AtomTableProps = {
  * and shows its direction; the caller sorts the rows. With selection,
  * rows are selected by pointer or keyboard, multiple ones through a
  * checkbox each and one for all. A row action runs when a row is pressed.
+ * With onMove, each row starts with a handle that drags it, by pointer or
+ * keyboard, to a new place.
  * Without rows the table shows its empty content below the headings.
  */
 export function AtomTable(props: AtomTableProps): ReactElement {
   const selection = props.selection ?? "none";
   const multiple = selection === "multiple";
+  const onMove = props.onMove;
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
+    renderDropIndicator: (target) => (
+      <DropIndicator target={target} className={dropIndicator} />
+    ),
+    onReorder: (event) => {
+      const id = String([...event.keys][0]);
+      const ids = props.rows.map((entry) => entry.id);
+      const from = ids.indexOf(id);
+      const target = ids.indexOf(String(event.target.key));
+      const after = event.target.dropPosition === "after" ? 1 : 0;
+      // Removing the row first shifts every later index down by one.
+      const toIndex = target + after - (from < target ? 1 : 0);
+      if (from !== toIndex) {
+        onMove?.(id, toIndex);
+      }
+    },
+  });
   const alignOf = (index: number): string =>
     aligns[props.columns[index]?.align ?? "start"];
   return (
@@ -99,6 +131,7 @@ export function AtomTable(props: AtomTableProps): ReactElement {
             direction: sort.direction,
           })
         }
+        dragAndDropHooks={onMove === undefined ? undefined : dragAndDropHooks}
         selectionMode={selection}
         selectedKeys={props.selected}
         onSelectionChange={(keys) =>
@@ -115,6 +148,11 @@ export function AtomTable(props: AtomTableProps): ReactElement {
         }
       >
         <TableHeader className={header}>
+          {onMove !== undefined && (
+            <Column className={`${column} ${dragCell}`}>
+              <span className={hiddenLabel}>{props.moveLabel}</span>
+            </Column>
+          )}
           {multiple && (
             <Column className={`${column} ${selectionCell}`}>
               {selectionCheckbox()}
@@ -153,6 +191,13 @@ export function AtomTable(props: AtomTableProps): ReactElement {
         >
           {props.rows.map((entry) => (
             <Row key={entry.id} id={entry.id} className={row}>
+              {onMove !== undefined && (
+                <Cell className={`${cell} ${dragCell}`}>
+                  <Button slot="drag" className={dragHandle}>
+                    <svg {...glyphSvgProps(glyphs.chevronUpDown)} />
+                  </Button>
+                </Cell>
+              )}
               {multiple && (
                 <Cell className={`${cell} ${selectionCell}`}>
                   {selectionCheckbox()}
