@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Files\Domain\Internal;
+
+use Random\RandomException;
+
+/**
+ * Random UUIDs (version 4) for the feature's records.
+ */
+final class Uuid
+{
+    #[\NoDiscard]
+    public static function generate(): GenerateUuidFailure|string
+    {
+        try {
+            $bytes = random_bytes(16);
+        } catch (RandomException) {
+            return GenerateUuidFailure::RandomnessFailed;
+        }
+        $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
+}

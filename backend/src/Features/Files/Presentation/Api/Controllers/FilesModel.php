@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Files\Presentation\Api\Controllers;
+
+use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Files\Domain\PublicApi\CrumbView;
+use Kcms\Features\Files\Domain\PublicApi\EntryView;
+use Kcms\Features\Files\Domain\PublicApi\ListingView;
+use Kcms\Features\Files\Presentation\Api\Models\FilesCrumb;
+use Kcms\Features\Files\Presentation\Api\Models\FilesEntry;
+use Kcms\Features\Files\Presentation\Api\Models\FilesErrorCode;
+use Kcms\Features\Files\Presentation\Api\Models\FilesListing;
+use Kcms\Features\Files\Presentation\Api\Models\FilesListingDirectory;
+
+/**
+ * Maps directories, files, and refused changes of the Dateiablage to the
+ * API (ADR 032). Times go out as UTC timestamps in RFC 3339 form.
+ */
+final class FilesModel
+{
+    private function __construct() {}
+
+    /**
+     * @param int $uploadLimit the largest file in bytes the host accepts in one upload
+     */
+    public static function listing(ListingView $listing, int $uploadLimit): FilesListing
+    {
+        $directory = $listing->directory;
+
+        return new FilesListing(
+            null === $directory ? null : new FilesListingDirectory(
+                $directory->id,
+                $directory->name,
+                array_map(static fn (CrumbView $crumb): FilesCrumb => new FilesCrumb($crumb->id, $crumb->name), $directory->path),
+                $directory->canWrite,
+            ),
+            array_map(self::entry(...), $listing->entries),
+            $uploadLimit,
+        );
+    }
+
+    public static function entry(EntryView $entry): FilesEntry
+    {
+        return new FilesEntry(
+            $entry->id,
+            $entry->kind,
+            $entry->name,
+            $entry->mediaType,
+            $entry->size,
+            $entry->updatedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+            $entry->updatedBy,
+        );
+    }
+
+    public static function unknownDirectory(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::UnknownDirectory->value, 'No directory has this ID.');
+    }
+
+    public static function invalidName(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::InvalidName->value, 'The name is not allowed on Windows, macOS, or Linux.');
+    }
+
+    public static function nameTaken(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::NameTaken->value, 'The directory already has a directory or file with this name.');
+    }
+
+    public static function insufficientSpace(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::InsufficientSpace->value, 'The server is nearly full.');
+    }
+}

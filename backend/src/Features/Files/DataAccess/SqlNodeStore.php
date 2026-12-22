@@ -1,0 +1,387 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Files\DataAccess;
+
+use Doctrine\DBAL\Exception as DbalException;
+use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
+use Kcms\Core\Database\PublicApi\FetchAllFailure;
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Files\Domain\Model\Grant;
+use Kcms\Features\Files\Domain\Model\Level;
+use Kcms\Features\Files\Domain\Model\Node;
+use Kcms\Features\Files\Domain\Model\NodeKind;
+use Kcms\Features\Files\Domain\Model\NodeName;
+use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
+use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
+use Kcms\Features\Files\Domain\Ports\GrantsOfFailure;
+use Kcms\Features\Files\Domain\Ports\InsertNodeFailure;
+use Kcms\Features\Files\Domain\Ports\NodeStore;
+use Kcms\Features\Files\Domain\Ports\PathFailure;
+use Kcms\Features\Files\Domain\Ports\UpdateNodeFailure;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The tables of the Files feature, read and written with plain SQL
+ * (ADR 040). A failed statement or a stored value that does not parse is
+ * logged here, with the details the failures leave out.
+ */
+final readonly class SqlNodeStore implements NodeStore
+{
+    private const string DATE_TIME = 'Y-m-d H:i:s';
+
+    private const string COLUMNS = 'id, parent_id, kind, name, media_type, size, created_by, created_at, updated_by, updated_at';
+
+    /** MySQL's and MariaDB's error code of a duplicate key. */
+    private const int DUPLICATE_KEY = 1062;
+
+    /**
+     * Deeper than any real tree: a path longer than this is a cycle,
+     * which no operation creates, and the query stops instead of looping.
+     */
+    private const int MAX_DEPTH = 500;
+
+    public function __construct(
+        private Persistence $persistence,
+        private LoggerInterface $logger,
+    ) {}
+
+    #[\NoDiscard]
+    public function path(string $id): NodePath|PathFailure
+    {
+        $rows = $this->fetchAll(
+            'Node path not read',
+            'WITH RECURSIVE path AS (
+                SELECT '.self::COLUMNS.', 0 AS depth FROM files_node WHERE id = ?
+                UNION ALL
+                SELECT n.id, n.parent_id, n.kind, n.name, n.media_type, n.size, n.created_by, n.created_at, n.updated_by, n.updated_at, p.depth + 1
+                FROM files_node n JOIN path p ON n.id = p.parent_id
+                WHERE p.depth < ?
+            )
+            SELECT p.*, g.group_ref, g.level FROM path p
+            LEFT JOIN files_grant g ON g.directory_id = p.id AND p.kind = \'directory\'
+            ORDER BY p.depth DESC',
+            [$id, self::MAX_DEPTH],
+        );
+        if (null === $rows) {
+            return PathFailure::DatabaseFailed;
+        }
+        $nodes = [];
+        $grants = [];
+        foreach ($rows as $row) {
+            $nodeId = self::string($row, 'id');
+            if (!isset($nodes[$nodeId])) {
+                $node = $this->nodeOf($row);
+                if (null === $node) {
+                    return PathFailure::DatabaseFailed;
+                }
+                $nodes[$nodeId] = $node;
+            }
+            if (null !== ($row['group_ref'] ?? null)) {
+                $level = $this->levelOf($row);
+                if (null === $level) {
+                    return PathFailure::DatabaseFailed;
+                }
+                $grants[$nodeId][self::string($row, 'group_ref')] = $level;
+            }
+        }
+        $nodes = array_values($nodes);
+        if ([] === $nodes) {
+            return PathFailure::NotFound;
+        }
+        if (null !== $nodes[0]->parentId) {
+            $this->logger->error('Node path without its root', ['node' => $id]);
+
+            return PathFailure::DatabaseFailed;
+        }
+
+        return new NodePath($nodes, $grants);
+    }
+
+    #[\NoDiscard]
+    public function children(?string $directoryId): array|ChildrenFailure
+    {
+        $rows = null === $directoryId
+            ? $this->fetchAll('Roots not read', 'SELECT '.self::COLUMNS.' FROM files_node WHERE parent_id IS NULL')
+            : $this->fetchAll('Children not read', 'SELECT '.self::COLUMNS.' FROM files_node WHERE parent_id = ?', [$directoryId]);
+        if (null === $rows) {
+            return ChildrenFailure::DatabaseFailed;
+        }
+        $nodes = [];
+        foreach ($rows as $row) {
+            $node = $this->nodeOf($row);
+            if (null === $node) {
+                return ChildrenFailure::DatabaseFailed;
+            }
+            $nodes[] = $node;
+        }
+
+        return $nodes;
+    }
+
+    #[\NoDiscard]
+    public function grantsOf(array $directoryIds): array|GrantsOfFailure
+    {
+        if ([] === $directoryIds) {
+            return [];
+        }
+        $rows = $this->fetchAll(
+            'Grants not read',
+            'SELECT directory_id, group_ref, level FROM files_grant WHERE directory_id IN ('.implode(', ', array_fill(0, count($directoryIds), '?')).')',
+            $directoryIds,
+        );
+        if (null === $rows) {
+            return GrantsOfFailure::DatabaseFailed;
+        }
+        $grants = [];
+        foreach ($rows as $row) {
+            $level = $this->levelOf($row);
+            if (null === $level) {
+                return GrantsOfFailure::DatabaseFailed;
+            }
+            $grants[self::string($row, 'directory_id')][self::string($row, 'group_ref')] = $level;
+        }
+
+        return $grants;
+    }
+
+    #[\NoDiscard]
+    public function childByKey(?string $parentId, string $nameKey): ChildByKeyFailure|Node
+    {
+        $rows = $this->fetchAll(
+            'Node by name not read',
+            'SELECT '.self::COLUMNS.' FROM files_node WHERE parent_key = ? AND name_key = ?',
+            [$parentId ?? '', $nameKey],
+        );
+        if (null === $rows) {
+            return ChildByKeyFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            return ChildByKeyFailure::NotFound;
+        }
+
+        return $this->nodeOf($rows[0]) ?? ChildByKeyFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function insert(Node $node, array $grants = []): ?InsertNodeFailure
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error('Node not inserted', ['exception' => $e]);
+
+            return InsertNodeFailure::DatabaseFailed;
+        }
+        $committed = false;
+
+        try {
+            $inserted = $this->persistence->executeStatement(
+                'INSERT INTO files_node (id, parent_id, kind, name, name_key, media_type, size, created_by, created_at, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $node->id,
+                    $node->parentId,
+                    $node->kind->value,
+                    $node->name->value(),
+                    $node->name->key(),
+                    $node->mediaType,
+                    $node->size,
+                    $node->createdBy,
+                    $node->createdAt->format(self::DATE_TIME),
+                    $node->updatedBy,
+                    $node->updatedAt->format(self::DATE_TIME),
+                ],
+            );
+            if ($inserted instanceof ExecuteStatementFailure) {
+                if (self::DUPLICATE_KEY === $inserted->errorCode) {
+                    return InsertNodeFailure::NameTaken;
+                }
+                $this->logger->error('Node not inserted', ['failure' => $inserted]);
+
+                return InsertNodeFailure::DatabaseFailed;
+            }
+            foreach ($grants as $grant) {
+                if (!$this->execute('Grant not inserted', 'INSERT INTO files_grant (directory_id, group_ref, level) VALUES (?, ?, ?)', [$node->id, $grant->groupRef, $grant->level->value])) {
+                    return InsertNodeFailure::DatabaseFailed;
+                }
+            }
+
+            try {
+                $connection->commit();
+            } catch (DbalException $e) {
+                $this->logger->error('Node not inserted', ['exception' => $e]);
+
+                return InsertNodeFailure::DatabaseFailed;
+            }
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $this->rollBack();
+            }
+        }
+
+        return null;
+    }
+
+    #[\NoDiscard]
+    public function update(Node $node): ?UpdateNodeFailure
+    {
+        $updated = $this->persistence->executeStatement(
+            'UPDATE files_node SET parent_id = ?, name = ?, name_key = ?, media_type = ?, size = ?, updated_by = ?, updated_at = ? WHERE id = ?',
+            [
+                $node->parentId,
+                $node->name->value(),
+                $node->name->key(),
+                $node->mediaType,
+                $node->size,
+                $node->updatedBy,
+                $node->updatedAt->format(self::DATE_TIME),
+                $node->id,
+            ],
+        );
+        if ($updated instanceof ExecuteStatementFailure) {
+            if (self::DUPLICATE_KEY === $updated->errorCode) {
+                return UpdateNodeFailure::NameTaken;
+            }
+            $this->logger->error('Node not updated', ['failure' => $updated]);
+
+            return UpdateNodeFailure::DatabaseFailed;
+        }
+
+        return null;
+    }
+
+    private function rollBack(): void
+    {
+        $connection = $this->persistence->connection();
+        if (!$connection->isTransactionActive()) {
+            return;
+        }
+
+        try {
+            $connection->rollBack();
+        } catch (DbalException $e) {
+            $this->logger->error('Transaction not rolled back', ['exception' => $e]);
+        }
+    }
+
+    /**
+     * The node of a row, or null if a stored value does not parse, which
+     * is logged.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function nodeOf(array $row): ?Node
+    {
+        $kind = NodeKind::tryFrom(self::string($row, 'kind'));
+        $createdAt = $this->dateTime($row, 'created_at');
+        $updatedAt = $this->dateTime($row, 'updated_at');
+        $parentId = $row['parent_id'] ?? null;
+        $mediaType = $row['media_type'] ?? null;
+        $size = $row['size'] ?? null;
+        if (null === $kind || null === $createdAt || null === $updatedAt
+            || (null !== $parentId && !is_string($parentId))
+            || (null !== $mediaType && !is_string($mediaType))
+            || (null !== $size && !is_numeric($size))) {
+            $this->logger->error('Node record corrupt', ['node' => $row['id'] ?? null]);
+
+            return null;
+        }
+
+        return new Node(
+            self::string($row, 'id'),
+            $parentId,
+            $kind,
+            NodeName::fromStored(self::string($row, 'name')),
+            $mediaType,
+            null === $size ? null : (int) $size,
+            self::string($row, 'created_by'),
+            $createdAt,
+            self::string($row, 'updated_by'),
+            $updatedAt,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function levelOf(array $row): ?Level
+    {
+        $level = Level::tryFrom(self::string($row, 'level'));
+        if (null === $level) {
+            $this->logger->error('Grant record corrupt', ['group' => $row['group_ref'] ?? null]);
+        }
+
+        return $level;
+    }
+
+    /**
+     * A DATETIME column as UTC time, or null if it does not parse, which
+     * the caller logs.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function dateTime(array $row, string $column): ?\DateTimeImmutable
+    {
+        $value = \DateTimeImmutable::createFromFormat('!'.self::DATE_TIME, self::string($row, $column), new \DateTimeZone('UTC'));
+
+        return false === $value ? null : $value;
+    }
+
+    /**
+     * A column the queries above select and the schema declares NOT NULL.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function string(array $row, string $column): string
+    {
+        $value = $row[$column] ?? null;
+        if (!is_scalar($value)) {
+            throw new Unrecoverable("the column {$column} of a selected row is a scalar value: the query selects it and the schema declares it NOT NULL");
+        }
+
+        return (string) $value;
+    }
+
+    /**
+     * @param string                $action     what failed, for the log, such as "Grant not inserted"
+     * @param list<null|int|string> $parameters
+     *
+     * @return bool false if the statement failed, which is logged
+     */
+    private function execute(string $action, string $sql, array $parameters): bool
+    {
+        $affected = $this->persistence->executeStatement($sql, $parameters);
+        if ($affected instanceof ExecuteStatementFailure) {
+            $this->logger->error($action, ['failure' => $affected]);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param string                $action     what failed, for the log, such as "Node not read"
+     * @param list<null|int|string> $parameters
+     *
+     * @return null|list<array<string, mixed>> null if the query failed, which is logged
+     */
+    private function fetchAll(string $action, string $sql, array $parameters = []): ?array
+    {
+        $rows = $this->persistence->fetchAll($sql, $parameters);
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error($action, ['failure' => $rows]);
+
+            return null;
+        }
+
+        return $rows;
+    }
+}

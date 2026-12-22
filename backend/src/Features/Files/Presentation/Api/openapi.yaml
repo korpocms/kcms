@@ -1,0 +1,310 @@
+# Operations and business error codes of the Files feature, the
+# Dateiablage: directories and files that positions and statuses share
+# (PRD 009, ADR 040). Every operation needs a session; what a caller may
+# see and change follows the grants of the directories. A directory or
+# file the caller may not read answers like a missing one (ADR 039).
+# Files are delivered under /content/files/ (ADR 041), not here.
+paths:
+  /v1/files.list:
+    post:
+      operationId: v1/files.list
+      summary: List a directory.
+      description: >-
+        The directory with the directories and files in it that the caller may see, directories first, then files, each by name. With directoryId null, the roots the caller may read; holders of files.manage see every root. Also returns the largest file the host accepts in one upload. Needs a session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesListRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesListing"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.directory.create:
+    post:
+      operationId: v1/files.directory.create
+      summary: Create a directory.
+      description: >-
+        Creates a directory in the parent with a copy of the parent's grants, which needs write access to the parent. With parentId null, creates a root without grants, which needs files.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesDirectoryCreateRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: no directory has the parent's ID, or the caller may not read it. InvalidName: the name is not allowed on Windows, macOS, or Linux. NameTaken: the parent already has a directory or file with this name, without regard to letter case.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.upload:
+    post:
+      operationId: v1/files.upload
+      summary: Upload a file.
+      description: >-
+        An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the bytes and the file's name. Stores the file in the directory, which needs write access to it. The media type is detected from the content. With onConflict ask, an existing name is refused with NameTaken; keepBoth numbers the new name, such as "Haushalt (2).xlsx"; replace is not supported yet and answers 400. A file larger than the host accepts answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/FilesUploadMeta"
+                file:
+                  type: string
+                  description: The bytes of the file; the part's filename is the file's name.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "413":
+          description: The file is larger than the host accepts in one upload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "415":
+          description: The request is not multipart/form-data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. InvalidName: the file's name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has a directory or file with this name, without regard to letter case. InsufficientSpace: the server is nearly full.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    FilesForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user may
+        read the directory but not write it, or lacks files.manage to
+        create a root.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    FilesErrorCode:
+      type: integer
+      description: The business error codes of the Files feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+      x-enum-varnames:
+        - UnknownDirectory
+        - InvalidName
+        - NameTaken
+        - InsufficientSpace
+    FilesListRequest:
+      type: object
+      description: Which directory to list.
+      properties:
+        directoryId:
+          type:
+            - string
+            - "null"
+          description: The directory, or null for the roots.
+          minLength: 1
+          maxLength: 36
+      required:
+        - directoryId
+      additionalProperties: false
+    FilesListing:
+      type: object
+      description: A directory, or the roots, with what the caller may see in it.
+      properties:
+        directory:
+          type:
+            - object
+            - "null"
+          description: The listed directory; null for the roots.
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            path:
+              type: array
+              description: The directories above it, from the root down; empty for a root.
+              items:
+                $ref: "#/components/schemas/FilesCrumb"
+            canWrite:
+              type: boolean
+              description: Whether the caller may create directories and upload files in it. For display only; every change is checked again.
+          required:
+            - id
+            - name
+            - path
+            - canWrite
+          additionalProperties: false
+        entries:
+          type: array
+          description: Directories first, then files, each by name.
+          items:
+            $ref: "#/components/schemas/FilesEntry"
+        uploadLimit:
+          type: integer
+          minimum: 0
+          description: The largest file in bytes the host accepts in one upload.
+      required:
+        - directory
+        - entries
+        - uploadLimit
+      additionalProperties: false
+    FilesCrumb:
+      type: object
+      description: A directory on the path.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      additionalProperties: false
+    FilesEntry:
+      type: object
+      description: A directory or a file.
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - directory
+            - file
+        name:
+          type: string
+        mediaType:
+          type:
+            - string
+            - "null"
+          description: The media type detected from the content; null for a directory.
+        size:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: The size in bytes; null for a directory.
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          description: The name of the person who changed it last.
+      required:
+        - id
+        - kind
+        - name
+        - mediaType
+        - size
+        - updatedAt
+        - updatedBy
+      additionalProperties: false
+    FilesDirectoryCreateRequest:
+      type: object
+      description: The directory to create.
+      properties:
+        parentId:
+          type:
+            - string
+            - "null"
+          description: The parent directory, or null for a root.
+          minLength: 1
+          maxLength: 36
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+        - parentId
+        - name
+      additionalProperties: false
+    FilesUploadMeta:
+      type: object
+      description: The data that goes with an uploaded file, in the part meta.
+      properties:
+        directoryId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        onConflict:
+          type: string
+          description: What to do when the directory already has the name.
+          enum:
+            - ask
+            - replace
+            - keepBoth
+      required:
+        - directoryId
+        - onConflict
+      additionalProperties: false

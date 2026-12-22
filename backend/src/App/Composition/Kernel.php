@@ -16,6 +16,7 @@ use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\FilesPersonNames;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
@@ -97,6 +98,10 @@ use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
+use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
+use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
+use Kcms\Features\Files\Presentation\Api\FilesApiEntry;
+use Kcms\Features\Files\Presentation\Content\FilesContentEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
@@ -187,6 +192,8 @@ final class Kernel implements Entry
     private ?EventsFacade $events = null;
 
     private ?ActivityFacade $activity = null;
+
+    private ?FilesFacade $files = null;
 
     /**
      * @param array<string, string> $environment
@@ -834,6 +841,28 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Files facade, the Dateiablage, or null while no database is
+     * configured. It keeps the bytes of its files in persistent storage
+     * (ADR 040) and gets the names of the people who changed them from
+     * the Members and Access features.
+     */
+    public function files(): ?FilesFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+        $access = $this->access();
+
+        return null === $persistence || null === $members || null === $access ? null : $this->files ??= new FilesFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('files'),
+            $this->paths->storageDirectory().'/core/files',
+            new FilesPersonNames($members, $access, $this->log()->channel('files')),
+        );
+    }
+
+    /**
      * The Packages facade, or null while no database is configured.
      */
     public function packages(): ?PackagesFacade
@@ -969,7 +998,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1091,7 +1120,8 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade. The router is built after the installed check.
+     * facade: the log export of the Activity feature and the files of the
+     * Dateiablage. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
@@ -1101,6 +1131,10 @@ final class Kernel implements Entry
         $activity = $this->activity();
         if (null !== $activity) {
             $entries[] = new ActivityContentEntry($activity);
+        }
+        $files = $this->files();
+        if (null !== $files) {
+            $entries[] = new FilesContentEntry($files);
         }
 
         return $entries;
@@ -1193,6 +1227,10 @@ final class Kernel implements Entry
         $circulars = $installed ? $this->circulars() : null;
         if (null !== $circulars) {
             $entries[] = new CircularsApiEntry($circulars);
+        }
+        $files = $installed ? $this->files() : null;
+        if (null !== $files) {
+            $entries[] = new FilesApiEntry($files);
         }
 
         return $entries;
