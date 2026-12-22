@@ -27,7 +27,7 @@ export const EVENT_PAGES = "/app/events/";
  * months around the current one, loaded in chunks as the user scrolls.
  */
 export function useOccurrencesViewModel(facade: EventsFacade) {
-  const [view, setView] = useState<OccurrencesState["view"]>("list");
+  const [view, setView] = useState<OccurrencesState["view"]>("calendar");
   const range = useMonthRange();
   const chunks = useQueries({
     queries: range.chunks.map((chunk) => occurrencesQuery(facade, chunk)),
