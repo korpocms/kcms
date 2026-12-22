@@ -9,6 +9,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Notfallkontakte\Domain\Internal\Assembly\NotfallkontakteAssembly;
 use Kcms\Features\Notfallkontakte\Domain\Internal\ContactsOfFailure;
+use Kcms\Features\Notfallkontakte\Domain\Internal\ForgetFailure;
 use Kcms\Features\Notfallkontakte\Domain\Internal\OwnMember;
 use Kcms\Features\Notfallkontakte\Domain\Internal\ReplaceFailure;
 use Kcms\Features\Notfallkontakte\Domain\Model\Contact;
@@ -79,6 +80,24 @@ final class NotfallkontakteFacade
         }
 
         return $this->view($principal, $memberRef) ?? SaveContactsRefused::DatabaseFailed;
+    }
+
+    /**
+     * Removes all contacts of a deleted member. Needs
+     * notfallkontakte.manage.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
+    {
+        $denied = $this->security->require(NotfallkontaktePermission::Manage);
+        if (null !== $denied) {
+            return new ForgetMemberDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->contacts()->forget($memberRef)) {
+            null => null,
+            ForgetFailure::DatabaseFailed => ForgetMemberUnavailable::DatabaseFailed,
+        };
     }
 
     /**

@@ -220,6 +220,11 @@ describe their fields:
 -   `required` applies only within the providing feature's own data. A
     rule that every member of a status must fill a field belongs to the
     association, not to the feature, and is not part of the descriptor.
+-   The feature that owns members also declares the extension port
+    `MemberDeletionListener`. After a member is deleted, the `app`
+    listeners delete what other features keep about the member, lending
+    each feature's manage permission under `members.manage`. A failing
+    listener is logged; the member stays deleted.
 
 ## Rationale
 
@@ -290,6 +295,10 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Delete the data of      Project stakeholders
+                          other features about a
+                          deleted member through
+                          a deletion listener
   2026-12-22              Add `GroupLock`, which  Project stakeholders
                           keeps the permissions
                           of archived positions

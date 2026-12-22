@@ -66,6 +66,15 @@ final readonly class Contacts
     }
 
     /**
+     * Removes all of the member's contacts.
+     */
+    #[\NoDiscard]
+    public function forget(string $memberRef): ?ForgetFailure
+    {
+        return $this->store->replace($memberRef, []) instanceof ReplaceContactsFailure ? ForgetFailure::DatabaseFailed : null;
+    }
+
+    /**
      * @param array<string, true> $unused the IDs of the member's contacts no earlier draft took
      */
     #[\NoDiscard]

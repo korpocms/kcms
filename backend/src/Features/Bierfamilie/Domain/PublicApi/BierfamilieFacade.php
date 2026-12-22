@@ -13,6 +13,7 @@ use Kcms\Features\Bierfamilie\Domain\Extensions\MembersFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Bierfamilie\Domain\Internal\Assembly\BierfamilieAssembly;
 use Kcms\Features\Bierfamilie\Domain\Internal\FamilyOfFailure;
+use Kcms\Features\Bierfamilie\Domain\Internal\ForgetFailure;
 use Kcms\Features\Bierfamilie\Domain\Internal\LinkFailure;
 use Kcms\Features\Bierfamilie\Domain\Internal\OwnMember;
 use Psr\Log\LoggerInterface;
@@ -124,6 +125,24 @@ final class BierfamilieFacade
             static fn (DirectoryMember $member): LeibburschChoice => new LeibburschChoice($member->id, $member->name),
             $members,
         );
+    }
+
+    /**
+     * Removes a deleted member from every Bierfamilie: their Leibfüchse
+     * then have no Leibbursch. Needs bierfamilie.manage.
+     */
+    #[\NoDiscard]
+    public function forgetMember(string $memberRef): ?ForgetMemberFailure
+    {
+        $denied = $this->security->require(BierfamiliePermission::Manage);
+        if (null !== $denied) {
+            return new ForgetMemberDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly()->families()->forget($memberRef)) {
+            null => null,
+            ForgetFailure::DatabaseFailed => ForgetMemberUnavailable::DatabaseFailed,
+        };
     }
 
     /**

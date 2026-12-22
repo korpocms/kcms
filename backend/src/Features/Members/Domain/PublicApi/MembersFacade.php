@@ -17,6 +17,7 @@ use Kcms\Features\Members\Domain\Extensions\FieldValueRejected;
 use Kcms\Features\Members\Domain\Extensions\GroupDenied;
 use Kcms\Features\Members\Domain\Extensions\GroupFailure;
 use Kcms\Features\Members\Domain\Extensions\GroupUnavailable;
+use Kcms\Features\Members\Domain\Extensions\MemberDeletionListener;
 use Kcms\Features\Members\Domain\Extensions\MemberField;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
@@ -67,9 +68,10 @@ final class MembersFacade
     private ?MembersAssembly $assembly = null;
 
     /**
-     * @param list<MemberFieldProvider> $fieldProviders the fields other features keep about members
-     * @param null|AccountDirectory     $accounts       the accounts members can be linked to; none without it
-     * @param null|string               $photoDirectory where the photos of members are stored; without it photos are unavailable
+     * @param list<MemberFieldProvider>    $fieldProviders    the fields other features keep about members
+     * @param null|AccountDirectory        $accounts          the accounts members can be linked to; none without it
+     * @param null|string                  $photoDirectory    where the photos of members are stored; without it photos are unavailable
+     * @param list<MemberDeletionListener> $deletionListeners the features that delete their data of a deleted member
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -79,6 +81,7 @@ final class MembersFacade
         private readonly array $fieldProviders = [],
         private readonly ?AccountDirectory $accounts = null,
         private readonly ?string $photoDirectory = null,
+        private readonly array $deletionListeners = [],
     ) {}
 
     /**
@@ -690,6 +693,10 @@ final class MembersFacade
         return $details;
     }
 
+    /**
+     * Deletes the member, then tells the deletion listeners, whose
+     * failures are logged only.
+     */
     #[\NoDiscard]
     public function deleteMember(string $id): ?DeleteMemberFailure
     {
@@ -698,12 +705,21 @@ final class MembersFacade
             return new DeleteMemberDenied($denied->principalIsAnonymous);
         }
         $refused = $this->assembly()->members()->deleteMember($id);
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceDeleteMemberFailure::UnknownMember => DeleteMemberRefused::UnknownMember,
+                ServiceDeleteMemberFailure::DatabaseFailed => DeleteMemberRefused::DatabaseFailed,
+            };
+        }
+        foreach ($this->deletionListeners as $listener) {
+            $failure = $listener->memberDeleted($id);
+            if (null !== $failure) {
+                // The member stays deleted: what is left names a member nobody sees.
+                $this->logger->error('Data of a deleted member not removed', ['failure' => $failure, 'member' => $id]);
+            }
+        }
 
-        return match ($refused) {
-            null => null,
-            ServiceDeleteMemberFailure::UnknownMember => DeleteMemberRefused::UnknownMember,
-            ServiceDeleteMemberFailure::DatabaseFailed => DeleteMemberRefused::DatabaseFailed,
-        };
+        return null;
     }
 
     /**

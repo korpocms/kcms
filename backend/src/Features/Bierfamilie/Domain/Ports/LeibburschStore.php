@@ -22,4 +22,11 @@ interface LeibburschStore
 
     #[\NoDiscard]
     public function delete(string $memberRef): ?DeleteLinkFailure;
+
+    /**
+     * Deletes the member's link to the Leibbursch and the links of the
+     * Leibfüchse to the member.
+     */
+    #[\NoDiscard]
+    public function deleteMember(string $memberRef): ?DeleteMemberLinksFailure;
 }

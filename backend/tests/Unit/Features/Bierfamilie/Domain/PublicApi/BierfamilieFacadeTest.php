@@ -15,6 +15,7 @@ use Kcms\Features\Bierfamilie\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesUnavailable;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\ForgetMemberDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\SetLeibburschDenied;
@@ -67,6 +68,8 @@ final class BierfamilieFacadeTest extends TestCase
         yield 'setLeibbursch' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->setLeibbursch('m-1', 'm-2', '2024-05-01')) instanceof SetLeibburschDenied ? $denied->principalIsAnonymous : null];
 
         yield 'choices' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'forgetMember' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->forgetMember('m-1')) instanceof ForgetMemberDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testAnUnreachableDatabaseIsAFailure(): void

@@ -10,6 +10,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Bierfamilie\Domain\Model\LeibburschLink;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteLinkFailure;
+use Kcms\Features\Bierfamilie\Domain\Ports\DeleteMemberLinksFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LeibburschStore;
 use Kcms\Features\Bierfamilie\Domain\Ports\LinksOfFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\SaveLinkFailure;
@@ -62,6 +63,14 @@ final readonly class SqlLeibburschStore implements LeibburschStore
         return $this->execute('Leibbursch not removed', 'DELETE FROM bierfamilie_leibbursch WHERE member_ref = ?', [$memberRef])
             ? null
             : DeleteLinkFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function deleteMember(string $memberRef): ?DeleteMemberLinksFailure
+    {
+        return $this->execute('Bierfamilie of a member not removed', 'DELETE FROM bierfamilie_leibbursch WHERE member_ref = ? OR leibbursch_ref = ?', [$memberRef, $memberRef])
+            ? null
+            : DeleteMemberLinksFailure::DatabaseFailed;
     }
 
     /**

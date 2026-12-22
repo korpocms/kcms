@@ -12,11 +12,13 @@ use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\ArchivedPositionLock;
+use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
+use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
@@ -619,6 +621,11 @@ final class Kernel implements Entry
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
             $this->paths->storageDirectory().'/members/photos',
+            [
+                // Lazy: building Bierfamilie needs this facade for its member directory.
+                new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
+                new NotfallkontakteMemberDeletion($this->notfallkontakte ??= new NotfallkontakteFacade($persistence, $this->security(), $this->log()->channel('notfallkontakte')), $this->security()),
+            ],
         );
     }
 
@@ -844,6 +851,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(AccessFacade::class)->newLazyProxy(
             fn (): AccessFacade => $this->access() ?? throw new Unrecoverable('the Access facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Bierfamilie facade, created on first use: building it needs the
+     * Members facade, which needs it.
+     */
+    private function lazyBierfamilie(): BierfamilieFacade
+    {
+        return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
+            fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
         );
     }
 

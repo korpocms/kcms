@@ -7,6 +7,7 @@ namespace Kcms\Features\Bierfamilie\Domain\Internal;
 use Kcms\Features\Bierfamilie\Domain\Model\Family;
 use Kcms\Features\Bierfamilie\Domain\Model\LeibburschLink;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteLinkFailure;
+use Kcms\Features\Bierfamilie\Domain\Ports\DeleteMemberLinksFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LeibburschStore;
 use Kcms\Features\Bierfamilie\Domain\Ports\LinksOfFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\SaveLinkFailure;
@@ -62,5 +63,15 @@ final readonly class Families
         }
 
         return $this->store->save(new LeibburschLink($memberRef, $leibburschRef, $since)) instanceof SaveLinkFailure ? LinkFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Removes the member from every Bierfamilie: the own link to the
+     * Leibbursch, and the links of the Leibfüchse, who then have none.
+     */
+    #[\NoDiscard]
+    public function forget(string $memberRef): ?ForgetFailure
+    {
+        return $this->store->deleteMember($memberRef) instanceof DeleteMemberLinksFailure ? ForgetFailure::DatabaseFailed : null;
     }
 }

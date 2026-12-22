@@ -9,6 +9,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactInput;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\ForgetMemberDenied;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileDenied;
@@ -61,6 +62,8 @@ final class NotfallkontakteFacadeTest extends TestCase
         yield 'profile' => [static fn (NotfallkontakteFacade $facade): ?bool => ($denied = $facade->profile('m-1')) instanceof ProfileDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveContacts' => [static fn (NotfallkontakteFacade $facade): ?bool => ($denied = $facade->saveContacts('m-1', [])) instanceof SaveContactsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'forgetMember' => [static fn (NotfallkontakteFacade $facade): ?bool => ($denied = $facade->forgetMember('m-1')) instanceof ForgetMemberDenied ? $denied->principalIsAnonymous : null];
     }
 
     public function testAnUnreachableDatabaseIsAFailure(): void
