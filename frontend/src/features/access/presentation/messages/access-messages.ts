@@ -41,16 +41,16 @@ export const accessMessages = defineCatalog({
       login: "Zurück zur Anmeldung",
     },
     users: {
-      title: "Benutzer",
+      title: "Benutzerkonten",
       description:
         "Wer sich anmelden kann, wer Administrator ist und welche Rechte jemand über Gruppen hat.",
-      list: "Benutzer",
-      empty: "Noch keine Benutzer.",
+      list: "Benutzerkonten",
+      empty: "Noch keine Benutzerkonten.",
       loading: "Wird geladen …",
       loadFailed:
-        "Die Benutzer konnten nicht geladen werden. Bitte lade die Seite neu.",
+        "Die Benutzerkonten konnten nicht geladen werden. Bitte lade die Seite neu.",
       nothingSelectedTitle: "Nichts ausgewählt",
-      nothingSelectedMessage: "Wähle links einen Benutzer.",
+      nothingSelectedMessage: "Wähle links ein Benutzerkonto.",
       administrator: "Administrator",
       blocked: "Gesperrt",
       noPassword: "Einladung offen",
@@ -186,7 +186,7 @@ export const accessMessages = defineCatalog({
         "not-delivered":
           "Die E-Mail konnte nicht zugestellt werden: Der Mailserver war nicht erreichbar oder hat sie abgelehnt.",
       },
-      refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",
+      refused: "Das ging nicht: Das Benutzerkonto gibt es nicht mehr.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },
     passwordLink: {

@@ -54,7 +54,7 @@ export const appMessages = defineCatalog({
       statuses: "Mitgliedsstatus",
       positions: "Funktionen",
       obligations: "Verbindlichkeiten",
-      users: "Benutzer",
+      users: "Benutzerkonten",
       general: "Allgemein",
     },
     configuration: {
@@ -78,6 +78,7 @@ export const appMessages = defineCatalog({
       sourceBierfamilie: "Bierfamilie",
       sourceBirthdays: "Geburtstage",
       cancelled: "Abgesagt",
+      today: (date: string): string => `Heute · ${date}`,
       birthday: (age: number, name: string): string => `${name} wird ${age}`,
       status: (name: string, status: string): string =>
         `${name} wird ${status}`,

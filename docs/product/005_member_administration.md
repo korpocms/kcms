@@ -174,14 +174,14 @@ The navigation splits it by how often each part changes. "Verwaltung"
 holds what is maintained every semester: Mitglieder, Semester with their
 Funktionsträger, Termine, and Registrierungen. "Konfiguration" holds what
 is set up once and seldom changed: Mitgliedsstatus, Funktionen,
-Verbindlichkeiten, Benutzer, and "Allgemein" with the settings of the
+Verbindlichkeiten, Benutzerkonten, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
 configuration.
 
 The navigation shows only the pages a user may work with. Someone who
 cannot change members does not see Mitglieder, and someone who cannot
-manage accounts does not see Benutzer. When none of the pages of
+manage accounts does not see Benutzerkonten. When none of the pages of
 "Verwaltung" or "Konfiguration" is left, the whole entry is hidden. Hiding
 an entry is a convenience, not protection: the server still checks every
 permission.
@@ -201,7 +201,7 @@ only while the page is open. The lists offer:
   newest or oldest first.
 - Funktionen: all, only Chargen, or only Ämter, without or with the
   archived ones.
-- Benutzer: by standing: active, administrators, without a password
+- Benutzerkonten: by standing: active, administrators, without a password
   yet, or blocked.
 
 A list whose order can be changed by dragging, such as statuses and
