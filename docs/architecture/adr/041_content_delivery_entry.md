@@ -1,0 +1,233 @@
+# ADR 041: Content Delivery Entry
+
+-   **Number:** 041
+-   **Status:** Proposed
+-   **Date:** 2026-12-22
+-   **Decision makers:** Project stakeholders
+-   **Supersedes:** the `/media/` route of
+    [ADR 019](./019_persistent_installation_storage.md) (File delivery)
+    and the reserved `media` segment of
+    [ADR 021](./021_public_page_rendering_and_seo.md)
+-   **Related ADRs:**
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [017_application_update_and_rollback_strategy.md](./017_application_update_and_rollback_strategy.md);
+    [019_persistent_installation_storage.md](./019_persistent_installation_storage.md);
+    [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
+    [025_installation_process.md](./025_installation_process.md);
+    [026_source_layout.md](./026_source_layout.md);
+    [030_session_and_login.md](./030_session_and_login.md);
+    [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
+    [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md);
+    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
+
+## Context
+
+The API never delivers files (ADR 032): links, `<img>`, and downloads
+can only send a `GET` without a body. ADR 019 therefore reserved
+`/media/<id>/<name>` for one planned feature, and ADR 021 lists every
+reserved top-level segment. The Dateiablage (ADR 040) now needs file
+delivery as well, with other rules than public media, and an export of
+the activity log is planned. Each new kind of content would add a
+top-level segment, a front controller, a rewrite rule, and a reserved
+page path, and would shrink the paths left for pages.
+
+## Decision Drivers
+
+-   Features never add top-level routes; page paths stay predictable.
+-   One front controller and one rewrite rule for all delivered
+    content, on shared hosting (ADR 005).
+-   The owning feature decides access, as in the API.
+-   Safe delivery of files that members uploaded.
+-   Large files, resumed downloads, and browser caching.
+
+## Considered Options
+
+### Option 1: A top-level segment per feature
+
+`/media/`, `/files/`, `/exports/`, each with its own front controller.
+
+**Advantages:**
+
+-   Short URLs.
+
+**Disadvantages:**
+
+-   Every feature reserves a page path and changes the root
+    `.htaccess`, the installer, and the updater.
+
+### Option 2: Deliver through the API
+
+A `GET` operation under `/api/` returns the bytes.
+
+**Advantages:**
+
+-   No new entry.
+
+**Disadvantages:**
+
+-   Breaks ADR 032: every API operation is a `POST` with JSON.
+
+### Option 3: One content entry with owner prefixes
+
+`/content/<owner>/<rest>`: the first segment names the feature that
+answers; the rest is the feature's own.
+
+**Advantages:**
+
+-   One reserved segment, one front controller, one rewrite rule.
+-   Features add content without touching routing or deployment.
+
+**Disadvantages:**
+
+-   URLs are one segment longer.
+
+## Decision
+
+Adopt option 3.
+
+### The entry
+
+-   `GET` and `HEAD` under `/content/` go to the front controller
+    `public/content/index.php`. Other methods answer `405`. Nothing
+    under `/content/` changes state.
+-   The root `.htaccess` lets `content/` through like `api/` and
+    `app/`; `content` cannot be the first segment of a page path.
+-   `/content/<owner>/<rest>`: `<owner>` is a prefix registered by
+    exactly one feature; `<rest>` is passed to that feature unchanged.
+    An unknown prefix answers `404`.
+-   `/feeds/` (ADR 038) stays as it is: calendar clients subscribe to
+    its addresses, which must not change.
+-   The installer and the updater copy the new front controller and
+    its `.htaccess` like the others (ADR 025, ADR 017).
+
+### Registration
+
+-   Core `Http` defines the interface `ContentEntry` with `prefix()` and
+    `respond(rest, request)`. It lives in core so that features can
+    implement it without depending on `app`.
+-   A feature implements it in `Presentation/Content/` and reaches its
+    domain only through its facade.
+-   `ContentRouter` in `App/Presentation` maps prefixes to entries.
+    `App/Composition` registers the entries; a prefix registered twice
+    is a bug and fails the boot.
+-   Plugins do not register prefixes until the plugin contract defines
+    it (ADR 011).
+
+### Authentication and access
+
+-   Requests are authenticated like `/api/`: the session cookie of ADR
+    030 builds the principal. `GET` and `HEAD` need no `Origin` check.
+-   The entry honors the update pause (ADR 018) with `503` and answers
+    `503` until the installation is finished.
+-   The owning feature's facade checks permissions, as for its API
+    operations (ADR 027). The router checks nothing itself.
+-   Content the caller may not see answers like missing content
+    (ADR 039): `404`. An anonymous caller asking for content that needs
+    a login gets `401`, so the app can offer the login; the `401` does
+    not reveal whether the content exists.
+
+### Headers
+
+-   Every response carries `X-Content-Type-Options: nosniff`.
+-   An owner decides between inline display and download. Inline
+    responses add `Content-Security-Policy: sandbox`, so an uploaded
+    document cannot run scripts in the instance's origin. Files
+    (ADR 040) are inline only for PDF, PNG, JPEG, GIF, and WebP;
+    everything else, and every request with `?download`, is sent as
+    `Content-Disposition: attachment`.
+-   `Cache-Control: private` by default. An owner may send `no-store`,
+    for example for exports with personal data. Public content with
+    long caching is decided by the feature that delivers it, such as
+    `Media`.
+-   The download name comes from the URL's last segment, encoded per
+    RFC 6266; the ID in the URL decides what is delivered.
+
+### Files
+
+Core `Http` offers a streaming file response for owners that deliver
+files:
+
+-   `ETag`, with `304` for a matching `If-None-Match`.
+-   `Range` with `206` for a single range, `416` for an invalid one, so
+    interrupted downloads continue.
+-   `HEAD` answers with the headers and no body.
+-   The bytes are streamed, never read into memory as a whole.
+
+Files of the Dateiablage are delivered at
+`/content/files/<id>/<name>`, with `?download` to force a download.
+
+## Rationale
+
+One prefix-based entry keeps the route list of ADR 021 closed: new
+kinds of content cost a registration, not a reserved path, a rewrite
+rule, and a change to installer and updater. Authentication like the
+API and permission checks in the facade keep one security model for
+both entries. The headers follow from delivering untrusted uploads
+from the instance's own origin: `nosniff` and a sandbox stop an
+uploaded HTML or SVG file from running as part of the app.
+
+## Consequences
+
+### Positive Consequences
+
+-   Features deliver content without touching routing or deployment.
+-   One place sets the security headers for all delivered content.
+-   Resumable, cacheable downloads for every owner.
+
+### Negative Consequences / Trade-offs
+
+-   URLs carry the extra `/content/` segment.
+-   A feature that needs a public, long-cached URL still goes through
+    PHP for every request.
+
+### Neutral Consequences
+
+-   The planned `Media` feature delivers under a prefix of
+    `/content/` instead of `/media/`.
+-   The planned export of the activity log can use its own prefix.
+
+## Implementation Notes
+
+-   `Entry::handleContent()` and `Kernel::respondToContent()` follow
+    the feed entry; the request passes the update pause, the installed
+    check, and the session authentication before `ContentRouter`.
+-   ADR 026 names the presentation layer of delivered content
+    `Presentation/Media`; it becomes `Presentation/Content` with the
+    first content entry.
+-   The architecture rules that keep `ContentEntry` implementations in
+    `Presentation/Content/` and route them only through `ContentRouter`
+    are added to the enforcement matrix with that entry.
+
+## Security Considerations
+
+-   Every request is authorized by the owning facade; an entry that
+    forgets the check exposes content, so entries call facade methods
+    that check on their own.
+-   Hidden content answers `404` (ADR 039); `401` is only sent where
+    any anonymous request would get it.
+-   No state changes on `GET`, so the missing `Origin` check is safe
+    (ADR 030).
+-   `nosniff` and the sandbox CSP stop uploaded HTML, SVG, and scripts
+    from running in the instance's origin.
+-   `<rest>` never becomes a filesystem path; owners resolve IDs.
+
+## Open Questions
+
+-   [ ] Should public media use a disposable public copy in the web root
+    instead of PHP delivery (ADR 019)?
+
+## References
+
+-   [RFC 9110: HTTP Semantics, Range Requests](https://www.rfc-editor.org/rfc/rfc9110#section-14)
+-   [RFC 6266: Content-Disposition](https://www.rfc-editor.org/rfc/rfc6266)
+-   [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-22              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------

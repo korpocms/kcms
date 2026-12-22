@@ -89,3 +89,5 @@ and link to its replacement.
     --- Hidden Records Answer as Missing
 -   [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
     --- File Sharing and Directory Access
+-   [041_content_delivery_entry.md](./041_content_delivery_entry.md)
+    --- Content Delivery Entry
