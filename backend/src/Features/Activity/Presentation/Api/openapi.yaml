@@ -156,9 +156,15 @@ components:
           description: >-
             The before of the next page, or null if there are no older
             entries.
+        namesUnavailable:
+          type: boolean
+          description: >-
+            Whether the names of the users could not be read. Then no actor
+            carries a name, and a missing name does not mean a deleted user.
       required:
         - entries
         - next
+        - namesUnavailable
       additionalProperties: false
     LogEntry:
       type: object

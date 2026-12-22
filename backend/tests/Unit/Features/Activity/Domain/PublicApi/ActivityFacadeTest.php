@@ -182,6 +182,14 @@ final class ActivityFacadeTest extends TestCase
         self::assertEquals(new Actor(self::ANNA, null), $page->entries[0]->actor);
     }
 
+    public function testAPageWithResolvedNamesHasItsNames(): void
+    {
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(2)), names: new FixedUserNames([self::ANNA => 'Anna Alt']))->log(new LogFilter(LogLevel::Warning), null);
+
+        self::assertInstanceOf(LogPage::class, $page);
+        self::assertFalse($page->namesUnavailable);
+    }
+
     public function testAFailedNameLookupKeepsThePageWithoutNames(): void
     {
         $logger = new RecordingLogger();
@@ -190,6 +198,7 @@ final class ActivityFacadeTest extends TestCase
 
         self::assertInstanceOf(LogPage::class, $page);
         self::assertCount(4, $page->entries);
+        self::assertTrue($page->namesUnavailable);
         self::assertEquals([new Actor(self::ANNA, null), new Actor(self::ANNA, null)], [$page->entries[0]->actor, $page->entries[2]->actor]);
         self::assertSame([['level' => 'warning', 'message' => 'Actor names not resolved', 'context' => ['failure' => ResolveNamesFailure::NamesUnavailable]]], $logger->records);
     }

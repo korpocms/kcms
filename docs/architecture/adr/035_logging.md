@@ -239,8 +239,10 @@ expired entries; the retention is configurable.
     display name. The `Activity` feature reads the names of a page in one
     call through its extension port `UserNames`, which `App/Workflows`
     implements with the `Access` facade. A deleted user has no name. If
-    the names cannot be read, the page comes without them and the failure
-    is logged; names never enter the entries themselves.
+    the names cannot be read, the page comes without them, says so with
+    `namesUnavailable`, and the failure is logged; the view then shows
+    those users by their ID instead of as deleted. Names never enter the
+    entries themselves.
 -   **Paging:** entries are listed newest first, by descending ID, 50 per
     page. The next page is read with `before` set to the ID of the last
     entry of the previous one (keyset paging), so entries written
@@ -364,7 +366,9 @@ plugins compatible without it.
   2026-12-22              Send context and        Project stakeholders
                           params as JSON text;
                           show actors with their
-                          display names
+                          display names; flag a
+                          page whose names could
+                          not be read
 
   2026-12-22              List the channels of    Project stakeholders
                           the log through

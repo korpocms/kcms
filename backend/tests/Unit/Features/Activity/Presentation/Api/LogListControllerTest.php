@@ -38,6 +38,7 @@ final class LogListControllerTest extends TestCase
         self::assertSame(200, $response->status);
         $body = self::body($response);
         self::assertSame(11, $body['next']);
+        self::assertFalse($body['namesUnavailable']);
         self::assertIsArray($body['entries']);
         self::assertCount(50, $body['entries']);
         self::assertSame([
@@ -167,6 +168,18 @@ final class LogListControllerTest extends TestCase
         self::assertSame(401, self::handle(new InMemoryLogReader(), ['minLevel' => 'info'], Principal::anonymous())->status);
     }
 
+    public function testAFailedNameLookupIsAnsweredWithoutNames(): void
+    {
+        $response = self::handle(new InMemoryLogReader(InMemoryLogReader::entries(2)), ['minLevel' => 'warning'], names: new FixedUserNames([], unavailable: true));
+
+        self::assertSame(200, $response->status);
+        $body = self::body($response);
+        self::assertTrue($body['namesUnavailable']);
+        self::assertIsArray($body['entries']);
+        self::assertIsArray($body['entries'][0]);
+        self::assertSame(['id' => '3f1c2a9e-0000-4000-8000-000000000001', 'name' => null], $body['entries'][0]['actor']);
+    }
+
     public function testAnUnreadableLogIsAnInternalError(): void
     {
         self::assertSame(500, self::handle(new InMemoryLogReader(failure: ReadLogFailure::QueryFailed), ['minLevel' => 'info'])->status);
@@ -175,11 +188,11 @@ final class LogListControllerTest extends TestCase
     /**
      * @param array<string, mixed> $body
      */
-    private static function handle(InMemoryLogReader $reader, array $body, ?Principal $principal = null): Response
+    private static function handle(InMemoryLogReader $reader, array $body, ?Principal $principal = null, ?FixedUserNames $names = null): Response
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
-        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger(), new FixedUserNames(['3f1c2a9e-0000-4000-8000-000000000001' => 'Anna Alt'])));
+        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger(), $names ?? new FixedUserNames(['3f1c2a9e-0000-4000-8000-000000000001' => 'Anna Alt'])));
 
         return $controller->handle(new Request('POST', '/api/v1/activity.log.list', ['content-type' => 'application/json'], json_encode((object) $body, JSON_THROW_ON_ERROR)));
     }

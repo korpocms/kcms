@@ -72,7 +72,7 @@ final readonly class LogListController implements OperationHandler
             return $problem->toResponse();
         }
 
-        return Response::model(new LogPage(array_map(self::entry(...), $page->entries), $page->next));
+        return Response::model(new LogPage(array_map(self::entry(...), $page->entries), $page->next, $page->namesUnavailable));
     }
 
     private static function entry(LogEntryView $entry): LogEntry

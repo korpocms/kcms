@@ -40,7 +40,7 @@ final class ActivityFacade
      * A page of the technical log, newest first, at most 50 entries. The
      * next page starts before next of this one. Each actor carries the
      * name of the user; if the names cannot be read, the page comes
-     * without them, because the log must stay readable.
+     * without them and says so, because the log must stay readable.
      *
      * @param null|int $before the id the page starts before, or null for the newest entries
      */
@@ -66,7 +66,7 @@ final class ActivityFacade
 
         $names = $this->actorNames($page->entries);
 
-        return new LogPage(array_map(static fn (Entry $entry): LogEntryView => self::view($entry, $names), $page->entries), $page->next);
+        return new LogPage(array_map(static fn (Entry $entry): LogEntryView => self::view($entry, $names ?? []), $page->entries), $page->next, null === $names);
     }
 
     /**
@@ -107,21 +107,21 @@ final class ActivityFacade
     }
 
     /**
-     * The names of the actors of the entries, by user ID, or none if they
-     * cannot be read; that failure is only logged.
+     * The names of the actors of the entries, by user ID, or null if they
+     * cannot be read; that failure is also logged.
      *
      * @param list<Entry> $entries
      *
-     * @return array<string, string>
+     * @return null|array<string, string>
      */
-    private function actorNames(array $entries): array
+    private function actorNames(array $entries): ?array
     {
         $actors = array_values(array_filter(array_map(static fn (Entry $entry): ?string => $entry->actor, $entries), static fn (?string $actor): bool => null !== $actor));
         $names = $this->assembly()->actorNames()->resolve($actors);
         if ($names instanceof ResolveNamesFailure) {
             $this->logger->warning('Actor names not resolved', ['failure' => $names]);
 
-            return [];
+            return null;
         }
 
         return $names;

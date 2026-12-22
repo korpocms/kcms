@@ -97,6 +97,8 @@ export interface components {
       readonly entries: readonly components["schemas"]["LogEntry"][];
       /** @description The before of the next page, or null if there are no older entries. */
       readonly next: number | null;
+      /** @description Whether the names of the users could not be read. Then no actor carries a name, and a missing name does not mean a deleted user. */
+      readonly namesUnavailable: boolean;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {

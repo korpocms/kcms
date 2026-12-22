@@ -17,6 +17,7 @@ final readonly class LogPage implements \JsonSerializable
     public function __construct(
         public array $entries,
         public ?int $next,
+        public bool $namesUnavailable,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,6 +25,7 @@ final readonly class LogPage implements \JsonSerializable
         $data = new \stdClass();
         $data->entries = $this->entries;
         $data->next = $this->next;
+        $data->namesUnavailable = $this->namesUnavailable;
 
         return $data;
     }
