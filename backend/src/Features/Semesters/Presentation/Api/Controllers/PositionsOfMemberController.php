@@ -57,7 +57,6 @@ final readonly class PositionsOfMemberController implements OperationHandler
             static fn (MemberPositionView $position): MemberPositionListPositionsItem => new MemberPositionListPositionsItem(
                 $position->semesterName,
                 $position->startsOn,
-                $position->endsOn,
                 $position->positionId,
                 $position->positionName,
                 $position->isCharge,

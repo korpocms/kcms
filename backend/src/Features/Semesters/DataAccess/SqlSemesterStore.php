@@ -19,7 +19,6 @@ use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
-use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure;
@@ -30,6 +29,7 @@ use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure;
+use Kcms\Features\Semesters\Domain\Ports\StartTakenFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -66,15 +66,15 @@ final readonly class SqlSemesterStore implements SemesterStore
     }
 
     #[\NoDiscard]
-    public function overlaps(string $startsOn, string $endsOn, ?string $excludedId): bool|OverlapsFailure
+    public function startTaken(string $startsOn, ?string $excludedId): bool|StartTakenFailure
     {
         $rows = $this->fetchAll(
             'Semesters not read',
-            'SELECT 1 FROM semesters_semester WHERE starts_on <= ? AND ends_on >= ? AND id <> ? LIMIT 1',
-            [$endsOn, $startsOn, $excludedId ?? ''],
+            'SELECT 1 FROM semesters_semester WHERE starts_on = ? AND id <> ? LIMIT 1',
+            [$startsOn, $excludedId ?? ''],
         );
 
-        return null === $rows ? OverlapsFailure::DatabaseFailed : [] !== $rows;
+        return null === $rows ? StartTakenFailure::DatabaseFailed : [] !== $rows;
     }
 
     #[\NoDiscard]
@@ -82,9 +82,9 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $saved = $this->execute(
             'Semester not saved',
-            'INSERT INTO semesters_semester (id, display_name, starts_on, ends_on) VALUES (?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), starts_on = VALUES(starts_on), ends_on = VALUES(ends_on)',
-            [$semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn],
+            'INSERT INTO semesters_semester (id, display_name, starts_on) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), starts_on = VALUES(starts_on)',
+            [$semester->id, $semester->displayName, $semester->startsOn],
         );
 
         return $saved ? null : SaveSemesterFailure::DatabaseFailed;
@@ -117,16 +117,15 @@ final readonly class SqlSemesterStore implements SemesterStore
     }
 
     #[\NoDiscard]
-    public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
+    public function positionsHeldIn(string $memberRef, string $semesterId): array|PositionsHeldOnFailure
     {
         $rows = $this->fetchAll(
             'Held positions not read',
             'SELECT p.* FROM semesters_position p
             JOIN semesters_assignment a ON a.position_id = p.id
-            JOIN semesters_semester s ON s.id = a.semester_id
-            WHERE a.member_ref = ? AND s.starts_on <= ? AND s.ends_on >= ?
+            WHERE a.member_ref = ? AND a.semester_id = ?
             ORDER BY p.sort_order, p.display_name, p.id',
-            [$memberRef, $day, $day],
+            [$memberRef, $semesterId],
         );
 
         return null === $rows ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionOf(...), $rows);
@@ -137,7 +136,7 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $rows = $this->fetchAll(
             'Positions of the member not read',
-            'SELECT p.*, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on, s.ends_on FROM semesters_assignment a
+            'SELECT p.*, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on FROM semesters_assignment a
             JOIN semesters_position p ON p.id = a.position_id
             JOIN semesters_semester s ON s.id = a.semester_id
             WHERE a.member_ref = ?
@@ -147,7 +146,7 @@ final readonly class SqlSemesterStore implements SemesterStore
 
         return null === $rows ? PositionsOfMemberFailure::DatabaseFailed : array_map(
             static fn (array $row): array => [
-                new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::string($row, 'ends_on')),
+                new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on')),
                 self::positionOf($row),
                 '1' === self::string($row, 'is_discharged'),
             ],
@@ -272,7 +271,7 @@ final readonly class SqlSemesterStore implements SemesterStore
      */
     private static function semesterOf(array $row): Semester
     {
-        return new Semester(self::string($row, 'id'), self::string($row, 'display_name'), self::string($row, 'starts_on'), self::string($row, 'ends_on'));
+        return new Semester(self::string($row, 'id'), self::string($row, 'display_name'), self::string($row, 'starts_on'));
     }
 
     /**

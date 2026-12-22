@@ -84,9 +84,12 @@ changes and statuses are removed.
 
 ### Semesters are entered by hand
 
-A semester has a display name, a sort order, and a start and end date.
-Semesters do not overlap. The current semester is the one whose dates
-include today; between semesters there is none.
+A semester has a display name, a sort order, and a start date. It lasts
+until the next semester starts, so no two semesters start on the same
+day and there is no gap between semesters. A day belongs to the latest
+semester that started on or before it; the current semester is the one
+today belongs to. Before the first semester there is none. One rule,
+in the backend and once in the frontend, places days in semesters.
 
 ### Positions are held per semester
 

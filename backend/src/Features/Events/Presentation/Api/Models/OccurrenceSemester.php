@@ -12,17 +12,15 @@ namespace Kcms\Features\Events\Presentation\Api\Models;
 final readonly class OccurrenceSemester implements \JsonSerializable
 {
     public function __construct(
+        public string $month,
         public string $displayName,
-        public string $startsOn,
-        public string $endsOn,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
+        $data->month = $this->month;
         $data->displayName = $this->displayName;
-        $data->startsOn = $this->startsOn;
-        $data->endsOn = $this->endsOn;
 
         return $data;
     }

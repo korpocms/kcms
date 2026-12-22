@@ -194,13 +194,13 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertIsString($internal['id']);
         $this->created[] = ['events_event', $internal['id']];
 
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01', 'endsOn' => '2189-09-30'], $this->token));
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
 
         $visitor = self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']));
         self::assertFalse($visitor['canSeeInternal']);
         self::assertFalse($visitor['canManage']);
-        self::assertSame([['displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01', 'endsOn' => '2189-09-30']], $visitor['semesters'], 'Visitors see which semester the dates belong to.');
+        self::assertSame([['month' => '2189-06', 'displayName' => 'SoSe 2189']], $visitor['semesters'], 'Visitors see which semester the dates belong to.');
         self::assertSame('2189-06-01', $visitor['lastDay'], 'The page ends with the last event the visitor sees.');
         self::assertSame('2189-06-02', self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03'], $this->token))['lastDay']);
         self::assertSame([[$public['id'], null]], array_map(static fn (array $date): array => [$date['eventId'], $date['obligation']], self::entries($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']), 'occurrences')));

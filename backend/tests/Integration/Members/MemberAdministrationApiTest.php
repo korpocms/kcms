@@ -113,10 +113,10 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $ordered = array_column(self::entries($this->call('v1/members.statuses.reorder', ['ids' => [$bursch, $fux]], $this->token), 'statuses'), 'id');
         self::assertSame([$bursch, $fux], array_values(array_filter($ordered, static fn (mixed $id): bool => $id === $fux || $id === $bursch)));
 
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2189/90', 'startsOn' => '2189-10-01', 'endsOn' => '2190-03-31'], $this->token));
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2189/90', 'startsOn' => '2189-10-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
-        $overlap = $this->call('v1/semesters.save', ['id' => null, 'displayName' => 'Overlap', 'startsOn' => '2190-03-01', 'endsOn' => '2190-09-30'], $this->token);
-        self::assertSame(422, $overlap->status);
+        $sameStart = $this->call('v1/semesters.save', ['id' => null, 'displayName' => 'Same start', 'startsOn' => '2189-10-01'], $this->token);
+        self::assertSame(422, $sameStart->status);
         $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Senior', 'abbreviation' => 'x', 'isCharge' => true], $this->token));
         $this->created[] = ['semesters_position', $position];
 
@@ -243,8 +243,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $semester = 'test-semester-'.bin2hex(random_bytes(8));
         $connection = $this->persistence->connection();
         $connection->executeStatement(
-            'INSERT INTO semesters_semester (id, display_name, starts_on, ends_on) VALUES (?, ?, ?, ?)',
-            [$semester, 'Probesemester', gmdate('Y-m-d', strtotime('-1 day')), gmdate('Y-m-d', strtotime('+1 day'))],
+            'INSERT INTO semesters_semester (id, display_name, starts_on) VALUES (?, ?, ?)',
+            [$semester, 'Probesemester', gmdate('Y-m-d', strtotime('-1 day'))],
         );
         $this->created[] = ['semesters_semester', $semester];
         $connection->executeStatement('INSERT INTO semesters_assignment (semester_id, position_id, member_ref) VALUES (?, ?, ?)', [$semester, $position, $member]);
@@ -399,7 +399,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $calls = [
             'v1/semesters.list' => [],
             'v1/semesters.get' => ['id' => self::UNKNOWN],
-            'v1/semesters.save' => ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'],
+            'v1/semesters.save' => ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01'],
             'v1/semesters.delete' => ['id' => self::UNKNOWN],
             'v1/semesters.positions.list' => [],
             'v1/semesters.positions.save' => ['id' => null, 'displayName' => 'Senior', 'abbreviation' => null, 'isCharge' => false],
@@ -417,7 +417,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     public function testUnknownSemestersPositionsAndMembersAreRefused(): void
     {
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'], $this->token));
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
         $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
@@ -425,7 +425,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $unknownPosition = self::problem(2, 'No position has this ID.');
 
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.get', ['id' => self::UNKNOWN], $this->token)));
-        self::assertSame($unknownSemester, self::body($this->call('v1/semesters.save', ['id' => self::UNKNOWN, 'displayName' => 'WS 2389/90', 'startsOn' => '2389-10-01', 'endsOn' => '2390-03-31'], $this->token)));
+        self::assertSame($unknownSemester, self::body($this->call('v1/semesters.save', ['id' => self::UNKNOWN, 'displayName' => 'WS 2389/90', 'startsOn' => '2389-10-01'], $this->token)));
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.delete', ['id' => self::UNKNOWN], $this->token)));
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.assignments.add', ['semesterId' => self::UNKNOWN, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
         self::assertSame($unknownSemester, self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => self::UNKNOWN, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
@@ -437,7 +437,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     public function testInvalidPeriodsAndHeldPositionsAreRefused(): void
     {
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01', 'endsOn' => '2290-03-31'], $this->token));
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
         $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
@@ -445,8 +445,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token)->status);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame(self::problem(4, 'The semester ends before it starts.'), self::body($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SS 2291', 'startsOn' => '2291-09-30', 'endsOn' => '2291-04-01'], $this->token)));
-        self::assertSame(self::problem(4, 'The semester overlaps another semester.'), self::body($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SS 2290', 'startsOn' => '2290-03-01', 'endsOn' => '2290-09-30'], $this->token)));
+        self::assertSame(self::problem(4, 'Another semester starts on the same day.'), self::body($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90 II', 'startsOn' => '2289-10-01'], $this->token)));
         self::assertSame(self::problem(5, 'Positions are held in this semester.'), self::body($this->call('v1/semesters.delete', ['id' => $semester], $this->token)));
         self::assertSame(self::problem(5, 'This position is held in a semester.'), self::body($this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)));
     }
@@ -487,7 +486,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     public function testDischargesAndChargenAnswerWithTheirProblems(): void
     {
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2489/90', 'startsOn' => '2489-10-01', 'endsOn' => '2490-03-31'], $this->token));
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2489/90', 'startsOn' => '2489-10-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
         $charge = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probecharge', 'abbreviation' => 'pc', 'isCharge' => true], $this->token));
         $this->created[] = ['semesters_position', $charge];

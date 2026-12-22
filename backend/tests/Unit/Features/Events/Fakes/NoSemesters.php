@@ -12,7 +12,7 @@ use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
 final readonly class NoSemesters implements SemesterCalendar
 {
     #[\NoDiscard]
-    public function semesters(): array
+    public function semestersOn(array $days): array
     {
         return [];
     }

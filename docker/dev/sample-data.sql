@@ -48,12 +48,11 @@ HAVING SUM(display_name = 'Fuchsmajor') = 0 OR COUNT(*) = 0;
 SET @senior = (SELECT id FROM semesters_position WHERE display_name = 'Senior' ORDER BY sort_order LIMIT 1);
 SET @fuchsmajor = (SELECT id FROM semesters_position WHERE display_name = 'Fuchsmajor' ORDER BY sort_order LIMIT 1);
 
--- A semester of half a year around today, unless one includes today.
--- It may overlap neighbouring semesters, which the app would refuse.
-INSERT INTO semesters_semester (id, display_name, starts_on, ends_on)
-SELECT '5a3e0000-0000-4000-8000-000000000021', 'Probesemester', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 5 MONTH FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM semesters_semester WHERE starts_on <= CURDATE() AND ends_on >= CURDATE());
-SET @semester = (SELECT id FROM semesters_semester WHERE starts_on <= CURDATE() AND ends_on >= CURDATE() LIMIT 1);
+-- A semester that started a month ago, unless one has started already.
+INSERT INTO semesters_semester (id, display_name, starts_on)
+SELECT '5a3e0000-0000-4000-8000-000000000021', 'Probesemester', CURDATE() - INTERVAL 1 MONTH FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM semesters_semester WHERE starts_on <= CURDATE());
+SET @semester = (SELECT id FROM semesters_semester WHERE starts_on <= CURDATE() ORDER BY starts_on DESC LIMIT 1);
 
 INSERT IGNORE INTO access_user (id, email, display_name, password_hash, created_at) VALUES
     ('5a3e0000-0000-4000-8000-000000000031', 'fux@example.test', 'Felix Neumann', @password, @now),
@@ -403,13 +402,13 @@ SET @scriptor = (SELECT id FROM semesters_position WHERE display_name = 'Scripto
 SET @ahx = (SELECT id FROM semesters_position WHERE display_name = 'Altherrensenior' ORDER BY sort_order LIMIT 1);
 SET @hauswart = (SELECT id FROM semesters_position WHERE display_name = 'Hauswart' ORDER BY sort_order LIMIT 1);
 
--- The semester before the current one, unless one already ends there.
-INSERT INTO semesters_semester (id, display_name, starts_on, ends_on)
-SELECT '5a3e0000-0000-4000-8000-000000000022', 'Vorsemester', s.starts_on - INTERVAL 6 MONTH, s.starts_on - INTERVAL 1 DAY
+-- The semester before the current one, unless one started before it.
+INSERT INTO semesters_semester (id, display_name, starts_on)
+SELECT '5a3e0000-0000-4000-8000-000000000022', 'Vorsemester', s.starts_on - INTERVAL 6 MONTH
 FROM semesters_semester s WHERE s.id = @semester
-AND NOT EXISTS (SELECT 1 FROM semesters_semester o WHERE o.ends_on >= s.starts_on - INTERVAL 6 MONTH AND o.starts_on < s.starts_on);
+AND NOT EXISTS (SELECT 1 FROM semesters_semester o WHERE o.starts_on < s.starts_on);
 SET @previous = (SELECT o.id FROM semesters_semester o JOIN semesters_semester s ON s.id = @semester
-    WHERE o.ends_on < s.starts_on ORDER BY o.ends_on DESC LIMIT 1);
+    WHERE o.starts_on < s.starts_on ORDER BY o.starts_on DESC LIMIT 1);
 
 -- Offices of this and the previous semester, so the Werdegang shows a
 -- history: Simon Seidel was Fuchsmajor before he became Senior.

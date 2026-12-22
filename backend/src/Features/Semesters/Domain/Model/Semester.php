@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Model;
 
 /**
- * A semester from its first to its last day, both in the form YYYY-MM-DD.
+ * A semester from its first day, in the form YYYY-MM-DD, until the next
+ * semester starts.
  */
 final readonly class Semester
 {
@@ -13,6 +14,5 @@ final readonly class Semester
         public string $id,
         public string $displayName,
         public string $startsOn,
-        public string $endsOn,
     ) {}
 }

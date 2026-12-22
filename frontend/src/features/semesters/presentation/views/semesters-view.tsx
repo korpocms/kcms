@@ -85,13 +85,16 @@ export type KnownName =
 export type Choice = { readonly value: string; readonly label: string };
 
 /**
- * A semester of the list, its dates YYYY-MM-DD.
+ * A semester of the list, its dates YYYY-MM-DD. It is open until another
+ * semester follows; then its last day is the day before that one starts.
  */
 export type SemesterItem = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  readonly end:
+    | { readonly kind: "open" }
+    | { readonly kind: "closed"; readonly lastDay: string };
   readonly isCurrent: boolean;
 };
 
@@ -110,10 +113,8 @@ export type SemesterListState =
 export type SemesterForm = {
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
   readonly nameProblem: FieldProblem;
   readonly startsOnProblem: FieldProblem;
-  readonly endsOnProblem: FieldProblem;
 };
 
 /**
@@ -198,7 +199,6 @@ type Props = {
   onDischarge: (assignmentId: string, isDischarged: boolean) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
-  onEndsOnChange: (value: string) => void;
   onPositionChange: (positionId: string) => void;
   onMemberChange: (memberId: string) => void;
   onDialogSubmit: () => void;
@@ -212,11 +212,18 @@ type Props = {
 export function SemestersView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   const format = useFormat();
-  const period = (semester: SemesterItem): string =>
-    messages.semesters.periodText(
-      format.date(day(semester.startsOn), "short"),
-      format.date(day(semester.endsOn), "short"),
-    );
+  const period = (semester: SemesterItem): string => {
+    const startsOn = format.date(day(semester.startsOn), "short");
+    switch (semester.end.kind) {
+      case "open":
+        return messages.semesters.openPeriodText(startsOn);
+      case "closed":
+        return messages.semesters.periodText(
+          startsOn,
+          format.date(day(semester.end.lastDay), "short"),
+        );
+    }
+  };
   return (
     <TemplateMasterDetail
       navigation={
@@ -564,13 +571,6 @@ function semesterFields(
         onChange={props.onStartsOnChange}
         isRequired={true}
         error={fieldError(form.startsOnProblem, messages.semesters.dateInvalid)}
-      />
-      <MolDateField
-        label={messages.semesters.endsOn}
-        value={form.endsOn}
-        onChange={props.onEndsOnChange}
-        isRequired={true}
-        error={fieldError(form.endsOnProblem, messages.semesters.dateInvalid)}
       />
     </>
   );

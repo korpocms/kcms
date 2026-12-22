@@ -56,7 +56,7 @@ final readonly class OccurrencesController implements OperationHandler
             $result->timeZone,
             $result->canSeeInternal,
             $result->canManage,
-            array_map(static fn (OccurrenceSemesterView $semester): OccurrenceSemester => new OccurrenceSemester($semester->displayName, $semester->startsOn, $semester->endsOn), $result->semesters),
+            array_map(static fn (OccurrenceSemesterView $semester): OccurrenceSemester => new OccurrenceSemester($semester->month, $semester->displayName), $result->semesters),
             $result->firstDay,
             $result->lastDay,
         ));

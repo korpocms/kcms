@@ -572,22 +572,31 @@ final class EventsFacade
     }
 
     /**
-     * The semesters that overlap the days from the first to before the
-     * last, by start. They only name the dates, so without them the dates
-     * are still shown.
+     * The semester of each month from the one of the first day to the one
+     * before the last day, by month: the one its 15th belongs to. They
+     * only name the dates, so without them the dates are still shown.
      *
      * @return list<OccurrenceSemester>
      */
     private function semestersBetween(string $from, string $to): array
     {
-        $semesters = $this->semesters->semesters();
+        $middles = [];
+        $year = (int) substr($from, 0, 4);
+        $month = (int) substr($from, 5, 2);
+        for ($middle = sprintf('%04d-%02d-15', $year, $month); substr($middle, 0, 7).'-01' < $to; $middle = sprintf('%04d-%02d-15', $year, $month)) {
+            $middles[] = $middle;
+            [$year, $month] = 12 === $month ? [$year + 1, 1] : [$year, $month + 1];
+        }
+        $semesters = $this->semesters->semestersOn($middles);
         if ($semesters instanceof SemestersFailure) {
             return [];
         }
-        $overlapping = array_values(array_filter($semesters, static fn (CalendarSemester $semester): bool => $semester->startsOn < $to && $semester->endsOn >= $from));
-        usort($overlapping, static fn (CalendarSemester $a, CalendarSemester $b): int => $a->startsOn <=> $b->startsOn);
 
-        return array_map(static fn (CalendarSemester $semester): OccurrenceSemester => new OccurrenceSemester($semester->displayName, $semester->startsOn, $semester->endsOn), $overlapping);
+        return array_map(
+            static fn (string $middle, CalendarSemester $semester): OccurrenceSemester => new OccurrenceSemester(substr($middle, 0, 7), $semester->displayName),
+            array_keys($semesters),
+            $semesters,
+        );
     }
 
     /**

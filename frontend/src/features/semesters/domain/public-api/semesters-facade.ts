@@ -2,14 +2,40 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
 
 /**
- * A semester from its first to its last day, both YYYY-MM-DD.
+ * A semester from its first day, YYYY-MM-DD, until the next semester
+ * starts.
  */
 export type SemesterEntry = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
 };
+
+/**
+ * The semester the day, YYYY-MM-DD, belongs to: the latest that started
+ * on or before it (PRD 005). Undefined before the first semester. The
+ * semesters are newest first. Together with semesterEndsBefore it is the
+ * one rule that places days in semesters.
+ */
+export function semesterOn<T extends { readonly startsOn: string }>(
+  semesters: readonly T[],
+  day: string,
+): T | undefined {
+  return semesters.find((semester) => semester.startsOn <= day);
+}
+
+/**
+ * The day the semester ends before, YYYY-MM-DD: the start of the next
+ * semester. Undefined while no semester follows. The semesters are newest
+ * first.
+ */
+export function semesterEndsBefore(
+  semesters: readonly { readonly startsOn: string }[],
+  semester: { readonly startsOn: string },
+): string | undefined {
+  const later = semesters.filter((next) => next.startsOn > semester.startsOn);
+  return later[later.length - 1]?.startsOn;
+}
 
 /**
  * A semester with who holds which position.
@@ -41,13 +67,12 @@ export type PositionEntry = {
 };
 
 /**
- * A position a member held in a semester, which is current when it
- * includes today.
+ * A position a member held in a semester, which is current when it is
+ * the latest semester that has started.
  */
 export type MemberPositionEntry = {
   readonly semesterName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
@@ -90,7 +115,6 @@ export type SemestersFacade = {
     id: string | null,
     displayName: string,
     startsOn: string,
-    endsOn: string,
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
   positions(): Promise<readonly PositionEntry[]>;
@@ -143,12 +167,11 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
   return {
     semesters: () => gateway().semesters(),
     semester: (id) => gateway().semester(id),
-    saveSemester: (id, displayName, startsOn, endsOn) =>
+    saveSemester: (id, displayName, startsOn) =>
       gateway().saveSemester({
         id,
         displayName: displayName.trim(),
         startsOn,
-        endsOn,
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
     positions: () => gateway().positions(),

@@ -15,7 +15,6 @@ final readonly class Semester implements \JsonSerializable
         public string $id,
         public string $displayName,
         public string $startsOn,
-        public string $endsOn,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,7 +23,6 @@ final readonly class Semester implements \JsonSerializable
         $data->id = $this->id;
         $data->displayName = $this->displayName;
         $data->startsOn = $this->startsOn;
-        $data->endsOn = $this->endsOn;
 
         return $data;
     }

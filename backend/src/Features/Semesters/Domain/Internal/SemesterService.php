@@ -20,7 +20,6 @@ use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
-use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure as StorePositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
@@ -31,6 +30,7 @@ use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure as StoreSaveSemeste
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure as StoreSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure as StoreSetDischargedFailure;
+use Kcms\Features\Semesters\Domain\Ports\StartTakenFailure;
 
 /**
  * Semesters, positions, and who holds which position (PRD 005).
@@ -79,7 +79,7 @@ final readonly class SemesterService
     }
 
     #[\NoDiscard]
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|Semester
+    public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|Semester
     {
         if (null !== $id) {
             $existing = $this->semester($id);
@@ -90,21 +90,18 @@ final readonly class SemesterService
                 };
             }
         }
-        if ($endsOn < $startsOn) {
-            return SaveSemesterFailure::EndsBeforeStart;
-        }
-        $overlaps = $this->store->overlaps($startsOn, $endsOn, $id);
-        if ($overlaps instanceof OverlapsFailure) {
+        $taken = $this->store->startTaken($startsOn, $id);
+        if ($taken instanceof StartTakenFailure) {
             return SaveSemesterFailure::DatabaseFailed;
         }
-        if ($overlaps) {
-            return SaveSemesterFailure::OverlapsAnotherSemester;
+        if ($taken) {
+            return SaveSemesterFailure::StartTaken;
         }
         $id ??= Uuid::generate();
         if ($id instanceof GenerateUuidFailure) {
             return SaveSemesterFailure::RandomnessFailed;
         }
-        $semester = new Semester($id, trim($displayName), $startsOn, $endsOn);
+        $semester = new Semester($id, trim($displayName), $startsOn);
 
         return $this->store->saveSemester($semester) instanceof StoreSaveSemesterFailure ? SaveSemesterFailure::DatabaseFailed : $semester;
     }
@@ -147,7 +144,15 @@ final readonly class SemesterService
     #[\NoDiscard]
     public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        $positions = $this->store->positionsHeldOn($memberRef, $day);
+        $semesters = $this->store->semesters();
+        if ($semesters instanceof StoreSemestersFailure) {
+            return PositionsHeldOnFailure::DatabaseFailed;
+        }
+        $semester = SemesterRule::semesterOn($semesters, $day);
+        if (null === $semester) {
+            return [];
+        }
+        $positions = $this->store->positionsHeldIn($memberRef, $semester->id);
 
         return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
     }

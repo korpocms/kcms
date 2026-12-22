@@ -14,7 +14,6 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
     public function __construct(
         public string $semesterName,
         public string $startsOn,
-        public string $endsOn,
         public string $positionId,
         public string $positionName,
         public bool $isCharge,
@@ -26,7 +25,6 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
         $data = new \stdClass();
         $data->semesterName = $this->semesterName;
         $data->startsOn = $this->startsOn;
-        $data->endsOn = $this->endsOn;
         $data->positionId = $this->positionId;
         $data->positionName = $this->positionName;
         $data->isCharge = $this->isCharge;

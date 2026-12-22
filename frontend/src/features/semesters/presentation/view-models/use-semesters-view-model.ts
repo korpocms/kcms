@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import type {
-  PositionEntry,
-  SemesterDetails,
-  SemesterEntry,
-  SemestersFacade,
+import {
+  type PositionEntry,
+  type SemesterDetails,
+  type SemesterEntry,
+  type SemestersFacade,
+  semesterEndsBefore,
+  semesterOn,
 } from "../../domain/public-api/semesters-facade";
 import type {
   Choice,
@@ -35,10 +37,8 @@ type Dialog =
 const EMPTY_FORM: SemesterForm = {
   displayName: "",
   startsOn: "",
-  endsOn: "",
   nameProblem: "none",
   startsOnProblem: "none",
-  endsOnProblem: "none",
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,6 +91,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
         ? "failed"
         : semester.data,
     positionList,
+    semesters.data ?? [],
     today,
   );
 
@@ -110,7 +111,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
           : {
               kind: "loaded",
               semesters: shownSemesters(semesters.data, filter, today).map(
-                (entry) => item(entry, today),
+                (entry) => item(entry, semesters.data, today),
               ),
             },
     filter,
@@ -133,7 +134,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       ...form,
       nameProblem: form.displayName.trim() === "" ? "invalid" : "none",
       startsOnProblem: DATE.test(form.startsOn) ? "none" : "invalid",
-      endsOnProblem: DATE.test(form.endsOn) ? "none" : "invalid",
     };
     if (hasProblem(checked)) {
       setForm(checked);
@@ -145,7 +145,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
           dialog.kind === "edit" ? (selectedId ?? null) : null,
           form.displayName,
           form.startsOn,
-          form.endsOn,
         ),
       { toast: "saved", onDone: close },
     );
@@ -170,7 +169,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
         ...EMPTY_FORM,
         displayName: entry?.displayName ?? "",
         startsOn: entry?.startsOn ?? "",
-        endsOn: entry?.endsOn ?? "",
       });
       open({ kind: "edit" });
     },
@@ -191,8 +189,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       setForm({ ...form, displayName, nameProblem: "none" }),
     onStartsOnChange: (startsOn: string) =>
       setForm({ ...form, startsOn, startsOnProblem: "none" }),
-    onEndsOnChange: (endsOn: string) =>
-      setForm({ ...form, endsOn, endsOnProblem: "none" }),
     onPositionChange: setNewPositionId,
     onMemberChange: setNewMemberId,
     onDialogSubmit: () => {
@@ -244,23 +240,38 @@ function localToday(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function item(entry: SemesterEntry, today: string): SemesterItem {
+function item(
+  entry: SemesterEntry,
+  semesters: readonly SemesterEntry[],
+  today: string,
+): SemesterItem {
+  const endsBefore = semesterEndsBefore(semesters, entry);
   return {
     ...entry,
-    isCurrent: entry.startsOn <= today && today <= entry.endsOn,
+    end:
+      endsBefore === undefined
+        ? { kind: "open" }
+        : { kind: "closed", lastDay: dayBefore(endsBefore) },
+    isCurrent: semesterOn(semesters, today)?.id === entry.id,
   };
 }
 
+/** The day before a day, both YYYY-MM-DD. */
+function dayBefore(day: string): string {
+  const date = new Date(`${day}T00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 function hasProblem(form: SemesterForm): boolean {
-  return [form.nameProblem, form.startsOnProblem, form.endsOnProblem].includes(
-    "invalid",
-  );
+  return [form.nameProblem, form.startsOnProblem].includes("invalid");
 }
 
 function detailState(
   selectedId: string | undefined,
   semester: SemesterDetails | "loading" | "failed",
   positions: readonly PositionEntry[],
+  semesters: readonly SemesterEntry[],
   today: string,
 ): SemesterDetailState {
   if (selectedId === undefined) {
@@ -271,7 +282,7 @@ function detailState(
   }
   return {
     kind: "existing",
-    semester: item(semester.semester, today),
+    semester: item(semester.semester, semesters, today),
     assignments: semester.assignments.map((assignment) => {
       const position = positions.find(
         (candidate) => candidate.id === assignment.positionId,
@@ -340,21 +351,24 @@ function shownSemesters(
   filter: SemesterFilter,
   today: string,
 ): SemesterEntry[] {
-  const shown = semesters.filter((entry) => inPeriod(entry, filter, today));
+  const shown = semesters.filter((entry) =>
+    inPeriod(semesterEndsBefore(semesters, entry), filter, today),
+  );
   return filter.order === "oldest" ? shown.reverse() : shown;
 }
 
 function inPeriod(
-  entry: SemesterEntry,
+  endsBefore: string | undefined,
   filter: SemesterFilter,
   today: string,
 ): boolean {
+  const isPast = endsBefore !== undefined && endsBefore <= today;
   switch (filter.period) {
     case "all":
       return true;
     case "upcoming":
-      return entry.endsOn >= today;
+      return !isPast;
     case "past":
-      return entry.endsOn < today;
+      return isPast;
   }
 }

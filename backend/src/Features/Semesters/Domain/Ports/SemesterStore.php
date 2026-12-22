@@ -20,11 +20,10 @@ interface SemesterStore
     public function findSemester(string $id): FindSemesterFailure|Semester;
 
     /**
-     * Whether another semester than the excluded one shares a day with
-     * the period.
+     * Whether another semester than the excluded one starts on the day.
      */
     #[\NoDiscard]
-    public function overlaps(string $startsOn, string $endsOn, ?string $excludedId): bool|OverlapsFailure;
+    public function startTaken(string $startsOn, ?string $excludedId): bool|StartTakenFailure;
 
     #[\NoDiscard]
     public function saveSemester(Semester $semester): ?SaveSemesterFailure;
@@ -44,13 +43,12 @@ interface SemesterStore
     public function findPosition(string $id): FindPositionFailure|Position;
 
     /**
-     * The positions the member holds in the semester that includes the
-     * day.
+     * The positions the member holds in the semester.
      *
      * @return list<Position>|PositionsHeldOnFailure ordered by sort order and display name
      */
     #[\NoDiscard]
-    public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure;
+    public function positionsHeldIn(string $memberRef, string $semesterId): array|PositionsHeldOnFailure;
 
     /**
      * Every position the member held in any semester, with whether the

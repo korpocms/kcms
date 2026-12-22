@@ -1,11 +1,11 @@
 /**
- * A semester from its first to its last day, both YYYY-MM-DD.
+ * A semester from its first day, YYYY-MM-DD, until the next semester
+ * starts.
  */
 export type Semester = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
 };
 
 /**
@@ -46,13 +46,12 @@ export type Position = {
 };
 
 /**
- * A position a member held in a semester, which is current when it
- * includes today.
+ * A position a member held in a semester, which is current when it is
+ * the latest semester that has started.
  */
 export type MemberPosition = {
   readonly semesterName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
@@ -68,8 +67,8 @@ export type MemberChoice = {
 };
 
 /**
- * How a change ended: done, refused because the period is invalid or
- * overlaps another semester, or refused for another reason.
+ * How a change ended: done, refused because another semester starts on
+ * the same day, or refused for another reason.
  */
 export type ChangeOutcome =
   | "done"

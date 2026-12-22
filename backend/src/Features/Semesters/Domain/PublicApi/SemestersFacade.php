@@ -35,6 +35,7 @@ use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceRe
 use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\SaveSemesterFailure as ServiceSaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SemesterRule;
 use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
@@ -77,6 +78,36 @@ final class SemestersFacade
         return $semesters instanceof ServiceSemestersFailure ? SemestersUnavailable::DatabaseFailed : array_map(self::semesterView(...), $semesters);
     }
 
+    /**
+     * The semester each day, in the form YYYY-MM-DD, belongs to, by day.
+     * Days before the first semester are left out.
+     *
+     * @param list<string> $days
+     *
+     * @return array<string, SemesterView>|SemestersOnFailure
+     */
+    #[\NoDiscard]
+    public function semestersOn(array $days): array|SemestersOnFailure
+    {
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new SemestersOnDenied($denied->principalIsAnonymous);
+        }
+        $semesters = $this->assembly()->semesters()->semesters();
+        if ($semesters instanceof ServiceSemestersFailure) {
+            return SemestersOnUnavailable::DatabaseFailed;
+        }
+        $found = [];
+        foreach ($days as $day) {
+            $semester = SemesterRule::semesterOn($semesters, $day);
+            if (null !== $semester) {
+                $found[$day] = self::semesterView($semester);
+            }
+        }
+
+        return $found;
+    }
+
     #[\NoDiscard]
     public function semester(string $id): SemesterDetails|SemesterFailure
     {
@@ -92,18 +123,17 @@ final class SemestersFacade
      * Creates a semester when the ID is null, otherwise changes it.
      */
     #[\NoDiscard]
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|SemesterView
+    public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|SemesterView
     {
         $denied = $this->security->require(SemestersPermission::Manage);
         if (null !== $denied) {
             return new SaveSemesterDenied($denied->principalIsAnonymous);
         }
-        $semester = $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn, $endsOn);
+        $semester = $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn);
         if ($semester instanceof ServiceSaveSemesterFailure) {
             return match ($semester) {
                 ServiceSaveSemesterFailure::UnknownSemester => SaveSemesterRefused::UnknownSemester,
-                ServiceSaveSemesterFailure::EndsBeforeStart => SaveSemesterRefused::EndsBeforeStart,
-                ServiceSaveSemesterFailure::OverlapsAnotherSemester => SaveSemesterRefused::OverlapsAnotherSemester,
+                ServiceSaveSemesterFailure::StartTaken => SaveSemesterRefused::StartTaken,
                 ServiceSaveSemesterFailure::RandomnessFailed => SaveSemesterRefused::RandomnessFailed,
                 ServiceSaveSemesterFailure::DatabaseFailed => SaveSemesterRefused::DatabaseFailed,
             };
@@ -186,21 +216,22 @@ final class SemestersFacade
             return $visible instanceof IsVisibleFailure ? PositionsOfMemberUnavailable::MembersUnavailable : PositionsOfMemberRefused::UnknownMember;
         }
         $held = $this->assembly()->semesters()->positionsOfMember($memberRef);
-        if ($held instanceof ServicePositionsOfMemberFailure) {
+        $semesters = $this->assembly()->semesters()->semesters();
+        if ($held instanceof ServicePositionsOfMemberFailure || $semesters instanceof ServiceSemestersFailure) {
             return PositionsOfMemberUnavailable::DatabaseFailed;
         }
         $today = $this->clock->now()->setTimezone(InstanceTimeZone::zone())->format('Y-m-d');
+        $current = SemesterRule::semesterOn($semesters, $today)?->id;
 
         return array_map(
             static fn (array $entry): MemberPositionView => new MemberPositionView(
                 $entry[0]->displayName,
                 $entry[0]->startsOn,
-                $entry[0]->endsOn,
                 $entry[1]->id,
                 $entry[1]->displayName,
                 $entry[1]->isCharge,
                 $entry[2],
-                $entry[0]->startsOn <= $today && $today <= $entry[0]->endsOn,
+                $entry[0]->id === $current,
             ),
             $held,
         );
@@ -497,7 +528,7 @@ final class SemestersFacade
 
     private static function semesterView(Semester $semester): SemesterView
     {
-        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn);
+        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn);
     }
 
     private static function positionView(Position $position): PositionView

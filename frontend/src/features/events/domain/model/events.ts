@@ -108,7 +108,7 @@ export type Occurrence = VisibleEvent & { readonly date: string };
 
 /**
  * The dates of a day range, the instance time zone, whether the caller
- * sees internal events, and the semesters that overlap the range.
+ * sees internal events, and the semester of each month of the range.
  */
 export type OccurrenceList = {
   readonly occurrences: readonly Occurrence[];
@@ -116,12 +116,11 @@ export type OccurrenceList = {
   readonly canSeeInternal: boolean;
   /** Whether the caller may create, change, and delete events. */
   readonly canManage: boolean;
+  /** The semester of each month, the one its 15th belongs to. */
   readonly semesters: readonly {
+    /** YYYY-MM */
+    readonly month: string;
     readonly displayName: string;
-    /** YYYY-MM-DD */
-    readonly startsOn: string;
-    /** YYYY-MM-DD */
-    readonly endsOn: string;
   }[];
   /** The first day of all events the caller sees, null without any. */
   readonly firstDay: string | null;

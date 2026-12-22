@@ -87,7 +87,7 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: it ends before it starts or overlaps another semester.
+            SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: another semester starts on the same day.
           content:
             application/problem+json:
               schema:
@@ -511,14 +511,10 @@ components:
         startsOn:
           type: string
           format: date
-        endsOn:
-          type: string
-          format: date
       required:
         - id
         - displayName
         - startsOn
-        - endsOn
       additionalProperties: false
     SemesterList:
       type: object
@@ -533,7 +529,7 @@ components:
       additionalProperties: false
     Semester:
       type: object
-      description: A semester.
+      description: A semester from its first day until the next semester starts.
       properties:
         id:
           type: string
@@ -542,14 +538,10 @@ components:
         startsOn:
           type: string
           format: date
-        endsOn:
-          type: string
-          format: date
       required:
         - id
         - displayName
         - startsOn
-        - endsOn
       additionalProperties: false
     SemesterDetails:
       type: object
@@ -740,9 +732,6 @@ components:
               startsOn:
                 type: string
                 format: date
-              endsOn:
-                type: string
-                format: date
               positionId:
                 type: string
               positionName:
@@ -751,11 +740,10 @@ components:
                 type: boolean
               isCurrent:
                 type: boolean
-                description: Whether the semester includes today.
+                description: Whether the semester is the latest that has started.
             required:
               - semesterName
               - startsOn
-              - endsOn
               - positionId
               - positionName
               - isCharge

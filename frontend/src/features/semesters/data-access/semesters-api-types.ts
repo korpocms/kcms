@@ -322,12 +322,10 @@ export interface components {
         readonly semesterName: string;
         /** Format: date */
         readonly startsOn: string;
-        /** Format: date */
-        readonly endsOn: string;
         readonly positionId: string;
         readonly positionName: string;
         readonly isCharge: boolean;
-        /** @description Whether the semester includes today. */
+        /** @description Whether the semester is the latest that has started. */
         readonly isCurrent: boolean;
       }[];
     };
@@ -388,14 +386,12 @@ export interface components {
         readonly detail: string;
       }[];
     };
-    /** @description A semester. */
+    /** @description A semester from its first day until the next semester starts. */
     readonly Semester: {
       readonly id: string;
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
     };
     /** @description A semester with who holds which position. */
     readonly SemesterDetails: {
@@ -409,8 +405,6 @@ export interface components {
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
     };
     /** @description The semesters. */
     readonly SemesterList: {
@@ -547,7 +541,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
-      /** @description SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: it ends before it starts or overlaps another semester. */
+      /** @description SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: another semester starts on the same day. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
