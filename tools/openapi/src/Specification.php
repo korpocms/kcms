@@ -126,9 +126,33 @@ final class Specification
             version: (int) $match[1],
             feature: $match[2],
             nameParts: explode('.', substr($match[3], 1)),
-            request: $this->bodySchema($operation['requestBody'] ?? null, "{$pointer}/post/requestBody"),
+            request: $this->requestSchema($operation['requestBody'] ?? null, "{$pointer}/post/requestBody"),
             response: $this->bodySchema(is_array($operation['responses'] ?? null) ? ($operation['responses']['200'] ?? null) : null, "{$pointer}/post/responses/200"),
         );
+    }
+
+    /**
+     * The schema of the request object: the JSON body, or for an upload
+     * (ADR 032) the part meta of its multipart/form-data body. The part
+     * file carries the bytes, which no hydrator reads.
+     */
+    private function requestSchema(mixed $body, string $pointer): Schema
+    {
+        $content = is_array($body) ? ($body['content'] ?? null) : null;
+        $multipart = is_array($content) ? ($content['multipart/form-data'] ?? null) : null;
+        if (null === $multipart) {
+            return $this->bodySchema($body, $pointer);
+        }
+        if (array_key_exists('application/json', $content)) {
+            throw new GenerationFailed("{$pointer} has both an application/json and a multipart/form-data body; an upload takes only multipart/form-data (ADR 032).");
+        }
+        $schema = is_array($multipart) ? ($multipart['schema'] ?? null) : null;
+        $properties = is_array($schema) ? ($schema['properties'] ?? null) : null;
+        if (!is_array($properties) || !array_key_exists('meta', $properties) || !array_key_exists('file', $properties) || 2 !== count($properties)) {
+            throw new GenerationFailed("{$pointer}/content/multipart~1form-data/schema must have exactly the properties meta and file (ADR 032).");
+        }
+
+        return Schema::parse($properties['meta'], "{$pointer}/content/multipart~1form-data/schema/properties/meta");
     }
 
     private function bodySchema(mixed $body, string $pointer): Schema

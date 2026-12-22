@@ -88,6 +88,13 @@ the generation: features never share code (ARCH-04).
 | every object schema reachable from a request | `Features/<Feature>/Presentation/Api/Models/<Name>Hydrator.php` and its failure `Hydrate<Name>Failure.php` |
 | the feature's paths | `features/<feature>/data-access/<feature>-api-types.ts`, types from `openapi-typescript` |
 
+An upload (ADR 032) declares `multipart/form-data` instead of
+`application/json`, with an object schema of exactly two properties: `meta`,
+the JSON part, and `file`, the bytes as `type: string`. The generator treats
+`meta` as the request: its hydrator reads the part that
+`Request::multipartJson('meta')` returns, and the controller reads the file
+with `Request::uploadedFile('file')`.
+
 A referenced object schema is named after its component. An inline object is
 named after its parent and property, for example `MemberDraftAddress`, or
 after its operation: `NotesAddRequest` for `v1/members.notes.add` and
