@@ -183,7 +183,7 @@ export const Existing = meta.story({
     for (const value of [
       "Mi, 20.01.2027, 19:30 Uhr bis 22 Uhr",
       "Wöchentlich bis 31.03.2027",
-      "Fällt aus am 10.02.2027",
+      "Entfernt: 10.02.2027",
       "Marktplatz 3, 69117 Heidelberg",
       "Intern – nur für Mitglieder",
     ]) {
@@ -198,7 +198,7 @@ export const Existing = meta.story({
     );
     await expect(page).toHaveAttribute("target", "_blank");
     const [unskip] = canvas.getAllByRole("button", {
-      name: "Wieder stattfinden lassen",
+      name: "Wiederherstellen",
     });
     await userEvent.click(unskip);
     await expect(args.onUnskip).toHaveBeenCalledWith("2027-02-10");
@@ -211,7 +211,7 @@ export const Existing = meta.story({
     });
     await userEvent.click(
       within(menu).getByRole("menuitem", {
-        name: "Einzelnen Termin ausfallen lassen",
+        name: "Einzelnen Termin entfernen",
       }),
     );
     await expect(args.onSkip).toHaveBeenCalledTimes(1);
