@@ -89,6 +89,28 @@ final class ActivityApiTest extends DatabaseTestCase
         self::assertNull($second['next']);
     }
 
+    public function testAnAdministratorListsTheChannels(): void
+    {
+        self::assertNull(new DatabaseLogSink($this->persistence)->write([$this->entry('warning', 'Entry')]));
+
+        $channels = self::body($this->call('v1/activity.log.channels', [], $this->login()))['channels'];
+
+        self::assertIsList($channels);
+        self::assertContainsOnlyString($channels);
+        self::assertContains($this->channel, $channels);
+        self::assertSame(array_values(array_unique($channels)), $channels);
+    }
+
+    public function testListingTheChannelsNeedsThePermission(): void
+    {
+        self::assertSame(401, $this->call('v1/activity.log.channels')->status);
+
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+
+        self::assertSame(403, $this->call('v1/activity.log.channels', [], $token)->status);
+    }
+
     public function testReadingTheLogNeedsThePermission(): void
     {
         self::assertSame(401, $this->call('v1/activity.log.list', ['minLevel' => 'info'])->status);

@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
+use Kcms\Features\Activity\Presentation\Api\Controllers\LogChannelsController;
 use Kcms\Features\Activity\Presentation\Api\Controllers\LogListController;
 
 /**
@@ -20,5 +21,6 @@ final readonly class ActivityApiEntry implements ApiRoutes
     public function registerRoutes(OperationRegistry $operations): void
     {
         $operations->register('v1/activity.log.list', fn (): OperationHandler => new LogListController($this->activity));
+        $operations->register('v1/activity.log.channels', fn (): OperationHandler => new LogChannelsController($this->activity));
     }
 }

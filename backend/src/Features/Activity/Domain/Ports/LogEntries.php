@@ -22,4 +22,12 @@ interface LogEntries
      */
     #[\NoDiscard]
     public function read(EntryFilter $filter, ?int $before, int $limit): array|ReadEntriesFailure;
+
+    /**
+     * The channels of the stored entries, each once, sorted.
+     *
+     * @return list<string>|ReadChannelsFailure
+     */
+    #[\NoDiscard]
+    public function channels(): array|ReadChannelsFailure;
 }

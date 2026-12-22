@@ -229,6 +229,8 @@ expired entries; the retention is configurable.
     every more severe level, by channel, by a time range, and by
     correlation ID. The reader also lists the channels of the stored
     entries, from which the channel filter is chosen.
+-   **Channels:** the API operation `v1/activity.log.channels` lists
+    those channels for the channel filter; it needs `activity.log.read`.
 -   **Paging:** entries are listed newest first, by descending ID, 50 per
     page. The next page is read with `before` set to the ID of the last
     entry of the previous one (keyset paging), so entries written
@@ -349,6 +351,10 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              List the channels of    Project stakeholders
+                          the log through
+                          v1/activity.log.channels
+
   2026-12-22              Read the log through    Project stakeholders
                           the port LogReader with
                           keyset paging; name the

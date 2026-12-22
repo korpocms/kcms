@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Activity\Domain\PublicApi;
 
+use Kcms\Core\Logging\PublicApi\ReadLogChannelsFailure;
 use Kcms\Core\Logging\PublicApi\ReadLogFailure;
+use Kcms\Core\Logging\PublicApi\StoredLogEntry;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
+use Kcms\Features\Activity\Domain\PublicApi\ChannelsDenied;
+use Kcms\Features\Activity\Domain\PublicApi\ChannelsUnavailable;
 use Kcms\Features\Activity\Domain\PublicApi\LogDenied;
 use Kcms\Features\Activity\Domain\PublicApi\LogEntryView;
 use Kcms\Features\Activity\Domain\PublicApi\LogFilter;
@@ -63,6 +67,12 @@ final class ActivityFacadeTest extends TestCase
             $page = $facade->log(new LogFilter(LogLevel::Warning), null);
 
             return $page instanceof LogDenied ? $page->principalIsAnonymous : null;
+        }];
+
+        yield 'channels' => [static function (ActivityFacade $facade): ?bool {
+            $channels = $facade->channels();
+
+            return $channels instanceof ChannelsDenied ? $channels->principalIsAnonymous : null;
         }];
     }
 
@@ -144,6 +154,24 @@ final class ActivityFacadeTest extends TestCase
         $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(1, 'fatal')))->log(new LogFilter(LogLevel::Warning), null);
 
         self::assertSame(LogUnavailable::LogUnreadable, $page);
+    }
+
+    public function testTheChannelsAreListedEachOnceSorted(): void
+    {
+        $entries = array_map(
+            static fn (StoredLogEntry $entry, string $channel): StoredLogEntry => new StoredLogEntry($entry->id, $entry->time, $entry->level, $channel, $entry->message, $entry->context, $entry->event, $entry->params, $entry->actor, $entry->correlation, $entry->expiresAt),
+            InMemoryLogReader::entries(4),
+            ['http', 'database', 'http', 'plugin:gallery'],
+        );
+
+        self::assertSame(['database', 'http', 'plugin:gallery'], self::facade(new InMemoryLogReader($entries))->channels());
+    }
+
+    public function testUnreadableChannelsMakeTheChannelsUnavailable(): void
+    {
+        $channels = self::facade(new InMemoryLogReader(channelsFailure: ReadLogChannelsFailure::StoreUnreachable))->channels();
+
+        self::assertSame(ChannelsUnavailable::LogUnreadable, $channels);
     }
 
     private static function facade(InMemoryLogReader $reader, ?Principal $principal = null): ActivityFacade

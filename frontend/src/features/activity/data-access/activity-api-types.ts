@@ -21,10 +21,34 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/activity.log.channels": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the channels of the technical log.
+     * @description The channels of the stored entries, each once, sorted: the choices of the channel filter of v1/activity.log.list. Needs activity.log.read.
+     */
+    readonly post: operations["v1/activity.log.channels"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The channels of the stored log entries, each once, sorted. */
+    readonly LogChannels: {
+      readonly channels: readonly string[];
+    };
     /** @description A technical log entry (ADR 035). Its message is fixed English text without values. */
     readonly LogEntry: {
       readonly id: number;
@@ -96,6 +120,15 @@ export interface components {
         readonly "application/problem+json": components["schemas"]["ProblemDetails"];
       };
     };
+    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission activity.log.read. */
+    readonly "Forbidden-2": {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+      };
+    };
     /** @description The operation needs a session with the permission. */
     readonly Unauthorized: {
       headers: {
@@ -155,15 +188,34 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
-      /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission activity.log.read. */
-      readonly 403: {
+      readonly 403: components["responses"]["Forbidden-2"];
+    };
+  };
+  readonly "v1/activity.log.channels": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The channels. */
+      readonly 200: {
         headers: {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+          readonly "application/json": components["schemas"]["LogChannels"];
         };
       };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["Forbidden-2"];
     };
   };
 }

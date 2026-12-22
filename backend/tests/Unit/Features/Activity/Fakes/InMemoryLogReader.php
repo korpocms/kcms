@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Features\Activity\Fakes;
 
 use Kcms\Core\Logging\PublicApi\LogQuery;
 use Kcms\Core\Logging\PublicApi\LogReader;
+use Kcms\Core\Logging\PublicApi\ReadLogChannelsFailure;
 use Kcms\Core\Logging\PublicApi\ReadLogFailure;
 use Kcms\Core\Logging\PublicApi\StoredLogEntry;
 
@@ -24,6 +25,7 @@ final class InMemoryLogReader implements LogReader
     public function __construct(
         private readonly array $entries = [],
         private readonly ?ReadLogFailure $failure = null,
+        private readonly ?ReadLogChannelsFailure $channelsFailure = null,
     ) {}
 
     /**
@@ -62,8 +64,14 @@ final class InMemoryLogReader implements LogReader
         return array_slice(array_values($matching), 0, $query->limit);
     }
 
-    public function channels(): array
+    public function channels(): array|ReadLogChannelsFailure
     {
-        return array_values(array_unique(array_map(static fn (StoredLogEntry $entry): string => $entry->channel, $this->entries)));
+        if (null !== $this->channelsFailure) {
+            return $this->channelsFailure;
+        }
+        $channels = array_values(array_unique(array_map(static fn (StoredLogEntry $entry): string => $entry->channel, $this->entries)));
+        sort($channels);
+
+        return $channels;
     }
 }

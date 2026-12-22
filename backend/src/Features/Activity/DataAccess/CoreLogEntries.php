@@ -7,6 +7,7 @@ namespace Kcms\Features\Activity\DataAccess;
 use Kcms\Core\Logging\PublicApi\CreateLogQueryFailure;
 use Kcms\Core\Logging\PublicApi\LogQuery;
 use Kcms\Core\Logging\PublicApi\LogReader;
+use Kcms\Core\Logging\PublicApi\ReadLogChannelsFailure;
 use Kcms\Core\Logging\PublicApi\ReadLogFailure;
 use Kcms\Core\Logging\PublicApi\StoredLogEntry;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -14,6 +15,7 @@ use Kcms\Features\Activity\Domain\Model\Entry;
 use Kcms\Features\Activity\Domain\Model\EntryFilter;
 use Kcms\Features\Activity\Domain\Model\Level;
 use Kcms\Features\Activity\Domain\Ports\LogEntries;
+use Kcms\Features\Activity\Domain\Ports\ReadChannelsFailure;
 use Kcms\Features\Activity\Domain\Ports\ReadEntriesFailure;
 use Psr\Log\LoggerInterface;
 
@@ -53,6 +55,19 @@ final readonly class CoreLogEntries implements LogEntries
         }
 
         return $entries;
+    }
+
+    #[\NoDiscard]
+    public function channels(): array|ReadChannelsFailure
+    {
+        $channels = $this->reader->channels();
+        if ($channels instanceof ReadLogChannelsFailure) {
+            $this->logger->error('Log channels unreadable', ['failure' => $channels]);
+
+            return ReadChannelsFailure::LogUnreadable;
+        }
+
+        return $channels;
     }
 
     private static function entry(StoredLogEntry $entry, Level $level): Entry

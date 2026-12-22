@@ -7,6 +7,7 @@ namespace Kcms\Features\Activity\Domain\PublicApi;
 use Kcms\Core\Logging\PublicApi\LogReader;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Activity\Domain\Internal\Assembly\ActivityAssembly;
+use Kcms\Features\Activity\Domain\Internal\ListChannelsFailure;
 use Kcms\Features\Activity\Domain\Internal\ReadPageFailure;
 use Kcms\Features\Activity\Domain\Model\Entry;
 use Kcms\Features\Activity\Domain\Model\EntryFilter;
@@ -55,6 +56,29 @@ final class ActivityFacade
         }
 
         return new LogPage(array_map(self::view(...), $page->entries), $page->next);
+    }
+
+    /**
+     * The channels of the stored entries, each once, sorted: the choices
+     * of the channel filter.
+     *
+     * @return ChannelsFailure|list<string>
+     */
+    #[\NoDiscard]
+    public function channels(): array|ChannelsFailure
+    {
+        $denied = $this->security->require(ActivityPermission::ReadLog);
+        if (null !== $denied) {
+            return new ChannelsDenied($denied->principalIsAnonymous);
+        }
+        $channels = $this->assembly()->log()->listChannels();
+        if ($channels instanceof ListChannelsFailure) {
+            return match ($channels) {
+                ListChannelsFailure::LogUnreadable => ChannelsUnavailable::LogUnreadable,
+            };
+        }
+
+        return $channels;
     }
 
     private static function level(LogLevel $level): Level

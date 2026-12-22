@@ -65,13 +65,35 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: >-
-            The Origin header is missing or foreign (ADR 030), or the user
-            lacks the permission activity.log.read.
+          $ref: "#/components/responses/Forbidden"
+  /v1/activity.log.channels:
+    post:
+      operationId: v1/activity.log.channels
+      summary: List the channels of the technical log.
+      description: >-
+        The channels of the stored entries, each once, sorted: the
+        choices of the channel filter of v1/activity.log.list. Needs
+        activity.log.read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The channels.
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+                $ref: "#/components/schemas/LogChannels"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   responses:
     BadRequest:
@@ -82,6 +104,14 @@ components:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
     Unauthorized:
       description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission activity.log.read.
       content:
         application/problem+json:
           schema:
@@ -99,6 +129,17 @@ components:
         - notice
         - info
         - debug
+    LogChannels:
+      type: object
+      description: The channels of the stored log entries, each once, sorted.
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+      required:
+        - channels
+      additionalProperties: false
     LogPage:
       type: object
       description: A page of log entries, newest first.
