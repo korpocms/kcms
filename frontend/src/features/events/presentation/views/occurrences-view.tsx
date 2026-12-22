@@ -4,7 +4,6 @@ import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ChipToneRole } from "../../../../design-system/atoms/chip/roles/chip-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import {
   type LegendEntry,
@@ -25,6 +24,8 @@ import { OrgPageHeader } from "../../../../design-system/organisms/page-header/o
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import { AtomToggleGroup } from "../../../../design-system/atoms/toggle-group/atom-toggle-group.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
 import { EventPageDetails, type EventPageState } from "./event-page-view";
 import {
@@ -108,6 +109,10 @@ export type OccurrencesState = {
   readonly abbreviations: readonly string[];
   readonly currentYear: number;
   readonly currentMonth: number;
+  /** The semester of the month in view. */
+  readonly semester:
+    | { readonly kind: "none" }
+    | { readonly kind: "known"; readonly name: string };
   readonly scrollTo: { readonly key: string; readonly count: number };
   /** The event shown in the side panel, with the address of its page. */
   readonly panel:
@@ -144,50 +149,62 @@ export function OccurrencesView(props: Props): ReactElement {
   const occurrences = messages.occurrences;
   return (
     <TemplateCollection
-      header={
+      header={null}
+      isToolbarSticky={true}
+      toolbar={
         <>
           <OrgPageHeader
             title={occurrences.title}
-            description={occurrences.description}
+            description={semesterLine(props.state.semester)}
+            controls={
+              <>
+                <AtomToggleGroup
+                  label={occurrences.views}
+                  options={[
+                    {
+                      id: VIEWS.calendar,
+                      label: occurrences.calendar,
+                      glyph: glyphs.calendar,
+                    },
+                    {
+                      id: VIEWS.list,
+                      label: occurrences.list,
+                      glyph: glyphs.list,
+                    },
+                  ]}
+                  selectedId={props.state.view}
+                  onChange={props.onViewChange}
+                />
+                <MolMonthPicker
+                  label={messages.events.monthTitle(
+                    props.state.currentMonth,
+                    props.state.currentYear,
+                  )}
+                  labelChoices={messages.time.monthsShort.map((_, index) =>
+                    messages.events.monthTitle(
+                      index + 1,
+                      props.state.currentYear,
+                    ),
+                  )}
+                  year={props.state.currentYear}
+                  month={props.state.currentMonth}
+                  monthNames={messages.time.monthsShort}
+                  previousYearLabel={occurrences.previousYear}
+                  nextYearLabel={occurrences.nextYear}
+                  onSelect={props.onPickMonth}
+                />
+                <AtomButton
+                  label={occurrences.today}
+                  appearance="secondary"
+                  onPress={props.onToday}
+                />
+              </>
+            }
           />
           <MolLegend
             label={occurrences.legend}
             entries={legendEntries(props.state.canSeeInternal, messages)}
             badges={legendBadges(props.state)}
-          />
-        </>
-      }
-      isToolbarSticky={true}
-      toolbar={
-        <>
-          <AtomSelect
-            label={occurrences.views}
-            value={props.state.view}
-            options={[
-              { value: VIEWS.list, label: occurrences.list },
-              { value: VIEWS.calendar, label: occurrences.calendar },
-            ]}
-            onChange={props.onViewChange}
-          />
-          <MolMonthPicker
-            label={messages.events.monthTitle(
-              props.state.currentMonth,
-              props.state.currentYear,
-            )}
-            labelChoices={messages.time.monthsShort.map((_, index) =>
-              messages.events.monthTitle(index + 1, props.state.currentYear),
-            )}
-            year={props.state.currentYear}
-            month={props.state.currentMonth}
-            monthNames={messages.time.monthsShort}
-            previousYearLabel={occurrences.previousYear}
-            nextYearLabel={occurrences.nextYear}
-            onSelect={props.onPickMonth}
-          />
-          <AtomButton
-            label={occurrences.today}
-            appearance="secondary"
-            onPress={props.onToday}
           />
         </>
       }
@@ -207,6 +224,18 @@ export function OccurrencesView(props: Props): ReactElement {
       }
     />
   );
+}
+
+/** The semester of the month in view, if one is known. */
+function semesterLine(
+  semester: OccurrencesState["semester"],
+): string | undefined {
+  switch (semester.kind) {
+    case "none":
+      return undefined;
+    case "known":
+      return semester.name;
+  }
 }
 
 /** The chosen event in a side panel, with a link to its own page. */

@@ -91,6 +91,7 @@ const state: OccurrencesState = {
   currentMonth: 12,
   scrollTo: { key: "2026-12", count: 1 },
   panel: { kind: "closed" },
+  semester: { kind: "known", name: "WS 2026/27" },
 };
 
 const meta = preview.meta({
@@ -126,8 +127,9 @@ export const List = meta.story({
     const [today] = canvas.getAllByRole("button", { name: "Heute" });
     await userEvent.click(today);
     await expect(args.onToday).toHaveBeenCalledTimes(1);
-    const [views] = canvas.getAllByRole("combobox", { name: "Ansicht" });
-    await userEvent.selectOptions(views, "calendar");
+    await expect(canvas.getAllByText("WS 2026/27")[0]).toBeVisible();
+    const [calendar] = canvas.getAllByRole("radio", { name: "Kalender" });
+    await userEvent.click(calendar);
     await expect(args.onViewChange).toHaveBeenCalledWith("calendar");
   },
 });

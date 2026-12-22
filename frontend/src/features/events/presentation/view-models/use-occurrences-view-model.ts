@@ -58,7 +58,13 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   });
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
-  const current = yearMonth(shownMonth ?? range.currentMonth);
+  const shown = shownMonth ?? range.currentMonth;
+  const current = yearMonth(shown);
+  // A month belongs to the semester its middle falls in.
+  const middle = `${monthKey(shown)}-15`;
+  const semester = loaded
+    .flatMap((chunk) => chunk.semesters)
+    .find((entry) => entry.startsOn <= middle && middle <= entry.endsOn);
 
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];
@@ -99,6 +105,10 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     ),
     currentYear: current.year,
     currentMonth: current.month,
+    semester:
+      semester === undefined
+        ? { kind: "none" }
+        : { kind: "known", name: semester.displayName },
     scrollTo: range.scrollTo,
     panel:
       openSlug === undefined
