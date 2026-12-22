@@ -1,0 +1,109 @@
+import { Fragment, type ReactElement } from "react";
+import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import {
+  agenda,
+  badgeList,
+  date,
+  details,
+  empty,
+  entry,
+  marker,
+  markerLine,
+  mutedEntry,
+  titleLine,
+} from "./org-agenda.css.ts";
+
+/**
+ * A dated entry of an agenda: its day, a title that links to its page,
+ * lines such as time and place, and badges. isStruck crosses the title
+ * out, such as when it is called off; isMuted fades it, such as when it
+ * is past.
+ */
+export type AgendaEntry = {
+  readonly id: string;
+  readonly weekday: string;
+  readonly day: string;
+  readonly title: string;
+  readonly href: string;
+  readonly lines: readonly string[];
+  readonly badges?: readonly {
+    readonly label: string;
+    readonly tone: BadgeToneRole;
+  }[];
+  readonly isStruck?: boolean;
+  readonly isMuted?: boolean;
+};
+
+/**
+ * The dated entries of a period in order, such as a month of a program.
+ * emptyText shows while there are none. With marker, a line with its
+ * label, such as "Heute", stands before the entry at index, or after
+ * the last one when index is the number of entries.
+ */
+export function OrgAgenda(props: {
+  label: string;
+  entries: readonly AgendaEntry[];
+  emptyText: string;
+  marker?: { label: string; index: number };
+}): ReactElement {
+  const markerRow = (index: number) =>
+    props.marker?.index === index ? (
+      <li className={marker}>
+        <div className={markerLine} aria-hidden={true} />
+        <AtomText text={props.marker.label} font="eyebrow" color="primary" />
+        <div className={markerLine} aria-hidden={true} />
+      </li>
+    ) : null;
+  if (props.entries.length === 0 && props.marker === undefined) {
+    return (
+      <div className={empty}>
+        <AtomText text={props.emptyText} font="body" color="muted" />
+      </div>
+    );
+  }
+  return (
+    <ul className={agenda} aria-label={props.label}>
+      {props.entries.map((item, index) => (
+        <Fragment key={item.id}>
+          {markerRow(index)}
+          <li className={`${entry} ${item.isMuted === true ? mutedEntry : ""}`}>
+            <div className={date}>
+              <AtomText text={item.weekday} font="eyebrow" color="muted" />
+              <AtomText text={item.day} font="title" />
+            </div>
+            <div className={details}>
+              <div className={titleLine}>
+                <AtomLink
+                  label={item.title}
+                  href={item.href}
+                  isStruck={item.isStruck}
+                />
+                <div className={badgeList}>
+                  {item.badges?.map((badge) => (
+                    <AtomBadge
+                      key={badge.label}
+                      label={badge.label}
+                      tone={badge.tone}
+                    />
+                  ))}
+                </div>
+              </div>
+              {item.lines.map((line) => (
+                <AtomText
+                  key={line}
+                  text={line}
+                  font="body-small"
+                  color="muted"
+                />
+              ))}
+            </div>
+          </li>
+        </Fragment>
+      ))}
+      {markerRow(props.entries.length)}
+    </ul>
+  );
+}
