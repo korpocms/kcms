@@ -33,8 +33,11 @@ export const base = style({
       outlineOffset: vars.focus.offset,
     },
     "&[data-pending]": { cursor: "progress" },
-    // aria-disabled marks a disabled button that stays focusable.
-    '&[data-disabled], &[aria-disabled="true"]': { cursor: "not-allowed" },
+    // aria-disabled marks a disabled button that stays focusable; React
+    // Aria also sets it on a pending button, which keeps its look.
+    '&[data-disabled], &[aria-disabled="true"]:not([data-pending])': {
+      cursor: "not-allowed",
+    },
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
@@ -59,7 +62,7 @@ function colors(
     color: foreground,
     selectors: {
       "&[data-hovered], &[data-pressed]": { backgroundColor: hovered },
-      '&[data-disabled], &[aria-disabled="true"]': {
+      '&[data-disabled], &[aria-disabled="true"]:not([data-pending])': {
         backgroundColor: disabledBackground,
         color: vars.color.onDisabled,
       },
