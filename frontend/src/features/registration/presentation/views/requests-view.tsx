@@ -5,6 +5,7 @@ import {
   useFormat,
 } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
@@ -12,6 +13,7 @@ import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skel
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolCopyField } from "../../../../design-system/molecules/copy-field/mol-copy-field.tsx";
 import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
@@ -78,23 +80,75 @@ export type MemberChoice = {
 };
 
 /**
- * A decision that just succeeded, shown once as a toast. key names one
- * occurrence, so the same decision twice shows the toast twice.
+ * A decision that just succeeded, shown once as a toast: an archived or
+ * restored request, or a created account whose invitation was mailed
+ * with a link valid until expiresAt. key names one occurrence, so the
+ * same decision twice shows the toast twice.
  */
 export type RequestsToast =
   | { readonly kind: "none" }
   | {
       readonly kind: "done";
       readonly key: string;
-      readonly decision: "created" | "archived" | "restored";
+      readonly decision: "archived" | "restored";
+    }
+  | {
+      readonly kind: "created";
+      readonly key: string;
+      readonly expiresAt: Date;
+    };
+
+/**
+ * Whether accepting a request mails the invitation now, and if not, why.
+ */
+export type InvitationMailState =
+  | { readonly kind: "available" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: "main-address-missing" | "mail-not-configured";
+    };
+
+/**
+ * Why the invitation of a new account was not mailed.
+ */
+export type InvitationProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered"
+  | "not-issued";
+
+/**
+ * The activation link of a new account to pass on, shown only this
+ * once, or withheld because the user may not see links.
+ */
+export type PassableLink =
+  | {
+      readonly kind: "shown";
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
+  | { readonly kind: "withheld" };
+
+/**
+ * The dialog after an account was created whose invitation was not
+ * mailed: why, and the link to pass on or who can issue one.
+ */
+export type InvitationDialog =
+  | { readonly kind: "closed" }
+  | {
+      readonly kind: "not-sent";
+      readonly reason: InvitationProblem;
+      readonly link: PassableLink;
     };
 
 /**
  * What the request administration shows. review is open while the
  * decision panel is. memberChoice is the ID of the member a linked
  * account gets, or empty without members; members is empty when the
- * caller may not see them. confirmArchive is open while archiving waits
- * for confirmation.
+ * caller may not see them. invitationMail warns before an account is
+ * created whose invitation cannot be mailed; invitation shows what
+ * became of an invitation that was not mailed. confirmArchive is open
+ * while archiving waits for confirmation.
  */
 export type RequestsState = {
   readonly filter: RequestsFilter;
@@ -109,6 +163,8 @@ export type RequestsState = {
   readonly decision: RequestDecision;
   readonly memberChoice: string;
   readonly members: readonly MemberChoice[];
+  readonly invitationMail: InvitationMailState;
+  readonly invitation: InvitationDialog;
   readonly notice:
     | "none"
     | "email-taken"
@@ -134,12 +190,15 @@ type Props = {
   onArchiveConfirm: () => void;
   onArchiveCancel: () => void;
   onRestore: () => void;
+  onInvitationClose: () => void;
 };
 
 /**
  * The pending registration requests next to the chosen one. A panel at
  * the top right decides on it: an account with a new or an existing
- * member, or archiving after a confirmation. An archived request can be
+ * member, or archiving after a confirmation. The panel warns when the
+ * new account's invitation cannot be mailed; an invitation that was not
+ * mailed is shown in a dialog afterwards. An archived request can be
  * restored.
  */
 export function RequestsView(props: Props): ReactElement {
@@ -155,7 +214,11 @@ export function RequestsView(props: Props): ReactElement {
         <>
           {notice(props.state.notice, messages)}
           {detail(props, messages, format)}
-          <AtomToast state={toast(props.state.toast, messages)} />
+          <AtomToast state={toast(props.state.toast, messages, format)} />
+          <InvitationDialogView
+            dialog={props.state.invitation}
+            onClose={props.onInvitationClose}
+          />
         </>
       }
     />
@@ -327,6 +390,7 @@ function decision(
           <OrgForm
             title={messages.decisionTitle}
             titleElement="h3"
+            notice={mailWarning(props.state, messages)}
             fields={
               <>
                 <MolRadioGroup
@@ -393,7 +457,94 @@ function isOpen(confirm: "closed" | "open"): boolean {
   }
 }
 
-function toast(toast: RequestsToast, messages: Messages): ToastState {
+/**
+ * A warning in the decision panel when creating an account mails no
+ * invitation; archiving mails nothing anyway.
+ */
+function mailWarning(state: RequestsState, messages: Messages): ReactNode {
+  switch (state.decision) {
+    case "archive":
+      return null;
+    case "create":
+    case "link":
+      switch (state.invitationMail.kind) {
+        case "available":
+          return null;
+        case "unavailable":
+          return (
+            <MolNotice
+              tone="info"
+              text={messages.invitationUnavailable[state.invitationMail.reason]}
+            />
+          );
+      }
+  }
+}
+
+/**
+ * What became of an invitation that was not mailed: why, then the link
+ * to pass on once, or who can issue one.
+ */
+function InvitationDialogView(props: {
+  dialog: InvitationDialog;
+  onClose: () => void;
+}): ReactElement | null {
+  const messages = useMessages(registrationMessages).requests.invitation;
+  const format = useFormat();
+  const dialog = props.dialog;
+  switch (dialog.kind) {
+    case "closed":
+      return null;
+    case "not-sent":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.notSentTitle}
+          description={messages.problems[dialog.reason]}
+          onClose={props.onClose}
+          footer={
+            <AtomButton
+              label={messages.done}
+              appearance="primary"
+              onPress={props.onClose}
+            />
+          }
+        >
+          {passableLink(dialog.link, messages, format)}
+        </AtomModal>
+      );
+  }
+}
+
+function passableLink(
+  link: PassableLink,
+  messages: Messages["invitation"],
+  format: Format,
+): ReactNode {
+  switch (link.kind) {
+    case "withheld":
+      return <MolNotice tone="info" text={messages.administratorIssues} />;
+    case "shown":
+      return (
+        <>
+          <MolNotice tone="info" text={messages.passOn} />
+          <MolCopyField
+            label={messages.link}
+            value={link.url}
+            copyLabel={messages.copy}
+            copiedLabel={messages.copied}
+            hint={messages.validUntil(format.dateTime(link.expiresAt, "long"))}
+          />
+        </>
+      );
+  }
+}
+
+function toast(
+  toast: RequestsToast,
+  messages: Messages,
+  format: Format,
+): ToastState {
   switch (toast.kind) {
     case "none":
       return { status: "none" };
@@ -403,16 +554,20 @@ function toast(toast: RequestsToast, messages: Messages): ToastState {
         key: toast.key,
         message: doneMessage(toast.decision, messages),
       };
+    case "created":
+      return {
+        status: "shown",
+        key: toast.key,
+        message: messages.created(format.dateTime(toast.expiresAt, "long")),
+      };
   }
 }
 
 function doneMessage(
-  decision: "created" | "archived" | "restored",
+  decision: "archived" | "restored",
   messages: Messages,
 ): string {
   switch (decision) {
-    case "created":
-      return messages.created;
     case "archived":
       return messages.archived;
     case "restored":

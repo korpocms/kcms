@@ -40,6 +40,59 @@ export type LinkableMember = {
 };
 
 /**
+ * Why an invitation was not mailed: the instance has no main address,
+ * mail is not configured, the mail server did not take it, or no link
+ * could be issued.
+ */
+export type InvitationProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered"
+  | "not-issued";
+
+/**
+ * Whether accepting a request mails the invitation now, and if not, why.
+ */
+export type InvitationMail =
+  | { readonly kind: "available" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: "main-address-missing" | "mail-not-configured";
+    };
+
+/**
+ * The members an account can be linked to, and whether accepting a
+ * request mails the invitation now.
+ */
+export type MemberChoices = {
+  readonly members: readonly LinkableMember[];
+  readonly invitationMail: InvitationMail;
+};
+
+/**
+ * What became of the invitation of a new account: mailed, or not mailed
+ * with the reason and the link, which only those who may see links get.
+ */
+export type Invitation =
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "not-sent";
+      readonly reason: InvitationProblem;
+      readonly link: {
+        readonly url: string;
+        readonly expiresAt: Date;
+      } | null;
+    };
+
+/**
+ * How creating an account from a request ended: created, with what
+ * became of its invitation, or refused like any decision.
+ */
+export type CreationOutcome =
+  | { readonly kind: "created"; readonly invitation: Invitation }
+  | { readonly kind: Exclude<DecisionOutcome, "done"> };
+
+/**
  * How a decision on a request ended: done, refused because an account has
  * the address, because the chosen member has an account, because the
  * caller lacks a permission, or for another reason.

@@ -42,11 +42,16 @@ const loaded: RequestsState = {
     { id: "m-1", name: "Anna Adler" },
     { id: "m-2", name: "David Dorn" },
   ],
+  invitationMail: { kind: "available" },
+  invitation: { kind: "closed" },
   notice: "none",
   confirmArchive: "closed",
   toast: { kind: "none" },
   busy: "enabled",
 };
+
+const LINK =
+  "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc";
 
 const meta = preview.meta({
   title: "Features/Registration/Requests",
@@ -66,6 +71,7 @@ const meta = preview.meta({
     onArchiveConfirm: fn(),
     onArchiveCancel: fn(),
     onRestore: fn(),
+    onInvitationClose: fn(),
   },
 });
 
@@ -148,13 +154,158 @@ export const Created = meta.story({
   args: {
     state: {
       ...loaded,
-      toast: { kind: "done", key: "t-1", decision: "created" },
+      toast: {
+        kind: "created",
+        key: "t-1",
+        expiresAt: new Date(2026, 11, 29, 14, 5),
+      },
     },
   },
   play: async ({ canvas }) => {
     for (const status of canvas.getAllByRole("status")) {
-      await expect(status).toHaveTextContent("Konto angelegt.");
+      await expect(status).toHaveTextContent(
+        "Konto angelegt. Aktivierungs-E-Mail gesendet (Link gültig bis 29. Dezember 2026 um 14:05).",
+      );
     }
+  },
+});
+
+export const MainAddressMissingWarning = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      review: "open",
+      invitationMail: { kind: "unavailable", reason: "main-address-missing" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [warning] = await body.findAllByText(
+      /^Es wird keine E-Mail verschickt: Die Hauptadresse der Seite fehlt/,
+    );
+    await expect(warning).toBeVisible();
+  },
+});
+
+export const MailNotConfiguredWarning = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      review: "open",
+      decision: "link",
+      invitationMail: { kind: "unavailable", reason: "mail-not-configured" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [warning] = await body.findAllByText(
+      "Es wird keine E-Mail verschickt: Der E-Mail-Versand ist nicht eingerichtet.",
+    );
+    await expect(warning).toBeVisible();
+  },
+});
+
+export const ArchivingNeedsNoMail = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "request", request: ben },
+      review: "open",
+      decision: "archive",
+      invitationMail: { kind: "unavailable", reason: "mail-not-configured" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await body.findAllByRole("radio", { name: /Archivieren/ });
+    await expect(
+      body.queryAllByText(/^Es wird keine E-Mail verschickt/),
+    ).toHaveLength(0);
+  },
+});
+
+export const InvitationNotDelivered = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...loaded,
+      invitation: {
+        kind: "not-sent",
+        reason: "not-delivered",
+        link: {
+          kind: "shown",
+          url: LINK,
+          expiresAt: new Date(2026, 11, 29, 14, 5),
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [link] = await body.findAllByLabelText("Aktivierungslink");
+    await expect(link).toHaveValue(LINK);
+    await expect(link).toHaveAccessibleDescription(
+      "Gültig bis 29. Dezember 2026 um 14:05, nur einmal verwendbar.",
+    );
+  },
+});
+
+export const InvitationWithoutMainAddress = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...loaded,
+      invitation: {
+        kind: "not-sent",
+        reason: "main-address-missing",
+        link: {
+          kind: "shown",
+          url: LINK,
+          expiresAt: new Date(2026, 11, 29, 14, 5),
+        },
+      },
+    },
+  },
+});
+
+export const InvitationWithheld = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...loaded,
+      invitation: {
+        kind: "not-sent",
+        reason: "mail-not-configured",
+        link: { kind: "withheld" },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [notice] = await body.findAllByText(
+      "Ein Administrator kann einen Link ausstellen.",
+    );
+    await expect(notice).toBeVisible();
+    await expect(body.queryAllByLabelText("Aktivierungslink")).toHaveLength(0);
+    const done = body.getAllByRole("button", { name: "Fertig" }).at(-1);
+    await userEvent.click(done ?? document.body);
+    await expect(args.onInvitationClose).toHaveBeenCalled();
+  },
+});
+
+export const InvitationNotIssued = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...loaded,
+      invitation: {
+        kind: "not-sent",
+        reason: "not-issued",
+        link: { kind: "withheld" },
+      },
+    },
   },
 });
 
