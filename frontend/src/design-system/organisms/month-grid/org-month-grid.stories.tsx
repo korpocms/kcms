@@ -1,0 +1,71 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { OrgMonthGrid } from "./org-month-grid.tsx";
+
+const meta = {
+  title: "Organisms/MonthGrid",
+  component: OrgMonthGrid,
+  parameters: { screenshot: { widths: [390, 1280] } },
+  args: {
+    label: "Dezember 2026",
+    year: 2026,
+    month: 12,
+    weekdayNames: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+    today: "2026-12-22",
+    days: [
+      {
+        date: "2026-12-08",
+        chips: [
+          {
+            id: "a",
+            label: "20 s.t. Stammtisch",
+            href: "#stammtisch",
+            tone: "neutral",
+            isMuted: true,
+          },
+        ],
+      },
+      {
+        date: "2026-12-25",
+        chips: [
+          {
+            id: "b",
+            label: "19:30 Vortrag",
+            href: "#vortrag",
+            tone: "primary",
+          },
+        ],
+      },
+      {
+        date: "2026-12-27",
+        chips: [
+          {
+            id: "c",
+            label: "20 s.t. Convent",
+            href: "#convent",
+            tone: "danger",
+            isStruck: true,
+          },
+          { id: "d", label: "22 c.t. Ausklang", tone: "neutral" },
+        ],
+      },
+    ],
+  },
+} satisfies Meta<typeof OrgMonthGrid>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Month: Story = {
+  play: async ({ canvas }) => {
+    const [days] = canvas.getAllByRole("list", { name: "Dezember 2026" });
+    // December 2026 starts on a Tuesday: one blank cell, then 31 days.
+    await expect(days?.children).toHaveLength(32);
+    const [today] = canvas.getAllByText("22");
+    await expect(today?.closest("li")).toHaveAttribute("aria-current", "date");
+    await expect(
+      canvas.getAllByRole("link", { name: "19:30 Vortrag" })[0],
+    ).toHaveAttribute("href", "#vortrag");
+  },
+};
