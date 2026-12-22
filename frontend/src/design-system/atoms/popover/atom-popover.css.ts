@@ -1,5 +1,13 @@
 import { keyframes, style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { themeIndependentValues } from "../../tokens/theme-values.ts";
+
+// Media queries accept neither CSS variables nor calc() in vanilla-extract,
+// so the width from which the app shell leaves its phone layout is
+// computed here, as in the app shell: twice the width of the sidebar.
+const sidebarWidth = themeIndependentValues.size.content.sidebar;
+const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
+const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
 
 export const trigger = style({
   display: "inline-flex",
@@ -33,8 +41,21 @@ export const trigger = style({
   },
 });
 
+const secondary = {
+  backgroundColor: vars.color.surface,
+  borderColor: vars.color.outlineSubtle,
+  color: vars.color.onSurface,
+  selectors: {
+    "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
+      backgroundColor: vars.color.surfaceHover,
+    },
+  },
+};
+
 // The colours of the trigger: primary for the one main choice of a page,
-// secondary like a secondary button.
+// secondary like a secondary button, changed like secondary but tinted
+// like an active filter menu, because a value off its default is easy to
+// forget.
 export const triggerRoles = styleVariants({
   primary: {
     backgroundColor: vars.color.primary,
@@ -45,16 +66,8 @@ export const triggerRoles = styleVariants({
       },
     },
   },
-  secondary: {
-    backgroundColor: vars.color.surface,
-    borderColor: vars.color.outlineSubtle,
-    color: vars.color.onSurface,
-    selectors: {
-      "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
-        backgroundColor: vars.color.surfaceHover,
-      },
-    },
-  },
+  secondary,
+  changed: { ...secondary, color: vars.color.primary },
 });
 
 export const icon = style({
@@ -71,8 +84,7 @@ const appear = keyframes({
   to: { opacity: 1 },
 });
 
-export const popover = style({
-  width: vars.size.content.narrow,
+const popover = style({
   maxWidth: "100%",
   backgroundColor: vars.color.surfaceOverlay,
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
@@ -89,6 +101,22 @@ export const popover = style({
       selectors: { "&[data-entering]": { animation: "none" } },
     },
   },
+});
+
+// Narrow holds one column; wide holds two, and on a phone spans the screen.
+export const popoverWidths = styleVariants({
+  narrow: [popover, { width: vars.size.content.narrow }],
+  wide: [
+    popover,
+    {
+      width: "100%",
+      "@media": {
+        [besideTheSidebar]: {
+          width: `calc(${vars.size.content.narrow} + ${vars.size.content.sidebar})`,
+        },
+      },
+    },
+  ],
 });
 
 export const dialog = style({

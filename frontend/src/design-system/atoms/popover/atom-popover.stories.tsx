@@ -9,6 +9,8 @@ const meta = {
   args: {
     label: "Entscheiden",
     glyph: glyphs.check,
+    appearance: "primary",
+    width: "narrow",
     isOpen: false,
     onOpenChange: fn(),
     children: "Inhalt des Panels",
@@ -38,5 +40,43 @@ export const Open: Story = {
     }
     await userEvent.keyboard("{Escape}");
     await expect(args.onOpenChange).toHaveBeenCalledWith(false);
+  },
+};
+
+export const Secondary: Story = {
+  args: { appearance: "secondary" },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Entscheiden" });
+    await expect(trigger).toBeVisible();
+  },
+};
+
+// A control off its default value: the secondary look, tinted.
+export const Changed: Story = {
+  args: { appearance: "changed", label: "Letzte 3 Stunden" },
+  play: async ({ args, canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Letzte 3 Stunden",
+    });
+    await userEvent.click(trigger);
+    await expect(args.onOpenChange).toHaveBeenCalledWith(true);
+  },
+};
+
+// Room for two columns; on a phone the panel spans the screen.
+export const Wide: Story = {
+  args: {
+    appearance: "secondary",
+    width: "wide",
+    isOpen: true,
+    children: "Schnellauswahl und genauer Zeitraum nebeneinander",
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const panel of await body.findAllByRole("dialog", {
+      name: "Entscheiden",
+    })) {
+      await expect(panel).toHaveTextContent("Schnellauswahl");
+    }
   },
 };

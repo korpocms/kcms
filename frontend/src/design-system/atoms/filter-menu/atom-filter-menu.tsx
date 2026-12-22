@@ -23,13 +23,16 @@ import { active, header, mark } from "./atom-filter-menu.css.ts";
 
 /**
  * One choice of a filter menu, such as which entries a list shows or
- * how it sorts them. The first option is the default. Option ids must be
- * unique within their section.
+ * how it sorts them. defaultId names the default option, the one that
+ * counts as unfiltered and that the reset returns to; without it, the
+ * first option is the default. Option ids must be unique within their
+ * section.
  */
 export type FilterMenuSection = {
   readonly id: string;
   readonly title: string;
   readonly selectedId: string;
+  readonly defaultId?: string;
   readonly options: readonly {
     readonly id: string;
     readonly label: string;
@@ -40,9 +43,9 @@ export type FilterMenuSection = {
 /**
  * A button with a filter icon and the label that opens the filters of a
  * list: one choice per section, the chosen option checked, and a last
- * action that resets every section to its first option. While sections
- * are not on their first option, the button is tinted and its label ends
- * with how many, such as "Filter (2)".
+ * action, reset, whose onReset is to return every section to its default
+ * option. While sections are not on their default option, the button is
+ * tinted and its label ends with how many, such as "Filter (2)".
  */
 export function AtomFilterMenu(props: {
   label: string;
@@ -50,7 +53,7 @@ export function AtomFilterMenu(props: {
   reset: { label: string; onReset: () => void };
 }): ReactElement {
   const changed = props.sections.filter(
-    (section) => section.options[0]?.id !== section.selectedId,
+    (section) => defaultOf(section) !== section.selectedId,
   ).length;
   const isFiltered = changed > 0;
   return (
@@ -114,6 +117,10 @@ export function AtomFilterMenu(props: {
       </Popover>
     </MenuTrigger>
   );
+}
+
+function defaultOf(section: FilterMenuSection): string | undefined {
+  return section.defaultId ?? section.options[0]?.id;
 }
 
 function key(sectionId: string, optionId: string): string {

@@ -10,10 +10,12 @@ import {
   labelReserve,
   labelSlot,
   labelStack,
-  popover,
+  popoverWidths,
   trigger,
   triggerRoles,
 } from "./atom-popover.css.ts";
+import type { PopoverAppearanceRole } from "./roles/popover-appearance-role.ts";
+import type { PopoverWidthRole } from "./roles/popover-width-role.ts";
 
 /**
  * A primary button with a glyph and a chevron that opens a panel below
@@ -23,12 +25,14 @@ import {
  * the button when it closes. With labelChoices, every label the button
  * may show, it keeps the width of the widest, so it does not jump while
  * the label changes. appearance picks the colours of the button,
- * primary unless it says otherwise.
+ * primary unless it says otherwise; width picks the width of the panel,
+ * narrow unless it says otherwise.
  */
 export function AtomPopover(props: {
   label: string;
   labelChoices?: readonly string[];
-  appearance?: "primary" | "secondary";
+  appearance?: PopoverAppearanceRole;
+  width?: PopoverWidthRole;
   glyph: IconGlyph;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -50,7 +54,10 @@ export function AtomPopover(props: {
         </span>
         <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
       </Button>
-      <Popover className={popover} placement="bottom end">
+      <Popover
+        className={popoverWidths[props.width ?? "narrow"]}
+        placement="bottom end"
+      >
         <Dialog className={dialog} aria-label={props.label}>
           {props.children}
         </Dialog>
