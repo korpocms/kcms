@@ -74,7 +74,7 @@ export const row = style({
   outline: "none",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:not(:last-child)": {
+    "&:not(:last-child):not([data-expanded])": {
       borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
     },
     // Every row lights up under the pointer, so the eye can follow a
@@ -160,4 +160,79 @@ export const checkboxGlyph = style({
 export const empty = style({
   paddingBlock: vars.space.stack.loose,
   paddingInline: vars.space.element.relaxed,
+});
+
+// The column of the expand buttons is only as wide as its button.
+export const toggleCell = style({
+  width: "1%",
+  paddingInlineEnd: 0,
+});
+
+export const toggle = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: vars.size.interaction.compact,
+  height: vars.size.interaction.compact,
+  padding: 0,
+  // A transparent border keeps the edge visible in forced colours modes.
+  border: `${vars.border.width.regular} solid transparent`,
+  borderRadius: vars.radius.m,
+  backgroundColor: "transparent",
+  color: vars.color.onSurfaceMuted,
+  cursor: "pointer",
+  outline: "none",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&[data-hovered], &[data-pressed]": {
+      backgroundColor: vars.color.surfaceHover,
+      color: vars.color.onSurface,
+    },
+    "&[data-focus-visible]": {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+      outlineOffset: vars.focus.offset,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+export const toggleGlyph = style({
+  display: "block",
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+});
+
+// The detail reads as part of the row above it: no line between them, no
+// hover of its own.
+export const detailRow = style({
+  color: vars.color.onSurface,
+  outline: "none",
+  selectors: {
+    "&:not(:last-child)": {
+      borderBottom: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+    },
+    "&[data-focus-visible]": insetFocusRing,
+  },
+});
+
+export const detailCell = style({
+  paddingBlockEnd: vars.space.element.regular,
+  paddingInline: vars.space.element.regular,
+  fontSize: vars.font.size.body,
+  fontWeight: vars.font.weight.body,
+  lineHeight: vars.font.lineHeight.body,
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": insetFocusRing,
+  },
+});
+
+// Without a width of its own the detail never widens the table; it fills
+// the row and scrolls sideways when its content is wider.
+export const detailContent = style({
+  width: 0,
+  minWidth: "100%",
+  overflowX: "auto",
 });

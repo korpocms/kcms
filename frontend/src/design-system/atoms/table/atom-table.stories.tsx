@@ -127,3 +127,50 @@ export const Empty: Story = {
     await expect(canvas.getAllByText("Noch keine Mitglieder.")).toHaveLength(2);
   },
 };
+
+export const Expandable: Story = {
+  args: {
+    rows: rows.map((entry, index) =>
+      index === 2
+        ? entry
+        : { ...entry, detail: `Mitgliedsnummer ${entry.id}, Beitrag bezahlt` },
+    ),
+    expanded: ["1"],
+    detailLabel: "Details",
+  },
+  render: function Render(args) {
+    const [expanded, setExpanded] = useState(args.expanded);
+    return (
+      <AtomTable {...args} expanded={expanded} onExpandedChange={setExpanded} />
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: /^(Erweitern|Reduzieren)/ }),
+    ).toHaveLength(4);
+    await expect(
+      canvas.getAllByText("Mitgliedsnummer 1, Beitrag bezahlt"),
+    ).toHaveLength(2);
+    const [toggle] = canvas.getAllByRole("button", {
+      name: "Erweitern Jonas Weber",
+    });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      canvas.getAllByText("Mitgliedsnummer 2, Beitrag bezahlt"),
+    ).not.toHaveLength(0);
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      canvas.queryAllByText("Mitgliedsnummer 2, Beitrag bezahlt"),
+    ).toHaveLength(0);
+    const [row] = canvas.getAllByRole("row", { name: /Jonas Weber/ });
+    await expect(row).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  },
+};

@@ -1,12 +1,15 @@
 import type { ReactElement, ReactNode } from "react";
 import {
+  Button,
   Cell,
   Checkbox,
   Column,
+  type Key,
   Row,
   Table,
   TableBody,
   TableHeader,
+  VisuallyHidden,
 } from "react-aria-components";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
@@ -19,12 +22,18 @@ import {
   column,
   columnContent,
   container,
+  detailCell,
+  detailContent,
+  detailRow,
   empty,
   header,
   row,
   selectionCell,
   sortGlyph,
   table,
+  toggle,
+  toggleCell,
+  toggleGlyph,
 } from "./atom-table.css.ts";
 import type { TableAlignRole } from "./roles/table-align-role.ts";
 import type { TableSelectionRole } from "./roles/table-selection-role.ts";
@@ -42,11 +51,14 @@ export type TableColumn = {
 
 /**
  * A row of a table: its id and one cell per column, in column order. A
- * cell holds any content, such as a text, a badge, or a button.
+ * cell holds any content, such as a text, a badge, or a button. A row
+ * with detail can be expanded to show it.
  */
 export type TableRow = {
   readonly id: string;
   readonly cells: readonly ReactNode[];
+  /** Shown in a full-width row under this row while it is expanded. */
+  readonly detail?: ReactNode;
 };
 
 /**
@@ -70,6 +82,13 @@ export type AtomTableProps = {
   selected?: readonly string[];
   onSelectionChange?: (selected: readonly string[]) => void;
   onRowAction?: (id: string) => void;
+  expanded?: readonly string[];
+  onExpandedChange?: (expanded: readonly string[]) => void;
+  /**
+   * The heading of the column of expand buttons, read only by assistive
+   * technology, such as "Details". Required as soon as a row has detail.
+   */
+  detailLabel?: string;
   empty?: ReactNode;
 };
 
@@ -80,11 +99,21 @@ export type AtomTableProps = {
  * and shows its direction; the caller sorts the rows. With selection,
  * rows are selected by pointer or keyboard, multiple ones through a
  * checkbox each and one for all. A row action runs when a row is pressed.
+ * Rows with detail get a button in a leading column, headed by the
+ * detail label, that expands them by pointer. The table is then a tree
+ * grid: from the keyboard, the arrow keys right and left expand and
+ * collapse the focused row, and the button stays out of the tab order.
+ * The detail spans the whole width under its row and travels with it
+ * when the caller sorts. It cannot be selected, and a row action does
+ * not run for it. A table without any detail has no leading column.
  * Without rows the table shows its empty content below the headings.
  */
 export function AtomTable(props: AtomTableProps): ReactElement {
   const selection = props.selection ?? "none";
   const multiple = selection === "multiple";
+  const expandable = props.rows.some((entry) => entry.detail !== undefined);
+  const columnCount =
+    props.columns.length + (multiple ? 1 : 0) + (expandable ? 1 : 0);
   const alignOf = (index: number): string =>
     aligns[props.columns[index]?.align ?? "start"];
   return (
@@ -111,13 +140,27 @@ export function AtomTable(props: AtomTableProps): ReactElement {
         onRowAction={
           props.onRowAction === undefined
             ? undefined
-            : (key) => props.onRowAction?.(String(key))
+            : (key) => {
+                if (!isDetailKey(key)) {
+                  props.onRowAction?.(String(key));
+                }
+              }
+        }
+        treeColumn={expandable ? TOGGLE_COLUMN : undefined}
+        expandedKeys={props.expanded}
+        onExpandedChange={(keys) =>
+          props.onExpandedChange?.([...keys].map(String))
         }
       >
         <TableHeader className={header}>
           {multiple && (
             <Column className={`${column} ${selectionCell}`}>
               {selectionCheckbox()}
+            </Column>
+          )}
+          {expandable && (
+            <Column id={TOGGLE_COLUMN} className={`${column} ${toggleCell}`}>
+              <VisuallyHidden>{props.detailLabel}</VisuallyHidden>
             </Column>
           )}
           {props.columns.map((entry, index) => (
@@ -158,6 +201,13 @@ export function AtomTable(props: AtomTableProps): ReactElement {
                   {selectionCheckbox()}
                 </Cell>
               )}
+              {expandable && (
+                <Cell className={`${cell} ${toggleCell}`}>
+                  {({ isExpanded }) =>
+                    entry.detail !== undefined && expandButton(isExpanded)
+                  }
+                </Cell>
+              )}
               {entry.cells.map((content, index) => (
                 <Cell
                   key={props.columns[index]?.id ?? index}
@@ -166,6 +216,18 @@ export function AtomTable(props: AtomTableProps): ReactElement {
                   {content}
                 </Cell>
               ))}
+              {entry.detail !== undefined && (
+                <Row
+                  id={detailKey(entry.id)}
+                  className={detailRow}
+                  isDisabled
+                  disabledBehavior="selection"
+                >
+                  <Cell className={detailCell} colSpan={columnCount}>
+                    <div className={detailContent}>{entry.detail}</div>
+                  </Cell>
+                </Row>
+              )}
             </Row>
           ))}
         </TableBody>
@@ -195,5 +257,47 @@ function selectionCheckbox(): ReactElement {
         </span>
       )}
     </Checkbox>
+  );
+}
+
+/**
+ * The id of the leading column that holds the expand buttons. The prefix
+ * keeps it apart from the ids of a caller's columns.
+ */
+const TOGGLE_COLUMN = "atom-table:expand";
+
+/**
+ * The prefix of the id of a row that shows the detail of a row.
+ */
+const DETAIL_PREFIX = "atom-table:detail:";
+
+/**
+ * The id of the row that shows the detail of a row.
+ */
+function detailKey(id: string): string {
+  return `${DETAIL_PREFIX}${id}`;
+}
+
+/**
+ * Whether a row id belongs to the row of a detail.
+ */
+function isDetailKey(key: Key): boolean {
+  return String(key).startsWith(DETAIL_PREFIX);
+}
+
+/**
+ * The button that expands a row or collapses it again. Its label comes
+ * from the table in the locale of the app and names the row.
+ */
+function expandButton(isExpanded: boolean): ReactElement {
+  return (
+    <Button slot="chevron" className={toggle} aria-expanded={isExpanded}>
+      <svg
+        className={toggleGlyph}
+        {...glyphSvgProps(
+          isExpanded ? glyphs.chevronDown : glyphs.chevronRight,
+        )}
+      />
+    </Button>
   );
 }
