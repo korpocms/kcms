@@ -69,9 +69,12 @@ export const sidebar = style({
   },
 });
 
+// As an item of the top bar the brand would otherwise keep the width of
+// its content, so a long name could never shrink to end in an ellipsis.
 export const brand = style({
   display: "flex",
   alignItems: "center",
+  minInlineSize: 0,
 });
 
 export const actions = style({

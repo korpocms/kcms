@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { AtomText } from "./atom-text.tsx";
+import { narrow } from "./atom-text.stories.css.ts";
 
 const meta = {
   title: "Atoms/Text",
@@ -135,6 +136,30 @@ export const Struck: Story = {
   play: async ({ canvas }) => {
     for (const element of canvas.getAllByText("Stiftungsfest der Aktivitas")) {
       await expect(element).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};
+
+const longName =
+  "Akademische Verbindung Stiftungsfest der Aktivitas zu Musterstadt";
+
+export const Truncated: Story = {
+  args: { isTruncated: true, text: longName },
+  // A narrow container leaves the long name too little room.
+  decorators: [
+    (Story) => (
+      <div className={narrow}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    for (const element of canvas.getAllByText(longName)) {
+      await expect(element).toHaveStyle({
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
+      });
+      await expect(element.scrollWidth).toBeGreaterThan(element.clientWidth);
     }
   },
 };
