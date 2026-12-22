@@ -1,0 +1,131 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
+import { OrgLifeline } from "./org-lifeline.tsx";
+
+const meta = {
+  title: "Organisms/Lifeline",
+  component: OrgLifeline,
+  args: {
+    title: "Werdegang",
+    emptyText: "Noch keine Einträge.",
+    entries: [
+      {
+        id: "1",
+        date: "15.10.2022",
+        title: "Fux",
+        source: "Status",
+        glyph: glyphs.userPlus,
+        tone: "primary",
+      },
+      {
+        id: "2",
+        date: "15.10.2022",
+        title: "Leibfux von Simon Seidel",
+        source: "Bierfamilie",
+        glyph: glyphs.link,
+        tone: "neutral",
+      },
+      {
+        id: "3",
+        date: "SoSe 2025",
+        title: "Schriftwart",
+        detail: "Amt",
+        source: "Ämter",
+        glyph: glyphs.briefcase,
+        tone: "success",
+      },
+      {
+        id: "4",
+        date: "WS 2026/27",
+        title: "Consenior",
+        detail: "Charge",
+        source: "Chargen",
+        glyph: glyphs.star,
+        tone: "success",
+        currentLabel: "aktuell",
+      },
+    ],
+    filter: {
+      label: "Filter",
+      sections: [
+        {
+          id: "status",
+          title: "Status",
+          selectedId: "shown",
+          options: [
+            { id: "shown", label: "Anzeigen", onSelect: fn() },
+            { id: "hidden", label: "Ausblenden", onSelect: fn() },
+          ],
+        },
+      ],
+      reset: { label: "Filter zurücksetzen", onReset: fn() },
+    },
+  },
+} satisfies Meta<typeof OrgLifeline>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Steps: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Consenior")[0]).toBeVisible();
+    await expect(canvas.getAllByText("aktuell")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText("15.10.2022 · Bierfamilie")[0],
+    ).toBeVisible();
+  },
+};
+
+export const Primary: Story = {
+  args: {
+    entries: [
+      {
+        id: "1",
+        date: "15.10.2022",
+        title: "Fux",
+        source: "Status",
+        glyph: glyphs.userPlus,
+        tone: "primary",
+      },
+    ],
+  },
+};
+
+export const Success: Story = {
+  args: {
+    entries: [
+      {
+        id: "1",
+        date: "SoSe 2025",
+        title: "Schriftwart",
+        source: "Ämter",
+        glyph: glyphs.briefcase,
+        tone: "success",
+      },
+    ],
+  },
+};
+
+export const Neutral: Story = {
+  args: {
+    entries: [
+      {
+        id: "1",
+        date: "15.10.2022",
+        title: "Leibfux von Simon Seidel",
+        source: "Bierfamilie",
+        glyph: glyphs.link,
+        tone: "neutral",
+      },
+    ],
+  },
+};
+
+export const Empty: Story = {
+  args: { entries: [] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Noch keine Einträge.")[0]).toBeVisible();
+  },
+};
