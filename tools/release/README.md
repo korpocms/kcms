@@ -198,3 +198,20 @@ Certificates. Store the content of `signing_key` as the secret
 `KCMS_SIGNING_KEY` of the environment `release`. Commit the new
 `certificate.json`, and delete the local copy of the signing key. Keep the
 root key as ADR 016 describes under Official keys and its alpha deviation.
+
+### Demo instance
+
+After the deploy, the job `demo` makes the demo instance install the new
+release now instead of at its next update check every six hours. The
+instance updates itself (ADR 018): `ci/update-demo.sh` only signs in and
+runs `packages.update-check` and `packages.update-run` through
+`v1/system.jobs.run` until `v1/system.info.get` reports the released
+version, for up to 15 minutes.
+
+The job is skipped until the repository variable `KCMS_DEMO_URL` holds
+the instance's address, such as `https://demo.example.org`. The
+environment `demo` holds the secrets `KCMS_DEMO_EMAIL` and
+`KCMS_DEMO_PASSWORD` of an account on the instance that holds
+`system.jobs.run` and `system.info.read`. Use an account only for this,
+not a person's. The instance must run a prerelease, such as an alpha
+installed from the release zip, to be offered the next alpha (ADR 017).
