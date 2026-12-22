@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Circulars\Domain\Extensions;
 
 /**
- * The members a circular can go to (PRD 009), from the features that own
+ * The members a circular can go to (PRD 010), from the features that own
  * members and accounts. The implementation lends the caller who may send
  * circulars what reading them needs.
  */

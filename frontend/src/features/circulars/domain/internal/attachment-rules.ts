@@ -2,7 +2,7 @@ import type { AttachmentCheck, AttachmentIssue } from "../model/circulars";
 
 /**
  * The extensions of executable and script files, which a Rundbrief never
- * carries (PRD 009). The server refuses them again.
+ * carries (PRD 010). The server refuses them again.
  */
 const REFUSED_EXTENSIONS: readonly string[] = [
   "exe",

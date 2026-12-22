@@ -187,7 +187,7 @@ type Props = {
 };
 
 /**
- * The page "Rundbrief" (PRD 009): subject, message, and attachments in
+ * The page "Rundbrief" (PRD 010): subject, message, and attachments in
  * the main column, the statuses it goes to, how it appears, and sending
  * beside them; the confirmation, the result, and sending the rest after
  * a failed batch.

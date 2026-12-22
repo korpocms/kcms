@@ -6,7 +6,7 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 /**
  * A member who counts as a member today, with what a mail to the member
- * needs (PRD 009).
+ * needs (PRD 010).
  */
 final readonly class CurrentMember
 {

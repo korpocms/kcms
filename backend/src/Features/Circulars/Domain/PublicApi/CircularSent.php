@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Circulars\Domain\PublicApi;
 
 /**
- * Who a circular reached (PRD 009). After a failed batch, notReached
+ * Who a circular reached (PRD 010). After a failed batch, notReached
  * names the members to send the rest to.
  */
 final readonly class CircularSent

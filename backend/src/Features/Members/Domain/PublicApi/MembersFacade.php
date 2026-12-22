@@ -209,7 +209,7 @@ final class MembersFacade
 
     /**
      * The members who count as members today, with what a mail to them
-     * needs (PRD 009). Those who left or died by today are left out.
+     * needs (PRD 010). Those who left or died by today are left out.
      *
      * @return CurrentMembersFailure|list<CurrentMember> ordered by last and first name
      */

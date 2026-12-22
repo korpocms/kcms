@@ -4,7 +4,7 @@ import { CircularsView } from "../views/circulars-view";
 import { useCircularsFacade } from "./circulars-facade-context";
 
 /**
- * The page "Rundbrief" (PRD 009). Needs circulars.send; the navigation
+ * The page "Rundbrief" (PRD 010). Needs circulars.send; the navigation
  * leads here only for users who hold it.
  */
 export function CircularsScreen(): ReactElement {

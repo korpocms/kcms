@@ -11,7 +11,7 @@ export type CircularStatus = {
 /**
  * What writing a Rundbrief needs: the statuses in their order, how the
  * mail will appear, whether mail sending is set up, and the limits of
- * the attachments (PRD 009).
+ * the attachments (PRD 010).
  */
 export type CircularComposition = {
   readonly statuses: readonly CircularStatus[];

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Circulars\Domain\PublicApi;
 
 /**
- * What the page "Rundbrief" needs before writing (PRD 009).
+ * What the page "Rundbrief" needs before writing (PRD 010).
  */
 final readonly class CircularComposition
 {

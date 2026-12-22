@@ -43,7 +43,7 @@ type LastResult =
     };
 
 /**
- * The state and actions of the page "Rundbrief" (PRD 009): writing,
+ * The state and actions of the page "Rundbrief" (PRD 010): writing,
  * choosing statuses, attaching files with the checks of the page,
  * confirming, sending, and sending the rest after a failed batch.
  * Leaving the page with an unsent Rundbrief asks first: a navigation of

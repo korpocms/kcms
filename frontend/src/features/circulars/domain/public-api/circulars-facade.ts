@@ -30,7 +30,7 @@ export type {
 /**
  * The Circulars feature for the rest of the frontend: writing a
  * Rundbrief to the members of chosen statuses and sending the rest after
- * a failed batch (PRD 009). A plain object; app/composition creates it
+ * a failed batch (PRD 010). A plain object; app/composition creates it
  * and passes it to the feature's screen through CircularsFacadeProvider.
  * Every method needs circulars.send.
  */

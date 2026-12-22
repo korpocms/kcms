@@ -19,7 +19,7 @@ use Kcms\Features\Circulars\Domain\Model\Person;
 use Psr\Log\LoggerInterface;
 
 /**
- * Circulars to members by status (PRD 009). Both methods need
+ * Circulars to members by status (PRD 010). Both methods need
  * circulars.send; members and the writer come from CircularAudience and
  * CircularSender, which lend what reading them needs.
  */
@@ -116,7 +116,7 @@ final class CircularsFacade
     }
 
     /**
-     * 10 MB, or less where PHP accepts less (PRD 009).
+     * 10 MB, or less where PHP accepts less (PRD 010).
      */
     private function maxTotalBytes(): int
     {

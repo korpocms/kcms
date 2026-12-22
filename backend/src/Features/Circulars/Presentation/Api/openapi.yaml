@@ -1,5 +1,5 @@
 # Operations and business error codes of the Circulars feature: the
-# page "Rundbrief" (PRD 009, ADR 031).
+# page "Rundbrief" (PRD 010, ADR 031).
 paths:
   /v1/circulars.compose:
     post:

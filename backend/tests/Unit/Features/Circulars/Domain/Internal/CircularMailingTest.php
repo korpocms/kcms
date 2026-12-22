@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * Recipients, attachments, and the reply address of circulars (PRD 009).
+ * Recipients, attachments, and the reply address of circulars (PRD 010).
  *
  * @internal
  *

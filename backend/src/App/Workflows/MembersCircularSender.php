@@ -15,7 +15,7 @@ use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
 
 /**
  * The writer of a circular: the caller's own member from the Members
- * feature and the caller's account from Access (PRD 009). Both are the
+ * feature and the caller's account from Access (PRD 010). Both are the
  * caller's own data, which needs no permission.
  */
 final readonly class MembersCircularSender implements CircularSender

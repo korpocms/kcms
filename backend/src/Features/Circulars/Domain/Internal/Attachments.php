@@ -7,7 +7,7 @@ namespace Kcms\Features\Circulars\Domain\Internal;
 use Kcms\Features\Circulars\Domain\Model\Attachment;
 
 /**
- * The rules for the files of a circular (PRD 009): at most 10 files with
+ * The rules for the files of a circular (PRD 010): at most 10 files with
  * at most 10 MB together, or less where PHP's upload limit is lower, and
  * no executables or scripts, by name or by content.
  */

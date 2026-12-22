@@ -19,7 +19,7 @@ use Kcms\Features\Circulars\Domain\Ports\DeliverFailure;
 use Psr\Log\LoggerInterface;
 
 /**
- * Writes circulars to members by status (PRD 009). A member's address is
+ * Writes circulars to members by status (PRD 010). A member's address is
  * the one of the profile, or the login address without a usable one;
  * members with neither are skipped. Replies go to the writer's address,
  * chosen the same way.

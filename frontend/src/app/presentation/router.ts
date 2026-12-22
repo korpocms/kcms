@@ -233,7 +233,7 @@ const eventRoute = createRoute({
 
 /**
  * The page that writes a Rundbrief to the members of chosen statuses
- * (PRD 009).
+ * (PRD 010).
  */
 const circularsRoute = createRoute({
   getParentRoute: () => shellRoute,
