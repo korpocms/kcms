@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { stickyTop } from "../../tokens/sticky-top.css.ts";
 
 // The header stands apart from the list; toolbar, table, and pages below
 // it read as one block. The page stops growing at a width where a table
@@ -39,7 +40,7 @@ export const content = style({
 // what scrolls beneath it.
 export const stickyToolbar = style({
   position: "sticky",
-  insetBlockStart: 0,
+  insetBlockStart: stickyTop,
   zIndex: 1,
   paddingBlock: vars.space.stack.regular,
   backgroundColor: vars.color.background,

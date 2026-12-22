@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { stickyTop } from "../../tokens/sticky-top.css.ts";
 
 export const page = style({
   display: "flex",
@@ -38,7 +39,7 @@ export const detail = style({
 // what scrolls beneath it.
 export const masterToolbar = style({
   position: "sticky",
-  insetBlockStart: 0,
+  insetBlockStart: stickyTop,
   zIndex: 1,
   display: "flex",
   flexDirection: "column",
@@ -51,7 +52,7 @@ export const masterToolbar = style({
 // own when they are taller than the screen.
 export const stickyDetail = style({
   position: "sticky",
-  insetBlockStart: 0,
-  maxBlockSize: vars.size.page.minHeight,
+  insetBlockStart: stickyTop,
+  maxBlockSize: `calc(${vars.size.page.minHeight} - ${stickyTop})`,
   overflowY: "auto",
 });

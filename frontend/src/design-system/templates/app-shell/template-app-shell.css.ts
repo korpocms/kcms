@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { noPageTop, pageTopVar } from "../../tokens/sticky-top.css.ts";
 import { themeIndependentValues } from "../../tokens/theme-values.ts";
 
 // Media queries accept neither CSS variables nor calc() in vanilla-extract,
@@ -12,13 +13,19 @@ const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
 // On a phone the top bar stands above the content, and together they fill
 // the window. From twice the sidebar width on, the sidebar and the content
 // share a row.
+// On a phone what sticks in the content stops below the top bar: the menu
+// button, the paddings around it, and the edge below.
 export const shell = style({
   display: "flex",
   flexDirection: "column",
   minBlockSize: vars.size.page.minHeight,
   backgroundColor: vars.color.surfaceRaised,
+  vars: {
+    [pageTopVar]: `calc(${vars.size.interaction.touch} + ${vars.space.stack.regular} * 2 + ${vars.border.width.regular})`,
+  },
   "@media": {
     [besideTheSidebar]: {
+      vars: { [pageTopVar]: noPageTop },
       flexDirection: "row",
       flexWrap: "wrap",
       alignContent: "flex-start",
@@ -87,9 +94,11 @@ export const actions = style({
 });
 
 // Beside the sidebar the content draws the edge to it; on a phone the top
-// bar draws the edge above it.
+// bar draws the edge above it. The content stacks its layers on its own,
+// so nothing in it, such as a sticky header, paints over the top bar.
 export const content = style({
   flexGrow: 1,
+  isolation: "isolate",
   paddingBlock: vars.space.screen.regular,
   paddingInline: vars.space.screen.regular,
   backgroundColor: vars.color.background,

@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { stickyTop } from "../../tokens/sticky-top.css.ts";
 
 // The aside sticks within its own layout, so the next layout's aside
 // pushes it up as it arrives. Once both no longer fit side by side, the
@@ -37,5 +38,5 @@ export const aside = style({
   gap: vars.space.stack.loose,
   flex: `0 1 ${vars.size.content.sidebar}`,
   position: "sticky",
-  insetBlockStart: `var(${stickyTopProperty}, ${vars.space.element.relaxed})`,
+  insetBlockStart: `calc(${stickyTop} + var(${stickyTopProperty}, ${vars.space.element.relaxed}))`,
 });
