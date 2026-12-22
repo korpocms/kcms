@@ -19,11 +19,12 @@ export const list = style({
 });
 
 // Search and filters sit in one row and wrap onto the next on narrow
-// screens.
+// screens. They align at their bottom edge, so a button lines up with
+// the boxes of fields that carry a label above them.
 export const toolbar = style({
   display: "flex",
   flexWrap: "wrap",
-  alignItems: "center",
+  alignItems: "flex-end",
   gap: vars.space.stack.regular,
 });
 
