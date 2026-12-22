@@ -133,7 +133,12 @@ const shellRoute = createRoute({
       if (location.pathname.startsWith("/profile/")) {
         throw notFound({ data: "signed-out" });
       }
-      throw redirect({ to: "/login", search: { next: location.href } });
+      // The overview is where the login leads anyway, so it needs no
+      // return address.
+      throw redirect({
+        to: "/login",
+        search: location.href === "/" ? {} : { next: location.href },
+      });
     }
     return { user };
   },
