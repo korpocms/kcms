@@ -11,12 +11,14 @@ import { header, titleLine, titleMessage } from "./mol-title-message.css.ts";
  * otherwise, so it fits the heading outline of the page around it.
  * badges, such as a status, show next to the title. action, such as a
  * button to decide on the shown record, sits at the end of the title and
- * message, and wraps below them on narrow widths.
+ * message, and wraps below them on narrow widths. isTitleStruck crosses
+ * the title out, such as for something called off.
  */
 export function MolTitleMessage(props: {
   title: string;
   message: string;
   titleElement?: TextElementRole;
+  isTitleStruck?: boolean;
   badges?: readonly { readonly label: string; readonly tone: BadgeToneRole }[];
   action?: ReactNode;
 }): ReactElement {
@@ -28,6 +30,7 @@ export function MolTitleMessage(props: {
             text={props.title}
             font="title"
             element={props.titleElement ?? "h2"}
+            isStruck={props.isTitleStruck}
           />
           {props.badges?.map((badge) => (
             <AtomBadge

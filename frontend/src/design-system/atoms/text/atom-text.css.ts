@@ -37,3 +37,5 @@ const colorStyles: Record<TextColorRole, StyleRule> = {
 };
 
 export const colors = styleVariants(colorStyles);
+
+export const struck = style({ textDecorationLine: "line-through" });

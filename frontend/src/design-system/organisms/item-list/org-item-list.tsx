@@ -29,6 +29,8 @@ export type ItemListItem = {
   readonly id: string;
   readonly label: string;
   readonly detail?: string;
+  /** Whether the label is crossed out, such as for something called off. */
+  readonly isStruck?: boolean;
   /** Short status marks, such as Gesperrt, shown at the end of the first line. */
   readonly badges?: readonly {
     readonly label: string;
@@ -159,7 +161,11 @@ function Entries(props: Parameters<typeof OrgItemList>[0]): ReactElement {
           {onSelect === undefined ? (
             <div className={entry}>
               <div className={firstLine}>
-                <AtomText text={listItem.label} font="body" />
+                <AtomText
+                  text={listItem.label}
+                  font="body"
+                  isStruck={listItem.isStruck}
+                />
                 {badges(listItem)}
               </div>
               {listItem.detail !== undefined && (
@@ -174,6 +180,7 @@ function Entries(props: Parameters<typeof OrgItemList>[0]): ReactElement {
             <AtomListOption
               label={listItem.label}
               detail={listItem.detail}
+              isStruck={listItem.isStruck}
               end={badges(listItem)}
               isSelected={listItem.id === props.selectedId}
               onPress={() => onSelect(listItem.id)}

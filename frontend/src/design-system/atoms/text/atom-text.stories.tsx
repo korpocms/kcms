@@ -125,3 +125,12 @@ export const ElementHeading3: Story = {
     ).toHaveLength(2);
   },
 };
+
+export const Struck: Story = {
+  args: { isStruck: true },
+  play: async ({ canvas }) => {
+    for (const element of canvas.getAllByText("Stiftungsfest der Aktivitas")) {
+      await expect(element).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};

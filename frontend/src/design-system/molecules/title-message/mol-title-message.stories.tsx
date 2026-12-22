@@ -79,3 +79,14 @@ export const WithBadges: Story = {
     await expect(canvas.getAllByText("Gesperrt")).toHaveLength(2);
   },
 };
+
+export const TitleStruck: Story = {
+  args: { isTitleStruck: true },
+  play: async ({ canvas }) => {
+    for (const title of canvas.getAllByRole("heading", {
+      name: "Noch keine Termine",
+    })) {
+      await expect(title).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};

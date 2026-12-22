@@ -81,3 +81,5 @@ export const end = style({
   flexShrink: 0,
   gap: vars.space.element.compact,
 });
+
+export const struck = style({ textDecorationLine: "line-through" });

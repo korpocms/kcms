@@ -5,6 +5,7 @@ import {
   label as labelText,
   option,
   selected,
+  struck,
   text,
 } from "./atom-list-option.css.ts";
 
@@ -14,12 +15,14 @@ import {
  * onMove, Alt with the up or down arrow moves the entry by one place, so
  * a list that can be reordered by dragging works by keyboard too. `end`
  * shows inside the entry, at the end of its first line, such as badges.
+ * isStruck crosses the label out, such as for something called off.
  */
 export function AtomListOption(props: {
   label: string;
   detail?: string;
   end?: ReactNode;
   isSelected: boolean;
+  isStruck?: boolean;
   onPress: () => void;
   onMove?: (direction: "up" | "down") => void;
 }): ReactElement {
@@ -44,7 +47,11 @@ export function AtomListOption(props: {
       }}
     >
       <span className={text}>
-        <span className={labelText}>{props.label}</span>
+        <span
+          className={`${labelText} ${props.isStruck === true ? struck : ""}`}
+        >
+          {props.label}
+        </span>
         {props.detail !== undefined && (
           <span className={detailText}>{props.detail}</span>
         )}

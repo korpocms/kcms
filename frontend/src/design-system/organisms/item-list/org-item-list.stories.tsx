@@ -148,3 +148,18 @@ export const WithRowActions: Story = {
     await expect(edit).not.toHaveBeenCalled();
   },
 };
+
+export const SelectableStruck: Story = {
+  args: {
+    items: [
+      { id: "e-1", label: "Stammtisch", detail: "Di, 08.12." },
+      { id: "e-2", label: "Convent", detail: "So, 27.12.", isStruck: true },
+    ],
+    onSelect: fn(),
+  },
+  play: async ({ canvas }) => {
+    for (const label of canvas.getAllByText("Convent")) {
+      await expect(label).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};

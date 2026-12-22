@@ -43,3 +43,12 @@ export const Selected: Story = {
     );
   },
 };
+
+export const Struck: Story = {
+  args: { label: "Convent", detail: "So, 27.12.", isStruck: true },
+  play: async ({ canvas }) => {
+    for (const label of canvas.getAllByText("Convent")) {
+      await expect(label).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};
