@@ -16,6 +16,7 @@ use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
+use Kcms\App\Workflows\MembersBirthdaysDirectory;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
@@ -69,6 +70,8 @@ use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
+use Kcms\Features\Birthdays\Domain\PublicApi\BirthdaysFacade;
+use Kcms\Features\Birthdays\Presentation\Api\BirthdaysApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
@@ -604,6 +607,17 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Birthdays facade, or null while no database is configured. It
+     * gets the days of birth from the Members feature.
+     */
+    public function birthdays(): ?BirthdaysFacade
+    {
+        $members = $this->members();
+
+        return null === $members ? null : new BirthdaysFacade(new MembersBirthdaysDirectory($members));
+    }
+
+    /**
      * The Notfallkontakte facade, or null while no database is configured.
      * It asks the Members feature whether a member exists.
      */
@@ -967,6 +981,10 @@ final class Kernel implements Entry
         $bierfamilie = $installed ? $this->bierfamilie() : null;
         if (null !== $bierfamilie) {
             $entries[] = new BierfamilieApiEntry($bierfamilie);
+        }
+        $birthdays = $installed ? $this->birthdays() : null;
+        if (null !== $birthdays) {
+            $entries[] = new BirthdaysApiEntry($birthdays);
         }
         $notfallkontakte = $installed ? $this->notfallkontakte() : null;
         if (null !== $notfallkontakte) {
