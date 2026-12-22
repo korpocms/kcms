@@ -256,10 +256,13 @@ profile through "Mein Profil", others through "Personen".
 
 At the top, a header shows the member's photo, or the initials without
 one, the name, the Spitzname, the status, and every Charge or Amt held in
-the current semester as badges. Buttons write an e-mail and call. Above
-the header, "Zurück zu Personen" leads back to the grid, and "Teilen" at
-the top right opens the device's share sheet with the profile's link, or
-copies the link where the browser has no share sheet.
+the current semester as badges. Buttons write an e-mail and call.
+"Teilen" in the header's top right corner shares the contact as a vCard
+3.0 file with name, Spitzname, birthday, e-mail, phone numbers,
+addresses, and photo: phones open their share sheet, from which iOS and
+Android save the contact; browsers without file sharing download the
+file, which macOS and Windows import. "Zurück zu Personen" above the
+header leads back to the grid.
 
 Below follow the member's own sections:
 

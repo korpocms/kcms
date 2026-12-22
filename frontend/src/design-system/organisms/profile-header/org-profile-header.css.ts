@@ -8,14 +8,8 @@ export const frame = style({
   gap: vars.space.stack.regular,
 });
 
-export const top = style({
-  alignSelf: "stretch",
-  display: "flex",
-  flexWrap: "wrap",
-  gap: vars.space.stack.regular,
-});
-
 export const share = style({
+  alignSelf: "flex-start",
   marginInlineStart: "auto",
 });
 

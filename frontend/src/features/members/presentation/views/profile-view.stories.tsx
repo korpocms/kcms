@@ -131,7 +131,6 @@ const meta = preview.meta({
     ),
     onBack: fn(),
     onShare: fn(),
-    linkCopied: { kind: "none" },
     onEdit: fn(),
     onDialogClose: fn(),
     onDialogSubmit: fn(),

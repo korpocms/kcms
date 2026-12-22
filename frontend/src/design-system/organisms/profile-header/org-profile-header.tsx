@@ -13,7 +13,6 @@ import {
   identity,
   picture,
   share,
-  top,
 } from "./org-profile-header.css.ts";
 
 /**
@@ -21,8 +20,8 @@ import {
  * without one, the name as the page's only first-level heading, an
  * optional nickname, badges such as offices, links that leave the page,
  * such as writing an e-mail. pictureAction, such as changing the photo,
- * sits below the picture. Above the card, backAction, such as returning
- * to a list, sits at the start and shareAction at the end.
+ * sits below the picture; shareAction in the card's top end corner;
+ * backAction, such as returning to a list, above the card.
  */
 export function OrgProfileHeader(props: {
   name: string;
@@ -36,24 +35,13 @@ export function OrgProfileHeader(props: {
 }): ReactElement {
   return (
     <div className={frame}>
-      <div className={top}>
-        {props.backAction !== undefined && (
-          <AtomButton
-            label={props.backAction.label}
-            appearance="secondary"
-            onPress={props.backAction.onPress}
-          />
-        )}
-        {props.shareAction !== undefined && (
-          <div className={share}>
-            <AtomButton
-              label={props.shareAction.label}
-              appearance="secondary"
-              onPress={props.shareAction.onPress}
-            />
-          </div>
-        )}
-      </div>
+      {props.backAction !== undefined && (
+        <AtomButton
+          label={props.backAction.label}
+          appearance="secondary"
+          onPress={props.backAction.onPress}
+        />
+      )}
       <div className={card}>
         <div className={picture}>
           <AtomAvatar
@@ -101,6 +89,15 @@ export function OrgProfileHeader(props: {
                 appearance="button"
               />
             ))}
+          </div>
+        )}
+        {props.shareAction !== undefined && (
+          <div className={share}>
+            <AtomButton
+              label={props.shareAction.label}
+              appearance="secondary"
+              onPress={props.shareAction.onPress}
+            />
           </div>
         )}
       </div>

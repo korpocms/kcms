@@ -19,6 +19,7 @@ import type {
 import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
 import { shrinkPhoto } from "./shrink-photo";
+import { shareVcard, vcardOf } from "./vcard";
 
 /** A member has at most this many addresses. */
 const MAX_ADDRESSES = 4;
@@ -83,9 +84,6 @@ export function useProfileViewModel(
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(NONE);
   const [notice, setNotice] = useState<ProfileNotice>({ kind: "none" });
-  const [linkCopied, setLinkCopied] = useState<
-    { kind: "none" } | { kind: "shown"; key: number }
-  >({ kind: "none" });
   const [hidden, setHidden] = useState<readonly string[]>([]);
   const profile = useQuery(profileQuery(facade, memberId ?? null));
   const found =
@@ -159,20 +157,10 @@ export function useProfileViewModel(
   return {
     state,
     memberId: found?.id,
-    linkCopied,
     onShare: () => {
-      const url = window.location.href;
-      if (navigator.share === undefined) {
-        void navigator.clipboard.writeText(url).then(() =>
-          setLinkCopied((last) => ({
-            kind: "shown",
-            key: last.kind === "shown" ? last.key + 1 : 1,
-          })),
-        );
-        return;
+      if (found !== undefined) {
+        shareVcard(found.name, vcardOf(found, pictureUrl));
       }
-      // Rejects when the person closes the share sheet, which is no failure.
-      navigator.share({ title: found?.name, url }).catch(() => undefined);
     },
     onEdit: (kind: Exclude<ProfileDialog["kind"], "none">) => {
       if (found === undefined) {
