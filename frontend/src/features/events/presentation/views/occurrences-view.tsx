@@ -132,6 +132,9 @@ type Props = {
   onClosePanel: () => void;
 };
 
+/** Separates the semester from the month in view. */
+const SEPARATOR = " · ";
+
 /** Holds the height of a line of text that is still loading. */
 const NO_BREAK_SPACE = "\u00a0";
 
@@ -152,7 +155,7 @@ export function OccurrencesView(props: Props): ReactElement {
       toolbar={
         <OrgPageHeader
           title={occurrences.title}
-          description={semesterLine(props.state.semester, messages)}
+          description={semesterLine(props.state, messages)}
           controls={
             <>
               <AtomToggleGroup
@@ -218,20 +221,21 @@ export function OccurrencesView(props: Props): ReactElement {
 }
 
 /**
- * The semester of the month in view. The line is always there, so the
+ * The semester and the month in view. The line is always there, so the
  * header keeps its height while the user scrolls.
  */
-function semesterLine(
-  semester: OccurrencesState["semester"],
-  messages: Messages,
-): string {
-  switch (semester.kind) {
+function semesterLine(state: OccurrencesState, messages: Messages): string {
+  const month = messages.events.monthTitle(
+    state.currentMonth,
+    state.currentYear,
+  );
+  switch (state.semester.kind) {
     case "loading":
       return NO_BREAK_SPACE;
     case "none":
-      return messages.occurrences.noSemester;
+      return `${messages.occurrences.noSemester}${SEPARATOR}${month}`;
     case "known":
-      return semester.name;
+      return `${state.semester.name}${SEPARATOR}${month}`;
   }
 }
 

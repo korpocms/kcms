@@ -126,7 +126,9 @@ export const List = meta.story({
     const [today] = canvas.getAllByRole("button", { name: "Heute" });
     await userEvent.click(today);
     await expect(args.onToday).toHaveBeenCalledTimes(1);
-    await expect(canvas.getAllByText("WS 2026/27")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText("WS 2026/27 · Dezember 2026")[0],
+    ).toBeVisible();
     const [calendar] = canvas.getAllByRole("radio", { name: "Kalender" });
     await userEvent.click(calendar);
     await expect(args.onViewChange).toHaveBeenCalledWith("calendar");
