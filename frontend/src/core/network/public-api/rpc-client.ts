@@ -113,6 +113,7 @@ function problemOf(response: JsonResponse): ApiProblem {
     status: response.status,
     title:
       typeof details.title === "string" ? details.title : response.statusText,
+    detail: typeof details.detail === "string" ? details.detail : "",
     code: typeof details.code === "number" ? details.code : null,
     errors: invalidFields(details.errors),
     retryAfterSeconds: retryAfterSeconds(response.retryAfter),
