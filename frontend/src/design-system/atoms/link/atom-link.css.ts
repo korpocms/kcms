@@ -16,6 +16,30 @@ export const base = style({
 });
 
 const roleStyles: Record<LinkRole, StyleRule> = {
+  button: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: vars.space.stack.regular,
+    minHeight: vars.size.interaction.regular,
+    paddingBlock: vars.space.stack.tight,
+    paddingInline: vars.space.element.relaxed,
+    border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+    borderRadius: vars.radius.m,
+    backgroundColor: vars.color.surface,
+    boxShadow: vars.shadow.s,
+    color: vars.color.onSurface,
+    fontSize: vars.font.size.label,
+    fontWeight: vars.font.weight.label,
+    lineHeight: vars.font.lineHeight.label,
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+    selectors: {
+      "&[data-hovered], &[data-pressed]": {
+        backgroundColor: vars.color.surfaceHover,
+      },
+    },
+  },
   inline: {
     color: vars.color.primary,
     textDecoration: "underline",

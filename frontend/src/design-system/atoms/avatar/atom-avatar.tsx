@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { avatar } from "./atom-avatar.css.ts";
+import { avatar, sizes } from "./atom-avatar.css.ts";
+import type { AvatarSizeRole } from "./roles/avatar-size-role.ts";
 
 /**
  * A round picture of a person, or the initials of name while there is no
@@ -8,13 +9,15 @@ import { avatar } from "./atom-avatar.css.ts";
 export function AtomAvatar(props: {
   name: string;
   pictureUrl?: string;
+  size?: AvatarSizeRole;
 }): ReactElement {
+  const className = `${avatar} ${sizes[props.size ?? "m"]}`;
   return props.pictureUrl === undefined ? (
-    <span className={avatar} aria-hidden="true">
+    <span className={className} aria-hidden="true">
       {initials(props.name)}
     </span>
   ) : (
-    <img className={avatar} src={props.pictureUrl} alt="" />
+    <img className={className} src={props.pictureUrl} alt="" />
   );
 }
 

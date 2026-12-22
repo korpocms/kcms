@@ -1,5 +1,6 @@
 import {
   Cake,
+  BriefcaseBusiness,
   Calendar,
   Check,
   ChevronDown,
@@ -9,11 +10,19 @@ import {
   ChevronsUpDown,
   CircleExclamationPoint,
   Ellipsis,
+  Download,
+  ImageUp,
   Info,
+  Link,
   ListFilter,
+  Mail,
   Minus,
+  Phone,
   Plus,
   Search,
+  ShieldCheck,
+  Star,
+  UserPlus,
 } from "lucide";
 import type { IconGlyph, IconNode } from "./icon-glyph.ts";
 
@@ -51,6 +60,15 @@ export const glyphs: {
   readonly minus: IconGlyph;
   readonly filter: IconGlyph;
   readonly search: IconGlyph;
+  readonly userPlus: IconGlyph;
+  readonly shieldCheck: IconGlyph;
+  readonly link: IconGlyph;
+  readonly briefcase: IconGlyph;
+  readonly star: IconGlyph;
+  readonly mail: IconGlyph;
+  readonly phone: IconGlyph;
+  readonly download: IconGlyph;
+  readonly imageUp: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -67,6 +85,15 @@ export const glyphs: {
   chevronRight: glyph("chevron-right", ChevronRight),
   chevronDown: glyph("chevron-down", ChevronDown),
   search: glyph("search", Search),
+  userPlus: glyph("user-plus", UserPlus),
+  shieldCheck: glyph("shield-check", ShieldCheck),
+  link: glyph("link", Link),
+  briefcase: glyph("briefcase", BriefcaseBusiness),
+  star: glyph("star", Star),
+  mail: glyph("mail", Mail),
+  phone: glyph("phone", Phone),
+  download: glyph("download", Download),
+  imageUp: glyph("image-up", ImageUp),
 };
 
 /**

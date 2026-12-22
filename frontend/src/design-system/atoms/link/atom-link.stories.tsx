@@ -76,3 +76,16 @@ export const Struck: Story = {
     }
   },
 };
+
+export const Button: Story = {
+  args: {
+    appearance: "button",
+    label: "E-Mail schreiben",
+    href: "mailto:max@example.org",
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "E-Mail schreiben" })[0],
+    ).toHaveAttribute("href", "mailto:max@example.org");
+  },
+};

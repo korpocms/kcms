@@ -70,6 +70,7 @@ export const vars = createThemeContract({
     content: { narrow: null, regular: null, wide: null, sidebar: null },
     menu: { minWidth: null },
     avatar: null,
+    avatarLarge: null,
     page: { minHeight: null },
   },
   motion: {

@@ -1,4 +1,4 @@
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 export const avatar = style({
@@ -6,8 +6,6 @@ export const avatar = style({
   alignItems: "center",
   justifyContent: "center",
   flexShrink: 0,
-  inlineSize: vars.size.avatar,
-  blockSize: vars.size.avatar,
   overflow: "hidden",
   borderRadius: vars.radius.full,
   backgroundColor: vars.color.selected,
@@ -17,4 +15,13 @@ export const avatar = style({
   fontWeight: vars.font.weight.title,
   lineHeight: vars.font.lineHeight.title,
   objectFit: "cover",
+});
+
+export const sizes = styleVariants({
+  m: { inlineSize: vars.size.avatar, blockSize: vars.size.avatar },
+  l: {
+    inlineSize: vars.size.avatarLarge,
+    blockSize: vars.size.avatarLarge,
+    fontSize: vars.font.size.display,
+  },
 });

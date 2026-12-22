@@ -27,3 +27,14 @@ export const Picture: Story = {
     await expect(canvasElement.querySelector("img")).toHaveAttribute("alt", "");
   },
 };
+
+export const Large: Story = {
+  args: { size: "l" },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent(/HN/);
+  },
+};
+
+export const Medium: Story = {
+  args: { size: "m" },
+};

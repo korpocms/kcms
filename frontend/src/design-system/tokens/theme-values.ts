@@ -137,6 +137,8 @@ export type ThemeValues = {
     readonly menu: { readonly minWidth: string };
     /** The width and height of a person's picture in a grid of people. */
     readonly avatar: string;
+    /** The picture of the person a page is about, such as a profile. */
+    readonly avatarLarge: string;
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -231,6 +233,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     },
     menu: { minWidth: size[160] },
     avatar: size[64],
+    avatarLarge: size[128],
     page: { minHeight: viewport.fullHeight },
   },
   motion: {

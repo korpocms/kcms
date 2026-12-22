@@ -9,6 +9,7 @@ export const size = {
   32: "2rem",
   36: "2.25rem",
   64: "4rem",
+  128: "8rem",
   160: "10rem",
   240: "15rem",
   400: "25rem",
