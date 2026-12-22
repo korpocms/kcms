@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Activity\Domain\PublicApi;
+
+/**
+ * A page of technical log entries, newest first.
+ */
+final readonly class LogPage
+{
+    /**
+     * @param list<LogEntryView> $entries at most 50
+     * @param null|int           $next    the before of the next page, or null if there are no older entries
+     */
+    public function __construct(
+        public array $entries,
+        public ?int $next,
+    ) {}
+}

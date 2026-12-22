@@ -35,6 +35,7 @@ use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
+use Kcms\Core\Database\PublicApi\DatabaseLogReader;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -67,6 +68,9 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
+use Kcms\Features\Activity\Presentation\Api\ActivityApiEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
@@ -164,6 +168,8 @@ final class Kernel implements Entry
     private ?RegistrationFacade $registration = null;
 
     private ?EventsFacade $events = null;
+
+    private ?ActivityFacade $activity = null;
 
     /**
      * @param array<string, string> $environment
@@ -731,6 +737,21 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Activity facade, or null while no database is configured. It
+     * reads the log through the reader of the log table (ADR 035).
+     */
+    public function activity(): ?ActivityFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->activity ??= new ActivityFacade(
+            new DatabaseLogReader($persistence),
+            $this->security(),
+            $this->log()->channel('activity'),
+        );
+    }
+
+    /**
      * The Packages facade, or null while no database is configured.
      */
     public function packages(): ?PackagesFacade
@@ -854,7 +875,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1016,6 +1037,10 @@ final class Kernel implements Entry
         $events = $installed ? $this->events() : null;
         if (null !== $events) {
             $entries[] = new EventsApiEntry($events);
+        }
+        $activity = $installed ? $this->activity() : null;
+        if (null !== $activity) {
+            $entries[] = new ActivityApiEntry($activity);
         }
 
         return $entries;

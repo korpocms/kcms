@@ -219,6 +219,27 @@ expired entries; the retention is configurable.
     release (ADR 001). Logging runs from the start, so entries exist
     once the screens arrive.
 
+### Reading the log
+
+-   **Read port:** `Logging` defines the read port `LogReader` next to
+    the sink. `Database` implements it as `DatabaseLogReader` on the log
+    table, and `App/Composition` passes it to the `Activity` feature, so
+    `Logging` still does not depend on `Database`.
+-   **Queries:** a `LogQuery` filters by minimum level, which includes
+    every more severe level, by channel, by a time range, and by
+    correlation ID. The reader also lists the channels of the stored
+    entries, from which the channel filter is chosen.
+-   **Paging:** entries are listed newest first, by descending ID, 50 per
+    page. The next page is read with `before` set to the ID of the last
+    entry of the previous one (keyset paging), so entries written
+    meanwhile neither shift nor repeat a page.
+-   **Permissions:** `activity.log.read` grants the technical view and
+    `activity.events.read` the activity view. Administrators hold both;
+    groups may be granted them.
+-   **Indexes:** the log table carries indexes on `level` and `channel`.
+    An InnoDB secondary index carries the primary key, so each serves a
+    filter on its column with the newest IDs first.
+
 ### Interfaces
 
 -   `Logging` implements PSR-3's `LoggerInterface`, so libraries such as
@@ -288,8 +309,8 @@ plugins compatible without it.
 
 -   The correlation ID is created per request and per job run, and is
     returned to the frontend so its entries share it.
--   The log table carries indexes on `time`, `event`, `actor`,
-    `correlation`, and `expires_at`.
+-   The log table carries indexes on `time`, `level`, `channel`,
+    `event`, `actor`, `correlation`, and `expires_at`.
 -   Libraries that log through PSR-3 get a channel of their own, such as
     `doctrine`.
 -   The frontend sink keeps its batch small and drops entries when the
@@ -328,6 +349,12 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Read the log through    Project stakeholders
+                          the port LogReader with
+                          keyset paging; name the
+                          two permissions; index
+                          level and channel
+
   2026-12-21              Log failures as         Project stakeholders
                           structured values;
                           stack traces only for
