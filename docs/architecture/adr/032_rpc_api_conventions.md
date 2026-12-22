@@ -11,7 +11,9 @@
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [029_spec_first_api.md](./029_spec_first_api.md);
     [030_session_and_login.md](./030_session_and_login.md);
-    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md)
+    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
 
 ## Context
 
@@ -73,6 +75,12 @@ Adopt option 2.
     `POST /api/v1/access.applications.accept`.
 -   The request is a JSON object, also when it is empty (`{}`). The
     successful response is a JSON object.
+-   **Uploads:** an operation that the spec and its registration mark
+    as an upload takes `multipart/form-data` instead: a part `meta` with
+    the JSON object of its request and a part `file` with the bytes,
+    such as `files.upload` (ADR 040). Every other operation refuses
+    multipart bodies with `400`. A file larger than the host's limit
+    answers `413`. The response stays a JSON object.
 -   Feature and operation names are lower camel case, separated by dots.
 -   Plugin operations are mounted under the plugin's ID as ADR 011
     defines: `POST /api/plugins/<plugin-id>/v<n>/<area>.<operation>`,
@@ -81,8 +89,8 @@ Adopt option 2.
     with versions or feature operations.
 -   No other method is accepted under `/api/`. Other methods receive
     `405`.
--   The API never delivers files. Files are delivered through a separate
-    GET entry outside `/api/` (ADR 019).
+-   The API never delivers files. Files are delivered through the
+    separate GET entry `/content/` outside `/api/` (ADR 041).
 
 ### Versions
 
@@ -103,7 +111,7 @@ HTTP status codes describe technical outcomes:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | The body is not valid JSON or does not match the request schema. |
+| `400` | The body is not valid JSON or does not match the request schema, or is multipart for an operation that is not an upload. |
 | `401` | The operation needs a session and there is none. |
 | `403` | The principal lacks the permission for the operation (ADR 027) or the `Origin` check fails (ADR 030). A record the caller may not see answers like a missing one instead (ADR 039). |
 | `404` | The operation or its version does not exist. |
@@ -185,7 +193,8 @@ rendered by PHP without the API.
 
 ### Neutral Consequences
 
--   Files need their own GET entry outside the API.
+-   Files need their own GET entry outside the API (ADR 041).
+-   Uploads are the only requests that are not JSON.
 
 ## Implementation Notes
 
@@ -225,6 +234,12 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Accept                  Project stakeholders
+                          `multipart/form-data`
+                          for operations marked
+                          as uploads; deliver
+                          files through
+                          /content/ (ADR 041)
   2026-12-22              Answer hidden records   Project stakeholders
                           like missing ones (ADR
                           039)
