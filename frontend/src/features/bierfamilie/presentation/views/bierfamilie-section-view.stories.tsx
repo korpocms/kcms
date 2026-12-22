@@ -81,7 +81,9 @@ export const Viewing = meta.story({
     await expect(
       canvas.getAllByRole("link", { name: "Bernd Bursch" })[0],
     ).toHaveAttribute("href", "/app/profile/m-2");
-    await expect(canvas.getAllByText("seit 01.05.24")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText("Leibbursch · seit 01.05.24")[0],
+    ).toBeVisible();
     await expect(canvas.getAllByText("Fritz Fux")[0]).toBeVisible();
     await expect(
       canvas.queryAllByRole("button", { name: "Bearbeiten" }),

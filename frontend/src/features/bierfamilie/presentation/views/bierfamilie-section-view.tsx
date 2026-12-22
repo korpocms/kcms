@@ -84,8 +84,7 @@ export type BierfamilieSectionState = {
 
 type Messages = (typeof bierfamilieMessages)["de-DE"];
 
-const LEIBBURSCH_GROUP = "leibbursch";
-const LEIBFUECHSE_GROUP = "leibfuechse";
+const BIERFAMILIE_GROUP = "bierfamilie";
 /** The value of the option without a Leibbursch. */
 const NO_LEIBBURSCH = "";
 
@@ -139,18 +138,22 @@ function section(props: Props, messages: Messages, format: Format): ReactNode {
             <OrgPersonGrid
               label={messages.section.title}
               emptyText={messages.section.empty}
+              layout="row"
               groups={[
                 {
-                  id: LEIBBURSCH_GROUP,
-                  title: messages.section.leibbursch,
-                  people: leibbursch(state.leibbursch, props, messages, format),
-                },
-                {
-                  id: LEIBFUECHSE_GROUP,
-                  title: messages.section.leibfuechse,
-                  people: state.leibfuechse.map((relative) =>
-                    person(relative, props.profileHref, messages, format),
-                  ),
+                  id: BIERFAMILIE_GROUP,
+                  people: [
+                    ...leibbursch(state.leibbursch, props, messages, format),
+                    ...state.leibfuechse.map((relative) =>
+                      person(
+                        relative,
+                        messages.section.leibfux,
+                        props.profileHref,
+                        messages,
+                        format,
+                      ),
+                    ),
+                  ],
                 },
               ]}
             />
@@ -170,12 +173,21 @@ function leibbursch(
     case "none":
       return [];
     case "set":
-      return [person(state.relative, props.profileHref, messages, format)];
+      return [
+        person(
+          state.relative,
+          messages.section.leibbursch,
+          props.profileHref,
+          messages,
+          format,
+        ),
+      ];
   }
 }
 
 function person(
   relative: RelativeState,
+  relation: string,
   profileHref: Props["profileHref"],
   messages: Messages,
   format: Format,
@@ -184,7 +196,8 @@ function person(
     id: relative.memberId,
     name: relative.name,
     href: profileHref(relative.memberId),
-    detail: messages.section.since(
+    detail: messages.section.relation(
+      relation,
       format.date(new Date(`${relative.since}T00:00`), "short"),
     ),
   };

@@ -39,3 +39,29 @@ export const card = style({
   backgroundColor: vars.color.surface,
   textAlign: "center",
 });
+
+// Rows hold the name and detail side by side with the picture, so they
+// need wider columns than cards.
+export const rows = style([
+  cards,
+  {
+    gridTemplateColumns: `repeat(auto-fill, minmax(${vars.size.content.sidebar}, 1fr))`,
+  },
+]);
+
+export const row = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.regular,
+  padding: vars.space.element.regular,
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.color.surface,
+});
+
+export const rowText = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  minWidth: 0,
+});

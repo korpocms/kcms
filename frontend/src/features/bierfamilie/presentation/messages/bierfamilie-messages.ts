@@ -9,9 +9,10 @@ export const bierfamilieMessages = defineCatalog({
     section: {
       title: "Bierfamilie",
       leibbursch: "Leibbursch",
-      leibfuechse: "Leibfüchse",
+      leibfux: "Leibfux",
       empty: "Noch kein Leibbursch und keine Leibfüchse eingetragen.",
-      since: (date: string) => `seit ${date}`,
+      relation: (relation: string, date: string) =>
+        `${relation} · seit ${date}`,
       edit: "Bearbeiten",
       loading: "Wird geladen …",
       loadFailed: "Die Bierfamilie konnte nicht geladen werden.",

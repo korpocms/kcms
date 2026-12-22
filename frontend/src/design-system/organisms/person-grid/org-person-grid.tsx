@@ -9,7 +9,16 @@ import {
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
-import { card, cards, filterBar, grid, group } from "./org-person-grid.css.ts";
+import {
+  card,
+  cards,
+  filterBar,
+  grid,
+  group,
+  row,
+  rows,
+  rowText,
+} from "./org-person-grid.css.ts";
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
@@ -40,7 +49,9 @@ export type PersonGridGroup = {
  * People as cards in as many columns as fit, in groups in the order
  * given, or emptyText when no group has anyone. With filter, a filter
  * menu sits above them. With loadingLabel, placeholder cards stand in
- * for the people and read the label to assistive technology.
+ * for the people and read the label to assistive technology. Layout row
+ * shows each person as a compact row, small picture beside the name, for
+ * a few people inside a section; card is the default.
  */
 export function OrgPersonGrid(props: {
   label: string;
@@ -52,7 +63,9 @@ export function OrgPersonGrid(props: {
     reset: { label: string; onReset: () => void };
   };
   loadingLabel?: string;
+  layout?: "card" | "row";
 }): ReactElement {
+  const layout = props.layout ?? "card";
   const shown = props.groups.filter((entry) => entry.people.length > 0);
   return (
     <div className={grid}>
@@ -76,14 +89,23 @@ export function OrgPersonGrid(props: {
         <AtomText text={props.emptyText} font="body" color="muted" />
       ) : (
         shown.map((entry) => (
-          <Group key={entry.id} group={entry} label={props.label} />
+          <Group
+            key={entry.id}
+            group={entry}
+            label={props.label}
+            layout={layout}
+          />
         ))
       )}
     </div>
   );
 }
 
-function Group(props: { group: PersonGridGroup; label: string }): ReactElement {
+function Group(props: {
+  group: PersonGridGroup;
+  label: string;
+  layout: "card" | "row";
+}): ReactElement {
   const title = props.group.title;
   return (
     <div className={group}>
@@ -94,24 +116,49 @@ function Group(props: { group: PersonGridGroup; label: string }): ReactElement {
           element="h2"
         />
       )}
-      <ul className={cards} aria-label={title ?? props.label}>
-        {props.group.people.map((person) => (
-          <li key={person.id} className={card}>
-            <AtomAvatar name={person.name} pictureUrl={person.pictureUrl} />
-            <AtomLink label={person.name} href={person.href} />
-            {person.nickname !== undefined && (
-              <AtomText text={person.nickname} font="body" color="muted" />
-            )}
-            {person.detail !== undefined && (
-              <AtomText text={person.detail} font="body-small" color="muted" />
-            )}
-            {person.badge !== undefined && (
-              <AtomBadge label={person.badge.label} tone={person.badge.tone} />
-            )}
-          </li>
-        ))}
+      <ul
+        className={props.layout === "row" ? rows : cards}
+        aria-label={title ?? props.label}
+      >
+        {props.group.people.map((person) =>
+          props.layout === "row" ? (
+            <li key={person.id} className={row}>
+              <AtomAvatar
+                name={person.name}
+                pictureUrl={person.pictureUrl}
+                size="s"
+              />
+              <div className={rowText}>
+                <Details person={person} />
+              </div>
+            </li>
+          ) : (
+            <li key={person.id} className={card}>
+              <AtomAvatar name={person.name} pictureUrl={person.pictureUrl} />
+              <Details person={person} />
+            </li>
+          ),
+        )}
       </ul>
     </div>
+  );
+}
+
+function Details(props: { person: PersonGridPerson }): ReactElement {
+  const person = props.person;
+  return (
+    <>
+      <AtomLink label={person.name} href={person.href} />
+      {person.nickname !== undefined && (
+        <AtomText text={person.nickname} font="body" color="muted" />
+      )}
+      {person.detail !== undefined && (
+        <AtomText text={person.detail} font="body-small" color="muted" />
+      )}
+      {person.badge !== undefined && (
+        <AtomBadge label={person.badge.label} tone={person.badge.tone} />
+      )}
+    </>
   );
 }
 
