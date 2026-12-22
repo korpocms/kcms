@@ -102,10 +102,13 @@ script; do not adopt option 3.
 -   The Verbindlichkeit of an event is member information: responses
     contain it only for principals with `events.internal.view`.
 -   The management lists events by a date range and searches all
-    events; it has no semester filter. The website's lower bound for
-    visitors who are not logged in will take the semester periods
-    through an extension port, implemented in `App/Workflows` with the
-    facade of the Semesters feature, once the website page is built.
+    events; it has no semester filter. Semester periods come through an
+    extension port, implemented in `App/Workflows` with the facade of
+    the Semesters feature, which lends `semesters.view` to everyone who
+    may see events. The dates of a range carry the semesters that
+    overlap it, so the page names the semester of the month in view;
+    the website's lower bound for visitors who are not logged in will
+    use the same port.
 
 ### Data
 
@@ -309,6 +312,9 @@ for the number of events a Verbindung has.
                           shown; show only the
                           personal feed in the
                           settings
+  2026-12-22              Name the semesters of   Project stakeholders
+                          the shown dates through
+                          the semester port
   2026-12-22              Always grant            Project stakeholders
                           events.view; add
                           events.internal.view;
