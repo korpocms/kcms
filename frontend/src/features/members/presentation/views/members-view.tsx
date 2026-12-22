@@ -56,7 +56,11 @@ export type AccountChoiceOption =
  * A change that went wrong and stays in place until the next one:
  * refused by the server, or failed.
  */
-export type ChangeNotice = "none" | "refused" | "failed";
+export type ChangeNotice =
+  | "none"
+  | "refused"
+  | "account-needs-member"
+  | "failed";
 
 /**
  * The success toast of the last change that was done: what it did, and a
@@ -880,6 +884,10 @@ function changeNotice(notice: ChangeNotice, messages: Messages): ReactNode {
       return null;
     case "refused":
       return <MolNotice tone="danger" text={messages.common.refused} />;
+    case "account-needs-member":
+      return (
+        <MolNotice tone="danger" text={messages.common.accountNeedsMember} />
+      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.failed} />;
   }
@@ -894,6 +902,7 @@ function fieldsNotice(notice: ChangeNotice, messages: Messages): ReactNode {
     case "refused":
       return <MolNotice tone="danger" text={messages.members.fieldsRefused} />;
     case "none":
+    case "account-needs-member":
     case "failed":
       return changeNotice(notice, messages);
   }
@@ -907,6 +916,7 @@ function accountNotice(notice: ChangeNotice, messages: Messages): ReactNode {
     case "refused":
       return <MolNotice tone="danger" text={messages.members.accountRefused} />;
     case "none":
+    case "account-needs-member":
     case "failed":
       return changeNotice(notice, messages);
   }

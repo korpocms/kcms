@@ -212,7 +212,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Delete a member.
-     * @description Deletes the member and its status changes. Needs members.manage.
+     * @description Deletes the member and its status changes. Needs members.manage. The account of the member must not be left without one unless it is an administrator or blocked.
      */
     readonly post: operations["v1/members.delete"];
     readonly delete?: never;
@@ -1164,7 +1164,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. AccountNeedsMember: the member's account is active and no administrator, so it must keep its member. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -1335,7 +1335,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. UnknownAccount: no account has this ID. AccountLinked: the account is linked to another member. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. UnknownAccount: no account has this ID. AccountLinked: the account is linked to another member. AccountNeedsMember: the account linked so far is active and no administrator, so it must keep its member. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

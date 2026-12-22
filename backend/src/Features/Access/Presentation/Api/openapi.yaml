@@ -179,7 +179,7 @@ paths:
           $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
         "422":
           description: >-
-            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account.
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. NoMember: the account is active and has no member, so it must stay an administrator.
           content:
             application/problem+json:
               schema:
@@ -211,7 +211,7 @@ paths:
           $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
         "422":
           description: >-
-            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account.
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. NoMember: the account has no member, so only an administrator is unblocked.
           content:
             application/problem+json:
               schema:
@@ -547,6 +547,7 @@ components:
         - 9
         - 10
         - 11
+        - 12
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
@@ -559,6 +560,7 @@ components:
         - MailUnavailable
         - AccountHasPassword
         - AccountBlocked
+        - NoMember
     Session:
       type: object
       description: The caller of the request.

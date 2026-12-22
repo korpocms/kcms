@@ -360,6 +360,25 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(self::problem(7, 'The account is linked to another member.'), self::body($this->call('v1/members.account.set', ['memberId' => $second, 'accountId' => $account], $this->token)));
     }
 
+    public function testOnlyAdministratorsLoseTheirMember(): void
+    {
+        $member = $this->newMember('Max', 'Muster');
+        $account = 'test-user-'.bin2hex(random_bytes(8));
+        $this->persistence->connection()->executeStatement(
+            'INSERT INTO access_user (id, email, display_name, created_at) VALUES (?, ?, ?, ?)',
+            [$account, 'max@verein.example', 'Max', gmdate('Y-m-d H:i:s')],
+        );
+        $this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => $account], $this->token);
+        $needsMember = self::problem(22, 'Only administrators may use the CMS without a member.');
+
+        self::assertSame($needsMember, self::body($this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => null], $this->token)));
+        self::assertSame($needsMember, self::body($this->call('v1/members.delete', ['id' => $member], $this->token)));
+
+        $this->call('v1/access.users.setBlocked', ['id' => $account, 'blocked' => true], $this->token);
+        self::assertNull(self::body($this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => null], $this->token))['accountId']);
+        self::assertSame(422, $this->call('v1/access.users.setBlocked', ['id' => $account, 'blocked' => false], $this->token)->status);
+    }
+
     public function testRefusedFieldsAnswerWithTheReasonOfTheirFeature(): void
     {
         $first = $this->newMember('Karl', 'Kartell');

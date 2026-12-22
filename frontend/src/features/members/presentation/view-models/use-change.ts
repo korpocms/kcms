@@ -61,7 +61,7 @@ export function useChange(): {
             }));
             after.onDone?.();
           } else {
-            setNotice("refused");
+            setNotice(outcome);
           }
           after.onEnd?.();
         },

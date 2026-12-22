@@ -41,6 +41,7 @@ final readonly class UsersSetBlockedController implements OperationHandler
                     SetBlockedRefused::UnknownUser => UsersModel::unknownUser(),
                     SetBlockedRefused::LastAdministrator => UsersModel::lastAdministrator(),
                     SetBlockedRefused::OwnAccount => UsersModel::ownAccount(),
+                    SetBlockedRefused::NoMember => UsersModel::noMember(),
                     SetBlockedRefused::DatabaseFailed => Problem::internalError(),
                 },
             };

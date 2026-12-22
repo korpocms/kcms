@@ -12,6 +12,8 @@ export const membersMessages = defineCatalog({
       deleted: "Gelöscht.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
+      accountNeedsMember:
+        "Das ging nicht: Ohne Mitglied darf nur ein Administrator das CMS nutzen. Sperre das Konto zuerst oder mache es zum Administrator.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",
       cancel: "Abbrechen",

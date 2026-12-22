@@ -20,6 +20,7 @@ use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
 use Kcms\Features\Access\DataAccess\Entities\PasswordLinkEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
 use Kcms\Features\Access\DataAccess\Mail\SmtpPasswordLinkMailer;
+use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
@@ -74,6 +75,7 @@ final class AccessAssembly
         private readonly array $permissionSources,
         private readonly array $grantablePermissions,
         private readonly array $impliedPermissions = [],
+        private readonly ?MemberLink $memberLink = null,
     ) {}
 
     /**
@@ -126,7 +128,7 @@ final class AccessAssembly
 
     public function accounts(): AccountService
     {
-        return new AccountService($this->users(), new PasswordPolicy(), $this->hasher(), $this->clock, new LastAdministratorRule());
+        return new AccountService($this->users(), new PasswordPolicy(), $this->hasher(), $this->clock, new LastAdministratorRule(), $this->memberLink);
     }
 
     public function passwordLinks(): PasswordLinkService

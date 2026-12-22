@@ -14,6 +14,9 @@ enum SetBlockedRefused implements SetBlockedFailure
     /** Nobody changes the administration or block of their own account. */
     case OwnAccount;
 
+    /** Only administrators may use the CMS without a member (PRD 005). */
+    case NoMember;
+
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
 }

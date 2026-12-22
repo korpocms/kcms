@@ -226,9 +226,10 @@ export type MemberFieldGroupView = {
 };
 
 /**
- * How a change ended: done, or refused by the server.
+ * How a change ended: done, or refused by the server, which names the
+ * refusal when the member's account may not lose its member (PRD 005).
  */
-export type MembersChangeOutcome = "done" | "refused";
+export type MembersChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
  * How saving ended: done with the ID of the saved one, or refused.

@@ -367,6 +367,7 @@ function notice(notice: ChangeNotice, messages: Messages): ReactNode {
     case "none":
       return null;
     case "refused":
+    case "account-needs-member":
       return <MolNotice tone="danger" text={messages.common.refused} />;
     case "failed":
       return <MolNotice tone="danger" text={messages.common.failed} />;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 
+use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure;
@@ -99,6 +100,34 @@ final class AccountServiceTest extends TestCase
         self::assertNotNull($this->users->users['u-ben']->adminAt);
         self::assertNotNull($this->users->users[$anna->id]->blockedAt);
         self::assertNull($this->users->users[$anna->id]->adminAt);
+    }
+
+    public function testOnlyAdministratorsUseTheCmsWithoutAMember(): void
+    {
+        $linked = ['u-ben'];
+        $accounts = new AccountService($this->users, new PasswordPolicy(), new PasswordHasher(), new FrozenClock(), new LastAdministratorRule(), new class($linked) implements MemberLink {
+            /** @param list<string> $linked */
+            public function __construct(private array $linked) {}
+
+            public function hasMember(string $userId): bool
+            {
+                return in_array($userId, $this->linked, true);
+            }
+        });
+        $this->firstAdministrator('anna@verein.example', 'Anna');
+        $now = new \DateTimeImmutable();
+        self::assertNull($this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, $now, $now)));
+        self::assertNull($this->users->add(new User('u-carl', 'carl@verein.example', 'Carl', null, null, $now, $now)));
+        self::assertNull($this->users->add(new User('u-dora', 'dora@verein.example', 'Dora', null, $now, null, $now)));
+
+        self::assertSame(SetAdministratorFailure::NoMember, $accounts->setAdministrator('u-carl', false, false));
+        self::assertSame(SetBlockedFailure::NoMember, $accounts->setBlocked('u-dora', false, false));
+        self::assertNull($accounts->setAdministrator('u-ben', false, false));
+        self::assertNull($accounts->setBlocked('u-carl', true, false));
+        self::assertNull($accounts->setAdministrator('u-carl', false, false));
+
+        self::assertNotNull($this->users->users['u-dora']->blockedAt);
+        self::assertNull($this->users->users['u-carl']->adminAt);
     }
 
     public function testNobodyChangesTheirOwnAccount(): void

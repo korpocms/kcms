@@ -23,6 +23,7 @@ use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
+use Kcms\Features\Members\Domain\Extensions\NeedsMemberFailure;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
@@ -422,7 +423,9 @@ final class MembersFacade
     }
 
     /**
-     * Links the account to the member, or removes the link with null.
+     * Links the account to the member, or removes the link with null. The
+     * account linked so far keeps the member unless it may use the CMS
+     * without one (PRD 005).
      */
     #[\NoDiscard]
     public function linkAccount(string $memberId, ?string $accountId): LinkAccountFailure|MemberDetails
@@ -441,6 +444,16 @@ final class MembersFacade
         $known = array_map(static fn (DirectoryAccount $account): string => $account->id, $accounts);
         if (null !== $accountId && !in_array($accountId, $known, true)) {
             return LinkAccountRefused::UnknownAccount;
+        }
+        $current = $this->assembly()->members()->member($memberId);
+        if (!$current instanceof ServiceMemberFailure && $current->userRef !== $accountId) {
+            $released = $this->mayRelease($current->userRef);
+            if ($released instanceof NeedsMemberFailure) {
+                return LinkAccountRefused::AccountsUnavailable;
+            }
+            if (!$released) {
+                return LinkAccountRefused::AccountNeedsMember;
+            }
         }
         $refused = $this->assembly()->members()->linkAccount($memberId, $accountId);
         if (null !== $refused) {
@@ -810,7 +823,8 @@ final class MembersFacade
 
     /**
      * Deletes the member with their photo, then tells the deletion
-     * listeners. Failures after the member is deleted are logged only.
+     * listeners. Failures after the member is deleted are logged only. A
+     * member whose account may not use the CMS without one stays (PRD 005).
      */
     #[\NoDiscard]
     public function deleteMember(string $id): ?DeleteMemberFailure
@@ -818,6 +832,16 @@ final class MembersFacade
         $denied = $this->security->require(MembersPermission::Manage);
         if (null !== $denied) {
             return new DeleteMemberDenied($denied->principalIsAnonymous);
+        }
+        $member = $this->assembly()->members()->member($id);
+        if (!$member instanceof ServiceMemberFailure) {
+            $released = $this->mayRelease($member->userRef);
+            if ($released instanceof NeedsMemberFailure) {
+                return DeleteMemberRefused::DatabaseFailed;
+            }
+            if (!$released) {
+                return DeleteMemberRefused::AccountNeedsMember;
+            }
         }
         $refused = $this->assembly()->members()->deleteMember($id);
         if (null !== $refused) {
@@ -1073,6 +1097,21 @@ final class MembersFacade
      * The permission to change the profile data of a member: the own one
      * for the caller's own member (ADR 036).
      */
+    /**
+     * Whether the account may lose its member: only administrators may
+     * use the CMS without one (PRD 005).
+     */
+    #[\NoDiscard]
+    private function mayRelease(?string $accountId): bool|NeedsMemberFailure
+    {
+        if (null === $accountId || null === $this->accounts) {
+            return true;
+        }
+        $needs = $this->accounts->needsMember($accountId);
+
+        return $needs instanceof NeedsMemberFailure ? $needs : !$needs;
+    }
+
     private function ownOrAny(string $memberId): MembersPermission
     {
         $own = in_array(self::OWN_MEMBER_GROUP.$memberId, $this->security->principal()->groupReferences, true);

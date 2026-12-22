@@ -209,9 +209,10 @@ export type MemberStatus = {
 
 /**
  * How a change ended: done, or refused by the server, for example because
- * a status change still uses a status.
+ * a status change still uses a status, or because the member's account
+ * may not lose its member (PRD 005).
  */
-export type ChangeOutcome = "done" | "refused";
+export type ChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
  * How saving ended: done with the ID of the saved one, or refused.

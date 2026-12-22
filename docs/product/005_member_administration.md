@@ -31,8 +31,11 @@ in the current semester.
 
 A member is a person of the association. An account is a login. An
 account may be linked to at most one member, and a member to at most one
-account. Accounts without a member, such as an external webmaster, hold
-only the always-granted permissions unless they are administrators.
+account. Only administrators may use the CMS without a member, such as
+an external webmaster. Every other active account belongs to a member:
+removing its link, deleting its member, taking administration from it,
+or unblocking it without a member is refused. A blocked account may
+lose its member, since it cannot log in.
 
 Those who manage members link an account to a member on the member's
 details page in the management area, choosing among the accounts not

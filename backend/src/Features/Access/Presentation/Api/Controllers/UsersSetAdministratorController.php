@@ -41,6 +41,7 @@ final readonly class UsersSetAdministratorController implements OperationHandler
                     SetAdministratorRefused::UnknownUser => UsersModel::unknownUser(),
                     SetAdministratorRefused::LastAdministrator => UsersModel::lastAdministrator(),
                     SetAdministratorRefused::OwnAccount => UsersModel::ownAccount(),
+                    SetAdministratorRefused::NoMember => UsersModel::noMember(),
                     SetAdministratorRefused::DatabaseFailed => Problem::internalError(),
                 },
             };
