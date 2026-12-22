@@ -22,6 +22,7 @@ use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
 use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure;
@@ -129,6 +130,29 @@ final readonly class SqlSemesterStore implements SemesterStore
         );
 
         return null === $rows ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure
+    {
+        $rows = $this->fetchAll(
+            'Positions of the member not read',
+            'SELECT p.*, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on, s.ends_on FROM semesters_assignment a
+            JOIN semesters_position p ON p.id = a.position_id
+            JOIN semesters_semester s ON s.id = a.semester_id
+            WHERE a.member_ref = ?
+            ORDER BY s.starts_on, p.sort_order, p.display_name, p.id',
+            [$memberRef],
+        );
+
+        return null === $rows ? PositionsOfMemberFailure::DatabaseFailed : array_map(
+            static fn (array $row): array => [
+                new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::string($row, 'ends_on')),
+                self::positionOf($row),
+                '1' === self::string($row, 'is_discharged'),
+            ],
+            $rows,
+        );
     }
 
     #[\NoDiscard]

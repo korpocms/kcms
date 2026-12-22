@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Semesters\Domain\PublicApi;
 
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
+use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
@@ -25,6 +28,7 @@ use Kcms\Features\Semesters\Domain\Internal\IsArchivedFailure as ServiceIsArchiv
 use Kcms\Features\Semesters\Domain\Internal\OwnMember;
 use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsHeldOnFailure as ServicePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Internal\PositionsOfMemberFailure as ServicePositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Internal\RemoveAssignmentFailure as ServiceRemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
@@ -53,6 +57,8 @@ final class SemestersFacade
         private readonly Security $security,
         private readonly LoggerInterface $logger,
         private readonly MemberDirectory $members,
+        // ponytail: defaults until the Kernel passes its clock.
+        private readonly Clock $clock = new SystemClock(),
     ) {}
 
     /**
@@ -157,6 +163,41 @@ final class SemestersFacade
         $positions = $this->assembly()->semesters()->positionsHeldOn($memberRef, $day);
 
         return $positions instanceof ServicePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    /**
+     * Every position the member held, for the member's profile. Every
+     * logged-in user may read it.
+     *
+     * @return list<MemberPositionView>|PositionsOfMemberFailure ordered by the semester's start
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            return new PositionsOfMemberDenied(true);
+        }
+        $held = $this->assembly()->semesters()->positionsOfMember($memberRef);
+        if ($held instanceof ServicePositionsOfMemberFailure) {
+            return PositionsOfMemberUnavailable::DatabaseFailed;
+        }
+        $today = $this->clock->now()->setTimezone(InstanceTimeZone::zone())->format('Y-m-d');
+
+        return array_map(
+            static fn (array $entry): MemberPositionView => new MemberPositionView(
+                $entry[0]->displayName,
+                $entry[0]->startsOn,
+                $entry[0]->endsOn,
+                $entry[1]->id,
+                $entry[1]->displayName,
+                $entry[1]->isCharge,
+                $entry[2],
+                $entry[0]->startsOn <= $today && $today <= $entry[0]->endsOn,
+            ),
+            $held,
+        );
     }
 
     /**

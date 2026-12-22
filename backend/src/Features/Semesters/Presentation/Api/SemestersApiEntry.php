@@ -15,6 +15,7 @@ use Kcms\Features\Semesters\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsArchiveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsDeleteController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsListController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsOfMemberController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsReorderController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsSaveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersDeleteController;
@@ -39,6 +40,7 @@ final readonly class SemestersApiEntry implements ApiRoutes
         $operations->register('v1/semesters.positions.save', fn (): OperationHandler => new PositionsSaveController($this->semesters));
         $operations->register('v1/semesters.positions.reorder', fn (): OperationHandler => new PositionsReorderController($this->semesters));
         $operations->register('v1/semesters.positions.archive', fn (): OperationHandler => new PositionsArchiveController($this->semesters));
+        $operations->register('v1/semesters.positions.ofMember', fn (): OperationHandler => new PositionsOfMemberController($this->semesters));
         $operations->register('v1/semesters.positions.delete', fn (): OperationHandler => new PositionsDeleteController($this->semesters));
         $operations->register('v1/semesters.assignments.add', fn (): OperationHandler => new AssignmentsAddController($this->semesters));
         $operations->register('v1/semesters.assignments.remove', fn (): OperationHandler => new AssignmentsRemoveController($this->semesters));

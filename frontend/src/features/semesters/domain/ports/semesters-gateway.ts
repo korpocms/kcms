@@ -1,6 +1,7 @@
 import type {
   ChangeOutcome,
   MemberChoice,
+  MemberPosition,
   Position,
   SaveOutcome,
   Semester,
@@ -34,6 +35,7 @@ export type SemestersGateway = {
     readonly isArchived: boolean;
   }): Promise<ChangeOutcome>;
   deletePosition(id: string): Promise<ChangeOutcome>;
+  positionsOfMember(memberId: string): Promise<readonly MemberPosition[]>;
   addAssignment(assignment: {
     readonly semesterId: string;
     readonly positionId: string;

@@ -52,6 +52,15 @@ interface SemesterStore
     #[\NoDiscard]
     public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure;
 
+    /**
+     * Every position the member held in any semester, with whether the
+     * assignment is discharged.
+     *
+     * @return list<array{Semester, Position, bool}>|PositionsOfMemberFailure ordered by the semester's start, then by sort order and display name
+     */
+    #[\NoDiscard]
+    public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure;
+
     #[\NoDiscard]
     public function savePosition(Position $position): ?SavePositionFailure;
 

@@ -41,6 +41,20 @@ export type PositionEntry = {
 };
 
 /**
+ * A position a member held in a semester, which is current when it
+ * includes today.
+ */
+export type MemberPositionEntry = {
+  readonly semesterName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly positionId: string;
+  readonly positionName: string;
+  readonly isCharge: boolean;
+  readonly isCurrent: boolean;
+};
+
+/**
  * A member that can hold a position.
  */
 export type MemberChoiceEntry = {
@@ -98,6 +112,8 @@ export type SemestersFacade = {
     isArchived: boolean,
   ): Promise<SemestersChangeOutcome>;
   deletePosition(id: string): Promise<SemestersChangeOutcome>;
+  /** Every position the member held, ordered by the semester's start. */
+  positionsOfMember(memberId: string): Promise<readonly MemberPositionEntry[]>;
   addAssignment(
     semesterId: string,
     positionId: string,
@@ -147,6 +163,7 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
     archivePosition: (id, isArchived) =>
       gateway().archivePosition({ id, isArchived }),
     deletePosition: (id) => gateway().deletePosition(id),
+    positionsOfMember: (memberId) => gateway().positionsOfMember(memberId),
     addAssignment: (semesterId, positionId, memberId) =>
       gateway().addAssignment({ semesterId, positionId, memberId }),
     removeAssignment: (semesterId, positionId, memberId) =>

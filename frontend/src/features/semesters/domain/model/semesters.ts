@@ -46,6 +46,20 @@ export type Position = {
 };
 
 /**
+ * A position a member held in a semester, which is current when it
+ * includes today.
+ */
+export type MemberPosition = {
+  readonly semesterName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly positionId: string;
+  readonly positionName: string;
+  readonly isCharge: boolean;
+  readonly isCurrent: boolean;
+};
+
+/**
  * A member that can hold a position.
  */
 export type MemberChoice = {

@@ -28,6 +28,16 @@ export function positionsQuery(facade: SemestersFacade) {
   });
 }
 
+export function memberPositionsQuery(
+  facade: SemestersFacade,
+  memberId: string,
+) {
+  return queryOptions({
+    queryKey: [...SEMESTERS_QUERY_KEY, "memberPositions", memberId],
+    queryFn: () => facade.positionsOfMember(memberId),
+  });
+}
+
 export function memberChoicesQuery(facade: SemestersFacade) {
   return queryOptions({
     queryKey: [...SEMESTERS_QUERY_KEY, "members"],

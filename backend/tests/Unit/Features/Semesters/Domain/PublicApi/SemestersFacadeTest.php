@@ -25,6 +25,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentRefused;
@@ -120,6 +121,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
+        self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
         self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior', 'x', true));
         self::assertSame(SavePositionRefused::AbbreviationMissing, $facade->savePosition(null, 'Senior', ' ', true), 'The Kürzel is checked before the database.');
         self::assertSame(ReorderPositionsUnavailable::DatabaseFailed, $facade->reorderPositions(['p-1']));

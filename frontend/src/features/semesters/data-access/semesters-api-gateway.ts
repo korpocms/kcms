@@ -3,6 +3,7 @@ import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   ChangeOutcome,
   MemberChoice,
+  MemberPosition,
   Position,
   SaveOutcome,
   Semester,
@@ -96,6 +97,15 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     },
     deletePosition(id) {
       return change("v1/semesters.positions.delete", { id });
+    },
+    async positionsOfMember(memberId): Promise<readonly MemberPosition[]> {
+      const body: Body<"v1/semesters.positions.ofMember"> = { memberId };
+      return (
+        await rpc.call<Schemas["MemberPositionList"]>(
+          "v1/semesters.positions.ofMember",
+          body,
+        )
+      ).positions;
     },
     addAssignment(assignment) {
       return change("v1/semesters.assignments.add", { ...assignment });

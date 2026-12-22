@@ -23,6 +23,7 @@ use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
 use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure as StorePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure as StoreRemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure as StoreReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure as StoreSavePositionFailure;
@@ -149,6 +150,17 @@ final readonly class SemesterService
         $positions = $this->store->positionsHeldOn($memberRef, $day);
 
         return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+    }
+
+    /**
+     * @return list<array{Semester, Position, bool}>|PositionsOfMemberFailure
+     */
+    #[\NoDiscard]
+    public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure
+    {
+        $positions = $this->store->positionsOfMember($memberRef);
+
+        return $positions instanceof StorePositionsOfMemberFailure ? PositionsOfMemberFailure::DatabaseFailed : $positions;
     }
 
     /**

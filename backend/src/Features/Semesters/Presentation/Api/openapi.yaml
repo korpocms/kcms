@@ -246,6 +246,37 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.positions.ofMember:
+    post:
+      operationId: v1/semesters.positions.ofMember
+      summary: List the positions a member held.
+      description: >-
+        Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memberId:
+                  type: string
+                  minLength: 1
+                  maxLength: 36
+              required:
+                - memberId
+              additionalProperties: false
+      responses:
+        "200":
+          description: The positions the member held.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberPositionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/semesters.assignments.add:
     post:
       operationId: v1/semesters.assignments.add
@@ -687,6 +718,44 @@ components:
         - abbreviation
         - isCharge
         - isArchived
+      additionalProperties: false
+    MemberPositionList:
+      type: object
+      description: The positions a member held, ordered by the semester's start.
+      properties:
+        positions:
+          type: array
+          items:
+            type: object
+            properties:
+              semesterName:
+                type: string
+              startsOn:
+                type: string
+                format: date
+              endsOn:
+                type: string
+                format: date
+              positionId:
+                type: string
+              positionName:
+                type: string
+              isCharge:
+                type: boolean
+              isCurrent:
+                type: boolean
+                description: Whether the semester includes today.
+            required:
+              - semesterName
+              - startsOn
+              - endsOn
+              - positionId
+              - positionName
+              - isCharge
+              - isCurrent
+            additionalProperties: false
+      required:
+        - positions
       additionalProperties: false
     MemberChoiceList:
       type: object

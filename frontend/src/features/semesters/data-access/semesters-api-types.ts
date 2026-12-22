@@ -161,6 +161,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/semesters.positions.ofMember": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the positions a member held.
+     * @description Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it.
+     */
+    readonly post: operations["v1/semesters.positions.ofMember"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/semesters.assignments.add": {
     readonly parameters: {
       readonly query?: never;
@@ -294,6 +314,21 @@ export interface components {
       readonly members: readonly {
         readonly id: string;
         readonly name: string;
+      }[];
+    };
+    /** @description The positions a member held, ordered by the semester's start. */
+    readonly MemberPositionList: {
+      readonly positions: readonly {
+        readonly semesterName: string;
+        /** Format: date */
+        readonly startsOn: string;
+        /** Format: date */
+        readonly endsOn: string;
+        readonly positionId: string;
+        readonly positionName: string;
+        readonly isCharge: boolean;
+        /** @description Whether the semester includes today. */
+        readonly isCurrent: boolean;
       }[];
     };
     /** @description A position members can hold in a semester. */
@@ -692,6 +727,34 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+    };
+  };
+  readonly "v1/semesters.positions.ofMember": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": {
+          readonly memberId: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description The positions the member held. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MemberPositionList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
     };
   };
   readonly "v1/semesters.assignments.add": {
