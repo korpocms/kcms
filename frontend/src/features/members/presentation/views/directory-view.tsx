@@ -15,21 +15,19 @@ import { TemplateCollection } from "../../../../design-system/templates/collecti
 import { membersMessages } from "../messages/members-messages";
 
 /**
- * Who the grid shows: those who have neither left nor died, those who
- * left, those who died, or everyone.
+ * A group of people the grid can show: those who have neither left nor
+ * died, those who left, or those who died.
  */
-export type DirectoryScope = "members" | "left" | "died" | "all";
+export type DirectoryScope = "members" | "left" | "died";
 
 /**
  * Which people the grid shows, how it groups them, and how it sorts them
  * within a group.
  */
 export type DirectoryFilter = {
-  readonly scope: DirectoryScope;
-  /** One status only, or every person whatever their status. */
-  readonly status:
-    | { readonly kind: "all" }
-    | { readonly kind: "one"; readonly id: string };
+  readonly scopes: readonly DirectoryScope[];
+  /** The statuses whose people the grid leaves out. */
+  readonly hiddenStatusIds: readonly string[];
   readonly grouping: "status" | "none";
   readonly sort: "lastName" | "firstName" | "joined";
 };
@@ -94,6 +92,8 @@ export type MaybeText =
  */
 export type DirectoryState = {
   readonly filter: DirectoryFilter;
+  /** Which people the chosen scopes show, as the page describes them. */
+  readonly shown: DirectoryScope | "everyone" | "several";
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -136,10 +136,7 @@ export function DirectoryView(props: Props): ReactElement {
       header={
         <OrgPageHeader
           title={messages.directory.title}
-          description={scopeDescription(
-            props.state.filter.scope,
-            messages.directory,
-          )}
+          description={scopeDescription(props.state.shown, messages.directory)}
           controls={controls(props, messages.directory)}
         />
       }
@@ -364,21 +361,24 @@ function scopeLabel(scope: DirectoryScope, messages: Messages): string {
       return messages.scopeLeft;
     case "died":
       return messages.scopeDied;
-    case "all":
-      return messages.scopeAll;
   }
 }
 
-function scopeDescription(scope: DirectoryScope, messages: Messages): string {
-  switch (scope) {
+function scopeDescription(
+  shown: DirectoryState["shown"],
+  messages: Messages,
+): string {
+  switch (shown) {
     case "members":
       return messages.describeMembers;
     case "left":
       return messages.describeLeft;
     case "died":
       return messages.describeDied;
-    case "all":
+    case "everyone":
       return messages.describeAll;
+    case "several":
+      return messages.describeSome;
   }
 }
 
@@ -394,57 +394,58 @@ function controls(props: Props, messages: Messages): ReactNode {
   }
 }
 
-// The ID of the option that shows everyone, which no status can have.
-const ALL_STATUSES = "all";
-
 function filterMenu(
   props: Props,
   list: Extract<DirectoryState["list"], { kind: "loaded" }>,
   messages: Messages,
 ): ComponentProps<typeof AtomFilterMenu> {
   const filter = props.state.filter;
-  const scopes = list.scopes;
+  const offered = list.scopes.map((entry) => entry.scope);
+  const statusIds = list.statuses.map((status) => status.id);
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {
     label: messages.filter,
+    only: messages.onlyFilter,
     sections: [
       {
+        kind: "multi",
         id: "scope",
         title: messages.show,
-        selectedId: filter.scope,
-        options: scopes.map((entry) => ({
+        selectedIds: filter.scopes,
+        defaultIds: ["members"],
+        options: list.scopes.map((entry) => ({
           id: entry.scope,
           label: messages.scopeOption(
             scopeLabel(entry.scope, messages),
             entry.count,
           ),
-          onSelect: () =>
-            props.onFilterChange({ ...filter, scope: entry.scope }),
         })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            scopes: offered.filter((scope) => ids.includes(scope)),
+          }),
       },
       {
+        kind: "multi",
         id: "status",
         title: messages.statusSection,
-        selectedId: selectedStatus(filter.status),
-        options: [
-          {
-            id: ALL_STATUSES,
-            label: messages.allStatuses,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, status: { kind: "all" } }),
-          },
-          ...list.statuses.map((status) => ({
-            id: status.id,
-            label: messages.scopeOption(status.name, status.count),
-            onSelect: () =>
-              props.onFilterChange({
-                ...filter,
-                status: { kind: "one", id: status.id },
-              }),
-          })),
-        ],
+        selectedIds: statusIds.filter(
+          (id) => !filter.hiddenStatusIds.includes(id),
+        ),
+        defaultIds: statusIds,
+        options: list.statuses.map((status) => ({
+          id: status.id,
+          label: messages.scopeOption(status.name, status.count),
+        })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            hiddenStatusIds: statusIds.filter((id) => !ids.includes(id)),
+          }),
       },
       {
+        kind: "single",
         id: "grouping",
         title: messages.group,
         selectedId: filter.grouping,
@@ -464,6 +465,7 @@ function filterMenu(
         ],
       },
       {
+        kind: "single",
         id: "sort",
         title: messages.sort,
         selectedId: filter.sort,
@@ -476,15 +478,6 @@ function filterMenu(
     ],
     reset: { label: messages.reset, onReset: props.onFilterReset },
   };
-}
-
-function selectedStatus(status: DirectoryFilter["status"]): string {
-  switch (status.kind) {
-    case "all":
-      return ALL_STATUSES;
-    case "one":
-      return status.id;
-  }
 }
 
 function sortLabel(sort: DirectoryFilter["sort"], messages: Messages): string {

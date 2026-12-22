@@ -65,12 +65,17 @@ export type UserEntry = {
   readonly standing: "blocked" | "administrator" | "no-password" | "active";
 };
 
-/**
- * Which accounts the list shows: all, or those of one standing. The
- * first value is the default.
- */
+/** Every standing an account can have, in the order the filter lists them. */
+export const USER_STANDINGS: readonly UserEntry["standing"][] = [
+  "active",
+  "administrator",
+  "no-password",
+  "blocked",
+];
+
+/** Which accounts the list shows: those of the chosen standings. */
 export type UserFilter = {
-  readonly standing: "all" | UserEntry["standing"];
+  readonly standings: readonly UserEntry["standing"][];
 };
 
 /**
@@ -358,41 +363,40 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
 }
 
 function userFilter(props: Props, messages: Messages): ItemListFilter {
-  const standings = [
-    "all",
-    "active",
-    "administrator",
-    "no-password",
-    "blocked",
-  ] as const;
   return {
     label: messages.filter,
+    only: messages.onlyFilter,
     sections: [
       {
+        kind: "multi",
         id: "standing",
         title: messages.standing,
-        selectedId: props.state.filter.standing,
-        options: standings.map((standing) => ({
+        selectedIds: props.state.filter.standings,
+        defaultIds: USER_STANDINGS,
+        options: USER_STANDINGS.map((standing) => ({
           id: standing,
           label: standingLabel(standing, messages),
-          onSelect: () => props.onFilterChange({ standing }),
         })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            standings: USER_STANDINGS.filter((standing) =>
+              ids.includes(standing),
+            ),
+          }),
       },
     ],
     reset: {
       label: messages.resetFilter,
-      onReset: () => props.onFilterChange({ standing: "all" }),
+      onReset: () => props.onFilterChange({ standings: USER_STANDINGS }),
     },
   };
 }
 
 function standingLabel(
-  standing: UserFilter["standing"],
+  standing: UserEntry["standing"],
   messages: Messages,
 ): string {
   switch (standing) {
-    case "all":
-      return messages.allStandings;
     case "active":
       return messages.active;
     case "administrator":

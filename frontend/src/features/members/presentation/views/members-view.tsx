@@ -244,17 +244,18 @@ export type MemberDialogState =
     };
 
 /**
- * Which members the list shows and in which order: every status, members
- * without one, or the members of one status; sorted by name or by status.
- * The first value of each is the default.
+ * Which members the list shows and in which order: all but those of the
+ * hidden statuses, where NO_STATUS stands for members without one; sorted
+ * by name or by status. By default none is hidden and the order is by
+ * name.
  */
 export type MemberFilter = {
-  readonly status:
-    | { readonly kind: "all" }
-    | { readonly kind: "none" }
-    | { readonly kind: "status"; readonly id: string };
+  readonly hiddenStatusIds: readonly string[];
   readonly sort: "name" | "status";
 };
+
+/** The filter option of members without a status. */
+export const NO_STATUS = "none";
 
 /**
  * What the member administration shows. filterStatuses are the statuses
@@ -380,44 +381,38 @@ function memberList(props: Props, messages: Messages): ReactNode {
   }
 }
 
-const ALL_STATUSES = "all";
-const NO_STATUS = "none";
-
 function memberFilter(props: Props, messages: Messages): ItemListFilter {
   const filter = props.state.filter;
   const sorts = ["name", "status"] as const;
+  const statuses = [
+    ...props.state.filterStatuses.map((status) => ({
+      id: status.id,
+      label: status.name,
+    })),
+    { id: NO_STATUS, label: messages.members.noStatus },
+  ];
+  const everyId = statuses.map((status) => status.id);
   return {
     label: messages.common.filter,
+    only: messages.common.onlyFilter,
     sections: [
       {
+        kind: "multi",
         id: "status",
         title: messages.members.status,
-        selectedId: statusOptionId(filter.status),
-        options: [
-          {
-            id: ALL_STATUSES,
-            label: messages.members.allStatuses,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, status: { kind: "all" } }),
-          },
-          ...props.state.filterStatuses.map((status) => ({
-            id: status.id,
-            label: status.name,
-            onSelect: () =>
-              props.onFilterChange({
-                ...filter,
-                status: { kind: "status", id: status.id },
-              }),
-          })),
-          {
-            id: NO_STATUS,
-            label: messages.members.noStatus,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, status: { kind: "none" } }),
-          },
-        ],
+        selectedIds: everyId.filter(
+          (id) => !filter.hiddenStatusIds.includes(id),
+        ),
+        defaultIds: everyId,
+        options: statuses,
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            hiddenStatusIds: everyId.filter((id) => !ids.includes(id)),
+          }),
       },
       {
+        kind: "single",
         id: "sort",
         title: messages.members.sort,
         selectedId: filter.sort,
@@ -431,20 +426,9 @@ function memberFilter(props: Props, messages: Messages): ItemListFilter {
     reset: {
       label: messages.common.resetFilter,
       onReset: () =>
-        props.onFilterChange({ status: { kind: "all" }, sort: "name" }),
+        props.onFilterChange({ hiddenStatusIds: [], sort: "name" }),
     },
   };
-}
-
-function statusOptionId(status: MemberFilter["status"]): string {
-  switch (status.kind) {
-    case "all":
-      return ALL_STATUSES;
-    case "none":
-      return NO_STATUS;
-    case "status":
-      return status.id;
-  }
 }
 
 function sortLabel(sort: MemberFilter["sort"], messages: Messages): string {

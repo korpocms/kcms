@@ -89,12 +89,14 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Archiviert" }),
+      await screen.findByRole("radio", { name: "Archiviert" }),
     );
     await expect(args.onFilterChange).toHaveBeenCalledWith({
       shown: "archived",
       order: "oldest",
     });
+    // The filter stays open for further choices until Escape closes it.
+    await userEvent.keyboard("{Escape}");
     const [request] = canvas.getAllByRole("button", { name: /Carla/ });
     await userEvent.click(request);
     await expect(args.onSelect).toHaveBeenCalledWith("r-2");

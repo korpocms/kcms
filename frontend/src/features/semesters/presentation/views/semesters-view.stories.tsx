@@ -1,6 +1,7 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  DEFAULT_SEMESTER_FILTER,
   type SemesterItem,
   type SemestersState,
   SemestersView,
@@ -28,7 +29,7 @@ const loaded: SemestersState = {
       },
     ],
   },
-  filter: { period: "all", order: "newest" },
+  filter: DEFAULT_SEMESTER_FILTER,
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },

@@ -18,7 +18,7 @@ const loaded: MembersState = {
       { id: "m-2", name: "Erika Beispiel", status: { kind: "none" } },
     ],
   },
-  filter: { status: { kind: "all" }, sort: "name" },
+  filter: { hiddenStatusIds: [], sort: "name" },
   filterStatuses: [
     { id: "s-1", name: "Fux" },
     { id: "s-2", name: "Bursch" },
@@ -117,10 +117,10 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Bursch" }),
+      await screen.findByRole("button", { name: "nur Bursch" }),
     );
     await expect(args.onFilterChange).toHaveBeenCalledWith({
-      status: { kind: "status", id: "s-2" },
+      hiddenStatusIds: ["s-1", "none"],
       sort: "name",
     });
   },

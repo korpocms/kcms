@@ -9,8 +9,8 @@ import {
 } from "./directory-view";
 
 const DEFAULT: DirectoryFilter = {
-  scope: "members",
-  status: { kind: "all" },
+  scopes: ["members"],
+  hiddenStatusIds: [],
   grouping: "status",
   sort: "lastName",
 };
@@ -25,7 +25,6 @@ const SCOPES = [
   { scope: "members", count: 4 },
   { scope: "left", count: 1 },
   { scope: "died", count: 1 },
-  { scope: "all", count: 6 },
 ] as const;
 
 const NONE: PersonMark = { kind: "none" };
@@ -71,6 +70,7 @@ function byStatus(name: string, people: DirectoryGroup["people"]) {
 
 const byStatusState: DirectoryState = {
   filter: DEFAULT,
+  shown: "members",
   list: {
     kind: "loaded",
     scopes: SCOPES,
@@ -119,11 +119,12 @@ export const EveryoneUngroupedByEntry = meta.story({
   args: {
     state: {
       filter: {
-        scope: "all",
-        status: { kind: "all" },
+        scopes: ["members", "left", "died"],
+        hiddenStatusIds: [],
         grouping: "none",
         sort: "joined",
       },
+      shown: "everyone",
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -164,11 +165,15 @@ export const EveryoneUngroupedByEntry = meta.story({
 });
 
 export const Loading = meta.story({
-  args: { state: { filter: DEFAULT, list: { kind: "loading" } } },
+  args: {
+    state: { filter: DEFAULT, shown: "members", list: { kind: "loading" } },
+  },
 });
 
 export const LoadFailed = meta.story({
-  args: { state: { filter: DEFAULT, list: { kind: "failed" } } },
+  args: {
+    state: { filter: DEFAULT, shown: "members", list: { kind: "failed" } },
+  },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByText("Die Personen konnten nicht geladen werden.")[0],
@@ -180,7 +185,8 @@ export const LoadFailed = meta.story({
 export const OneStatus = meta.story({
   args: {
     state: {
-      filter: { ...DEFAULT, status: { kind: "one", id: "bursch" } },
+      filter: { ...DEFAULT, hiddenStatusIds: ["fux", "ah"] },
+      shown: "members",
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -195,8 +201,11 @@ export const OneStatus = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
     await userEvent.click(filter);
     await expect(
-      await screen.findByRole("menuitemradio", { name: "Bursch (1)" }),
-    ).toHaveAttribute("aria-checked", "true");
+      await screen.findByRole("checkbox", { name: "Bursch (1)" }),
+    ).toBeChecked();
+    await expect(
+      screen.getByRole("checkbox", { name: "Fux (1)" }),
+    ).not.toBeChecked();
     await userEvent.keyboard("{Escape}");
   },
 });

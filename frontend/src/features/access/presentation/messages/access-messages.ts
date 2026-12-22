@@ -61,7 +61,7 @@ export const accessMessages = defineCatalog({
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       standing: "Stand",
-      allStandings: "Alle",
+      onlyFilter: "nur",
       administrators: "Administratoren",
       groups: "Gruppen",
       noGroups: "In keiner Gruppe.",

@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
@@ -241,7 +242,8 @@ type Props = {
   onRemoveAddress: (index: number) => void;
   onPhotoSelect: (file: File) => void;
   onRemovePhoto: () => void;
-  onFilterChange: (categoryId: string, isShown: boolean) => void;
+  /** The categories of the Werdegang to hide. */
+  onFilterChange: (hiddenIds: readonly string[]) => void;
   onFilterReset: () => void;
 };
 
@@ -376,31 +378,7 @@ export function ProfileView(props: Props): ReactElement {
                 entries={state.lifeline.map((entry) =>
                   lifelineEntry(entry, messages, format),
                 )}
-                filter={{
-                  label: messages.profile.filter,
-                  sections: state.filter.map((category) => ({
-                    id: category.id,
-                    title: categoryLabel(category.label, messages.profile),
-                    selectedId: shownId(category.isShown),
-                    options: [
-                      {
-                        id: SHOWN,
-                        label: messages.profile.show,
-                        onSelect: () => props.onFilterChange(category.id, true),
-                      },
-                      {
-                        id: HIDDEN,
-                        label: messages.profile.hide,
-                        onSelect: () =>
-                          props.onFilterChange(category.id, false),
-                      },
-                    ],
-                  })),
-                  reset: {
-                    label: messages.profile.resetFilter,
-                    onReset: props.onFilterReset,
-                  },
-                }}
+                filter={werdegangFilter(state, props, messages.profile)}
               />
               {props.sections}
               {dialog(state, props, messages.profile)}
@@ -413,8 +391,36 @@ export function ProfileView(props: Props): ReactElement {
 
 type ProfileMessages = Messages["profile"];
 
-const SHOWN = "shown";
-const HIDDEN = "hidden";
+function werdegangFilter(
+  state: LoadedProfile,
+  props: Props,
+  messages: ProfileMessages,
+): ItemListFilter {
+  const everyId = state.filter.map((category) => category.id);
+  return {
+    label: messages.filter,
+    only: messages.onlyFilter,
+    sections: [
+      {
+        kind: "multi",
+        id: "categories",
+        title: messages.show,
+        selectedIds: state.filter
+          .filter((category) => category.isShown)
+          .map((category) => category.id),
+        defaultIds: everyId,
+        options: state.filter.map((category) => ({
+          id: category.id,
+          label: categoryLabel(category.label, messages),
+        })),
+        onChange: (ids) =>
+          props.onFilterChange(everyId.filter((id) => !ids.includes(id))),
+      },
+    ],
+    reset: { label: messages.resetFilter, onReset: props.onFilterReset },
+  };
+}
+
 const MAILTO = "mailto:";
 const TEL = "tel:";
 
@@ -954,15 +960,6 @@ function discharged(
       return messages.discharged;
     case false:
       return undefined;
-  }
-}
-
-function shownId(isShown: boolean): string {
-  switch (isShown) {
-    case true:
-      return SHOWN;
-    case false:
-      return HIDDEN;
   }
 }
 

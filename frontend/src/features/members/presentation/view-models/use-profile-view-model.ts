@@ -321,12 +321,7 @@ export function useProfileViewModel(
           : { kind: "failed" },
       );
     },
-    onFilterChange: (categoryId: string, isShown: boolean) =>
-      setHidden((current) =>
-        isShown
-          ? current.filter((id) => id !== categoryId)
-          : [...current.filter((id) => id !== categoryId), categoryId],
-      ),
+    onFilterChange: setHidden,
     onFilterReset: () => setHidden([]),
   };
 }

@@ -47,8 +47,8 @@ export type ItemListItem = {
 };
 
 /**
- * The filter menu of an item list: its sections, each with a default
- * first option, and the action that resets them.
+ * The filter menu of an item list: its sections, each with its default,
+ * and the action that resets them.
  */
 export type ItemListFilter = ComponentProps<typeof AtomFilterMenu>;
 

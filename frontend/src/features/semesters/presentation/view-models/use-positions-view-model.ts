@@ -7,6 +7,7 @@ import type {
   PositionFilter,
   PositionsState,
 } from "../views/positions-view";
+import { DEFAULT_POSITION_FILTER } from "../views/positions-view";
 import { positionsQuery } from "./semester-queries";
 import { useChange } from "./use-change";
 
@@ -32,10 +33,10 @@ export function usePositionsViewModel(
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
-  const [filter, setFilter] = useState<PositionFilter>(DEFAULT_FILTER);
+  const [filter, setFilter] = useState<PositionFilter>(DEFAULT_POSITION_FILTER);
   const isFiltered =
-    filter.kind !== DEFAULT_FILTER.kind ||
-    filter.shown !== DEFAULT_FILTER.shown;
+    filter.kinds.length !== DEFAULT_POSITION_FILTER.kinds.length ||
+    filter.states.join() !== DEFAULT_POSITION_FILTER.states.join();
   const change = useChange();
   const queryClient = useQueryClient();
   const positions = useQuery(positionsQuery(facade));
@@ -248,13 +249,12 @@ function formProblems(
     : { nameProblem, abbreviationProblem };
 }
 
-const DEFAULT_FILTER: PositionFilter = { kind: "all", shown: "active" };
-
 function matches(
   position: { readonly isCharge: boolean; readonly isArchived: boolean },
   filter: PositionFilter,
 ): boolean {
-  const kindMatches =
-    filter.kind === "all" || position.isCharge === (filter.kind === "charge");
-  return kindMatches && (filter.shown === "all" || !position.isArchived);
+  return (
+    filter.kinds.includes(position.isCharge ? "charge" : "office") &&
+    filter.states.includes(position.isArchived ? "archived" : "active")
+  );
 }

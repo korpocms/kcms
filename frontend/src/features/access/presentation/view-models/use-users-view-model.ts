@@ -18,6 +18,7 @@ import type {
   UserFilter,
   UsersState,
 } from "../views/users-view";
+import { USER_STANDINGS } from "../views/users-view";
 
 const USERS_QUERY_KEY = ["access", "users"] as const;
 
@@ -125,11 +126,7 @@ export function useUsersViewModel(
             kind: "loaded",
             users: users.data.accounts
               .map(entry)
-              .filter(
-                (user) =>
-                  filter.standing === "all" ||
-                  user.standing === filter.standing,
-              ),
+              .filter((user) => filter.standings.includes(user.standing)),
           },
     selected:
       selected === undefined
@@ -239,7 +236,7 @@ export function useUsersViewModel(
   };
 }
 
-const DEFAULT_FILTER: UserFilter = { standing: "all" };
+const DEFAULT_FILTER: UserFilter = { standings: USER_STANDINGS };
 
 /** Mail is the default, unless links cannot be mailed now. */
 function defaultDelivery(mail: LinkMailState): LinkDeliveryChoice {

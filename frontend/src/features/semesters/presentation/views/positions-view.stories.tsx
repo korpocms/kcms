@@ -1,7 +1,11 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
-import { type PositionsState, PositionsView } from "./positions-view";
+import {
+  DEFAULT_POSITION_FILTER,
+  type PositionsState,
+  PositionsView,
+} from "./positions-view";
 
 const loaded: PositionsState = {
   list: {
@@ -23,7 +27,7 @@ const loaded: PositionsState = {
       },
     ],
   },
-  filter: { kind: "all", shown: "active" },
+  filter: DEFAULT_POSITION_FILTER,
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -89,11 +93,11 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Mit archivierten" }),
+      await screen.findByRole("checkbox", { name: "Archivierte" }),
     );
     await expect(args.onFilterChange).toHaveBeenCalledWith({
-      kind: "all",
-      shown: "all",
+      kinds: ["charge", "office"],
+      states: ["active", "archived"],
     });
   },
 });
@@ -123,7 +127,7 @@ export const Archived = meta.story({
   args: {
     state: {
       ...existing,
-      filter: { kind: "all", shown: "all" },
+      filter: { kinds: ["charge", "office"], states: ["active", "archived"] },
       list: {
         kind: "loaded",
         positions: [

@@ -86,14 +86,23 @@ export type PositionDialogState =
   | { readonly kind: "rename"; readonly form: PositionForm }
   | { readonly kind: "delete"; readonly name: string };
 
+export const POSITION_KINDS = ["charge", "office"] as const;
+
+export const POSITION_STATES = ["active", "archived"] as const;
+
 /**
- * Which positions the list shows: all, only Chargen, or only Ämter, and
- * whether archived ones are among them. The first value of each is the
- * default.
+ * Which positions the list shows: those of the chosen kinds, Chargen or
+ * Ämter, and of the chosen states, active or archived.
  */
 export type PositionFilter = {
-  readonly kind: "all" | "charge" | "office";
-  readonly shown: "active" | "all";
+  readonly kinds: readonly (typeof POSITION_KINDS)[number][];
+  readonly states: readonly (typeof POSITION_STATES)[number][];
+};
+
+/** All kinds, active positions only. */
+export const DEFAULT_POSITION_FILTER: PositionFilter = {
+  kinds: POSITION_KINDS,
+  states: ["active"],
 };
 
 /**
@@ -293,46 +302,55 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
 
 function positionFilter(props: Props, messages: Messages): ItemListFilter {
   const filter = props.state.filter;
-  const kinds = ["all", "charge", "office"] as const;
-  const shown = ["active", "all"] as const;
   return {
     label: messages.common.filter,
+    only: messages.common.onlyFilter,
     sections: [
       {
+        kind: "multi",
         id: "kind",
         title: messages.positions.kind,
-        selectedId: filter.kind,
-        options: kinds.map((kind) => ({
+        selectedIds: filter.kinds,
+        defaultIds: DEFAULT_POSITION_FILTER.kinds,
+        options: POSITION_KINDS.map((kind) => ({
           id: kind,
           label: filterKindLabel(kind, messages),
-          onSelect: () => props.onFilterChange({ ...filter, kind }),
         })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            kinds: POSITION_KINDS.filter((kind) => ids.includes(kind)),
+          }),
       },
       {
-        id: "shown",
+        kind: "multi",
+        id: "state",
         title: messages.common.shown,
-        selectedId: filter.shown,
-        options: shown.map((value) => ({
-          id: value,
-          label: shownLabel(value, messages),
-          onSelect: () => props.onFilterChange({ ...filter, shown: value }),
+        selectedIds: filter.states,
+        defaultIds: DEFAULT_POSITION_FILTER.states,
+        options: POSITION_STATES.map((state) => ({
+          id: state,
+          label: stateLabel(state, messages),
         })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            states: POSITION_STATES.filter((state) => ids.includes(state)),
+          }),
       },
     ],
     reset: {
       label: messages.common.resetFilter,
-      onReset: () => props.onFilterChange({ kind: "all", shown: "active" }),
+      onReset: () => props.onFilterChange(DEFAULT_POSITION_FILTER),
     },
   };
 }
 
 function filterKindLabel(
-  kind: PositionFilter["kind"],
+  kind: PositionFilter["kinds"][number],
   messages: Messages,
 ): string {
   switch (kind) {
-    case "all":
-      return messages.positions.allKinds;
     case "charge":
       return messages.positions.charges;
     case "office":
@@ -340,15 +358,15 @@ function filterKindLabel(
   }
 }
 
-function shownLabel(
-  shown: PositionFilter["shown"],
+function stateLabel(
+  state: PositionFilter["states"][number],
   messages: Messages,
 ): string {
-  switch (shown) {
+  switch (state) {
     case "active":
-      return messages.positions.activeOnly;
-    case "all":
-      return messages.positions.withArchived;
+      return messages.positions.activePositions;
+    case "archived":
+      return messages.positions.archivedPositions;
   }
 }
 

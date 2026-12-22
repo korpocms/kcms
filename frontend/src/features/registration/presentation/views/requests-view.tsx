@@ -620,8 +620,12 @@ function requestsFilter(props: Props, messages: Messages): ItemListFilter {
   const shown = ["open", "archived"] as const;
   return {
     label: messages.filter,
+    only: messages.onlyFilter,
     sections: [
+      // Open and archived requests are two lists with their own actions
+      // and order, so the list shows one of them, not both.
       {
+        kind: "single",
         id: "shown",
         title: messages.shown,
         selectedId: filter.shown,
@@ -632,6 +636,7 @@ function requestsFilter(props: Props, messages: Messages): ItemListFilter {
         })),
       },
       {
+        kind: "single",
         id: "order",
         title: messages.order,
         selectedId: filter.order,

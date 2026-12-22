@@ -16,6 +16,7 @@ import type {
   SemesterItem,
   SemestersState,
 } from "../views/semesters-view";
+import { DEFAULT_SEMESTER_FILTER } from "../views/semesters-view";
 import {
   memberChoicesQuery,
   positionsQuery,
@@ -55,10 +56,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
-  const [filter, setFilter] = useState<SemesterFilter>({
-    period: "all",
-    order: "newest",
-  });
+  const [filter, setFilter] = useState<SemesterFilter>(DEFAULT_SEMESTER_FILTER);
   const semesters = useQuery(semestersQuery(facade));
   const positions = useQuery(positionsQuery(facade));
   const members = useQuery({
@@ -351,12 +349,5 @@ function inPeriod(
   filter: SemesterFilter,
   today: string,
 ): boolean {
-  switch (filter.period) {
-    case "all":
-      return true;
-    case "upcoming":
-      return !hasEnded(entry, today);
-    case "past":
-      return hasEnded(entry, today);
-  }
+  return filter.periods.includes(hasEnded(entry, today) ? "past" : "upcoming");
 }

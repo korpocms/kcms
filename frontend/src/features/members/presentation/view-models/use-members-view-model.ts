@@ -20,6 +20,7 @@ import type {
   MembersState,
   StatusLabel,
 } from "../views/members-view";
+import { NO_STATUS } from "../views/members-view";
 import {
   accountChoicesQuery,
   memberFieldsQuery,
@@ -718,7 +719,7 @@ function statusLabel(
     : { kind: "status", name: status.displayName };
 }
 
-const DEFAULT_FILTER: MemberFilter = { status: { kind: "all" }, sort: "name" };
+const DEFAULT_FILTER: MemberFilter = { hiddenStatusIds: [], sort: "name" };
 
 /**
  * The members the filter shows, in its order. The name order is the one
@@ -730,8 +731,8 @@ function filtered<T extends { readonly statusId: string | null }>(
   filter: MemberFilter,
   statuses: readonly MembershipStatus[],
 ): readonly T[] {
-  const shown = members.filter((member) =>
-    matchesStatus(member.statusId, filter.status),
+  const shown = members.filter(
+    (member) => !filter.hiddenStatusIds.includes(member.statusId ?? NO_STATUS),
   );
   switch (filter.sort) {
     case "name":
@@ -746,19 +747,5 @@ function filtered<T extends { readonly statusId: string | null }>(
       // sort is stable, so members of one status keep the name order.
       return [...shown].sort((a, b) => rank(a) - rank(b));
     }
-  }
-}
-
-function matchesStatus(
-  statusId: string | null,
-  status: MemberFilter["status"],
-): boolean {
-  switch (status.kind) {
-    case "all":
-      return true;
-    case "none":
-      return statusId === null;
-    case "status":
-      return statusId === status.id;
   }
 }

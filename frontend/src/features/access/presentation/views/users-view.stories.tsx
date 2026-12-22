@@ -1,6 +1,11 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { type UserEntry, type UsersState, UsersView } from "./users-view";
+import {
+  USER_STANDINGS,
+  type UserEntry,
+  type UsersState,
+  UsersView,
+} from "./users-view";
 
 const anna: UserEntry = {
   id: "u-1",
@@ -33,7 +38,7 @@ const ben: UserEntry = {
 };
 
 const loaded: UsersState = {
-  filter: { standing: "all" },
+  filter: { standings: USER_STANDINGS },
   list: {
     kind: "loaded",
     users: [
@@ -116,10 +121,10 @@ export const NothingSelected = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Gesperrt" }),
+      await screen.findByRole("button", { name: "nur Gesperrt" }),
     );
     await expect(args.onFilterChange).toHaveBeenCalledWith({
-      standing: "blocked",
+      standings: ["blocked"],
     });
   },
 });

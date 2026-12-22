@@ -15,8 +15,8 @@ import type {
 import { directoryQuery, photoQuery } from "./member-queries";
 
 const DEFAULT_FILTER: DirectoryFilter = {
-  scope: "members",
-  status: { kind: "all" },
+  scopes: ["members"],
+  hiddenStatusIds: [],
   grouping: "status",
   sort: "lastName",
 };
@@ -47,6 +47,7 @@ export function useDirectoryViewModel(
   );
   const state: DirectoryState = {
     filter,
+    shown: shownOf(filter.scopes),
     list: directory.isPending
       ? { kind: "loading" }
       : directory.isError
@@ -54,7 +55,7 @@ export function useDirectoryViewModel(
         : {
             kind: "loaded",
             scopes: scopesOf(directory.data, today()),
-            statuses: statusesOf(directory.data, filter.scope, today()),
+            statuses: statusesOf(directory.data, filter.scopes, today()),
             groups: directoryGroups(
               directory.data,
               filter,
@@ -80,11 +81,11 @@ function scopesOf(
   day: string,
 ): readonly { readonly scope: DirectoryScope; readonly count: number }[] {
   const offered: readonly DirectoryScope[] = directory.includesFormer
-    ? ["members", "left", "died", "all"]
+    ? ["members", "left", "died"]
     : ["members"];
   return offered.map((scope) => ({
     scope,
-    count: directory.people.filter((person) => inScope(person, scope, day))
+    count: directory.people.filter((person) => scopeOf(person, day) === scope)
       .length,
   }));
 }
@@ -96,7 +97,7 @@ function scopesOf(
  */
 function statusesOf(
   directory: PersonDirectory,
-  scope: DirectoryScope,
+  scopes: readonly DirectoryScope[],
   day: string,
 ): readonly {
   readonly id: string;
@@ -104,7 +105,7 @@ function statusesOf(
   readonly count: number;
 }[] {
   const inThisScope = directory.people.filter((person) =>
-    inScope(person, scope, day),
+    scopes.includes(scopeOf(person, day)),
   );
   return directory.statuses
     .map((status) => ({
@@ -132,7 +133,8 @@ export function directoryGroups(
   const shown = directory.people
     .filter(
       (person) =>
-        inScope(person, filter.scope, day) && hasStatus(person, filter.status),
+        filter.scopes.includes(scopeOf(person, day)) &&
+        !filter.hiddenStatusIds.includes(person.statusId ?? ""),
     )
     .sort(compare(filter.sort));
   const entry = (person: Person) => ({
@@ -181,28 +183,19 @@ export function directoryGroups(
   return groups.filter((group) => group.people.length > 0);
 }
 
-function hasStatus(person: Person, status: DirectoryFilter["status"]): boolean {
-  switch (status.kind) {
-    case "all":
-      return true;
-    case "one":
-      return person.statusId === status.id;
+function shownOf(scopes: readonly DirectoryScope[]): DirectoryState["shown"] {
+  const [only] = scopes;
+  if (scopes.length === 1 && only !== undefined) {
+    return only;
   }
+  return scopes.length === 3 ? "everyone" : "several";
 }
 
-function inScope(person: Person, scope: DirectoryScope, day: string): boolean {
-  const died = isOnOrBefore(person.diedAt, day);
-  const left = isOnOrBefore(person.leftAt, day);
-  switch (scope) {
-    case "all":
-      return true;
-    case "died":
-      return died;
-    case "left":
-      return left && !died;
-    case "members":
-      return !died && !left;
+function scopeOf(person: Person, day: string): DirectoryScope {
+  if (isOnOrBefore(person.diedAt, day)) {
+    return "died";
   }
+  return isOnOrBefore(person.leftAt, day) ? "left" : "members";
 }
 
 function markOf(person: Person, day: string): PersonMark {

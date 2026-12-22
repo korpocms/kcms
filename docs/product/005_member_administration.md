@@ -145,7 +145,7 @@ current, and future semesters remain listed and can still be removed,
 they keep its permissions in the semester they hold it, a Charge can
 still be discharged, and its Kürzel is still written behind its
 holders' names. The list of positions hides archived ones
-unless its filter menu shows them ("Mit archivierten"); they then
+unless its filter menu shows them ("Archivierte"); they then
 follow the active ones, sorted by name, and take no part in the sort
 order.
 
@@ -225,21 +225,27 @@ permission.
 
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
-button always shows its text, never the icon alone. Each section of the
-menu has one choice, and its first option is the default; while choices
-differ from it, the button is tinted and says how many, such as
-"Filter (2)", and "Filter zurücksetzen" goes back to the defaults. The filters are kept
-only while the page is open. The lists offer:
+button always shows its text, never the icon alone. A section that
+decides which entries show is a list of checkboxes, any number of them
+checked, but never none; there is no "Alle" option. Pointing at an
+option, or moving the keyboard focus to it, shows a "nur" button at its
+end that keeps only this option. A section that decides how the list
+shows its entries, such as the grouping or the order, has one choice.
+Each section has a default; while sections differ from it, the button
+is tinted and says how many, such as "Filter (2)", and "Filter
+zurücksetzen" goes back to the defaults. The filters are kept only while
+the page is open. The lists offer:
 
-- Mitglieder: by status, including "Ohne Status", and sorted by name or
-  by status.
-- Status: all, those that count as membership, or the others.
-- Semester: all, the running and upcoming ones, or the past ones,
-  newest or oldest first.
-- Funktionen: all, only Chargen, or only Ämter, without or with the
-  archived ones.
+- Mitglieder: by status, including "Ohne Status", all by default, and
+  sorted by name or by status.
+- Status: those that count as membership and the others, both by
+  default.
+- Semester: the running and upcoming ones and the past ones, both by
+  default, newest or oldest first.
+- Funktionen: Chargen and Ämter, both by default, and active and
+  archived ones, only active ones by default.
 - Benutzerkonten: by standing: active, administrators, without a password
-  yet, or blocked.
+  yet, and blocked, all by default.
 
 A list whose order can be changed by dragging, such as statuses and
 positions, can only be reordered while its filter is at the defaults.
@@ -254,12 +260,13 @@ logged-in user sees the page and the profiles of those who have not
 left or died; those who left or died, and their profiles, need the
 permission to view members.
 
-The filter shows, with how many each:
+The filter shows any of these groups, with how many each:
 
 - Mitglieder, the default: those who have neither left nor died.
 - Ausgetreten and Verstorben, with the day on each card; only with the
   permission to view members.
-- Alle.
+
+It also shows the people of any of their statuses, all by default.
 
 It groups by status in the order of the statuses, or not at all, and
 sorts by last name, first name, or the day the person joined, earliest
@@ -307,7 +314,7 @@ Below follow the member's own sections:
 - **Werdegang:** the member's path as a timeline with icons, oldest
   first: the statuses, the Chargen and Ämter, and steps that other
   features contribute, such as getting a Leibfux. Each step names its
-  source. A filter hides or shows each source; by default all show.
+  source. A filter shows any of the sources; by default all show.
 
 Then the sections of other features follow, always in full width: the
 Bierfamilie, the Kartellverband, and the Notfallkontakte. Each checks

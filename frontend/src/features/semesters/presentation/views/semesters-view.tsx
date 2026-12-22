@@ -169,13 +169,20 @@ export type SemesterDialogState =
       readonly member: KnownName;
     };
 
+export const SEMESTER_PERIODS = ["upcoming", "past"] as const;
+
 /**
- * Which semesters the list shows, by their period, and in which order.
- * The first value of each is the default.
+ * Which semesters the list shows, by their periods, and in which order.
  */
 export type SemesterFilter = {
-  readonly period: "all" | "upcoming" | "past";
+  readonly periods: readonly (typeof SEMESTER_PERIODS)[number][];
   readonly order: "newest" | "oldest";
+};
+
+/** Every period, newest first. */
+export const DEFAULT_SEMESTER_FILTER: SemesterFilter = {
+  periods: SEMESTER_PERIODS,
+  order: "newest",
 };
 
 /**
@@ -310,22 +317,29 @@ function semesterList(
 
 function semesterFilter(props: Props, messages: Messages): ItemListFilter {
   const filter = props.state.filter;
-  const periods = ["all", "upcoming", "past"] as const;
   const orders = ["newest", "oldest"] as const;
   return {
     label: messages.common.filter,
+    only: messages.common.onlyFilter,
     sections: [
       {
+        kind: "multi",
         id: "period",
         title: messages.semesters.period,
-        selectedId: filter.period,
-        options: periods.map((value) => ({
+        selectedIds: filter.periods,
+        defaultIds: SEMESTER_PERIODS,
+        options: SEMESTER_PERIODS.map((value) => ({
           id: value,
           label: periodLabel(value, messages),
-          onSelect: () => props.onFilterChange({ ...filter, period: value }),
         })),
+        onChange: (ids) =>
+          props.onFilterChange({
+            ...filter,
+            periods: SEMESTER_PERIODS.filter((value) => ids.includes(value)),
+          }),
       },
       {
+        kind: "single",
         id: "order",
         title: messages.common.order,
         selectedId: filter.order,
@@ -338,18 +352,16 @@ function semesterFilter(props: Props, messages: Messages): ItemListFilter {
     ],
     reset: {
       label: messages.common.resetFilter,
-      onReset: () => props.onFilterChange({ period: "all", order: "newest" }),
+      onReset: () => props.onFilterChange(DEFAULT_SEMESTER_FILTER),
     },
   };
 }
 
 function periodLabel(
-  period: SemesterFilter["period"],
+  period: SemesterFilter["periods"][number],
   messages: Messages,
 ): string {
   switch (period) {
-    case "all":
-      return messages.semesters.allPeriods;
     case "upcoming":
       return messages.semesters.upcoming;
     case "past":

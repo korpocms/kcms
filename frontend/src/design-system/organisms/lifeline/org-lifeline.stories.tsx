@@ -48,15 +48,19 @@ const meta = {
     ],
     filter: {
       label: "Filter",
+      only: "nur",
       sections: [
         {
-          id: "status",
-          title: "Status",
-          selectedId: "shown",
+          kind: "multi",
+          id: "categories",
+          title: "Anzeigen",
+          selectedIds: ["status", "chargen"],
+          defaultIds: ["status", "chargen"],
           options: [
-            { id: "shown", label: "Anzeigen", onSelect: fn() },
-            { id: "hidden", label: "Ausblenden", onSelect: fn() },
+            { id: "status", label: "Status" },
+            { id: "chargen", label: "Chargen" },
           ],
+          onChange: fn(),
         },
       ],
       reset: { label: "Filter zurücksetzen", onReset: fn() },
