@@ -24,6 +24,9 @@ final class InMemoryUpdates implements UpdateStore
     /** Whether every call fails as if the database were gone. */
     public bool $unavailable = false;
 
+    /** A status whose save fails as if the database were gone. */
+    public ?UpdateStatus $refusedStatus = null;
+
     #[\NoDiscard]
     public function ofPackage(string $packageId): array|UpdatesOfPackageFailure
     {
@@ -57,7 +60,7 @@ final class InMemoryUpdates implements UpdateStore
     #[\NoDiscard]
     public function save(PackageUpdate $update, \DateTimeImmutable $now): ?SaveUpdateFailure
     {
-        if ($this->unavailable) {
+        if ($this->unavailable || $update->status === $this->refusedStatus) {
             return SaveUpdateFailure::DatabaseFailed;
         }
         $this->updates[$update->id] = $update;

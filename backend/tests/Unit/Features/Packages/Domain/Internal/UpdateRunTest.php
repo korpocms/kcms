@@ -120,6 +120,19 @@ final class UpdateRunTest extends TestCase
         self::assertDirectoryDoesNotExist($this->directory->path.'/kcms/data/tmp/updates/'.$update->id);
     }
 
+    public function testAnUnrecordedCompletionKeepsThePreviousReleaseAndTheSnapshot(): void
+    {
+        $update = $this->coreUpdate();
+        (void) $this->runner()->run(static fn (): bool => true);
+        $this->updates->refusedStatus = UpdateStatus::Completed;
+
+        self::assertTrue($this->verification()->settle($update->id, static fn (): ?string => null));
+
+        self::assertNotSame(UpdateStatus::Completed, $this->updates->get($update->id)->status);
+        self::assertDirectoryExists($this->directory->path.'/kcms/releases/0.1.0');
+        self::assertDirectoryExists($this->directory->path.'/kcms/data/tmp/updates/'.$update->id);
+    }
+
     public function testAFailedHealthCheckRestoresTheSnapshotAndThePreviousRelease(): void
     {
         $update = $this->coreUpdate();

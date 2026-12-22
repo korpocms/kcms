@@ -72,7 +72,11 @@ final readonly class UpdateRecovery
         }
         $saved = $this->updates->save($update->withStatus(UpdateStatus::Completed)->at(UpdateStep::Done), $this->clock->now());
         if (null !== $saved) {
+            // The update still counts as open, so a later rollback needs
+            // the previous release and the snapshot in the work directory.
             $this->logger->critical('Completed update not recorded', ['update' => $update->id, 'failure' => $saved]);
+
+            return;
         }
 
         $previous = $update->progress(self::PREVIOUS_CODE);
