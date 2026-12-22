@@ -10,10 +10,10 @@ enum SavePhotoFailure implements Failure
 {
     case UnknownMember;
 
-    /** Not a JPEG, PNG, or WebP image. */
+    /** Not a JPEG, PNG, or WebP image, or one whose header does not match. */
     case UnsupportedImage;
 
-    /** Larger than the limit. */
+    /** Larger than the limit of bytes or pixels. */
     case TooLarge;
 
     /** The database could not be used; the error is logged. */

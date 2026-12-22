@@ -201,10 +201,13 @@ final class MemberProfileTest extends DatabaseTestCase
         $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
         $owner = new MembersFacade($this->persistence, new SystemClock(), $this->caller(['members.own.manage']), new NullLogger(), photoDirectory: $directory);
         $viewer = new MembersFacade($this->persistence, new SystemClock(), $this->caller([]), new NullLogger(), photoDirectory: $directory);
-        $png = "\x89PNG\r\n\x1A\n".str_repeat("\0", 16);
+        $png = self::png(1, 1);
 
         self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own));
         self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode('GIF89a')));
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode("\x89PNG\r\n\x1A\n".str_repeat("\0", 16))), 'Only the magic bytes of a PNG.');
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode(self::png(0, 1))));
+        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode(self::png(4001, 1))));
         self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode("\xFF\xD8\xFF".str_repeat('x', 700_000))));
         self::assertNull($owner->savePhoto($this->own, base64_encode($png)));
         $photo = $viewer->photo($this->own);
@@ -226,6 +229,14 @@ final class MemberProfileTest extends DatabaseTestCase
         self::assertSame(SaveProfileRefused::TooManyAddresses, $members->saveProfile($this->other, null, null, null, null, null, null, null, [$address, $address, $address, $address, $address]));
         self::assertSame(SaveProfileRefused::InvalidAddress, $members->saveProfile($this->other, null, null, null, null, null, null, null, [new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'Deutschland', null, null)]));
         self::assertSame(SaveProfileRefused::UnknownMember, $members->saveProfile('missing', null, null, null, null, null, null, null, []));
+    }
+
+    /**
+     * The header of a PNG image of the size, which is all the server reads.
+     */
+    private static function png(int $width, int $height): string
+    {
+        return "\x89PNG\r\n\x1A\n".pack('N', 13).'IHDR'.pack('NN', $width, $height)."\x08\x02\x00\x00\x00".pack('N', 0);
     }
 
     /**

@@ -15,13 +15,16 @@ use Kcms\Features\Members\Domain\Ports\SavePhotoTypeFailure;
 use Kcms\Features\Members\Domain\Ports\WritePhotoFailure;
 
 /**
- * The photos of members: JPEG, PNG, or WebP of at most MAX_BYTES, which
- * the app shrinks before uploading. The type is taken from the bytes,
- * never from the caller.
+ * The photos of members: JPEG, PNG, or WebP of at most MAX_BYTES and
+ * MAX_SIDE pixels on each side, which the app shrinks before uploading.
+ * The type is taken from the bytes, never from the caller, and must match
+ * what the image header declares.
  */
 final readonly class Photos
 {
     public const int MAX_BYTES = 700_000;
+
+    public const int MAX_SIDE = 4000;
 
     public function __construct(
         private MemberStore $store,
@@ -63,6 +66,14 @@ final readonly class Photos
         $type = self::typeOf($bytes);
         if (null === $type) {
             return SavePhotoFailure::UnsupportedImage;
+        }
+        // Reads only the header, so it needs no image extension.
+        $size = @getimagesizefromstring($bytes);
+        if (false === $size || $type !== $size['mime'] || $size[0] < 1 || $size[1] < 1) {
+            return SavePhotoFailure::UnsupportedImage;
+        }
+        if ($size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE) {
+            return SavePhotoFailure::TooLarge;
         }
         if ($this->files->write($memberId, $bytes) instanceof WritePhotoFailure) {
             return SavePhotoFailure::StorageFailed;

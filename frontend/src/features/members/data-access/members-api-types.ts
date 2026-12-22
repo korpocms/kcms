@@ -152,7 +152,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Replace the photo of a member.
-     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
+     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
      */
     readonly post: operations["v1/members.photo.save"];
     readonly delete?: never;
@@ -1010,7 +1010,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image. PhotoTooLarge: the image is larger than 700 KB. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image, or its header does not match its type. PhotoTooLarge: the image is larger than 700 KB or 4000 pixels on a side. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
