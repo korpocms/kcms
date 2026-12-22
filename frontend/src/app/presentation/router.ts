@@ -12,6 +12,7 @@ import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
+  ManageConfigurationRoute,
   ManageMembersRoute,
   ManagePositionsRoute,
   ManageRegistrationsRoute,
@@ -37,6 +38,14 @@ export type AppUser = {
   readonly managesGroupPermissions: boolean;
   /** Whether they may block accounts and grant administration. */
   readonly administersUsers: boolean;
+  /**
+   * Which sections of the configuration they may change; the
+   * configuration page shows when they may change at least one.
+   */
+  readonly configures: {
+    /** The sending of mail: system.mail.manage. */
+    readonly mail: boolean;
+  };
 };
 
 /**
@@ -180,7 +189,7 @@ const settingsRoute = createRoute({
 
 /**
  * The management of members, statuses, semesters, positions, accounts,
- * and registration requests (PRD 005). Its start page is the member list.
+ * registration requests (PRD 005), and the configuration. Its start page is the member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -237,6 +246,16 @@ const manageUsersRoute = createRoute({
   component: ManageUsersRoute,
 });
 
+/**
+ * The configuration of the installation, such as the sending of mail,
+ * apart from the settings of the user in this browser.
+ */
+const manageConfigurationRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/configuration",
+  component: ManageConfigurationRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -256,6 +275,7 @@ const routeTree = rootRoute.addChildren([
       managePositionsRoute,
       manageUsersRoute,
       manageRegistrationsRoute,
+      manageConfigurationRoute,
     ]),
   ]),
 ]);

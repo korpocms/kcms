@@ -19,6 +19,9 @@ import { createRegistrationFacade } from "../../features/registration/domain/pub
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
+import { SystemPermission } from "../../features/system/domain/public-api/system-permission";
+import { createSystemFacade } from "../../features/system/domain/public-api/system-facade";
+import { SystemFacadeProvider } from "../../features/system/presentation/entry/system-facade-context";
 import { App } from "../presentation/app";
 import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
@@ -35,6 +38,7 @@ export function composeApp(): ReactElement {
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const systemFacade = createSystemFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -62,6 +66,9 @@ export function composeApp(): ReactElement {
             administersUsers: session.permissions.includes(
               AccessPermission.AdministerUsers,
             ),
+            configures: {
+              mail: session.permissions.includes(SystemPermission.ManageMail),
+            },
           };
     },
     signOut: async () => {
@@ -81,11 +88,13 @@ export function composeApp(): ReactElement {
           <KartellverbandFacadeProvider facade={kartellverbandFacade}>
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
-                <App
-                  router={router}
-                  queryClient={queryClient}
-                  colorScheme={colorScheme}
-                />
+                <SystemFacadeProvider facade={systemFacade}>
+                  <App
+                    router={router}
+                    queryClient={queryClient}
+                    colorScheme={colorScheme}
+                  />
+                </SystemFacadeProvider>
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>
           </KartellverbandFacadeProvider>

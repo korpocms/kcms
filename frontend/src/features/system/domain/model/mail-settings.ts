@@ -1,0 +1,92 @@
+/**
+ * How the connection to the mail server is encrypted.
+ */
+export type MailEncryption = "none" | "starttls" | "tls";
+
+/**
+ * A header added to every mail, such as BIMI-Selector.
+ */
+export type MailHeader = {
+  readonly name: string;
+  readonly value: string;
+};
+
+/**
+ * The mail settings without the password. While no mail server is
+ * configured, configured is false and the fields hold the defaults of a
+ * new configuration.
+ */
+export type MailSettings = {
+  readonly configured: boolean;
+  readonly host: string;
+  readonly port: number;
+  readonly encryption: MailEncryption;
+  readonly username: string;
+  readonly passwordSet: boolean;
+  readonly senderAddress: string;
+  readonly headers: readonly MailHeader[];
+};
+
+/**
+ * What happens to the stored password: it stays, is replaced, or is
+ * removed.
+ */
+export type PasswordChange =
+  | { readonly kind: "keep" }
+  | { readonly kind: "set"; readonly password: string }
+  | { readonly kind: "remove" };
+
+/**
+ * The mail settings to save.
+ */
+export type MailSettingsDraft = {
+  readonly host: string;
+  readonly port: number;
+  readonly encryption: MailEncryption;
+  readonly username: string;
+  readonly password: PasswordChange;
+  readonly senderAddress: string;
+  readonly headers: readonly MailHeader[];
+};
+
+/**
+ * A value of the settings the API refused: a field, a part of one
+ * header, the list of headers, or the settings as a whole.
+ */
+export type MailSettingsProblem =
+  | {
+      readonly kind: "field";
+      readonly field:
+        | "host"
+        | "port"
+        | "username"
+        | "password"
+        | "senderAddress";
+    }
+  | {
+      readonly kind: "header";
+      readonly index: number;
+      readonly part: "name" | "value";
+    }
+  | { readonly kind: "headers" }
+  | { readonly kind: "settings" };
+
+/**
+ * How saving ended: saved, or refused with the refused values.
+ */
+export type MailSaveOutcome =
+  | { readonly kind: "saved"; readonly settings: MailSettings }
+  | {
+      readonly kind: "rejected";
+      readonly problems: readonly MailSettingsProblem[];
+    };
+
+/**
+ * How the test mail ended: sent to the caller's address, not sent
+ * because no mail server is configured, or refused by the server with
+ * its reason.
+ */
+export type TestMailOutcome =
+  | { readonly kind: "sent"; readonly recipient: string }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "failed"; readonly reason: string };

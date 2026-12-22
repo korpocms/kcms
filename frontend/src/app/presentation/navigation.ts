@@ -17,6 +17,7 @@ export type NavigationPath =
   | "/manage/positions"
   | "/manage/users"
   | "/manage/registrations"
+  | "/manage/configuration"
   | "/settings";
 
 /**
@@ -47,8 +48,9 @@ export function withBadge<
  * path, or with includingSubpages a page below it, is the page shown now.
  * The management pages sit in a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. The links load the page
- * anew until design system links can use the router.
+ * management entry and the registrations show. The configuration shows
+ * only for users who may change at least one of its sections. The links
+ * load the page anew until design system links can use the router.
  */
 export function appNavigation(
   labels: {
@@ -67,9 +69,11 @@ export function appNavigation(
     readonly users: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
+    readonly configuration: string;
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
+  showsConfiguration: boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem => ({
     label,
@@ -102,6 +106,9 @@ export function appNavigation(
             openRegistrations,
             manageLabels.registrationsOpen,
           ),
+          ...(showsConfiguration
+            ? [page(manageLabels.configuration, "/manage/configuration")]
+            : []),
         ],
       },
       openRegistrations,

@@ -41,6 +41,12 @@ export const appMessages = defineCatalog({
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
+      configuration: "Konfiguration",
+    },
+    configuration: {
+      title: "Konfiguration",
+      description:
+        "Diese Einstellungen gelten für die ganze Installation und alle Mitglieder.",
     },
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
