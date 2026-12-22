@@ -32,11 +32,14 @@ use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccou
 use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
 use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
 use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
+use Kcms\Features\Members\Domain\Internal\PhotoFailure as ServicePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\ProfileDataFailure as ServiceProfileDataFailure;
+use Kcms\Features\Members\Domain\Internal\RemovePhotoFailure as ServiceRemovePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\RemoveStatusChangeFailure as ServiceRemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\ReorderStatusesFailure as ServiceReorderStatusesFailure;
 use Kcms\Features\Members\Domain\Internal\SaveDatesFailure as ServiceSaveDatesFailure;
 use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMemberFailure;
+use Kcms\Features\Members\Domain\Internal\SavePhotoFailure as ServiceSavePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\SaveProfileDataFailure as ServiceSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
@@ -66,6 +69,7 @@ final class MembersFacade
     /**
      * @param list<MemberFieldProvider> $fieldProviders the fields other features keep about members
      * @param null|AccountDirectory     $accounts       the accounts members can be linked to; none without it
+     * @param null|string               $photoDirectory where the photos of members are stored; without it photos are unavailable
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -74,6 +78,7 @@ final class MembersFacade
         private readonly LoggerInterface $logger,
         private readonly array $fieldProviders = [],
         private readonly ?AccountDirectory $accounts = null,
+        private readonly ?string $photoDirectory = null,
     ) {}
 
     /**
@@ -480,9 +485,7 @@ final class MembersFacade
         ?string $phone,
         array $addresses,
     ): MemberProfile|SaveProfileFailure {
-        $principal = $this->security->principal();
-        $isOwn = in_array(self::OWN_MEMBER_GROUP.$memberId, $principal->groupReferences, true);
-        $denied = $this->security->require($isOwn ? MembersPermission::OwnManage : MembersPermission::Manage);
+        $denied = $this->security->require($this->ownOrAny($memberId));
         if (null !== $denied) {
             return new SaveProfileDenied($denied->principalIsAnonymous);
         }
@@ -520,6 +523,87 @@ final class MembersFacade
         }
 
         return $profile;
+    }
+
+    /**
+     * The member's photo, for whoever may see the member's profile.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function photo(string $memberId): PhotoFailure|PhotoView
+    {
+        $profile = $this->profile($memberId);
+        if ($profile instanceof ProfileFailure) {
+            return match (true) {
+                $profile instanceof ProfileDenied => new PhotoDenied($profile->principalIsAnonymous),
+                ProfileRefused::DatabaseFailed === $profile => PhotoRefused::Unavailable,
+                default => PhotoRefused::UnknownMember,
+            };
+        }
+        if (null === $this->photoDirectory) {
+            return PhotoRefused::Unavailable;
+        }
+        $photo = $this->assembly()->photos()->photo($memberId);
+        if ($photo instanceof ServicePhotoFailure) {
+            return match ($photo) {
+                ServicePhotoFailure::UnknownMember => PhotoRefused::UnknownMember,
+                ServicePhotoFailure::NoPhoto => PhotoRefused::NoPhoto,
+                ServicePhotoFailure::DatabaseFailed, ServicePhotoFailure::StorageFailed => PhotoRefused::Unavailable,
+            };
+        }
+
+        return new PhotoView($photo->mediaType, base64_encode($photo->bytes));
+    }
+
+    /**
+     * Replaces the member's photo with a JPEG, PNG, or WebP image given in
+     * base64. The own member needs members.own.manage, any other
+     * members.manage.
+     */
+    #[\NoDiscard]
+    public function savePhoto(string $memberId, string $base64): ?SavePhotoFailure
+    {
+        $denied = $this->security->require($this->ownOrAny($memberId));
+        if (null !== $denied) {
+            return new SavePhotoDenied($denied->principalIsAnonymous);
+        }
+        if (null === $this->photoDirectory) {
+            return SavePhotoRefused::Unavailable;
+        }
+        $bytes = base64_decode($base64, true);
+        if (false === $bytes) {
+            return SavePhotoRefused::UnsupportedImage;
+        }
+        $refused = $this->assembly()->photos()->savePhoto($memberId, $bytes);
+
+        return null === $refused ? null : match ($refused) {
+            ServiceSavePhotoFailure::UnknownMember => SavePhotoRefused::UnknownMember,
+            ServiceSavePhotoFailure::UnsupportedImage => SavePhotoRefused::UnsupportedImage,
+            ServiceSavePhotoFailure::TooLarge => SavePhotoRefused::TooLarge,
+            ServiceSavePhotoFailure::DatabaseFailed, ServiceSavePhotoFailure::StorageFailed => SavePhotoRefused::Unavailable,
+        };
+    }
+
+    /**
+     * Removes the member's photo. The own member needs members.own.manage,
+     * any other members.manage.
+     */
+    #[\NoDiscard]
+    public function removePhoto(string $memberId): ?RemovePhotoFailure
+    {
+        $denied = $this->security->require($this->ownOrAny($memberId));
+        if (null !== $denied) {
+            return new RemovePhotoDenied($denied->principalIsAnonymous);
+        }
+        if (null === $this->photoDirectory) {
+            return RemovePhotoRefused::Unavailable;
+        }
+        $refused = $this->assembly()->photos()->removePhoto($memberId);
+
+        return null === $refused ? null : match ($refused) {
+            ServiceRemovePhotoFailure::UnknownMember => RemovePhotoRefused::UnknownMember,
+            ServiceRemovePhotoFailure::DatabaseFailed, ServiceRemovePhotoFailure::StorageFailed => RemovePhotoRefused::Unavailable,
+        };
     }
 
     #[\NoDiscard]
@@ -849,6 +933,17 @@ final class MembersFacade
         );
     }
 
+    /**
+     * The permission to change the profile data of a member: the own one
+     * for the caller's own member (ADR 036).
+     */
+    private function ownOrAny(string $memberId): MembersPermission
+    {
+        $own = in_array(self::OWN_MEMBER_GROUP.$memberId, $this->security->principal()->groupReferences, true);
+
+        return $own ? MembersPermission::OwnManage : MembersPermission::Manage;
+    }
+
     private static function addressView(Address $address): AddressView
     {
         return new AddressView($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude);
@@ -866,6 +961,6 @@ final class MembersFacade
 
     private function assembly(): MembersAssembly
     {
-        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger);
+        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '');
     }
 }

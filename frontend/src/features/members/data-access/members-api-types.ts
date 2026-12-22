@@ -121,6 +121,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.photo.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the photo of a member.
+     * @description The photo in base64 with its media type. Whoever may see the member's profile may see the photo (v1/members.profile.get).
+     */
+    readonly post: operations["v1/members.photo.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/members.photo.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Replace the photo of a member.
+     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
+     */
+    readonly post: operations["v1/members.photo.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/members.photo.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Remove the photo of a member.
+     * @description The own member needs members.own.manage, any other members.manage.
+     */
+    readonly post: operations["v1/members.photo.remove"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.save": {
     readonly parameters: {
       readonly query?: never;
@@ -559,6 +619,17 @@ export interface components {
     readonly OptionalDate: string | null;
     /** @description A text, or null. */
     readonly OptionalText: string | null;
+    /** @description A member's photo in base64. */
+    readonly Photo: {
+      /** @enum {string} */
+      readonly mediaType: "image/jpeg" | "image/png" | "image/webp";
+      readonly data: string;
+    };
+    /** @description A new photo of a member in base64. */
+    readonly PhotoInput: {
+      readonly memberId: string;
+      readonly data: string;
+    };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -865,6 +936,114 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
       /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.photo.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The photo. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Photo"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID, or the caller may not see the member. NoPhoto: the member has no photo. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.photo.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PhotoInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The photo is stored. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MembersDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image. PhotoTooLarge: the image is larger than 700 KB. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.photo.remove": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The photo is gone. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MembersDone"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

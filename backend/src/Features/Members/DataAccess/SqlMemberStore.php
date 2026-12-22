@@ -30,6 +30,7 @@ use Kcms\Features\Members\Domain\Ports\RemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\ReorderStatusesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveDatesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveMemberFailure;
+use Kcms\Features\Members\Domain\Ports\SavePhotoTypeFailure;
 use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure;
@@ -199,6 +200,14 @@ final readonly class SqlMemberStore implements MemberStore
         return $this->execute('Profile data not saved', 'UPDATE members_member SET '.implode(', ', $assignments).' WHERE id = ?', $parameters)
             ? null
             : SaveProfileDataFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function savePhotoType(string $memberId, ?string $photoType): ?SavePhotoTypeFailure
+    {
+        return $this->execute('Photo type not saved', 'UPDATE members_member SET photo_type = ? WHERE id = ?', [$photoType, $memberId])
+            ? null
+            : SavePhotoTypeFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]

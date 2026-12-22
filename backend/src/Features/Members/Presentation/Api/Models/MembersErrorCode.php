@@ -26,4 +26,7 @@ enum MembersErrorCode: int
     case TooManyAddresses = 13;
     case InvalidAddress = 14;
     case TooLong = 15;
+    case NoPhoto = 16;
+    case UnsupportedImage = 17;
+    case PhotoTooLarge = 18;
 }

@@ -32,6 +32,7 @@ use Kcms\Features\Members\Domain\PublicApi\MembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Domain\PublicApi\MembersUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\RemovePhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\RemoveStatusChangeRefused;
 use Kcms\Features\Members\Domain\PublicApi\ReorderStatusesDenied;
@@ -42,6 +43,7 @@ use Kcms\Features\Members\Domain\PublicApi\SaveMemberDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsRefused;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\SavePhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
@@ -118,6 +120,10 @@ final class MembersFacadeTest extends TestCase
         yield 'linkAccount' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->linkAccount('m-1', 'u-1')) instanceof LinkAccountDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveProfile' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveProfile('m-1', null, null, null, null, null, null, null, [])) instanceof SaveProfileDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'savePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->savePhoto('m-1', '')) instanceof SavePhotoDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'removePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->removePhoto('m-1')) instanceof RemovePhotoDenied ? $denied->principalIsAnonymous : null];
 
         yield 'member' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->member('m-1')) instanceof MemberDenied ? $denied->principalIsAnonymous : null];
 

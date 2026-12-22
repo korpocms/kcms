@@ -181,6 +181,102 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.photo.get:
+    post:
+      operationId: v1/members.photo.get
+      summary: Get the photo of a member.
+      description: >-
+        The photo in base64 with its media type. Whoever may see the member's profile may see the photo (v1/members.profile.get).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID, or the caller may not see the member. NoPhoto: the member has no photo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.photo.save:
+    post:
+      operationId: v1/members.photo.save
+      summary: Replace the photo of a member.
+      description: >-
+        Stores a JPEG, PNG, or WebP image of at most 700 KB, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoInput"
+      responses:
+        "200":
+          description: The photo is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image. PhotoTooLarge: the image is larger than 700 KB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.photo.remove:
+    post:
+      operationId: v1/members.photo.remove
+      summary: Remove the photo of a member.
+      description: >-
+        The own member needs members.own.manage, any other members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The photo is gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.save:
     post:
       operationId: v1/members.save
@@ -629,6 +725,9 @@ components:
         - 13
         - 14
         - 15
+        - 16
+        - 17
+        - 18
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -645,6 +744,9 @@ components:
         - TooManyAddresses
         - InvalidAddress
         - TooLong
+        - NoPhoto
+        - UnsupportedImage
+        - PhotoTooLarge
     MembersDone:
       type: object
       description: The operation succeeded.
@@ -820,6 +922,38 @@ components:
         - countryCode
         - latitude
         - longitude
+      additionalProperties: false
+    Photo:
+      type: object
+      description: A member's photo in base64.
+      properties:
+        mediaType:
+          type: string
+          enum:
+            - image/jpeg
+            - image/png
+            - image/webp
+        data:
+          type: string
+      required:
+        - mediaType
+        - data
+      additionalProperties: false
+    PhotoInput:
+      type: object
+      description: A new photo of a member in base64.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        data:
+          type: string
+          minLength: 1
+          maxLength: 960000
+      required:
+        - memberId
+        - data
       additionalProperties: false
     StatusHistoryEntry:
       type: object

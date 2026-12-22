@@ -122,4 +122,10 @@ interface MemberStore
      */
     #[\NoDiscard]
     public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure;
+
+    /**
+     * Records the media type of the member's stored photo, or null without one.
+     */
+    #[\NoDiscard]
+    public function savePhotoType(string $memberId, ?string $photoType): ?SavePhotoTypeFailure;
 }

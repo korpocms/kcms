@@ -19,8 +19,12 @@ use Kcms\Features\Members\Domain\PublicApi\DirectoryPerson;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\PhotoRefused;
+use Kcms\Features\Members\Domain\PublicApi\PhotoView;
 use Kcms\Features\Members\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\Members\Domain\PublicApi\SavePhotoDenied;
+use Kcms\Features\Members\Domain\PublicApi\SavePhotoRefused;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileRefused;
 use Kcms\Features\Members\Domain\PublicApi\StatusHistoryEntry;
@@ -190,6 +194,26 @@ final class MemberProfileTest extends DatabaseTestCase
         self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller([]))->saveProfile($this->own, null, null, null, null, null, null, null, []));
         self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller(['members.own.manage']))->saveProfile($this->other, null, null, null, null, null, null, null, []));
         self::assertInstanceOf(MemberProfile::class, $this->members($this->admin())->saveProfile($this->other, 'Kurti', null, null, null, null, null, null, []));
+    }
+
+    public function testPhotosAreStoredForTheMember(): void
+    {
+        $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
+        $owner = new MembersFacade($this->persistence, new SystemClock(), $this->caller(['members.own.manage']), new NullLogger(), photoDirectory: $directory);
+        $viewer = new MembersFacade($this->persistence, new SystemClock(), $this->caller([]), new NullLogger(), photoDirectory: $directory);
+        $png = "\x89PNG\r\n\x1A\n".str_repeat("\0", 16);
+
+        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own));
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode('GIF89a')));
+        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode("\xFF\xD8\xFF".str_repeat('x', 700_000))));
+        self::assertNull($owner->savePhoto($this->own, base64_encode($png)));
+        $photo = $viewer->photo($this->own);
+        self::assertInstanceOf(PhotoView::class, $photo);
+        self::assertSame(['image/png', base64_encode($png)], [$photo->mediaType, $photo->base64]);
+        self::assertInstanceOf(SavePhotoDenied::class, $owner->savePhoto($this->other, base64_encode($png)));
+        self::assertNull($owner->removePhoto($this->own));
+        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own));
+        @rmdir($directory);
     }
 
     public function testInvalidProfileDataIsRefused(): void

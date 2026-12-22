@@ -469,7 +469,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
         self::assertSame(self::problem(10, 'No member is linked to this account.'), self::body($this->call('v1/members.profile.get', ['id' => null], $this->token)));
         self::assertSame(self::problem(1, 'No member has this ID.'), self::body($this->call('v1/members.profile.get', ['id' => self::UNKNOWN], $this->token)));
-        self::assertSame(['id' => $first, 'name' => 'Karl Kartell', 'status' => null, 'isOwn' => false], self::body($this->call('v1/members.profile.get', ['id' => $first], $this->token)));
+        $profile = self::body($this->call('v1/members.profile.get', ['id' => $first], $this->token));
+        self::assertSame(['id' => $first, 'name' => 'Karl Kartell', 'status' => null, 'isOwn' => false, 'addresses' => [], 'hasPhoto' => false], array_intersect_key($profile, array_flip(['id', 'name', 'status', 'isOwn', 'addresses', 'hasPhoto'])));
         $saved = self::body($this->call('v1/kartellverband.profile.save', ['memberId' => $first, 'kvNumber' => 'K9996'], $this->token));
         self::assertSame(['kvNumber' => 'K9996', 'canEdit' => true], ['kvNumber' => $saved['kvNumber'] ?? null, 'canEdit' => $saved['canEdit'] ?? null]);
         self::assertSame($saved, self::body($this->call('v1/kartellverband.profile.get', ['memberId' => $first], $this->token)));
