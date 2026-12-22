@@ -79,7 +79,7 @@ export const activityMessages = defineCatalog({
         complete: (count: number, shown: string): string =>
           `Export vollständig: ${shown} ${count === 1 ? "Eintrag" : "Einträge"} heruntergeladen.`,
         cutOff: (until: string): string =>
-          `Export gekürzt: Die Datei enthält die neuesten Einträge bis ${until}. Grenzen Sie Zeitraum, Stufe oder Kanal ein, um ältere Einträge zu exportieren.`,
+          `Export gekürzt: Die Datei enthält die neuesten Einträge bis ${until}. Grenze Zeitraum, Stufe oder Kanal ein, um ältere Einträge zu exportieren.`,
         narrow: (day: string): string => `Zeitraum bis ${day} setzen`,
       },
     },
