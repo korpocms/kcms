@@ -124,6 +124,9 @@ export type DirectoryPerson = {
   readonly leftAt: string | null;
   /** The day the member died, YYYY-MM-DD, or null. */
   readonly diedAt: string | null;
+  readonly nickname: string | null;
+  /** Whether a photo is stored; the photo itself loads separately. */
+  readonly hasPhoto: boolean;
 };
 
 /**

@@ -56,8 +56,18 @@ export type DirectoryGroup = {
       | { readonly kind: "unknown" }
       | { readonly kind: "year"; readonly year: string };
     readonly mark: PersonMark;
+    readonly nickname: MaybeText;
+    /** The photo as a data URL. */
+    readonly picture: MaybeText;
   }[];
 };
+
+/**
+ * A text that may be missing.
+ */
+export type MaybeText =
+  | { readonly kind: "empty" }
+  | { readonly kind: "text"; readonly text: string };
 
 /**
  * What the people page shows. scopes are the choices the filter offers,
@@ -162,6 +172,8 @@ function gridGroup(
       {
         id: person.id,
         name: person.name,
+        nickname: maybe(person.nickname),
+        pictureUrl: maybe(person.picture),
         href: props.profileHref(person.id),
         detail: detail(person, heading.kind, props.state.filter, messages),
       },
@@ -228,6 +240,15 @@ function joinedSince(
       return messages.joinedUnknown;
     case "year":
       return messages.joinedIn(joined.year);
+  }
+}
+
+function maybe(value: MaybeText): string | undefined {
+  switch (value.kind) {
+    case "empty":
+      return undefined;
+    case "text":
+      return value.text;
   }
 }
 

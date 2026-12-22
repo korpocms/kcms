@@ -39,6 +39,11 @@ function person(
         : ({ kind: "named", name: status } as const),
     joined: { kind: "year", year } as const,
     mark,
+    nickname:
+      name === "Anna Berg"
+        ? ({ kind: "text", text: "„Bergziege“" } as const)
+        : ({ kind: "empty" } as const),
+    picture: { kind: "empty" } as const,
   };
 }
 
@@ -88,6 +93,7 @@ export const MembersByStatus = meta.story({
     await expect(
       canvas.getAllByRole("link", { name: "Anna Berg" })[0],
     ).toHaveAttribute("href", "/app/profile/1");
+    await expect(canvas.getAllByText("„Bergziege“")[0]).toBeVisible();
   },
 });
 

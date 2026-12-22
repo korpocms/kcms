@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
   MembersFacade,
@@ -12,7 +12,7 @@ import type {
   DirectoryState,
   PersonMark,
 } from "../views/directory-view";
-import { directoryQuery } from "./member-queries";
+import { directoryQuery, photoQuery } from "./member-queries";
 
 const DEFAULT_FILTER: DirectoryFilter = {
   scope: "members",
@@ -31,6 +31,16 @@ type Person = PersonDirectory["people"][number];
 export function useDirectoryViewModel(facade: MembersFacade) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
   const directory = useQuery(directoryQuery(facade));
+  // ponytail: one request per photo; a list endpoint or /media/ when lists grow large.
+  const withPhoto = (directory.data?.people ?? []).filter(
+    (person) => person.hasPhoto,
+  );
+  const photos = useQueries({
+    queries: withPhoto.map((person) => photoQuery(facade, person.id)),
+  });
+  const pictures = new Map(
+    withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),
+  );
   const state: DirectoryState = {
     filter,
     list: directory.isPending
@@ -40,7 +50,7 @@ export function useDirectoryViewModel(facade: MembersFacade) {
         : {
             kind: "loaded",
             scopes: scopesOf(directory.data, today()),
-            groups: directoryGroups(directory.data, filter, today()),
+            groups: directoryGroups(directory.data, filter, today(), pictures),
           },
   };
   return {
@@ -77,6 +87,7 @@ export function directoryGroups(
   directory: PersonDirectory,
   filter: DirectoryFilter,
   day: string,
+  pictures: ReadonlyMap<string, string | null>,
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
@@ -91,6 +102,11 @@ export function directoryGroups(
         ? ({ kind: "unknown" } as const)
         : ({ kind: "year", year: person.joinedOn.slice(0, 4) } as const),
     mark: markOf(person, day),
+    nickname:
+      person.nickname === null
+        ? ({ kind: "empty" } as const)
+        : ({ kind: "text", text: person.nickname } as const),
+    picture: textOrEmpty(pictures.get(person.id) ?? null),
   });
   if (filter.grouping === "none") {
     return [{ id: "all", heading: { kind: "none" }, people: shown.map(entry) }];
@@ -179,4 +195,12 @@ function today(): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function textOrEmpty(
+  value: string | null,
+):
+  | { readonly kind: "empty" }
+  | { readonly kind: "text"; readonly text: string } {
+  return value === null ? { kind: "empty" } : { kind: "text", text: value };
 }

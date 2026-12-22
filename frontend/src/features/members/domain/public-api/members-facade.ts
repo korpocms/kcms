@@ -30,6 +30,9 @@ export type PersonDirectory = {
     readonly joinedOn: string | null;
     readonly leftAt: string | null;
     readonly diedAt: string | null;
+    readonly nickname: string | null;
+    /** Whether a photo is stored; the photo itself loads separately. */
+    readonly hasPhoto: boolean;
   }[];
   readonly statuses: readonly MembershipStatus[];
   readonly includesFormer: boolean;
