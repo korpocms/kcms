@@ -1,4 +1,5 @@
 import {
+  Cake,
   Calendar,
   Check,
   ChevronDown,
@@ -34,6 +35,7 @@ const ELEMENTS: ReadonlySet<string> = new Set([
  * implementation detail of this file.
  */
 export const glyphs: {
+  readonly cake: IconGlyph;
   readonly calendar: IconGlyph;
   readonly check: IconGlyph;
   readonly alertCircle: IconGlyph;
@@ -48,6 +50,7 @@ export const glyphs: {
   readonly minus: IconGlyph;
   readonly filter: IconGlyph;
 } = {
+  cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
   check: glyph("check", Check),
   chevronUp: glyph("chevron-up", ChevronUp),
