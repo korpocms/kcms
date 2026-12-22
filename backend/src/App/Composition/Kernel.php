@@ -72,6 +72,7 @@ use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
+use Kcms\Features\Association\Domain\PublicApi\NameFailure;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
@@ -333,7 +334,7 @@ final class Kernel implements Entry
             return new UpdateNoticePage()->render($pause->retryAfter);
         }
 
-        return new PublicPlaceholderPage()->render();
+        return new PublicPlaceholderPage()->render($this->publicTitleName());
     }
 
     /**
@@ -832,6 +833,18 @@ final class Kernel implements Entry
             new SessionAuthenticator($installed ? $this->access() : null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
+    }
+
+    /**
+     * The association's name for the title of the public page, or null
+     * before setup, while none is set, or when it cannot be read; the
+     * Association feature logs a database failure.
+     */
+    private function publicTitleName(): ?string
+    {
+        $name = $this->association()?->name();
+
+        return null === $name || $name instanceof NameFailure ? null : $name->name;
     }
 
     /**

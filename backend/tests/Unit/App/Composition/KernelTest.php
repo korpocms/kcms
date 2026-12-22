@@ -87,6 +87,14 @@ final class KernelTest extends TestCase
         self::assertSame(2, substr_count((string) file_get_contents($this->errorLog), '"message":"Request failed"'));
     }
 
+    public function testThePublicPageBeforeTheSetupHasTheProductTitle(): void
+    {
+        $page = $this->kernel()->respondToPublicPage(new Request('GET', '/'));
+
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('<title>KC Management System</title>', $page->body);
+    }
+
     public function testContentAnswersOnlyGetAndHead(): void
     {
         $response = $this->kernel()->respondToContent(new Request('POST', '/content/stub/x'), [new StubContentEntry()]);

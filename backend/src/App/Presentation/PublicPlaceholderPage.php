@@ -8,19 +8,22 @@ use Kcms\Core\Http\PublicApi\Response;
 
 /**
  * The page for every public path until the pages feature renders public
- * pages (ADR 021).
+ * pages (ADR 021). Its title is the association's name, or the product
+ * name while none is set.
  */
 final readonly class PublicPlaceholderPage
 {
-    public function render(): Response
+    public function render(?string $associationName): Response
     {
-        return Response::html(<<<'HTML'
+        $title = htmlspecialchars($associationName ?? 'KC Management System', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return Response::html(<<<HTML
             <!doctype html>
             <html lang="en">
               <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>KC Management System</title>
+                <title>{$title}</title>
               </head>
               <body>
                 <main>
