@@ -192,7 +192,10 @@ export function appNavigation(
       glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
-    ...page(labels.circulars, "/circulars"),
+    ...page(labels.circulars, "/circulars").map((item) => ({
+      ...item,
+      glyph: glyphs.mail,
+    })),
     ...(manageItems.length === 0
       ? []
       : [
