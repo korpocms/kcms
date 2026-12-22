@@ -87,14 +87,10 @@ export const appMessages = defineCatalog({
     },
     semester: {
       period: (from: string, to: string): string => `${from} – ${to}`,
-      since: (from: string): string => `Seit ${from}`,
       chargen: "Chargen",
       aemter: "Ämter",
       noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
       noAemter: "Für dieses Semester sind keine Ämter eingetragen.",
-      timeline: "Statuswechsel und Leibverhältnisse",
-      empty:
-        "In diesem Semester gab es keine Statuswechsel und keine neuen Leibverhältnisse.",
     },
     failed: {
       title: "Das hat nicht geklappt",

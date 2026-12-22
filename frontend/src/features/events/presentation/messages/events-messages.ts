@@ -185,5 +185,12 @@ export const eventsMessages = defineCatalog({
       providers:
         "Google und Apple rufen abonnierte Kalender von ihren eigenen Servern ab. Die Termine deines persönlichen Links gehen dabei auch über deren Server.",
     },
+    semester: {
+      title: "Veranstaltungen",
+      empty:
+        "In diesem Semester haben noch keine Veranstaltungen stattgefunden.",
+      loading: "Wird geladen …",
+      loadFailed: "Die Veranstaltungen konnten nicht geladen werden.",
+    },
   },
 });

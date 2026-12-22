@@ -274,10 +274,11 @@ export function useSemesterLookup(semesterId: string):
 }
 
 /**
- * The page of a semester: its days, its Chargen and Ämter with their
- * holders, and its status changes and new Leib relations, newest first.
- * nextStartsOn is the start of the following semester, where this one
- * ends; the newest semester looks ahead two weeks.
+ * The page of a semester: its name, its days, and its Chargen and Ämter
+ * with their holders. from and to, each YYYY-MM-DD, to excluded, are the
+ * days its sections cover: up to nextStartsOn, the start of the
+ * following semester, where this one ends; the newest semester looks
+ * ahead two weeks.
  */
 export function useSemesterPage(
   semester: SemesterOffices,
@@ -287,23 +288,13 @@ export function useSemesterPage(
   description: string;
   chargen: PersonGridGroup;
   aemter: PersonGridGroup;
-  entries: readonly LifelineEntry[];
-  now?: { readonly label: string; readonly position: number };
+  from: string;
+  to: string;
 } {
   const messages = useMessages(appMessages).semester;
   const format = useFormat();
-  const today = isoDay(new Date());
-  const to = nextStartsOn ?? addDays(today, AHEAD_DAYS + 1);
   const photos = useMemberPhotos(
     memberIdsOf([...semester.chargen, ...semester.aemter]),
-  );
-  const timeline = useSectionTimeline(
-    {
-      from: semester.startsOn,
-      to,
-      isCurrent: semester.startsOn <= today && today < to,
-    },
-    ["events", "birthdays"],
   );
   const day = (value: string): string =>
     format.date(new Date(`${value}T00:00`), "long");
@@ -311,15 +302,15 @@ export function useSemesterPage(
     title: semester.displayName,
     description:
       nextStartsOn === undefined
-        ? messages.since(day(semester.startsOn))
+        ? day(semester.startsOn)
         : messages.period(
             day(semester.startsOn),
             day(addDays(nextStartsOn, -1)),
           ),
     chargen: officesGroup("chargen", undefined, semester.chargen, photos),
     aemter: officesGroup("aemter", undefined, semester.aemter, photos),
-    entries: timeline.entries,
-    now: timeline.now,
+    from: semester.startsOn,
+    to: nextStartsOn ?? addDays(isoDay(new Date()), AHEAD_DAYS + 1),
   };
 }
 

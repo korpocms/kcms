@@ -1,22 +1,25 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
-import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
 import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import type { PersonGridGroup } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
-import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
-import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
+import { TemplateProfile } from "../../design-system/templates/profile/template-profile.tsx";
+import { SemesterLeibSection } from "../../features/bierfamilie/presentation/entry/semester-leib-section";
+import { SemesterEventsSection } from "../../features/events/presentation/entry/semester-events-section";
+import { SemesterStatusSection } from "../../features/members/presentation/entry/semester-status-section";
 import type { SemesterOffices } from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { appMessages } from "./messages/app-messages";
+import { profileHref } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import { useSemesterLookup, useSemesterPage } from "./use-home-timeline";
 
 /**
- * The page of one semester at /app/semesters/<id>: who held its Chargen
- * and Ämter beside its status changes and new Leib relations. A missing
- * semester and one the user may not see show "Seite nicht gefunden".
+ * The page of one semester at /app/semesters/<id>: its days, who held
+ * its Chargen and Ämter, then the sections of other features about it.
+ * A missing semester and one the user may not see show "Seite nicht
+ * gefunden".
  */
 export function SemesterRoute(): ReactElement | null {
   const { semesterId } = useParams({ from: "/shell/semesters/$semesterId" });
@@ -39,48 +42,56 @@ export function SemesterRoute(): ReactElement | null {
         <SemesterPage
           semester={lookup.semester}
           nextStartsOn={lookup.nextStartsOn}
+          sections={(from, to) => (
+            <>
+              <SemesterStatusSection
+                from={from}
+                to={to}
+                profileHref={profileHref}
+              />
+              <SemesterLeibSection
+                from={from}
+                to={to}
+                profileHref={profileHref}
+              />
+              <SemesterEventsSection from={from} to={to} />
+            </>
+          )}
         />
       );
   }
 }
 
+/**
+ * A semester's page. sections renders what other features add, for the
+ * days from from to before to, each YYYY-MM-DD.
+ */
 function SemesterPage(props: {
   semester: SemesterOffices;
   nextStartsOn: string | undefined;
+  sections: (from: string, to: string) => ReactNode;
 }): ReactElement {
   const messages = useMessages(appMessages).semester;
   const page = useSemesterPage(props.semester, props.nextStartsOn);
   return (
-    <TemplateFeed
+    <TemplateProfile
       header={
         <OrgPageHeader title={page.title} description={page.description} />
       }
-      content={
-        <OrgStickyAside
-          content={
-            <OrgLifeline
-              title={messages.timeline}
-              emptyText={messages.empty}
-              entries={page.entries}
-              now={page.now}
-              appearance="plain"
-            />
-          }
-          aside={
-            <>
-              <Offices
-                title={messages.chargen}
-                group={page.chargen}
-                emptyText={messages.noChargen}
-              />
-              <Offices
-                title={messages.aemter}
-                group={page.aemter}
-                emptyText={messages.noAemter}
-              />
-            </>
-          }
-        />
+      sections={
+        <>
+          <Offices
+            title={messages.chargen}
+            group={page.chargen}
+            emptyText={messages.noChargen}
+          />
+          <Offices
+            title={messages.aemter}
+            group={page.aemter}
+            emptyText={messages.noAemter}
+          />
+          {props.sections(page.from, page.to)}
+        </>
       }
     />
   );
