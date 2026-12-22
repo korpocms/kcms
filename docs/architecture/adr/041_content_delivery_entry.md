@@ -192,12 +192,24 @@ uploaded HTML or SVG file from running as part of the app.
 -   `Entry::handleContent()` and `Kernel::respondToContent()` follow
     the feed entry; the request passes the update pause, the installed
     check, and the session authentication before `ContentRouter`.
+-   `Kernel::respondToContent()` builds `ContentRouter` from
+    `Kernel::contentEntries()` after the installed check. A prefix
+    registered twice, or one that is not lower-case letters, digits,
+    and inner hyphens, throws `Unrecoverable`, so the request ends in
+    the crash handler with `500` before anything is delivered.
+-   `<rest>` reaches the entry as the client sent it, still
+    percent-encoded: an encoded `/` in a file name stays apart from the
+    separators, and the entry decodes each segment itself. A path
+    without a rest, or with a `.` or `..` segment, encoded or not,
+    answers `404` before any entry is asked.
+-   Every response below `/content/` gets `X-Content-Type-Options:
+    nosniff`, and `Cache-Control: private` unless the owner set its own.
 -   ADR 026 names the presentation layer of delivered content
-    `Presentation/Media`; it becomes `Presentation/Content` with the
-    first content entry.
--   The architecture rules that keep `ContentEntry` implementations in
-    `Presentation/Content/` and route them only through `ContentRouter`
-    are added to the enforcement matrix with that entry.
+    `Presentation/Content` (`feature:presentation.content-entry`).
+-   The enforcement matrix checks that the web root keeps only the
+    agreed entries (ARCH-39). The rule that keeps `ContentEntry`
+    implementations in `Presentation/Content/` is added with the first
+    entry.
 
 ## Security Considerations
 
@@ -228,6 +240,9 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Record the router,      Project stakeholders
+                          encoded rest, and web
+                          root rule as built
   2026-12-22              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

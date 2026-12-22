@@ -1,0 +1,5 @@
+RewriteEngine On
+
+# Resolve content paths such as /content/files/<id>/<name> through this directory's front controller (ADR 041).
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
