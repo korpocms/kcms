@@ -131,6 +131,7 @@ export function composeApp(): ReactElement {
                 SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
+              files: session.permissions.includes(FilesPermission.Manage),
             },
             issuesPasswordLinks: session.permissions.includes(
               AccessPermission.PasswordLinksIssue,

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useDirectoryInfoViewModel } from "../view-models/use-directory-info-view-model";
+import { useEntryChangesViewModel } from "../view-models/use-entry-changes-view-model";
 import {
   type FilesNavigation,
   useFilesViewModel,
@@ -39,9 +40,10 @@ function Directory(props: {
     props.navigation,
   );
   const info = useDirectoryInfoViewModel(useFilesFacade());
+  const changes = useEntryChangesViewModel(useFilesFacade(), props.directoryId);
   return viewModel === "missing" ? (
     props.missing
   ) : (
-    <FilesView {...viewModel} {...info} />
+    <FilesView {...viewModel} {...info} changes={changes} />
   );
 }

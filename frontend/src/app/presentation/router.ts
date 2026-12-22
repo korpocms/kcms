@@ -74,6 +74,8 @@ export type AppUser = {
     readonly semesters: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
+    /** The activity log and the storage of the Dateiablage: files.manage. */
+    readonly files: boolean;
   };
   /** Whether they may issue links that set the password of an account. */
   readonly issuesPasswordLinks: boolean;

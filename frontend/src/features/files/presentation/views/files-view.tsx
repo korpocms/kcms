@@ -39,6 +39,11 @@ import {
   DirectoryInfoPanel,
   type DirectoryInfoProps,
 } from "./directory-info-panel";
+import {
+  ChangeDialog,
+  type ChangesProps,
+  SelectionToolbar,
+} from "./entry-changes";
 
 /**
  * A directory or a file of the list. updatedAt is a UTC timestamp; a file
@@ -209,6 +214,7 @@ type Props = {
   onDownloadFile: (id: string) => void;
   info: InfoPanel;
   onShowInfo: (target: DirectoryInfoTarget) => void;
+  changes: ChangesProps;
   onUpload: (files: readonly File[]) => void;
   onReplaceFile: (id: string) => void;
   onConflictDecision: (decision: ConflictDecision) => void;
@@ -231,8 +237,9 @@ const CELLS = {
 /**
  * The Dateiablage: the Ablagen the user may read, or the directories and
  * files of one, with uploads by button or by dropping files on the list,
- * the question what to do with a name the directory has already, and the
- * dialog that creates a directory.
+ * the question what to do with a name the directory has already, the
+ * dialog that creates a directory, and, for writers, the selection of
+ * rows and renaming, moving, and deleting.
  */
 export function FilesView(props: Props): ReactElement {
   const messages = useMessages(filesMessages);
@@ -314,6 +321,7 @@ export function FilesView(props: Props): ReactElement {
               ]}
             />
           }
+          toolbar={selectionToolbar(page.access, props.changes)}
           content={
             <>
               <MolUploadArea
@@ -349,6 +357,7 @@ export function FilesView(props: Props): ReactElement {
               </MolUploadArea>
               {dialog(props, messages)}
               {conflictDialog(props, messages)}
+              <ChangeDialog {...props.changes} />
               {infoPanel(props.info)}
             </>
           }
@@ -402,6 +411,7 @@ function table(
         })
       }
       onRowAction={(id) => rowAction(rows, id, props)}
+      {...selection(access, props.changes)}
     />
   );
 }
@@ -458,7 +468,7 @@ function tableRow(
         label={messages.rowActions(row.name)}
         groups={[
           menuActions(row, parent, props, messages),
-          writeActions(row, access, props, messages),
+          ...writeActions(row, access, props, messages),
         ]}
       />,
     ],
@@ -527,29 +537,94 @@ function menuActions(
 }
 
 /**
- * The changes a writer may make to a row; none for a reader.
+ * The changes a writer may make to a row, deleting in a group of its
+ * own; none for a reader.
  */
 function writeActions(
   row: FileRowItem,
   access: "write" | "read",
   props: Props,
   messages: Messages,
-): readonly MenuAction[] {
+): readonly (readonly MenuAction[])[] {
   switch (access) {
     case "read":
       return [];
-    case "write":
+    case "write": {
+      const rename: MenuAction = {
+        id: "rename",
+        label: messages.rename,
+        onAction: () => props.changes.onRename(row.id),
+      };
+      const move: MenuAction = {
+        id: "move",
+        label: messages.move,
+        onAction: () => props.changes.onMove([row.id]),
+      };
+      const remove: readonly MenuAction[] = [
+        {
+          id: "delete",
+          label: messages.delete,
+          appearance: "danger",
+          onAction: () => props.changes.onDelete([row.id]),
+        },
+      ];
       switch (row.kind) {
         case "directory":
-          return [];
+          return [[rename, move], remove];
         case "file":
           return [
-            {
-              id: "replace",
-              label: messages.replace,
-              onAction: () => props.onReplaceFile(row.id),
-            },
+            [
+              rename,
+              {
+                id: "replace",
+                label: messages.replace,
+                onAction: () => props.onReplaceFile(row.id),
+              },
+              move,
+            ],
+            remove,
           ];
+      }
+    }
+  }
+}
+
+/**
+ * The rows a writer may select, to move or delete them together.
+ */
+function selection(
+  access: "write" | "read",
+  changes: ChangesProps,
+): {
+  selection?: "multiple";
+  selected?: readonly string[];
+  onSelectionChange?: (ids: readonly string[]) => void;
+} {
+  switch (access) {
+    case "read":
+      return {};
+    case "write":
+      return {
+        selection: "multiple",
+        selected: changes.state.selected,
+        onSelectionChange: changes.onSelectionChange,
+      };
+  }
+}
+
+function selectionToolbar(
+  access: "write" | "read",
+  changes: ChangesProps,
+): ReactNode {
+  switch (access) {
+    case "read":
+      return undefined;
+    case "write":
+      switch (changes.state.toolbar) {
+        case "hidden":
+          return undefined;
+        case "shown":
+          return <SelectionToolbar {...changes} />;
       }
   }
 }

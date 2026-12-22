@@ -1,5 +1,6 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
+import type { ChangesProps, ChangesState } from "./entry-changes";
 import { type FileRowItem, type FilesState, FilesView } from "./files-view";
 
 const rows: readonly FileRowItem[] = [
@@ -84,6 +85,31 @@ const directory: FilesState = {
   busy: "enabled",
 };
 
+const noChanges: ChangesState = {
+  selected: [],
+  toolbar: "hidden",
+  dialog: { kind: "none" },
+};
+
+const changes: ChangesProps = {
+  state: noChanges,
+  onSelectionChange: fn(),
+  onRename: fn(),
+  onMove: fn(),
+  onDelete: fn(),
+  onNameChange: fn(),
+  onPickerOpen: fn(),
+  onPickerBack: fn(),
+  onConflictChoice: fn(),
+  onSubmit: fn(),
+  onClose: fn(),
+};
+
+/** The changes with the state, and the same spies as the story's args. */
+function changing(state: ChangesState): ChangesProps {
+  return { ...changes, state };
+}
+
 const directoryPage = directory.page as Extract<
   FilesState["page"],
   { kind: "directory" }
@@ -104,6 +130,7 @@ const meta = preview.meta({
     onDownloadFile: fn(),
     info: { kind: "closed" },
     onShowInfo: fn(),
+    changes,
     onUpload: fn(),
     onReplaceFile: fn(),
     onConflictDecision: fn(),
@@ -151,6 +178,62 @@ export const ReplaceFile = meta.story({
     const menu = within(canvas.getAllByRole("menu")[0] ?? actions);
     await userEvent.click(menu.getByRole("menuitem", { name: "Ersetzen …" }));
     await expect(args.onReplaceFile).toHaveBeenCalledWith("f-2");
+  },
+});
+
+export const WriteActions = meta.story({
+  play: async ({ args, canvas }) => {
+    const [fileActions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Bestandsliste_Keller.xlsx",
+    });
+    await userEvent.click(fileActions);
+    const fileMenu = within(canvas.getAllByRole("menu")[0] ?? fileActions);
+    for (const name of [
+      "Herunterladen",
+      "Umbenennen …",
+      "Ersetzen …",
+      "Verschieben …",
+      "Endgültig löschen …",
+    ]) {
+      await expect(fileMenu.getByRole("menuitem", { name })).toBeVisible();
+    }
+    await userEvent.click(
+      fileMenu.getByRole("menuitem", { name: "Umbenennen …" }),
+    );
+    await expect(args.changes.onRename).toHaveBeenCalledWith("f-2");
+    const [folderActions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Leergut",
+    });
+    await userEvent.click(folderActions);
+    const folderMenu = within(canvas.getAllByRole("menu")[0] ?? folderActions);
+    await userEvent.click(
+      folderMenu.getByRole("menuitem", { name: "Endgültig löschen …" }),
+    );
+    await expect(args.changes.onDelete).toHaveBeenCalledWith(["d-2"]);
+  },
+});
+
+export const Selection = meta.story({
+  args: {
+    changes: changing({
+      selected: ["f-1", "f-3"],
+      toolbar: "shown",
+      dialog: { kind: "none" },
+    }),
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText("2 ausgewählt")[0]).toBeVisible();
+    const [move] = canvas.getAllByRole("button", { name: "Verschieben …" });
+    await userEvent.click(move as HTMLElement);
+    await expect(args.changes.onMove).toHaveBeenCalledWith(["f-1", "f-3"]);
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Endgültig löschen …",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.changes.onDelete).toHaveBeenCalledWith(["f-1", "f-3"]);
+    const [clear] = canvas.getAllByRole("button", { name: "Auswahl aufheben" });
+    await userEvent.click(clear as HTMLElement);
+    await expect(args.changes.onSelectionChange).toHaveBeenCalledWith([]);
   },
 });
 

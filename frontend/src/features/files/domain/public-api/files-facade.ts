@@ -1,20 +1,33 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createFilesAssembly } from "../internal/assembly/files-assembly";
 import type {
+  ActivityEntry,
+  ActivityGroupChange,
+  ActivityPage,
+  ChangeRefusalReason,
   ConflictChoice,
   ContentDisposition,
   CreateOutcome,
   Crumb,
+  DeleteOutcome,
+  DeletePreviewOutcome,
   DirectoryInfo,
   Entry,
   Grant,
   GrantChange,
   GrantLevel,
   GroupOption,
+  FilesSettings,
   Listing,
+  MoveOutcome,
+  MovePreview,
+  MovePreviewOutcome,
   RefusalReason,
+  RenameOutcome,
   SetGrantsOutcome,
+  SettingsSaveOutcome,
   UploadOutcome,
+  Usage,
 } from "../model/files";
 
 /** A directory or a file. */
@@ -58,6 +71,64 @@ export type FileGroupOption = GroupOption;
 
 /** How setting grants ended. */
 export type FileSetGrantsOutcome = SetGrantsOutcome;
+
+/** Why renaming, moving, or deleting was refused. */
+export type FileChangeRefusalReason = ChangeRefusalReason;
+
+/** How renaming ended. */
+export type FileRenameOutcome = RenameOutcome;
+
+/** What moving would change. */
+export type FileMovePreview = MovePreview;
+
+/** The preview of a move, or why it was refused. */
+export type FileMovePreviewOutcome = MovePreviewOutcome;
+
+/** How moving ended. */
+export type FileMoveOutcome = MoveOutcome;
+
+/** What deleting would remove, or why it was refused. */
+export type FileDeletePreviewOutcome = DeletePreviewOutcome;
+
+/** How deleting ended. */
+export type FileDeleteOutcome = DeleteOutcome;
+
+/** One change of the activity log. */
+export type FileActivityEntry = ActivityEntry;
+
+/** A group's access before and after a change of grants. */
+export type FileActivityGroupChange = ActivityGroupChange;
+
+/** A page of the activity log. */
+export type FileActivityPage = ActivityPage;
+
+/** The bytes each Ablage takes, and the free space. */
+export type FileUsage = Usage;
+
+/** The settings of the Dateiablage. */
+export type FileSettings = FilesSettings;
+
+/** How saving the settings ended. */
+export type FileSettingsSaveOutcome = SettingsSaveOutcome;
+
+/** The fewest and most months the activity log keeps its entries. */
+export const ACTIVITY_RETENTION_MONTHS = { min: 1, max: 120 } as const;
+
+/**
+ * The months of the activity log's retention as typed, or null when they
+ * are no whole number from 1 to 120.
+ */
+export function retentionMonthsOf(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const months = Number(trimmed);
+  return months >= ACTIVITY_RETENTION_MONTHS.min &&
+    months <= ACTIVITY_RETENTION_MONTHS.max
+    ? months
+    : null;
+}
 
 /**
  * The media types a browser shows itself, which the content delivery
@@ -110,6 +181,31 @@ export type FilesFacade = {
   ): Promise<FileSetGrantsOutcome>;
   /** The positions and statuses whose name contains the query. */
   searchGroups(query: string): Promise<readonly FileGroupOption[]>;
+  /** Gives a directory or a file a new name in its directory. */
+  rename(id: string, name: string): Promise<FileRenameOutcome>;
+  /** What moving the items into the target would change. */
+  previewMove(
+    ids: readonly string[],
+    targetId: string,
+  ): Promise<FileMovePreviewOutcome>;
+  /** Moves the items into the target directory. */
+  move(
+    ids: readonly string[],
+    targetId: string,
+    onConflict: FileConflictChoice,
+  ): Promise<FileMoveOutcome>;
+  /** How many files and directories deleting the items would remove. */
+  previewDelete(ids: readonly string[]): Promise<FileDeletePreviewOutcome>;
+  /** Deletes the items with everything below them, for good. */
+  delete(ids: readonly string[]): Promise<FileDeleteOutcome>;
+  /** A page of the activity log, newest first; the first for null. */
+  activity(cursor: string | null): Promise<FileActivityPage>;
+  /** The bytes each Ablage takes, and the free space. */
+  usage(): Promise<FileUsage>;
+  /** The settings of the Dateiablage. */
+  settings(): Promise<FileSettings>;
+  /** Saves the settings of the Dateiablage. */
+  saveSettings(settings: FileSettings): Promise<FileSettingsSaveOutcome>;
 };
 
 /**
@@ -132,5 +228,15 @@ export function createFilesFacade(rpc: RpcClient): FilesFacade {
     setGrants: (directoryId, grants) =>
       gateway().setGrants(directoryId, grants),
     searchGroups: (query) => gateway().searchGroups(query.trim()),
+    rename: (id, name) => gateway().rename(id, name.trim()),
+    previewMove: (ids, targetId) => gateway().previewMove(ids, targetId),
+    move: (ids, targetId, onConflict) =>
+      gateway().move(ids, targetId, onConflict),
+    previewDelete: (ids) => gateway().previewDelete(ids),
+    delete: (ids) => gateway().delete(ids),
+    activity: (cursor) => gateway().activity(cursor),
+    usage: () => gateway().usage(),
+    settings: () => gateway().settings(),
+    saveSettings: (settings) => gateway().saveSettings(settings),
   };
 }

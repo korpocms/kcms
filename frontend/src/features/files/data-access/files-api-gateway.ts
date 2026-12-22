@@ -1,14 +1,22 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
+  ActivityPage,
+  ChangeRefusalReason,
   CreateOutcome,
   DirectoryInfo,
   Entry,
+  FilesSettings,
   GroupOption,
   Listing,
+  MoveOutcome,
+  MovePreviewOutcome,
   RefusalReason,
+  RenameOutcome,
   SetGrantsOutcome,
+  SettingsSaveOutcome,
   UploadOutcome,
+  Usage,
 } from "../domain/model/files";
 import type { FilesGateway } from "../domain/ports/files-gateway";
 import type { components, operations } from "./files-api-types";
@@ -19,11 +27,22 @@ type JsonOperation =
   | "v1/files.directory.create"
   | "v1/files.directory.info"
   | "v1/files.grants.set"
-  | "v1/files.groups.search";
+  | "v1/files.groups.search"
+  | "v1/files.rename"
+  | "v1/files.move.preview"
+  | "v1/files.move"
+  | "v1/files.delete.preview"
+  | "v1/files.delete"
+  | "v1/files.activity.list"
+  | "v1/files.usage"
+  | "v1/files.settings.get"
+  | "v1/files.settings.save";
 type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 
+const BAD_REQUEST = 400;
+const FORBIDDEN = 403;
 const CONTENT_TOO_LARGE = 413;
 const UNPROCESSABLE = 422;
 const SERVICE_UNAVAILABLE = 503;
@@ -35,6 +54,7 @@ const NAME_TAKEN = 3;
 const INSUFFICIENT_SPACE = 4;
 const MAINTENANCE_IN_PROGRESS = 5;
 const UNKNOWN_GROUP = 6;
+const MOVE_INTO_OWN_SUBTREE = 7;
 
 /** The address below which the files' content is delivered. */
 const CONTENT_PATH = "/content/files";
@@ -140,6 +160,99 @@ export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
       );
       return result.groups;
     },
+    async rename(id, name): Promise<RenameOutcome> {
+      const body: Body<"v1/files.rename"> = { id, name };
+      try {
+        const entry = await rpc.call<Schemas["FilesEntry"]>(
+          "v1/files.rename",
+          body,
+        );
+        return { kind: "renamed", entry };
+      } catch (error) {
+        return changeRefusal(error);
+      }
+    },
+    async previewMove(ids, targetId): Promise<MovePreviewOutcome> {
+      const body: Body<"v1/files.move.preview"> = { ids, targetId };
+      try {
+        const preview = await rpc.call<Schemas["FilesMovePreview"]>(
+          "v1/files.move.preview",
+          body,
+        );
+        return { kind: "preview", preview };
+      } catch (error) {
+        return refusedOnly(changeRefusal(error), error);
+      }
+    },
+    async move(ids, targetId, onConflict): Promise<MoveOutcome> {
+      const body: Body<"v1/files.move"> = { ids, targetId, onConflict };
+      try {
+        const result = await rpc.call<Schemas["FilesEntries"]>(
+          "v1/files.move",
+          body,
+        );
+        return { kind: "moved", entries: result.entries };
+      } catch (error) {
+        return changeRefusal(error);
+      }
+    },
+    async previewDelete(ids) {
+      const body: Body<"v1/files.delete.preview"> = { ids };
+      try {
+        const preview = await rpc.call<Schemas["FilesDeletePreview"]>(
+          "v1/files.delete.preview",
+          body,
+        );
+        return { kind: "preview", ...preview };
+      } catch (error) {
+        return refusedOnly(changeRefusal(error), error);
+      }
+    },
+    async delete(ids) {
+      const body: Body<"v1/files.delete"> = { ids };
+      try {
+        const result = await rpc.call<Schemas["FilesDeleted"]>(
+          "v1/files.delete",
+          body,
+        );
+        return { kind: "deleted", deleted: result.deleted };
+      } catch (error) {
+        return refusedOnly(changeRefusal(error), error);
+      }
+    },
+    async activity(cursor): Promise<ActivityPage> {
+      const body: Body<"v1/files.activity.list"> = { cursor };
+      return await rpc.call<Schemas["FilesActivityPage"]>(
+        "v1/files.activity.list",
+        body,
+      );
+    },
+    async usage(): Promise<Usage> {
+      const body: Body<"v1/files.usage"> = {};
+      return await rpc.call<Schemas["FilesUsage"]>("v1/files.usage", body);
+    },
+    async settings(): Promise<FilesSettings> {
+      const body: Body<"v1/files.settings.get"> = {};
+      return await rpc.call<Schemas["FilesSettings"]>(
+        "v1/files.settings.get",
+        body,
+      );
+    },
+    async saveSettings(settings): Promise<SettingsSaveOutcome> {
+      const body: Body<"v1/files.settings.save"> = settings;
+      try {
+        await rpc.call<Schemas["FilesSettings"]>(
+          "v1/files.settings.save",
+          body,
+        );
+        return "saved";
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
+          return "rejected";
+        }
+        throw error;
+      }
+    },
     contentUrl(entry: Entry, disposition): string {
       const address = `${CONTENT_PATH}/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.name)}`;
       switch (disposition) {
@@ -187,4 +300,55 @@ function refusal(
     default:
       throw error;
   }
+}
+
+/**
+ * The outcome of a refused rename, move, or deletion; throws what is no
+ * refusal.
+ */
+function changeRefusal(
+  error: unknown,
+):
+  | { readonly kind: "nameTaken" }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason } {
+  if (!(error instanceof ApiProblem)) {
+    throw error;
+  }
+  if (error.status === SERVICE_UNAVAILABLE) {
+    return { kind: "refused", reason: "maintenance" };
+  }
+  if (error.status === FORBIDDEN) {
+    return { kind: "refused", reason: "notPermitted" };
+  }
+  if (error.status !== UNPROCESSABLE) {
+    throw error;
+  }
+  switch (error.code) {
+    case NAME_TAKEN:
+      return { kind: "nameTaken" };
+    case UNKNOWN_DIRECTORY:
+      return { kind: "refused", reason: "gone" };
+    case INVALID_NAME:
+      return { kind: "refused", reason: "invalidName" };
+    case MAINTENANCE_IN_PROGRESS:
+      return { kind: "refused", reason: "backup" };
+    case MOVE_INTO_OWN_SUBTREE:
+      return { kind: "refused", reason: "intoOwnSubtree" };
+    default:
+      throw error;
+  }
+}
+
+/**
+ * The refusal of an operation that never answers a taken name; throws
+ * the error when it did.
+ */
+function refusedOnly(
+  outcome: ReturnType<typeof changeRefusal>,
+  error: unknown,
+): { readonly kind: "refused"; readonly reason: ChangeRefusalReason } {
+  if (outcome.kind === "nameTaken") {
+    throw error;
+  }
+  return outcome;
 }

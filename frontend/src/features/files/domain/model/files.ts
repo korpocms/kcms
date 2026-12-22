@@ -153,3 +153,138 @@ export type SetGrantsOutcome =
       readonly kind: "refused";
       readonly reason: "gone" | "unknownGroup" | "maintenance";
     };
+
+/**
+ * Why renaming, moving, or deleting was refused: an item or the target is
+ * gone or no longer readable, the caller may not write there, the name is
+ * not allowed, a directory would move into itself or below itself, a
+ * backup runs, or the installation is paused for an update.
+ */
+export type ChangeRefusalReason =
+  | "gone"
+  | "notPermitted"
+  | "invalidName"
+  | "intoOwnSubtree"
+  | "backup"
+  | "maintenance";
+
+/**
+ * How renaming ended: the renamed entry, a name the directory has
+ * already, or refused.
+ */
+export type RenameOutcome =
+  | { readonly kind: "renamed"; readonly entry: Entry }
+  | { readonly kind: "nameTaken" }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+
+/**
+ * What moving would change: the groups that would gain or lose read
+ * access to the moved items, and the names the target holds already.
+ */
+export type MovePreview = {
+  readonly gains: readonly GroupOption[];
+  readonly loses: readonly GroupOption[];
+  readonly conflicts: readonly string[];
+};
+
+/**
+ * The preview of a move, or why it was refused.
+ */
+export type MovePreviewOutcome =
+  | { readonly kind: "preview"; readonly preview: MovePreview }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+
+/**
+ * How moving ended: the moved entries, a name the target has already
+ * that was not to be replaced, or refused.
+ */
+export type MoveOutcome =
+  | { readonly kind: "moved"; readonly entries: readonly Entry[] }
+  | { readonly kind: "nameTaken" }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+
+/**
+ * How many files and directories deleting would remove, counting the
+ * whole subtrees, or why it was refused.
+ */
+export type DeletePreviewOutcome =
+  | {
+      readonly kind: "preview";
+      readonly files: number;
+      readonly directories: number;
+    }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+
+/**
+ * How deleting ended: the number of deleted items, or refused.
+ */
+export type DeleteOutcome =
+  | { readonly kind: "deleted"; readonly deleted: number }
+  | { readonly kind: "refused"; readonly reason: ChangeRefusalReason };
+
+/**
+ * A group's access before and after a change of grants: read or write,
+ * or null for none. An empty name is a group that no longer exists.
+ */
+export type ActivityGroupChange = {
+  readonly name: string;
+  readonly before: string | null;
+  readonly after: string | null;
+};
+
+/**
+ * One change of the activity log. person is null for the system;
+ * occurredAt is a UTC timestamp. detail holds what the action has: the
+ * counts of a deletion, the sizes of a replacement, the target path of a
+ * move, or the group changes of grants.
+ */
+export type ActivityEntry = {
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly person: string | null;
+  readonly action: "delete" | "replace" | "move" | "grants" | "revoke";
+  readonly path: string;
+  readonly detail: {
+    readonly files: number | null;
+    readonly directories: number | null;
+    readonly previousSize: number | null;
+    readonly size: number | null;
+    readonly to: string | null;
+    readonly groups: readonly ActivityGroupChange[];
+  };
+};
+
+/**
+ * A page of the activity log, newest first, and the cursor of the next
+ * one, or null at the end.
+ */
+export type ActivityPage = {
+  readonly entries: readonly ActivityEntry[];
+  readonly nextCursor: string | null;
+};
+
+/**
+ * The bytes each Ablage takes, and the free space of the storage, or null
+ * when the host does not tell.
+ */
+export type Usage = {
+  readonly roots: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly size: number;
+  }[];
+  readonly freeBytes: number | null;
+};
+
+/**
+ * The settings of the Dateiablage: how many months the activity log
+ * keeps its entries, from 1 to 120.
+ */
+export type FilesSettings = {
+  readonly activityRetentionMonths: number;
+};
+
+/**
+ * How saving the settings ended: saved, or rejected as out of range.
+ */
+export type SettingsSaveOutcome = "saved" | "rejected";

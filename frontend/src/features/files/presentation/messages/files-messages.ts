@@ -31,6 +31,9 @@ export const filesMessages = defineCatalog({
     openInBrowser: "Im Browser öffnen",
     download: "Herunterladen",
     replace: "Ersetzen …",
+    rename: "Umbenennen …",
+    move: "Verschieben …",
+    delete: "Endgültig löschen …",
     info: "Ordnerinfo",
     roots: {
       emptyTitle: "Keine Ablage",

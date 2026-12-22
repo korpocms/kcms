@@ -30,7 +30,7 @@ import { pickFile } from "./pick-file";
  */
 export const FILES_QUERY_KEY = ["files"] as const;
 
-function listingQuery(facade: FilesFacade, directoryId: string | null) {
+export function listingQuery(facade: FilesFacade, directoryId: string | null) {
   return queryOptions({
     queryKey: [...FILES_QUERY_KEY, "list", directoryId],
     queryFn: () => facade.list(directoryId),
