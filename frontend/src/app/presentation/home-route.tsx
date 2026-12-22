@@ -48,6 +48,7 @@ export function HomeRoute(): ReactElement {
             content: <Section section={section} hidden={timeline.hidden} />,
           }))}
           onReachEnd={timeline.onReachEnd}
+          divided
         />
       }
     />

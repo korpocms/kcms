@@ -6,7 +6,12 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { scroller, section, sentinel } from "./org-endless-scroll.css.ts";
+import {
+  divided,
+  scroller,
+  section,
+  sentinel,
+} from "./org-endless-scroll.css.ts";
 
 /**
  * A section of an endless scroll, such as a month, with a key that is
@@ -29,7 +34,8 @@ const AHEAD = "800px 0px";
  * and keeps it there while sections load, until the user scrolls or
  * presses anything, such as an entry or the scrollbar.
  * onSectionInView receives the key of the section a quarter down the
- * view whenever another one gets there.
+ * view whenever another one gets there. Divided sets the sections
+ * further apart with a rule between them.
  */
 export function OrgEndlessScroll(props: {
   sections: readonly EndlessScrollSection[];
@@ -37,6 +43,7 @@ export function OrgEndlessScroll(props: {
   onReachEnd?: () => void;
   scrollTo?: { key: string; count: number };
   onSectionInView?: (key: string) => void;
+  divided?: boolean;
 }): ReactElement {
   const container = useRef<HTMLDivElement>(null);
   const start = useRef<HTMLDivElement>(null);
@@ -143,7 +150,10 @@ export function OrgEndlessScroll(props: {
   }, [firstKey, lastKey]);
 
   return (
-    <div ref={container} className={scroller}>
+    <div
+      ref={container}
+      className={props.divided === true ? `${scroller} ${divided}` : scroller}
+    >
       <div ref={start} className={sentinel} />
       {props.sections.map((entry) => (
         <div key={entry.key} className={section} data-section={entry.key}>
