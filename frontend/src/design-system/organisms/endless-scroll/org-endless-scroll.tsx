@@ -26,7 +26,8 @@ const AHEAD = "800px 0px";
  * caller adds sections; without a callback that side ends. Sections
  * added or grown above the view keep what is in view in its place. Each
  * new count of scrollTo scrolls the section with its key to the top,
- * and keeps it there while sections load, until the user scrolls.
+ * and keeps it there while sections load, until the user scrolls or
+ * presses anything, such as an entry or the scrollbar.
  * onSectionInView receives the key of the section a quarter down the
  * view whenever another one gets there.
  */
@@ -42,8 +43,9 @@ export function OrgEndlessScroll(props: {
   const end = useRef<HTMLDivElement>(null);
   // The section at the top of the view and where it was.
   const anchor = useRef<{ key: string; top: number } | null>(null);
-  // The section asked for by scrollTo, until the user scrolls themselves:
-  // sections that load later may let it reach the top only then.
+  // The section asked for by scrollTo, until the user scrolls or presses
+  // anything: sections that load later may let it reach the top only
+  // then, but a re-render after the user moved on must not pull it back.
   const target = useRef<string | null>(null);
   const callbacks = useRef(props);
   callbacks.current = props;
@@ -77,7 +79,12 @@ export function OrgEndlessScroll(props: {
     const release = (): void => {
       target.current = null;
     };
-    const userScrolls = ["wheel", "touchstart", "keydown"] as const;
+    const userScrolls = [
+      "wheel",
+      "touchstart",
+      "keydown",
+      "pointerdown",
+    ] as const;
     window.addEventListener("scroll", remember, { passive: true });
     for (const name of userScrolls) {
       window.addEventListener(name, release, { passive: true });
