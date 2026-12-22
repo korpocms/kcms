@@ -19,13 +19,16 @@ export type ProfileExtraEntry = {
 /**
  * What other features add to a profile: badges in the header, such as
  * the offices of the current semester, and steps of the Werdegang.
- * semesterOf names the semester that contains a YYYY-MM-DD day, or null
- * if none is known; the Werdegang shows it instead of the day.
+ * semesterOf names the semester that contains a YYYY-MM-DD day, with the
+ * address of its page if it has one, or null if none is known; the
+ * Werdegang shows it instead of the day and links the step to it.
  */
 export type ProfileExtras = {
   readonly badges: readonly string[];
   readonly werdegang: readonly ProfileExtraEntry[];
-  readonly semesterOf: (day: string) => string | null;
+  readonly semesterOf: (
+    day: string,
+  ) => { readonly name: string; readonly href?: string } | null;
 };
 
 /**

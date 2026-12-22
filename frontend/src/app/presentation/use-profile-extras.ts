@@ -2,13 +2,18 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useBierfamilieWerdegang } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-werdegang";
 import { useMemberPositions } from "../../features/semesters/presentation/entry/use-member-positions";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
+import { semesterOn } from "../../features/semesters/presentation/entry/semester-days";
 import { profileMessages } from "./messages/profile-messages";
+import { semesterHref } from "./navigation";
 
 /**
  * What Semesters and Bierfamilie add to a member's profile: the offices
  * of the current semester as badges, and every office and Leib relation
- * as steps of the Werdegang, and the semester of a day. Nothing while the member is not known or a
- * feature's data is not available to the caller.
+ * as steps of the Werdegang, and the semester of a day with a link to
+ * its page. Days before the first recorded semester are named by the
+ * usual calendar, without a page.
+ * Nothing while the member is not known or a feature's data is not
+ * available to the caller.
  */
 export function useProfileExtras(memberId: string | undefined) {
   const messages = useMessages(profileMessages);
@@ -16,10 +21,12 @@ export function useProfileExtras(memberId: string | undefined) {
   const leib = useBierfamilieWerdegang(memberId) ?? [];
   const semesters = useSemesters() ?? [];
   return {
-    semesterOf: (day: string) =>
-      semesters.find(
-        (semester) => semester.startsOn <= day && day <= semester.endsOn,
-      )?.displayName ?? conventionalSemester(day, messages),
+    semesterOf: (day: string) => {
+      const semester = semesterOn(semesters, day);
+      return semester === undefined
+        ? { name: conventionalSemester(day, messages) }
+        : { name: semester.displayName, href: semesterHref(semester.id) };
+    },
     badges: positions
       .filter((position) => position.isCurrent)
       .map((position) =>
@@ -29,7 +36,7 @@ export function useProfileExtras(memberId: string | undefined) {
       ...positions.map((position) => ({
         id: `position-${position.positionId}-${position.startsOn}`,
         day: position.startsOn,
-        dateLabel: position.semesterName,
+        dateLabel: null,
         title: position.positionName,
         detail: position.isCharge ? messages.charge : messages.office,
         category: position.isCharge ? messages.charges : messages.offices,

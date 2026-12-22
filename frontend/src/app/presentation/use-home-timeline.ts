@@ -10,10 +10,16 @@ import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
 import { useMemberPhotos } from "../../features/members/presentation/entry/use-member-photos";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
-import { useSemesterChargen } from "../../features/semesters/presentation/entry/use-semester-chargen";
+import {
+  type SemesterCharge,
+  type SemesterOffices,
+  useSemesterChargen,
+  useSemesterOffices,
+} from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
+import { semesterEndsBefore } from "../../features/semesters/presentation/entry/semester-days";
 import { appMessages } from "./messages/app-messages";
-import { profileHref } from "./navigation";
+import { profileHref, semesterHref } from "./navigation";
 
 export type Source = "events" | "status" | "bierfamilie" | "birthdays";
 const SOURCES: readonly Source[] = [
@@ -36,7 +42,6 @@ export type SemesterPeriod = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
 };
 
 /**
@@ -97,7 +102,7 @@ export function useHomeTimeline(): {
             },
           ]
         : shown.map((semester, index) => {
-            const end = addDays(semester.endsOn, 1);
+            const end = semesterEndsBefore(semesters, semester) ?? horizon;
             return {
               kind: "semester",
               key: semester.id,
@@ -144,7 +149,7 @@ export function useHomeTimeline(): {
  * The current section has at most five upcoming entries and marks today.
  */
 export function useSectionTimeline(
-  section: HomeSection,
+  section: Pick<HomeSection, "from" | "to" | "isCurrent">,
   hidden: readonly Source[],
 ): {
   entries: readonly LifelineEntry[];
@@ -239,27 +244,124 @@ export function useSectionTimeline(
 export function useSemesterCard(semester: SemesterPeriod): {
   title: string;
   chargen: PersonGridGroup;
+  link: { label: string; href: string };
 } {
+  const messages = useMessages(appMessages).home;
   const chargen = useSemesterChargen(semester.id) ?? [];
-  const photos = useMemberPhotos(
-    chargen.flatMap((charge) =>
-      charge.holders.map((holder) => holder.memberId),
-    ),
-  );
+  const photos = useMemberPhotos(memberIdsOf(chargen));
   return {
     title: semester.displayName,
-    chargen: {
-      id: semester.id,
-      people: chargen.flatMap((charge) =>
-        charge.holders.map((holder) => ({
-          id: `${charge.positionId} ${holder.memberId}`,
-          name: holder.name,
-          href: profileHref(holder.memberId),
-          detail: charge.name,
-          pictureUrl: photos.get(holder.memberId),
-        })),
-      ),
+    chargen: officesGroup(semester.id, undefined, chargen, photos),
+    link: { label: messages.showSemester, href: semesterHref(semester.id) },
+  };
+}
+
+/**
+ * The semester with its Chargen and Ämter, and the start of the one after
+ * it, where it ends. Missing if there is no such semester or the caller
+ * may not see it.
+ */
+export function useSemesterLookup(semesterId: string):
+  | { readonly kind: "missing" }
+  | { readonly kind: "loading" }
+  | {
+      readonly kind: "found";
+      readonly semester: SemesterOffices;
+      readonly nextStartsOn: string | undefined;
+    } {
+  const offices = useSemesterOffices(semesterId);
+  const semesters = useSemesters();
+  if (offices === "missing") {
+    return { kind: "missing" };
+  }
+  if (offices === undefined || semesters === undefined) {
+    return { kind: "loading" };
+  }
+  return {
+    kind: "found",
+    semester: offices,
+    nextStartsOn: semesterEndsBefore(semesters, offices),
+  };
+}
+
+/**
+ * The page of a semester: its days, its Chargen and Ämter with their
+ * holders, and its status changes and new Leib relations, newest first.
+ * nextStartsOn is the start of the following semester, where this one
+ * ends; the newest semester looks ahead two weeks.
+ */
+export function useSemesterPage(
+  semester: SemesterOffices,
+  nextStartsOn: string | undefined,
+): {
+  title: string;
+  description: string;
+  chargen: PersonGridGroup;
+  aemter: PersonGridGroup;
+  entries: readonly LifelineEntry[];
+  now?: { readonly label: string; readonly position: number };
+} {
+  const messages = useMessages(appMessages).semester;
+  const format = useFormat();
+  const today = isoDay(new Date());
+  const to = nextStartsOn ?? addDays(today, AHEAD_DAYS + 1);
+  const photos = useMemberPhotos(
+    memberIdsOf([...semester.chargen, ...semester.aemter]),
+  );
+  const timeline = useSectionTimeline(
+    {
+      from: semester.startsOn,
+      to,
+      isCurrent: semester.startsOn <= today && today < to,
     },
+    ["events", "birthdays"],
+  );
+  const day = (value: string): string =>
+    format.date(new Date(`${value}T00:00`), "long");
+  return {
+    title: semester.displayName,
+    description:
+      nextStartsOn === undefined
+        ? messages.since(day(semester.startsOn))
+        : messages.period(
+            day(semester.startsOn),
+            day(addDays(nextStartsOn, -1)),
+          ),
+    chargen: officesGroup("chargen", undefined, semester.chargen, photos),
+    aemter: officesGroup("aemter", undefined, semester.aemter, photos),
+    entries: timeline.entries,
+    now: timeline.now,
+  };
+}
+
+function memberIdsOf(charges: readonly SemesterCharge[]): string[] {
+  return [
+    ...new Set(
+      charges.flatMap((charge) =>
+        charge.holders.map((holder) => holder.memberId),
+      ),
+    ),
+  ];
+}
+
+function officesGroup(
+  id: string,
+  title: string | undefined,
+  charges: readonly SemesterCharge[],
+  photos: ReadonlyMap<string, string>,
+): PersonGridGroup {
+  return {
+    id,
+    title,
+    people: charges.flatMap((charge) =>
+      charge.holders.map((holder) => ({
+        id: `${charge.positionId} ${holder.memberId}`,
+        name: holder.name,
+        href: profileHref(holder.memberId),
+        detail: charge.name,
+        pictureUrl: photos.get(holder.memberId),
+      })),
+    ),
   };
 }
 

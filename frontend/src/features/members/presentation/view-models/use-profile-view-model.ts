@@ -438,7 +438,7 @@ function lifelineOf(
     order: 0,
     entry: {
       id: `status-${entry.since}`,
-      date: dateOf(entry.since, extras.semesterOf),
+      ...dateOf(entry.since, extras.semesterOf),
       title: entry.statusName,
       detail: { kind: "empty" as const },
       source: { kind: "status" as const },
@@ -451,10 +451,9 @@ function lifelineOf(
     order: 1,
     entry: {
       id: extra.id,
-      date:
-        extra.dateLabel === null
-          ? dateOf(extra.day, extras.semesterOf)
-          : { kind: "label" as const, text: extra.dateLabel },
+      ...(extra.dateLabel === null
+        ? dateOf(extra.day, extras.semesterOf)
+        : { date: { kind: "label" as const, text: extra.dateLabel } }),
       title: extra.title,
       detail: textOf(extra.detail),
       source: { kind: "named" as const, text: extra.category },
@@ -470,11 +469,14 @@ function lifelineOf(
 function dateOf(
   day: string,
   semesterOf: ProfileExtras["semesterOf"],
-): ProfileLifelineEntry["date"] {
+): Pick<ProfileLifelineEntry, "date" | "href"> {
   const semester = semesterOf(day);
   return semester === null
-    ? { kind: "day", day }
-    : { kind: "label", text: semester };
+    ? { date: { kind: "day", day } }
+    : {
+        date: { kind: "label", text: semester.name },
+        href: semester.href,
+      };
 }
 
 function categoryOf(source: ProfileLifelineEntry["source"]): string {

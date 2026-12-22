@@ -67,6 +67,7 @@ export const appMessages = defineCatalog({
         "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel, Bierfamilie und runde Geburtstage.",
       chargen: "Chargen",
       noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
+      showSemester: "Semester anzeigen",
       timeline: "Zeitstrahl",
       empty: "In diesem Semester ist noch nichts eingetragen.",
       filter: "Filter",
@@ -84,6 +85,17 @@ export const appMessages = defineCatalog({
         `${name} wird ${status}`,
       leib: (leibfux: string, leibbursch: string): string =>
         `${leibfux} wird Leibfux von ${leibbursch}`,
+    },
+    semester: {
+      period: (from: string, to: string): string => `${from} – ${to}`,
+      since: (from: string): string => `Seit ${from}`,
+      chargen: "Chargen",
+      aemter: "Ämter",
+      noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
+      noAemter: "Für dieses Semester sind keine Ämter eingetragen.",
+      timeline: "Statuswechsel und Leibverhältnisse",
+      empty:
+        "In diesem Semester gab es keine Statuswechsel und keine neuen Leibverhältnisse.",
     },
     failed: {
       title: "Das hat nicht geklappt",

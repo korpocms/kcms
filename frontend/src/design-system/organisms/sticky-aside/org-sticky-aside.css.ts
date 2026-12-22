@@ -18,7 +18,11 @@ export const main = style({
   minInlineSize: 0,
 });
 
+// Several cards in the aside stack and stick together.
 export const aside = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
   flex: `0 1 ${vars.size.content.sidebar}`,
   position: "sticky",
   insetBlockStart: vars.space.element.relaxed,

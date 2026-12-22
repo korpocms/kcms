@@ -68,6 +68,8 @@ export type ProfileLifelineEntry = {
     | { readonly kind: "named"; readonly text: string };
   readonly glyph: "first-status" | "status" | "charge" | "office" | "leib";
   readonly isCurrent: boolean;
+  /** The page of the semester the step falls in, such as its Chargen. */
+  readonly href?: string;
 };
 
 /**
@@ -898,6 +900,7 @@ function lifelineEntry(
     id: entry.id,
     date: dateText(entry.date, format),
     title: entry.title,
+    href: entry.href,
     detail: optional(entry.detail),
     source: categoryLabel(entry.source, messages.profile),
     glyph: glyphOf(entry.glyph),
