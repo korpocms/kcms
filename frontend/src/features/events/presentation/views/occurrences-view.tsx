@@ -23,7 +23,10 @@ import {
 import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
+import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { eventsMessages } from "../messages/events-messages";
+import { EventPageDetails, type EventPageState } from "./event-page-view";
 import {
   compactStartText,
   dayText,
@@ -42,6 +45,9 @@ export type OccurrenceItem = {
   readonly id: string;
   /** The address of the event's page. */
   readonly href: string;
+  readonly slug: string;
+  /** Shows the event in the side panel. */
+  readonly onOpen: () => void;
   readonly title: string;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -103,6 +109,14 @@ export type OccurrencesState = {
   readonly currentYear: number;
   readonly currentMonth: number;
   readonly scrollTo: { readonly key: string; readonly count: number };
+  /** The event shown in the side panel, with the address of its page. */
+  readonly panel:
+    | { readonly kind: "closed" }
+    | {
+        readonly kind: "open";
+        readonly href: string;
+        readonly page: EventPageState;
+      };
 };
 
 type Messages = (typeof eventsMessages)["de-DE"];
@@ -115,6 +129,7 @@ type Props = {
   onPickMonth: (year: number, month: number) => void;
   onToday: () => void;
   onMonthInView: (key: string) => void;
+  onClosePanel: () => void;
 };
 
 /** The values of the two views in the view choice. */
@@ -177,18 +192,65 @@ export function OccurrencesView(props: Props): ReactElement {
         </>
       }
       content={
-        <OrgEndlessScroll
-          sections={props.state.months.map((month) =>
-            section(month, props.state, messages),
-          )}
-          onReachStart={props.onReachStart}
-          onReachEnd={props.onReachEnd}
-          scrollTo={props.state.scrollTo}
-          onSectionInView={props.onMonthInView}
-        />
+        <>
+          <OrgEndlessScroll
+            sections={props.state.months.map((month) =>
+              section(month, props.state, messages),
+            )}
+            onReachStart={props.onReachStart}
+            onReachEnd={props.onReachEnd}
+            scrollTo={props.state.scrollTo}
+            onSectionInView={props.onMonthInView}
+          />
+          {eventPanel(props, messages)}
+        </>
       }
     />
   );
+}
+
+/** The chosen event in a side panel, with a link to its own page. */
+function eventPanel(props: Props, messages: Messages): ReactNode {
+  const panel = props.state.panel;
+  switch (panel.kind) {
+    case "closed":
+      return null;
+    case "open":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={panelTitle(panel.page, messages)}
+          presentation="side-panel"
+          onClose={props.onClosePanel}
+          footer={
+            <>
+              <AtomLink
+                label={messages.occurrences.openPage}
+                href={panel.href}
+              />
+              <AtomButton
+                label={messages.events.closeDetail}
+                appearance="secondary"
+                onPress={props.onClosePanel}
+              />
+            </>
+          }
+        >
+          <EventPageDetails state={panel.page} />
+        </AtomModal>
+      );
+  }
+}
+
+function panelTitle(page: EventPageState, messages: Messages): string {
+  switch (page.kind) {
+    case "loading":
+      return messages.common.loading;
+    case "failed":
+      return messages.occurrences.title;
+    case "loaded":
+      return page.event.title;
+  }
 }
 
 /** A month as the chosen view shows it. */
@@ -326,6 +388,7 @@ function agendaEntry(
     day: String(start.day).padStart(2, "0"),
     title: occurrence.title,
     href: occurrence.href,
+    onOpen: occurrence.onOpen,
     lines: [
       [timeText(occurrence, messages.time), occurrence.locationName]
         .filter((part) => part !== "")
@@ -443,6 +506,7 @@ function calendarContent(
               id: occurrence.id,
               label: chipLabel(occurrence, messages.time),
               href: occurrence.href,
+              onOpen: occurrence.onOpen,
               tone: chipTone(occurrence),
               isStruck: occurrence.isCancelled,
               isMuted: occurrence.isPast,

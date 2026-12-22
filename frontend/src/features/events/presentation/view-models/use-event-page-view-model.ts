@@ -23,10 +23,11 @@ export function useEventPageViewModel(
   }
   return page.data === null
     ? "missing"
-    : { state: { kind: "loaded", event: item(page.data) } };
+    : { state: { kind: "loaded", event: eventPageItem(page.data) } };
 }
 
-function item(page: EventPageEntry): EventPageItem {
+/** The page of an event as the views show it. */
+export function eventPageItem(page: EventPageEntry): EventPageItem {
   return {
     ...page,
     place:

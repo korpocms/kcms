@@ -153,6 +153,7 @@ export const eventsMessages = defineCatalog({
     },
     occurrences: {
       title: "Veranstaltungen",
+      openPage: "Seite öffnen",
       description:
         "Das Programm der Verbindung: Kneipen, Convente, Stammtische und mehr.",
       views: "Ansicht",

@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type OccurrenceItem,
@@ -9,6 +9,8 @@ import {
 const stammtisch: OccurrenceItem = {
   id: "ev-1|2026-12-08",
   href: "/app/events/2026-12-08-stammtisch",
+  slug: "2026-12-08-stammtisch",
+  onOpen: fn(),
   title: "Stammtisch",
   startsAt: "2026-12-08T19:00:00Z",
   endsAt: "2026-12-08T22:00:00Z",
@@ -26,6 +28,8 @@ const vortrag: OccurrenceItem = {
   ...stammtisch,
   id: "ev-2|2026-12-25",
   href: "/app/events/2026-12-25-vortrag",
+  slug: "2026-12-25-vortrag",
+  onOpen: fn(),
   title: "Vortrag: Geschichte der Verbindung",
   startsAt: "2026-12-25T18:30:00Z",
   endsAt: "2026-12-25T20:30:00Z",
@@ -40,6 +44,8 @@ const convent: OccurrenceItem = {
   ...stammtisch,
   id: "ev-3|2026-12-27",
   href: "/app/events/2026-12-27-convent",
+  slug: "2026-12-27-convent",
+  onOpen: fn(),
   title: "Convent",
   startsAt: "2026-12-27T19:00:00Z",
   endsAt: "2026-12-27T22:00:00Z",
@@ -84,6 +90,7 @@ const state: OccurrencesState = {
   currentYear: 2026,
   currentMonth: 12,
   scrollTo: { key: "2026-12", count: 1 },
+  panel: { kind: "closed" },
 };
 
 const meta = preview.meta({
@@ -101,6 +108,7 @@ const meta = preview.meta({
     onPickMonth: fn(),
     onToday: fn(),
     onMonthInView: fn(),
+    onClosePanel: fn(),
   },
 });
 
@@ -134,6 +142,33 @@ export const Calendar = meta.story({
       "href",
       "/app/events/2026-12-25-vortrag",
     );
+    await userEvent.click(chip);
+    await expect(vortrag.onOpen).toHaveBeenCalled();
+  },
+});
+
+export const WithEventPanel = meta.story({
+  args: {
+    state: {
+      ...state,
+      view: "calendar",
+      panel: {
+        kind: "open",
+        href: "/app/events/2026-12-25-vortrag",
+        page: { kind: "loading" },
+      },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const [open] = page.getAllByRole("link", { name: "Seite öffnen" });
+    await expect(open).toHaveAttribute(
+      "href",
+      "/app/events/2026-12-25-vortrag",
+    );
+    const [close] = page.getAllByRole("button", { name: "Schließen" });
+    await userEvent.click(close);
+    await expect(args.onClosePanel).toHaveBeenCalled();
   },
 });
 

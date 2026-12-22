@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
+  EventPageEntry,
   EventsFacade,
   OccurrenceEntry,
 } from "../../domain/public-api/events-facade";
@@ -11,7 +12,13 @@ import type {
   OccurrenceMonth,
   OccurrencesState,
 } from "../views/occurrences-view";
-import { obligationsQuery, occurrencesQuery } from "./event-queries";
+import type { EventPageState } from "../views/event-page-view";
+import {
+  eventPageQuery,
+  obligationsQuery,
+  occurrencesQuery,
+} from "./event-queries";
+import { eventPageItem } from "./use-event-page-view-model";
 import {
   monthKey,
   monthOfDay,
@@ -28,6 +35,12 @@ export const EVENT_PAGES = "/app/events/";
  */
 export function useOccurrencesViewModel(facade: EventsFacade) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
+  // The event shown in the side panel, by its slug.
+  const [openSlug, setOpenSlug] = useState<string>();
+  const page = useQuery({
+    ...eventPageQuery(facade, openSlug ?? ""),
+    enabled: openSlug !== undefined,
+  });
   const range = useMonthRange();
   // The month at the top of the view, which the month picker shows.
   const [shownMonth, setShownMonth] = useState<number>();
@@ -64,7 +77,7 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
       ...base,
       content: {
         kind: "loaded",
-        days: byDay(entries, chunk.data.timeZone, now),
+        days: byDay(entries, chunk.data.timeZone, now, setOpenSlug),
         marker:
           monthOfDay(today) === month
             ? {
@@ -87,6 +100,14 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     currentYear: current.year,
     currentMonth: current.month,
     scrollTo: range.scrollTo,
+    panel:
+      openSlug === undefined
+        ? { kind: "closed" }
+        : {
+            kind: "open",
+            href: `${EVENT_PAGES}${openSlug}`,
+            page: pageState(page),
+          },
   };
 
   return {
@@ -99,16 +120,35 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
       range.jumpTo(year * 12 + month - 1),
     onToday: () => range.jumpTo(range.currentMonth),
     onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
+    onClosePanel: () => setOpenSlug(undefined),
   };
+}
+
+/** An event the list shows can only be missing if it was just deleted. */
+function pageState(page: {
+  isPending: boolean;
+  isError: boolean;
+  data: EventPageEntry | null | undefined;
+}): EventPageState {
+  if (page.isPending) {
+    return { kind: "loading" };
+  }
+  if (page.isError || page.data === null || page.data === undefined) {
+    return { kind: "failed" };
+  }
+  return { kind: "loaded", event: eventPageItem(page.data) };
 }
 
 function item(
   occurrence: OccurrenceEntry,
   timeZone: string,
   now: string,
+  open: (slug: string) => void,
 ): OccurrenceItem {
   return {
     id: `${occurrence.eventId}|${occurrence.date}`,
+    slug: occurrence.slug,
+    onOpen: () => open(occurrence.slug),
     href: `${EVENT_PAGES}${occurrence.slug}`,
     title: occurrence.title,
     startsAt: occurrence.startsAt,
@@ -133,10 +173,11 @@ function byDay(
   entries: readonly OccurrenceEntry[],
   timeZone: string,
   now: string,
+  open: (slug: string) => void,
 ): OccurrenceDay[] {
   const days: OccurrenceDay[] = [];
   for (const entry of entries) {
-    const occurrence = item(entry, timeZone, now);
+    const occurrence = item(entry, timeZone, now, open);
     const last = days.at(-1);
     if (last?.date === entry.date) {
       days[days.length - 1] = {

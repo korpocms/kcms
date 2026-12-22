@@ -86,6 +86,14 @@ function title(state: EventPageState, messages: Messages): ReactNode {
   }
 }
 
+/** The details of an event, such as in a side panel. */
+export function EventPageDetails(props: {
+  state: EventPageState;
+}): ReactElement {
+  const messages = useMessages(eventsMessages);
+  return <>{content(props.state, messages)}</>;
+}
+
 function content(state: EventPageState, messages: Messages): ReactNode {
   switch (state.kind) {
     case "loading":
