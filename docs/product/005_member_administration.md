@@ -281,7 +281,8 @@ Leibbursch, with the day the relation began, and any number of
 Leibfüchse. Only the Leibbursch is recorded: a member's Leibfüchse are
 the members who have recorded them as Leibbursch. The person may set
 their own Leibbursch, the Verwaltung anyone's; nobody sets Leibfüchse
-directly. A Leibbursch is a member in KCMS, never the member themself.
+directly. A Leibbursch is a member in KCMS, never the member themself
+nor one of their Leibfüchse, however far down.
 The Bierfamilie adds "Leibfux von …" and "Leibbursch von …" to the
 Werdegang. Its permissions, granted by administrators, are viewing and
 changing the own and everyone's Bierfamilie.

@@ -41,6 +41,7 @@ final readonly class LeibburschSetController implements OperationHandler
                 $profile instanceof SetLeibburschRefused => match ($profile) {
                     SetLeibburschRefused::UnknownMember => BierfamilieModel::unknownMember(),
                     SetLeibburschRefused::SelfAsLeibbursch => BierfamilieModel::selfAsLeibbursch(),
+                    SetLeibburschRefused::LeibfuxAsLeibbursch => BierfamilieModel::leibfuxAsLeibbursch(),
                     SetLeibburschRefused::MissingSince => BierfamilieModel::missingSince(),
                     SetLeibburschRefused::DatabaseFailed, SetLeibburschRefused::MembersUnavailable => Problem::internalError(),
                 },

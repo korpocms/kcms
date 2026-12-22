@@ -43,6 +43,11 @@ final class BierfamilieModel
         return Problem::businessError(BierfamilieErrorCode::SelfAsLeibbursch->value, 'A member cannot be their own Leibbursch.');
     }
 
+    public static function leibfuxAsLeibbursch(): Problem
+    {
+        return Problem::businessError(BierfamilieErrorCode::LeibfuxAsLeibbursch->value, 'A Leibfux of the member, or one of theirs, cannot be their Leibbursch.');
+    }
+
     public static function missingSince(): Problem
     {
         return Problem::businessError(BierfamilieErrorCode::MissingSince->value, 'A Leibbursch needs the day the link began.');

@@ -18,6 +18,9 @@ use Kcms\Features\Bierfamilie\Domain\Ports\SaveLinkFailure;
  */
 final readonly class Families
 {
+    /** How many Leibburschen up the chain a new link is checked for a cycle. */
+    private const int MAX_GENERATIONS = 100;
+
     public function __construct(private LeibburschStore $store) {}
 
     #[\NoDiscard]
@@ -42,7 +45,8 @@ final readonly class Families
 
     /**
      * Links the member to the Leibbursch since the day, or removes the
-     * link when leibburschRef is null.
+     * link when leibburschRef is null. The Leibbursch may not be the
+     * member's Leibfux, nor one further down, so the links form no cycle.
      *
      * @param list<string> $memberRefs the members that can be a Leibbursch
      */
@@ -60,6 +64,18 @@ final readonly class Families
         }
         if (!in_array($leibburschRef, $memberRefs, true)) {
             return LinkFailure::UnknownMember;
+        }
+        // ponytail: one query per generation, bounded; a longer chain goes unchecked.
+        $ref = $leibburschRef;
+        for ($generation = 0; $generation < self::MAX_GENERATIONS && null !== $ref; ++$generation) {
+            $family = $this->familyOf($ref);
+            if ($family instanceof FamilyOfFailure) {
+                return LinkFailure::DatabaseFailed;
+            }
+            $ref = $family->leibbursch?->leibburschRef;
+            if ($ref === $memberRef) {
+                return LinkFailure::LeibfuxAsLeibbursch;
+            }
         }
 
         return $this->store->save(new LeibburschLink($memberRef, $leibburschRef, $since)) instanceof SaveLinkFailure ? LinkFailure::DatabaseFailed : null;

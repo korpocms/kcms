@@ -137,6 +137,17 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertInstanceOf(BierfamilieView::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view', 'members.view'], null)->profile($this->other));
     }
 
+    public function testTheLinksFormNoCycle(): void
+    {
+        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
+        self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->own, $this->leibbursch, '2024-05-01'));
+
+        self::assertSame(SetLeibburschRefused::LeibfuxAsLeibbursch, $verwaltung->setLeibbursch($this->leibbursch, $this->own, '2024-06-01'), 'The own Leibfux.');
+        self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->leibbursch, $this->other, '2023-05-01'));
+        self::assertSame(SetLeibburschRefused::LeibfuxAsLeibbursch, $verwaltung->setLeibbursch($this->other, $this->own, '2024-06-01'), 'The Leibfux of a Leibfux.');
+        self::assertSame(SetLeibburschRefused::UnknownMember, $verwaltung->setLeibbursch('no-such-member', $this->leibbursch, '2024-06-01'));
+    }
+
     public function testTheChoicesNeedTheRightToChangeALeibbursch(): void
     {
         $choices = $this->bierfamilie(['bierfamilie.own.manage', 'bierfamilie.own.view'], $this->own)->choices();

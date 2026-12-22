@@ -60,7 +60,7 @@ paths:
           $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
         "422":
           description: >-
-            BierfamilieErrorCode UnknownMember: the Leibbursch is not a member. SelfAsLeibbursch: the member would be their own Leibbursch. MissingSince: a Leibbursch needs the date since when.
+            BierfamilieErrorCode UnknownMember: the member or the Leibbursch is not a member, or one the caller may not see (ADR 039). SelfAsLeibbursch: the member would be their own Leibbursch. MissingSince: a Leibbursch needs the date since when. LeibfuxAsLeibbursch: the Leibbursch is the member's Leibfux, or a Leibfux of theirs further down.
           content:
             application/problem+json:
               schema:
@@ -121,10 +121,12 @@ components:
         - 1
         - 2
         - 3
+        - 4
       x-enum-varnames:
         - UnknownMember
         - SelfAsLeibbursch
         - MissingSince
+        - LeibfuxAsLeibbursch
     BierfamilieReference:
       type: object
       description: Names the member whose Bierfamilie section to load.

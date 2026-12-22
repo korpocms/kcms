@@ -14,6 +14,9 @@ enum LinkFailure implements Failure
     /** The member would be their own Leibbursch. */
     case SelfAsLeibbursch;
 
+    /** The Leibbursch is the member's Leibfux, or a Leibfux of theirs further down. */
+    case LeibfuxAsLeibbursch;
+
     /** A Leibbursch is given without the day the link began. */
     case MissingSince;
 

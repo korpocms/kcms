@@ -6,11 +6,14 @@ namespace Kcms\Features\Bierfamilie\Domain\PublicApi;
 
 enum SetLeibburschRefused implements SetLeibburschFailure
 {
-    /** The Leibbursch is not a member, or one the caller may not see (ADR 039). */
+    /** The member or the Leibbursch is not a member, or one the caller may not see (ADR 039). */
     case UnknownMember;
 
     /** The member would be their own Leibbursch. */
     case SelfAsLeibbursch;
+
+    /** The Leibbursch is the member's Leibfux, or a Leibfux of theirs further down. */
+    case LeibfuxAsLeibbursch;
 
     /** A Leibbursch is given without the day the link began. */
     case MissingSince;

@@ -70,7 +70,8 @@ final class BierfamilieFacade
     /**
      * Links the member to the Leibbursch since the day of the form
      * YYYY-MM-DD, or removes the link when leibburschRef is null. Nobody
-     * sets Leibfüchse: they name their Leibbursch themselves.
+     * sets Leibfüchse: they name their Leibbursch themselves. A member
+     * the caller may not see answers as unknown (ADR 039).
      */
     #[\NoDiscard]
     public function setLeibbursch(string $memberRef, ?string $leibburschRef, ?string $since): BierfamilieView|SetLeibburschFailure
@@ -78,6 +79,10 @@ final class BierfamilieFacade
         $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::Manage));
         if (null !== $denied) {
             return new SetLeibburschDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberRef);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? SetLeibburschRefused::MembersUnavailable : SetLeibburschRefused::UnknownMember;
         }
         $members = $this->members->members();
         if ($members instanceof MembersFailure) {
@@ -96,6 +101,7 @@ final class BierfamilieFacade
             return match ($refused) {
                 LinkFailure::UnknownMember => SetLeibburschRefused::UnknownMember,
                 LinkFailure::SelfAsLeibbursch => SetLeibburschRefused::SelfAsLeibbursch,
+                LinkFailure::LeibfuxAsLeibbursch => SetLeibburschRefused::LeibfuxAsLeibbursch,
                 LinkFailure::MissingSince => SetLeibburschRefused::MissingSince,
                 LinkFailure::DatabaseFailed => SetLeibburschRefused::DatabaseFailed,
             };

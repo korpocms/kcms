@@ -224,7 +224,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["BierfamilieForbiddenOrNotPermitted"];
-      /** @description BierfamilieErrorCode UnknownMember: the Leibbursch is not a member. SelfAsLeibbursch: the member would be their own Leibbursch. MissingSince: a Leibbursch needs the date since when. */
+      /** @description BierfamilieErrorCode UnknownMember: the member or the Leibbursch is not a member, or one the caller may not see (ADR 039). SelfAsLeibbursch: the member would be their own Leibbursch. MissingSince: a Leibbursch needs the date since when. LeibfuxAsLeibbursch: the Leibbursch is the member's Leibfux, or a Leibfux of theirs further down. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

@@ -90,6 +90,7 @@ final class BierfamilieFacadeTest extends TestCase
         $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-2', 'Kurt')]);
 
         self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
+        self::assertSame(SetLeibburschRefused::UnknownMember, $facade->setLeibbursch('m-hidden', 'm-2', '2024-05-01'));
     }
 
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheFacade(): void
