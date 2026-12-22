@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Upload a file.
-     * @description An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the bytes and the file's name. Stores the file in the directory, which needs write access to it. The media type is detected from the content. With onConflict ask, an existing name is refused with NameTaken; keepBoth numbers the new name, such as "Haushalt (2).xlsx"; replace is not supported yet and answers 400. A file larger than the host accepts answers 413.
+     * @description An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the bytes and the file's name. Stores the file in the directory, which needs write access to it. The media type is detected from the content. With onConflict ask, an existing name is refused with NameTaken; keepBoth numbers the new name, such as "Haushalt (2).xlsx"; replace overwrites an existing file in place, keeping its ID and name, and records it in the activity log, while a directory's name stays taken (NameTaken). A file larger than the host accepts answers 413.
      */
     readonly post: operations["v1/files.upload"];
     readonly delete?: never;
@@ -297,7 +297,7 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
-      /** @description FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. InvalidName: the file's name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has a directory or file with this name, without regard to letter case. InsufficientSpace: the server is nearly full. */
+      /** @description FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. InvalidName: the file's name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has a directory or file with this name, without regard to letter case, and onConflict is ask, or replace on a directory. InsufficientSpace: the server is nearly full. MaintenanceInProgress: a backup is running, so an existing file cannot be replaced now. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

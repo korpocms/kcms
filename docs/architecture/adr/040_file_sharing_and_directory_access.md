@@ -333,8 +333,12 @@ to missing files.
 -   `files.upload` is the first upload operation. Its request is
     `multipart/form-data` with a JSON part `meta` and a part `file`; the
     spec generator hydrates `meta` like a JSON request body (ADR 029).
--   Until conflict handling with the `MaintenanceLock` is built, an
-    upload with `onConflict: replace` is refused as a bad request.
+-   An upload with `onConflict: replace` keeps the file's ID, name,
+    and creation, and stores the new bytes before it updates the row;
+    the `replace` activity entry, with the path at that moment and the
+    expiry from `files_settings`, is written in the same transaction as
+    the row. Replacing a directory's name answers `NameTaken`.
+    `MaintenanceInProgress` is business error code 5 of the API.
 -   Extension ports, implemented in `App/Workflows`: `PersonNames` for
     the names of `created_by` and `updated_by`, and `MaintenanceLock`.
     `GroupDirectory` comes from core `Security`.
@@ -386,5 +390,9 @@ to missing files.
                           the plain 413, the
                           VARCHAR node IDs, and
                           the multipart upload
+
+  2026-12-22              Record how an upload    Project stakeholders
+                          replaces a file and
+                          logs it
 
   -----------------------------------------------------------------------

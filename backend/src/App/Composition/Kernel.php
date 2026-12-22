@@ -16,6 +16,7 @@ use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
@@ -859,6 +860,7 @@ final class Kernel implements Entry
             $this->log()->channel('files'),
             $this->paths->storageDirectory().'/core/files',
             new FilesPersonNames($members, $access, $this->log()->channel('files')),
+            new FilesMaintenanceLock(),
         );
     }
 

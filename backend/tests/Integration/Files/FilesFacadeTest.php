@@ -8,6 +8,8 @@ use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\UserReference;
+use Kcms\Features\Files\Domain\Extensions\MaintenanceLock;
+use Kcms\Features\Files\Domain\Extensions\MaintenanceLockFailure;
 use Kcms\Features\Files\Domain\Extensions\PersonNames;
 use Kcms\Features\Files\Domain\PublicApi\CreateDirectoryDenied;
 use Kcms\Features\Files\Domain\PublicApi\CreateDirectoryNameTaken;
@@ -63,6 +65,7 @@ final class FilesFacadeTest extends DatabaseTestCase
 
     protected function tearDown(): void
     {
+        $this->persistence->connection()->executeStatement('DELETE FROM files_activity WHERE path LIKE ?', ['%'.$this->suffix.'%']);
         foreach (array_reverse($this->created) as $id) {
             $this->persistence->connection()->executeStatement('DELETE FROM files_node WHERE id = ?', [$id]);
         }
@@ -168,7 +171,6 @@ final class FilesFacadeTest extends DatabaseTestCase
         $taken = $senior->upload($root, 'HAUSHALT.xlsx', $this->temporary('v2'), OnConflict::Ask);
         self::assertInstanceOf(UploadNameTaken::class, $taken);
         self::assertSame($first->id, $taken->existingId);
-        self::assertSame(UploadRefused::ReplaceNotSupported, $senior->upload($root, 'Haushalt.xlsx', $this->temporary('v2'), OnConflict::Replace));
 
         $second = $senior->upload($root, 'Haushalt.xlsx', $this->temporary('v2'), OnConflict::KeepBoth);
         self::assertInstanceOf(EntryView::class, $second);
@@ -178,6 +180,69 @@ final class FilesFacadeTest extends DatabaseTestCase
         $this->created[] = $third->id;
         self::assertSame(['Haushalt (2).xlsx', 'Haushalt (3).xlsx'], [$second->name, $third->name]);
         self::assertSame(UploadRefused::InvalidName, $senior->upload($root, 'CON.txt', $this->temporary('x'), OnConflict::Ask));
+    }
+
+    public function testReplacingOverwritesTheFileInPlaceAndIsLogged(): void
+    {
+        $root = $this->root('Kasse', [self::SENIOR => 'write', self::BURSCH => 'write']);
+        $senior = $this->member('u-2', [self::SENIOR]);
+        $belege = $senior->createDirectory($root, 'Belege');
+        self::assertInstanceOf(EntryView::class, $belege);
+        $this->created[] = $belege->id;
+        $first = $this->upload($senior, $belege->id, 'Haushalt.txt', 'v1');
+
+        $replaced = $this->member('u-3', [self::BURSCH])->upload($belege->id, 'HAUSHALT.txt', $this->temporary("%PDF-1.7\n%%EOF\n"), OnConflict::Replace);
+
+        self::assertInstanceOf(EntryView::class, $replaced);
+        self::assertSame([$first->id, 'Haushalt.txt', 'application/pdf', 15, 'Bursch Person'], [$replaced->id, $replaced->name, $replaced->mediaType, $replaced->size, $replaced->updatedBy]);
+        $listing = $senior->list($belege->id);
+        self::assertInstanceOf(ListingView::class, $listing);
+        self::assertSame([$first->id], array_map(static fn (EntryView $entry): string => $entry->id, $listing->entries));
+        $download = $senior->download($first->id);
+        self::assertInstanceOf(Download::class, $download);
+        self::assertSame("%PDF-1.7\n%%EOF\n", file_get_contents($download->path));
+
+        $activity = $this->persistence->connection()->fetchAllAssociative('SELECT user_ref, action, path, detail, occurred_at, expires_at FROM files_activity WHERE path LIKE ?', ['%'.$this->suffix.'%']);
+        self::assertCount(1, $activity);
+        [$entry] = $activity;
+        self::assertSame(['u-3', 'replace', '/Kasse'.$this->suffix.'/Belege/Haushalt.txt'], [$entry['user_ref'], $entry['action'], $entry['path']]);
+        self::assertIsString($entry['detail']);
+        self::assertSame(['id' => $first->id, 'previousSize' => 2, 'size' => 15], json_decode($entry['detail'], true));
+        self::assertIsString($entry['occurred_at']);
+        self::assertIsString($entry['expires_at']);
+        $occurred = new \DateTimeImmutable($entry['occurred_at']);
+        self::assertEquals($occurred->add(new \DateInterval('P12M')), new \DateTimeImmutable($entry['expires_at']), 'Entries expire after the default retention of 12 months.');
+    }
+
+    public function testReplacingWaitsForABackup(): void
+    {
+        $root = $this->root('Fuchsmajor', [self::SENIOR => 'write']);
+        $senior = $this->member('u-2', [self::SENIOR]);
+        $file = $this->upload($senior, $root, 'Fuxenprüfung.txt', 'v1');
+        $locked = $this->facade(Principal::user(self::user('u-2'), [], [self::SENIOR]), true);
+
+        self::assertSame(UploadRefused::MaintenanceInProgress, $locked->upload($root, 'Fuxenprüfung.txt', $this->temporary('v2'), OnConflict::Replace));
+        $download = $senior->download($file->id);
+        self::assertInstanceOf(Download::class, $download);
+        self::assertSame('v1', file_get_contents($download->path));
+        $new = $locked->upload($root, 'Fuxenstunde.txt', $this->temporary('neu'), OnConflict::Replace);
+        self::assertInstanceOf(EntryView::class, $new, 'New files may be uploaded while a backup runs.');
+        $this->created[] = $new->id;
+        self::assertSame(UploadRefused::MaintenanceLockFailed, $this->facade(Principal::user(self::user('u-2'), [], [self::SENIOR]), null)->upload($root, 'Fuxenprüfung.txt', $this->temporary('v2'), OnConflict::Replace));
+    }
+
+    public function testAFileNeverReplacesADirectory(): void
+    {
+        $root = $this->root('Archiv', [self::SENIOR => 'write']);
+        $senior = $this->member('u-2', [self::SENIOR]);
+        $directory = $senior->createDirectory($root, 'Chronik');
+        self::assertInstanceOf(EntryView::class, $directory);
+        $this->created[] = $directory->id;
+
+        $taken = $senior->upload($root, 'chronik', $this->temporary('x'), OnConflict::Replace);
+
+        self::assertInstanceOf(UploadNameTaken::class, $taken);
+        self::assertSame($directory->id, $taken->existingId);
     }
 
     public function testListingsShowDirectoriesFirstByName(): void
@@ -248,7 +313,10 @@ final class FilesFacadeTest extends DatabaseTestCase
         return $this->facade(Principal::user(self::user($user), [], $groups));
     }
 
-    private function facade(Principal $principal): FilesFacade
+    /**
+     * @param null|bool $locked whether a backup runs; null if the lock cannot be read
+     */
+    private function facade(Principal $principal, ?bool $locked = false): FilesFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal);
@@ -261,7 +329,16 @@ final class FilesFacadeTest extends DatabaseTestCase
             }
         };
 
-        return new FilesFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->storage, $names);
+        $lock = new readonly class($locked) implements MaintenanceLock {
+            public function __construct(private ?bool $locked) {}
+
+            public function isLocked(): bool|MaintenanceLockFailure
+            {
+                return $this->locked ?? MaintenanceLockFailure::Unavailable;
+            }
+        };
+
+        return new FilesFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->storage, $names, $lock);
     }
 
     private static function user(string $value): UserReference

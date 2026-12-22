@@ -6,7 +6,11 @@ namespace Kcms\Features\Files\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Features\Files\Domain\Extensions\MaintenanceLock;
+use Kcms\Features\Files\Domain\Extensions\MaintenanceLockFailure;
 use Kcms\Features\Files\Domain\Model\Access;
+use Kcms\Features\Files\Domain\Model\ActivityAction;
+use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\ConflictChoice;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Node;
@@ -15,6 +19,7 @@ use Kcms\Features\Files\Domain\Model\NodeName;
 use Kcms\Features\Files\Domain\Model\NodePath;
 use Kcms\Features\Files\Domain\Model\ParseNodeNameFailure;
 use Kcms\Features\Files\Domain\Model\PathStep;
+use Kcms\Features\Files\Domain\Ports\ActivityRetentionFailure;
 use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
 use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
 use Kcms\Features\Files\Domain\Ports\FileBytes;
@@ -25,8 +30,8 @@ use Kcms\Features\Files\Domain\Ports\PathFailure;
 use Psr\Log\LoggerInterface;
 
 /**
- * Browsing, creating directories, uploading, and downloading in the
- * Dateiablage (PRD 009, ADR 040). Every operation asks PathAccess with
+ * Browsing, creating directories, uploading, replacing, and downloading
+ * in the Dateiablage (PRD 009, ADR 040). Every operation asks PathAccess with
  * the grants along the node's path; what the principal may not read
  * answers like a missing node (ADR 039).
  */
@@ -44,6 +49,7 @@ final readonly class NodeService
     public function __construct(
         private NodeStore $store,
         private FileBytes $bytes,
+        private MaintenanceLock $maintenance,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
@@ -149,7 +155,9 @@ final readonly class NodeService
      * Stores an uploaded file in the directory under the client's name.
      * Its media type comes from the content. With ConflictChoice::Ask an
      * existing name refuses the upload with the existing node;
-     * ConflictChoice::KeepBoth numbers the new name.
+     * ConflictChoice::KeepBoth numbers the new name; ConflictChoice::Replace
+     * overwrites an existing file in place, which the maintenance lock
+     * may refuse. A directory is never replaced: its name stays taken.
      */
     #[\NoDiscard]
     public function upload(string $directoryId, string $clientName, string $temporaryPath, ConflictChoice $onConflict, Principal $principal, bool $isManager, string $userRef): Node|UploadFailure
@@ -181,6 +189,16 @@ final readonly class NodeService
             $this->logger->warning('Upload refused for lack of space', ['free' => $free, 'size' => $size]);
 
             return UploadRefused::InsufficientSpace;
+        }
+        if (ConflictChoice::Replace === $onConflict) {
+            $existing = $this->store->childByKey($directoryId, $name->key());
+            if ($existing instanceof Node) {
+                // A file never replaces a directory (ADR 040).
+                return $existing->isDirectory() ? new UploadNameTaken($existing->id) : $this->replace($existing, $directory, $temporaryPath, $size, $userRef);
+            }
+            if (ChildByKeyFailure::NotFound !== $existing) {
+                return UploadRefused::DatabaseFailed;
+            }
         }
         $name = $this->freeName($directoryId, $name, $onConflict);
         if (!$name instanceof NodeName) {
@@ -254,7 +272,58 @@ final readonly class NodeService
     }
 
     /**
-     * The name the upload gets: the client's own if it is free, otherwise
+     * Overwrites the bytes of the file in place under its ID and name, and
+     * records the change with the file's path in the activity log. A
+     * backup that runs copies files after its database dump, so replacing
+     * waits for it (ADR 020).
+     */
+    #[\NoDiscard]
+    private function replace(Node $existing, NodePath $directory, string $temporaryPath, int $size, string $userRef): Node|UploadFailure
+    {
+        $locked = $this->maintenance->isLocked();
+        if ($locked instanceof MaintenanceLockFailure) {
+            return UploadRefused::MaintenanceLockFailed;
+        }
+        if ($locked) {
+            return UploadRefused::MaintenanceInProgress;
+        }
+        $retention = $this->store->activityRetentionMonths();
+        if ($retention instanceof ActivityRetentionFailure) {
+            return UploadRefused::DatabaseFailed;
+        }
+        $activityId = Uuid::generate();
+        if ($activityId instanceof GenerateUuidFailure) {
+            return UploadRefused::RandomnessFailed;
+        }
+        $mediaType = MediaTypes::detect($temporaryPath);
+        $now = $this->clock->now();
+        $file = new Node($existing->id, $existing->parentId, NodeKind::File, $existing->name, $mediaType, $size, $existing->createdBy, $existing->createdAt, $userRef, $now);
+        $path = implode('/', ['', ...array_map(static fn (Node $node): string => $node->name->value(), $directory->nodes), $existing->name->value()]);
+        $activity = new ActivityEntry(
+            $activityId,
+            $now,
+            $userRef,
+            ActivityAction::Replace,
+            $path,
+            ['id' => $existing->id, 'previousSize' => $existing->size ?? 0, 'size' => $size],
+            // The day overflows into the next month like "+N months" does.
+            $now->setDate((int) $now->format('Y'), (int) $now->format('n') + $retention, (int) $now->format('j')),
+        );
+        if (null !== $this->bytes->store($existing->id, $temporaryPath)) {
+            return UploadRefused::StorageFailed;
+        }
+        if (null !== $this->store->update($file, $activity)) {
+            // The new bytes are in place; only the size, media type, and change time are stale.
+            $this->logger->error('Replaced file left with its previous record', ['node' => $existing->id]);
+
+            return UploadRefused::DatabaseFailed;
+        }
+
+        return $file;
+    }
+
+    /**
+     * The name a new file gets: the client's own if it is free, otherwise
      * as the conflict choice says.
      */
     #[\NoDiscard]
@@ -266,9 +335,8 @@ final readonly class NodeService
         }
 
         return match ($onConflict) {
-            ConflictChoice::Ask => new UploadNameTaken($existing->id),
-            // Replacing waits for the maintenance lock (ADR 040).
-            ConflictChoice::Replace => UploadRefused::ReplaceNotSupported,
+            // Replace arrives here only if the name was taken since its own check.
+            ConflictChoice::Ask, ConflictChoice::Replace => new UploadNameTaken($existing->id),
             ConflictChoice::KeepBoth => $this->numberedName($directoryId, $name, $existing),
         };
     }

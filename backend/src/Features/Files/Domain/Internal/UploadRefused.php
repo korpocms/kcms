@@ -15,8 +15,11 @@ enum UploadRefused implements UploadFailure
     /** The name is not allowed (NodeName). */
     case InvalidName;
 
-    /** Replacing an existing file is not supported yet. */
-    case ReplaceNotSupported;
+    /** A backup runs, so an existing file may not be replaced now (ADR 020). */
+    case MaintenanceInProgress;
+
+    /** Whether a backup runs could not be told; the error is logged. */
+    case MaintenanceLockFailed;
 
     /** The storage would have less free space than the margin after the upload. */
     case InsufficientSpace;

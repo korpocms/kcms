@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Files\Domain\Extensions\MaintenanceLock;
 use Kcms\Features\Files\Domain\Extensions\NamesOfFailure;
 use Kcms\Features\Files\Domain\Extensions\PersonNames;
 use Kcms\Features\Files\Domain\Internal\Assembly\FilesAssembly;
@@ -50,6 +51,7 @@ final class FilesFacade
         private readonly LoggerInterface $logger,
         private readonly string $storageDirectory,
         private readonly PersonNames $personNames,
+        private readonly MaintenanceLock $maintenanceLock,
     ) {}
 
     /**
@@ -122,9 +124,10 @@ final class FilesFacade
      * Stores an uploaded file in the directory, which needs write access
      * to it. The name is the client's; the media type comes from the
      * content. With OnConflict::Ask an existing name refuses the
-     * upload with that node, KeepBoth numbers the new name, and Replace is
-     * not supported yet. Uploads are refused when less than a margin of
-     * free space would remain.
+     * upload with that node, KeepBoth numbers the new name, and Replace
+     * overwrites an existing file in place and logs it, unless a backup
+     * runs; a directory's name stays taken. Uploads are refused when less
+     * than a margin of free space would remain.
      *
      * @param string $temporaryPath where the request stored the bytes; the file is moved away on success
      */
@@ -149,7 +152,8 @@ final class FilesFacade
                     ServiceUploadRefused::UnknownDirectory => UploadRefused::UnknownDirectory,
                     ServiceUploadRefused::NotPermitted => $this->uploadDenied(),
                     ServiceUploadRefused::InvalidName => UploadRefused::InvalidName,
-                    ServiceUploadRefused::ReplaceNotSupported => UploadRefused::ReplaceNotSupported,
+                    ServiceUploadRefused::MaintenanceInProgress => UploadRefused::MaintenanceInProgress,
+                    ServiceUploadRefused::MaintenanceLockFailed => UploadRefused::MaintenanceLockFailed,
                     ServiceUploadRefused::InsufficientSpace => UploadRefused::InsufficientSpace,
                     ServiceUploadRefused::RandomnessFailed => UploadRefused::RandomnessFailed,
                     ServiceUploadRefused::StorageFailed => UploadRefused::StorageFailed,
@@ -255,6 +259,6 @@ final class FilesFacade
 
     private function assembly(): FilesAssembly
     {
-        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory);
+        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory, $this->maintenanceLock);
     }
 }

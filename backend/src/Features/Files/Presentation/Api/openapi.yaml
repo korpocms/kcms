@@ -74,7 +74,7 @@ paths:
       operationId: v1/files.upload
       summary: Upload a file.
       description: >-
-        An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the bytes and the file's name. Stores the file in the directory, which needs write access to it. The media type is detected from the content. With onConflict ask, an existing name is refused with NameTaken; keepBoth numbers the new name, such as "Haushalt (2).xlsx"; replace is not supported yet and answers 400. A file larger than the host accepts answers 413.
+        An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the bytes and the file's name. Stores the file in the directory, which needs write access to it. The media type is detected from the content. With onConflict ask, an existing name is refused with NameTaken; keepBoth numbers the new name, such as "Haushalt (2).xlsx"; replace overwrites an existing file in place, keeping its ID and name, and records it in the activity log, while a directory's name stays taken (NameTaken). A file larger than the host accepts answers 413.
       requestBody:
         required: true
         content:
@@ -121,7 +121,7 @@ paths:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
         "422":
           description: >-
-            FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. InvalidName: the file's name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has a directory or file with this name, without regard to letter case. InsufficientSpace: the server is nearly full.
+            FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. InvalidName: the file's name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has a directory or file with this name, without regard to letter case, and onConflict is ask, or replace on a directory. InsufficientSpace: the server is nearly full. MaintenanceInProgress: a backup is running, so an existing file cannot be replaced now.
           content:
             application/problem+json:
               schema:
@@ -158,11 +158,13 @@ components:
         - 2
         - 3
         - 4
+        - 5
       x-enum-varnames:
         - UnknownDirectory
         - InvalidName
         - NameTaken
         - InsufficientSpace
+        - MaintenanceInProgress
     FilesListRequest:
       type: object
       description: Which directory to list.

@@ -9,12 +9,14 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
 use Kcms\Features\Files\Domain\Model\NodeKind;
 use Kcms\Features\Files\Domain\Model\NodeName;
 use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Ports\ActivityRetentionFailure;
 use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
 use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
 use Kcms\Features\Files\Domain\Ports\GrantsOfFailure;
@@ -230,31 +232,103 @@ final readonly class SqlNodeStore implements NodeStore
     }
 
     #[\NoDiscard]
-    public function update(Node $node): ?UpdateNodeFailure
+    public function update(Node $node, ?ActivityEntry $activity = null): ?UpdateNodeFailure
     {
-        $updated = $this->persistence->executeStatement(
-            'UPDATE files_node SET parent_id = ?, name = ?, name_key = ?, media_type = ?, size = ?, updated_by = ?, updated_at = ? WHERE id = ?',
-            [
-                $node->parentId,
-                $node->name->value(),
-                $node->name->key(),
-                $node->mediaType,
-                $node->size,
-                $node->updatedBy,
-                $node->updatedAt->format(self::DATE_TIME),
-                $node->id,
-            ],
-        );
-        if ($updated instanceof ExecuteStatementFailure) {
-            if (self::DUPLICATE_KEY === $updated->errorCode) {
-                return UpdateNodeFailure::NameTaken;
-            }
-            $this->logger->error('Node not updated', ['failure' => $updated]);
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error('Node not updated', ['exception' => $e]);
 
             return UpdateNodeFailure::DatabaseFailed;
         }
+        $committed = false;
+
+        try {
+            $updated = $this->persistence->executeStatement(
+                'UPDATE files_node SET parent_id = ?, name = ?, name_key = ?, media_type = ?, size = ?, updated_by = ?, updated_at = ? WHERE id = ?',
+                [
+                    $node->parentId,
+                    $node->name->value(),
+                    $node->name->key(),
+                    $node->mediaType,
+                    $node->size,
+                    $node->updatedBy,
+                    $node->updatedAt->format(self::DATE_TIME),
+                    $node->id,
+                ],
+            );
+            if ($updated instanceof ExecuteStatementFailure) {
+                if (self::DUPLICATE_KEY === $updated->errorCode) {
+                    return UpdateNodeFailure::NameTaken;
+                }
+                $this->logger->error('Node not updated', ['failure' => $updated]);
+
+                return UpdateNodeFailure::DatabaseFailed;
+            }
+            if (null !== $activity && !$this->recordActivity($activity)) {
+                return UpdateNodeFailure::DatabaseFailed;
+            }
+
+            try {
+                $connection->commit();
+            } catch (DbalException $e) {
+                $this->logger->error('Node not updated', ['exception' => $e]);
+
+                return UpdateNodeFailure::DatabaseFailed;
+            }
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $this->rollBack();
+            }
+        }
 
         return null;
+    }
+
+    #[\NoDiscard]
+    public function activityRetentionMonths(): ActivityRetentionFailure|int
+    {
+        $rows = $this->fetchAll('Activity retention not read', 'SELECT activity_retention_months FROM files_settings WHERE id = 1');
+        $months = $rows[0]['activity_retention_months'] ?? null;
+        if (!is_numeric($months)) {
+            if (null !== $rows) {
+                $this->logger->error('Files settings missing');
+            }
+
+            return ActivityRetentionFailure::DatabaseFailed;
+        }
+
+        return (int) $months;
+    }
+
+    /**
+     * Adds the entry to the activity log, inside the caller's transaction.
+     *
+     * @return bool false if the statement failed, which is logged
+     */
+    private function recordActivity(ActivityEntry $entry): bool
+    {
+        $detail = json_encode($entry->detail, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (false === $detail) {
+            throw new Unrecoverable('the detail of an activity entry holds only strings and integers, which encode as JSON');
+        }
+
+        return $this->execute(
+            'Activity not recorded',
+            'INSERT INTO files_activity (id, occurred_at, user_ref, action, path, detail, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [
+                $entry->id,
+                $entry->occurredAt->format(self::DATE_TIME),
+                $entry->userRef,
+                $entry->action->value,
+                $entry->path,
+                $detail,
+                $entry->expiresAt->format(self::DATE_TIME),
+            ],
+        );
     }
 
     private function rollBack(): void

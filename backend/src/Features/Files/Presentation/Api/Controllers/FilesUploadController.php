@@ -68,8 +68,9 @@ final readonly class FilesUploadController implements OperationHandler
                 $result instanceof UploadRefused => match ($result) {
                     UploadRefused::UnknownDirectory => FilesModel::unknownDirectory(),
                     UploadRefused::InvalidName => FilesModel::invalidName(),
-                    UploadRefused::ReplaceNotSupported => Problem::badRequest('Replacing an existing file is not supported yet.'),
+                    UploadRefused::MaintenanceInProgress => FilesModel::maintenanceInProgress(),
                     UploadRefused::InsufficientSpace => FilesModel::insufficientSpace(),
+                    UploadRefused::MaintenanceLockFailed,
                     UploadRefused::RandomnessFailed,
                     UploadRefused::StorageFailed,
                     UploadRefused::DatabaseFailed => Problem::internalError(),

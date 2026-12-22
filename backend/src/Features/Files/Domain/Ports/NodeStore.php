@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Files\Domain\Ports;
 
+use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
@@ -60,8 +61,14 @@ interface NodeStore
     /**
      * Stores the node's parent, name, media type, size, and change; the
      * creation stays. A name whose key the directory already holds is
-     * refused.
+     * refused. An activity entry is recorded in the same transaction.
      */
     #[\NoDiscard]
-    public function update(Node $node): ?UpdateNodeFailure;
+    public function update(Node $node, ?ActivityEntry $activity = null): ?UpdateNodeFailure;
+
+    /**
+     * How many months the activity log keeps an entry (files_settings).
+     */
+    #[\NoDiscard]
+    public function activityRetentionMonths(): ActivityRetentionFailure|int;
 }

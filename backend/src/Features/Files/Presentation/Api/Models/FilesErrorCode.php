@@ -15,4 +15,5 @@ enum FilesErrorCode: int
     case InvalidName = 2;
     case NameTaken = 3;
     case InsufficientSpace = 4;
+    case MaintenanceInProgress = 5;
 }

@@ -73,4 +73,9 @@ final class FilesModel
     {
         return Problem::businessError(FilesErrorCode::InsufficientSpace->value, 'The server is nearly full.');
     }
+
+    public static function maintenanceInProgress(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::MaintenanceInProgress->value, 'A backup is running; replacing files is possible again afterwards.');
+    }
 }

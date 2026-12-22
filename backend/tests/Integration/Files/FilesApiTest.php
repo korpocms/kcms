@@ -65,6 +65,7 @@ final class FilesApiTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM files_activity WHERE path LIKE ?', ['%'.$this->suffix.'%']);
         foreach (array_reverse($this->created) as $id) {
             $connection->executeStatement('DELETE FROM files_node WHERE id = ?', [$id]);
         }
@@ -122,12 +123,30 @@ final class FilesApiTest extends DatabaseTestCase
         self::assertSame([422, 3], [$taken->status, self::body($taken)['code'] ?? null]);
         $rootTaken = $this->call('v1/files.directory.create', ['parentId' => null, 'name' => 'kasse'.$this->suffix], $this->token);
         self::assertSame([422, 3], [$rootTaken->status, self::body($rootTaken)['code'] ?? null]);
-        self::assertSame(400, $this->upload($root, 'Haushalt.xlsx', 'v2', 'replace')->status, 'Replacing comes with conflict handling.');
 
         $kept = self::body($this->upload($root, 'Haushalt.xlsx', 'v2', 'keepBoth'));
         self::assertIsString($kept['id']);
         $this->created[] = $kept['id'];
         self::assertSame('Haushalt (2).xlsx', $kept['name']);
+    }
+
+    public function testReplaceOverwritesTheFileInPlace(): void
+    {
+        $root = $this->createRoot('Fuchsmajor');
+        $file = self::body($this->upload($root, 'Fuxenprüfung.pdf', 'Entwurf'));
+        self::assertIsString($file['id']);
+        $this->created[] = $file['id'];
+
+        $replaced = self::body($this->upload($root, 'fuxenprüfung.pdf', self::PDF, 'replace'));
+
+        self::assertSame([$file['id'], 'Fuxenprüfung.pdf', 'application/pdf', strlen(self::PDF)], [$replaced['id'], $replaced['name'], $replaced['mediaType'], $replaced['size']]);
+        $entries = self::body($this->call('v1/files.list', ['directoryId' => $root], $this->token))['entries'];
+        self::assertIsArray($entries);
+        self::assertSame([$file['id']], array_column($entries, 'id'));
+        $content = $this->content('GET', '/content/files/'.$file['id'].'/x.pdf', '', $this->token);
+        self::assertSame(200, $content->status);
+        self::assertNotNull($content->file);
+        self::assertSame(self::PDF, file_get_contents($content->file->path));
     }
 
     public function testUploadsNeedASessionAndAFileWithinTheLimit(): void
