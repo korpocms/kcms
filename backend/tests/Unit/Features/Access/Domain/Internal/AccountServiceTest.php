@@ -7,6 +7,7 @@ namespace Kcms\Tests\Unit\Features\Access\Domain\Internal;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure;
+use Kcms\Features\Access\Domain\Internal\DisplayNamesFailure;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
 use Kcms\Features\Access\Domain\Internal\PasswordHasher;
 use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
@@ -119,6 +120,31 @@ final class AccountServiceTest extends TestCase
 
         self::assertSame(SetAdministratorFailure::DatabaseFailed, $this->accounts->setAdministrator($anna->id, false, false));
         self::assertSame(SetBlockedFailure::DatabaseFailed, $this->accounts->setBlocked($anna->id, true, false));
+    }
+
+    public function testDisplayNamesAreFoundByUserId(): void
+    {
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna Alt');
+        $ben = $this->accounts->createUser('ben@verein.example', 'Ben Berg');
+        self::assertInstanceOf(User::class, $ben);
+
+        self::assertEqualsCanonicalizing([$anna->id => 'Anna Alt', $ben->id => 'Ben Berg'], $this->accounts->displayNames([$ben->id, $anna->id, $ben->id]));
+        self::assertSame([], $this->accounts->displayNames([]));
+    }
+
+    public function testIdsWithoutAnAccountAreLeftOut(): void
+    {
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna Alt');
+
+        self::assertSame([$anna->id => 'Anna Alt'], $this->accounts->displayNames([$anna->id, 'b41e0000-0000-4000-8000-000000009a07']));
+    }
+
+    public function testAnUnreachableDatabaseFailsTheDisplayNames(): void
+    {
+        $anna = $this->firstAdministrator('anna@verein.example', 'Anna Alt');
+        $this->users->unavailable = true;
+
+        self::assertSame(DisplayNamesFailure::DatabaseFailed, $this->accounts->displayNames([$anna->id]));
     }
 
     private function firstAdministrator(string $email, string $displayName): User

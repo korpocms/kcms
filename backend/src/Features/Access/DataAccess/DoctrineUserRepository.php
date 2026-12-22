@@ -16,6 +16,7 @@ use Kcms\Features\Access\Domain\Ports\ChangePasswordHashFailure;
 use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
+use Kcms\Features\Access\Domain\Ports\FindUsersByIdsFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
 
 final readonly class DoctrineUserRepository implements UserRepository
@@ -32,6 +33,17 @@ final readonly class DoctrineUserRepository implements UserRepository
             null === $entity => FindUserByIdFailure::NotFound,
             default => self::toModel($entity),
         };
+    }
+
+    #[\NoDiscard]
+    public function findByIds(array $ids): array|FindUsersByIdsFailure
+    {
+        if ([] === $ids) {
+            return [];
+        }
+        $entities = $this->doctrine->run('Reading users', static fn (EntityManagerInterface $entityManager): array => $entityManager->getRepository(UserEntity::class)->findBy(['id' => $ids]));
+
+        return $entities instanceof RunDoctrineWorkFailure ? FindUsersByIdsFailure::DatabaseFailed : array_map(self::toModel(...), $entities);
     }
 
     #[\NoDiscard]

@@ -23,6 +23,7 @@ use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
 use Kcms\Features\Access\Domain\Internal\CheckMailAvailabilityFailure;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure as CreateAccountFailure;
+use Kcms\Features\Access\Domain\Internal\DisplayNamesFailure as AccountDisplayNamesFailure;
 use Kcms\Features\Access\Domain\Internal\EndSessionFailure;
 use Kcms\Features\Access\Domain\Internal\FindLinkFailure;
 use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
@@ -409,6 +410,28 @@ final class AccessFacade
         }
 
         return array_map(static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email), $users);
+    }
+
+    /**
+     * The display names of the accounts with these IDs, for features that
+     * show who did something, such as the log of the Activity feature.
+     * IDs without an account are left out: the account was deleted.
+     *
+     * It checks no permission of its own. Callers must check theirs
+     * before they ask, the permission to see what the IDs come with,
+     * such as activity.log.read for the entries of the log.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, string>|DisplayNamesFailure the names by user ID
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function displayNames(array $ids): array|DisplayNamesFailure
+    {
+        $names = $this->assembly()->accounts()->displayNames($ids);
+
+        return $names instanceof AccountDisplayNamesFailure ? DisplayNamesFailure::DatabaseFailed : $names;
     }
 
     /**

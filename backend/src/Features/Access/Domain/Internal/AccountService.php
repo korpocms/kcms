@@ -14,6 +14,7 @@ use Kcms\Features\Access\Domain\Ports\ChangeBlockedAtFailure;
 use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
+use Kcms\Features\Access\Domain\Ports\FindUsersByIdsFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
 
 /**
@@ -115,6 +116,29 @@ final readonly class AccountService
         }
 
         return $user;
+    }
+
+    /**
+     * The display names of the accounts with these IDs. IDs without an
+     * account, such as those of deleted accounts, are left out.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, string>|DisplayNamesFailure the names by user ID
+     */
+    #[\NoDiscard]
+    public function displayNames(array $ids): array|DisplayNamesFailure
+    {
+        $users = $this->users->findByIds(array_values(array_unique($ids)));
+        if ($users instanceof FindUsersByIdsFailure) {
+            return DisplayNamesFailure::DatabaseFailed;
+        }
+        $names = [];
+        foreach ($users as $user) {
+            $names[$user->id] = $user->displayName;
+        }
+
+        return $names;
     }
 
     /**
