@@ -129,6 +129,35 @@ export const accessMessages = defineCatalog({
       refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },
+    passwordLink: {
+      checking: "Der Link wird geprüft …",
+      title: {
+        activation: "Willkommen – lege dein Passwort fest",
+        reset: "Neues Passwort festlegen",
+      },
+      account: (name: string, email: string): string =>
+        `Passwort festlegen für ${name} (${email}).`,
+      password: "Neues Passwort",
+      reveal: "Passwort anzeigen",
+      ruleMissing: (characters: number): string =>
+        characters === 1
+          ? "Mindestens 12 Zeichen – noch ein Zeichen."
+          : `Mindestens 12 Zeichen – noch ${characters} Zeichen.`,
+      ruleMet: "Mindestens 12 Zeichen – erfüllt.",
+      ruleTooLong: "Höchstens 128 Zeichen – bitte kürze das Passwort.",
+      tooShort: "Das Passwort braucht mindestens 12 Zeichen.",
+      tooLong: "Das Passwort darf höchstens 128 Zeichen haben.",
+      rejected:
+        "Das Passwort wurde nicht angenommen. Bitte wähle ein anderes mit 12 bis 128 Zeichen.",
+      submit: "Passwort festlegen",
+      invalidTitle: "Link nicht mehr gültig",
+      invalidMessage: "Dieser Link ist abgelaufen oder wurde schon verwendet.",
+      forgot: "Neuen Link anfordern",
+      loadFailed:
+        "Der Link konnte gerade nicht geprüft werden. Bitte lade die Seite neu.",
+      failed:
+        "Das Passwort konnte gerade nicht gespeichert werden. Bitte versuche es erneut.",
+    },
     groupPermissions: {
       section: "Zusätzliche Rechte",
       none: "Keine zusätzlichen Rechte.",

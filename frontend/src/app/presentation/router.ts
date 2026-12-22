@@ -24,6 +24,7 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { NotFoundRoute } from "./not-found-route";
+import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
@@ -132,6 +133,16 @@ const registerRoute = createRoute({
     }
   },
   component: RegisterRoute,
+});
+
+/**
+ * The page a password link leads to (ADR 030). It needs no session; using
+ * the link replaces the session the browser has, if any.
+ */
+const passwordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/password",
+  component: PasswordRoute,
 });
 
 /**
@@ -296,6 +307,7 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
   registerRoute,
+  passwordRoute,
   shellRoute.addChildren([
     homeRoute,
     profileRoute,
