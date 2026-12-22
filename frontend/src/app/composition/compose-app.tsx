@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
+import { localPreference } from "../../core/storage/public-api/local-preference";
 import { createPluginBrowserStorage } from "../../core/storage/public-api/plugin-browser-storage";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
@@ -22,6 +23,7 @@ import { createSemestersFacade } from "../../features/semesters/domain/public-ap
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { createPluginContributions } from "../plugins/plugin-contributions";
 import { App } from "../presentation/app";
+import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
 
 /**
@@ -37,6 +39,7 @@ export function composeApp(): ReactElement {
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const pluginStorage = createPluginBrowserStorage();
   const pluginContributions = createPluginContributions(packagesFacade, {
     rpc,
@@ -50,6 +53,7 @@ export function composeApp(): ReactElement {
     },
   });
   const router = createAppRouter({
+    colorScheme,
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () => {
@@ -102,7 +106,11 @@ export function composeApp(): ReactElement {
           <KartellverbandFacadeProvider facade={kartellverbandFacade}>
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
-                <App router={router} queryClient={queryClient} />
+                <App
+                  router={router}
+                  queryClient={queryClient}
+                  colorScheme={colorScheme}
+                />
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>
           </KartellverbandFacadeProvider>

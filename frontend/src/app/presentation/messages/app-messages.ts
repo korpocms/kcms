@@ -16,6 +16,20 @@ export const appMessages = defineCatalog({
       manage: "Verwaltung",
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
+      settings: "Einstellungen",
+    },
+    settings: {
+      title: "Einstellungen",
+      description: "Diese Einstellungen gelten nur in diesem Browser.",
+      appearance: {
+        title: "Darstellung",
+        description: "Wähle, ob die Anwendung hell oder dunkel erscheint.",
+        label: "Design",
+        system: "Wie das System",
+        systemDescription: "Folgt der Einstellung deines Geräts.",
+        light: "Hell",
+        dark: "Dunkel",
+      },
     },
     manage: {
       navigationLabel: "Verwaltung",

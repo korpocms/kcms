@@ -5,6 +5,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import type { ComponentType } from "react";
+import type { ColorSchemeStore } from "./color-scheme";
 import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
@@ -21,6 +22,7 @@ import { PluginErrorRoute } from "./plugin-error-route";
 import { PluginRoute } from "./plugin-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
+import { SettingsRoute } from "./settings-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
@@ -65,6 +67,8 @@ export type AppPlugins = {
  * it, so the routes know no feature facade (ADR 026).
  */
 export type AppRouterContext = {
+  /** The theme the user chose for this browser. */
+  readonly colorScheme: ColorSchemeStore;
   /**
    * Whether the browser keeps the Secure cookies of the setup and the
    * session; without them, neither can work.
@@ -171,6 +175,15 @@ const memberProfileRoute = createRoute({
 });
 
 /**
+ * The settings of the user in this browser, such as the theme.
+ */
+const settingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/settings",
+  component: SettingsRoute,
+});
+
+/**
  * The pages of plugins, each below its own error boundary, so a plugin
  * that fails while rendering leaves the shell working (ADR 012).
  */
@@ -248,6 +261,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     profileRoute,
     memberProfileRoute,
+    settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
       manageMembersRoute,

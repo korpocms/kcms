@@ -4,7 +4,7 @@ import type { NavigationListItem } from "../../design-system/organisms/navigatio
  * The paths of the app's own pages that the navigation leads to, relative
  * to /app/.
  */
-export type NavigationPath = "/" | "/profile" | "/manage";
+export type NavigationPath = "/" | "/profile" | "/manage" | "/settings";
 
 /**
  * The entry with a count of open items, named for assistive technology by
@@ -34,6 +34,7 @@ export function appNavigation(
     readonly profile: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
+    readonly settings: string;
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   plugins: {
@@ -61,6 +62,11 @@ export function appNavigation(
       openRegistrations,
       labels.manageOpen,
     ),
+    {
+      label: labels.settings,
+      href: "/app/settings",
+      isCurrent: isCurrent("/settings", false),
+    },
     ...plugins.entries.map((entry) => ({
       label: entry.label,
       href: `/app${entry.path}`,
