@@ -694,8 +694,8 @@ final class MembersFacade
     }
 
     /**
-     * Deletes the member, then tells the deletion listeners, whose
-     * failures are logged only.
+     * Deletes the member with their photo, then tells the deletion
+     * listeners. Failures after the member is deleted are logged only.
      */
     #[\NoDiscard]
     public function deleteMember(string $id): ?DeleteMemberFailure
@@ -710,6 +710,10 @@ final class MembersFacade
                 ServiceDeleteMemberFailure::UnknownMember => DeleteMemberRefused::UnknownMember,
                 ServiceDeleteMemberFailure::DatabaseFailed => DeleteMemberRefused::DatabaseFailed,
             };
+        }
+        if (null !== $this->photoDirectory && null !== $this->assembly()->photos()->forgetPhoto($id)) {
+            // The member stays deleted: the file names a member nobody sees.
+            $this->logger->error('Photo of a deleted member not removed', ['member' => $id]);
         }
         foreach ($this->deletionListeners as $listener) {
             $failure = $listener->memberDeleted($id);

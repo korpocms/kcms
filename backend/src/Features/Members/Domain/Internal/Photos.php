@@ -88,6 +88,15 @@ final readonly class Photos
         return $this->files->delete($memberId) instanceof DeletePhotoFailure ? RemovePhotoFailure::StorageFailed : null;
     }
 
+    /**
+     * Deletes the photo file of a deleted member; a missing file is fine.
+     */
+    #[\NoDiscard]
+    public function forgetPhoto(string $memberId): ?ForgetPhotoFailure
+    {
+        return $this->files->delete($memberId) instanceof DeletePhotoFailure ? ForgetPhotoFailure::StorageFailed : null;
+    }
+
     private static function typeOf(string $bytes): ?string
     {
         return match (true) {

@@ -92,4 +92,23 @@ final class MemberDeletionTest extends DatabaseTestCase
             $connection->fetchFirstColumn('SELECT member_ref FROM notfallkontakte_contact WHERE member_ref IN (?, ?)', [$deleted, $kept]),
         );
     }
+
+    public function testDeletingAMemberDeletesTheirPhoto(): void
+    {
+        $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), photoDirectory: $directory);
+        $member = $members->saveMember(null, 'Paula', 'Test');
+        self::assertInstanceOf(MemberDetails::class, $member);
+        $this->ids[] = $member->id;
+        // A PNG of one pixel.
+        self::assertNull($members->savePhoto($member->id, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        self::assertFileExists($directory.'/'.$member->id);
+
+        self::assertNull($members->deleteMember($member->id));
+
+        self::assertFileDoesNotExist($directory.'/'.$member->id);
+        @rmdir($directory);
+    }
 }
