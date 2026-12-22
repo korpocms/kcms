@@ -11,4 +11,5 @@ enum AccountChangeProblem
 {
     case UnknownUser;
     case LastAdministrator;
+    case OwnAdministration;
 }

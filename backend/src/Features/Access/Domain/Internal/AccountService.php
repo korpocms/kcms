@@ -74,13 +74,18 @@ final readonly class AccountService
 
     /**
      * Makes the account an administrator or takes that away. Setting it
-     * again keeps the original time.
+     * again keeps the original time. Nobody changes their own.
      *
-     * @throws AccountRejected if the user does not exist or is the last active administrator
+     * @param bool $own whether the account is the caller's
+     *
+     * @throws AccountRejected if the user does not exist, is the caller, or is the last active administrator
      */
-    public function setAdministrator(string $userId, bool $administrator): void
+    public function setAdministrator(string $userId, bool $administrator, bool $own): void
     {
         $user = $this->user($userId);
+        if ($own) {
+            throw new AccountRejected(AccountProblem::OwnAdministration);
+        }
         if ($administrator === (null !== $user->adminAt)) {
             return;
         }

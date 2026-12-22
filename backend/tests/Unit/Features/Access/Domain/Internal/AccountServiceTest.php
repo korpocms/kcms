@@ -61,7 +61,7 @@ final class AccountServiceTest extends TestCase
     {
         $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
 
-        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false)));
+        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, false)));
         self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true)));
         self::assertSame(AccountProblem::UnknownUser, $this->changeProblem(fn () => $this->accounts->setBlocked('nobody', true)));
     }
@@ -71,13 +71,22 @@ final class AccountServiceTest extends TestCase
         $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
         $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, null, new \DateTimeImmutable()));
 
-        $this->accounts->setAdministrator('u-ben', true);
+        $this->accounts->setAdministrator('u-ben', true, false);
         $this->accounts->setBlocked($anna->id, true);
-        $this->accounts->setAdministrator($anna->id, false);
+        $this->accounts->setAdministrator($anna->id, false, false);
 
         self::assertNotNull($this->users->users['u-ben']->adminAt);
         self::assertNotNull($this->users->users[$anna->id]->blockedAt);
         self::assertNull($this->users->users[$anna->id]->adminAt);
+    }
+
+    public function testNobodyChangesTheirOwnAdministration(): void
+    {
+        $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
+        $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, new \DateTimeImmutable(), new \DateTimeImmutable()));
+
+        self::assertSame(AccountProblem::OwnAdministration, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, true)));
+        self::assertNotNull($this->users->users[$anna->id]->adminAt);
     }
 
     /**

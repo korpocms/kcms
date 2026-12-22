@@ -8,7 +8,10 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
-import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
+import {
+  type DangerZoneRow,
+  OrgDangerZone,
+} from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
   type ItemListFilter,
@@ -41,6 +44,8 @@ export type UserEntry = {
   readonly displayName: string;
   readonly email: string;
   readonly administrator: boolean;
+  /** Whether the administration can be granted or revoked: never one's own. */
+  readonly canChangeAdministrator: boolean;
   readonly blocked: boolean;
   /** Ordered by name. */
   readonly groups: readonly {
@@ -282,11 +287,41 @@ function dangerZone(
             action: {
               label: messages.changes[change].action,
               onPress: () => props.onRequest(change),
-              state: actionState(props.state.busy),
+              ...availability(props, user, change, messages),
             },
           }))}
         />
       );
+  }
+}
+
+/** Whether the change can be started, and why not: one's own administration never. */
+function availability(
+  props: Props,
+  user: UserEntry,
+  change: UserChange,
+  messages: Messages,
+): Pick<DangerZoneRow["action"], "state" | "disabledReason"> {
+  switch (change) {
+    case "administrator-granted":
+    case "administrator-revoked":
+      return administration(props, user, messages);
+    case "blocked":
+    case "unblocked":
+      return { state: actionState(props.state.busy) };
+  }
+}
+
+function administration(
+  props: Props,
+  user: UserEntry,
+  messages: Messages,
+): Pick<DangerZoneRow["action"], "state" | "disabledReason"> {
+  switch (user.canChangeAdministrator) {
+    case true:
+      return { state: actionState(props.state.busy) };
+    case false:
+      return { state: "disabled", disabledReason: messages.ownAdministration };
   }
 }
 

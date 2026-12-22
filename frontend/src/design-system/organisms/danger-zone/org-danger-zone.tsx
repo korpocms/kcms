@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../atoms/button/state/button-state.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { AtomTooltip } from "../../atoms/tooltip/atom-tooltip.tsx";
 import { header, row, rowList, section, text } from "./org-danger-zone.css.ts";
 
 /**
@@ -15,6 +16,8 @@ export type DangerZoneRow = {
     readonly label: string;
     readonly onPress: () => void;
     readonly state?: ButtonState;
+    /** Why the action is not possible, shown as a tooltip while it is disabled. */
+    readonly disabledReason?: string;
   };
 };
 
@@ -41,15 +44,31 @@ export function OrgDangerZone(props: {
               <AtomText text={entry.title} font="label" />
               <AtomText text={entry.description} font="body" color="muted" />
             </div>
-            <AtomButton
-              label={entry.action.label}
-              appearance="danger"
-              state={entry.action.state ?? "enabled"}
-              onPress={entry.action.onPress}
-            />
+            {action(entry.action)}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function action(props: DangerZoneRow["action"]): ReactElement {
+  const state = props.state ?? "enabled";
+  return state === "disabled" && props.disabledReason !== undefined ? (
+    <AtomTooltip text={props.disabledReason}>
+      <AtomButton
+        label={props.label}
+        appearance="danger"
+        state="disabled"
+        isFocusableWhenDisabled={true}
+      />
+    </AtomTooltip>
+  ) : (
+    <AtomButton
+      label={props.label}
+      appearance="danger"
+      state={state}
+      onPress={props.onPress}
+    />
   );
 }

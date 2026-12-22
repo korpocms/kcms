@@ -33,7 +33,8 @@ export const base = style({
       outlineOffset: vars.focus.offset,
     },
     "&[data-pending]": { cursor: "progress" },
-    "&[data-disabled]": { cursor: "not-allowed" },
+    // aria-disabled marks a disabled button that stays focusable.
+    '&[data-disabled], &[aria-disabled="true"]': { cursor: "not-allowed" },
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
@@ -58,7 +59,7 @@ function colors(
     color: foreground,
     selectors: {
       "&[data-hovered], &[data-pressed]": { backgroundColor: hovered },
-      "&[data-disabled]": {
+      '&[data-disabled], &[aria-disabled="true"]': {
         backgroundColor: disabledBackground,
         color: vars.color.onDisabled,
       },

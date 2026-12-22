@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent } from "storybook/test";
 import { OrgDangerZone } from "./org-danger-zone.tsx";
 
 const meta = {
@@ -50,6 +50,34 @@ export const Disabled: Story = {
   play: async ({ canvas }) => {
     const [button] = canvas.getAllByRole("button", { name: "Sperren" });
     await expect(button).toBeDisabled();
+  },
+};
+
+export const DisabledWithReason: Story = {
+  args: {
+    rows: [
+      {
+        title: "Administratorrechte entziehen",
+        description: "Hat danach nur noch die Rechte der eigenen Gruppen.",
+        action: {
+          label: "Entziehen",
+          onPress: fn(),
+          state: "disabled",
+          disabledReason:
+            "Die eigenen Administratorrechte kann nur ein anderer Administrator ändern.",
+        },
+      },
+    ],
+  },
+  play: async ({ args, canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Entziehen" });
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    await expect(args.rows[0]?.action.onPress).not.toHaveBeenCalled();
+    await userEvent.hover(button);
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Die eigenen Administratorrechte kann nur ein anderer Administrator ändern.",
+    );
   },
 };
 

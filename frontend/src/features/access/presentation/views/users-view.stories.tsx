@@ -7,6 +7,7 @@ const anna: UserEntry = {
   displayName: "Anna",
   email: "anna@verein.example",
   administrator: true,
+  canChangeAdministrator: true,
   blocked: false,
   groups: [
     { name: "Anna Muster", kind: "Mitglied" },
@@ -22,6 +23,7 @@ const ben: UserEntry = {
   displayName: "Ben",
   email: "ben@verein.example",
   administrator: false,
+  canChangeAdministrator: true,
   blocked: true,
   groups: [],
   permissions: [],
@@ -124,6 +126,26 @@ export const Administrator = meta.story({
     const [permissions] = canvas.getAllByRole("list", { name: "Rechte" });
     await expect(permissions).toHaveTextContent(
       "access.users.managemembers.edit",
+    );
+  },
+});
+
+export const OwnAccount = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: {
+        kind: "user",
+        user: { ...anna, canChangeAdministrator: false },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [revoke] = canvas.getAllByRole("button", { name: "Entziehen" });
+    await expect(revoke).toHaveAttribute("aria-disabled", "true");
+    await userEvent.hover(revoke);
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Die eigenen Administratorrechte kann nur ein anderer Administrator ändern.",
     );
   },
 });

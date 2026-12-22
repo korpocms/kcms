@@ -17,6 +17,8 @@ export type Account = {
   }[];
   /** The names of every permission it holds, ordered by name. */
   readonly permissions: readonly string[];
+  /** Whether the caller may grant or revoke its administration: never their own. */
+  readonly canChangeAdministrator: boolean;
 };
 
 /**

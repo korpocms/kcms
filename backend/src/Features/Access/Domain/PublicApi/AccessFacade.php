@@ -139,7 +139,7 @@ final class AccessFacade
             $user = $this->assembly()->accounts()->createFirstAdministrator($email, $displayName, $password);
         } catch (AccountRejected $rejected) {
             throw new AdministratorRejected(match ($rejected->problem) {
-                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
+                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::OwnAdministration, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
                 AccountProblem::InvalidEmail => AdministratorProblem::InvalidEmail,
                 AccountProblem::InvalidDisplayName => AdministratorProblem::InvalidDisplayName,
                 AccountProblem::PasswordTooShort => AdministratorProblem::PasswordTooShort,
@@ -160,9 +160,11 @@ final class AccessFacade
     {
         $this->security->require(AccessPermission::ManageUsers);
         $principals = $this->assembly()->principalFactory();
+        $caller = $this->security->principal();
+        $administers = $caller->holds(AccessPermission::AdministerUsers);
 
         return array_map(
-            static function (User $user) use ($principals): UserAccount {
+            static function (User $user) use ($principals, $caller, $administers): UserAccount {
                 $grants = $principals->grants($user);
 
                 return new UserAccount(
@@ -174,6 +176,7 @@ final class AccessFacade
                     null !== $user->passwordHash,
                     array_map(static fn (NamedGroup $group): UserGroup => new UserGroup($group->reference, $group->displayName, $group->kind), $grants->groups),
                     $principals->principal($user, $grants)->permissionNames,
+                    $administers && $user->id !== $caller->user?->value,
                 );
             },
             $this->assembly()->accounts()->users(),
@@ -220,14 +223,16 @@ final class AccessFacade
 
     /**
      * Makes the account an administrator, who holds every permission, or
-     * takes that away.
+     * takes that away. Nobody changes their own, so no administrator
+     * locks themself out by mistake.
      *
-     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
+     * @throws AccountChangeRejected if the user does not exist, is the caller, or is the last active administrator
      */
     public function setAdministrator(string $userId, bool $administrator): void
     {
         $this->security->require(AccessPermission::AdministerUsers);
-        $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator));
+        $own = $userId === $this->security->principal()->user?->value;
+        $this->changeAccount(fn () => $this->assembly()->accounts()->setAdministrator($userId, $administrator, $own));
         $this->logger->info($administrator ? 'Administrator granted' : 'Administrator revoked', ['user' => $userId]);
     }
 
@@ -293,7 +298,11 @@ final class AccessFacade
         try {
             $change();
         } catch (AccountRejected $rejected) {
-            throw new AccountChangeRejected(AccountProblem::UnknownUser === $rejected->problem ? AccountChangeProblem::UnknownUser : AccountChangeProblem::LastAdministrator, $rejected);
+            throw new AccountChangeRejected(match ($rejected->problem) {
+                AccountProblem::UnknownUser => AccountChangeProblem::UnknownUser,
+                AccountProblem::OwnAdministration => AccountChangeProblem::OwnAdministration,
+                default => AccountChangeProblem::LastAdministrator,
+            }, $rejected);
         }
     }
 

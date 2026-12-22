@@ -137,6 +137,7 @@ function entry(user: AccessAccount): UserEntry {
     displayName: user.displayName,
     email: user.email,
     administrator: user.administrator,
+    canChangeAdministrator: user.canChangeAdministrator,
     blocked: user.blocked,
     groups: user.groups.map((group) => ({
       name: group.displayName,

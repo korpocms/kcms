@@ -157,7 +157,7 @@ paths:
       operationId: v1/access.users.setAdministrator
       summary: Grant or revoke administration.
       description: >-
-        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer.
+        Makes the account an administrator, who holds every permission, or takes that away. Needs access.users.administer. Nobody changes their own.
       requestBody:
         required: true
         content:
@@ -179,7 +179,7 @@ paths:
           $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
         "422":
           description: >-
-            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator.
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAdministration: it is the caller's own account.
           content:
             application/problem+json:
               schema:
@@ -325,12 +325,14 @@ components:
         - 3
         - 4
         - 5
+        - 6
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
         - LastAdministrator
         - UnknownPermission
         - GroupLocked
+        - OwnAdministration
     Session:
       type: object
       description: The caller of the request.
@@ -401,6 +403,12 @@ components:
             of a blocked account are what it would hold unblocked.
           items:
             type: string
+        canChangeAdministrator:
+          type: boolean
+          description: >-
+            Whether the caller may grant or revoke its administration.
+            False without access.users.administer and for the caller's
+            own account.
       required:
         - id
         - email
@@ -410,6 +418,7 @@ components:
         - hasPassword
         - groups
         - permissions
+        - canChangeAdministrator
       additionalProperties: false
     UserGroup:
       type: object

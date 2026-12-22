@@ -10,7 +10,8 @@ import type { ButtonState } from "./state/button-state.ts";
  * technology that it is busy, and cannot be pressed, but keeps its focus.
  * A submit button needs no onPress: its form handles the submission.
  * With autoFocus, it takes the focus when it appears, such as Cancel in a
- * confirm dialog.
+ * confirm dialog. With isFocusableWhenDisabled, a disabled button keeps
+ * hover and focus, such as for a tooltip that says why it is disabled.
  */
 export function AtomButton(props: {
   label: string;
@@ -19,8 +20,21 @@ export function AtomButton(props: {
   state?: ButtonState;
   type?: "button" | "submit";
   autoFocus?: boolean;
+  isFocusableWhenDisabled?: boolean;
 }): ReactElement {
   const state = props.state ?? "enabled";
+  if (state === "disabled" && props.isFocusableWhenDisabled === true) {
+    // A natively disabled button gets neither hover nor focus.
+    return (
+      <Button
+        className={`${base} ${roles[props.appearance ?? "primary"]}`}
+        type="button"
+        aria-disabled="true"
+      >
+        {props.label}
+      </Button>
+    );
+  }
   return (
     <Button
       className={`${base} ${roles[props.appearance ?? "primary"]}`}

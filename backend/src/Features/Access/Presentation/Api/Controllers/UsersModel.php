@@ -35,6 +35,7 @@ final class UsersModel
                 $user->hasPassword,
                 array_map(static fn (UserGroup $group): UserGroupModel => new UserGroupModel($group->reference, $group->displayName, $group->kind), $user->groups),
                 $user->permissionNames,
+                $user->canChangeAdministrator,
             ),
             $access->users(),
         ));
@@ -45,6 +46,7 @@ final class UsersModel
         $code = match ($rejected->problem) {
             AccountChangeProblem::UnknownUser => AccessErrorCode::UnknownUser,
             AccountChangeProblem::LastAdministrator => AccessErrorCode::LastAdministrator,
+            AccountChangeProblem::OwnAdministration => AccessErrorCode::OwnAdministration,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $rejected->getMessage()), $rejected);
