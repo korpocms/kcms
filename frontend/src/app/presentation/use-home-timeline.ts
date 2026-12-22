@@ -8,10 +8,11 @@ import { useBirthdays } from "../../features/birthdays/presentation/entry/use-bi
 import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-leib-links";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
+import { useSemesterChargen } from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { appMessages } from "./messages/app-messages";
 
-type Source = "events" | "status" | "bierfamilie" | "birthdays";
+export type Source = "events" | "status" | "bierfamilie" | "birthdays";
 const SOURCES: readonly Source[] = [
   "events",
   "status",
@@ -25,59 +26,136 @@ const AHEAD_DAYS = 14;
 const MAX_UPCOMING = 5;
 
 /**
- * The semester choice of the start page: none if the caller may not see
- * semesters, otherwise the chosen one and all to choose from.
+ * A semester as the start page shows it, with days of the form
+ * YYYY-MM-DD.
  */
-export type HomeSemester =
-  | { readonly kind: "none" }
+export type SemesterPeriod = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+};
+
+/**
+ * A section of the start page: a semester with its card, or, if the
+ * caller may not see semesters, the half year up to today without one.
+ * from and to are days of the form YYYY-MM-DD, to excluded. Only the
+ * current section looks ahead and marks today.
+ */
+export type HomeSection =
   | {
-      readonly kind: "chosen";
-      readonly id: string;
-      readonly options: readonly { value: string; label: string }[];
-      readonly onChange: (id: string) => void;
+      readonly kind: "semester";
+      readonly key: string;
+      readonly semester: SemesterPeriod;
+      readonly from: string;
+      readonly to: string;
+      readonly isCurrent: boolean;
+    }
+  | {
+      readonly kind: "half-year";
+      readonly key: string;
+      readonly from: string;
+      readonly to: string;
+      readonly isCurrent: boolean;
     };
 
 /**
- * The start page's timeline: what happens in the association during the
- * chosen semester, newest first, from Events, Members, Bierfamilie, and
- * Birthdays, each with only what the caller may see. It looks two weeks
- * ahead, with at most five upcoming entries, and marks today. Without a
- * semester, the half year up to today stands in. The filter shows or
- * hides each source.
+ * The start page: the current semester first, then older ones as the
+ * page scrolls on, and the filter that shows or hides each source in
+ * all of them.
  */
 export function useHomeTimeline(): {
-  semester: HomeSemester;
-  entries: readonly LifelineEntry[];
-  now: { readonly label: string; readonly position: number };
+  sections: readonly HomeSection[];
+  hidden: readonly Source[];
+  onReachEnd: () => void;
   filter: ComponentProps<typeof AtomFilterMenu>;
 } {
   const messages = useMessages(appMessages).home;
-  const format = useFormat();
   const semesters = useSemesters() ?? [];
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [count, setCount] = useState(1);
   const [hidden, setHidden] = useState<readonly Source[]>([]);
   const today = isoDay(new Date());
-  const semester =
-    semesters.find((entry) => entry.id === chosen) ??
-    semesters.find(
-      (entry) => entry.startsOn <= today && today <= entry.endsOn,
-    ) ??
-    semesters[0];
-  const from = semester?.startsOn ?? addDays(today, -HALF_YEAR_DAYS);
   const horizon = addDays(today, AHEAD_DAYS + 1);
-  const end = semester === undefined ? horizon : addDays(semester.endsOn, 1);
-  const to = end < horizon ? end : horizon;
+  const found = semesters.findIndex((entry) => entry.startsOn <= today);
+  const current = found === -1 ? 0 : found;
+  const shown = semesters.slice(current, current + count);
+  const sourceLabel = sourceLabels(messages);
+
+  return {
+    sections:
+      semesters.length === 0
+        ? [
+            {
+              kind: "half-year",
+              key: "half-year",
+              from: addDays(today, -HALF_YEAR_DAYS),
+              to: horizon,
+              isCurrent: true,
+            },
+          ]
+        : shown.map((semester, index) => {
+            const end = addDays(semester.endsOn, 1);
+            return {
+              kind: "semester",
+              key: semester.id,
+              semester,
+              from: semester.startsOn,
+              to: index === 0 && horizon < end ? horizon : end,
+              isCurrent: index === 0,
+            };
+          }),
+    hidden,
+    onReachEnd: () => {
+      if (current + count < semesters.length) {
+        setCount(count + 1);
+      }
+    },
+    filter: {
+      label: messages.filter,
+      sections: SOURCES.map((source) => ({
+        id: source,
+        title: sourceLabel[source],
+        selectedId: hidden.includes(source) ? HIDDEN : SHOWN,
+        options: [
+          {
+            id: SHOWN,
+            label: messages.show,
+            onSelect: () =>
+              setHidden(hidden.filter((entry) => entry !== source)),
+          },
+          {
+            id: HIDDEN,
+            label: messages.hide,
+            onSelect: () => setHidden([...hidden, source]),
+          },
+        ],
+      })),
+      reset: { label: messages.resetFilter, onReset: () => setHidden([]) },
+    },
+  };
+}
+
+/**
+ * What happens in a section, newest first, from Events, Members,
+ * Bierfamilie, and Birthdays, each with only what the caller may see.
+ * The current section has at most five upcoming entries and marks today.
+ */
+export function useSectionTimeline(
+  section: HomeSection,
+  hidden: readonly Source[],
+): {
+  entries: readonly LifelineEntry[];
+  now?: { readonly label: string; readonly position: number };
+} {
+  const messages = useMessages(appMessages).home;
+  const format = useFormat();
+  const today = isoDay(new Date());
+  const { from, to } = section;
   const occurrences = useOccurrences(from, to) ?? [];
   const statusChanges = useStatusChanges(from, to) ?? [];
   const leibLinks = useLeibLinks(from, to) ?? [];
   const birthdays = useBirthdays(from, to) ?? [];
-
-  const sourceLabel: Record<Source, string> = {
-    events: messages.sourceEvents,
-    status: messages.sourceStatus,
-    bierfamilie: messages.sourceBierfamilie,
-    birthdays: messages.sourceBirthdays,
-  };
+  const sourceLabel = sourceLabels(messages);
   const entries: (Omit<LifelineEntry, "date" | "source"> & {
     day: string;
     from: Source;
@@ -136,49 +214,60 @@ export function useHomeTimeline(): {
   const past = shown.filter((entry) => entry.day <= today);
 
   return {
-    semester:
-      semester === undefined
-        ? { kind: "none" }
-        : {
-            kind: "chosen",
-            id: semester.id,
-            options: semesters.map((entry) => ({
-              value: entry.id,
-              label: entry.displayName,
-            })),
-            onChange: setChosen,
-          },
     entries: [...upcoming, ...past].map(({ day, from: source, ...entry }) => ({
       ...entry,
       date: format.date(new Date(`${day}T00:00`), "long"),
       source: sourceLabel[source],
     })),
-    now: {
-      label: messages.today(format.date(new Date(`${today}T00:00`), "long")),
-      position: upcoming.length,
-    },
-    filter: {
-      label: messages.filter,
-      sections: SOURCES.map((source) => ({
-        id: source,
-        title: sourceLabel[source],
-        selectedId: hidden.includes(source) ? HIDDEN : SHOWN,
-        options: [
-          {
-            id: SHOWN,
-            label: messages.show,
-            onSelect: () =>
-              setHidden(hidden.filter((entry) => entry !== source)),
-          },
-          {
-            id: HIDDEN,
-            label: messages.hide,
-            onSelect: () => setHidden([...hidden, source]),
-          },
-        ],
+    now: section.isCurrent
+      ? {
+          label: messages.today(
+            format.date(new Date(`${today}T00:00`), "long"),
+          ),
+          position: upcoming.length,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * The card of a semester: its period and who held each Charge.
+ */
+export function useSemesterCard(semester: SemesterPeriod): {
+  title: string;
+  rows: readonly { label: string; value: string }[];
+} {
+  const messages = useMessages(appMessages).home;
+  const format = useFormat();
+  const chargen = useSemesterChargen(semester.id) ?? [];
+  const day = (value: string): string =>
+    format.date(new Date(`${value}T00:00`), "long");
+  return {
+    title: semester.displayName,
+    rows: [
+      {
+        label: messages.period,
+        value: `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
+      },
+      ...chargen.map((charge) => ({
+        label: charge.name,
+        value: charge.holders.join(", "),
       })),
-      reset: { label: messages.resetFilter, onReset: () => setHidden([]) },
-    },
+    ],
+  };
+}
+
+function sourceLabels(messages: {
+  sourceEvents: string;
+  sourceStatus: string;
+  sourceBierfamilie: string;
+  sourceBirthdays: string;
+}): Record<Source, string> {
+  return {
+    events: messages.sourceEvents,
+    status: messages.sourceStatus,
+    bierfamilie: messages.sourceBierfamilie,
+    birthdays: messages.sourceBirthdays,
   };
 }
 
