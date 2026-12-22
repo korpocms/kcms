@@ -25,7 +25,7 @@ final readonly class MembersListController implements OperationHandler
         ListRequestHydrator::hydrate($request->jsonObject());
 
         return Response::model(new MemberList(array_map(
-            static fn (MemberSummary $member): Models\MemberSummary => new Models\MemberSummary($member->id, $member->firstName, $member->lastName, $member->currentStatusId),
+            static fn (MemberSummary $member): Models\MemberSummary => new Models\MemberSummary($member->id, $member->firstName, $member->lastName, $member->currentStatusId, $member->leftAt, $member->diedAt),
             $this->members->members(),
         )));
     }

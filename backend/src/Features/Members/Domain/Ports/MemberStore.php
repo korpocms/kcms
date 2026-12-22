@@ -34,6 +34,11 @@ interface MemberStore
 
     public function linkUser(string $memberId, ?string $userRef): void;
 
+    /**
+     * Sets the days the member left and died, each YYYY-MM-DD or null.
+     */
+    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): void;
+
     public function deleteMember(string $id): void;
 
     /**

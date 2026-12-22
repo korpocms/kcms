@@ -19,9 +19,9 @@ use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The profile page's frame and its KV section against the database
- * (ADR 036): who sees which profile, and who may edit it. The test
- * removes the rows it creates.
+ * The profile page's frame, its KV section, and the directory against
+ * the database (ADR 036, PRD 005): who sees which profile and person,
+ * and who may edit them. The test removes the rows it creates.
  *
  * @internal
  *
@@ -65,13 +65,58 @@ final class MemberProfileTest extends DatabaseTestCase
         $profile = $members->profile(null);
 
         self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true], [$profile->id, $profile->name, $profile->status, $profile->isOwn]);
-        $this->expectException(AuthorizationFailed::class);
-        $members->profile($this->other);
     }
 
-    public function testOthersNeedToViewMembers(): void
+    public function testOthersNeedASession(): void
     {
+        self::assertFalse($this->members($this->caller([]))->profile($this->other)->isOwn);
+        $visitor = new Security(new NullLogger());
+        $visitor->authenticate(Principal::anonymous());
+        $this->expectException(AuthorizationFailed::class);
+        $this->members($visitor)->profile($this->other);
+    }
+
+    public function testThoseWhoLeftOrDiedNeedToViewMembers(): void
+    {
+        $this->members($this->admin())->saveDates($this->other, '2021-05-01', null);
+
         self::assertFalse($this->members($this->caller(['members.view']))->profile($this->other)->isOwn);
+        $this->expectException(AuthorizationFailed::class);
+        $this->members($this->caller([]))->profile($this->other);
+    }
+
+    public function testTheDirectoryShowsThoseWhoLeftOrDiedOnlyToThoseWhoViewMembers(): void
+    {
+        $this->members($this->admin())->saveDates($this->other, null, '2022-02-02');
+
+        $everyone = $this->members($this->caller([]))->directory();
+        $viewer = $this->members($this->caller(['members.view']))->directory();
+
+        $ids = static fn (array $people): array => array_map(static fn ($person): string => $person->id, $people);
+        self::assertContains($this->own, $ids($everyone->people));
+        self::assertNotContains($this->other, $ids($everyone->people));
+        self::assertFalse($everyone->includesFormer);
+        self::assertContains($this->other, $ids($viewer->people));
+        self::assertTrue($viewer->includesFormer);
+        foreach ($viewer->people as $person) {
+            if ($person->id === $this->own) {
+                self::assertSame(['2020-01-01', null, null], [$person->joinedOn, $person->leftAt, $person->diedAt]);
+            }
+            if ($person->id === $this->other) {
+                self::assertSame('2022-02-02', $person->diedAt);
+            }
+        }
+    }
+
+    public function testAMemberWhoLeftNoLongerHasTheirStatusGroup(): void
+    {
+        $this->persistence->connection()->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', ['u-profile-test', $this->own]);
+        $members = $this->members($this->admin());
+        self::assertSame($this->status, $members->accountMember('u-profile-test')?->status?->id);
+
+        $members->saveDates($this->own, '2021-05-01', null);
+
+        self::assertNull($members->accountMember('u-profile-test')?->status);
     }
 
     public function testAnAccountWithoutMemberHasNoOwnProfile(): void
@@ -107,6 +152,14 @@ final class MemberProfileTest extends DatabaseTestCase
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(new UserReference('u-1'), $permissions, [MembersFacade::OWN_MEMBER_GROUP.$this->own]));
+
+        return $security;
+    }
+
+    private function admin(): Security
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(new UserReference('u-admin'), ['members.manage']));
 
         return $security;
     }

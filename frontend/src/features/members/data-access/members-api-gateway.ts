@@ -3,6 +3,7 @@ import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   AccountChoice,
   ChangeOutcome,
+  Directory,
   Member,
   MemberFieldGroup,
   MemberStatus,
@@ -51,6 +52,13 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     member(id): Promise<Member> {
       const body: Body<"v1/members.get"> = { id };
       return rpc.call<Schemas["Member"]>("v1/members.get", body);
+    },
+    directory(): Promise<Directory> {
+      const body: Body<"v1/members.directory"> = {};
+      return rpc.call<Schemas["Directory"]>("v1/members.directory", body);
+    },
+    saveDates(memberId, leftAt, diedAt) {
+      return change("v1/members.dates.save", { memberId, leftAt, diedAt });
     },
     async profile(id): Promise<ProfileOutcome> {
       const body: Body<"v1/members.profile.get"> = { id };

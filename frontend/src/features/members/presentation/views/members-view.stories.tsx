@@ -46,6 +46,8 @@ const maxMuster: MemberDetailState = {
     { id: "c-2", status: { kind: "unknown" }, since: "2021-06-20" },
   ],
   canManageStatusChanges: true,
+  leftAt: { kind: "empty" },
+  diedAt: { kind: "empty" },
   account: { kind: "account", name: "Max Muster", email: "max@verein.example" },
   fieldGroups: {
     kind: "loaded",
@@ -91,6 +93,9 @@ const meta = preview.meta({
     onRemoveStatusChange: fn(),
     onRemoveCorrectedStatusChange: fn(),
     onEditFields: fn(),
+    onEditDates: fn(),
+    onLeftAtChange: fn(),
+    onDiedAtChange: fn(),
     onEditAccount: fn(),
     onAccountChange: fn(),
     onFirstNameChange: fn(),
@@ -363,6 +368,32 @@ export const AccountDialog = meta.story({
     const [select] = body.getAllByRole("combobox", { name: "Konto" });
     await userEvent.selectOptions(select as HTMLElement, "u-2");
     await expect(args.onAccountChange).toHaveBeenCalledWith("u-2");
+  },
+});
+
+export const DatesDialog = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selectedId: "m-1",
+      detail: { ...maxMuster, diedAt: { kind: "date", date: "2024-03-12" } },
+      dialog: {
+        kind: "dates",
+        leftAt: "2023-13-01",
+        diedAt: "2024-03-12",
+        leftAtProblem: "invalid",
+        diedAtProblem: "none",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const [left] = body.getAllByRole("textbox", {
+      name: "Ausgetreten am (JJJJ-MM-TT)",
+    });
+    await expect(left).toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(left as HTMLElement, "1");
+    await expect(args.onLeftAtChange).toHaveBeenCalled();
   },
 });
 

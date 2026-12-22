@@ -9,7 +9,8 @@
 --   fuchsmajor@example.test  Bursch, Fuchsmajor of the current semester
 --
 -- Then adds 30 members without accounts in every kind of status, among
--- them the Damenflor and Verkehrsgäste, which do not count as member.
+-- them the Damenflor and Verkehrsgäste, which do not count as member, a
+-- Bursch who left, and an Alter Herr who died.
 --
 -- The statuses Fux and Bursch, the positions Senior and Fuchsmajor, and a
 -- semester that includes today are reused by name or date if they exist.
@@ -188,3 +189,7 @@ INSERT IGNORE INTO members_member_status (id, member_id, status_id, since) VALUE
     ('5a3e0000-0000-4000-8001-000000000562', '5a3e0000-0000-4000-8001-000000000126', @damen, CURDATE() - INTERVAL 20 MONTH),
     ('5a3e0000-0000-4000-8001-000000000563', '5a3e0000-0000-4000-8001-000000000127', @gast, CURDATE() - INTERVAL 6 MONTH),
     ('5a3e0000-0000-4000-8001-000000000564', '5a3e0000-0000-4000-8001-000000000128', @gast, CURDATE() - INTERVAL 11 MONTH);
+
+-- A Bursch who left and an Alter Herr who died.
+UPDATE members_member SET left_at = '2023-10-01' WHERE id = '5a3e0000-0000-4000-8001-000000000108' AND left_at IS NULL;
+UPDATE members_member SET died_at = '2024-03-12' WHERE id = '5a3e0000-0000-4000-8001-000000000114' AND died_at IS NULL;

@@ -45,16 +45,33 @@ as contact details, follows later.
 ### A member's status has a history
 
 Statuses are configured by administrators, for example Fux, Bursch
-aktiv, Bursch inaktiv, Alter Herr, Ausgetreten, and Verstorben. Each has
+aktiv, Bursch inaktiv, Alter Herr, Damenflor, and Verkehrsgast. Each has
 a display name, a sort order, a flag whether it counts as membership,
-and permissions.
+and permissions. Statuses such as the Damenflor do not count as
+membership.
 
 Every status change of a member is recorded with the date it takes
 effect. The same status can occur several times, for example when a
 member switches between aktiv and inaktiv. The current status is the
 latest change that has taken effect, so a change can be entered in
 advance. The date a member first reached a status, such as becoming
-Bursch, follows from the history.
+Bursch, follows from the history; the first change is the day the
+member joined.
+
+### Leaving and death are days, not statuses
+
+Leaving and death are not statuses. Those who manage members record the
+day a member left and the day they died on the member's details page;
+either can be empty, and rejoining is not modelled. The status history
+stays as it is, so a deceased Alter Herr is still listed as Alter Herr,
+and statuses can still be changed afterwards.
+
+From the day a member left or died, they no longer count as a member,
+whatever their status: their status no longer grants permissions, and
+they appear in neither birthdays nor the timeline. Earlier installations
+that recorded "Ausgetreten" and "Verstorben" as statuses are migrated:
+the day of the first such change becomes the day left or died, and those
+changes and statuses are removed.
 
 ### Semesters are entered by hand
 

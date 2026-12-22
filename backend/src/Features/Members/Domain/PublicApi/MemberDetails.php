@@ -21,5 +21,9 @@ final readonly class MemberDetails
         public ?string $accountId,
         /** Whether the caller may record, correct, and remove status changes. */
         public bool $canManageStatusChanges = false,
+        /** The day the member left, YYYY-MM-DD, if they did. */
+        public ?string $leftAt = null,
+        /** The day the member died, YYYY-MM-DD, if they did. */
+        public ?string $diedAt = null,
     ) {}
 }

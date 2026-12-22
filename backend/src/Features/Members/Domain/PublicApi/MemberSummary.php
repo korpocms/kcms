@@ -14,5 +14,9 @@ final readonly class MemberSummary
         public string $firstName,
         public string $lastName,
         public ?string $currentStatusId,
+        /** The day the member left, YYYY-MM-DD, if they did. */
+        public ?string $leftAt = null,
+        /** The day the member died, YYYY-MM-DD, if they did. */
+        public ?string $diedAt = null,
     ) {}
 }

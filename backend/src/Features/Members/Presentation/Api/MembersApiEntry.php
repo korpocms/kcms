@@ -10,6 +10,8 @@ use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Presentation\Api\Controllers\AccountSetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\AccountsListController;
+use Kcms\Features\Members\Presentation\Api\Controllers\DatesSaveController;
+use Kcms\Features\Members\Presentation\Api\Controllers\DirectoryController;
 use Kcms\Features\Members\Presentation\Api\Controllers\FieldsGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\FieldsSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersDeleteController;
@@ -35,6 +37,8 @@ final readonly class MembersApiEntry implements ApiRoutes
     public function registerRoutes(OperationRegistry $operations): void
     {
         $operations->register('v1/members.list', fn (): OperationHandler => new MembersListController($this->members));
+        $operations->register('v1/members.directory', fn (): OperationHandler => new DirectoryController($this->members));
+        $operations->register('v1/members.dates.save', fn (): OperationHandler => new DatesSaveController($this->members));
         $operations->register('v1/members.get', fn (): OperationHandler => new MembersGetController($this->members));
         $operations->register('v1/members.profile.get', fn (): OperationHandler => new ProfileGetController($this->members));
         $operations->register('v1/members.save', fn (): OperationHandler => new MembersSaveController($this->members));

@@ -6,6 +6,7 @@ namespace Kcms\Features\Members\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\AuthorizationFailed;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
@@ -102,9 +103,50 @@ final class MembersFacade
         $this->security->require(MembersPermission::View);
 
         return array_map(
-            static fn (array $entry): MemberSummary => new MemberSummary($entry[0]->id, $entry[0]->firstName, $entry[0]->lastName, $entry[1]),
+            static fn (array $entry): MemberSummary => new MemberSummary($entry[0]->id, $entry[0]->firstName, $entry[0]->lastName, $entry[1], $entry[0]->leftAt, $entry[0]->diedAt),
             $this->assembly()->members()->membersWithCurrentStatus(),
         );
+    }
+
+    /**
+     * The people of the association for every logged-in user. Those who
+     * left or died by today are left out unless the caller may view
+     * members.
+     *
+     * @throws AuthorizationFailed if the caller is not logged in
+     */
+    #[Unprotected]
+    public function directory(): Directory
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $this->security->require(MembersPermission::View);
+        }
+        $includesFormer = $principal->holds(MembersPermission::View);
+        $members = $this->assembly()->members();
+        $people = [];
+        foreach ($members->membersWithCurrentStatus() as [$member, $statusId]) {
+            if ($includesFormer || !$members->isFormer($member)) {
+                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt);
+            }
+        }
+
+        return new Directory($people, array_map(self::statusView(...), $members->statuses()), $includesFormer);
+    }
+
+    /**
+     * Sets the days the member left and died, each YYYY-MM-DD or null.
+     * From those days on the member no longer counts as a member.
+     *
+     * @throws MembersFailed if the member does not exist
+     */
+    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): MemberDetails
+    {
+        $this->security->require(MembersPermission::Manage);
+        self::attempt(fn () => $this->assembly()->members()->saveDates($memberId, $leftAt, $diedAt));
+
+        return $this->details($memberId);
     }
 
     /**
@@ -177,8 +219,9 @@ final class MembersFacade
 
     /**
      * The profile frame of the member, or of the caller's own member when
-     * the ID is null. The own member needs no permission, any other
-     * members.view; its sections check their own permissions.
+     * the ID is null. The own member needs no permission, any other a
+     * session, and one who left or died members.view; its sections check
+     * their own permissions.
      *
      * @throws MembersFailed if the member does not exist, or the caller has no own member
      */
@@ -194,10 +237,13 @@ final class MembersFacade
         }
         $id ??= $own ?? throw new MembersFailed(MembersProblem::NoOwnMember, 'No member is linked to this account.');
         $isOwn = $id === $own;
-        if (!$isOwn) {
+        if (!$isOwn && $principal->isAnonymous()) {
             $this->security->require(MembersPermission::View);
         }
         $member = self::attempt(fn (): Member => $this->assembly()->members()->member($id));
+        if (!$isOwn && $this->assembly()->members()->isFormer($member)) {
+            $this->security->require(MembersPermission::View);
+        }
         // ponytail: scans every member and status; add a single-member query if lists grow large.
         $statusId = null;
         foreach ($this->assembly()->members()->membersWithCurrentStatus() as [$entry, $current]) {
@@ -397,6 +443,8 @@ final class MembersFacade
             array_map(static fn (StatusChange $change): StatusChangeView => new StatusChangeView($change->id, $change->statusId, $change->since), $members->statusChanges($id)),
             $member->userRef,
             $principal->holds(MembersPermission::ManageStatusChanges),
+            $member->leftAt,
+            $member->diedAt,
         );
     }
 

@@ -16,6 +16,8 @@ final readonly class MemberSummary implements \JsonSerializable
         public string $firstName,
         public string $lastName,
         public ?string $statusId,
+        public ?string $leftAt,
+        public ?string $diedAt,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -25,6 +27,8 @@ final readonly class MemberSummary implements \JsonSerializable
         $data->firstName = $this->firstName;
         $data->lastName = $this->lastName;
         $data->statusId = $this->statusId;
+        $data->leftAt = $this->leftAt;
+        $data->diedAt = $this->diedAt;
 
         return $data;
     }

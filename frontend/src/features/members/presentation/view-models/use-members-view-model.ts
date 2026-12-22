@@ -9,6 +9,7 @@ import type {
 } from "../../domain/public-api/members-facade";
 import type {
   AccountLabel,
+  DateValue,
   FieldGroupsState,
   FieldProblem,
   MemberDetailState,
@@ -55,6 +56,12 @@ type Dialog =
       readonly kind: "account";
       /** The chosen account, or NO_ACCOUNT. */
       readonly accountId: string;
+      readonly checked: boolean;
+    }
+  | {
+      readonly kind: "dates";
+      readonly leftAt: string;
+      readonly diedAt: string;
       readonly checked: boolean;
     }
   | { readonly kind: "delete" }
@@ -210,6 +217,21 @@ export function useMembersViewModel(
         checked: false,
       });
     },
+    onEditDates: () =>
+      open({
+        kind: "dates",
+        leftAt: member.data?.leftAt ?? "",
+        diedAt: member.data?.diedAt ?? "",
+        checked: false,
+      }),
+    onLeftAtChange: (leftAt: string) =>
+      update(dialog, setDialog, (current) =>
+        current.kind === "dates" ? { ...current, leftAt } : current,
+      ),
+    onDiedAtChange: (diedAt: string) =>
+      update(dialog, setDialog, (current) =>
+        current.kind === "dates" ? { ...current, diedAt } : current,
+      ),
     onEditAccount: () =>
       open({
         kind: "account",
@@ -274,6 +296,7 @@ export function useMembersViewModel(
         case "status":
         case "fields":
         case "account":
+        case "dates":
           break;
       }
       const checked: Dialog = { ...dialog, checked: true };
@@ -348,6 +371,21 @@ export function useMembersViewModel(
             );
           }
           return;
+        case "dates":
+          if (selectedId !== undefined) {
+            const optional = (value: string) =>
+              value.trim() === "" ? null : value.trim();
+            change.run(
+              () =>
+                facade.saveDates(
+                  selectedId,
+                  optional(dialog.leftAt),
+                  optional(dialog.diedAt),
+                ),
+              { onDone: close },
+            );
+          }
+          return;
         case "account":
           if (selectedId !== undefined) {
             change.run(
@@ -403,9 +441,15 @@ function detailState(
       since: statusChange.since,
     })),
     canManageStatusChanges: member.data.canManageStatusChanges,
+    leftAt: dateValue(member.data.leftAt),
+    diedAt: dateValue(member.data.diedAt),
     account: accountLabel(member.data.accountId, accounts),
     fieldGroups,
   };
+}
+
+function dateValue(date: string | null): DateValue {
+  return date === null ? { kind: "empty" } : { kind: "date", date };
 }
 
 /**
@@ -530,6 +574,14 @@ function dialogState(
         ],
         accountId: dialog.accountId,
       };
+    case "dates":
+      return {
+        kind: "dates",
+        leftAt: dialog.leftAt,
+        diedAt: dialog.diedAt,
+        leftAtProblem: dateProblem(dialog.checked, dialog.leftAt),
+        diedAtProblem: dateProblem(dialog.checked, dialog.diedAt),
+      };
     case "delete":
       return {
         kind: "delete",
@@ -546,6 +598,13 @@ function dialogState(
       };
     }
   }
+}
+
+// An empty date clears it.
+function dateProblem(checked: boolean, value: string): FieldProblem {
+  return checked && value.trim() !== "" && !DATE.test(value.trim())
+    ? "invalid"
+    : "none";
 }
 
 /**
@@ -580,6 +639,8 @@ function hasProblems(dialog: MemberDialogState): boolean {
       return dialog.sinceProblem !== "none" || dialog.statusId === "";
     case "fields":
       return dialog.fields.some((field) => field.problem !== "none");
+    case "dates":
+      return dialog.leftAtProblem !== "none" || dialog.diedAtProblem !== "none";
     case "account":
     case "delete":
     case "remove-status":

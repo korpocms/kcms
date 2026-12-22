@@ -37,9 +37,15 @@ final readonly class MemberService
      */
     public function memberOfUser(string $userRef): ?array
     {
-        $entry = $this->store->memberOfUserWithStatusOn($userRef, $this->clock->now()->format('Y-m-d'));
+        $today = $this->clock->now()->format('Y-m-d');
+        $entry = $this->store->memberOfUserWithStatusOn($userRef, $today);
+        if (null === $entry) {
+            return null;
+        }
+        // From the day they left or died, the status no longer counts.
+        $statusId = $entry[0]->isFormerOn($today) ? null : $entry[1];
 
-        return null === $entry ? null : [$entry[0], null === $entry[1] ? null : $this->store->status($entry[1])];
+        return [$entry[0], null === $statusId ? null : $this->store->status($statusId)];
     }
 
     /**
@@ -71,6 +77,27 @@ final readonly class MemberService
             throw new MembersRejected(MembersRejection::AccountLinked, 'The account is linked to another member.');
         }
         $this->store->linkUser($memberId, $userRef);
+    }
+
+    /**
+     * Sets the days the member left and died, each YYYY-MM-DD or null.
+     *
+     * @throws MembersRejected if the member does not exist
+     */
+    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): Member
+    {
+        $this->member($memberId);
+        $this->store->saveDates($memberId, $leftAt, $diedAt);
+
+        return $this->member($memberId);
+    }
+
+    /**
+     * Whether the member had left or died by today.
+     */
+    public function isFormer(Member $member): bool
+    {
+        return $member->isFormerOn($this->clock->now()->format('Y-m-d'));
     }
 
     /**

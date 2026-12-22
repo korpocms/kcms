@@ -1,6 +1,7 @@
 import type {
   AccountChoice,
   ChangeOutcome,
+  Directory,
   Member,
   MemberFieldGroup,
   MemberStatus,
@@ -16,6 +17,12 @@ import type {
 export type MembersGateway = {
   members(): Promise<readonly MemberSummary[]>;
   member(id: string): Promise<Member>;
+  directory(): Promise<Directory>;
+  saveDates(
+    memberId: string,
+    leftAt: string | null,
+    diedAt: string | null,
+  ): Promise<ChangeOutcome>;
   /** The profile of the member, or with null of the caller's own member. */
   profile(id: string | null): Promise<ProfileOutcome>;
   saveMember(

@@ -21,6 +21,8 @@ final readonly class Member implements \JsonSerializable
         public array $statusChanges,
         public ?string $accountId,
         public bool $canManageStatusChanges,
+        public ?string $leftAt,
+        public ?string $diedAt,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -32,6 +34,8 @@ final readonly class Member implements \JsonSerializable
         $data->statusChanges = $this->statusChanges;
         $data->accountId = $this->accountId;
         $data->canManageStatusChanges = $this->canManageStatusChanges;
+        $data->leftAt = $this->leftAt;
+        $data->diedAt = $this->diedAt;
 
         return $data;
     }

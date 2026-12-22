@@ -269,9 +269,23 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertFalse(self::entries($this->call('v1/semesters.get', ['id' => $semester], $this->token), 'assignments')[0]['canDischarge'] ?? null);
     }
 
+    public function testMembersLeaveAndDieOnADay(): void
+    {
+        $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Otto', 'lastName' => 'Alt'], $this->token));
+        $this->created[] = ['members_member', $member];
+
+        $saved = self::body($this->call('v1/members.dates.save', ['memberId' => $member, 'leftAt' => '2020-03-01', 'diedAt' => '2024-07-15'], $this->token));
+        $directory = self::entries($this->call('v1/members.directory', [], $this->token), 'people');
+
+        self::assertSame(['2020-03-01', '2024-07-15'], [$saved['leftAt'] ?? null, $saved['diedAt'] ?? null]);
+        self::assertContains($member, array_column($directory, 'id'));
+        self::assertSame(422, $this->call('v1/members.dates.save', ['memberId' => 'missing', 'leftAt' => null, 'diedAt' => null], $this->token)->status);
+    }
+
     public function testVisitorsMayNotReadMembers(): void
     {
         self::assertSame(401, $this->call('v1/members.list', [])->status);
+        self::assertSame(401, $this->call('v1/members.directory', [])->status);
         self::assertSame(401, $this->call('v1/semesters.list', [])->status);
         self::assertSame(401, $this->call('v1/access.users.list', [])->status);
     }

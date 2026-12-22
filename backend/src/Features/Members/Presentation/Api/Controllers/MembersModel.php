@@ -39,6 +39,8 @@ final class MembersModel
             array_map(static fn (StatusChangeView $change): StatusChange => new StatusChange($change->id, $change->statusId, $change->since), $member->statusChanges),
             $member->accountId,
             $member->canManageStatusChanges,
+            $member->leftAt,
+            $member->diedAt,
         );
     }
 

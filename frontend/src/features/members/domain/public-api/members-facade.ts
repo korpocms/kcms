@@ -9,6 +9,30 @@ export type MemberListEntry = {
   readonly firstName: string;
   readonly lastName: string;
   readonly statusId: string | null;
+  /** The day the member left, YYYY-MM-DD, or null. */
+  readonly leftAt: string | null;
+  /** The day the member died, YYYY-MM-DD, or null. */
+  readonly diedAt: string | null;
+};
+
+/**
+ * The people of the association with the statuses they refer to, as
+ * every logged-in user sees them. Those who left or died are included
+ * only when includesFormer, as the caller may view members. joinedOn is
+ * the day of the first status change, YYYY-MM-DD.
+ */
+export type PersonDirectory = {
+  readonly people: readonly {
+    readonly id: string;
+    readonly firstName: string;
+    readonly lastName: string;
+    readonly statusId: string | null;
+    readonly joinedOn: string | null;
+    readonly leftAt: string | null;
+    readonly diedAt: string | null;
+  }[];
+  readonly statuses: readonly MembershipStatus[];
+  readonly includesFormer: boolean;
 };
 
 /**
@@ -45,6 +69,10 @@ export type MemberDetails = {
   readonly accountId: string | null;
   /** Whether the caller may record, correct, and remove status changes; for display only. */
   readonly canManageStatusChanges: boolean;
+  /** The day the member left, YYYY-MM-DD, or null. */
+  readonly leftAt: string | null;
+  /** The day the member died, YYYY-MM-DD, or null. */
+  readonly diedAt: string | null;
 };
 
 /**
@@ -114,6 +142,13 @@ export type MembersSaveOutcome =
 export type MembersFacade = {
   members(): Promise<readonly MemberListEntry[]>;
   member(id: string): Promise<MemberDetails>;
+  directory(): Promise<PersonDirectory>;
+  /** Sets the days the member left and died; null clears one. */
+  saveDates(
+    memberId: string,
+    leftAt: string | null,
+    diedAt: string | null,
+  ): Promise<MembersChangeOutcome>;
   /** Creates a member when id is null, otherwise renames it. */
   saveMember(
     id: string | null,
@@ -175,6 +210,9 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
   return {
     members: () => gateway().members(),
     member: (id) => gateway().member(id),
+    directory: () => gateway().directory(),
+    saveDates: (memberId, leftAt, diedAt) =>
+      gateway().saveDates(memberId, leftAt, diedAt),
     saveMember: (id, firstName, lastName) =>
       gateway().saveMember(id, firstName.trim(), lastName.trim()),
     deleteMember: (id) => gateway().deleteMember(id),

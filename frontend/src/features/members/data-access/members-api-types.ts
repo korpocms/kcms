@@ -21,6 +21,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.directory": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the people of the association.
+     * @description Every person with the status in effect today and the days they joined, left, and died, with the statuses they refer to. Needs a session; those who left or died by today are included only with members.view.
+     */
+    readonly post: operations["v1/members.directory"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/members.dates.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Set the days a member left and died.
+     * @description Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.manage.
+     */
+    readonly post: operations["v1/members.dates.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.get": {
     readonly parameters: {
       readonly query?: never;
@@ -52,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the frame of a member's profile page.
-     * @description The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member needs only a session, any other members.view.
+     * @description The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member and any other who has not left or died need only a session; one who left or died needs members.view.
      */
     readonly post: operations["v1/members.profile.get"];
     readonly delete?: never;
@@ -342,6 +382,24 @@ export interface components {
       readonly memberId: string;
       readonly accountId: string | null;
     };
+    /** @description The people of the association with the statuses they refer to. */
+    readonly Directory: {
+      readonly people: readonly components["schemas"]["DirectoryPerson"][];
+      readonly statuses: readonly components["schemas"]["Status"][];
+      /** @description Whether those who left or died are included, as the caller may view members. */
+      readonly includesFormer: boolean;
+    };
+    /** @description A person with the status in effect today and the days they joined, left, and died. */
+    readonly DirectoryPerson: {
+      readonly id: string;
+      readonly firstName: string;
+      readonly lastName: string;
+      /** @description The status in effect today, or null without one. */
+      readonly statusId: string | null;
+      readonly joinedOn: components["schemas"]["OptionalDate"];
+      readonly leftAt: components["schemas"]["OptionalDate"];
+      readonly diedAt: components["schemas"]["OptionalDate"];
+    };
     /** @description A member with its status changes, oldest first. */
     readonly Member: {
       readonly id: string;
@@ -352,6 +410,14 @@ export interface components {
       readonly accountId: string | null;
       /** @description Whether the caller may record, correct, and remove status changes. For UI visibility only (ADR 027). */
       readonly canManageStatusChanges: boolean;
+      readonly leftAt: components["schemas"]["OptionalDate"];
+      readonly diedAt: components["schemas"]["OptionalDate"];
+    };
+    /** @description The days a member left and died, or null. */
+    readonly MemberDates: {
+      readonly memberId: string;
+      readonly leftAt: components["schemas"]["OptionalDate"];
+      readonly diedAt: components["schemas"]["OptionalDate"];
     };
     /** @description One field about a member. The pattern and the limits only let the editor warn early; the feature decides. required applies within the feature's own data. */
     readonly MemberField: {
@@ -423,9 +489,16 @@ export interface components {
       readonly lastName: string;
       /** @description The status in effect today, or null without one. */
       readonly statusId: string | null;
+      readonly leftAt: components["schemas"]["OptionalDate"];
+      readonly diedAt: components["schemas"]["OptionalDate"];
     };
     /** @description The operation succeeded. */
     readonly MembersDone: Record<string, never>;
+    /**
+     * Format: date
+     * @description A day, YYYY-MM-DD, or null.
+     */
+    readonly OptionalDate: string | null;
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -566,6 +639,69 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/members.directory": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The people. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Directory"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/members.dates.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberDates"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved member. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Member"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
   readonly "v1/members.get": {

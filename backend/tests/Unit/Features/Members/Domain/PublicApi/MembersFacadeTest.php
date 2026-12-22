@@ -73,6 +73,8 @@ final class MembersFacadeTest extends TestCase
 
         yield 'members' => [static function (MembersFacade $facade): void { $facade->members(); }];
 
+        yield 'saveDates' => [static function (MembersFacade $facade): void { $facade->saveDates('m-1', '2026-01-01', null); }];
+
         yield 'memberNames' => [static function (MembersFacade $facade): void { $facade->memberNames(); }];
 
         yield 'accountChoices' => [static function (MembersFacade $facade): void { $facade->accountChoices(); }];

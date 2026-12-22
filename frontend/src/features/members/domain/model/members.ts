@@ -24,6 +24,36 @@ export type MemberSummary = {
   readonly firstName: string;
   readonly lastName: string;
   readonly statusId: string | null;
+  /** The day the member left, YYYY-MM-DD, or null. */
+  readonly leftAt: string | null;
+  /** The day the member died, YYYY-MM-DD, or null. */
+  readonly diedAt: string | null;
+};
+
+/**
+ * A person as every logged-in user sees them, with the day of the first
+ * status change as joinedOn.
+ */
+export type DirectoryPerson = {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly statusId: string | null;
+  readonly joinedOn: string | null;
+  /** The day the member left, YYYY-MM-DD, or null. */
+  readonly leftAt: string | null;
+  /** The day the member died, YYYY-MM-DD, or null. */
+  readonly diedAt: string | null;
+};
+
+/**
+ * The people with the statuses they refer to. Those who left or died are
+ * included only when includesFormer, as the caller may view members.
+ */
+export type Directory = {
+  readonly people: readonly DirectoryPerson[];
+  readonly statuses: readonly MemberStatus[];
+  readonly includesFormer: boolean;
 };
 
 /**
@@ -47,6 +77,10 @@ export type Member = {
   readonly accountId: string | null;
   /** Whether the caller may record, correct, and remove status changes; for display only. */
   readonly canManageStatusChanges: boolean;
+  /** The day the member left, YYYY-MM-DD, or null. */
+  readonly leftAt: string | null;
+  /** The day the member died, YYYY-MM-DD, or null. */
+  readonly diedAt: string | null;
 };
 
 /**

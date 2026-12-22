@@ -27,6 +27,64 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.directory:
+    post:
+      operationId: v1/members.directory
+      summary: List the people of the association.
+      description: >-
+        Every person with the status in effect today and the days they joined, left, and died, with the statuses they refer to. Needs a session; those who left or died by today are included only with members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The people.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Directory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.dates.save:
+    post:
+      operationId: v1/members.dates.save
+      summary: Set the days a member left and died.
+      description: >-
+        Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberDates"
+      responses:
+        "200":
+          description: The saved member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.get:
     post:
       operationId: v1/members.get
@@ -64,7 +122,7 @@ paths:
       operationId: v1/members.profile.get
       summary: Get the frame of a member's profile page.
       description: >-
-        The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member needs only a session, any other members.view.
+        The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member and any other who has not left or died need only a session; one who left or died needs members.view.
       requestBody:
         required: true
         content:
@@ -643,12 +701,91 @@ components:
             - string
             - "null"
           description: The status in effect today, or null without one.
+        leftAt:
+          $ref: "#/components/schemas/OptionalDate"
+        diedAt:
+          $ref: "#/components/schemas/OptionalDate"
       required:
         - id
         - firstName
         - lastName
         - statusId
+        - leftAt
+        - diedAt
       additionalProperties: false
+    Directory:
+      type: object
+      description: The people of the association with the statuses they refer to.
+      properties:
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryPerson"
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Status"
+        includesFormer:
+          type: boolean
+          description: Whether those who left or died are included, as the caller may view members.
+      required:
+        - people
+        - statuses
+        - includesFormer
+      additionalProperties: false
+    DirectoryPerson:
+      type: object
+      description: A person with the status in effect today and the days they joined, left, and died.
+      properties:
+        id:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        statusId:
+          type:
+            - string
+            - "null"
+          description: The status in effect today, or null without one.
+        joinedOn:
+          $ref: "#/components/schemas/OptionalDate"
+        leftAt:
+          $ref: "#/components/schemas/OptionalDate"
+        diedAt:
+          $ref: "#/components/schemas/OptionalDate"
+      required:
+        - id
+        - firstName
+        - lastName
+        - statusId
+        - joinedOn
+        - leftAt
+        - diedAt
+      additionalProperties: false
+    MemberDates:
+      type: object
+      description: The days a member left and died, or null.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        leftAt:
+          $ref: "#/components/schemas/OptionalDate"
+        diedAt:
+          $ref: "#/components/schemas/OptionalDate"
+      required:
+        - memberId
+        - leftAt
+        - diedAt
+      additionalProperties: false
+    OptionalDate:
+      type:
+        - string
+        - "null"
+      format: date
+      description: A day, YYYY-MM-DD, or null.
     Member:
       type: object
       description: A member with its status changes, oldest first.
@@ -673,6 +810,10 @@ components:
           description: >-
             Whether the caller may record, correct, and remove status
             changes. For UI visibility only (ADR 027).
+        leftAt:
+          $ref: "#/components/schemas/OptionalDate"
+        diedAt:
+          $ref: "#/components/schemas/OptionalDate"
       required:
         - id
         - firstName
@@ -680,6 +821,8 @@ components:
         - statusChanges
         - accountId
         - canManageStatusChanges
+        - leftAt
+        - diedAt
       additionalProperties: false
     AccountLink:
       type: object

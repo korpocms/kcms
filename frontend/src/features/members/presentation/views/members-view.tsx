@@ -145,9 +145,18 @@ export type MemberDetailState =
         readonly since: string;
       }[];
       readonly canManageStatusChanges: boolean;
+      readonly leftAt: DateValue;
+      readonly diedAt: DateValue;
       readonly account: AccountLabel;
       readonly fieldGroups: FieldGroupsState;
     };
+
+/**
+ * A day, YYYY-MM-DD, or none.
+ */
+export type DateValue =
+  | { readonly kind: "empty" }
+  | { readonly kind: "date"; readonly date: string };
 
 /**
  * The names of a new or existing member as typed.
@@ -198,6 +207,14 @@ export type MemberDialogState =
        */
       readonly choices: readonly AccountChoiceOption[];
       readonly accountId: string;
+    }
+  /** The days the member left and died as typed; empty clears one. */
+  | {
+      readonly kind: "dates";
+      readonly leftAt: string;
+      readonly diedAt: string;
+      readonly leftAtProblem: FieldProblem;
+      readonly diedAtProblem: FieldProblem;
     }
   /** Asks before the chosen member is deleted. */
   | { readonly kind: "delete"; readonly name: string }
@@ -257,6 +274,9 @@ type Props = {
   /** Asks before the status change being corrected is removed. */
   onRemoveCorrectedStatusChange: () => void;
   onEditFields: (groupKey: string) => void;
+  onEditDates: () => void;
+  onLeftAtChange: (leftAt: string) => void;
+  onDiedAtChange: (diedAt: string) => void;
   onEditAccount: () => void;
   onAccountChange: (accountId: string) => void;
   onFirstNameChange: (value: string) => void;
@@ -507,6 +527,20 @@ function detail(props: Props, messages: Messages): ReactNode {
             })}
           />
           <OrgDataSection
+            title={messages.members.departure}
+            rows={[
+              {
+                label: messages.members.leftAt,
+                value: dateText(state.detail.leftAt, messages),
+              },
+              {
+                label: messages.members.diedAt,
+                value: dateText(state.detail.diedAt, messages),
+              },
+            ]}
+            action={{ label: messages.common.edit, onPress: props.onEditDates }}
+          />
+          <OrgDataSection
             title={messages.members.account}
             rows={[
               {
@@ -663,6 +697,31 @@ function dialog(props: Props, messages: Messages): ReactNode {
           }
         />
       );
+    case "dates":
+      return (
+        <OrgEditDialog
+          {...common}
+          title={messages.members.editDeparture}
+          fields={
+            <>
+              <MolTextField
+                label={messages.members.leftAtLabel}
+                value={state.dialog.leftAt}
+                hint={messages.members.departureHint}
+                onChange={props.onLeftAtChange}
+                error={fieldError(state.dialog.leftAtProblem, messages)}
+              />
+              <MolTextField
+                label={messages.members.diedAtLabel}
+                value={state.dialog.diedAt}
+                hint={messages.members.departureHint}
+                onChange={props.onDiedAtChange}
+                error={fieldError(state.dialog.diedAtProblem, messages)}
+              />
+            </>
+          }
+        />
+      );
     case "delete":
       return (
         <OrgConfirmDialog
@@ -755,6 +814,15 @@ function choiceText(choice: AccountChoiceOption, messages: Messages): string {
       return messages.members.noAccount;
     case "account":
       return messages.members.accountOption(choice.name, choice.email);
+  }
+}
+
+function dateText(value: DateValue, messages: Messages): string {
+  switch (value.kind) {
+    case "empty":
+      return messages.members.emptyValue;
+    case "date":
+      return value.date;
   }
 }
 

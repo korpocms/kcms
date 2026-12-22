@@ -17,12 +17,16 @@ final readonly class SqlMemberStore implements MemberStore
 {
     // The unique index (member_id, since) answers the subquery per member
     // with one seek, without window functions.
-    private const string WITH_STATUS = 'SELECT m.id, m.first_name, m.last_name, m.user_ref, (
+    private const string WITH_STATUS = 'SELECT '.self::COLUMNS.', (
             SELECT h.status_id FROM members_member_status h
             WHERE h.member_id = m.id AND h.since <= ?
             ORDER BY h.since DESC LIMIT 1
         ) AS status_id
         FROM members_member m';
+
+    private const string COLUMNS = 'm.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at, (
+            SELECT MIN(j.since) FROM members_member_status j WHERE j.member_id = m.id
+        ) AS joined_on';
 
     public function __construct(private Persistence $persistence) {}
 
@@ -43,7 +47,7 @@ final readonly class SqlMemberStore implements MemberStore
 
     public function member(string $id): ?Member
     {
-        $rows = $this->persistence->fetchAll('SELECT id, first_name, last_name, user_ref FROM members_member WHERE id = ?', [$id]);
+        $rows = $this->persistence->fetchAll('SELECT '.self::COLUMNS.' FROM members_member m WHERE m.id = ?', [$id]);
 
         return [] === $rows ? null : self::memberOf($rows[0]);
     }
@@ -60,6 +64,11 @@ final readonly class SqlMemberStore implements MemberStore
     public function linkUser(string $memberId, ?string $userRef): void
     {
         $this->persistence->executeStatement('UPDATE members_member SET user_ref = ? WHERE id = ?', [$userRef, $memberId]);
+    }
+
+    public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): void
+    {
+        $this->persistence->executeStatement('UPDATE members_member SET left_at = ?, died_at = ? WHERE id = ?', [$leftAt, $diedAt, $memberId]);
     }
 
     public function deleteMember(string $id): void
@@ -171,7 +180,23 @@ final readonly class SqlMemberStore implements MemberStore
      */
     private static function memberOf(array $row): Member
     {
-        return new Member(self::string($row, 'id'), self::string($row, 'first_name'), self::string($row, 'last_name'), null === ($row['user_ref'] ?? null) ? null : self::string($row, 'user_ref'));
+        return new Member(
+            self::string($row, 'id'),
+            self::string($row, 'first_name'),
+            self::string($row, 'last_name'),
+            self::optional($row, 'user_ref'),
+            self::optional($row, 'left_at'),
+            self::optional($row, 'died_at'),
+            self::optional($row, 'joined_on'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function optional(array $row, string $column): ?string
+    {
+        return null === ($row[$column] ?? null) ? null : self::string($row, $column);
     }
 
     /**
