@@ -187,7 +187,7 @@ export const Plain: Story = {
   },
 };
 
-export const SemesterLinks: Story = {
+export const DateLinks: Story = {
   args: {
     filter: undefined,
     entries: [

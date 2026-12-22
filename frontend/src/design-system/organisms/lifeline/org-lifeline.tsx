@@ -106,14 +106,14 @@ export function OrgLifeline(props: {
                     color="muted"
                   />
                 ) : (
-                  <span className={meta}>
+                  <div className={meta}>
                     <AtomLink label={item.date} href={item.dateHref} />
                     <AtomText
                       text={` · ${item.source}`}
                       font="body-small"
                       color="muted"
                     />
-                  </span>
+                  </div>
                 )}
                 <div className={titleRow}>
                   <AtomText text={item.title} font="label" />
