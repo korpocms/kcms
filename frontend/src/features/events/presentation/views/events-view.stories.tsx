@@ -21,9 +21,9 @@ const kneipe: EventItem = {
   obligation: { displayName: "hochoffiziell", abbreviation: "ho" },
   visibility: "internal",
   isCancelled: false,
-  pagePath: "/veranstaltungen/2027-01-16-weihnachtskneipe",
+  pageHref: "/app/events/2027-01-16-weihnachtskneipe",
   repetition: { kind: "none" },
-  skippedDates: [],
+  skipped: { kind: "none" },
 };
 
 const stammtisch: EventItem = {
@@ -43,7 +43,7 @@ const stammtisch: EventItem = {
     interval: 1,
     until: "2027-03-31",
   },
-  skippedDates: ["2027-02-10"],
+  skipped: { kind: "dates", dates: ["2027-02-10"] },
 };
 
 const vortrag: EventItem = {
@@ -61,20 +61,30 @@ const vortrag: EventItem = {
 
 const loaded: EventsState = {
   list: {
-    kind: "loaded",
     months: [
-      { key: "2027-1", year: 2027, month: 1, events: [kneipe, stammtisch] },
-      { key: "2027-2", year: 2027, month: 2, events: [vortrag] },
+      {
+        key: "2027-01",
+        year: 2027,
+        month: 1,
+        content: { kind: "loaded", events: [kneipe, stammtisch] },
+      },
+      {
+        key: "2027-02",
+        year: 2027,
+        month: 2,
+        content: { kind: "loaded", events: [vortrag] },
+      },
+      {
+        key: "2027-03",
+        year: 2027,
+        month: 3,
+        content: { kind: "loaded", events: [] },
+      },
     ],
+    isEndless: true,
+    scrollTo: { key: "2027-01", count: 1 },
   },
-  filter: {
-    semesterId: "sem-1",
-    semesterOptions: [
-      { value: "sem-1", label: "WS 2026/27" },
-      { value: "sem-2", label: "SS 2026" },
-    ],
-    search: "",
-  },
+  search: "",
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -122,13 +132,15 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
-    onSemesterChange: fn(),
+    onReachStart: fn(),
+    onReachEnd: fn(),
     onSearchChange: fn(),
     onCreate: fn(),
     onEdit: fn(),
     onDuplicate: fn(),
     onDelete: fn(),
     onSkip: fn(),
+    onUnskip: fn(),
     onFormChange: fn(),
     onVisibilityChange: fn(),
     onFrequencyChange: fn(),
@@ -167,13 +179,25 @@ export const Existing = meta.story({
     for (const value of [
       "Mi, 20.01.2027, 19:30 Uhr bis 22 Uhr",
       "Wöchentlich bis 31.03.2027",
-      "10.02.2027",
+      "Fällt aus am 10.02.2027",
       "Marktplatz 3, 69117 Heidelberg",
       "Intern – nur für Mitglieder",
-      "/veranstaltungen/2027-01-16-weihnachtskneipe (automatisch)",
     ]) {
       await expect(canvas.getAllByText(value)[0]).toBeVisible();
     }
+    const [page] = canvas.getAllByRole("link", {
+      name: "In neuem Tab öffnen",
+    });
+    await expect(page).toHaveAttribute(
+      "href",
+      "/app/events/2027-01-16-weihnachtskneipe",
+    );
+    await expect(page).toHaveAttribute("target", "_blank");
+    const [unskip] = canvas.getAllByRole("button", {
+      name: "Wieder stattfinden lassen",
+    });
+    await userEvent.click(unskip);
+    await expect(args.onUnskip).toHaveBeenCalledWith("2027-02-10");
     const [actions] = canvas.getAllByRole("button", {
       name: "Aktionen für Stammtisch",
     });
@@ -200,6 +224,11 @@ export const Cancelled = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("abgesagt")[0]).toBeVisible();
+    for (const title of canvas.getAllByRole("heading", {
+      name: "Vortrag: Geschichte des Hauses",
+    })) {
+      await expect(title).toHaveStyle({ textDecorationLine: "line-through" });
+    }
     await expect(
       canvas.getAllByText("Öffentlich – für alle auf der Website")[0],
     ).toBeVisible();
@@ -328,14 +357,57 @@ export const ConfirmDelete = meta.story({
   },
 });
 
-export const Empty = meta.story({
-  args: { state: { ...loaded, list: { kind: "empty" } } },
+export const Searching = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: "Kneipe",
+      list: {
+        months: [
+          {
+            key: "2027-01",
+            year: 2027,
+            month: 1,
+            content: { kind: "loaded", events: [kneipe] },
+          },
+        ],
+        isEndless: false,
+        scrollTo: { key: "", count: 0 },
+      },
+    },
+  },
 });
 
 export const Loading = meta.story({
-  args: { state: { ...loaded, list: { kind: "loading" } } },
+  args: {
+    state: {
+      ...loaded,
+      list: {
+        ...loaded.list,
+        months: [
+          {
+            key: "2027-01",
+            year: 2027,
+            month: 1,
+            content: { kind: "loading" },
+          },
+        ],
+      },
+    },
+  },
 });
 
 export const Failed = meta.story({
-  args: { state: { ...loaded, list: { kind: "failed" }, notice: "failed" } },
+  args: {
+    state: {
+      ...loaded,
+      notice: "failed",
+      list: {
+        ...loaded.list,
+        months: [
+          { key: "2027-01", year: 2027, month: 1, content: { kind: "failed" } },
+        ],
+      },
+    },
+  },
 });

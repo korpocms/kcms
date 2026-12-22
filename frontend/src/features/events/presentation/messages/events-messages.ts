@@ -15,6 +15,8 @@ const MONTHS = [
   "Dezember",
 ];
 
+const MONTHS_SHORT = MONTHS.map((month) => month.slice(0, 3));
+
 /**
  * The texts of the Events feature's screens.
  */
@@ -27,6 +29,7 @@ export const eventsMessages = defineCatalog({
       deleted: "Gelöscht.",
       duplicated: "Dupliziert.",
       skipped: "Der Termin fällt aus.",
+      unskipped: "Der Termin findet wieder statt.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wurde geändert.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
@@ -49,6 +52,9 @@ export const eventsMessages = defineCatalog({
     },
     time: {
       weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+      weekdaysFromMonday: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+      months: MONTHS,
+      monthsShort: MONTHS_SHORT,
       oClock: "Uhr",
       sharp: "s.t.",
       academic: "c.t.",
@@ -62,8 +68,6 @@ export const eventsMessages = defineCatalog({
       create: "Neuer Termin",
       list: "Termine",
       empty: "Keine Termine.",
-      semester: "Semester",
-      allSemesters: "Alle Termine",
       search: "Suchen",
       monthTitle: (month: number, year: number): string =>
         `${MONTHS[month - 1]} ${year}`,
@@ -130,8 +134,10 @@ export const eventsMessages = defineCatalog({
       skippedDates: "Fällt aus",
       details: "Termin",
       when: "Wann",
-      page: "Seite",
-      pageText: (path: string): string => `${path} (automatisch)`,
+      openPage: "In neuem Tab öffnen",
+      unskip: "Wieder stattfinden lassen",
+      skippedTitle: "Ausfallende Termine",
+      skippedDate: (date: string): string => `Fällt aus am ${date}`,
       actions: (title: string): string => `Aktionen für ${title}`,
       duplicate: "Duplizieren",
       skip: "Einzelnen Termin ausfallen lassen",
@@ -143,6 +149,28 @@ export const eventsMessages = defineCatalog({
       deleteTitle: "Termin löschen?",
       deleteDescription: (title: string): string =>
         `„${title}“ wird mit allen Wiederholungen gelöscht. Das lässt sich nicht rückgängig machen. Um ihn sichtbar abzusagen, bearbeite ihn stattdessen.`,
+    },
+    occurrences: {
+      title: "Veranstaltungen",
+      description:
+        "Das Programm der Verbindung: Kneipen, Convente, Stammtische und mehr.",
+      views: "Ansicht",
+      list: "Liste",
+      calendar: "Kalender",
+      today: "Heute",
+      todayMarker: (day: string): string => `Heute · ${day}`,
+      pickMonth: "Monat wählen",
+      previousYear: "Vorjahr",
+      nextYear: "Folgejahr",
+      legend: "Legende",
+      public: "Öffentlich",
+      internal: "Intern",
+      cancelled: "Abgesagt",
+      past: "Vorbei",
+      internalBadge: "intern",
+      empty: "Keine Veranstaltungen.",
+      back: "Zurück zu den Veranstaltungen",
+      nextDates: "Nächste Termine",
     },
     obligations: {
       title: "Verbindlichkeiten",

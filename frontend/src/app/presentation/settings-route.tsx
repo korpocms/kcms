@@ -3,7 +3,6 @@ import { OrgPageHeader } from "../../design-system/organisms/page-header/org-pag
 import { TemplateSettings } from "../../design-system/templates/settings/template-settings.tsx";
 import { getRouteApi } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import type { TemplateSettingsSection } from "../../design-system/templates/settings/template-settings.tsx";
 import { CalendarFeedsSection } from "../../features/events/presentation/entry/calendar-feeds-section";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import {
@@ -17,10 +16,10 @@ const shell = getRouteApi("/shell");
 
 /**
  * The settings at /app/settings: the theme, which this browser keeps,
- * and the calendar subscription for users who may see events.
+ * and the calendar subscription.
  */
 export function SettingsRoute(): ReactElement {
-  const { colorScheme, user } = shell.useRouteContext();
+  const { colorScheme } = shell.useRouteContext();
   const messages = useMessages(appMessages).settings;
   const appearance = messages.appearance;
   return (
@@ -46,26 +45,12 @@ export function SettingsRoute(): ReactElement {
             />
           ),
         },
-        ...calendarSection(user.viewsEvents, messages.calendar),
+        {
+          title: messages.calendar.title,
+          description: messages.calendar.description,
+          fields: <CalendarFeedsSection />,
+        },
       ]}
     />
   );
-}
-
-function calendarSection(
-  viewsEvents: boolean,
-  messages: { readonly title: string; readonly description: string },
-): readonly TemplateSettingsSection[] {
-  switch (viewsEvents) {
-    case false:
-      return [];
-    case true:
-      return [
-        {
-          title: messages.title,
-          description: messages.description,
-          fields: <CalendarFeedsSection />,
-        },
-      ];
-  }
 }

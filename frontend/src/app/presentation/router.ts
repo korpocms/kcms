@@ -9,6 +9,7 @@ import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
+import { EventRoute, EventsRoute } from "./events-routes";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
@@ -39,8 +40,6 @@ export type AppUser = {
   readonly managesGroupPermissions: boolean;
   /** Whether they may block accounts and grant administration. */
   readonly administersUsers: boolean;
-  /** Whether they may see internal events, so they get a personal calendar feed. */
-  readonly viewsEvents: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
 };
@@ -169,6 +168,22 @@ const memberProfileRoute = createRoute({
   component: ProfileRoute,
 });
 
+/**
+ * The Verbindung's events as a list or calendar, and the page of one
+ * event (PRD 007).
+ */
+const eventsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/events",
+  component: EventsRoute,
+});
+
+const eventRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/events/$slug",
+  component: EventRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
@@ -264,6 +279,8 @@ const routeTree = rootRoute.addChildren([
     profileRoute,
     memberProfileRoute,
     directoryRoute,
+    eventsRoute,
+    eventRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,

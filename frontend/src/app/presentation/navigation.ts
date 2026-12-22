@@ -11,6 +11,7 @@ export type NavigationPath =
   | "/"
   | "/profile"
   | "/people"
+  | "/events"
   | "/manage/members"
   | "/manage/statuses"
   | "/manage/semesters"
@@ -58,6 +59,7 @@ export function appNavigation(
     readonly home: string;
     readonly profile: string;
     readonly people: string;
+    readonly events: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly settings: string;
@@ -93,6 +95,11 @@ export function appNavigation(
       label: labels.people,
       href: "/app/people",
       isCurrent: isCurrent("/people", false),
+    },
+    {
+      label: labels.events,
+      href: "/app/events",
+      isCurrent: isCurrent("/events", true),
     },
     withBadge(
       {

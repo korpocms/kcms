@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import type {
   EventDraft,
@@ -17,17 +17,17 @@ import type {
   FieldProblem,
   Frequency,
 } from "../views/events-view";
-import {
-  eventSemestersQuery,
-  eventsQuery,
-  obligationsQuery,
-} from "./event-queries";
+import { eventsQuery, obligationsQuery } from "./event-queries";
 import { useChange } from "./use-change";
+import {
+  type MonthIndex,
+  monthKey,
+  useMonthRange,
+  yearMonth,
+} from "./use-month-range";
+import { EVENT_PAGES } from "./use-occurrences-view-model";
 
 type Dialog = "none" | "create" | "edit" | "delete" | "skip";
-
-/** Where the website shows the page of an event (PRD 007). */
-const EVENT_PAGES = "/veranstaltungen/";
 
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
@@ -43,35 +43,57 @@ const NO_PROBLEMS = {
 } as const;
 
 /**
- * The state and actions of the event administration: the events of a
- * semester or a search, the chosen one, and the dialogs that change them.
+ * The state and actions of the event administration: the events by
+ * month around the current one, loaded as the user scrolls, or the
+ * matches of a search; the chosen one; and the dialogs that change them.
  */
 export function useEventsViewModel(facade: EventsFacade) {
   const [selectedId, setSelectedId] = useState<string>();
-  // Undefined until the user picks one, so the current semester is shown.
-  const [pickedSemesterId, setPickedSemesterId] = useState<string>();
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<EventForm>(emptyForm("", ""));
   const [skipDate, setSkipDate] = useState("");
   const [skipProblem, setSkipProblem] = useState<FieldProblem>("none");
   const change = useChange<DoneChange>();
-  const semesters = useQuery(eventSemestersQuery(facade));
-  const semesterId =
-    pickedSemesterId ?? semesters.data?.currentSemesterId ?? "";
-  const events = useQuery({
-    ...eventsQuery(
-      facade,
-      semesterId === "" ? null : semesterId,
-      useDeferredValue(search),
-    ),
-    enabled: !semesters.isPending,
+  const range = useMonthRange();
+  const searched = useDeferredValue(search).trim();
+  const isSearching = searched !== "";
+  const chunks = useQueries({
+    queries: range.chunks.map((chunk) => ({
+      ...eventsQuery(facade, chunk, ""),
+      enabled: !isSearching,
+    })),
   });
-  const obligations = useQuery(obligationsQuery(facade));
-  const entries = events.data ?? [];
+  const firstChunk = range.chunks[0] ?? { from: "", to: "" };
+  const found = useQuery({
+    ...eventsQuery(facade, firstChunk, searched),
+    enabled: isSearching,
+  });
+  const lists = isSearching ? [found.data] : chunks.map((chunk) => chunk.data);
+  const entries = lists.flatMap((list) => list?.events ?? []);
   const selected = entries.find((entry) => entry.id === selectedId);
-  // UTC only applies before the semesters load, when nothing can be created yet.
-  const timeZone = semesters.data?.timeZone ?? "UTC";
+  // UTC only applies before the first answer, when nothing can be created yet.
+  const timeZone = lists.find((list) => list !== undefined)?.timeZone ?? "UTC";
+  const monthState = (month: MonthIndex): EventMonth => {
+    const chunk = chunks[range.chunkOf(month)];
+    const base = { key: monthKey(month), ...yearMonth(month) };
+    if (chunk === undefined || chunk.isPending) {
+      return { ...base, content: { kind: "loading" } };
+    }
+    if (chunk.isError) {
+      return { ...base, content: { kind: "failed" } };
+    }
+    return {
+      ...base,
+      content: {
+        kind: "loaded",
+        events: chunk.data.events
+          .filter((entry) => startMonth(entry) === month)
+          .map(item),
+      },
+    };
+  };
+  const obligations = useQuery(obligationsQuery(facade));
   const obligationOptions: readonly Choice[] = (obligations.data ?? []).map(
     (obligation) => ({
       value: obligation.id,
@@ -86,22 +108,20 @@ export function useEventsViewModel(facade: EventsFacade) {
   const close = (): void => setDialog("none");
 
   const state: EventsState = {
-    list:
-      events.isPending || semesters.isPending
-        ? { kind: "loading" }
-        : events.isError
-          ? { kind: "failed" }
-          : entries.length === 0
-            ? { kind: "empty" }
-            : { kind: "loaded", months: byMonth(entries.map(item)) },
-    filter: {
-      semesterId,
-      semesterOptions: (semesters.data?.semesters ?? []).map((semester) => ({
-        value: semester.id,
-        label: semester.displayName,
-      })),
-      search,
-    },
+    list: isSearching
+      ? {
+          months: found.isError
+            ? [failedMonth(range.currentMonth)]
+            : byMonth((found.data?.events ?? []).map(item)),
+          isEndless: false,
+          scrollTo: { key: "", count: 0 },
+        }
+      : {
+          months: range.months.map(monthState),
+          isEndless: true,
+          scrollTo: range.scrollTo,
+        },
+    search,
     selectedId,
     detail:
       selected === undefined
@@ -152,7 +172,8 @@ export function useEventsViewModel(facade: EventsFacade) {
       setSelectedId(id);
       change.clearNotice();
     },
-    onSemesterChange: setPickedSemesterId,
+    onReachStart: range.extendStart,
+    onReachEnd: range.extendEnd,
     onSearchChange: setSearch,
     onCreate: () => {
       setForm(emptyForm(timeZone, obligations.data?.[0]?.id ?? ""));
@@ -195,6 +216,15 @@ export function useEventsViewModel(facade: EventsFacade) {
             }
           : form,
       ),
+    onUnskip: (date: string) => {
+      const id = selectedId;
+      if (id !== undefined) {
+        change.clearNotice();
+        change.run(() => facade.skipDate(id, date, false), {
+          toast: "unskipped",
+        });
+      }
+    },
     onSkipDateChange: (date: string) => {
       setSkipDate(date);
       setSkipProblem("none");
@@ -239,7 +269,11 @@ function item(entry: EventEntry): EventItem {
         ? { kind: "house" }
         : { kind: "address", address: entry.address },
     visibility: entry.isPublic ? "public" : "internal",
-    pagePath: `${EVENT_PAGES}${entry.slug}`,
+    pageHref: `${EVENT_PAGES}${entry.slug}`,
+    skipped:
+      entry.skippedDates.length === 0
+        ? { kind: "none" }
+        : { kind: "dates", dates: entry.skippedDates },
     repetition:
       entry.recurrence === null
         ? { kind: "none" }
@@ -247,17 +281,38 @@ function item(entry: EventEntry): EventItem {
   };
 }
 
-/** The events arrive by start; months follow in the same order. */
+function startMonth(entry: EventEntry): MonthIndex {
+  const { year, month } = wallClock(entry.startsAt, entry.timeZone);
+  return year * 12 + month - 1;
+}
+
+function failedMonth(month: MonthIndex): EventMonth {
+  return {
+    key: monthKey(month),
+    ...yearMonth(month),
+    content: { kind: "failed" },
+  };
+}
+
+/** The matches arrive by start; months follow in the same order. */
 function byMonth(items: readonly EventItem[]): EventMonth[] {
   const months: EventMonth[] = [];
   for (const event of items) {
     const { year, month } = wallClock(event.startsAt, event.timeZone);
-    const key = `${year}-${month}`;
+    const key = monthKey(year * 12 + month - 1);
     const last = months.at(-1);
-    if (last?.key === key) {
-      months[months.length - 1] = { ...last, events: [...last.events, event] };
+    if (last?.key === key && last.content.kind === "loaded") {
+      months[months.length - 1] = {
+        ...last,
+        content: { kind: "loaded", events: [...last.content.events, event] },
+      };
     } else {
-      months.push({ key, year, month, events: [event] });
+      months.push({
+        key,
+        year,
+        month,
+        content: { kind: "loaded", events: [event] },
+      });
     }
   }
   return months;

@@ -100,6 +100,11 @@ export function endText(clock: WallClock, words: TimeWords): string {
   return `${time} ${words.oClock}`;
 }
 
+/** The short name of the weekday, such as "Sa". */
+export function weekdayText(clock: WallClock, words: TimeWords): string {
+  return words.weekdays[clock.weekday] ?? "";
+}
+
 /** A day with its weekday: "Sa, 16.01.2027", compact "Sa, 16.01.". */
 export function dayText(
   clock: WallClock,

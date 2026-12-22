@@ -3,10 +3,13 @@ import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   CalendarEvent,
   ChangeOutcome,
-  EventSemesters,
+  EventList,
+  EventPage,
   FeedLinks,
   Obligation,
+  OccurrenceList,
   SaveOutcome,
+  VisibleEvent,
 } from "../domain/model/events";
 import type { EventsGateway } from "../domain/ports/events-gateway";
 import type { components, operations } from "./events-api-types";
@@ -16,6 +19,8 @@ type Body<Operation extends keyof operations> =
 type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
+/** EventsErrorCode UnknownEvent of the Events API spec. */
+const UNKNOWN_EVENT = 1;
 
 /** The EventsErrorCode of the Events API spec that the screens tell apart. */
 const REFUSALS: ReadonlyMap<number, Exclude<ChangeOutcome, "done">> = new Map([
@@ -60,11 +65,49 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
     }
   };
   return {
-    async events(filter): Promise<readonly CalendarEvent[]> {
+    async events(filter): Promise<EventList> {
       const body: Body<"v1/events.list"> = { ...filter };
-      return (
-        await rpc.call<Schemas["EventList"]>("v1/events.list", body)
-      ).events.map(toEvent);
+      const list = await rpc.call<Schemas["EventList"]>("v1/events.list", body);
+      return { ...list, events: list.events.map(toEvent) };
+    },
+    async occurrences(range): Promise<OccurrenceList> {
+      const body: Body<"v1/events.occurrences"> = { ...range };
+      const list = await rpc.call<Schemas["OccurrenceList"]>(
+        "v1/events.occurrences",
+        body,
+      );
+      return {
+        ...list,
+        occurrences: list.occurrences.map((occurrence) => ({
+          ...visible(occurrence),
+          date: occurrence.date,
+        })),
+      };
+    },
+    async page(slug): Promise<EventPage | null> {
+      const body: Body<"v1/events.page"> = { slug };
+      try {
+        const page = await rpc.call<Schemas["EventPage"]>(
+          "v1/events.page",
+          body,
+        );
+        return {
+          ...visible(page),
+          timeZone: page.timeZone,
+          recurrence: page.recurrence,
+          skippedDates: page.skippedDates,
+          nextOccurrences: page.nextOccurrences,
+        };
+      } catch (error) {
+        if (
+          error instanceof ApiProblem &&
+          error.status === UNPROCESSABLE &&
+          error.code === UNKNOWN_EVENT
+        ) {
+          return null;
+        }
+        throw error;
+      }
     },
     saveEvent({ isAllDay, isCancelled, ...event }) {
       return save("v1/events.save", {
@@ -85,13 +128,6 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
         date,
         skipped: isSkipped,
       });
-    },
-    semesters(): Promise<EventSemesters> {
-      const body: Body<"v1/events.semesters.list"> = {};
-      return rpc.call<Schemas["EventSemesterList"]>(
-        "v1/events.semesters.list",
-        body,
-      );
     },
     async obligations(): Promise<readonly Obligation[]> {
       const body: Body<"v1/events.obligations.list"> = {};
@@ -129,4 +165,24 @@ function toEvent({
   ...event
 }: Schemas["Event"]): CalendarEvent {
   return { ...event, isAllDay: allDay, isCancelled: cancelled };
+}
+
+function visible(
+  event: Schemas["Occurrence"] | Schemas["EventPage"],
+): VisibleEvent {
+  return {
+    eventId: event.eventId,
+    slug: event.slug,
+    title: event.title,
+    description: event.description,
+    locationName: event.locationName,
+    address: event.address,
+    dressCode: event.dressCode,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    isAllDay: event.allDay,
+    isPublic: event.isPublic,
+    isCancelled: event.cancelled,
+    obligation: event.obligation,
+  };
 }

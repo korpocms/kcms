@@ -4,9 +4,13 @@ import type {
   CalendarEvent,
   ChangeOutcome,
   EventInput,
-  EventSemesters,
+  DayRange,
+  EventList,
+  EventPage,
   FeedLinks,
   Obligation,
+  Occurrence,
+  OccurrenceList,
   Recurrence,
   SaveOutcome,
 } from "../model/events";
@@ -20,8 +24,20 @@ export type RecurrenceEntry = Recurrence;
 /** A new or changed event; id is null for a new one. */
 export type EventDraft = EventInput;
 
-/** The semesters to filter events by, and the current one. */
-export type EventSemesterChoices = EventSemesters;
+/** Days from a first one up to, but not including, a last one. */
+export type DayRangeEntry = DayRange;
+
+/** Events with the instance time zone. */
+export type EventListEntry = EventList;
+
+/** One date of an event as the caller may see it. */
+export type OccurrenceEntry = Occurrence;
+
+/** The dates of a day range, and whether internal ones are included. */
+export type OccurrenceListEntry = OccurrenceList;
+
+/** The page of an event as the caller may see it. */
+export type EventPageEntry = EventPage;
 
 /** How binding an event is. */
 export type ObligationEntry = Obligation;
@@ -37,17 +53,18 @@ export type EventsSaveOutcome = SaveOutcome;
 
 /**
  * The Events feature for the rest of the frontend (PRD 007): events,
- * Verbindlichkeiten, and calendar feeds.
+ * Verbindlichkeiten, their dates, and calendar feeds.
  */
 export type EventsFacade = {
   /**
-   * The events of a semester, or of all semesters when semesterId is
-   * null, by start. A search that is not blank covers every semester.
+   * The events of a day range, by start, with the instance time zone. A
+   * search that is not blank ignores the range and covers every event.
    */
-  events(
-    semesterId: string | null,
-    search: string,
-  ): Promise<readonly EventEntry[]>;
+  events(range: DayRangeEntry, search: string): Promise<EventListEntry>;
+  /** Every date of the range the caller may see, repetitions expanded. */
+  occurrences(range: DayRangeEntry): Promise<OccurrenceListEntry>;
+  /** The page of an event, or null if it is missing or hidden. */
+  page(slug: string): Promise<EventPageEntry | null>;
   /** Creates an event when id is null, otherwise changes the whole series. */
   saveEvent(event: EventDraft): Promise<EventsSaveOutcome>;
   deleteEvent(id: string): Promise<EventsChangeOutcome>;
@@ -59,7 +76,6 @@ export type EventsFacade = {
     date: string,
     isSkipped: boolean,
   ): Promise<EventsChangeOutcome>;
-  semesters(): Promise<EventSemesterChoices>;
   obligations(): Promise<readonly ObligationEntry[]>;
   /** Creates a Verbindlichkeit at the end when id is null, otherwise changes it. */
   saveObligation(
@@ -84,11 +100,13 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
   const assembly = createEventsAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {
-    events: (semesterId, search) =>
+    events: (range, search) =>
       gateway().events({
-        semesterId,
+        ...range,
         search: search.trim() === "" ? null : search.trim(),
       }),
+    occurrences: (range) => gateway().occurrences(range),
+    page: (slug) => gateway().page(slug),
     saveEvent: (event) =>
       gateway().saveEvent({
         ...event,
@@ -102,7 +120,6 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
     duplicateEvent: (id) => gateway().duplicateEvent(id),
     skipDate: (eventId, date, isSkipped) =>
       gateway().skipDate({ eventId, date, isSkipped }),
-    semesters: () => gateway().semesters(),
     obligations: () => gateway().obligations(),
     saveObligation: (id, displayName, abbreviation) =>
       gateway().saveObligation({

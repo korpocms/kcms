@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
@@ -20,6 +20,10 @@ import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-di
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import {
+  type EndlessScrollSection,
+  OrgEndlessScroll,
+} from "../../../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
@@ -49,7 +53,12 @@ export type ChangeNotice =
 /**
  * What a change that was done did, told by a short toast.
  */
-export type DoneChange = "saved" | "deleted" | "duplicated" | "skipped";
+export type DoneChange =
+  | "saved"
+  | "deleted"
+  | "duplicated"
+  | "skipped"
+  | "unskipped";
 
 /**
  * The toast of the last change that was done; a new key shows it again.
@@ -118,11 +127,13 @@ export type EventItem = {
   };
   readonly visibility: "internal" | "public";
   readonly isCancelled: boolean;
-  /** The address of the event's page on the website, such as /veranstaltungen/2027-01-16-kneipe. */
-  readonly pagePath: string;
+  /** The address of the event's page, such as /app/events/2027-01-16-kneipe. */
+  readonly pageHref: string;
   readonly repetition: Repetition;
   /** Days of the series that are skipped, YYYY-MM-DD. */
-  readonly skippedDates: readonly string[];
+  readonly skipped:
+    | { readonly kind: "none" }
+    | { readonly kind: "dates"; readonly dates: readonly string[] };
 };
 
 /**
@@ -133,17 +144,22 @@ export type EventMonth = {
   readonly year: number;
   /** From 1 for January. */
   readonly month: number;
-  readonly events: readonly EventItem[];
+  readonly content:
+    | { readonly kind: "loading" }
+    | { readonly kind: "failed" }
+    | { readonly kind: "loaded"; readonly events: readonly EventItem[] };
 };
 
 /**
- * The event list: loading, failed, empty, or the events by month.
+ * The event list by month. While the list is endless it grows at both
+ * ends as the user scrolls; a search shows its matches only. Each new
+ * count of scrollTo brings that month to the top.
  */
-export type EventListState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "failed" }
-  | { readonly kind: "empty" }
-  | { readonly kind: "loaded"; readonly months: readonly EventMonth[] };
+export type EventListState = {
+  readonly months: readonly EventMonth[];
+  readonly isEndless: boolean;
+  readonly scrollTo: { readonly key: string; readonly count: number };
+};
 
 /**
  * The repetition as typed: the interval as text until it is checked.
@@ -204,21 +220,12 @@ export type EventDialogState =
     };
 
 /**
- * Which events the list shows: those of a semester, or all when
- * semesterId is empty, and a search that covers every semester.
- */
-export type EventFilter = {
-  readonly semesterId: string;
-  readonly semesterOptions: readonly Choice[];
-  readonly search: string;
-};
-
-/**
  * What the event administration shows.
  */
 export type EventsState = {
   readonly list: EventListState;
-  readonly filter: EventFilter;
+  /** A search over every event; empty for none. */
+  readonly search: string;
   readonly selectedId: string | undefined;
   readonly detail:
     | { readonly kind: "none" }
@@ -231,10 +238,11 @@ export type EventsState = {
 
 type Messages = (typeof eventsMessages)["de-DE"];
 
-/** The value of the semester choice that shows every event. */
-const ALL_SEMESTERS = "";
-
-const ACTIONS = { duplicate: "duplicate", delete: "delete" } as const;
+const ACTIONS = {
+  duplicate: "duplicate",
+  skip: "skip",
+  delete: "delete",
+} as const;
 
 const VISIBILITIES = ["internal", "public"] as const;
 
@@ -251,13 +259,15 @@ const NEW_REPETITION: RepetitionForm = {
 type Props = {
   state: EventsState;
   onSelect: (id: string) => void;
-  onSemesterChange: (semesterId: string) => void;
+  onReachStart: () => void;
+  onReachEnd: () => void;
   onSearchChange: (search: string) => void;
   onCreate: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onSkip: () => void;
+  onUnskip: (date: string) => void;
   onFormChange: (form: EventForm) => void;
   onVisibilityChange: (visibility: string) => void;
   onFrequencyChange: (frequency: string) => void;
@@ -286,18 +296,9 @@ export function EventsView(props: Props): ReactElement {
       }
       master={
         <>
-          <AtomSelect
-            label={messages.events.semester}
-            value={props.state.filter.semesterId}
-            options={[
-              ...props.state.filter.semesterOptions,
-              { value: ALL_SEMESTERS, label: messages.events.allSemesters },
-            ]}
-            onChange={props.onSemesterChange}
-          />
           <MolSearchField
             label={messages.events.search}
-            value={props.state.filter.search}
+            value={props.state.search}
             onChange={props.onSearchChange}
           />
           {eventList(props, messages)}
@@ -317,11 +318,60 @@ export function EventsView(props: Props): ReactElement {
 
 function eventList(props: Props, messages: Messages): ReactNode {
   const list = props.state.list;
-  switch (list.kind) {
+  return (
+    <OrgEndlessScroll
+      sections={list.months.map((month) =>
+        monthSection(month, props, messages),
+      )}
+      onReachStart={endless(list.isEndless, props.onReachStart)}
+      onReachEnd={endless(list.isEndless, props.onReachEnd)}
+      scrollTo={list.scrollTo}
+    />
+  );
+}
+
+/** The callback that loads more months, only while the list is endless. */
+function endless(
+  isEndless: boolean,
+  onReach: () => void,
+): (() => void) | undefined {
+  switch (isEndless) {
+    case false:
+      return undefined;
+    case true:
+      return onReach;
+  }
+}
+
+function monthSection(
+  month: EventMonth,
+  props: Props,
+  messages: Messages,
+): EndlessScrollSection {
+  const title = messages.events.monthTitle(month.month, month.year);
+  return {
+    key: month.key,
+    content: (
+      <>
+        <AtomText text={title} font="label" element="h2" />
+        {monthEvents(month, title, props, messages)}
+      </>
+    ),
+  };
+}
+
+function monthEvents(
+  month: EventMonth,
+  title: string,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  const content = month.content;
+  switch (content.kind) {
     case "loading":
       return (
         <OrgItemList
-          label={messages.events.list}
+          label={title}
           emptyText={messages.events.empty}
           items={[]}
           loadingLabel={messages.common.loading}
@@ -329,35 +379,22 @@ function eventList(props: Props, messages: Messages): ReactNode {
       );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
-    case "empty":
+    case "loaded":
       return (
         <OrgItemList
-          label={messages.events.list}
+          label={title}
           emptyText={messages.events.empty}
-          items={[]}
+          items={content.events.map((event) => ({
+            id: event.id,
+            label: event.title,
+            detail: rowText(event, messages.time),
+            isStruck: event.isCancelled,
+            badges: eventBadges(event, messages, false),
+          }))}
+          selectedId={props.state.selectedId}
+          onSelect={props.onSelect}
         />
       );
-    case "loaded":
-      return list.months.map((month) => {
-        const title = messages.events.monthTitle(month.month, month.year);
-        return (
-          <Fragment key={month.key}>
-            <AtomText text={title} font="label" element="h2" />
-            <OrgItemList
-              label={title}
-              emptyText={messages.events.empty}
-              items={month.events.map((event) => ({
-                id: event.id,
-                label: event.title,
-                detail: rowText(event, messages.time),
-                badges: eventBadges(event, messages, false),
-              }))}
-              selectedId={props.state.selectedId}
-              onSelect={props.onSelect}
-            />
-          </Fragment>
-        );
-      });
   }
 }
 
@@ -438,13 +475,14 @@ function detail(props: Props, messages: Messages): ReactNode {
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
-      return nothingSelected(state.list, messages);
+      return nothingSelected(messages);
     case "existing": {
       const event = state.detail.event;
       return (
         <>
           <MolTitleMessage
             title={event.title}
+            isTitleStruck={event.isCancelled}
             message={whenText(event, messages.time)}
             badges={eventBadges(event, messages, true)}
             action={
@@ -474,11 +512,51 @@ function detail(props: Props, messages: Messages): ReactNode {
           <OrgDataSection
             title={messages.events.details}
             rows={detailRows(event, messages)}
+            links={[
+              {
+                label: messages.events.openPage,
+                href: event.pageHref,
+                opensInNewTab: true,
+              },
+            ]}
             action={{ label: messages.common.edit, onPress: props.onEdit }}
           />
+          {skippedDates(event, props, messages)}
         </>
       );
     }
+  }
+}
+
+/** The skipped days of a series, each with the action to take it back. */
+function skippedDates(
+  event: EventItem,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  const skipped = event.skipped;
+  switch (skipped.kind) {
+    case "none":
+      return null;
+    case "dates":
+      return (
+        <>
+          <AtomText
+            text={messages.events.skippedTitle}
+            font="label"
+            element="h3"
+          />
+          <OrgItemList
+            label={messages.events.skippedTitle}
+            emptyText={messages.events.empty}
+            items={skipped.dates.map((date) => ({
+              id: date,
+              label: messages.events.skippedDate(dateText(date)),
+            }))}
+            action={{ label: messages.events.unskip, onPress: props.onUnskip }}
+          />
+        </>
+      );
   }
 }
 
@@ -493,7 +571,11 @@ function skipAction(
       return [];
     case "repeats":
       return [
-        { id: "skip", label: messages.events.skip, onAction: props.onSkip },
+        {
+          id: ACTIONS.skip,
+          label: messages.events.skip,
+          onAction: props.onSkip,
+        },
       ];
   }
 }
@@ -508,10 +590,6 @@ function detailRows(
       label: messages.events.repetition,
       value,
     })),
-    {
-      label: messages.events.skippedDates,
-      value: event.skippedDates.map(dateText).join(", "),
-    },
     { label: messages.events.location, value: event.locationName },
     { label: messages.events.address, value: placeText(event.place, messages) },
     { label: messages.events.dressCode, value: event.dressCode },
@@ -522,10 +600,6 @@ function detailRows(
     {
       label: messages.events.visibility,
       value: visibilityText(event.visibility, messages),
-    },
-    {
-      label: messages.events.page,
-      value: messages.events.pageText(event.pagePath),
     },
     { label: messages.events.descriptionField, value: event.description },
   ].filter((row) => row.value !== "");
@@ -552,21 +626,14 @@ function visibilityText(
   }
 }
 
-function nothingSelected(list: EventListState, messages: Messages): ReactNode {
-  switch (list.kind) {
-    case "failed":
-      return null;
-    case "empty":
-    case "loading":
-    case "loaded":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
-  }
+function nothingSelected(messages: Messages): ReactNode {
+  return (
+    <OrgEmptyState
+      glyph={glyphs.info}
+      title={messages.common.nothingSelectedTitle}
+      message={messages.common.nothingSelectedMessage}
+    />
+  );
 }
 
 function dialog(props: Props, messages: Messages): ReactNode {

@@ -71,17 +71,78 @@ export type EventInput = {
 };
 
 /**
- * The semesters to filter events by, newest first, and the one that
- * includes today.
+ * Days from a first day up to, but not including, a last one, both
+ * YYYY-MM-DD in the instance time zone.
  */
-export type EventSemesters = {
-  readonly semesters: readonly {
+export type DayRange = {
+  readonly from: string;
+  readonly to: string;
+};
+
+/**
+ * Events with the instance's IANA time zone, in which they are shown
+ * and edited.
+ */
+export type EventList = {
+  readonly events: readonly CalendarEvent[];
+  readonly timeZone: string;
+};
+
+/**
+ * What everybody may know of an event; the Verbindlichkeit is null for
+ * a caller who may not see internal events.
+ */
+export type VisibleEvent = {
+  readonly eventId: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly description: string;
+  readonly locationName: string;
+  /** Empty for the house of the Verbindung. */
+  readonly address: string;
+  /** Empty for none. */
+  readonly dressCode: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly isAllDay: boolean;
+  readonly isPublic: boolean;
+  readonly isCancelled: boolean;
+  readonly obligation: {
     readonly id: string;
     readonly displayName: string;
-  }[];
-  readonly currentSemesterId: string | null;
-  /** The instance's IANA time zone, in which new events are entered. */
+    readonly abbreviation: string;
+  } | null;
+};
+
+/**
+ * One date of an event, a repetition expanded; date is its day,
+ * YYYY-MM-DD in the instance time zone.
+ */
+export type Occurrence = VisibleEvent & { readonly date: string };
+
+/**
+ * The dates of a day range, the instance time zone, and whether the
+ * caller sees internal events.
+ */
+export type OccurrenceList = {
+  readonly occurrences: readonly Occurrence[];
   readonly timeZone: string;
+  readonly canSeeInternal: boolean;
+};
+
+/**
+ * The page of an event: what the caller may know of it, how it repeats,
+ * and its next dates from today on.
+ */
+export type EventPage = VisibleEvent & {
+  readonly timeZone: string;
+  readonly recurrence: Recurrence | null;
+  readonly skippedDates: readonly string[];
+  readonly nextOccurrences: readonly {
+    readonly date: string;
+    readonly startsAt: string;
+    readonly endsAt: string;
+  }[];
 };
 
 /**

@@ -1,0 +1,144 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import type {
+  EventsFacade,
+  OccurrenceEntry,
+} from "../../domain/public-api/events-facade";
+import { dayOf } from "../views/event-time";
+import type {
+  OccurrenceDay,
+  OccurrenceItem,
+  OccurrenceMonth,
+  OccurrencesState,
+} from "../views/occurrences-view";
+import { obligationsQuery, occurrencesQuery } from "./event-queries";
+import {
+  monthKey,
+  monthOfDay,
+  useMonthRange,
+  yearMonth,
+} from "./use-month-range";
+
+/** Where the app shows the page of an event. */
+export const EVENT_PAGES = "/app/events/";
+
+/**
+ * The state and actions of the page of the Verbindung's events: the
+ * months around the current one, loaded in chunks as the user scrolls.
+ */
+export function useOccurrencesViewModel(facade: EventsFacade) {
+  const [view, setView] = useState<OccurrencesState["view"]>("list");
+  const range = useMonthRange();
+  const chunks = useQueries({
+    queries: range.chunks.map((chunk) => occurrencesQuery(facade, chunk)),
+  });
+  const loaded = chunks.flatMap((chunk) =>
+    chunk.data === undefined ? [] : [chunk.data],
+  );
+  const timeZone = loaded[0]?.timeZone ?? "UTC";
+  const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
+  const obligations = useQuery({
+    ...obligationsQuery(facade),
+    enabled: canSeeInternal,
+  });
+  const now = new Date().toISOString();
+  const today = dayOf(now, timeZone);
+  const current = yearMonth(range.currentMonth);
+
+  const monthState = (month: number): OccurrenceMonth => {
+    const chunk = chunks[range.chunkOf(month)];
+    const base = { key: monthKey(month), ...yearMonth(month) };
+    if (chunk === undefined || chunk.isPending) {
+      return { ...base, content: { kind: "loading" } };
+    }
+    if (chunk.isError) {
+      return { ...base, content: { kind: "failed" } };
+    }
+    const entries = chunk.data.occurrences.filter(
+      (occurrence) => monthOfDay(occurrence.date) === month,
+    );
+    const upcoming = entries.findIndex((entry) => entry.date >= today);
+    return {
+      ...base,
+      content: {
+        kind: "loaded",
+        days: byDay(entries, chunk.data.timeZone, now),
+        marker:
+          monthOfDay(today) === month
+            ? {
+                kind: "today",
+                index: upcoming === -1 ? entries.length : upcoming,
+              }
+            : { kind: "none" },
+      },
+    };
+  };
+
+  const state: OccurrencesState = {
+    view,
+    months: range.months.map(monthState),
+    today: { date: today, now, timeZone },
+    canSeeInternal,
+    abbreviations: (obligations.data ?? []).map(
+      (obligation) => obligation.abbreviation,
+    ),
+    currentYear: current.year,
+    currentMonth: current.month,
+    scrollTo: range.scrollTo,
+  };
+
+  return {
+    state,
+    onViewChange: (next: string) =>
+      setView(next === "calendar" ? "calendar" : "list"),
+    onReachStart: range.extendStart,
+    onReachEnd: range.extendEnd,
+    onPickMonth: (year: number, month: number) =>
+      range.jumpTo(year * 12 + month - 1),
+    onToday: () => range.jumpTo(range.currentMonth),
+  };
+}
+
+function item(
+  occurrence: OccurrenceEntry,
+  timeZone: string,
+  now: string,
+): OccurrenceItem {
+  return {
+    id: `${occurrence.eventId}|${occurrence.date}`,
+    href: `${EVENT_PAGES}${occurrence.slug}`,
+    title: occurrence.title,
+    startsAt: occurrence.startsAt,
+    endsAt: occurrence.endsAt,
+    timeZone,
+    isAllDay: occurrence.isAllDay,
+    locationName: occurrence.locationName,
+    dressCode: occurrence.dressCode,
+    visibility: occurrence.isPublic ? "public" : "internal",
+    isCancelled: occurrence.isCancelled,
+    isPast: Date.parse(occurrence.endsAt) < Date.parse(now),
+    abbreviation: occurrence.obligation?.abbreviation ?? "",
+  };
+}
+
+/** The dates arrive by start, so the days follow in order. */
+function byDay(
+  entries: readonly OccurrenceEntry[],
+  timeZone: string,
+  now: string,
+): OccurrenceDay[] {
+  const days: OccurrenceDay[] = [];
+  for (const entry of entries) {
+    const occurrence = item(entry, timeZone, now);
+    const last = days.at(-1);
+    if (last?.date === entry.date) {
+      days[days.length - 1] = {
+        ...last,
+        occurrences: [...last.occurrences, occurrence],
+      };
+    } else {
+      days.push({ date: entry.date, occurrences: [occurrence] });
+    }
+  }
+  return days;
+}

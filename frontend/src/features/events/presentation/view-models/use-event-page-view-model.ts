@@ -1,0 +1,47 @@
+import { useQuery } from "@tanstack/react-query";
+import type {
+  EventPageEntry,
+  EventsFacade,
+} from "../../domain/public-api/events-facade";
+import type { EventPageItem, EventPageState } from "../views/event-page-view";
+import { eventPageQuery } from "./event-queries";
+
+/**
+ * The state of the page of an event, or missing when the event does not
+ * exist or the caller may not see it; both look the same (ADR 039).
+ */
+export function useEventPageViewModel(
+  facade: EventsFacade,
+  slug: string,
+): { readonly state: EventPageState } | "missing" {
+  const page = useQuery(eventPageQuery(facade, slug));
+  if (page.isPending) {
+    return { state: { kind: "loading" } };
+  }
+  if (page.isError) {
+    return { state: { kind: "failed" } };
+  }
+  return page.data === null
+    ? "missing"
+    : { state: { kind: "loaded", event: item(page.data) } };
+}
+
+function item(page: EventPageEntry): EventPageItem {
+  return {
+    ...page,
+    place:
+      page.address === ""
+        ? { kind: "house" }
+        : { kind: "address", address: page.address },
+    visibility: page.isPublic ? "public" : "internal",
+    obligation:
+      page.obligation === null
+        ? ""
+        : `${page.obligation.displayName} (${page.obligation.abbreviation})`,
+    repetition:
+      page.recurrence === null
+        ? { kind: "none" }
+        : { kind: "repeats", ...page.recurrence },
+    nextDates: page.nextOccurrences,
+  };
+}

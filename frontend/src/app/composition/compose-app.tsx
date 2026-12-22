@@ -66,7 +66,6 @@ export function composeApp(): ReactElement {
             administersUsers: session.permissions.includes(
               AccessPermission.AdministerUsers,
             ),
-            viewsEvents: session.permissions.includes(EventsPermission.View),
             managesEvents: session.permissions.includes(
               EventsPermission.Manage,
             ),
