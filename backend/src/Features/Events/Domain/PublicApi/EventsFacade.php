@@ -309,8 +309,8 @@ final class EventsFacade
     }
 
     /**
-     * The caller's personal feed, created with its token on first use. The
-     * token is returned only then. Needs a session.
+     * The caller's personal feed, created with its token on first use.
+     * Needs a session.
      */
     #[\NoDiscard]
     public function personalFeed(): PersonalFeed|PersonalFeedFailure

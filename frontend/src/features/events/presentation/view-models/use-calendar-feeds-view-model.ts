@@ -1,13 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type {
-  EventsFacade,
-  FeedLinksEntry,
-} from "../../domain/public-api/events-facade";
+import type { EventsFacade } from "../../domain/public-api/events-facade";
 import type {
   CalendarFeedsState,
   FeedLink,
-  PersonalFeed,
 } from "../views/calendar-feeds-view";
 import { feedsQuery } from "./event-queries";
 
@@ -43,8 +39,7 @@ export function useCalendarFeedsViewModel(facade: EventsFacade) {
         ? { kind: "failed" }
         : {
             kind: "loaded",
-            public: link(feeds.data.publicFeedUrl),
-            personal: personal(feeds.data),
+            personal: link(feeds.data.personalFeedUrl),
           },
     isConfirmingRenewal,
     notice: renewal.isError ? "failed" : "none",
@@ -60,15 +55,6 @@ export function useCalendarFeedsViewModel(facade: EventsFacade) {
     onRenewConfirm: () => renewal.mutate(),
     onRenewCancel: () => setConfirmingRenewal(false),
   };
-}
-
-function personal(links: FeedLinksEntry): PersonalFeed {
-  if (links.personalFeedUrl !== null) {
-    return { kind: "shown", link: link(links.personalFeedUrl) };
-  }
-  return links.personalFeedSince === null
-    ? { kind: "none" }
-    : { kind: "hidden", since: links.personalFeedSince };
 }
 
 /** Calendar apps subscribe to webcal:// and fetch it over HTTPS. */

@@ -117,8 +117,8 @@ script; do not adopt option 3.
 -   **`events_skip`:** an event and a date its series skips.
 -   **`events_obligation`:** name, Kürzel, and order. A Verbindlichkeit
     in use cannot be deleted.
--   **`events_feed_token`:** an account reference, the SHA-256 hash of
-    the account's feed token, and its creation time; one per account.
+-   **`events_feed_token`:** an account reference, the account's feed
+    token, and its creation time; one per account.
 -   **Time zone:** start and end are stored as UTC timestamps, like all
     other times in KCMS. Everything that turns them into dates and times
     of day, such as display, the month grid, and the expansion of
@@ -172,10 +172,9 @@ script; do not adopt option 3.
     deleted account yields an anonymous principal.
 -   An unknown token answers `404`. Renewing the token replaces the old
     one at once.
--   Because only the hash is stored, the personal feed address is shown
-    once: when the account first asks for its feeds, which creates the
-    token, and after each renewal. Afterwards the app shows when the
-    address was created and offers to renew it.
+-   The token is stored, so the app always shows the account its
+    personal feed address and offers to renew it. The settings show
+    only the personal feed; the public feed is for the website.
 -   A feed contains events from one year back onward, with their exact
     times, `TZID` and the matching `VTIMEZONE`, location name and
     address as `LOCATION`, and the dress code in the description.
@@ -273,8 +272,9 @@ for the number of events a Verbindung has.
 
 -   A personal feed token grants read access to internal events without
     a login. Generate it with 32 random bytes, show it only to its
-    account, store only its hash, never log it, and let the account
-    renew it.
+    account, never log it, and let the account renew it. It is stored
+    as is so its account can see it again: whoever reads the database
+    can read the internal events, which they can read there anyway.
 -   Calendar providers such as Google and Apple fetch subscriptions from
     their own servers, so internal events of a subscribed personal feed
     pass through them. The subscribe dialog says so.
@@ -304,6 +304,11 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Store the feed token so  Project stakeholders
+                          its address is always
+                          shown; show only the
+                          personal feed in the
+                          settings
   2026-12-22              Always grant            Project stakeholders
                           events.view; add
                           events.internal.view;

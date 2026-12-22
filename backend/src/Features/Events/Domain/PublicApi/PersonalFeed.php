@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Domain\PublicApi;
 
 /**
- * The caller's personal feed: since when its token exists, and the token
- * only right after it was created, since only its hash is stored
+ * The caller's personal feed: its token and since when it exists
  * (ADR 038).
  */
 final readonly class PersonalFeed
 {
     public function __construct(
-        public ?string $token,
+        #[\SensitiveParameter]
+        public string $token,
         public \DateTimeImmutable $createdAt,
     ) {}
 }

@@ -49,24 +49,22 @@ final class FeedServiceTest extends TestCase
         self::assertStringContainsString("UID:e-internal\r\n", $personal);
     }
 
-    public function testATokenIsShownOnceStoredAsItsHashAndReplacedOnRenewal(): void
+    public function testATokenStaysVisibleUntilItIsRenewed(): void
     {
         $opened = $this->feeds->openFeed('u-1');
         self::assertInstanceOf(FeedAccess::class, $opened);
         $token = $opened->token;
-        self::assertIsString($token);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $token);
-        self::assertSame(hash('sha256', $token), $this->store->feedTokens['u-1'][1]);
         self::assertSame('u-1', $this->feeds->feedAccount($token));
 
         $again = $this->feeds->openFeed('u-1');
         self::assertInstanceOf(FeedAccess::class, $again);
-        self::assertNull($again->token, 'Only the hash is stored, so the token cannot be shown again.');
+        self::assertSame($token, $again->token);
 
         $renewed = $this->feeds->renewFeed('u-1');
         self::assertInstanceOf(FeedAccess::class, $renewed);
         self::assertSame(FeedAccountFailure::UnknownToken, $this->feeds->feedAccount($token));
-        self::assertSame('u-1', $this->feeds->feedAccount((string) $renewed->token));
+        self::assertSame('u-1', $this->feeds->feedAccount($renewed->token));
         self::assertSame(FeedAccountFailure::UnknownToken, $this->feeds->feedAccount('events'));
     }
 }

@@ -252,7 +252,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the calendar feeds.
-     * @description The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
+     * @description The public feed and the caller's personal feed (ADR 038). The first call creates the personal feed. Its URL contains a secret that only the caller sees; v1/events.feed.renew replaces it. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
      */
     readonly post: operations["v1/events.feed.get"];
     readonly delete?: never;
@@ -448,13 +448,8 @@ export interface components {
     readonly FeedLinks: {
       /** @description The feed of the public events. */
       readonly publicFeedUrl: string;
-      /** @description The caller's personal feed with every event the account may see, only when this call created it; null otherwise. Show it only to the caller. */
-      readonly personalFeedUrl: string | null;
-      /**
-       * Format: date-time
-       * @description When the caller's current personal feed URL was created, or null if there is none.
-       */
-      readonly personalFeedSince: string | null;
+      /** @description The caller's personal feed with every event the account may see. Show it only to the caller. */
+      readonly personalFeedUrl: string;
     };
     /** @description How binding an event is, such as hochoffiziell. */
     readonly Obligation: {

@@ -237,9 +237,9 @@ final readonly class SqlEventStore implements EventStore
     }
 
     #[\NoDiscard]
-    public function findFeedAccount(string $tokenHash): FindFeedAccountFailure|string
+    public function findFeedAccount(#[\SensitiveParameter] string $token): FindFeedAccountFailure|string
     {
-        $rows = $this->fetchAll('Feed token not read', 'SELECT user_ref FROM events_feed_token WHERE token_hash = ?', [$tokenHash]);
+        $rows = $this->fetchAll('Feed token not read', 'SELECT user_ref FROM events_feed_token WHERE token = ?', [$token]);
 
         return match (true) {
             null === $rows => FindFeedAccountFailure::DatabaseFailed,
@@ -251,7 +251,7 @@ final readonly class SqlEventStore implements EventStore
     #[\NoDiscard]
     public function findFeedToken(string $userRef): FeedToken|FindFeedTokenFailure
     {
-        $rows = $this->fetchAll('Feed token not read', 'SELECT user_ref, created_at FROM events_feed_token WHERE user_ref = ?', [$userRef]);
+        $rows = $this->fetchAll('Feed token not read', 'SELECT token, created_at FROM events_feed_token WHERE user_ref = ?', [$userRef]);
         if (null === $rows) {
             return FindFeedTokenFailure::DatabaseFailed;
         }
@@ -260,17 +260,17 @@ final readonly class SqlEventStore implements EventStore
         }
         $createdAt = $this->dateTime($rows[0], 'created_at');
 
-        return null === $createdAt ? FindFeedTokenFailure::DatabaseFailed : new FeedToken($userRef, $createdAt);
+        return null === $createdAt ? FindFeedTokenFailure::DatabaseFailed : new FeedToken($userRef, self::string($rows[0], 'token'), $createdAt);
     }
 
     #[\NoDiscard]
-    public function saveFeedToken(FeedToken $token, string $tokenHash): ?SaveFeedTokenFailure
+    public function saveFeedToken(FeedToken $token): ?SaveFeedTokenFailure
     {
         $saved = $this->execute(
             'Feed token not saved',
-            'INSERT INTO events_feed_token (user_ref, token_hash, created_at) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE token_hash = VALUES(token_hash), created_at = VALUES(created_at)',
-            [$token->userRef, $tokenHash, $token->createdAt->format(self::DATE_TIME)],
+            'INSERT INTO events_feed_token (user_ref, token, created_at) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE token = VALUES(token), created_at = VALUES(created_at)',
+            [$token->userRef, $token->token, $token->createdAt->format(self::DATE_TIME)],
         );
 
         return $saved ? null : SaveFeedTokenFailure::DatabaseFailed;

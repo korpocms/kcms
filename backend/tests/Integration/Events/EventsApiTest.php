@@ -238,7 +238,7 @@ final class EventsApiTest extends DatabaseTestCase
         $links = self::body($this->call('v1/events.feed.get', [], $this->token));
         self::assertSame('https://kcms.test/feeds/events.ics', $links['publicFeedUrl']);
         self::assertIsString($links['personalFeedUrl']);
-        self::assertNull(self::body($this->call('v1/events.feed.get', [], $this->token))['personalFeedUrl'], 'The token is shown only when it is created.');
+        self::assertSame($links['personalFeedUrl'], self::body($this->call('v1/events.feed.get', [], $this->token))['personalFeedUrl'], 'The address stays visible.');
         $personalPath = (string) parse_url($links['personalFeedUrl'], PHP_URL_PATH);
         $personalFeed = $this->feed($personalPath);
         self::assertSame(200, $personalFeed->status);

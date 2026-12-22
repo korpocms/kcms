@@ -37,7 +37,7 @@ final class InMemoryEventStore implements EventStore
     /** @var array<string, Obligation> */
     public array $obligations = [];
 
-    /** @var array<string, array{FeedToken, string}> token and hash by account */
+    /** @var array<string, FeedToken> by account */
     public array $feedTokens = [];
 
     /** While true, every call fails as if the database were unreachable. */
@@ -187,14 +187,14 @@ final class InMemoryEventStore implements EventStore
     }
 
     #[\NoDiscard]
-    public function findFeedAccount(string $tokenHash): FindFeedAccountFailure|string
+    public function findFeedAccount(#[\SensitiveParameter] string $token): FindFeedAccountFailure|string
     {
         if ($this->unavailable) {
             return FindFeedAccountFailure::DatabaseFailed;
         }
 
-        foreach ($this->feedTokens as $userRef => [, $hash]) {
-            if ($hash === $tokenHash) {
+        foreach ($this->feedTokens as $userRef => $feedToken) {
+            if ($feedToken->token === $token) {
                 return $userRef;
             }
         }
@@ -209,17 +209,17 @@ final class InMemoryEventStore implements EventStore
             return FindFeedTokenFailure::DatabaseFailed;
         }
 
-        return $this->feedTokens[$userRef][0] ?? FindFeedTokenFailure::NotFound;
+        return $this->feedTokens[$userRef] ?? FindFeedTokenFailure::NotFound;
     }
 
     #[\NoDiscard]
-    public function saveFeedToken(FeedToken $token, string $tokenHash): ?SaveFeedTokenFailure
+    public function saveFeedToken(FeedToken $token): ?SaveFeedTokenFailure
     {
         if ($this->unavailable) {
             return SaveFeedTokenFailure::DatabaseFailed;
         }
 
-        $this->feedTokens[$token->userRef] = [$token, $tokenHash];
+        $this->feedTokens[$token->userRef] = $token;
 
         return null;
     }

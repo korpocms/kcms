@@ -147,13 +147,11 @@ export type EventPage = VisibleEvent & {
 
 /**
  * The calendar feeds to subscribe to. The personal feed URL holds a
- * secret, so it is known only right after it was created.
+ * secret that only its account may see.
  */
 export type FeedLinks = {
   readonly publicFeedUrl: string;
-  readonly personalFeedUrl: string | null;
-  /** When the current personal feed URL was created, or null if there is none. */
-  readonly personalFeedSince: string | null;
+  readonly personalFeedUrl: string;
 };
 
 /**

@@ -17,8 +17,8 @@ use Random\RandomException;
 
 /**
  * The calendar feeds and the personal feed tokens (ADR 038). A token is
- * 32 random bytes in base64url; only its SHA-256 hash is stored, and it
- * is never logged.
+ * 32 random bytes in base64url. It is stored so its account can see it
+ * again, and it is never logged.
  */
 final readonly class FeedService
 {
@@ -57,7 +57,7 @@ final readonly class FeedService
         if (1 !== preg_match(self::TOKEN, $token)) {
             return FeedAccountFailure::UnknownToken;
         }
-        $account = $this->store->findFeedAccount(self::hash($token));
+        $account = $this->store->findFeedAccount($token);
         if ($account instanceof FindFeedAccountFailure) {
             return match ($account) {
                 FindFeedAccountFailure::NotFound => FeedAccountFailure::UnknownToken,
@@ -76,7 +76,7 @@ final readonly class FeedService
     {
         $token = $this->store->findFeedToken($userRef);
         if ($token instanceof FeedToken) {
-            return new FeedAccess(null, $token->createdAt);
+            return new FeedAccess($token->token, $token->createdAt);
         }
         if (FindFeedTokenFailure::DatabaseFailed === $token) {
             return OpenFeedFailure::DatabaseFailed;
@@ -110,15 +110,10 @@ final readonly class FeedService
             return RenewFeedFailure::RandomnessFailed;
         }
         $createdAt = $this->clock->now();
-        if ($this->store->saveFeedToken(new FeedToken($userRef, $createdAt), self::hash($token)) instanceof SaveFeedTokenFailure) {
+        if ($this->store->saveFeedToken(new FeedToken($userRef, $token, $createdAt)) instanceof SaveFeedTokenFailure) {
             return RenewFeedFailure::DatabaseFailed;
         }
 
         return new FeedAccess($token, $createdAt);
-    }
-
-    private static function hash(#[\SensitiveParameter] string $token): string
-    {
-        return hash('sha256', $token);
     }
 }

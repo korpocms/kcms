@@ -87,7 +87,7 @@ export type EventsFacade = {
   reorderObligations(ids: readonly string[]): Promise<EventsChangeOutcome>;
   /** Deletes a Verbindlichkeit that no event uses. */
   deleteObligation(id: string): Promise<EventsChangeOutcome>;
-  /** The feeds; the personal URL only when this call created it. */
+  /** The feeds; the first call creates the personal one. */
   feeds(): Promise<FeedLinksEntry>;
   /** Replaces the personal feed URL; the old one stops working at once. */
   renewFeed(): Promise<FeedLinksEntry>;

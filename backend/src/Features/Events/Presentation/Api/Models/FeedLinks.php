@@ -13,8 +13,7 @@ final readonly class FeedLinks implements \JsonSerializable
 {
     public function __construct(
         public string $publicFeedUrl,
-        public ?string $personalFeedUrl,
-        public ?string $personalFeedSince,
+        public string $personalFeedUrl,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -22,7 +21,6 @@ final readonly class FeedLinks implements \JsonSerializable
         $data = new \stdClass();
         $data->publicFeedUrl = $this->publicFeedUrl;
         $data->personalFeedUrl = $this->personalFeedUrl;
-        $data->personalFeedSince = $this->personalFeedSince;
 
         return $data;
     }

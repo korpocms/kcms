@@ -5,21 +5,12 @@ import {
   CalendarFeedsView,
 } from "./calendar-feeds-view";
 
-const publicFeed = {
-  url: "https://verbindung.example/feeds/events.ics",
-  subscribeUrl: "webcal://verbindung.example/feeds/events.ics",
-};
-
 const shown: CalendarFeedsState = {
   feeds: {
     kind: "loaded",
-    public: publicFeed,
     personal: {
-      kind: "shown",
-      link: {
-        url: "https://verbindung.example/feeds/3q2-example-token.ics",
-        subscribeUrl: "webcal://verbindung.example/feeds/3q2-example-token.ics",
-      },
+      url: "https://verbindung.example/feeds/3q2-example-token.ics",
+      subscribeUrl: "webcal://verbindung.example/feeds/3q2-example-token.ics",
     },
   },
   isConfirmingRenewal: false,
@@ -46,34 +37,18 @@ const meta = preview.meta({
 
 export const Shown = meta.story({
   play: async ({ args, canvas }) => {
-    const [copy] = canvas.getAllByRole("button", { name: "Link kopieren" });
-    await userEvent.click(copy);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Link kopieren" }),
+    );
     await expect(args.onCopy).toHaveBeenCalledWith(
       "https://verbindung.example/feeds/3q2-example-token.ics",
     );
-    const [open] = canvas.getAllByRole("link", {
-      name: "In Kalender-App öffnen",
-    });
-    await expect(open).toHaveAttribute(
+    await expect(
+      canvas.getByRole("link", { name: "In Kalender-App öffnen" }),
+    ).toHaveAttribute(
       "href",
       "webcal://verbindung.example/feeds/3q2-example-token.ics",
     );
-  },
-});
-
-export const Hidden = meta.story({
-  args: {
-    state: {
-      ...shown,
-      feeds: {
-        kind: "loaded",
-        public: publicFeed,
-        personal: { kind: "hidden", since: "2026-12-20T18:30:00Z" },
-      },
-      toast: { kind: "shown", key: 1, change: "copied" },
-    },
-  },
-  play: async ({ args, canvas }) => {
     const [renew] = canvas.getAllByRole("button", { name: "Link erneuern" });
     await userEvent.click(renew);
     await expect(args.onRenew).toHaveBeenCalledTimes(1);

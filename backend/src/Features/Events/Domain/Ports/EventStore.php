@@ -75,17 +75,17 @@ interface EventStore
     public function deleteObligation(string $id): ?DeleteObligationFailure;
 
     /**
-     * The account whose feed token has this SHA-256 hash.
+     * The account whose feed token this is.
      */
     #[\NoDiscard]
-    public function findFeedAccount(string $tokenHash): FindFeedAccountFailure|string;
+    public function findFeedAccount(#[\SensitiveParameter] string $token): FindFeedAccountFailure|string;
 
     #[\NoDiscard]
     public function findFeedToken(string $userRef): FeedToken|FindFeedTokenFailure;
 
     /**
-     * Stores the account's feed token hash, replacing the one it had.
+     * Stores the account's feed token, replacing the one it had.
      */
     #[\NoDiscard]
-    public function saveFeedToken(FeedToken $token, string $tokenHash): ?SaveFeedTokenFailure;
+    public function saveFeedToken(FeedToken $token): ?SaveFeedTokenFailure;
 }

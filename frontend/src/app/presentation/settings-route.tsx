@@ -15,8 +15,8 @@ import { appMessages } from "./messages/app-messages";
 const shell = getRouteApi("/shell");
 
 /**
- * The settings at /app/settings: the theme, which this browser keeps,
- * and the calendar subscription.
+ * The settings of the signed-in user at /app/settings: the theme, which
+ * this browser keeps, and their personal calendar subscription.
  */
 export function SettingsRoute(): ReactElement {
   const { colorScheme } = shell.useRouteContext();

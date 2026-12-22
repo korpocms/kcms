@@ -377,7 +377,7 @@ paths:
       operationId: v1/events.feed.get
       summary: Get the calendar feeds.
       description: >-
-        The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
+        The public feed and the caller's personal feed (ADR 038). The first call creates the personal feed. Its URL contains a secret that only the caller sees; v1/events.feed.renew replaces it. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
       requestBody:
         required: true
         content:
@@ -1064,21 +1064,11 @@ components:
           type: string
           description: The feed of the public events.
         personalFeedUrl:
-          type:
-            - string
-            - "null"
+          type: string
           description: >-
-            The caller's personal feed with every event the account may see,
-            only when this call created it; null otherwise. Show it only to
-            the caller.
-        personalFeedSince:
-          type:
-            - string
-            - "null"
-          format: date-time
-          description: When the caller's current personal feed URL was created, or null if there is none.
+            The caller's personal feed with every event the account may see.
+            Show it only to the caller.
       required:
         - publicFeedUrl
         - personalFeedUrl
-        - personalFeedSince
       additionalProperties: false

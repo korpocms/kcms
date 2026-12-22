@@ -118,8 +118,7 @@ final class EventsModel
     {
         return new FeedLinks(
             $origin.self::PUBLIC_FEED_PATH,
-            null === $feed->token ? null : $origin.'/feeds/'.$feed->token.'.ics',
-            self::timestamp($feed->createdAt),
+            $origin.'/feeds/'.$feed->token.'.ics',
         );
     }
 
