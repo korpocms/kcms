@@ -122,7 +122,14 @@ script; do not adopt option 3.
     and winter. All-day events store dates only.
 -   **Instance time zone:** one system setting. Until it exists, the
     code assumes `Europe/Berlin` in a single place that the setting
-    replaces later.
+    replaces later. Events do not store a time zone.
+-   **API:** every event carries its start and end as UTC timestamps
+    together with a `timeZone`, the instance's IANA time zone such as
+    `Europe/Berlin`, which is the same for all events. The frontend
+    shows and edits times in that time zone, never in the browser's,
+    so a member abroad still sees "20 Uhr c.t." for a Kneipe at 20:15
+    in Berlin. It converts with `@internationalized/date`, which the
+    frontend already uses; saving sends UTC timestamps again.
 -   **Slug:** generated from date and title when an event is created, in
     ASCII (ADR 021), and kept when the title changes, so links stay
     valid.
@@ -272,6 +279,9 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Send the instance time  Project stakeholders
+                          zone with every event;
+                          show times in it
   2026-12-22              Store times as UTC      Project stakeholders
                           timestamps; assume
                           Europe/Berlin until the
