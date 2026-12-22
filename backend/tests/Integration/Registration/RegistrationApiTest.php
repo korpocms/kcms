@@ -172,7 +172,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
-        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::ManageUsers], []);
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), [AccessPermission::ManageUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
             {

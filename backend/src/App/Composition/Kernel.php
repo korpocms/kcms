@@ -500,6 +500,7 @@ final class Kernel implements Entry
                 $this->clock(),
                 $this->security(),
                 $this->log()->channel('access'),
+                $this->configuration(),
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],

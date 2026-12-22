@@ -23,4 +23,10 @@ interface SessionRepository
 
     #[\NoDiscard]
     public function delete(string $tokenHash): ?DeleteSessionFailure;
+
+    /**
+     * Deletes every session of the user.
+     */
+    #[\NoDiscard]
+    public function deleteForUser(string $userId): ?DeleteUserSessionsFailure;
 }

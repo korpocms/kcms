@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Unit\Features\Access\Domain\PublicApi;
 
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -12,6 +14,8 @@ use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
 use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
 use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsDenied;
+use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
+use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
 use Kcms\Features\Access\Domain\PublicApi\SetAdministratorDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetBlockedDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetGroupPermissionsDenied;
@@ -51,8 +55,8 @@ final class AccessFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'login', 'logout', 'currentSession', 'createFirstAdministrator'], $unprotected);
-        self::assertSame(['users', 'accountSummaries', 'createUser', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
+        self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'login', 'logout', 'currentSession', 'inspectPasswordLink', 'usePasswordLink', 'createFirstAdministrator'], $unprotected);
+        self::assertSame(['users', 'accountSummaries', 'createUser', 'issuePasswordLink', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
     }
 
     /**
@@ -63,7 +67,9 @@ final class AccessFacadeTest extends TestCase
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-2'), []));
-        $access = new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), [], []);
+        $paths = ConfigurationFixtures::paths('/code', sys_get_temp_dir().'/kcms-access-facade', 'test');
+        $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()));
+        $access = new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, [], []);
 
         self::assertFalse($call($access));
     }
@@ -78,6 +84,8 @@ final class AccessFacadeTest extends TestCase
         yield 'accountSummaries' => [static fn (AccessFacade $access): ?bool => ($denied = $access->accountSummaries()) instanceof AccountSummariesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'createUser' => [static fn (AccessFacade $access): ?bool => ($denied = $access->createUser('ben@verein.example', 'Ben Berg')) instanceof CreateUserDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'issuePasswordLink' => [static fn (AccessFacade $access): ?bool => ($denied = $access->issuePasswordLink('u-1', LinkDelivery::Show)) instanceof IssuePasswordLinkDenied ? $denied->principalIsAnonymous : null];
 
         yield 'setAdministrator' => [static fn (AccessFacade $access): ?bool => ($denied = $access->setAdministrator('u-1', true)) instanceof SetAdministratorDenied ? $denied->principalIsAnonymous : null];
 

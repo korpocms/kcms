@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Security\PublicApi\Permission;
@@ -21,8 +22,11 @@ use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure as CreateAccountFailure;
 use Kcms\Features\Access\Domain\Internal\EndSessionFailure;
+use Kcms\Features\Access\Domain\Internal\FindLinkFailure;
 use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
 use Kcms\Features\Access\Domain\Internal\GrantsFailure;
+use Kcms\Features\Access\Domain\Internal\IssueLinkFailure;
+use Kcms\Features\Access\Domain\Internal\LinkLifetime;
 use Kcms\Features\Access\Domain\Internal\LoginDelayed;
 use Kcms\Features\Access\Domain\Internal\LoginFailure as CheckLoginFailure;
 use Kcms\Features\Access\Domain\Internal\LoginRefused;
@@ -33,8 +37,11 @@ use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure as ChangeAdmini
 use Kcms\Features\Access\Domain\Internal\SetBlockedFailure as ChangeBlockFailure;
 use Kcms\Features\Access\Domain\Internal\StartSessionFailure;
 use Kcms\Features\Access\Domain\Internal\UngrantablePermissions;
+use Kcms\Features\Access\Domain\Internal\UseLinkFailure;
+use Kcms\Features\Access\Domain\Internal\UserFailure;
 use Kcms\Features\Access\Domain\Internal\UserPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\UsersFailure as AccountUsersFailure;
+use Kcms\Features\Access\Domain\Model\PasswordLinkKind;
 use Kcms\Features\Access\Domain\Model\User;
 use Psr\Log\LoggerInterface;
 
@@ -43,24 +50,27 @@ use Psr\Log\LoggerInterface;
  * resolves each request's principal through it before feature code runs.
  *
  * Login, logout, and the current session need no permission: they make
- * sense without a session and are protected by throttling. The first
- * administrator can be created only while no user exists.
+ * sense without a session and are protected by throttling. Checking and
+ * using a password link need none either: the random token is the proof.
+ * The first administrator can be created only while no user exists.
  */
 final class AccessFacade
 {
     private ?AccessAssembly $assembly = null;
 
     /**
-     * @param list<Permission>       $permissions              every registered permission: those of all features
-     * @param list<Permission>       $alwaysGrantedPermissions those of them that every principal holds
-     * @param list<PermissionSource> $permissionSources        the features that grant users further permissions and groups
-     * @param list<GroupLock>        $groupLocks               the features that keep the permissions of some groups unchanged
+     * @param InstallationConfiguration $configuration            the installation's origins, which password links lead to
+     * @param list<Permission>          $permissions              every registered permission: those of all features
+     * @param list<Permission>          $alwaysGrantedPermissions those of them that every principal holds
+     * @param list<PermissionSource>    $permissionSources        the features that grant users further permissions and groups
+     * @param list<GroupLock>           $groupLocks               the features that keep the permissions of some groups unchanged
      */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly InstallationConfiguration $configuration,
         private readonly array $permissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources = [],
@@ -202,6 +212,71 @@ final class AccessFacade
     }
 
     /**
+     * The account a password link belongs to and what the link is for,
+     * without using it up.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function inspectPasswordLink(#[\SensitiveParameter] string $token): InspectPasswordLinkFailure|PasswordLinkView
+    {
+        $found = $this->assembly()->passwordLinks()->find($token);
+        if ($found instanceof FindLinkFailure) {
+            return match ($found) {
+                FindLinkFailure::Invalid => InspectPasswordLinkFailure::InvalidLink,
+                FindLinkFailure::CorruptRecord => InspectPasswordLinkFailure::CorruptRecord,
+                FindLinkFailure::DatabaseFailed => InspectPasswordLinkFailure::DatabaseFailed,
+            };
+        }
+
+        return new PasswordLinkView(self::purpose($found->link->kind), $found->user->displayName, $found->user->email);
+    }
+
+    /**
+     * Sets the password with a password link and logs the account in: the
+     * link is used up, every session of the account ends, and a new one
+     * starts. The session the request came with, if any, ends as well. A
+     * rejected password keeps the link valid.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function usePasswordLink(#[\SensitiveParameter] string $token, #[\SensitiveParameter] string $password, #[\SensitiveParameter] ?string $currentSessionToken): LoginResult|UsePasswordLinkFailure
+    {
+        $assembly = $this->assembly();
+
+        $user = $assembly->passwordLinks()->use($token, $password);
+        if ($user instanceof UseLinkFailure) {
+            return match ($user) {
+                UseLinkFailure::Invalid => UsePasswordLinkFailure::InvalidLink,
+                UseLinkFailure::PasswordTooShort => UsePasswordLinkFailure::PasswordTooShort,
+                UseLinkFailure::PasswordTooLong => UsePasswordLinkFailure::PasswordTooLong,
+                UseLinkFailure::CorruptRecord => UsePasswordLinkFailure::CorruptRecord,
+                UseLinkFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+        $this->logger->info('Password set with a link', ['user' => $user->id]);
+
+        if (null !== $currentSessionToken && $assembly->sessions()->end($currentSessionToken) instanceof EndSessionFailure) {
+            return UsePasswordLinkFailure::DatabaseFailed;
+        }
+        $sessionToken = $assembly->sessions()->start($user->id);
+        if ($sessionToken instanceof StartSessionFailure) {
+            return match ($sessionToken) {
+                StartSessionFailure::RandomnessFailed => UsePasswordLinkFailure::RandomnessFailed,
+                StartSessionFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+        $principal = $assembly->principalFactory()->user($user);
+        if ($principal instanceof UserPrincipalFailure) {
+            return match ($principal) {
+                UserPrincipalFailure::CorruptUserId => UsePasswordLinkFailure::CorruptUserId,
+                UserPrincipalFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+
+        return new LoginResult($sessionToken, $this->session($user, $principal));
+    }
+
+    /**
      * Creates the first user, an administrator. The setup
      * flow calls it; it fails as soon as any user exists.
      */
@@ -319,6 +394,55 @@ final class AccessFacade
         $this->logger->info('User created', ['user' => $user->id]);
 
         return $user->id;
+    }
+
+    /**
+     * Issues a link that sets the password of the account, valid for
+     * 7 days, and cancels every older link of the account (ADR 030). An
+     * account without a password gets an activation link, any other a
+     * reset link; its password stays valid until the link is used. A link
+     * for an administrator needs administrators' rights, which are never
+     * lent.
+     */
+    #[\NoDiscard]
+    public function issuePasswordLink(string $userId, LinkDelivery $delivery): IssuedPasswordLink|IssuePasswordLinkFailure
+    {
+        $denied = $this->security->require(AccessPermission::PasswordLinksIssue);
+        if (null !== $denied) {
+            return new IssuePasswordLinkDenied($denied->principalIsAnonymous);
+        }
+        $user = $this->assembly()->accounts()->user($userId);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => IssuePasswordLinkRefused::UnknownUser,
+                UserFailure::DatabaseFailed => IssuePasswordLinkRefused::DatabaseFailed,
+            };
+        }
+        if (null !== $user->adminAt) {
+            $denied = $this->security->require(AccessPermission::AdministerUsers);
+            if (null !== $denied) {
+                return new IssuePasswordLinkDenied($denied->principalIsAnonymous);
+            }
+        }
+        if (LinkDelivery::Mail === $delivery) {
+            // Mail delivery follows with core Mail; until then no link
+            // is issued, so an older one stays valid.
+            return IssuePasswordLinkRefused::MailUnavailable;
+        }
+
+        $issuer = $this->security->principal()->user?->value;
+        $link = $this->assembly()->passwordLinks()->issue($user, PasswordLinkKind::for($user), LinkLifetime::ISSUED_SECONDS, $issuer);
+        if ($link instanceof IssueLinkFailure) {
+            return match ($link) {
+                IssueLinkFailure::RandomnessFailed => IssuePasswordLinkRefused::RandomnessFailed,
+                IssueLinkFailure::ConfigurationFailed => IssuePasswordLinkRefused::ConfigurationFailed,
+                IssueLinkFailure::DatabaseFailed => IssuePasswordLinkRefused::DatabaseFailed,
+            };
+        }
+        // Who issued which link how; never the token or the address.
+        $this->logger->notice('Password link issued', ['issuer' => $issuer, 'user' => $user->id, 'kind' => $link->kind->value, 'delivery' => strtolower($delivery->name)]);
+
+        return new IssuedPasswordLink($delivery, self::purpose($link->kind), $link->expiresAt, $link->url);
     }
 
     /**
@@ -440,6 +564,14 @@ final class AccessFacade
         return $granted instanceof GrantedToFailure ? $granted : new GroupPermissions($groupReference, $granted, $this->grantablePermissions());
     }
 
+    private static function purpose(PasswordLinkKind $kind): PasswordLinkPurpose
+    {
+        return match ($kind) {
+            PasswordLinkKind::Activation => PasswordLinkPurpose::Activation,
+            PasswordLinkKind::Reset => PasswordLinkPurpose::Reset,
+        };
+    }
+
     private function session(User $user, Principal $principal): CurrentSession
     {
         return new CurrentSession(new SessionUser($user->displayName, $user->email), $principal->permissionNames);
@@ -451,6 +583,7 @@ final class AccessFacade
             $this->persistence,
             $this->clock,
             $this->logger,
+            $this->configuration,
             self::names($this->permissions),
             self::names($this->alwaysGrantedPermissions),
             $this->permissionSources,
