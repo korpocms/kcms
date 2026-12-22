@@ -17,6 +17,7 @@ enum MembersPermission: string implements Permission
     case Manage = 'members.manage';
     case Create = 'members.create';
     case ManageStatusChanges = 'members.statusChanges.manage';
+    case OwnManage = 'members.own.manage';
 
     public function permissionName(): string
     {
@@ -49,6 +50,7 @@ enum MembersPermission: string implements Permission
             self::Manage => 'Mitglieder bearbeiten',
             self::Create => 'Mitglieder anlegen',
             self::ManageStatusChanges => 'Statuswechsel verwalten',
+            self::OwnManage => 'Eigenes Profil bearbeiten',
         };
     }
 
@@ -62,6 +64,7 @@ enum MembersPermission: string implements Permission
             self::Manage => 'Mitgliedsdaten und Status ändern und Mitglieder löschen.',
             self::Create => 'Neue Mitglieder anlegen.',
             self::ManageStatusChanges => 'Statuswechsel eintragen, korrigieren und entfernen.',
+            self::OwnManage => 'Spitzname, Geburt, Vita, Kontaktdaten, Adressen und Foto des eigenen Mitglieds ändern.',
         };
     }
 
@@ -81,7 +84,7 @@ enum MembersPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::Manage => [self::View],
+            self::Manage => [self::View, self::OwnManage],
             default => [],
         };
     }

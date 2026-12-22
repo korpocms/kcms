@@ -13,6 +13,7 @@ use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KvProfileView;
 use Kcms\Features\Kartellverband\Domain\PublicApi\ProfileDenied as KvProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\AccountMember;
+use Kcms\Features\Members\Domain\PublicApi\AddressView;
 use Kcms\Features\Members\Domain\PublicApi\Directory;
 use Kcms\Features\Members\Domain\PublicApi\DirectoryPerson;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
@@ -20,6 +21,9 @@ use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
+use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
+use Kcms\Features\Members\Domain\PublicApi\SaveProfileRefused;
+use Kcms\Features\Members\Domain\PublicApi\StatusHistoryEntry;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
@@ -163,6 +167,41 @@ final class MemberProfileTest extends DatabaseTestCase
         self::assertFalse($viewed->canEdit);
         self::assertTrue($edited->canEdit);
         self::assertInstanceOf(KvProfileDenied::class, $editor->profile($this->other));
+    }
+
+    public function testTheOwnProfileDataNeedsTheOwnPermission(): void
+    {
+        $saved = $this->members($this->caller(['members.own.manage']))->saveProfile(
+            $this->own,
+            ' Kiste ',
+            '2003-03-14',
+            'Münster',
+            'Studiert **Maschinenbau**.',
+            'karl@example.org',
+            '+49 151 2345678',
+            '',
+            [new AddressView('Heimatanschrift', null, 'Lindenweg', '12', '59269', 'Beckum', 'Nordrhein-Westfalen', 'de', 51.7556, 8.0405)],
+        );
+
+        self::assertInstanceOf(MemberProfile::class, $saved);
+        self::assertSame(['Kiste', '2003-03-14', null, true], [$saved->nickname, $saved->birthDate, $saved->phone, $saved->canEdit]);
+        self::assertSame(['Heimatanschrift', 'DE', 51.7556], [$saved->addresses[0]->label, $saved->addresses[0]->countryCode, $saved->addresses[0]->latitude]);
+        self::assertSame([['Profilstatus', '2020-01-01']], array_map(static fn (StatusHistoryEntry $entry): array => [$entry->statusName, $entry->since], $saved->statusHistory));
+        self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller([]))->saveProfile($this->own, null, null, null, null, null, null, null, []));
+        self::assertInstanceOf(SaveProfileDenied::class, $this->members($this->caller(['members.own.manage']))->saveProfile($this->other, null, null, null, null, null, null, null, []));
+        self::assertInstanceOf(MemberProfile::class, $this->members($this->admin())->saveProfile($this->other, 'Kurti', null, null, null, null, null, null, []));
+    }
+
+    public function testInvalidProfileDataIsRefused(): void
+    {
+        $members = $this->members($this->admin());
+        $address = new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'DE', null, null);
+
+        self::assertSame(SaveProfileRefused::InvalidEmail, $members->saveProfile($this->other, null, null, null, null, 'kein-mail', null, null, []));
+        self::assertSame(SaveProfileRefused::InvalidBirthDate, $members->saveProfile($this->other, null, '2003-02-30', null, null, null, null, null, []));
+        self::assertSame(SaveProfileRefused::TooManyAddresses, $members->saveProfile($this->other, null, null, null, null, null, null, null, [$address, $address, $address, $address, $address]));
+        self::assertSame(SaveProfileRefused::InvalidAddress, $members->saveProfile($this->other, null, null, null, null, null, null, null, [new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'Deutschland', null, null)]));
+        self::assertSame(SaveProfileRefused::UnknownMember, $members->saveProfile('missing', null, null, null, null, null, null, null, []));
     }
 
     /**

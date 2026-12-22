@@ -32,16 +32,20 @@ use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccou
 use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
 use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
 use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
+use Kcms\Features\Members\Domain\Internal\ProfileDataFailure as ServiceProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\RemoveStatusChangeFailure as ServiceRemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\ReorderStatusesFailure as ServiceReorderStatusesFailure;
 use Kcms\Features\Members\Domain\Internal\SaveDatesFailure as ServiceSaveDatesFailure;
 use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMemberFailure;
+use Kcms\Features\Members\Domain\Internal\SaveProfileDataFailure as ServiceSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Internal\StatusesFailure as ServiceStatusesFailure;
 use Kcms\Features\Members\Domain\Internal\UpdateStatusChangeFailure as ServiceUpdateStatusChangeFailure;
+use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
+use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Psr\Log\LoggerInterface;
 
@@ -425,13 +429,97 @@ final class MembersFacade
             }
         }
         $status = null;
+        $names = [];
         foreach ($statuses as $candidate) {
+            $names[$candidate->id] = $candidate->displayName;
             if ($candidate->id === $statusId) {
                 $status = $candidate->displayName;
             }
         }
+        $data = $members->profileData($id);
+        $changes = $members->statusChanges($id);
+        if ($data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
+            return ProfileRefused::DatabaseFailed;
+        }
 
-        return new MemberProfile($id, self::name($member), $status, $isOwn);
+        return new MemberProfile(
+            $id,
+            self::name($member),
+            $status,
+            $isOwn,
+            $data->nickname,
+            $data->birthDate,
+            $data->birthPlace,
+            $data->vita,
+            $data->email,
+            $data->mobile,
+            $data->phone,
+            array_map(self::addressView(...), $data->addresses),
+            array_map(static fn (StatusChange $change): StatusHistoryEntry => new StatusHistoryEntry($names[$change->statusId] ?? '', $change->since), $changes),
+            null !== $data->photoType,
+            $principal->holds($isOwn ? MembersPermission::OwnManage : MembersPermission::Manage),
+        );
+    }
+
+    /**
+     * Saves the profile data of a member: Spitzname, birth, Vita, contact
+     * data, and up to four addresses. The own member needs
+     * members.own.manage, any other members.manage.
+     *
+     * @param list<AddressView> $addresses
+     */
+    #[\NoDiscard]
+    public function saveProfile(
+        string $memberId,
+        ?string $nickname,
+        ?string $birthDate,
+        ?string $birthPlace,
+        ?string $vita,
+        ?string $email,
+        ?string $mobile,
+        ?string $phone,
+        array $addresses,
+    ): MemberProfile|SaveProfileFailure {
+        $principal = $this->security->principal();
+        $isOwn = in_array(self::OWN_MEMBER_GROUP.$memberId, $principal->groupReferences, true);
+        $denied = $this->security->require($isOwn ? MembersPermission::OwnManage : MembersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveProfileDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->members()->saveProfileData($memberId, new ProfileData(
+            $nickname,
+            $birthDate,
+            $birthPlace,
+            $vita,
+            $email,
+            $mobile,
+            $phone,
+            array_map(
+                static fn (AddressView $address): Address => new Address($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude),
+                $addresses,
+            ),
+        ));
+        if (null !== $refused) {
+            return match ($refused) {
+                ServiceSaveProfileDataFailure::UnknownMember => SaveProfileRefused::UnknownMember,
+                ServiceSaveProfileDataFailure::InvalidEmail => SaveProfileRefused::InvalidEmail,
+                ServiceSaveProfileDataFailure::InvalidBirthDate => SaveProfileRefused::InvalidBirthDate,
+                ServiceSaveProfileDataFailure::TooManyAddresses => SaveProfileRefused::TooManyAddresses,
+                ServiceSaveProfileDataFailure::InvalidAddress => SaveProfileRefused::InvalidAddress,
+                ServiceSaveProfileDataFailure::TooLong => SaveProfileRefused::TooLong,
+                ServiceSaveProfileDataFailure::DatabaseFailed => SaveProfileRefused::DatabaseFailed,
+            };
+        }
+        $profile = $this->profile($memberId);
+        if ($profile instanceof ProfileFailure) {
+            return match (true) {
+                $profile instanceof ProfileDenied => new SaveProfileDenied($profile->principalIsAnonymous),
+                ProfileRefused::DatabaseFailed === $profile => SaveProfileRefused::DatabaseFailed,
+                default => SaveProfileRefused::UnknownMember,
+            };
+        }
+
+        return $profile;
     }
 
     #[\NoDiscard]
@@ -759,6 +847,11 @@ final class MembersFacade
             $member->leftAt,
             $member->diedAt,
         );
+    }
+
+    private static function addressView(Address $address): AddressView
+    {
+        return new AddressView($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude);
     }
 
     private static function statusView(MemberStatus $status): StatusView

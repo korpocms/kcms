@@ -19,6 +19,7 @@ use Kcms\Features\Members\Presentation\Api\Controllers\MembersGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\ProfileGetController;
+use Kcms\Features\Members\Presentation\Api\Controllers\ProfileSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesAddController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesRemoveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesUpdateController;
@@ -41,6 +42,7 @@ final readonly class MembersApiEntry implements ApiRoutes
         $operations->register('v1/members.dates.save', fn (): OperationHandler => new DatesSaveController($this->members));
         $operations->register('v1/members.get', fn (): OperationHandler => new MembersGetController($this->members));
         $operations->register('v1/members.profile.get', fn (): OperationHandler => new ProfileGetController($this->members));
+        $operations->register('v1/members.profile.save', fn (): OperationHandler => new ProfileSaveController($this->members));
         $operations->register('v1/members.save', fn (): OperationHandler => new MembersSaveController($this->members));
         $operations->register('v1/members.delete', fn (): OperationHandler => new MembersDeleteController($this->members));
         $operations->register('v1/members.statusChanges.add', fn (): OperationHandler => new StatusChangesAddController($this->members));

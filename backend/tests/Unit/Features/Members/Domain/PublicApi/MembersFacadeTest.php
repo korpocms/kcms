@@ -42,6 +42,7 @@ use Kcms\Features\Members\Domain\PublicApi\SaveMemberDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberFieldsRefused;
 use Kcms\Features\Members\Domain\PublicApi\SaveMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
 use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
@@ -115,6 +116,8 @@ final class MembersFacadeTest extends TestCase
         yield 'accountChoices' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->accountChoices()) instanceof AccountChoicesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'linkAccount' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->linkAccount('m-1', 'u-1')) instanceof LinkAccountDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveProfile' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveProfile('m-1', null, null, null, null, null, null, null, [])) instanceof SaveProfileDenied ? $denied->principalIsAnonymous : null];
 
         yield 'member' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->member('m-1')) instanceof MemberDenied ? $denied->principalIsAnonymous : null];
 

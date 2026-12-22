@@ -6,6 +6,7 @@ export const MembersPermission = {
   Manage: "members.manage",
   Create: "members.create",
   ManageStatusChanges: "members.statusChanges.manage",
+  OwnManage: "members.own.manage",
 } as const;
 
 export type MembersPermission =
@@ -17,4 +18,5 @@ export const membersPermissionIsAlwaysGranted = {
   "members.manage": false,
   "members.create": false,
   "members.statusChanges.manage": false,
+  "members.own.manage": false,
 } as const satisfies Record<MembersPermission, boolean>;

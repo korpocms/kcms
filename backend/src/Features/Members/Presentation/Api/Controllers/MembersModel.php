@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Members\Domain\PublicApi\AddressView;
 use Kcms\Features\Members\Domain\PublicApi\FieldGroupView;
 use Kcms\Features\Members\Domain\PublicApi\FieldValueRefused;
 use Kcms\Features\Members\Domain\PublicApi\FieldValueRejection;
@@ -12,7 +13,9 @@ use Kcms\Features\Members\Domain\PublicApi\FieldView;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MemberProfile as MemberProfileView;
 use Kcms\Features\Members\Domain\PublicApi\StatusChangeView;
+use Kcms\Features\Members\Domain\PublicApi\StatusHistoryEntry as StatusHistoryEntryView;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
+use Kcms\Features\Members\Presentation\Api\Models\Address;
 use Kcms\Features\Members\Presentation\Api\Models\Member;
 use Kcms\Features\Members\Presentation\Api\Models\MemberField;
 use Kcms\Features\Members\Presentation\Api\Models\MemberFieldGroup;
@@ -21,6 +24,7 @@ use Kcms\Features\Members\Presentation\Api\Models\MemberProfile;
 use Kcms\Features\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Features\Members\Presentation\Api\Models\Status;
 use Kcms\Features\Members\Presentation\Api\Models\StatusChange;
+use Kcms\Features\Members\Presentation\Api\Models\StatusHistoryEntry;
 
 /**
  * Maps members, statuses, and refused changes to the API (ADR 032).
@@ -45,7 +49,42 @@ final class MembersModel
 
     public static function profile(MemberProfileView $profile): MemberProfile
     {
-        return new MemberProfile($profile->id, $profile->name, $profile->status, $profile->isOwn);
+        return new MemberProfile(
+            $profile->id,
+            $profile->name,
+            $profile->status,
+            $profile->isOwn,
+            $profile->nickname,
+            $profile->birthDate,
+            $profile->birthPlace,
+            $profile->vita,
+            $profile->email,
+            $profile->mobile,
+            $profile->phone,
+            array_map(
+                static fn (AddressView $address): Address => new Address($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude),
+                $profile->addresses,
+            ),
+            array_map(static fn (StatusHistoryEntryView $entry): StatusHistoryEntry => new StatusHistoryEntry($entry->statusName, $entry->since), $profile->statusHistory),
+            $profile->hasPhoto,
+            $profile->canEdit,
+        );
+    }
+
+    /**
+     * The address of the API as one of the domain's.
+     */
+    public static function addressView(Address $address): AddressView
+    {
+        return new AddressView($address->label, $address->supplement, $address->street, $address->houseNumber, $address->postcode, $address->city, $address->region, $address->countryCode, $address->latitude, $address->longitude);
+    }
+
+    /**
+     * The business error of a refused value of the profile data.
+     */
+    public static function profileRejected(MembersErrorCode $code): Problem
+    {
+        return Problem::businessError($code->value, 'A value of the profile data was refused.');
     }
 
     public static function status(StatusView $status): Status

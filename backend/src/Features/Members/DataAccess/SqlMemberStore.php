@@ -8,8 +8,10 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
+use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
@@ -23,10 +25,12 @@ use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
+use Kcms\Features\Members\Domain\Ports\ProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\RemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\ReorderStatusesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveDatesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveMemberFailure;
+use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure;
@@ -53,6 +57,12 @@ final readonly class SqlMemberStore implements MemberStore
     private const string COLUMNS = 'm.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at, (
             SELECT MIN(j.since) FROM members_member_status j WHERE j.member_id = m.id
         ) AS joined_on';
+
+    /** The address slots of a member, each a fixed group of columns. */
+    private const int ADDRESS_SLOTS = 4;
+
+    /** The columns of one address slot, after the prefix address<slot>_. */
+    private const array ADDRESS_PARTS = ['label', 'supplement', 'street', 'house_number', 'postcode', 'city', 'region', 'country_code', 'latitude', 'longitude'];
 
     public function __construct(
         private Persistence $persistence,
@@ -116,6 +126,79 @@ final readonly class SqlMemberStore implements MemberStore
         return $this->execute('Member dates not saved', 'UPDATE members_member SET left_at = ?, died_at = ? WHERE id = ?', [$leftAt, $diedAt, $memberId])
             ? null
             : SaveDatesFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function profileData(string $memberId): ProfileData|ProfileDataFailure
+    {
+        $rows = $this->fetchAll('Profile data not read', 'SELECT nickname, birth_date, birth_place, vita, email, mobile, phone, photo_type, '.self::addressColumns().' FROM members_member WHERE id = ?', [$memberId]);
+        if (null === $rows) {
+            return ProfileDataFailure::DatabaseFailed;
+        }
+        $row = $rows[0] ?? [];
+        $addresses = [];
+        for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
+            $label = self::optional($row, "address{$slot}_label");
+            if (null !== $label) {
+                $latitude = self::optional($row, "address{$slot}_latitude");
+                $longitude = self::optional($row, "address{$slot}_longitude");
+                $addresses[] = new Address(
+                    $label,
+                    self::optional($row, "address{$slot}_supplement"),
+                    self::optional($row, "address{$slot}_street") ?? '',
+                    self::optional($row, "address{$slot}_house_number"),
+                    self::optional($row, "address{$slot}_postcode") ?? '',
+                    self::optional($row, "address{$slot}_city") ?? '',
+                    self::optional($row, "address{$slot}_region"),
+                    self::optional($row, "address{$slot}_country_code") ?? '',
+                    null === $latitude ? null : (float) $latitude,
+                    null === $longitude ? null : (float) $longitude,
+                );
+            }
+        }
+
+        return new ProfileData(
+            self::optional($row, 'nickname'),
+            self::optional($row, 'birth_date'),
+            self::optional($row, 'birth_place'),
+            self::optional($row, 'vita'),
+            self::optional($row, 'email'),
+            self::optional($row, 'mobile'),
+            self::optional($row, 'phone'),
+            $addresses,
+            self::optional($row, 'photo_type'),
+        );
+    }
+
+    #[\NoDiscard]
+    public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure
+    {
+        $assignments = ['nickname = ?', 'birth_date = ?', 'birth_place = ?', 'vita = ?', 'email = ?', 'mobile = ?', 'phone = ?'];
+        $parameters = [$data->nickname, $data->birthDate, $data->birthPlace, $data->vita, $data->email, $data->mobile, $data->phone];
+        for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
+            $address = $data->addresses[$slot - 1] ?? null;
+            foreach (self::ADDRESS_PARTS as $part) {
+                $assignments[] = "address{$slot}_{$part} = ?";
+            }
+            array_push(
+                $parameters,
+                $address?->label,
+                $address?->supplement,
+                $address?->street,
+                $address?->houseNumber,
+                $address?->postcode,
+                $address?->city,
+                $address?->region,
+                $address?->countryCode,
+                null === $address?->latitude ? null : (string) $address->latitude,
+                null === $address?->longitude ? null : (string) $address->longitude,
+            );
+        }
+        $parameters[] = $memberId;
+
+        return $this->execute('Profile data not saved', 'UPDATE members_member SET '.implode(', ', $assignments).' WHERE id = ?', $parameters)
+            ? null
+            : SaveProfileDataFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]
@@ -294,6 +377,18 @@ final readonly class SqlMemberStore implements MemberStore
     private static function optional(array $row, string $column): ?string
     {
         return null === ($row[$column] ?? null) ? null : self::string($row, $column);
+    }
+
+    private static function addressColumns(): string
+    {
+        $columns = [];
+        for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
+            foreach (self::ADDRESS_PARTS as $part) {
+                $columns[] = "address{$slot}_{$part}";
+            }
+        }
+
+        return implode(', ', $columns);
     }
 
     /**

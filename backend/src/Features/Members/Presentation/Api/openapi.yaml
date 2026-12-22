@@ -149,6 +149,38 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.profile.save:
+    post:
+      operationId: v1/members.profile.save
+      summary: Save a member's profile data.
+      description: >-
+        Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.manage. Returns the whole profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberProfileInput"
+      responses:
+        "200":
+          description: The saved profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.save:
     post:
       operationId: v1/members.save
@@ -592,6 +624,11 @@ components:
         - 8
         - 9
         - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -603,6 +640,11 @@ components:
         - UnknownStatusChange
         - StatusChangeDateTaken
         - NoOwnMember
+        - InvalidEmail
+        - InvalidBirthDate
+        - TooManyAddresses
+        - InvalidAddress
+        - TooLong
     MembersDone:
       type: object
       description: The operation succeeded.
@@ -632,7 +674,7 @@ components:
       additionalProperties: false
     MemberProfile:
       type: object
-      description: The frame of a member's profile page (ADR 036).
+      description: A member's profile page (ADR 036) without the sections of other features.
       properties:
         id:
           type: string
@@ -646,12 +688,158 @@ components:
         isOwn:
           type: boolean
           description: Whether it is the member linked to the caller's account.
+        nickname:
+          $ref: "#/components/schemas/OptionalText"
+        birthDate:
+          $ref: "#/components/schemas/OptionalDate"
+        birthPlace:
+          $ref: "#/components/schemas/OptionalText"
+        vita:
+          $ref: "#/components/schemas/OptionalText"
+        email:
+          $ref: "#/components/schemas/OptionalText"
+        mobile:
+          $ref: "#/components/schemas/OptionalText"
+        phone:
+          $ref: "#/components/schemas/OptionalText"
+        addresses:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/Address"
+        statusHistory:
+          type: array
+          description: The member's statuses, oldest first.
+          items:
+            $ref: "#/components/schemas/StatusHistoryEntry"
+        hasPhoto:
+          type: boolean
+        canEdit:
+          type: boolean
+          description: Whether the caller may change the profile data. For UI visibility only (ADR 027).
       required:
         - id
         - name
         - status
         - isOwn
+        - nickname
+        - birthDate
+        - birthPlace
+        - vita
+        - email
+        - mobile
+        - phone
+        - addresses
+        - statusHistory
+        - hasPhoto
+        - canEdit
       additionalProperties: false
+    MemberProfileInput:
+      type: object
+      description: The profile data of a member; empty texts clear a field.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        nickname:
+          $ref: "#/components/schemas/OptionalText"
+        birthDate:
+          $ref: "#/components/schemas/OptionalDate"
+        birthPlace:
+          $ref: "#/components/schemas/OptionalText"
+        vita:
+          type:
+            - string
+            - "null"
+          maxLength: 20000
+        email:
+          $ref: "#/components/schemas/OptionalText"
+        mobile:
+          $ref: "#/components/schemas/OptionalText"
+        phone:
+          $ref: "#/components/schemas/OptionalText"
+        addresses:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/Address"
+      required:
+        - memberId
+        - nickname
+        - birthDate
+        - birthPlace
+        - vita
+        - email
+        - mobile
+        - phone
+        - addresses
+      additionalProperties: false
+    Address:
+      type: object
+      description: >-
+        An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; countryCode is ISO 3166-1 alpha-2.
+      properties:
+        label:
+          type: string
+          maxLength: 100
+        supplement:
+          $ref: "#/components/schemas/OptionalText"
+        street:
+          type: string
+          maxLength: 200
+        houseNumber:
+          $ref: "#/components/schemas/OptionalText"
+        postcode:
+          type: string
+          maxLength: 20
+        city:
+          type: string
+          maxLength: 100
+        region:
+          $ref: "#/components/schemas/OptionalText"
+        countryCode:
+          type: string
+          maxLength: 2
+        latitude:
+          type:
+            - number
+            - "null"
+        longitude:
+          type:
+            - number
+            - "null"
+      required:
+        - label
+        - supplement
+        - street
+        - houseNumber
+        - postcode
+        - city
+        - region
+        - countryCode
+        - latitude
+        - longitude
+      additionalProperties: false
+    StatusHistoryEntry:
+      type: object
+      description: A status a member has had from a day on.
+      properties:
+        statusName:
+          type: string
+        since:
+          type: string
+          format: date
+      required:
+        - statusName
+        - since
+      additionalProperties: false
+    OptionalText:
+      type:
+        - string
+        - "null"
+      maxLength: 254
+      description: A text, or null.
     MemberInput:
       type: object
       description: The names of a new or existing member.

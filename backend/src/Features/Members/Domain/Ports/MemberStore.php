@@ -6,6 +6,7 @@ namespace Kcms\Features\Members\Domain\Ports;
 
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
+use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 
 interface MemberStore
@@ -108,4 +109,17 @@ interface MemberStore
 
     #[\NoDiscard]
     public function deleteStatus(string $id): ?DeleteStatusFailure;
+
+    /**
+     * The profile data of an existing member; a member without any has
+     * empty data.
+     */
+    #[\NoDiscard]
+    public function profileData(string $memberId): ProfileData|ProfileDataFailure;
+
+    /**
+     * Saves every field of the profile data except the photo type.
+     */
+    #[\NoDiscard]
+    public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure;
 }

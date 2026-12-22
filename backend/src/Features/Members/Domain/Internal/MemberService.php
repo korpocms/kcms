@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
+use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
@@ -20,10 +22,12 @@ use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
+use Kcms\Features\Members\Domain\Ports\ProfileDataFailure as StoreProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\RemoveStatusChangeFailure as StoreRemoveStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\ReorderStatusesFailure as StoreReorderStatusesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveDatesFailure as StoreSaveDatesFailure;
 use Kcms\Features\Members\Domain\Ports\SaveMemberFailure as StoreSaveMemberFailure;
+use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure as StoreSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure as StoreSaveStatusFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure as StoreStatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
@@ -149,6 +153,39 @@ final readonly class MemberService
         }
 
         return $this->store->saveDates($memberId, $leftAt, $diedAt) instanceof StoreSaveDatesFailure ? SaveDatesFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * The profile data of an existing member; check the member first.
+     */
+    #[\NoDiscard]
+    public function profileData(string $memberId): ProfileData|ProfileDataFailure
+    {
+        $data = $this->store->profileData($memberId);
+
+        return $data instanceof StoreProfileDataFailure ? ProfileDataFailure::DatabaseFailed : $data;
+    }
+
+    /**
+     * Saves the profile data after trimming it; empty texts become null.
+     * The photo type stays as it is.
+     */
+    #[\NoDiscard]
+    public function saveProfileData(string $memberId, ProfileData $data): ?SaveProfileDataFailure
+    {
+        $member = $this->member($memberId);
+        if ($member instanceof MemberFailure) {
+            return match ($member) {
+                MemberFailure::UnknownMember => SaveProfileDataFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => SaveProfileDataFailure::DatabaseFailed,
+            };
+        }
+        $clean = $this->cleanProfileData($data);
+        if ($clean instanceof SaveProfileDataFailure) {
+            return $clean;
+        }
+
+        return $this->store->saveProfileData($memberId, $clean) instanceof StoreSaveProfileDataFailure ? SaveProfileDataFailure::DatabaseFailed : null;
     }
 
     /**
@@ -341,6 +378,78 @@ final readonly class MemberService
         }
 
         return $this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure ? DeleteStatusFailure::DatabaseFailed : null;
+    }
+
+    #[\NoDiscard]
+    private function cleanProfileData(ProfileData $data): ProfileData|SaveProfileDataFailure
+    {
+        if (count($data->addresses) > 4) {
+            return SaveProfileDataFailure::TooManyAddresses;
+        }
+        $email = self::text($data->email);
+        if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return SaveProfileDataFailure::InvalidEmail;
+        }
+        $birthDate = self::text($data->birthDate);
+        if (null !== $birthDate) {
+            $day = \DateTimeImmutable::createFromFormat('!Y-m-d', $birthDate);
+            if (false === $day || $day->format('Y-m-d') !== $birthDate || $birthDate > $this->today()) {
+                return SaveProfileDataFailure::InvalidBirthDate;
+            }
+        }
+        $addresses = [];
+        foreach ($data->addresses as $address) {
+            $clean = self::cleanAddress($address);
+            if ($clean instanceof SaveProfileDataFailure) {
+                return $clean;
+            }
+            $addresses[] = $clean;
+        }
+        $clean = new ProfileData(
+            self::text($data->nickname),
+            $birthDate,
+            self::text($data->birthPlace),
+            self::text($data->vita),
+            $email,
+            self::text($data->mobile),
+            self::text($data->phone),
+            $addresses,
+        );
+        $tooLong = mb_strlen($clean->nickname ?? '') > 100 || mb_strlen($clean->birthPlace ?? '') > 100
+            || mb_strlen($clean->vita ?? '') > 20000 || mb_strlen($clean->email ?? '') > 254
+            || mb_strlen($clean->mobile ?? '') > 50 || mb_strlen($clean->phone ?? '') > 50;
+
+        return $tooLong ? SaveProfileDataFailure::TooLong : $clean;
+    }
+
+    #[\NoDiscard]
+    private static function cleanAddress(Address $address): Address|SaveProfileDataFailure
+    {
+        $label = self::text($address->label);
+        $street = self::text($address->street);
+        $postcode = self::text($address->postcode);
+        $city = self::text($address->city);
+        $countryCode = strtoupper(self::text($address->countryCode) ?? '');
+        $hasCoordinates = null !== $address->latitude || null !== $address->longitude;
+        if (null === $label || null === $street || null === $postcode || null === $city || 1 !== preg_match('/^[A-Z]{2}$/D', $countryCode)) {
+            return SaveProfileDataFailure::InvalidAddress;
+        }
+        if ($hasCoordinates && (null === $address->latitude || null === $address->longitude || abs($address->latitude) > 90 || abs($address->longitude) > 180)) {
+            return SaveProfileDataFailure::InvalidAddress;
+        }
+        $clean = new Address($label, self::text($address->supplement), $street, self::text($address->houseNumber), $postcode, $city, self::text($address->region), $countryCode, $address->latitude, $address->longitude);
+        $tooLong = mb_strlen($clean->label) > 100 || mb_strlen($clean->supplement ?? '') > 200 || mb_strlen($clean->street) > 200
+            || mb_strlen($clean->houseNumber ?? '') > 20 || mb_strlen($clean->postcode) > 20 || mb_strlen($clean->city) > 100
+            || mb_strlen($clean->region ?? '') > 100;
+
+        return $tooLong ? SaveProfileDataFailure::TooLong : $clean;
+    }
+
+    private static function text(?string $value): ?string
+    {
+        $trimmed = trim($value ?? '');
+
+        return '' === $trimmed ? null : $trimmed;
     }
 
     private function today(): string

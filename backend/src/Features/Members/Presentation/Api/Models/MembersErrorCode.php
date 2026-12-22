@@ -21,4 +21,9 @@ enum MembersErrorCode: int
     case UnknownStatusChange = 8;
     case StatusChangeDateTaken = 9;
     case NoOwnMember = 10;
+    case InvalidEmail = 11;
+    case InvalidBirthDate = 12;
+    case TooManyAddresses = 13;
+    case InvalidAddress = 14;
+    case TooLong = 15;
 }

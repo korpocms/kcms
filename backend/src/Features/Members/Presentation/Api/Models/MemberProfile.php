@@ -11,11 +11,26 @@ namespace Kcms\Features\Members\Presentation\Api\Models;
  */
 final readonly class MemberProfile implements \JsonSerializable
 {
+    /**
+     * @param list<Address>            $addresses
+     * @param list<StatusHistoryEntry> $statusHistory
+     */
     public function __construct(
         public string $id,
         public string $name,
         public ?string $status,
         public bool $isOwn,
+        public ?string $nickname,
+        public ?string $birthDate,
+        public ?string $birthPlace,
+        public ?string $vita,
+        public ?string $email,
+        public ?string $mobile,
+        public ?string $phone,
+        public array $addresses,
+        public array $statusHistory,
+        public bool $hasPhoto,
+        public bool $canEdit,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -25,6 +40,17 @@ final readonly class MemberProfile implements \JsonSerializable
         $data->name = $this->name;
         $data->status = $this->status;
         $data->isOwn = $this->isOwn;
+        $data->nickname = $this->nickname;
+        $data->birthDate = $this->birthDate;
+        $data->birthPlace = $this->birthPlace;
+        $data->vita = $this->vita;
+        $data->email = $this->email;
+        $data->mobile = $this->mobile;
+        $data->phone = $this->phone;
+        $data->addresses = $this->addresses;
+        $data->statusHistory = $this->statusHistory;
+        $data->hasPhoto = $this->hasPhoto;
+        $data->canEdit = $this->canEdit;
 
         return $data;
     }

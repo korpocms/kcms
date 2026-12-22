@@ -101,6 +101,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.profile.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save a member's profile data.
+     * @description Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.manage. Returns the whole profile.
+     */
+    readonly post: operations["v1/members.profile.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.save": {
     readonly parameters: {
       readonly query?: never;
@@ -382,6 +402,19 @@ export interface components {
       readonly memberId: string;
       readonly accountId: string | null;
     };
+    /** @description An address split into the parts that geocoders such as Photon, OpenCage, Mapbox, and Google return. label is free text, such as Heimatanschrift; countryCode is ISO 3166-1 alpha-2. */
+    readonly Address: {
+      readonly label: string;
+      readonly supplement: components["schemas"]["OptionalText"];
+      readonly street: string;
+      readonly houseNumber: components["schemas"]["OptionalText"];
+      readonly postcode: string;
+      readonly city: string;
+      readonly region: components["schemas"]["OptionalText"];
+      readonly countryCode: string;
+      readonly latitude: number | null;
+      readonly longitude: number | null;
+    };
     /** @description The people of the association with the statuses they refer to. */
     readonly Directory: {
       readonly people: readonly components["schemas"]["DirectoryPerson"][];
@@ -469,7 +502,7 @@ export interface components {
     readonly MemberList: {
       readonly members: readonly components["schemas"]["MemberSummary"][];
     };
-    /** @description The frame of a member's profile page (ADR 036). */
+    /** @description A member's profile page (ADR 036) without the sections of other features. */
     readonly MemberProfile: {
       readonly id: string;
       readonly name: string;
@@ -477,6 +510,31 @@ export interface components {
       readonly status: string | null;
       /** @description Whether it is the member linked to the caller's account. */
       readonly isOwn: boolean;
+      readonly nickname: components["schemas"]["OptionalText"];
+      readonly birthDate: components["schemas"]["OptionalDate"];
+      readonly birthPlace: components["schemas"]["OptionalText"];
+      readonly vita: components["schemas"]["OptionalText"];
+      readonly email: components["schemas"]["OptionalText"];
+      readonly mobile: components["schemas"]["OptionalText"];
+      readonly phone: components["schemas"]["OptionalText"];
+      readonly addresses: readonly components["schemas"]["Address"][];
+      /** @description The member's statuses, oldest first. */
+      readonly statusHistory: readonly components["schemas"]["StatusHistoryEntry"][];
+      readonly hasPhoto: boolean;
+      /** @description Whether the caller may change the profile data. For UI visibility only (ADR 027). */
+      readonly canEdit: boolean;
+    };
+    /** @description The profile data of a member; empty texts clear a field. */
+    readonly MemberProfileInput: {
+      readonly memberId: string;
+      readonly nickname: components["schemas"]["OptionalText"];
+      readonly birthDate: components["schemas"]["OptionalDate"];
+      readonly birthPlace: components["schemas"]["OptionalText"];
+      readonly vita: string | null;
+      readonly email: components["schemas"]["OptionalText"];
+      readonly mobile: components["schemas"]["OptionalText"];
+      readonly phone: components["schemas"]["OptionalText"];
+      readonly addresses: readonly components["schemas"]["Address"][];
     };
     /** @description Names one member. */
     readonly MemberReference: {
@@ -499,6 +557,8 @@ export interface components {
      * @description A day, YYYY-MM-DD, or null.
      */
     readonly OptionalDate: string | null;
+    /** @description A text, or null. */
+    readonly OptionalText: string | null;
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
       /** @description A URI reference that identifies the problem type. */
@@ -553,6 +613,12 @@ export interface components {
       readonly memberId: string;
       readonly changeId: string;
       readonly statusId: string;
+      /** Format: date */
+      readonly since: string;
+    };
+    /** @description A status a member has had from a day on. */
+    readonly StatusHistoryEntry: {
+      readonly statusName: string;
       /** Format: date */
       readonly since: string;
     };
@@ -763,6 +829,42 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
       /** @description MembersErrorCode UnknownMember: no member has this ID. NoOwnMember: the ID is null and no member is linked to the caller's account. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/members.profile.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberProfileInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved profile. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MemberProfile"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

@@ -9,7 +9,7 @@ Manage:
   name: members.manage
   label: Mitglieder bearbeiten
   description: Mitgliedsdaten und Status ändern und Mitglieder löschen.
-  implies: [View]
+  implies: [View, OwnManage]
 Create:
   name: members.create
   label: Mitglieder anlegen
@@ -22,3 +22,10 @@ ManageStatusChanges:
   name: members.statusChanges.manage
   label: Statuswechsel verwalten
   description: Statuswechsel eintragen, korrigieren und entfernen.
+# The profile data of the own member (ADR 036): Spitzname, birth, Vita,
+# contact data, addresses, and photo. Names and status stay with
+# members.manage. Who holds it is configured by administrators.
+OwnManage:
+  name: members.own.manage
+  label: Eigenes Profil bearbeiten
+  description: Spitzname, Geburt, Vita, Kontaktdaten, Adressen und Foto des eigenen Mitglieds ändern.
