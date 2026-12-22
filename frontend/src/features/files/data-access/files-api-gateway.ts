@@ -25,6 +25,7 @@ const UNKNOWN_DIRECTORY = 1;
 const INVALID_NAME = 2;
 const NAME_TAKEN = 3;
 const INSUFFICIENT_SPACE = 4;
+const MAINTENANCE_IN_PROGRESS = 5;
 
 /** The address below which the files' content is delivered. */
 const CONTENT_PATH = "/content/files";
@@ -119,6 +120,8 @@ function refusal(
       return { kind: "refused", reason: "invalidName" };
     case INSUFFICIENT_SPACE:
       return { kind: "refused", reason: "noSpace" };
+    case MAINTENANCE_IN_PROGRESS:
+      return { kind: "refused", reason: "backup" };
     default:
       throw error;
   }

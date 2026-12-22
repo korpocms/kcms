@@ -5,11 +5,13 @@ import {
   useFormat,
 } from "../../../../core/i18n/public-api/format";
 import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import {
   AtomMenu,
   type MenuAction,
 } from "../../../../design-system/atoms/menu/atom-menu.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type {
   TableColumn,
   TableRow,
@@ -22,6 +24,7 @@ import {
   MolUploadArea,
 } from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
 import type { UploadAreaUploadState } from "../../../../design-system/molecules/upload-area/state/upload-area-state.ts";
+import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolIconLabel } from "../../../../design-system/molecules/icon-label/mol-icon-label.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
@@ -73,7 +76,8 @@ export type FilesSort = {
 
 /**
  * Why an upload failed: a name the directory has already, a refusal of
- * the API, larger than uploadLimit, or another error.
+ * the API, such as a backup that refuses replacing, larger than
+ * uploadLimit, cancelled at a name conflict, or another error.
  */
 export type UploadProblem =
   | "nameTaken"
@@ -82,7 +86,15 @@ export type UploadProblem =
   | "noSpace"
   | "gone"
   | "maintenance"
+  | "backup"
+  | "cancelled"
   | "failed";
+
+/**
+ * What the user decided about a file whose name the directory has
+ * already: replace the existing file, keep both, or not upload it.
+ */
+export type ConflictDecision = "replace" | "keepBoth" | "cancel";
 
 /**
  * A file the user chose to upload, and how its upload stands.
@@ -146,6 +158,20 @@ export type FilesState = {
         readonly name: string;
         readonly problem: NameProblem;
       };
+  /**
+   * A name conflict of an upload to decide: the file's name, whether the
+   * existing entry is a file, which may be replaced, or a directory,
+   * which may not, and whether the decision may apply to the other files
+   * of the same upload, and does.
+   */
+  readonly conflict:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "asking";
+        readonly name: string;
+        readonly existing: "file" | "directory";
+        readonly applyToAll: "unavailable" | "off" | "on";
+      };
   readonly busy: ButtonState;
 };
 
@@ -158,6 +184,9 @@ type Props = {
   onViewFile: (id: string) => void;
   onDownloadFile: (id: string) => void;
   onUpload: (files: readonly File[]) => void;
+  onReplaceFile: (id: string) => void;
+  onConflictDecision: (decision: ConflictDecision) => void;
+  onApplyToAllChange: (applyToAll: boolean) => void;
   onCreate: () => void;
   onNameChange: (name: string) => void;
   onDialogSubmit: () => void;
@@ -178,7 +207,8 @@ const CELLS = {
 /**
  * The Dateiablage: the Ablagen the user may read, or the directories and
  * files of one, with uploads by button or by dropping files on the list,
- * and the dialog that creates a directory.
+ * the question what to do with a name the directory has already, and the
+ * dialog that creates a directory.
  */
 export function FilesView(props: Props): ReactElement {
   const messages = useMessages(filesMessages);
@@ -224,6 +254,7 @@ export function FilesView(props: Props): ReactElement {
                 page.list,
                 page.rows,
                 rootsEmpty(page.create, props, messages),
+                "read",
                 props,
                 messages,
                 format,
@@ -272,12 +303,14 @@ export function FilesView(props: Props): ReactElement {
                   page.list,
                   page.rows,
                   directoryEmpty(page.access, messages),
+                  page.access,
                   props,
                   messages,
                   format,
                 )}
               </MolUploadArea>
               {dialog(props, messages)}
+              {conflictDialog(props, messages)}
             </>
           }
         />
@@ -306,6 +339,7 @@ function table(
   list: "empty" | "loaded",
   rows: readonly FileRowItem[],
   empty: ReactNode,
+  access: "write" | "read",
   props: Props,
   messages: Messages,
   format: Format,
@@ -314,7 +348,7 @@ function table(
     <OrgDataTable
       label={label}
       columns={columns(messages)}
-      rows={rows.map((row) => tableRow(row, props, messages, format))}
+      rows={rows.map((row) => tableRow(row, access, props, messages, format))}
       state={list}
       loadingLabel={messages.loading}
       empty={empty}
@@ -344,6 +378,7 @@ function sortColumn(column: string): FilesSort["column"] {
 
 function tableRow(
   row: FileRowItem,
+  access: "write" | "read",
   props: Props,
   messages: Messages,
   format: Format,
@@ -378,7 +413,10 @@ function tableRow(
       <AtomMenu
         key={CELLS.actions}
         label={messages.rowActions(row.name)}
-        groups={[menuActions(row, props, messages)]}
+        groups={[
+          menuActions(row, props, messages),
+          writeActions(row, access, props, messages),
+        ]}
       />,
     ],
   };
@@ -434,6 +472,34 @@ function menuActions(
           ];
         case false:
           return [download];
+      }
+  }
+}
+
+/**
+ * The changes a writer may make to a row; none for a reader.
+ */
+function writeActions(
+  row: FileRowItem,
+  access: "write" | "read",
+  props: Props,
+  messages: Messages,
+): readonly MenuAction[] {
+  switch (access) {
+    case "read":
+      return [];
+    case "write":
+      switch (row.kind) {
+        case "directory":
+          return [];
+        case "file":
+          return [
+            {
+              id: "replace",
+              label: messages.replace,
+              onAction: () => props.onReplaceFile(row.id),
+            },
+          ];
       }
   }
 }
@@ -639,6 +705,10 @@ function uploadProblem(
       return messages.upload.gone;
     case "maintenance":
       return messages.upload.maintenance;
+    case "backup":
+      return messages.upload.backup;
+    case "cancelled":
+      return messages.upload.cancelled;
     case "failed":
       return messages.upload.failed;
   }
@@ -662,6 +732,95 @@ function dialog(props: Props, messages: Messages): ReactNode {
         state.dialog,
         props,
         messages,
+      );
+  }
+}
+
+/**
+ * Asks what to do with a file whose name the directory has already.
+ * Replace is offered only over a file; the checkbox applies the answer to
+ * the other files of the same upload.
+ */
+function conflictDialog(props: Props, messages: Messages): ReactNode {
+  const conflict = props.state.conflict;
+  switch (conflict.kind) {
+    case "none":
+      return null;
+    case "asking":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.conflict.title(conflict.name)}
+          description={conflictDescription(conflict.existing, messages)}
+          onClose={() => props.onConflictDecision("cancel")}
+          footer={
+            <>
+              <AtomButton
+                label={messages.conflict.cancel}
+                appearance="quiet"
+                onPress={() => props.onConflictDecision("cancel")}
+              />
+              <AtomButton
+                label={messages.conflict.keepBoth}
+                appearance="secondary"
+                onPress={() => props.onConflictDecision("keepBoth")}
+              />
+              {replaceButton(conflict.existing, props, messages)}
+            </>
+          }
+        >
+          {applyToAllField(conflict.applyToAll, props, messages)}
+        </AtomModal>
+      );
+  }
+}
+
+function conflictDescription(
+  existing: "file" | "directory",
+  messages: Messages,
+): string {
+  switch (existing) {
+    case "file":
+      return messages.conflict.file;
+    case "directory":
+      return messages.conflict.directory;
+  }
+}
+
+function replaceButton(
+  existing: "file" | "directory",
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (existing) {
+    case "file":
+      return (
+        <AtomButton
+          label={messages.conflict.replace}
+          onPress={() => props.onConflictDecision("replace")}
+        />
+      );
+    case "directory":
+      return null;
+  }
+}
+
+function applyToAllField(
+  applyToAll: "unavailable" | "off" | "on",
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (applyToAll) {
+    case "unavailable":
+      return undefined;
+    case "off":
+    case "on":
+      return (
+        <MolCheckboxField
+          label={messages.conflict.applyToAll}
+          isSelected={applyToAll === "on"}
+          onChange={props.onApplyToAllChange}
+        />
       );
   }
 }

@@ -30,6 +30,7 @@ export const filesMessages = defineCatalog({
     open: "Öffnen",
     openInBrowser: "Im Browser öffnen",
     download: "Herunterladen",
+    replace: "Ersetzen …",
     roots: {
       emptyTitle: "Keine Ablage",
       emptyMessage: "Du hast noch keinen Zugriff auf eine Ablage.",
@@ -59,7 +60,20 @@ export const filesMessages = defineCatalog({
       gone: "Diesen Ordner gibt es nicht mehr.",
       maintenance:
         "KCMS wird gerade aktualisiert. Bitte versuche es gleich noch einmal.",
+      backup:
+        "Gerade läuft eine Sicherung. Ersetzen ist danach wieder möglich.",
+      cancelled: "Nicht hochgeladen.",
       failed: "Das Hochladen hat nicht geklappt. Bitte versuche es erneut.",
+    },
+    conflict: {
+      title: (name: string) => `„${name}“ gibt es hier schon.`,
+      file: "Ersetzen überschreibt die vorhandene Datei. Beide behalten speichert die neue Datei mit einer Nummer im Namen.",
+      directory:
+        "So heißt hier ein Ordner, und ein Ordner wird nie ersetzt. Beide behalten speichert die neue Datei mit einer Nummer im Namen.",
+      replace: "Ersetzen",
+      keepBoth: "Beide behalten",
+      cancel: "Abbrechen",
+      applyToAll: "Für alle weiteren Konflikte übernehmen",
     },
     form: {
       name: "Name",

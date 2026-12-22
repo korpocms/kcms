@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type {
+  FileConflictChoice,
   FileCreateOutcome,
   FileEntry,
   FileListing,
@@ -13,6 +14,7 @@ import type {
   FileUploadOutcome,
 } from "../../domain/public-api/files-facade";
 import type {
+  ConflictDecision,
   FileRowItem,
   FilesSort,
   FilesState,
@@ -20,6 +22,7 @@ import type {
   UploadItem,
   UploadProblem,
 } from "../views/files-view";
+import { pickFile } from "./pick-file";
 
 /**
  * Every query of the Dateiablage starts with this key, so a change can
@@ -46,11 +49,25 @@ export type FilesNavigation = {
 type Dialog = FilesState["dialog"];
 
 /**
+ * A file on its way into a directory. batch groups the files the user
+ * added together, so a decision about one name conflict can apply to the
+ * others of the batch.
+ */
+type PendingUpload = {
+  readonly id: string;
+  readonly batch: number;
+  readonly file: File;
+  readonly target: string;
+};
+
+/**
  * The state and the actions of the Dateiablage at the directory, or at
  * the top for null; missing when the directory does not exist or the
  * user may not read it, which look the same (ADR 039). canCreateRoot
  * offers new Ablagen to holders of files.manage. Uploads run one after
  * another; a file larger than the host accepts fails without being sent.
+ * A name the directory has already is asked about one file at a time,
+ * and the answer may apply to the rest of the batch.
  */
 export function useFilesViewModel(
   facade: FilesFacade,
@@ -65,6 +82,9 @@ export function useFilesViewModel(
       readonly onViewFile: (id: string) => void;
       readonly onDownloadFile: (id: string) => void;
       readonly onUpload: (files: readonly File[]) => void;
+      readonly onReplaceFile: (id: string) => void;
+      readonly onConflictDecision: (decision: ConflictDecision) => void;
+      readonly onApplyToAllChange: (applyToAll: boolean) => void;
       readonly onCreate: () => void;
       readonly onNameChange: (name: string) => void;
       readonly onDialogSubmit: () => void;
@@ -79,8 +99,13 @@ export function useFilesViewModel(
   });
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [uploads, setUploads] = useState<readonly UploadItem[]>([]);
+  const [unfinished, setUnfinished] = useState<readonly PendingUpload[]>([]);
+  const [conflicts, setConflicts] = useState<readonly PendingUpload[]>([]);
+  const [applyToAll, setApplyToAll] = useState(false);
+  const batchDecisions = useRef(new Map<number, ConflictDecision>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextUpload = useRef(0);
+  const nextBatch = useRef(0);
   const reload = () =>
     queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
   const create = useMutation({
@@ -103,15 +128,72 @@ export function useFilesViewModel(
       ),
     );
 
-  const upload = (files: readonly File[]): void => {
+  const finish = (upload: PendingUpload, status: UploadItem["status"]) => {
+    setStatus(upload.id, status);
+    setUnfinished((current) =>
+      current.filter((candidate) => candidate.id !== upload.id),
+    );
+  };
+
+  const decide = (upload: PendingUpload, decision: ConflictDecision): void => {
+    switch (decision) {
+      case "cancel":
+        finish(upload, { kind: "failed", problem: "cancelled" });
+        return;
+      case "replace":
+      case "keepBoth":
+        send(upload, decision);
+    }
+  };
+
+  const send = (upload: PendingUpload, choice: FileConflictChoice): void => {
+    queue.current = queue.current.then(async () => {
+      try {
+        const outcome = await facade.upload(
+          upload.target,
+          upload.file,
+          choice,
+          (sent, total) =>
+            setStatus(upload.id, {
+              kind: "sending",
+              fraction: total === 0 ? 1 : sent / total,
+            }),
+        );
+        // Replacing answers nameTaken only for a directory, which is
+        // never replaced: the user is asked again, without replace.
+        const decided =
+          choice === "ask"
+            ? batchDecisions.current.get(upload.batch)
+            : undefined;
+        if (outcome.kind === "nameTaken" && choice !== "keepBoth") {
+          if (decided === undefined) {
+            setConflicts((current) => [...current, upload]);
+          } else {
+            decide(upload, decided);
+          }
+          return;
+        }
+        finish(upload, uploadStatus(outcome));
+        if (outcome.kind === "uploaded") {
+          await reload();
+        }
+      } catch {
+        finish(upload, { kind: "failed", problem: "failed" });
+      }
+    });
+  };
+
+  const add = (files: readonly File[], choice: FileConflictChoice): void => {
     if (data?.directory == null || !data.directory.canWrite) {
       return;
     }
     const target = data.directory.id;
     const limit = data.uploadLimit;
-    const added = files.map((file) => {
+    nextBatch.current += 1;
+    const batch = nextBatch.current;
+    const added = files.map((file): PendingUpload => {
       nextUpload.current += 1;
-      return { id: String(nextUpload.current), file };
+      return { id: String(nextUpload.current), batch, file, target };
     });
     setUploads((current) => [
       ...current,
@@ -126,28 +208,48 @@ export function useFilesViewModel(
         }),
       ),
     ]);
-    for (const { id, file } of added.filter(({ file }) => file.size <= limit)) {
-      queue.current = queue.current.then(async () => {
-        try {
-          const outcome = await facade.upload(
-            target,
-            file,
-            "ask",
-            (sent, total) =>
-              setStatus(id, {
-                kind: "sending",
-                fraction: total === 0 ? 1 : sent / total,
-              }),
-          );
-          setStatus(id, uploadStatus(outcome));
-          if (outcome.kind === "uploaded") {
-            await reload();
-          }
-        } catch {
-          setStatus(id, { kind: "failed", problem: "failed" });
-        }
-      });
+    const sendable = added.filter(({ file }) => file.size <= limit);
+    setUnfinished((current) => [...current, ...sendable]);
+    for (const upload of sendable) {
+      send(upload, choice);
     }
+  };
+
+  const conflictDecision = (decision: ConflictDecision): void => {
+    const [first, ...rest] = conflicts;
+    if (first === undefined) {
+      return;
+    }
+    const others = applyToAll
+      ? rest.filter((other) => other.batch === first.batch)
+      : [];
+    if (applyToAll) {
+      batchDecisions.current.set(first.batch, decision);
+    }
+    setConflicts(rest.filter((other) => !others.includes(other)));
+    setApplyToAll(false);
+    for (const upload of [first, ...others]) {
+      decide(upload, decision);
+    }
+  };
+
+  const replaceFile = (id: string): void => {
+    const entry = find(id);
+    if (entry === undefined || entry.kind !== "file") {
+      return;
+    }
+    // The chosen file takes the name of the one it replaces.
+    pickFile((file) =>
+      add(
+        [
+          new File([file], entry.name, {
+            type: file.type,
+            lastModified: file.lastModified,
+          }),
+        ],
+        "replace",
+      ),
+    );
   };
 
   const submit = (): void => {
@@ -198,13 +300,17 @@ export function useFilesViewModel(
       ),
       sort,
       dialog,
+      conflict: conflictState(conflicts, unfinished, applyToAll, entries),
       busy: create.isPending ? "pending" : "enabled",
     },
     onSortChange: setSort,
     onOpenDirectory: navigation.openDirectory,
     onViewFile: (id) => openFile(id, "open"),
     onDownloadFile: (id) => openFile(id, "download"),
-    onUpload: upload,
+    onUpload: (files) => add(files, "ask"),
+    onReplaceFile: replaceFile,
+    onConflictDecision: conflictDecision,
+    onApplyToAllChange: setApplyToAll,
     onCreate: () =>
       setDialog({
         kind: directoryId === null ? "createRoot" : "createDirectory",
@@ -223,6 +329,40 @@ export function useFilesViewModel(
       }
     },
   };
+}
+
+/**
+ * The first name conflict to ask about, whether the existing entry is a
+ * file that may be replaced, and whether the decision may apply to the
+ * rest of its batch, which it may while other files of the batch are
+ * still on their way or waiting for an answer.
+ */
+function conflictState(
+  conflicts: readonly PendingUpload[],
+  unfinished: readonly PendingUpload[],
+  applyToAll: boolean,
+  entries: readonly FileEntry[],
+): FilesState["conflict"] {
+  const [first] = conflicts;
+  if (first === undefined) {
+    return { kind: "none" };
+  }
+  const key = nameKey(first.file.name);
+  const existing = entries.find((entry) => nameKey(entry.name) === key);
+  const others = unfinished.some(
+    (other) => other.batch === first.batch && other.id !== first.id,
+  );
+  return {
+    kind: "asking",
+    name: first.file.name,
+    existing: existing?.kind === "directory" ? "directory" : "file",
+    applyToAll: others ? (applyToAll ? "on" : "off") : "unavailable",
+  };
+}
+
+/** Names are the same when they are equal without regard to letter case. */
+function nameKey(name: string): string {
+  return name.normalize("NFC").toLowerCase();
 }
 
 function page(
@@ -347,6 +487,7 @@ function createProblem(outcome: FileCreateOutcome): NameProblem {
           return "gone";
         case "maintenance":
           return "maintenance";
+        case "backup":
         case "tooLarge":
         case "noSpace":
           return "failed";

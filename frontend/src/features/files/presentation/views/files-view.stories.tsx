@@ -78,6 +78,7 @@ const directory: FilesState = {
   },
   sort: { column: "name", direction: "ascending" },
   dialog: { kind: "none" },
+  conflict: { kind: "none" },
   busy: "enabled",
 };
 
@@ -100,6 +101,9 @@ const meta = preview.meta({
     onViewFile: fn(),
     onDownloadFile: fn(),
     onUpload: fn(),
+    onReplaceFile: fn(),
+    onConflictDecision: fn(),
+    onApplyToAllChange: fn(),
     onCreate: fn(),
     onNameChange: fn(),
     onDialogSubmit: fn(),
@@ -131,6 +135,18 @@ export const Directory = meta.story({
       menu.getByRole("menuitem", { name: "Herunterladen" }),
     );
     await expect(args.onDownloadFile).toHaveBeenCalledWith("f-1");
+  },
+});
+
+export const ReplaceFile = meta.story({
+  play: async ({ args, canvas }) => {
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Bestandsliste_Keller.xlsx",
+    });
+    await userEvent.click(actions);
+    const menu = within(canvas.getAllByRole("menu")[0] ?? actions);
+    await userEvent.click(menu.getByRole("menuitem", { name: "Ersetzen …" }));
+    await expect(args.onReplaceFile).toHaveBeenCalledWith("f-2");
   },
 });
 
@@ -184,6 +200,14 @@ export const ReadOnly = meta.story({
     state: { ...directory, page: { ...directoryPage, access: "read" } },
   },
   play: async ({ canvas }) => {
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Bestandsliste_Keller.xlsx",
+    });
+    await userEvent.click(actions);
+    await expect(
+      canvas.queryAllByRole("menuitem", { name: "Ersetzen …" }),
+    ).toEqual([]);
+    await userEvent.keyboard("{Escape}");
     for (const control of [
       ...canvas.getAllByRole("button", { name: "Neuer Ordner" }),
       ...canvas.getAllByLabelText("Hochladen"),
@@ -281,6 +305,16 @@ export const UploadErrors = meta.story({
             name: "Liste.pdf",
             status: { kind: "failed", problem: "failed" },
           },
+          {
+            id: "6",
+            name: "Bestandsliste_Keller.xlsx",
+            status: { kind: "failed", problem: "backup" },
+          },
+          {
+            id: "7",
+            name: "Strichliste_Vorlage.pdf",
+            status: { kind: "failed", problem: "cancelled" },
+          },
         ],
       },
     },
@@ -292,6 +326,97 @@ export const UploadErrors = meta.story({
     await expect(
       canvas.getAllByText("Die Datei ist größer als 64 MB.")[0],
     ).toBeVisible();
+    await expect(
+      canvas.getAllByText(
+        "Gerade läuft eine Sicherung. Ersetzen ist danach wieder möglich.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+export const NameConflict = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...directory,
+      conflict: {
+        kind: "asking",
+        name: "Bierrechnung_Januar.pdf",
+        existing: "file",
+        applyToAll: "unavailable",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = within(lastDialog(canvasElement));
+    await expect(
+      dialog.getByRole("heading", {
+        name: "„Bierrechnung_Januar.pdf“ gibt es hier schon.",
+      }),
+    ).toBeVisible();
+    await expect(
+      dialog.queryAllByRole("checkbox", {
+        name: "Für alle weiteren Konflikte übernehmen",
+      }),
+    ).toEqual([]);
+    await userEvent.click(dialog.getByRole("button", { name: "Ersetzen" }));
+    await expect(args.onConflictDecision).toHaveBeenCalledWith("replace");
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Beide behalten" }),
+    );
+    await expect(args.onConflictDecision).toHaveBeenCalledWith("keepBoth");
+    await userEvent.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    await expect(args.onConflictDecision).toHaveBeenCalledWith("cancel");
+  },
+});
+
+export const NameConflicts = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...directory,
+      conflict: {
+        kind: "asking",
+        name: "Bestandsliste_Keller.xlsx",
+        existing: "file",
+        applyToAll: "off",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = within(lastDialog(canvasElement));
+    await userEvent.click(
+      dialog.getByRole("checkbox", {
+        name: "Für alle weiteren Konflikte übernehmen",
+      }),
+    );
+    await expect(args.onApplyToAllChange).toHaveBeenCalledWith(true);
+  },
+});
+
+export const NameConflictWithFolder = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...directory,
+      conflict: {
+        kind: "asking",
+        name: "Leergut",
+        existing: "directory",
+        applyToAll: "on",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(lastDialog(canvasElement));
+    await expect(dialog.queryAllByRole("button", { name: "Ersetzen" })).toEqual(
+      [],
+    );
+    await expect(
+      dialog.getByRole("checkbox", {
+        name: "Für alle weiteren Konflikte übernehmen",
+      }),
+    ).toBeChecked();
   },
 });
 
@@ -386,3 +511,17 @@ export const Loading = meta.story({
 export const Failed = meta.story({
   args: { state: { ...directory, page: { kind: "failed" } } },
 });
+
+/**
+ * The dialog opened last; the page may hold more than one, so the
+ * stories use the one opened last, as the users stories do.
+ */
+function lastDialog(canvasElement: HTMLElement): HTMLElement {
+  const dialog = within(canvasElement.ownerDocument.body)
+    .getAllByRole("dialog")
+    .at(-1);
+  if (dialog === undefined) {
+    throw new Error("No dialog is open.");
+  }
+  return dialog;
+}

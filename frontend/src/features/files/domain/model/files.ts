@@ -40,17 +40,20 @@ export type Listing = {
 
 /**
  * What an upload does when the directory has the name already: refuse
- * and ask, or keep both under a numbered name. Replacing comes later.
+ * and ask, overwrite the existing file in place, or keep both under a
+ * numbered name. A directory is never replaced; its name stays taken.
  */
-export type ConflictChoice = "ask" | "keepBoth";
+export type ConflictChoice = "ask" | "replace" | "keepBoth";
 
 /**
  * Why a change was refused: the installation is paused for an update,
- * the directory is gone or no longer readable, the file is larger than
- * the host accepts, the name is not allowed, or the storage is full.
+ * a backup runs, which refuses replacing, the directory is gone or no
+ * longer readable, the file is larger than the host accepts, the name is
+ * not allowed, or the storage is full.
  */
 export type RefusalReason =
   | "maintenance"
+  | "backup"
   | "gone"
   | "tooLarge"
   | "invalidName"

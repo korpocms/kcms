@@ -155,6 +155,13 @@ a move meets an existing name, the app asks "Ersetzen",
 "Beide behalten", or "Abbrechen". Keeping both numbers the new one, such
 as "Haushalt (2).xlsx".
 
+When several files of one upload meet existing names, the app asks for
+one at a time and offers "Für alle weiteren Konflikte übernehmen" to
+apply the answer to the rest. A directory is never replaced: for a
+directory's name the app offers only "Beide behalten" and "Abbrechen".
+"Ersetzen …" in a file's menu picks a file from the computer that
+replaces the file under its name.
+
 Replacing overwrites the file in place; the last upload wins. There
 are no versions and no warning when two members edit the same file.
 
