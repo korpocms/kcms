@@ -99,7 +99,6 @@ final class CircularsApiTest extends DatabaseTestCase
         $address = 'alice-'.bin2hex(random_bytes(4)).'@verein.example';
         $this->member('Alice', $address);
         $bob = $this->member('Bob', null);
-        $this->persistence->connection()->executeStatement('INSERT INTO members_member_status (id, member_id, status_id, since) VALUES (UUID(), ?, ?, ?)', [$fuchsMember, $this->statusId, '2020-01-01']);
         $fuchs = $this->login(self::FUCHS);
 
         $composition = self::body($this->call('v1/circulars.compose', [], $fuchs));
@@ -149,7 +148,7 @@ final class CircularsApiTest extends DatabaseTestCase
     {
         $this->call('v1/registration.submit', ['email' => self::FUCHS, 'firstName' => 'Fritz', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
         $requests = self::listOf(self::body($this->call('v1/registration.requests.list', [], $admin))['requests'] ?? null);
-        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $requests[0]['id'] ?? null, 'memberId' => null], $admin)->status);
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $requests[0]['id'] ?? null, 'memberId' => null, 'status' => ['statusId' => $this->statusId, 'since' => '2020-01-01']], $admin)->status);
         $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), self::FUCHS]);
         $member = $this->persistence->connection()->fetchOne('SELECT m.id FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE a.email = ?', [self::FUCHS]);
         self::assertIsString($member);

@@ -18,7 +18,7 @@ use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
- * The current members with what a mail to them needs (PRD 009) against
+ * The current members with what a mail to them needs (PRD 010) against
  * the database. The test removes the rows it creates.
  *
  * @internal
@@ -60,8 +60,9 @@ final class CurrentMembersTest extends DatabaseTestCase
         self::assertInstanceOf(StatusView::class, $aktiv);
         self::assertInstanceOf(StatusView::class, $alter);
         $this->statusIds = [$aktiv->id, $alter->id];
-        [$anna, $ben, $cara, $dora] = array_map(fn (string $firstName): string => $this->member($members, $firstName), ['Anna', 'Ben', 'Cara', 'Dora']);
-        self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($anna, $aktiv->id, '2025-10-01'));
+        // Every member has a status from the start.
+        $anna = $this->member($members, 'Anna', $aktiv->id);
+        [$ben, $cara, $dora] = array_map(fn (string $firstName): string => $this->member($members, $firstName, $alter->id), ['Ben', 'Cara', 'Dora']);
         // Today is 2026-12-22: the change next year does not count yet.
         self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($anna, $alter->id, '2027-01-01'));
         self::assertInstanceOf(MemberDetails::class, $members->saveDates($cara, '2026-12-22', null));
@@ -76,7 +77,7 @@ final class CurrentMembersTest extends DatabaseTestCase
         self::assertEquals(
             [
                 new CurrentMember($anna, 'Anna Rundbrief', $aktiv->id, 'anna@verein.example', 'u-anna'),
-                new CurrentMember($ben, 'Ben Rundbrief', null, null, null),
+                new CurrentMember($ben, 'Ben Rundbrief', $alter->id, null, null),
             ],
             array_values(array_filter($current, fn (CurrentMember $member): bool => in_array($member->id, $this->ids, true))),
             'Cara left today and Dora died, so neither counts.',
@@ -84,9 +85,9 @@ final class CurrentMembersTest extends DatabaseTestCase
         self::assertInstanceOf(CurrentMembersDenied::class, $this->members([])->currentMembers());
     }
 
-    private function member(MembersFacade $members, string $firstName): string
+    private function member(MembersFacade $members, string $firstName, string $statusId): string
     {
-        $member = $members->saveMember(null, $firstName, 'Rundbrief');
+        $member = $members->saveMember(null, $firstName, 'Rundbrief', $statusId, '2025-10-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->ids[] = $member->id;
 
