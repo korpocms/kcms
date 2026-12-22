@@ -7,7 +7,16 @@ export const avatar = style({
   justifyContent: "center",
   flexShrink: 0,
   overflow: "hidden",
-  borderRadius: vars.radius.full,
+  // A squircle shows more of the photo than a circle. Percentages keep the
+  // shape the same at every size; browsers without corner-shape get a
+  // rounded square that comes close.
+  borderRadius: "30%",
+  "@supports": {
+    "(corner-shape: squircle)": {
+      borderRadius: "50%",
+      cornerShape: "squircle",
+    },
+  },
   backgroundColor: vars.color.selected,
   color: vars.color.onSelected,
   fontFamily: vars.font.family.text,
