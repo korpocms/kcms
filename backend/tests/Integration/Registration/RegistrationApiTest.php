@@ -215,7 +215,7 @@ final class RegistrationApiTest extends DatabaseTestCase
 
         $fuchs = self::token($this->call('v1/access.login', ['email' => 'fuchs@verein.example', 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
         $permissions = self::body($this->call('v1/access.session.get', [], $fuchs))['permissions'];
-        self::assertSame(['events.view', 'registration.requests.manage', 'registration.requests.submit'], $permissions, 'Delegated permissions are never part of the session.');
+        self::assertSame(['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.manage', 'registration.requests.submit'], $permissions, 'Delegated permissions are never part of the session.');
         self::assertSame(403, $this->call('v1/access.groupPermissions.set', ['group' => $group, 'permissions' => []], $fuchs)->status);
         self::assertSame(403, $this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => self::LAST_NAME], $fuchs)->status);
 
