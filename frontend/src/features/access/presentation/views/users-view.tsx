@@ -17,6 +17,7 @@ import {
   type DangerZoneRow,
   OrgDangerZone,
 } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
+import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
@@ -83,16 +84,49 @@ const MAIL: LinkDeliveryChoice = "mail";
 const SHOW: LinkDeliveryChoice = "show";
 
 /**
+ * Why a password link was not mailed: the instance lacks its main
+ * address or a mail server, or the mail server could not be reached or
+ * refused the mail.
+ */
+export type MailProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered";
+
+/**
+ * Whether password links can be mailed now, and if not, why.
+ */
+export type LinkMailState =
+  | { readonly kind: "available" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: Exclude<MailProblem, "not-delivered">;
+    };
+
+/**
+ * A link to pass on, shown only this once, and when it stops working, or
+ * withheld because the user may not see links.
+ */
+export type PassableLink =
+  | {
+      readonly kind: "shown";
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
+  | { readonly kind: "withheld" };
+
+/**
  * The dialog that issues a password link for the chosen account: closed,
- * choosing the delivery, or showing the issued link once.
+ * choosing the delivery, the link mailed, or the link shown once, also
+ * when its mail failed.
  */
 export type PasswordLinkDialog =
   | { readonly kind: "closed" }
   | {
       readonly kind: "choosing";
       readonly delivery: LinkDeliveryChoice;
-      /** Whether the installation can send e-mail. */
-      readonly mail: "available" | "unavailable";
+      /** Whether links can be mailed now. */
+      readonly mail: LinkMailState;
       readonly busy: ButtonState;
       readonly notice:
         | "none"
@@ -100,10 +134,41 @@ export type PasswordLinkDialog =
         | "unknown-account"
         | "failed";
     }
+  | { readonly kind: "mailed"; readonly expiresAt: Date }
   | {
       readonly kind: "shown";
       readonly url: string;
       readonly expiresAt: Date;
+    }
+  | {
+      readonly kind: "mail-failed";
+      readonly reason: MailProblem;
+      readonly url: string;
+      readonly expiresAt: Date;
+    };
+
+/**
+ * The dialog that sends the chosen account a new invitation: closed,
+ * asking first, or its outcome. A failed or unavailable invitation shows
+ * its link only to those who may see links.
+ */
+export type InvitationDialog =
+  | { readonly kind: "closed" }
+  | {
+      readonly kind: "confirming";
+      readonly busy: ButtonState;
+      readonly notice:
+        | "none"
+        | "has-password"
+        | "blocked"
+        | "unknown-account"
+        | "failed";
+    }
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "not-sent";
+      readonly reason: MailProblem;
+      readonly link: PassableLink;
     };
 
 /**
@@ -134,6 +199,12 @@ export type UsersState = {
   /** Whether the user may issue a password link for the chosen account. */
   readonly linkIssue: "allowed" | "not-allowed";
   readonly linkDialog: PasswordLinkDialog;
+  /**
+   * Whether the chosen account can be sent a new invitation: it has no
+   * password and is not blocked.
+   */
+  readonly invitation: "allowed" | "not-allowed";
+  readonly invitationDialog: InvitationDialog;
 };
 
 type Messages = (typeof accessMessages)["de-DE"]["users"];
@@ -152,6 +223,9 @@ type Props = {
   onLinkDeliveryChange: (delivery: string) => void;
   onLinkIssue: () => void;
   onLinkClose: () => void;
+  onInvitationOpen: () => void;
+  onInvitationSend: () => void;
+  onInvitationClose: () => void;
 };
 
 /**
@@ -159,7 +233,8 @@ type Props = {
  * administration and blocking or unblocking sit in a danger zone, shown
  * only to administrators, and each asks first. Those who may issue
  * password links create one for the chosen account in a dialog, which
- * shows a link to pass on once.
+ * mails it or shows a link to pass on once. An account whose invitation
+ * is open can be sent a new one.
  */
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
@@ -295,6 +370,7 @@ function record(props: Props, messages: Messages): ReactNode {
             badges={badges(selected.user, messages)}
             action={linkAction(props, messages)}
           />
+          {invitationSection(props, messages)}
           <OrgNameList
             title={messages.groups}
             items={selected.user.groups.map((group) => ({
@@ -316,6 +392,12 @@ function record(props: Props, messages: Messages): ReactNode {
             onDeliveryChange={props.onLinkDeliveryChange}
             onIssue={props.onLinkIssue}
             onClose={props.onLinkClose}
+          />
+          <InvitationDialogView
+            dialog={props.state.invitationDialog}
+            user={selected.user}
+            onSend={props.onInvitationSend}
+            onClose={props.onInvitationClose}
           />
         </>
       );
@@ -350,7 +432,8 @@ function PasswordLinkDialogView(props: {
   onIssue: () => void;
   onClose: () => void;
 }): ReactElement | null {
-  const messages = useMessages(accessMessages).users.passwordLink;
+  const users = useMessages(accessMessages).users;
+  const messages = users.passwordLink;
   const format = useFormat();
   const dialog = props.dialog;
   switch (dialog.kind) {
@@ -416,6 +499,197 @@ function PasswordLinkDialogView(props: {
           />
         </AtomModal>
       );
+    case "mailed":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.mailedTitle}
+          description={messages.mailedDescription(
+            props.user.email,
+            format.dateTime(dialog.expiresAt, "long"),
+          )}
+          onClose={props.onClose}
+          footer={
+            <AtomButton
+              label={messages.done}
+              appearance="primary"
+              onPress={props.onClose}
+            />
+          }
+        />
+      );
+    case "mail-failed":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.shownTitle(props.user.displayName)}
+          description={messages.mailFailedDescription}
+          onClose={props.onClose}
+          footer={
+            <AtomButton
+              label={messages.done}
+              appearance="primary"
+              onPress={props.onClose}
+            />
+          }
+        >
+          <MolNotice tone="danger" text={users.mailProblems[dialog.reason]} />
+          <MolCopyField
+            label={messages.link}
+            value={dialog.url}
+            copyLabel={messages.copy}
+            copiedLabel={messages.copied}
+            hint={messages.validUntil(
+              format.dateTime(dialog.expiresAt, "long"),
+            )}
+          />
+        </AtomModal>
+      );
+  }
+}
+
+/** The open invitation of an account, which can be sent again. */
+function invitationSection(props: Props, messages: Messages): ReactNode {
+  switch (props.state.invitation) {
+    case "not-allowed":
+      return null;
+    case "allowed":
+      return (
+        <OrgDataSection
+          title={messages.invitation.section}
+          rows={[
+            {
+              label: messages.invitation.standing,
+              value: messages.invitation.open,
+            },
+          ]}
+          action={{
+            label: messages.invitation.action,
+            onPress: props.onInvitationOpen,
+          }}
+        />
+      );
+  }
+}
+
+/**
+ * The dialog of a new invitation: asking first, then what became of it.
+ * A link that was not mailed shows here once, if the user may see links.
+ */
+function InvitationDialogView(props: {
+  dialog: InvitationDialog;
+  user: UserEntry;
+  onSend: () => void;
+  onClose: () => void;
+}): ReactElement | null {
+  const users = useMessages(accessMessages).users;
+  const messages = users.invitation;
+  const format = useFormat();
+  const dialog = props.dialog;
+  const done = (
+    <AtomButton
+      label={messages.done}
+      appearance="primary"
+      onPress={props.onClose}
+    />
+  );
+  switch (dialog.kind) {
+    case "closed":
+      return null;
+    case "confirming":
+      return (
+        <OrgEditDialog
+          isOpen={true}
+          title={messages.question}
+          description={messages.description(
+            props.user.displayName,
+            props.user.email,
+          )}
+          notice={invitationNotice(dialog.notice, messages)}
+          fields={null}
+          submitLabel={messages.send}
+          cancelLabel={messages.cancel}
+          submitState={dialog.busy}
+          onSubmit={props.onSend}
+          onClose={props.onClose}
+        />
+      );
+    case "sent":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.sentTitle}
+          description={messages.sentDescription(
+            props.user.email,
+            format.dateTime(dialog.expiresAt, "long"),
+          )}
+          onClose={props.onClose}
+          footer={done}
+        />
+      );
+    case "not-sent":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.notSentTitle}
+          description={users.mailProblems[dialog.reason]}
+          onClose={props.onClose}
+          footer={done}
+        >
+          {passableLink(dialog.link, messages, users.passwordLink, format)}
+        </AtomModal>
+      );
+  }
+}
+
+type InvitationMessages = Messages["invitation"];
+
+/**
+ * The link to pass on, or who can issue one when the user may not see
+ * links.
+ */
+function passableLink(
+  link: PassableLink,
+  messages: InvitationMessages,
+  linkMessages: LinkMessages,
+  format: ReturnType<typeof useFormat>,
+): ReactNode {
+  switch (link.kind) {
+    case "withheld":
+      return <MolNotice tone="info" text={messages.administratorIssues} />;
+    case "shown":
+      return (
+        <>
+          <MolNotice tone="info" text={messages.passOn} />
+          <MolCopyField
+            label={linkMessages.link}
+            value={link.url}
+            copyLabel={linkMessages.copy}
+            copiedLabel={linkMessages.copied}
+            hint={linkMessages.validUntil(
+              format.dateTime(link.expiresAt, "long"),
+            )}
+          />
+        </>
+      );
+  }
+}
+
+function invitationNotice(
+  notice: Extract<InvitationDialog, { kind: "confirming" }>["notice"],
+  messages: InvitationMessages,
+): ReactNode {
+  switch (notice) {
+    case "none":
+      return null;
+    case "has-password":
+      return <MolNotice tone="danger" text={messages.hasPassword} />;
+    case "blocked":
+      return <MolNotice tone="danger" text={messages.blocked} />;
+    case "unknown-account":
+      return <MolNotice tone="danger" text={messages.unknownAccount} />;
+    case "failed":
+      return <MolNotice tone="danger" text={messages.failed} />;
   }
 }
 
@@ -431,20 +705,20 @@ function linkDescription(user: UserEntry, messages: LinkMessages): string {
 }
 
 function mailHint(
-  mail: "available" | "unavailable",
+  mail: LinkMailState,
   user: UserEntry,
   messages: LinkMessages,
 ): string {
-  switch (mail) {
+  switch (mail.kind) {
     case "available":
       return messages.mailHint(user.email);
     case "unavailable":
-      return messages.mailUnavailable;
+      return messages.mailUnavailable[mail.reason];
   }
 }
 
-function mailDisabled(mail: "available" | "unavailable"): boolean {
-  switch (mail) {
+function mailDisabled(mail: LinkMailState): boolean {
+  switch (mail.kind) {
     case "available":
       return false;
     case "unavailable":

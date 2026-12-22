@@ -1,9 +1,10 @@
-import type { Account, AccountChangeOutcome } from "../model/accounts";
+import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
 import type {
+  InvitationOutcome,
   LinkCheck,
   LinkDelivery,
   LinkIssueOutcome,
@@ -19,7 +20,7 @@ export type AccessGateway = {
   session(): Promise<Session>;
   login(email: string, password: string): Promise<LoginOutcome>;
   logout(): Promise<void>;
-  users(): Promise<readonly Account[]>;
+  users(): Promise<AccountDirectory>;
   setAdministrator(
     id: string,
     administrator: boolean,
@@ -29,6 +30,7 @@ export type AccessGateway = {
     id: string,
     delivery: LinkDelivery,
   ): Promise<LinkIssueOutcome>;
+  sendInvitation(id: string): Promise<InvitationOutcome>;
   inspectPasswordLink(token: string): Promise<LinkCheck>;
   setPasswordWithLink(token: string, password: string): Promise<LinkUseOutcome>;
   groupPermissions(group: string): Promise<GroupPermissions>;

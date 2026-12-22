@@ -1,12 +1,18 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type { AccessGateway } from "../domain/ports/access-gateway";
-import type { Account, AccountChangeOutcome } from "../domain/model/accounts";
+import type {
+  AccountChangeOutcome,
+  AccountDirectory,
+  LinkMail,
+  LinkMailProblem,
+} from "../domain/model/accounts";
 import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../domain/model/group-permissions";
 import type {
+  InvitationOutcome,
   LinkCheck,
   LinkIssueOutcome,
   LinkUseOutcome,
@@ -18,6 +24,7 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type ApiSession = components["schemas"]["Session"];
 type ApiGroupPermissions = components["schemas"]["GroupPermissions"];
+type ApiLinkMailProblem = components["schemas"]["LinkMailProblem"];
 
 /** AccessErrorCode InvalidCredentials of the Access API spec. */
 const INVALID_CREDENTIALS = 1;
@@ -31,6 +38,10 @@ const INVALID_LINK = 7;
 const PASSWORD_REJECTED = 8;
 /** AccessErrorCode MailUnavailable of the Access API spec. */
 const MAIL_UNAVAILABLE = 9;
+/** AccessErrorCode AccountHasPassword of the Access API spec. */
+const ACCOUNT_HAS_PASSWORD = 10;
+/** AccessErrorCode AccountBlocked of the Access API spec. */
+const ACCOUNT_BLOCKED = 11;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
@@ -79,14 +90,13 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
       await rpc.call<Record<string, never>>("v1/access.logout", body);
     },
 
-    async users(): Promise<readonly Account[]> {
+    async users(): Promise<AccountDirectory> {
       const body: Body<"v1/access.users.list"> = {};
-      return (
-        await rpc.call<components["schemas"]["UserList"]>(
-          "v1/access.users.list",
-          body,
-        )
-      ).users;
+      const list = await rpc.call<components["schemas"]["UserList"]>(
+        "v1/access.users.list",
+        body,
+      );
+      return { accounts: list.users, linkMail: linkMailOf(list.linkMail) };
     },
 
     setAdministrator(id, administrator) {
@@ -107,19 +117,71 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
           components["schemas"]["IssuedPasswordLink"]
         >("v1/access.passwordLinks.issue", body);
         const expiresAt = new Date(link.expiresAt);
-        return link.url === null
-          ? { kind: "mailed", linkKind: link.kind, expiresAt }
-          : {
-              kind: "shown",
+        switch (link.outcome) {
+          case "mailed":
+            return { kind: "mailed", linkKind: link.kind, expiresAt };
+          case "mailFailed":
+            return {
+              kind: "mail-failed",
               linkKind: link.kind,
-              url: absoluteAddress(link.url),
+              reason: problemOf(link.reason ?? "notDelivered"),
+              url: absoluteAddress(link.url ?? ""),
               expiresAt,
             };
+          case "shown":
+            return {
+              kind: "shown",
+              linkKind: link.kind,
+              url: absoluteAddress(link.url ?? ""),
+              expiresAt,
+            };
+        }
       } catch (error) {
         if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
           return error.code === MAIL_UNAVAILABLE
             ? { kind: "mail-unavailable" }
             : { kind: "unknown-account" };
+        }
+        throw error;
+      }
+    },
+
+    async sendInvitation(id): Promise<InvitationOutcome> {
+      const body: Body<"v1/access.users.sendInvitation"> = { userId: id };
+      try {
+        const { invitation } = await rpc.call<
+          components["schemas"]["InvitationResult"]
+        >("v1/access.users.sendInvitation", body);
+        switch (invitation.status) {
+          case "sent":
+            return {
+              kind: "sent",
+              expiresAt: new Date(invitation.expiresAt ?? ""),
+            };
+          case "failed":
+          case "unavailable":
+            return {
+              kind: invitation.status,
+              reason: problemOf(invitation.reason ?? "notDelivered"),
+              link:
+                invitation.link === undefined ||
+                invitation.expiresAt === undefined
+                  ? null
+                  : {
+                      url: absoluteAddress(invitation.link),
+                      expiresAt: new Date(invitation.expiresAt),
+                    },
+            };
+        }
+      } catch (error) {
+        if (isProblem(error, ACCOUNT_HAS_PASSWORD)) {
+          return { kind: "has-password" };
+        }
+        if (isProblem(error, ACCOUNT_BLOCKED)) {
+          return { kind: "blocked" };
+        }
+        if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
+          return { kind: "unknown-account" };
         }
         throw error;
       }
@@ -216,6 +278,32 @@ function isProblem(error: unknown, code: number): boolean {
  */
 function absoluteAddress(url: string): string {
   return new URL(url, globalThis.location.origin).href;
+}
+
+function problemOf(problem: ApiLinkMailProblem): LinkMailProblem {
+  switch (problem) {
+    case "mainAddressMissing":
+      return "main-address-missing";
+    case "mailNotConfigured":
+      return "mail-not-configured";
+    case "notDelivered":
+      return "not-delivered";
+  }
+}
+
+/**
+ * The spec never names notDelivered for the availability; should it, the
+ * mail server is what to check.
+ */
+function linkMailOf(linkMail: components["schemas"]["LinkMail"]): LinkMail {
+  if (linkMail.available) {
+    return { kind: "available" };
+  }
+  const reason = problemOf(linkMail.reason ?? "mailNotConfigured");
+  return {
+    kind: "unavailable",
+    reason: reason === "not-delivered" ? "mail-not-configured" : reason,
+  };
 }
 
 function sessionOf(session: ApiSession): Session {

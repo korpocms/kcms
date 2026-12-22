@@ -63,6 +63,8 @@ const loaded: UsersState = {
   busy: "enabled",
   linkIssue: "not-allowed",
   linkDialog: { kind: "closed" },
+  invitation: "not-allowed",
+  invitationDialog: { kind: "closed" },
 };
 
 const carla: UserEntry = {
@@ -94,6 +96,9 @@ const meta = preview.meta({
     onLinkDeliveryChange: fn(),
     onLinkIssue: fn(),
     onLinkClose: fn(),
+    onInvitationOpen: fn(),
+    onInvitationSend: fn(),
+    onInvitationClose: fn(),
   },
 });
 
@@ -325,7 +330,7 @@ export const PasswordLinkChoice = meta.story({
       linkDialog: {
         kind: "choosing",
         delivery: "show",
-        mail: "unavailable",
+        mail: { kind: "unavailable", reason: "mail-not-configured" },
         busy: "enabled",
         notice: "none",
       },
@@ -362,7 +367,7 @@ export const PasswordLinkResetMailAvailable = meta.story({
       linkDialog: {
         kind: "choosing",
         delivery: "mail",
-        mail: "available",
+        mail: { kind: "available" },
         busy: "enabled",
         notice: "none",
       },
@@ -390,7 +395,7 @@ export const PasswordLinkFailed = meta.story({
       linkDialog: {
         kind: "choosing",
         delivery: "show",
-        mail: "unavailable",
+        mail: { kind: "unavailable", reason: "mail-not-configured" },
         busy: "enabled",
         notice: "failed",
       },
@@ -423,6 +428,210 @@ export const PasswordLinkShown = meta.story({
     const [done] = within(dialog).getAllByRole("button", { name: "Fertig" });
     await userEvent.click(done);
     await expect(args.onLinkClose).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const PasswordLinkMainAddressMissing = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "choosing",
+        delivery: "show",
+        mail: { kind: "unavailable", reason: "main-address-missing" },
+        busy: "enabled",
+        notice: "none",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    const [mail] = within(dialog).getAllByRole("radio", {
+      name: /Per E-Mail senden/,
+    });
+    await expect(mail).toBeDisabled();
+    await expect(dialog).toHaveTextContent(
+      "Die Hauptadresse der Seite fehlt noch",
+    );
+  },
+});
+
+export const PasswordLinkMailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "mailed",
+        expiresAt: new Date("2026-12-29T13:05:00Z"),
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      /per E-Mail an carla@verein\.example unterwegs\. Gültig bis /,
+    );
+    await expect(within(dialog).queryAllByLabelText("Link")).toHaveLength(0);
+    const [done] = within(dialog).getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done);
+    await expect(args.onLinkClose).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const PasswordLinkMailFailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "mail-failed",
+        reason: "not-delivered",
+        url: "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc",
+        expiresAt: new Date("2026-12-29T13:05:00Z"),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      "Die E-Mail konnte nicht zugestellt werden",
+    );
+    const [link] = within(dialog).getAllByLabelText("Link");
+    await expect(link).toHaveValue(
+      "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc",
+    );
+  },
+});
+
+export const InvitationOpen = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [action] = canvas.getAllByRole("button", {
+      name: "Einladung erneut senden",
+    });
+    await userEvent.click(action);
+    await expect(args.onInvitationOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const InvitationConfirm = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+      invitationDialog: { kind: "confirming", busy: "enabled", notice: "none" },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      "Carla bekommt per E-Mail an carla@verein.example einen neuen Link",
+    );
+    const [send] = within(dialog).getAllByRole("button", { name: "Senden" });
+    await userEvent.click(send);
+    await expect(args.onInvitationSend).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const InvitationRefused = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+      invitationDialog: {
+        kind: "confirming",
+        busy: "disabled",
+        notice: "has-password",
+      },
+    },
+  },
+});
+
+export const InvitationSent = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+      invitationDialog: {
+        kind: "sent",
+        expiresAt: new Date("2026-12-29T13:05:00Z"),
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      /an carla@verein\.example unterwegs\. Der Link ist gültig bis /,
+    );
+    const [done] = within(dialog).getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done);
+    await expect(args.onInvitationClose).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const InvitationFailedWithLink = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+      invitationDialog: {
+        kind: "not-sent",
+        reason: "not-delivered",
+        link: {
+          kind: "shown",
+          url: "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc",
+          expiresAt: new Date("2026-12-29T13:05:00Z"),
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      "Die E-Mail konnte nicht zugestellt werden",
+    );
+    const [link] = within(dialog).getAllByLabelText("Link");
+    await expect(link).toHaveAccessibleDescription(
+      /^Gültig bis .*, nur einmal verwendbar\.$/,
+    );
+  },
+});
+
+export const InvitationUnavailableWithoutLink = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      invitation: "allowed",
+      invitationDialog: {
+        kind: "not-sent",
+        reason: "main-address-missing",
+        link: { kind: "withheld" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent("Die Hauptadresse der Seite fehlt");
+    await expect(dialog).toHaveTextContent(
+      "Ein Administrator kann einen Link ausstellen.",
+    );
+    await expect(within(dialog).queryAllByLabelText("Link")).toHaveLength(0);
   },
 });
 

@@ -1,3 +1,4 @@
+import type { LinkMailProblem } from "./accounts";
 import type { Session } from "./session";
 
 /**
@@ -13,9 +14,18 @@ export type PasswordLinkKind = "activation" | "reset";
 export type LinkDelivery = "mail" | "show";
 
 /**
+ * A link to pass on: its absolute address and when it stops working.
+ */
+export type PassableLink = {
+  readonly url: string;
+  readonly expiresAt: Date;
+};
+
+/**
  * How issuing a password link ended: shown with its absolute address,
- * mailed, refused because the installation cannot send e-mail, or
- * refused because the account no longer exists.
+ * mailed, issued but its mail failed, so it is shown instead, refused
+ * because links cannot be mailed now, or refused because the account no
+ * longer exists.
  */
 export type LinkIssueOutcome =
   | {
@@ -29,7 +39,32 @@ export type LinkIssueOutcome =
       readonly linkKind: PasswordLinkKind;
       readonly expiresAt: Date;
     }
+  | {
+      readonly kind: "mail-failed";
+      readonly linkKind: PasswordLinkKind;
+      readonly reason: LinkMailProblem;
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
   | { readonly kind: "mail-unavailable" }
+  | { readonly kind: "unknown-account" };
+
+/**
+ * How sending an invitation ended: mailed, failed after its link was
+ * issued, or not mailed because links cannot be mailed now. A failed or
+ * unavailable invitation carries its link only for those who may see
+ * links. It is refused for accounts with a password, blocked accounts,
+ * and accounts that no longer exist.
+ */
+export type InvitationOutcome =
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "failed" | "unavailable";
+      readonly reason: LinkMailProblem;
+      readonly link: PassableLink | null;
+    }
+  | { readonly kind: "has-password" }
+  | { readonly kind: "blocked" }
   | { readonly kind: "unknown-account" };
 
 /**

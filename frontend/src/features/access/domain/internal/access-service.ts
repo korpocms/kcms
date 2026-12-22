@@ -1,9 +1,10 @@
-import type { Account, AccountChangeOutcome } from "../model/accounts";
+import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
 import type {
+  InvitationOutcome,
   LinkCheck,
   LinkDelivery,
   LinkIssueOutcome,
@@ -35,7 +36,7 @@ export class AccessService {
     return this.gateway.logout();
   }
 
-  users(): Promise<readonly Account[]> {
+  users(): Promise<AccountDirectory> {
     return this.gateway.users();
   }
 
@@ -55,6 +56,10 @@ export class AccessService {
     delivery: LinkDelivery,
   ): Promise<LinkIssueOutcome> {
     return this.gateway.issuePasswordLink(id, delivery);
+  }
+
+  sendInvitation(id: string): Promise<InvitationOutcome> {
+    return this.gateway.sendInvitation(id);
   }
 
   inspectPasswordLink(token: string): Promise<LinkCheck> {

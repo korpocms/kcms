@@ -16,8 +16,11 @@ export type AccessFacade = {
   login(email: string, password: string): Promise<LoginResult>;
   /** Ends the current session. It succeeds without a session as well. */
   logout(): Promise<void>;
-  /** Every account; needs access.users.manage. */
-  users(): Promise<readonly AccessAccount[]>;
+  /**
+   * Every account, and whether password links can be mailed now; needs
+   * access.users.manage.
+   */
+  users(): Promise<AccessAccountDirectory>;
   /** Grants or revokes administration of an account. */
   setAdministrator(
     id: string,
@@ -33,6 +36,12 @@ export type AccessFacade = {
     id: string,
     delivery: "mail" | "show",
   ): Promise<PasswordLinkIssueResult>;
+  /**
+   * Mails an account without a password a new activation link; needs
+   * access.users.manage. The result carries the link only if it was not
+   * mailed and the user may see links.
+   */
+  sendInvitation(id: string): Promise<InvitationResult>;
   /** The account of a password link, without using the link up. */
   inspectPasswordLink(token: string): Promise<PasswordLinkCheckResult>;
   /** Sets the password with a link and signs in with a new session. */
@@ -101,6 +110,29 @@ export type AccessAccount = {
 };
 
 /**
+ * Why a password link was not mailed: the instance lacks its main
+ * address or a mail server, or the mail server could not be reached or
+ * refused the mail.
+ */
+export type LinkMailProblem =
+  | "main-address-missing"
+  | "mail-not-configured"
+  | "not-delivered";
+
+/**
+ * The accounts, and whether password links can be mailed now.
+ */
+export type AccessAccountDirectory = {
+  readonly accounts: readonly AccessAccount[];
+  readonly linkMail:
+    | { readonly kind: "available" }
+    | {
+        readonly kind: "unavailable";
+        readonly reason: Exclude<LinkMailProblem, "not-delivered">;
+      };
+};
+
+/**
  * How a change of an account ended: done, refused because it is the last
  * active administrator, or refused for another reason.
  */
@@ -114,8 +146,9 @@ export type PasswordLinkKind = "activation" | "reset";
 
 /**
  * How issuing a password link ended: shown with its address, which is
- * never available again, mailed, refused because the installation cannot
- * send e-mail, or refused because the account no longer exists.
+ * never available again, mailed, issued but its mail failed, so it is
+ * shown instead, refused because links cannot be mailed now, or refused
+ * because the account no longer exists.
  */
 export type PasswordLinkIssueResult =
   | {
@@ -129,7 +162,35 @@ export type PasswordLinkIssueResult =
       readonly linkKind: PasswordLinkKind;
       readonly expiresAt: Date;
     }
+  | {
+      readonly kind: "mail-failed";
+      readonly linkKind: PasswordLinkKind;
+      readonly reason: LinkMailProblem;
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
   | { readonly kind: "mail-unavailable" }
+  | { readonly kind: "unknown-account" };
+
+/**
+ * How sending an invitation ended: mailed, failed after its link was
+ * issued, or not mailed because links cannot be mailed now. A failed or
+ * unavailable invitation carries its link, shown only this once, only
+ * for those who may see links. It is refused for accounts with a
+ * password, blocked accounts, and accounts that no longer exist.
+ */
+export type InvitationResult =
+  | { readonly kind: "sent"; readonly expiresAt: Date }
+  | {
+      readonly kind: "failed" | "unavailable";
+      readonly reason: LinkMailProblem;
+      readonly link: {
+        readonly url: string;
+        readonly expiresAt: Date;
+      } | null;
+    }
+  | { readonly kind: "has-password" }
+  | { readonly kind: "blocked" }
   | { readonly kind: "unknown-account" };
 
 /**
@@ -183,6 +244,9 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
     },
     issuePasswordLink(id, delivery) {
       return assembly.accessService().issuePasswordLink(id, delivery);
+    },
+    sendInvitation(id) {
+      return assembly.accessService().sendInvitation(id);
     },
     inspectPasswordLink(token) {
       return assembly.accessService().inspectPasswordLink(token);

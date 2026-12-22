@@ -2,12 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
   AccessAccount,
+  AccessAccountDirectory,
   AccessFacade,
   AccountChangeResult,
+  InvitationResult,
   PasswordLinkIssueResult,
 } from "../../domain/public-api/access-facade";
 import type {
+  InvitationDialog,
   LinkDeliveryChoice,
+  LinkMailState,
   PasswordLinkDialog,
   UserChange,
   UserEntry,
@@ -18,15 +22,10 @@ import type {
 const USERS_QUERY_KEY = ["access", "users"] as const;
 
 /**
- * Whether the installation can send e-mail. Mail delivery of password
- * links follows with core Mail; until then links are only shown.
- */
-const MAIL: "available" | "unavailable" = "unavailable";
-
-/**
  * The state and actions of the user administration: the accounts,
  * changing the chosen one's administration and block, each after
- * confirmation, and issuing a password link for it. issuesLinks says
+ * confirmation, issuing a password link for it, and sending an account
+ * without a password a new invitation. issuesLinks says
  * whether the user may issue password links, administers whether they
  * are an administrator, which links for administrators need.
  */
@@ -42,6 +41,9 @@ export function useUsersViewModel(
   const [saves, setSaves] = useState(0);
   const [filter, setFilter] = useState<UserFilter>(DEFAULT_FILTER);
   const [linkDialog, setLinkDialog] = useState<PasswordLinkDialog>({
+    kind: "closed",
+  });
+  const [invitationDialog, setInvitationDialog] = useState<InvitationDialog>({
     kind: "closed",
   });
   const users = useQuery({
@@ -78,19 +80,40 @@ export function useUsersViewModel(
     mutationFn: (input: {
       user: AccessAccount;
       delivery: LinkDeliveryChoice;
+      mail: LinkMailState;
     }): Promise<PasswordLinkIssueResult> =>
       facade.issuePasswordLink(input.user.id, input.delivery),
     onMutate: (input) =>
-      setLinkDialog(choosing(input.delivery, "pending", "none")),
+      setLinkDialog(choosing(input.delivery, input.mail, "pending", "none")),
     onSuccess: (result, input) => {
-      setLinkDialog(dialogAfter(result, input.delivery));
+      setLinkDialog(dialogAfter(result, input.delivery, input.mail));
     },
     onError: (_error, input) =>
-      setLinkDialog(choosing(input.delivery, "enabled", "failed")),
+      setLinkDialog(choosing(input.delivery, input.mail, "enabled", "failed")),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
   });
-  const selected = users.data?.find((user) => user.id === selectedId);
+  const invite = useMutation({
+    mutationFn: (user: AccessAccount): Promise<InvitationResult> =>
+      facade.sendInvitation(user.id),
+    onMutate: () =>
+      setInvitationDialog({
+        kind: "confirming",
+        busy: "pending",
+        notice: "none",
+      }),
+    onSuccess: (result) => setInvitationDialog(invitationAfter(result)),
+    onError: () =>
+      setInvitationDialog({
+        kind: "confirming",
+        busy: "enabled",
+        notice: "failed",
+      }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
+  });
+  const selected = users.data?.accounts.find((user) => user.id === selectedId);
+  const linkMail = linkMailOf(users.data);
 
   const state: UsersState = {
     filter,
@@ -100,7 +123,7 @@ export function useUsersViewModel(
         ? { kind: "failed" }
         : {
             kind: "loaded",
-            users: users.data
+            users: users.data.accounts
               .map(entry)
               .filter(
                 (user) =>
@@ -123,6 +146,11 @@ export function useUsersViewModel(
         ? "allowed"
         : "not-allowed",
     linkDialog,
+    invitation:
+      selected !== undefined && !selected.hasPassword && !selected.blocked
+        ? "allowed"
+        : "not-allowed",
+    invitationDialog,
   };
 
   const run = (userChange: UserChange) => {
@@ -138,6 +166,7 @@ export function useUsersViewModel(
       setNotice("none");
       setConfirm("none");
       setLinkDialog({ kind: "closed" });
+      setInvitationDialog({ kind: "closed" });
     },
     onFilterChange: setFilter,
     onRequest: (userChange: UserChange) => setConfirm(userChange),
@@ -152,7 +181,9 @@ export function useUsersViewModel(
       }
     },
     onLinkOpen: () =>
-      setLinkDialog(choosing(defaultDelivery(MAIL), "enabled", "none")),
+      setLinkDialog(
+        choosing(defaultDelivery(linkMail), linkMail, "enabled", "none"),
+      ),
     onLinkDeliveryChange: (value: string) => {
       if (linkDialog.kind === "choosing" && !issue.isPending) {
         setLinkDialog({
@@ -168,7 +199,11 @@ export function useUsersViewModel(
         linkDialog.kind === "choosing" &&
         !issue.isPending
       ) {
-        issue.mutate({ user: selected, delivery: linkDialog.delivery });
+        issue.mutate({
+          user: selected,
+          delivery: linkDialog.delivery,
+          mail: linkDialog.mail,
+        });
       }
     },
     onLinkClose: () => {
@@ -176,39 +211,103 @@ export function useUsersViewModel(
         setLinkDialog({ kind: "closed" });
       }
     },
+    onInvitationOpen: () =>
+      setInvitationDialog({
+        kind: "confirming",
+        busy: "enabled",
+        notice: "none",
+      }),
+    onInvitationSend: () => {
+      if (
+        selected !== undefined &&
+        invitationDialog.kind === "confirming" &&
+        invitationDialog.busy === "enabled" &&
+        !invite.isPending
+      ) {
+        invite.mutate(selected);
+      }
+    },
+    onInvitationClose: () => {
+      if (!invite.isPending) {
+        setInvitationDialog({ kind: "closed" });
+      }
+    },
   };
 }
 
 const DEFAULT_FILTER: UserFilter = { standing: "all" };
 
-/** Mail is the default, unless the installation cannot send e-mail. */
-function defaultDelivery(
-  mail: "available" | "unavailable",
-): LinkDeliveryChoice {
-  return mail === "available" ? "mail" : "show";
+/** Mail is the default, unless links cannot be mailed now. */
+function defaultDelivery(mail: LinkMailState): LinkDeliveryChoice {
+  switch (mail.kind) {
+    case "available":
+      return "mail";
+    case "unavailable":
+      return "show";
+  }
+}
+
+/**
+ * Whether links can be mailed, as the last loaded list says. Until it is
+ * loaded, mail counts as available, so the server decides.
+ */
+function linkMailOf(
+  directory: AccessAccountDirectory | undefined,
+): LinkMailState {
+  return directory?.linkMail ?? { kind: "available" };
 }
 
 function choosing(
   delivery: LinkDeliveryChoice,
+  mail: LinkMailState,
   busy: "enabled" | "pending",
   notice: Extract<PasswordLinkDialog, { kind: "choosing" }>["notice"],
 ): PasswordLinkDialog {
-  return { kind: "choosing", delivery, mail: MAIL, busy, notice };
+  return { kind: "choosing", delivery, mail, busy, notice };
 }
 
 function dialogAfter(
   result: PasswordLinkIssueResult,
   delivery: LinkDeliveryChoice,
+  mail: LinkMailState,
 ): PasswordLinkDialog {
   switch (result.kind) {
     case "shown":
       return { kind: "shown", url: result.url, expiresAt: result.expiresAt };
     case "mailed":
-      return { kind: "closed" };
+      return { kind: "mailed", expiresAt: result.expiresAt };
+    case "mail-failed":
+      return {
+        kind: "mail-failed",
+        reason: result.reason,
+        url: result.url,
+        expiresAt: result.expiresAt,
+      };
     case "mail-unavailable":
-      return choosing("show", "enabled", "mail-unavailable");
+      return choosing("show", mail, "enabled", "mail-unavailable");
     case "unknown-account":
-      return choosing(delivery, "enabled", "unknown-account");
+      return choosing(delivery, mail, "enabled", "unknown-account");
+  }
+}
+
+function invitationAfter(result: InvitationResult): InvitationDialog {
+  switch (result.kind) {
+    case "sent":
+      return { kind: "sent", expiresAt: result.expiresAt };
+    case "failed":
+    case "unavailable":
+      return {
+        kind: "not-sent",
+        reason: result.reason,
+        link:
+          result.link === null
+            ? { kind: "withheld" }
+            : { kind: "shown", ...result.link },
+      };
+    case "has-password":
+    case "blocked":
+    case "unknown-account":
+      return { kind: "confirming", busy: "disabled", notice: result.kind };
   }
 }
 
