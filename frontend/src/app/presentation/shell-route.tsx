@@ -33,7 +33,7 @@ export function ShellRoute(): ReactElement {
   return (
     <ShellPage
       userName={ownMember.name}
-      nickname={ownMember.nickname}
+      callName={ownMember.callName}
       photoUrl={ownMember.photoUrl}
       navigation={appNavigation(
         messages.navigation,

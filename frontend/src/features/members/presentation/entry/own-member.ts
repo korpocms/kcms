@@ -4,13 +4,14 @@ import { useMembersFacade } from "./members-facade-context";
 
 /**
  * The member of the signed-in account as the app's frame shows it: its
- * name, Spitzname, and photo as a data URL. Until the member loads, and
- * for an account without one, the name is accountName and the others are
+ * full name, the name to address it by, which is its Spitzname if it has
+ * one, and its photo as a data URL. Until the member loads, and for an
+ * account without one, both names are accountName and the photo is
  * undefined.
  */
 export function useOwnMember(accountName: string): {
   readonly name: string;
-  readonly nickname?: string;
+  readonly callName: string;
   readonly photoUrl?: string;
 } {
   const facade = useMembersFacade();
@@ -20,9 +21,10 @@ export function useOwnMember(accountName: string): {
     ...photoQuery(facade, own?.id ?? ""),
     enabled: own?.hasPhoto === true,
   });
+  const name = own?.name ?? accountName;
   return {
-    name: own?.name ?? accountName,
-    nickname: own?.nickname ?? undefined,
+    name,
+    callName: own?.nickname ?? name,
     photoUrl: photo.data ?? undefined,
   };
 }

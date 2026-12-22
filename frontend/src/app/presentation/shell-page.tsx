@@ -1,3 +1,4 @@
+import { AtomButton } from "../../design-system/atoms/button/atom-button.tsx";
 import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
 import { MolAccountMenu } from "../../design-system/molecules/account-menu/mol-account-menu.tsx";
 import {
@@ -12,12 +13,12 @@ import { appMessages } from "./messages/app-messages";
 
 /**
  * The frame of every page for signed-in users: the app's name, the
- * navigation, the signed-in user with their Spitzname and a menu to their
- * profile, their settings, and the logout, and the page's content.
+ * navigation, the signed-in user by the name they are addressed by with a
+ * menu to their profile and settings, the logout, and the page's content.
  */
 export function ShellPage(props: {
   userName: string;
-  nickname?: string;
+  callName: string;
   photoUrl?: string;
   navigation: readonly (NavigationListItem | NavigationListGroup)[];
   onProfile: () => void;
@@ -36,33 +37,34 @@ export function ShellPage(props: {
         />
       }
       actions={
-        <MolAccountMenu
-          name={props.userName}
-          detail={props.nickname}
-          pictureUrl={props.photoUrl}
-          label={messages.accountLabel}
-          groups={[
-            [
-              {
-                id: messages.profile,
-                label: messages.profile,
-                onAction: props.onProfile,
-              },
-              {
-                id: messages.settings,
-                label: messages.settings,
-                onAction: props.onSettings,
-              },
-            ],
-            [
-              {
-                id: messages.signOut,
-                label: messages.signOut,
-                onAction: props.onSignOut,
-              },
-            ],
-          ]}
-        />
+        <>
+          <MolAccountMenu
+            name={props.userName}
+            title={props.callName}
+            detail={messages.accountHint}
+            pictureUrl={props.photoUrl}
+            label={messages.accountLabel}
+            groups={[
+              [
+                {
+                  id: messages.profile,
+                  label: messages.profile,
+                  onAction: props.onProfile,
+                },
+                {
+                  id: messages.settings,
+                  label: messages.settings,
+                  onAction: props.onSettings,
+                },
+              ],
+            ]}
+          />
+          <AtomButton
+            label={messages.signOut}
+            appearance="secondary"
+            onPress={props.onSignOut}
+          />
+        </>
       }
       content={props.content}
     />

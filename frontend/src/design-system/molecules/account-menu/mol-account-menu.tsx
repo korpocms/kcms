@@ -6,12 +6,14 @@ import { lines } from "./mol-account-menu.css.ts";
 
 /**
  * The signed-in person as a menu button as wide as its container: their
- * picture, or initials without pictureUrl, their name, and detail, such
- * as a nickname, below it. The button opens the groups of actions, such
- * as the profile and the logout; label names the menu.
+ * picture, or the initials of name without pictureUrl, title, such as
+ * the name they are addressed by, and detail below it, such as what the
+ * menu holds. The button opens the groups of actions, such as the
+ * profile and the settings; label names the menu.
  */
 export function MolAccountMenu(props: {
   name: string;
+  title: string;
   detail?: string;
   pictureUrl?: string;
   label: string;
@@ -30,7 +32,7 @@ export function MolAccountMenu(props: {
             size="s"
           />
           <div className={lines}>
-            <AtomText text={props.name} font="label" />
+            <AtomText text={props.title} font="label" />
             {props.detail === undefined ? null : (
               <AtomText text={props.detail} font="body-small" color="muted" />
             )}

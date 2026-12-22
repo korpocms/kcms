@@ -125,8 +125,7 @@ test("the setup creates the administrator, who logs in", async ({ page }) => {
   ).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: ADMINISTRATOR.displayName }).click();
-  await page.getByRole("menuitem", { name: "Abmelden" }).click();
+  await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL(/\/app\/login$/);
 });
 
@@ -143,9 +142,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expectAccessible(page);
 
     await logIn(page);
-    await expect(
-      page.getByRole("button", { name: ADMINISTRATOR.displayName }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
     await expectAccessible(page);
   });
 }

@@ -13,7 +13,7 @@ const meta = preview.meta({
   },
   args: {
     userName: "Anna Schmidt",
-    nickname: "Anni",
+    callName: "Anni",
     navigation: [{ label: "Übersicht", href: "#uebersicht", isCurrent: true }],
     onProfile: fn(),
     onSettings: fn(),
@@ -33,24 +33,27 @@ export const SignedIn = meta.story({
     for (const list of canvas.getAllByRole("list", { name: "Bereiche" })) {
       await expect(list).toBeVisible();
     }
-    for (const name of canvas.getAllByText("Anna Schmidt")) {
+    for (const name of canvas.getAllByText("Anni")) {
       await expect(name).toBeVisible();
     }
-    const [account] = canvas.getAllByRole("button", { name: /Anna Schmidt/ });
+    const [account] = canvas.getAllByRole("button", { name: /Anni/ });
     await userEvent.click(account);
     const menu = await screen.findByRole("menu");
     await userEvent.click(
-      within(menu).getByRole("menuitem", { name: "Abmelden" }),
+      within(menu).getByRole("menuitem", { name: "Mein Profil" }),
     );
+    await expect(args.onProfile).toHaveBeenCalledTimes(1);
+    const [signOut] = canvas.getAllByRole("button", { name: "Abmelden" });
+    await userEvent.click(signOut);
     await expect(args.onSignOut).toHaveBeenCalledTimes(1);
-    account.blur();
+    signOut.blur();
   },
 });
 
 export const ManyEntries = meta.story({
   args: {
     userName: "Maximilian von Hohenstein-Waldburg",
-    nickname: undefined,
+    callName: "Maximilian von Hohenstein-Waldburg",
     navigation: [
       { label: "Übersicht", href: "#uebersicht", isCurrent: false },
       { label: "Termine", href: "#termine", isCurrent: true },

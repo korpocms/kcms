@@ -9,6 +9,7 @@ export const appMessages = defineCatalog({
       productName: "KCMS",
       navigationLabel: "Bereiche",
       accountLabel: "Konto",
+      accountHint: "Profil und Einstellungen",
       profile: "Mein Profil",
       settings: "Einstellungen",
       signOut: "Abmelden",
