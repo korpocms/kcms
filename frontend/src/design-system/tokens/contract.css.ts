@@ -51,7 +51,7 @@ export const vars = createThemeContract({
   },
   shadow: { s: null, m: null, l: null },
   font: {
-    family: { text: null },
+    family: { text: null, mono: null },
     size: fontRoles,
     weight: fontRoles,
     lineHeight: fontRoles,

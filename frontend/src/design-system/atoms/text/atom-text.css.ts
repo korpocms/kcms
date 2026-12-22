@@ -25,6 +25,9 @@ const fontStyles: Record<TextFontRole, StyleRule> = {
   label: font("label"),
   // Eyebrows are set in capitals, so they read as a label above a title.
   eyebrow: { ...font("eyebrow"), textTransform: "uppercase" },
+  // Monospace fonts look larger than the text font at the same size, so
+  // code takes the small body size to sit level with body text.
+  code: { ...font("bodySmall"), fontFamily: vars.font.family.mono },
 };
 
 export const fonts = styleVariants(fontStyles);

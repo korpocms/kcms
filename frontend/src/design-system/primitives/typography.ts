@@ -7,6 +7,11 @@
 export const fontStacks = {
   inter:
     '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  /**
+   * The monospace fonts of the operating system, for code and identifiers.
+   * The design system ships no monospace font of its own.
+   */
+  mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
 } as const;
 
 /**
