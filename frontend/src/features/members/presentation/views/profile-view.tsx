@@ -172,6 +172,8 @@ export type LoadedProfile = {
     readonly label: string;
     readonly tone: "primary" | "success";
   }[];
+  /** Whether today is the member's birthday. */
+  readonly birthday: "today" | "none";
   readonly email: OptionalText;
   readonly mobile: OptionalText;
   readonly phone: OptionalText;
@@ -422,7 +424,7 @@ function header(
       name={state.name}
       nickname={optional(state.nickname)}
       pictureUrl={optional(state.picture)}
-      badges={state.badges}
+      badges={[...state.badges, ...birthdayBadge(state.birthday, messages)]}
       links={[
         ...link(state.email, messages.writeEmail, MAILTO),
         ...link(state.mobile, messages.callMobile, TEL),
@@ -859,6 +861,18 @@ function link(
       return [];
     case "text":
       return [{ label, href: `${scheme}${value.text.replace(/\s/g, "")}` }];
+  }
+}
+
+function birthdayBadge(
+  birthday: LoadedProfile["birthday"],
+  messages: ProfileMessages,
+): readonly { readonly label: string; readonly tone: "warning" }[] {
+  switch (birthday) {
+    case "none":
+      return [];
+    case "today":
+      return [{ label: messages.birthdayToday, tone: "warning" }];
   }
 }
 

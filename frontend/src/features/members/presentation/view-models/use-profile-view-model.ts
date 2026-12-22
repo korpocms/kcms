@@ -370,6 +370,7 @@ function loaded(
         : [{ label: profile.status, tone: "primary" as const }]),
       ...extras.badges.map((label) => ({ label, tone: "success" as const })),
     ],
+    birthday: isBirthdayToday(profile.birthDate, new Date()) ? "today" : "none",
     email: textOf(profile.email),
     mobile: textOf(profile.mobile),
     phone: textOf(profile.phone),
@@ -543,6 +544,18 @@ function hasProblems(address: AddressDraft): boolean {
 
 function required(value: string): ProfileFieldProblem {
   return value.trim() === "" ? "missing" : "none";
+}
+
+// Who was born on 29 February has the birthday on 28 February in other
+// years, as on the people page.
+function isBirthdayToday(birthDate: string | null, now: Date): boolean {
+  if (birthDate === null) {
+    return false;
+  }
+  const [, month, day] = birthDate.split("-").map(Number);
+  const isLeapYear = new Date(now.getFullYear(), 1, 29).getMonth() === 1;
+  const shifted = month === 2 && day === 29 && !isLeapYear ? 28 : day;
+  return now.getMonth() + 1 === month && now.getDate() === shifted;
 }
 
 function birthDateProblem(value: string): ProfileFieldProblem {

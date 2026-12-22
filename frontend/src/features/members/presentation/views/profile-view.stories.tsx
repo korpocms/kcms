@@ -16,6 +16,7 @@ const moritz: LoadedProfile = {
     { label: "Bursch", tone: "primary" },
     { label: "Consenior WS 2026/27", tone: "success" },
   ],
+  birthday: "none",
   email: { kind: "text", text: "moritz.fischer@example.org" },
   mobile: { kind: "text", text: "+49 151 2345678" },
   phone: { kind: "empty" },
@@ -168,6 +169,14 @@ export const Loaded = meta.story({
       })[0] as HTMLElement,
     );
     await expect(args.onBack).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** On the member's birthday a chip says so beside the status. */
+export const BirthdayToday = meta.story({
+  args: { state: { ...moritz, birthday: "today" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Hat heute Geburtstag")[0]).toBeVisible();
   },
 });
 

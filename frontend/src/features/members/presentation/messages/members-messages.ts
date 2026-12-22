@@ -29,6 +29,7 @@ export const membersMessages = defineCatalog({
         "Wähle links einen Eintrag oder lege einen neuen an.",
     },
     profile: {
+      birthdayToday: "Hat heute Geburtstag",
       noStatus: "Ohne Status",
       back: "Zurück zu Personen",
       notFoundTitle: "Seite nicht gefunden",
