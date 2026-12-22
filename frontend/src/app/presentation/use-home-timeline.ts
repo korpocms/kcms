@@ -21,6 +21,8 @@ const SOURCES: readonly Source[] = [
 const SHOWN = "shown";
 const HIDDEN = "hidden";
 const HALF_YEAR_DAYS = 183;
+const AHEAD_DAYS = 14;
+const MAX_UPCOMING = 5;
 
 /**
  * The semester choice of the start page: none if the caller may not see
@@ -36,15 +38,17 @@ export type HomeSemester =
     };
 
 /**
- * The start page's timeline: what happened in the association during the
- * chosen semester up to today, newest first, from Events, Members,
- * Bierfamilie, and Birthdays, each with only what the caller may see.
- * Without a semester, the half year up to today stands in. The filter
- * shows or hides each source.
+ * The start page's timeline: what happens in the association during the
+ * chosen semester, newest first, from Events, Members, Bierfamilie, and
+ * Birthdays, each with only what the caller may see. It looks two weeks
+ * ahead, with at most five upcoming entries, and marks today. Without a
+ * semester, the half year up to today stands in. The filter shows or
+ * hides each source.
  */
 export function useHomeTimeline(): {
   semester: HomeSemester;
   entries: readonly LifelineEntry[];
+  now: { readonly label: string; readonly position: number };
   filter: ComponentProps<typeof AtomFilterMenu>;
 } {
   const messages = useMessages(appMessages).home;
@@ -60,10 +64,9 @@ export function useHomeTimeline(): {
     ) ??
     semesters[0];
   const from = semester?.startsOn ?? addDays(today, -HALF_YEAR_DAYS);
-  // The timeline shows what happened, so it ends with today.
-  const tomorrow = addDays(today, 1);
-  const end = semester === undefined ? tomorrow : addDays(semester.endsOn, 1);
-  const to = end < tomorrow ? end : tomorrow;
+  const horizon = addDays(today, AHEAD_DAYS + 1);
+  const end = semester === undefined ? horizon : addDays(semester.endsOn, 1);
+  const to = end < horizon ? end : horizon;
   const occurrences = useOccurrences(from, to) ?? [];
   const statusChanges = useStatusChanges(from, to) ?? [];
   const leibLinks = useLeibLinks(from, to) ?? [];
@@ -120,6 +123,15 @@ export function useHomeTimeline(): {
     })),
   ];
 
+  const shown = entries
+    .filter((entry) => !hidden.includes(entry.from))
+    .sort((a, b) => b.day.localeCompare(a.day));
+  // Newest first, so the upcoming entries nearest to today come last.
+  const upcoming = shown
+    .filter((entry) => entry.day > today)
+    .slice(-MAX_UPCOMING);
+  const past = shown.filter((entry) => entry.day <= today);
+
   return {
     semester:
       semester === undefined
@@ -133,14 +145,15 @@ export function useHomeTimeline(): {
             })),
             onChange: setChosen,
           },
-    entries: entries
-      .filter((entry) => !hidden.includes(entry.from))
-      .sort((a, b) => b.day.localeCompare(a.day))
-      .map(({ day, from: source, ...entry }) => ({
-        ...entry,
-        date: format.date(new Date(`${day}T00:00`), "long"),
-        source: sourceLabel[source],
-      })),
+    entries: [...upcoming, ...past].map(({ day, from: source, ...entry }) => ({
+      ...entry,
+      date: format.date(new Date(`${day}T00:00`), "long"),
+      source: sourceLabel[source],
+    })),
+    now: {
+      label: messages.today(format.date(new Date(`${today}T00:00`), "long")),
+      position: upcoming.length,
+    },
     filter: {
       label: messages.filter,
       sections: SOURCES.map((source) => ({

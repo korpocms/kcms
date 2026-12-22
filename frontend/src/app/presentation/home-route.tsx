@@ -34,6 +34,7 @@ export function HomeRoute(): ReactElement {
           emptyText={messages.empty}
           entries={timeline.entries}
           filter={timeline.filter}
+          now={timeline.now}
         />
       }
     />
