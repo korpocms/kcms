@@ -518,6 +518,7 @@ function calendarContent(
               href: occurrence.href,
               onOpen: occurrence.onOpen,
               tone: chipTone(occurrence),
+              isAllDay: occurrence.isAllDay,
               isStruck: occurrence.isCancelled,
               isMuted: occurrence.isPast,
             })),
@@ -527,9 +528,14 @@ function calendarContent(
   }
 }
 
-/** "20 c.t. Kneipe". */
+/** "20 c.t. Kneipe"; an all-day entry shows its glyph instead of a time. */
 function chipLabel(occurrence: OccurrenceItem, words: TimeWords): string {
-  return `${compactStartText(occurrence, words)} ${occurrence.title}`;
+  switch (occurrence.isAllDay) {
+    case true:
+      return occurrence.title;
+    case false:
+      return `${compactStartText(occurrence, words)} ${occurrence.title}`;
+  }
 }
 
 function chipTone(occurrence: OccurrenceItem): ChipToneRole {
