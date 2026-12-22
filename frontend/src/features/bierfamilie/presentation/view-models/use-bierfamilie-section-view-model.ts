@@ -57,6 +57,7 @@ export function useBierfamilieSectionViewModel(
       switch (result.kind) {
         case "unknown-member":
         case "self-as-leibbursch":
+        case "leibfux-as-leibbursch":
         case "missing-since":
           setDialog({ kind: "open", ...open, problem: result.kind });
           return;

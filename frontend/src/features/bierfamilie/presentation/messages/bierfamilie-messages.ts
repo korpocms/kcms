@@ -27,6 +27,8 @@ export const bierfamilieMessages = defineCatalog({
       unknownMember:
         "Dieses Mitglied gibt es nicht mehr. Bitte wähle ein anderes.",
       selfAsLeibbursch: "Ein Mitglied kann nicht sein eigener Leibbursch sein.",
+      leibfuxAsLeibbursch:
+        "Dein Leibfux – oder einer seiner Leibfüchse – kann nicht dein Leibbursch sein.",
       missingSince: "Bitte gib ein Datum an.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",

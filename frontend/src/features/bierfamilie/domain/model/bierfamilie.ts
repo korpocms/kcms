@@ -34,6 +34,7 @@ export type LeibburschSaveOutcome =
   | { readonly kind: "saved"; readonly profile: BierfamilieProfile }
   | { readonly kind: "unknown-member" }
   | { readonly kind: "self-as-leibbursch" }
+  | { readonly kind: "leibfux-as-leibbursch" }
   | { readonly kind: "missing-since" };
 
 /**

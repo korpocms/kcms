@@ -16,6 +16,7 @@ const FORBIDDEN = 403;
 const UNKNOWN_MEMBER = 1;
 const SELF_AS_LEIBBURSCH = 2;
 const MISSING_SINCE = 3;
+const LEIBFUX_AS_LEIBBURSCH = 4;
 
 /**
  * The BierfamilieGateway on the Bierfamilie operations of the API. A
@@ -70,6 +71,12 @@ export function createBierfamilieApiGateway(
         }
         if (error instanceof ApiProblem && error.code === MISSING_SINCE) {
           return { kind: "missing-since" };
+        }
+        if (
+          error instanceof ApiProblem &&
+          error.code === LEIBFUX_AS_LEIBBURSCH
+        ) {
+          return { kind: "leibfux-as-leibbursch" };
         }
         throw error;
       }
