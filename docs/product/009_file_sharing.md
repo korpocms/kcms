@@ -178,13 +178,18 @@ Windows name such as `CON` or `LPT1`, also with an extension.
 directory. It needs write access on the source and the target. Before
 confirming, the app lists the positions and statuses that will gain or
 lose read access through the move, and the names that already exist in
-the target.
+the target. For those names the user chooses "Beide behalten", which
+numbers the moved name, or "Ersetzen", which replaces a file of the same
+name; a folder is never replaced. A folder cannot be moved into itself
+or below itself.
 
 ### Deleting is permanent and says how much
 
 "Endgültig löschen …" asks for confirmation and names what will be
-deleted, such as "3 Dateien und 1 Ordner mit 12 Dateien". There is no
-trash; deleted files cannot be restored except from a backup.
+deleted, counting everything below the selected folders, such as
+"37 Dateien und 4 Ordner endgültig löschen?". The folder count includes
+the selected folders themselves. There is no trash; deleted files
+cannot be restored except from a backup.
 
 ### Changes are refused while a backup runs
 
@@ -199,7 +204,14 @@ Holders of `files.manage` see a log of deletions, replacements, moves,
 grant changes, and grants removed because a status was deleted, with
 who did it, when, and the path. Downloads, uploads, and renames are not
 logged. Entries are kept for 12 months by default; holders of
-`files.manage` can change how long.
+`files.manage` can change how long, from 1 to 120 months, for entries
+written from then on.
+
+The log, the retention, and the storage used per top-level directory
+with the free space of the server are in a "Dateiablage" section of the
+Konfiguration page, shown to holders of `files.manage`. The log is a
+table with Zeit, Person, Aktion, Pfad, and Details, newest first, with
+"Mehr laden" for older entries.
 
 ### A new instance starts empty
 

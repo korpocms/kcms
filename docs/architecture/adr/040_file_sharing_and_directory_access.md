@@ -358,7 +358,42 @@ to missing files.
     they show and change directories regardless of the caller's own
     access.
 -   `files_activity` is declared as an expiring table; the orphan sweep
-    is a scheduled job of the feature.
+    is a scheduled job of the feature, `files.orphan-sweep`, weekly. It
+    deletes stored files without a node that are older than one day,
+    because an upload stores its bytes before it inserts its row.
+-   Renaming, moving, and deleting check each item: read on its path
+    and write on the directory it is in, or `files.manage` for a root.
+    A move also needs write on the target. A directory refused for any
+    item refuses the whole request.
+-   `files.move.preview` compares, for each item, the groups that have a
+    grant on every directory of its path before and after the move
+    (for a moved directory, its own grants included). Groups that no
+    longer exist are left out. `conflicts` lists the names the target
+    already holds.
+-   A move decides every name before it changes anything, so `ask`
+    refuses the whole move. `replace` replaces only a file with a file;
+    any other clash answers `NameTaken`. It asks the `MaintenanceLock`
+    only if something is replaced, deletes the replaced row in the
+    transaction of the move, and its bytes after the commit. Each item
+    is moved in its own transaction with its `move` entry, whose detail
+    holds the new path (`to`) and a replaced file's ID.
+-   `files.delete.preview` and the `delete` entries count the whole
+    subtrees, also what the caller may not see. Delete removes the rows
+    one depth level per statement, deepest first, in one transaction
+    with one `delete` entry per selected item.
+-   `MoveIntoOwnSubtree` is business error code 7. Code 1
+    (`UnknownDirectory`) also answers an unknown or hidden file.
+-   `files.activity.list` returns 50 entries per page, newest first,
+    with an opaque cursor of time and ID. Entries carry the person's
+    name and a typed detail (counts, sizes, the new path, and the
+    groups whose level changed with their names). Times are stored to
+    the second, so entries of the same second have no defined order.
+-   The retention (`files.settings.save`, 1 to 120 months) applies to
+    entries written afterwards; existing entries keep their expiry.
+-   `App/Workflows/FilesStatusDeletion` is the `StatusDeletionListener`
+    of `Members`: it lends `files.manage` from `members.manage` and calls
+    `revokeAll` for `members.status:<id>` inside the deletion's
+    transaction.
 -   The ETag of a file is derived from its ID, `updated_at`, and size,
     since replacing keeps the ID.
 -   `PersonNames` names an account by its member record and else by
@@ -415,5 +450,12 @@ to missing files.
                           grants are replaced and
                           revoked, and who may
                           list and revoke them
+
+  2026-12-22              Record how renames,     Project stakeholders
+                          moves, and deletions
+                          check and log, the
+                          activity paging, the
+                          retention range, and
+                          the orphan sweep
 
   -----------------------------------------------------------------------
