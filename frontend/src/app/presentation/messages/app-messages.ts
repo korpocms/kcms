@@ -51,7 +51,7 @@ export const appMessages = defineCatalog({
         `Registrierungen, ${count} offen`,
     },
     configure: {
-      statuses: "Status",
+      statuses: "Mitgliedsstatus",
       positions: "Funktionen",
       obligations: "Verbindlichkeiten",
       users: "Benutzer",

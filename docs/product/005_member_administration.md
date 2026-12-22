@@ -173,7 +173,7 @@ semesters show who holds which position.
 The navigation splits it by how often each part changes. "Verwaltung"
 holds what is maintained every semester: Mitglieder, Semester with their
 Funktionsträger, Termine, and Registrierungen. "Konfiguration" holds what
-is set up once and seldom changed: Status, Funktionen,
+is set up once and seldom changed: Mitgliedsstatus, Funktionen,
 Verbindlichkeiten, Benutzer, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
