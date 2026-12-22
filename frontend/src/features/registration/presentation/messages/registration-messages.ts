@@ -74,7 +74,36 @@ export const registrationMessages = defineCatalog({
       archiveConfirmTitle: "Registrierung archivieren?",
       archiveConfirmDescription: (name: string): string =>
         `Die Registrierung von ${name} wird archiviert. Daraus kann erst wieder ein Konto angelegt werden, wenn sie wiederhergestellt ist.`,
-      created: "Konto angelegt.",
+      created: (date: string): string =>
+        `Konto angelegt. Aktivierungs-E-Mail gesendet (Link gültig bis ${date}).`,
+      invitationUnavailable: {
+        "main-address-missing":
+          "Es wird keine E-Mail verschickt: Die Hauptadresse der Seite fehlt. Ein Administrator trägt sie in der Konfiguration unter „Allgemein“ ein.",
+        "mail-not-configured":
+          "Es wird keine E-Mail verschickt: Der E-Mail-Versand ist nicht eingerichtet.",
+      },
+      invitation: {
+        notSentTitle: "Konto angelegt",
+        problems: {
+          "main-address-missing":
+            "Die Aktivierungs-E-Mail wurde nicht gesendet: Die Hauptadresse der Seite fehlt, die Links in E-Mails brauchen.",
+          "mail-not-configured":
+            "Die Aktivierungs-E-Mail wurde nicht gesendet: Der E-Mail-Versand ist nicht eingerichtet.",
+          "not-delivered":
+            "Die Aktivierungs-E-Mail konnte nicht zugestellt werden: Der Mailserver war nicht erreichbar oder hat sie abgelehnt.",
+          "not-issued":
+            "Die Aktivierungs-E-Mail wurde nicht gesendet: Der Link konnte nicht erstellt werden.",
+        },
+        passOn:
+          "Gib den Aktivierungslink nur an diese Person weiter. Er wird nur jetzt angezeigt.",
+        administratorIssues: "Ein Administrator kann einen Link ausstellen.",
+        link: "Aktivierungslink",
+        copy: "Kopieren",
+        copied: "Kopiert",
+        validUntil: (date: string): string =>
+          `Gültig bis ${date}, nur einmal verwendbar.`,
+        done: "Fertig",
+      },
       archived: "Registrierung archiviert.",
       restored: "Registrierung wiederhergestellt.",
       emailTaken:

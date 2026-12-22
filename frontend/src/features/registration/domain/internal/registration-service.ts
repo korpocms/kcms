@@ -1,6 +1,7 @@
 import type {
+  CreationOutcome,
   DecisionOutcome,
-  LinkableMember,
+  MemberChoices,
   RequestRecord,
   RequestDraft,
   SubmitOutcome,
@@ -28,11 +29,11 @@ export class RegistrationService {
     return this.gateway.requests(archived);
   }
 
-  memberChoices(): Promise<readonly LinkableMember[] | "not-permitted"> {
+  memberChoices(): Promise<MemberChoices | "not-permitted"> {
     return this.gateway.memberChoices();
   }
 
-  create(id: string, memberId: string | null): Promise<DecisionOutcome> {
+  create(id: string, memberId: string | null): Promise<CreationOutcome> {
     return this.gateway.create(id, memberId);
   }
 

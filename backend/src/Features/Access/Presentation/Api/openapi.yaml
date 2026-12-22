@@ -216,6 +216,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.users.sendInvitation:
+    post:
+      operationId: v1/access.users.sendInvitation
+      summary: Send an account a new invitation.
+      description: >-
+        Mails an account without a password a new activation link, valid
+        for 7 days, which cancels every older link of the account. Needs
+        access.users.manage. The response carries the link only if it was
+        not mailed and the caller holds access.passwordLinks.issue, for an
+        administrator's account also access.users.administer. When links
+        cannot be mailed, a link is issued only for such a caller.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
+      responses:
+        "200":
+          description: What became of the invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID.
+            AccountHasPassword: the account has a password already.
+            AccountBlocked: the account is blocked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/access.groupPermissions.get:
     post:
       operationId: v1/access.groupPermissions.get
@@ -280,6 +319,183 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLinks.issue:
+    post:
+      operationId: v1/access.passwordLinks.issue
+      summary: Issue a link that sets the password of an account.
+      description: >-
+        Issues a single-use link for the account, valid for 7 days, and
+        cancels every older link of the account. An account without a
+        password gets an activation link, any other a reset link; its
+        current password stays valid until the link is used. With
+        delivery show, the response carries the link, once: only its hash
+        is stored, and the holder of an account with a password is told
+        by mail that a link was created. With delivery mail, the link is
+        sent to the account's e-mail address; if that mail fails, the
+        response carries the link instead. Needs
+        access.passwordLinks.issue; a link for an administrator also needs
+        access.users.administer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkRequest"
+      responses:
+        "200":
+          description: The issued link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPasswordLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID.
+            MailUnavailable: the link was to be mailed, but no mail server
+            is configured or the instance has no main address, so no link
+            was issued and an older one stays valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordReset.request:
+    post:
+      operationId: v1/access.passwordReset.request
+      summary: Ask for a link that resets the password.
+      description: >-
+        Mails a reset link, valid for 1 hour, to the active account with
+        this e-mail address and cancels every older link of the account;
+        an account without a password gets one as well. It needs no
+        session. The answer is the same whether or not such an account
+        exists: unknown and blocked accounts get no mail, and an address
+        gets at most 3 reset mails per hour, further requests send
+        nothing. Repeated requests per client address are delayed like
+        failed logins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "200":
+          description: >-
+            The request was taken; a link is on its way if the address
+            belongs to an active account.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode MailUnavailable: no mail server is configured
+            or the instance has no main address, so no reset link can be
+            mailed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "429":
+          description: >-
+            Too many reset requests from this client address. The
+            Retry-After header gives the seconds to wait.
+          headers:
+            Retry-After:
+              description: The seconds until the next request is accepted.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLink.inspect:
+    post:
+      operationId: v1/access.passwordLink.inspect
+      summary: Check a password link without using it.
+      description: >-
+        The account a password link belongs to and what it is for. It
+        needs no session and does not use up the link. Unknown, expired,
+        used, and replaced links and those of blocked accounts all give
+        the same business error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkToken"
+      responses:
+        "200":
+          description: The account of the link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordLinkAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode InvalidLink: the link is unknown, expired,
+            used, or replaced, or the account is blocked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLink.use:
+    post:
+      operationId: v1/access.passwordLink.use
+      summary: Set the password with a password link.
+      description: >-
+        Sets the password of the link's account, uses up the link, ends
+        every session of the account, and starts a new session, which it
+        sets in the HttpOnly cookie __Host-kcms-session like
+        v1/access.login. A session sent with the request is ended as well.
+        It needs no session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkUse"
+      responses:
+        "200":
+          description: The session of the account, now logged in.
+          headers:
+            Set-Cookie:
+              description: The session cookie __Host-kcms-session.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode InvalidLink: the link is unknown, expired,
+            used, or replaced, or the account is blocked.
+            PasswordRejected: the password breaks the rules of ADR 030,
+            such as fewer than 12 characters; the link stays valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   securitySchemes:
     sessionCookie:
@@ -326,6 +542,11 @@ components:
         - 4
         - 5
         - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
@@ -333,6 +554,11 @@ components:
         - UnknownPermission
         - GroupLocked
         - OwnAccount
+        - InvalidLink
+        - PasswordRejected
+        - MailUnavailable
+        - AccountHasPassword
+        - AccountBlocked
     Session:
       type: object
       description: The caller of the request.
@@ -370,9 +596,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UserAccount"
+        linkMail:
+          $ref: "#/components/schemas/LinkMail"
       required:
         - users
+        - linkMail
       additionalProperties: false
+    LinkMail:
+      type: object
+      description: >-
+        Whether password links and invitations can be mailed now (ADR 030).
+      properties:
+        available:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
+      required:
+        - available
+      additionalProperties: false
+    LinkMailProblem:
+      type: string
+      description: >-
+        Why a password link was not mailed. mainAddressMissing: the
+        instance has no main address, which links in mails need.
+        mailNotConfigured: no mail server is configured. notDelivered: the
+        mail server could not be reached or refused the mail. Only the
+        first two make mailing unavailable.
+      enum:
+        - mainAddressMissing
+        - mailNotConfigured
+        - notDelivered
     UserAccount:
       type: object
       description: An account.
@@ -545,4 +798,170 @@ components:
         - description
         - source
         - implies
+      additionalProperties: false
+    InvitationRequest:
+      type: object
+      description: The account to invite again.
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - userId
+      additionalProperties: false
+    InvitationResult:
+      type: object
+      description: What became of an invitation.
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+      required:
+        - invitation
+      additionalProperties: false
+    Invitation:
+      type: object
+      description: >-
+        An invitation: sent, failed after the link was issued, or
+        unavailable because links cannot be mailed now.
+      properties:
+        status:
+          type: string
+          enum:
+            - sent
+            - failed
+            - unavailable
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
+        link:
+          type: string
+          description: >-
+            The activation link, only if it was not mailed and the caller
+            may see links. It is never shown again; without a main address
+            it is a path below the instance's origin.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the link stops working, in UTC; with the status sent and
+            whenever the response carries the link.
+      required:
+        - status
+      additionalProperties: false
+    PasswordLinkRequest:
+      type: object
+      description: The account to issue a password link for, and how it is delivered.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        delivery:
+          type: string
+          description: >-
+            mail sends the link to the account's e-mail address; show
+            returns it in the response, once.
+          enum:
+            - mail
+            - show
+      required:
+        - id
+        - delivery
+      additionalProperties: false
+    IssuedPasswordLink:
+      type: object
+      description: A password link that was issued.
+      properties:
+        outcome:
+          type: string
+          description: >-
+            mailed: the link was mailed to the account's address. mailFailed:
+            the link was issued, but its mail failed; the response carries
+            the link. shown: the response carries the link.
+          enum:
+            - mailed
+            - mailFailed
+            - shown
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
+        kind:
+          $ref: "#/components/schemas/PasswordLinkKind"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link stops working, in UTC.
+        url:
+          type:
+            - string
+            - "null"
+          description: >-
+            The link with the outcomes shown and mailFailed, else null. It
+            is never shown again. It is absolute when the installation
+            knows its main address, else a path below the instance's
+            origin.
+      required:
+        - outcome
+        - kind
+        - expiresAt
+        - url
+      additionalProperties: false
+    PasswordLinkKind:
+      type: string
+      description: >-
+        What a password link is for: activation sets the first password of
+        an account, reset replaces it.
+      enum:
+        - activation
+        - reset
+    PasswordResetRequest:
+      type: object
+      description: The e-mail address of the account whose password is to be reset.
+      properties:
+        email:
+          type: string
+          maxLength: 254
+      required:
+        - email
+      additionalProperties: false
+    PasswordLinkToken:
+      type: object
+      description: The token of a password link, the fragment of its address.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - token
+      additionalProperties: false
+    PasswordLinkAccount:
+      type: object
+      description: The account a password link belongs to.
+      properties:
+        kind:
+          $ref: "#/components/schemas/PasswordLinkKind"
+        displayName:
+          type: string
+        email:
+          type: string
+      required:
+        - kind
+        - displayName
+        - email
+      additionalProperties: false
+    PasswordLinkUse:
+      type: object
+      description: A password link and the new password.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+      required:
+        - token
+        - password
       additionalProperties: false

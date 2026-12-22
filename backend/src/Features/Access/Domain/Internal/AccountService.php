@@ -103,6 +103,20 @@ final readonly class AccountService
         return $user;
     }
 
+    #[\NoDiscard]
+    public function user(string $userId): User|UserFailure
+    {
+        $user = $this->users->findById($userId);
+        if ($user instanceof FindUserByIdFailure) {
+            return match ($user) {
+                FindUserByIdFailure::NotFound => UserFailure::UnknownUser,
+                FindUserByIdFailure::DatabaseFailed => UserFailure::DatabaseFailed,
+            };
+        }
+
+        return $user;
+    }
+
     /**
      * @return list<User>|UsersFailure
      */

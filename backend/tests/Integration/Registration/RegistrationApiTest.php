@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Registration;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Kcms\App\Composition\Kernel;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Mail\PublicApi\MailEncryption;
+use Kcms\Core\Mail\PublicApi\MailSettings;
+use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
@@ -31,7 +36,8 @@ use Psr\Log\NullLogger;
 /**
  * Registration requests through the kernel against the database: a
  * visitor submits one, an administrator creates an account and a member
- * from it. Every response is checked against the bundled spec.
+ * from it, and the account is mailed its activation link through
+ * Mailpit. Every response is checked against the bundled spec.
  *
  * @internal
  *
@@ -55,10 +61,14 @@ final class RegistrationApiTest extends DatabaseTestCase
     /** @var list<Kernel> */
     private array $kernels = [];
 
+    private int $lastSendLogId = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $lastSendLogId = $this->persistence->connection()->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
+        $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
         // A finished setup (ADR 025): only then are the Access operations routed.
@@ -70,6 +80,7 @@ final class RegistrationApiTest extends DatabaseTestCase
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM members_member WHERE last_name = ?', [self::LAST_NAME]);
+        $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
         $this->restoreAccessRows();
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
@@ -79,6 +90,8 @@ final class RegistrationApiTest extends DatabaseTestCase
             $kernel->persistence()?->connection()->close();
         }
         @unlink($this->dataDirectory.'/config/installation.php');
+        @unlink($this->dataDirectory.'/config/instance.php');
+        @unlink($this->dataDirectory.'/config/mail.php');
         @rmdir($this->dataDirectory.'/config');
         @rmdir($this->dataDirectory);
         parent::tearDown();
@@ -99,7 +112,10 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(['ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06'], [$requests[0]['email'], $requests[0]['firstName'], $requests[0]['lastName'], $requests[0]['birthday']]);
         self::assertIsString($requests[0]['id']);
 
-        self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token)));
+        $created = self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token));
+        self::assertSame([], $created['requests']);
+        self::assertIsArray($created['invitation']);
+        self::assertSame(['unavailable', 'mailNotConfigured'], [$created['invitation']['status'], $created['invitation']['reason']]);
         $accounts = $this->persistence->connection()->fetchAllAssociative('SELECT id, display_name, password_hash FROM access_user WHERE email = ?', ['ben@verein.example']);
         self::assertCount(1, $accounts);
         self::assertSame(['Ben '.self::LAST_NAME, null], [$accounts[0]['display_name'], $accounts[0]['password_hash']]);
@@ -172,7 +188,9 @@ final class RegistrationApiTest extends DatabaseTestCase
         $kernel = $this->kernel();
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['registration.requests.manage', 'registration.requests.submit']));
-        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), [AccessPermission::ManageUsers], []);
+        $mailer = $kernel->mailer();
+        self::assertNotNull($mailer);
+        $access = new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, [AccessPermission::ManageUsers], []);
         $refusingMembers = new class implements Memberships {
             public function members(): array
             {
@@ -189,7 +207,7 @@ final class RegistrationApiTest extends DatabaseTestCase
                 return null;
             }
         };
-        $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access, $security), $refusingMembers);
+        $registration = new RegistrationFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), new AccessRegistrationAccountCreator($access, $security), $refusingMembers, new AccessRegistrationInvitations($access, $security, new NullLogger()));
         self::assertNull($registration->submit('ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06', ''));
         $requests = $registration->requests();
         self::assertIsList($requests);
@@ -296,6 +314,76 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT member_ref FROM kartellverband_member WHERE member_ref = ?', [$fuchsMember]));
     }
 
+    public function testAnAcceptedRequestsAccountIsMailedItsActivationLink(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+        $email = 'ben-'.bin2hex(random_bytes(4)).'@verein.example';
+        $admin = $this->login();
+        self::assertSame(['available' => true], self::body($this->call('v1/registration.memberChoices', [], $admin))['invitationMail']);
+        $this->call('v1/registration.submit', ['email' => $email, 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+
+        $invitation = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null], $admin))['invitation'];
+
+        self::assertIsArray($invitation);
+        self::assertSame(['status', 'expiresAt'], array_keys($invitation), 'A mailed link is never in the response.');
+        self::assertSame('sent', $invitation['status']);
+        self::assertSame([['access', 'Dein Konto bei KCMS', '["'.$email.'"]', 'sent']], $this->sendLog());
+        $mail = $this->mailpitText($email);
+        self::assertSame(1, preg_match('/https:\/\/kcms\.test\/app\/password#([A-Za-z0-9_-]{43})/', $mail, $link), 'The mail carries the link.');
+        self::assertSame(['kind' => 'activation', 'displayName' => 'Ben '.self::LAST_NAME, 'email' => $email], self::body($this->call('v1/access.passwordLink.inspect', ['token' => $link[1]])));
+        $correlations = [];
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $correlations[] = $kernel->log()->correlationId();
+        }
+        $logged = $this->persistence->connection()->fetchAllAssociative('SELECT channel, message, context FROM core_log WHERE correlation IN (?)', [$correlations], [ArrayParameterType::STRING]);
+        $created = array_values(array_filter($logged, static fn (array $row): bool => 'Account created from registration request' === $row['message']));
+        self::assertCount(1, $created);
+        $context = json_decode(is_string($created[0]['context']) ? $created[0]['context'] : '', true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($context);
+        self::assertSame(['registration', 'sent'], [$created[0]['channel'], $context['invitation'] ?? null]);
+        self::assertStringNotContainsString($link[1], json_encode($logged, JSON_THROW_ON_ERROR), 'The link is never logged.');
+    }
+
+    public function testWithoutMailTheAccountIsCreatedAndTheHandlerIsWarned(): void
+    {
+        $this->writeMainAddress();
+        $admin = $this->login();
+        self::assertSame(['available' => false, 'reason' => 'mailNotConfigured'], self::body($this->call('v1/registration.memberChoices', [], $admin))['invitationMail']);
+        $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+
+        $created = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null], $admin));
+
+        self::assertSame([], $created['requests']);
+        self::assertIsArray($created['invitation']);
+        self::assertSame(['unavailable', 'mailNotConfigured'], [$created['invitation']['status'], $created['invitation']['reason']]);
+        self::assertMatchesRegularExpression('/^https:\/\/kcms\.test\/app\/password#[A-Za-z0-9_-]{43}$/', is_string($created['invitation']['link'] ?? null) ? $created['invitation']['link'] : '', 'An administrator issues links, so the link is shown.');
+        self::assertCount(1, $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']), 'The account is created all the same.');
+        self::assertSame([], $this->sendLog());
+    }
+
+    public function testOnlyHandlersWhoIssueLinksSeeTheLinkOfAFailedMail(): void
+    {
+        $this->configureMail('127.0.0.1', 9);
+        $this->writeMainAddress();
+        $admin = $this->login();
+        $fuchs = $this->handler($admin, []);
+        $issuer = $this->handler($admin, ['access.passwordLinks.issue'], 'ida@verein.example', 'Ida');
+
+        $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        $withheld = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($fuchs), 'memberId' => null], $fuchs))['invitation'];
+        $this->call('v1/registration.submit', ['email' => 'cara@verein.example', 'firstName' => 'Cara', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
+        $shown = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($issuer), 'memberId' => null], $issuer))['invitation'];
+
+        self::assertSame(['status' => 'failed', 'reason' => 'notDelivered'], $withheld, 'Delegation never lends access.passwordLinks.issue.');
+        self::assertIsArray($shown);
+        self::assertSame(['failed', 'notDelivered'], [$shown['status'], $shown['reason']]);
+        self::assertMatchesRegularExpression('/^https:\/\/kcms\.test\/app\/password#[A-Za-z0-9_-]{43}$/', is_string($shown['link'] ?? null) ? $shown['link'] : '');
+        self::assertArrayHasKey('expiresAt', $shown);
+        self::assertCount(2, $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email IN (?, ?)', ['ben@verein.example', 'cara@verein.example']), 'A failed mail never undoes the acceptance.');
+    }
+
     /**
      * Submits a request and creates an account and a new member from it.
      *
@@ -353,12 +441,91 @@ final class RegistrationApiTest extends DatabaseTestCase
         return $response;
     }
 
+    private function login(): string
+    {
+        return self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+    }
+
+    /**
+     * Accepts a request of someone whose member may then handle requests
+     * with the given further permissions, sets a password, and logs in.
+     *
+     * @param list<string> $permissions
+     *
+     * @return string the session token
+     */
+    private function handler(string $admin, array $permissions, string $email = 'fuchs@verein.example', string $firstName = 'Fritz'): string
+    {
+        $member = $this->accept($admin, $email, $firstName);
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET password_hash = ? WHERE email = ?', [password_hash(self::PASSWORD, PASSWORD_ARGON2ID), $email]);
+        self::assertSame(200, $this->call('v1/access.groupPermissions.set', ['group' => 'members.member:'.$member, 'permissions' => ['registration.requests.manage', ...$permissions]], $admin)->status);
+
+        return self::token($this->call('v1/access.login', ['email' => $email, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
+    }
+
+    private static function mailpit(): string
+    {
+        $host = getenv('MAIL_HOST');
+
+        return is_string($host) && '' !== $host ? $host : 'mailpit';
+    }
+
+    private function configureMail(string $host, int $port = 1025): void
+    {
+        $settings = MailSettings::parse($host, $port, MailEncryption::None, '', '', 'kcms@verein.example', []);
+        self::assertInstanceOf(MailSettings::class, $settings);
+        $store = new MailSettingsStore(new ConfigurationStore($this->dataDirectory.'/config'), $this->paths(), new NullLogger());
+        self::assertInstanceOf(MailSettings::class, $store->save($settings));
+    }
+
+    /**
+     * The main address is the origin the tests' requests come from, so
+     * the strict origin check still accepts them.
+     */
+    private function writeMainAddress(): void
+    {
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('instance', ['origins' => ['https://kcms.test']]));
+    }
+
+    /**
+     * @return list<list<mixed>> feature, subject, recipients, and outcome of the mails this test sent
+     */
+    private function sendLog(): array
+    {
+        return array_map(array_values(...), $this->persistence->connection()->fetchAllAssociative('SELECT feature, subject, recipients, outcome FROM core_mail_send_log WHERE id > ? ORDER BY id', [$this->lastSendLogId]));
+    }
+
+    /**
+     * The text of the newest mail to the address that Mailpit caught,
+     * read through its API.
+     */
+    private function mailpitText(string $address): string
+    {
+        $api = 'http://'.self::mailpit().':8025/api/v1/';
+        $search = json_decode((string) file_get_contents($api.'search?query='.rawurlencode('to:'.$address)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($search);
+        $messages = self::listOf($search['messages'] ?? null);
+        self::assertCount(1, $messages, 'Mailpit caught one mail to '.$address.'.');
+        self::assertIsString($messages[0]['ID']);
+        $message = json_decode((string) file_get_contents($api.'message/'.rawurlencode($messages[0]['ID'])), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($message);
+        self::assertIsString($message['Text']);
+
+        return $message['Text'];
+    }
+
+    private function paths(): InstallationPaths
+    {
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE);
+    }
+
     private function kernel(): Kernel
     {
-        $kernel = Kernel::open(
-            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
-            array_filter(getenv(), is_string(...)),
-        );
+        // Without MAIL_HOST, so the development fallback to Mailpit does
+        // not configure mail behind the tests' back.
+        $environment = array_filter(getenv(), is_string(...));
+        unset($environment['MAIL_HOST'], $environment['MAIL_PORT']);
+        $kernel = Kernel::open($this->paths(), $environment);
         self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;

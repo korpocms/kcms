@@ -5,25 +5,35 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\Internal\Assembly;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
+use Kcms\Features\Access\DataAccess\ConfiguredLinkAddress;
 use Kcms\Features\Access\DataAccess\DoctrineGroupPermissionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
+use Kcms\Features\Access\DataAccess\DoctrinePasswordLinkRepository;
 use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
 use Kcms\Features\Access\DataAccess\DoctrineWork;
 use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
+use Kcms\Features\Access\DataAccess\Entities\PasswordLinkEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
+use Kcms\Features\Access\DataAccess\Mail\SmtpPasswordLinkMailer;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
+use Kcms\Features\Access\Domain\Internal\LinkMailing;
 use Kcms\Features\Access\Domain\Internal\LoginService;
 use Kcms\Features\Access\Domain\Internal\LoginThrottle;
 use Kcms\Features\Access\Domain\Internal\PasswordHasher;
+use Kcms\Features\Access\Domain\Internal\PasswordLinkService;
 use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
+use Kcms\Features\Access\Domain\Internal\PasswordResetService;
 use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
 use Kcms\Features\Access\Domain\Internal\PrincipalResolver;
+use Kcms\Features\Access\Domain\Internal\ResetThrottle;
 use Kcms\Features\Access\Domain\Internal\SessionLifetime;
 use Kcms\Features\Access\Domain\Internal\SessionService;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
@@ -57,6 +67,8 @@ final class AccessAssembly
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
+        private readonly InstallationConfiguration $configuration,
+        private readonly Mailer $mailer,
         private readonly array $registeredPermissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources,
@@ -65,14 +77,15 @@ final class AccessAssembly
     ) {}
 
     /**
-     * The expiring tables of the feature (ADR 033): sessions and login
-     * throttling records. Their reads already ignore expired rows.
+     * The expiring tables of the feature (ADR 033): sessions, login
+     * throttling records, and password links. Their reads already ignore
+     * expired rows.
      *
      * @return list<ExpiringTable>
      */
     public static function expiringTables(): array
     {
-        return [new ExpiringTable(SessionEntity::TABLE), new ExpiringTable(LoginAttemptEntity::TABLE)];
+        return [new ExpiringTable(SessionEntity::TABLE), new ExpiringTable(LoginAttemptEntity::TABLE), new ExpiringTable(PasswordLinkEntity::TABLE)];
     }
 
     public function sessions(): SessionService
@@ -114,6 +127,38 @@ final class AccessAssembly
     public function accounts(): AccountService
     {
         return new AccountService($this->users(), new PasswordPolicy(), $this->hasher(), $this->clock, new LastAdministratorRule());
+    }
+
+    public function passwordLinks(): PasswordLinkService
+    {
+        return new PasswordLinkService(
+            new DoctrinePasswordLinkRepository($this->doctrine()),
+            $this->users(),
+            new DoctrineSessionRepository($this->doctrine()),
+            new PasswordPolicy(),
+            $this->hasher(),
+            new ConfiguredLinkAddress($this->configuration, $this->logger),
+            $this->clock,
+        );
+    }
+
+    public function passwordResets(): PasswordResetService
+    {
+        return new PasswordResetService(
+            $this->users(),
+            new DoctrineLoginAttemptRepository($this->doctrine()),
+            new LoginThrottle(),
+            new ResetThrottle(),
+            $this->passwordLinks(),
+            $this->linkMailing(),
+            $this->clock,
+            $this->logger,
+        );
+    }
+
+    public function linkMailing(): LinkMailing
+    {
+        return new LinkMailing(new SmtpPasswordLinkMailer($this->mailer, $this->configuration, $this->logger), $this->clock, $this->logger);
     }
 
     private function users(): UserRepository

@@ -10,13 +10,20 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\InvitationProblem;
+use Kcms\Features\Registration\Domain\Extensions\Invitations;
+use Kcms\Features\Registration\Domain\Extensions\InviteFailure;
 use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\MailAvailability;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\ArchiveDenied;
 use Kcms\Features\Registration\Domain\PublicApi\ArchiveRefused;
 use Kcms\Features\Registration\Domain\PublicApi\CreateDenied;
 use Kcms\Features\Registration\Domain\PublicApi\CreateRefused;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationMail;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationMailFailure;
+use Kcms\Features\Registration\Domain\PublicApi\InvitationProblem as PublicInvitationProblem;
 use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
@@ -77,6 +84,8 @@ final class RegistrationFacadeTest extends TestCase
 
         yield 'create' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->create('r-1', null)) instanceof CreateDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'invitationMail' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->invitationMail()) instanceof InvitationMailFailure ? $denied->principalIsAnonymous : null];
+
         yield 'memberChoices' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->memberChoices()) instanceof MemberChoicesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'archive' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->archive('r-1')) instanceof ArchiveDenied ? $denied->principalIsAnonymous : null];
@@ -96,6 +105,11 @@ final class RegistrationFacadeTest extends TestCase
         self::assertSame(ArchiveRefused::DatabaseFailed, $facade->archive('r-1'));
         self::assertSame(RestoreRefused::DatabaseFailed, $facade->restore('r-1'));
         self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $facade->memberChoices());
+    }
+
+    public function testTheInvitationMailSaysWhyItIsUnavailable(): void
+    {
+        self::assertEquals(new InvitationMail(PublicInvitationProblem::MainAddressMissing), self::facade([RegistrationPermission::Manage->value])->invitationMail());
     }
 
     /**
@@ -127,8 +141,19 @@ final class RegistrationFacadeTest extends TestCase
                 return null;
             }
         };
+        $invitations = new class implements Invitations {
+            public function invite(string $accountId): InviteFailure
+            {
+                return InviteFailure::Failed;
+            }
+
+            public function availability(): MailAvailability
+            {
+                return new MailAvailability(InvitationProblem::MainAddressMissing);
+            }
+        };
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new RegistrationFacade($persistence, new FrozenClock(), $security, new NullLogger(), $accounts, $members);
+        return new RegistrationFacade($persistence, new FrozenClock(), $security, new NullLogger(), $accounts, $members, $invitations);
     }
 }

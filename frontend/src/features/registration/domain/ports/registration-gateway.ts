@@ -1,6 +1,7 @@
 import type {
+  CreationOutcome,
   DecisionOutcome,
-  LinkableMember,
+  MemberChoices,
   RequestRecord,
   RequestDraft,
   SubmitOutcome,
@@ -13,8 +14,8 @@ import type {
 export type RegistrationGateway = {
   submit(draft: RequestDraft): Promise<SubmitOutcome>;
   requests(archived: boolean): Promise<readonly RequestRecord[]>;
-  memberChoices(): Promise<readonly LinkableMember[] | "not-permitted">;
-  create(id: string, memberId: string | null): Promise<DecisionOutcome>;
+  memberChoices(): Promise<MemberChoices | "not-permitted">;
+  create(id: string, memberId: string | null): Promise<CreationOutcome>;
   archive(id: string): Promise<DecisionOutcome>;
   restore(id: string): Promise<DecisionOutcome>;
 };

@@ -1,8 +1,12 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
+  CreationOutcome,
   DecisionOutcome,
-  LinkableMember,
+  Invitation,
+  InvitationMail,
+  InvitationProblem,
+  MemberChoices,
   RequestRecord,
 } from "../domain/model/requests";
 import type { RegistrationGateway } from "../domain/ports/registration-gateway";
@@ -10,6 +14,8 @@ import type { components, operations } from "./registration-api-types";
 
 type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
+
+type ApiInvitationProblem = components["schemas"]["InvitationProblem"];
 
 /** RegistrationErrorCode EmailTaken of the Registration API spec. */
 const EMAIL_TAKEN = 3;
@@ -48,17 +54,16 @@ export function createRegistrationApiGateway(
       ).requests;
     },
 
-    async memberChoices(): Promise<
-      readonly LinkableMember[] | "not-permitted"
-    > {
+    async memberChoices(): Promise<MemberChoices | "not-permitted"> {
       const body: Body<"v1/registration.memberChoices"> = {};
       try {
-        return (
-          await rpc.call<components["schemas"]["LinkableMemberList"]>(
-            "v1/registration.memberChoices",
-            body,
-          )
-        ).members;
+        const choices = await rpc.call<
+          components["schemas"]["LinkableMemberList"]
+        >("v1/registration.memberChoices", body);
+        return {
+          members: choices.members,
+          invitationMail: invitationMailOf(choices.invitationMail),
+        };
       } catch (error) {
         if (error instanceof ApiProblem && error.status === FORBIDDEN) {
           return "not-permitted";
@@ -67,11 +72,16 @@ export function createRegistrationApiGateway(
       }
     },
 
-    create(id, memberId) {
-      return decision(rpc, "v1/registration.requests.create", {
-        id,
-        memberId,
-      });
+    async create(id, memberId): Promise<CreationOutcome> {
+      const body: Body<"v1/registration.requests.create"> = { id, memberId };
+      try {
+        const { invitation } = await rpc.call<
+          components["schemas"]["RequestCreated"]
+        >("v1/registration.requests.create", body);
+        return { kind: "created", invitation: invitationOf(invitation) };
+      } catch (error) {
+        return { kind: refusal(error) };
+      }
     },
 
     archive(id) {
@@ -93,22 +103,92 @@ async function decision<Operation extends keyof operations>(
     await rpc.call<unknown>(operation, body);
     return "done";
   } catch (error) {
-    if (!(error instanceof ApiProblem)) {
-      throw error;
-    }
-    if (error.status === FORBIDDEN) {
-      return "not-permitted";
-    }
-    if (error.status === UNPROCESSABLE) {
-      switch (error.code) {
-        case EMAIL_TAKEN:
-          return "email-taken";
-        case MEMBER_HAS_ACCOUNT:
-          return "member-has-account";
-        default:
-          return "refused";
-      }
-    }
+    return refusal(error);
+  }
+}
+
+/**
+ * The decision outcome of a refused call; rethrows anything else.
+ */
+function refusal(error: unknown): Exclude<DecisionOutcome, "done"> {
+  if (!(error instanceof ApiProblem)) {
     throw error;
   }
+  if (error.status === FORBIDDEN) {
+    return "not-permitted";
+  }
+  if (error.status === UNPROCESSABLE) {
+    switch (error.code) {
+      case EMAIL_TAKEN:
+        return "email-taken";
+      case MEMBER_HAS_ACCOUNT:
+        return "member-has-account";
+      default:
+        return "refused";
+    }
+  }
+  throw error;
+}
+
+function invitationOf(
+  invitation: components["schemas"]["AccountInvitation"],
+): Invitation {
+  switch (invitation.status) {
+    case "sent":
+      return { kind: "sent", expiresAt: new Date(invitation.expiresAt ?? "") };
+    case "failed":
+    case "unavailable":
+      return {
+        kind: "not-sent",
+        reason: problemOf(invitation.reason ?? "notIssued"),
+        link:
+          invitation.link === undefined || invitation.expiresAt === undefined
+            ? null
+            : {
+                url: absoluteAddress(invitation.link),
+                expiresAt: new Date(invitation.expiresAt),
+              },
+      };
+  }
+}
+
+/**
+ * The spec names only mainAddressMissing and mailNotConfigured for the
+ * availability; anything else means mail is what to check.
+ */
+function invitationMailOf(
+  mail: components["schemas"]["InvitationMail"],
+): InvitationMail {
+  if (mail.available) {
+    return { kind: "available" };
+  }
+  const reason = problemOf(mail.reason ?? "mailNotConfigured");
+  return {
+    kind: "unavailable",
+    reason:
+      reason === "main-address-missing"
+        ? "main-address-missing"
+        : "mail-not-configured",
+  };
+}
+
+function problemOf(problem: ApiInvitationProblem): InvitationProblem {
+  switch (problem) {
+    case "mainAddressMissing":
+      return "main-address-missing";
+    case "mailNotConfigured":
+      return "mail-not-configured";
+    case "notDelivered":
+      return "not-delivered";
+    case "notIssued":
+      return "not-issued";
+  }
+}
+
+/**
+ * Without a main address the link is a path below the instance's
+ * origin, which the browser completes.
+ */
+function absoluteAddress(url: string): string {
+  return new URL(url, globalThis.location.origin).href;
 }

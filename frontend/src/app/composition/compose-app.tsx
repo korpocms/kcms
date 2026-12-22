@@ -7,6 +7,9 @@ import { AccessPermission } from "../../features/access/domain/public-api/access
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
+import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
+import { AssociationPermission } from "../../features/association/domain/public-api/association-permission";
+import { AssociationFacadeProvider } from "../../features/association/presentation/entry/association-facade-context";
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
@@ -49,6 +52,7 @@ export function composeApp(): ReactElement {
   const registrationFacade = createRegistrationFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
+  const associationFacade = createAssociationFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -80,8 +84,14 @@ export function composeApp(): ReactElement {
               EventsPermission.Manage,
             ),
             configures: {
+              association: session.permissions.includes(
+                AssociationPermission.ManageSettings,
+              ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
             },
+            issuesPasswordLinks: session.permissions.includes(
+              AccessPermission.PasswordLinksIssue,
+            ),
           };
     },
     signOut: async () => {
@@ -107,11 +117,13 @@ export function composeApp(): ReactElement {
                       facade={notfallkontakteFacade}
                     >
                       <SystemFacadeProvider facade={systemFacade}>
-                        <App
-                          router={router}
-                          queryClient={queryClient}
-                          colorScheme={colorScheme}
-                        />
+                        <AssociationFacadeProvider facade={associationFacade}>
+                          <App
+                            router={router}
+                            queryClient={queryClient}
+                            colorScheme={colorScheme}
+                          />
+                        </AssociationFacadeProvider>
                       </SystemFacadeProvider>
                     </NotfallkontakteFacadeProvider>
                   </BierfamilieFacadeProvider>

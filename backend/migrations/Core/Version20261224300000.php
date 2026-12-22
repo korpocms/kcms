@@ -8,36 +8,36 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Stores personal feed tokens instead of their hashes, so an account can
- * see its feed address again (ADR 038). A hash cannot be turned back into
- * its token, so the existing tokens are dropped; each account gets a new
- * one when it next opens its feeds.
+ * Creates the table of the password links of the Access feature
+ * (ADR 030): at most one live link per account, stored only as the
+ * SHA-256 hash of its token. Links are expiring rows (ADR 033).
  */
 final class Version20261224300000 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Store personal feed tokens instead of their hashes';
+        return 'Create the password link table';
     }
 
     public function up(Schema $schema): void
     {
-        $this->addSql('DELETE FROM events_feed_token');
-        $this->addSql('ALTER TABLE events_feed_token
-            DROP INDEX events_feed_token_hash,
-            DROP COLUMN token_hash,
-            ADD token CHAR(43) CHARACTER SET ascii COLLATE ascii_bin NOT NULL AFTER user_ref,
-            ADD UNIQUE INDEX events_feed_token_token (token)');
+        $this->addSql('CREATE TABLE access_password_link (
+            user_id CHAR(36) NOT NULL,
+            token_hash CHAR(64) NOT NULL,
+            kind VARCHAR(16) NOT NULL,
+            issued_by CHAR(36) DEFAULT NULL,
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            PRIMARY KEY (user_id),
+            UNIQUE INDEX access_password_link_token_hash (token_hash),
+            INDEX access_password_link_expires_at (expires_at),
+            CONSTRAINT access_password_link_user FOREIGN KEY (user_id) REFERENCES access_user (id) ON DELETE CASCADE
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci ENGINE = InnoDB');
     }
 
     public function down(Schema $schema): void
     {
-        $this->addSql('DELETE FROM events_feed_token');
-        $this->addSql('ALTER TABLE events_feed_token
-            DROP INDEX events_feed_token_token,
-            DROP COLUMN token,
-            ADD token_hash CHAR(64) NOT NULL AFTER user_ref,
-            ADD UNIQUE INDEX events_feed_token_hash (token_hash)');
+        $this->addSql('DROP TABLE access_password_link');
     }
 
     public function isTransactional(): bool

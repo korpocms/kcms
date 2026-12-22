@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 /**
  * The axe rules of WCAG 2.0, 2.1, and 2.2 at levels A and AA (ARCH-27).
@@ -36,6 +41,12 @@ const ADMINISTRATOR = {
   displayName: "Anna Schmidt",
   password: "ein langes Passwort",
 };
+
+/**
+ * Mailpit catches the mail of the end-to-end environment (ADR 031); its
+ * API is reachable inside the compose network.
+ */
+const MAILPIT_API = process.env.E2E_MAILPIT_API ?? "http://mailpit:8025/api/v1";
 
 // The tests share one fresh installation and set it up in order.
 test.describe.configure({ mode: "serial" });
@@ -161,6 +172,80 @@ test("the health API reports the connected database", async ({ request }) => {
   });
 });
 
+test("an accepted request activates its account through the mailed link", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const applicant = {
+    email: `bea-${Date.now()}@example.org`,
+    firstName: "Bea",
+    lastName: "Beispiel",
+    password: "noch ein langes Passwort",
+  };
+
+  // Links in mails need the main address (ADR 030).
+  await page.goto("/app/login");
+  await logIn(page);
+  await expect(
+    page.getByRole("button", { name: /Profil und Einstellungen/ }),
+  ).toBeVisible();
+  await page.goto("/app/configuration/general");
+  await page.getByLabel("Hauptadresse").fill(new URL(page.url()).origin);
+  await page.getByRole("button", { name: "Speichern" }).first().click();
+  await expect(
+    page.getByText("Die allgemeinen Angaben sind gespeichert."),
+  ).toBeVisible();
+
+  const submitted = await request.post("/api/v1/registration.submit", {
+    headers: { origin: new URL(page.url()).origin },
+    data: {
+      email: applicant.email,
+      firstName: applicant.firstName,
+      lastName: applicant.lastName,
+      birthday: "2004-05-06",
+      website: "",
+    },
+  });
+  expect(submitted.ok()).toBe(true);
+
+  await page.goto("/app/manage/registrations");
+  await page
+    .getByRole("button", { name: new RegExp(applicant.firstName) })
+    .click();
+  await page.getByRole("button", { name: "Entscheiden" }).click();
+  await expect(page.getByText(/^Es wird keine E-Mail verschickt/)).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Konto angelegt. Aktivierungs-E-Mail gesendet",
+  );
+
+  const link = await activationLink(request, applicant.email);
+  const applicantContext = await browser.newContext();
+  const applicantPage = await applicantContext.newPage();
+  await applicantPage.goto(link);
+  await expect(
+    applicantPage.getByRole("heading", {
+      name: "Willkommen – lege dein Passwort fest",
+    }),
+  ).toBeVisible();
+  await expectAccessible(applicantPage);
+  await applicantPage.getByLabel("Neues Passwort").fill(applicant.password);
+  await applicantPage
+    .getByRole("button", { name: "Passwort festlegen" })
+    .click();
+
+  await expect(applicantPage).toHaveURL(/\/app\/$/);
+  await expect(
+    applicantPage.getByRole("heading", {
+      name: `Willkommen, ${applicant.firstName} ${applicant.lastName}`,
+    }),
+  ).toBeVisible();
+  await applicantContext.close();
+});
+
 /**
  * The code of the setup code file, which the first status request of the
  * setup writes. An administrator reads it through FTP.
@@ -172,6 +257,34 @@ async function setupCode(): Promise<string> {
     throw new Error(`${SETUP_CODE_FILE.pathname} holds no setup code.`);
   }
   return code;
+}
+
+/**
+ * The activation link of the newest mail to the address, read through
+ * Mailpit's API. The mail may still be on its way.
+ */
+async function activationLink(
+  request: APIRequestContext,
+  address: string,
+): Promise<string> {
+  let id: string | undefined;
+  await expect(async () => {
+    const search = await request.get(
+      `${MAILPIT_API}/search?query=${encodeURIComponent(`to:${address}`)}`,
+    );
+    const body: { messages: { ID: string }[] } = await search.json();
+    id = body.messages[0]?.ID;
+    expect(id).toBeDefined();
+  }).toPass({ timeout: 15_000 });
+  const message = await request.get(`${MAILPIT_API}/message/${id}`);
+  const { Text: text }: { Text: string } = await message.json();
+  const link = /https?:\/\/\S+\/app\/password#[A-Za-z0-9_-]{43}/.exec(
+    text,
+  )?.[0];
+  if (link === undefined) {
+    throw new Error(`The mail to ${address} holds no activation link.`);
+  }
+  return link;
 }
 
 async function logIn(page: Page): Promise<void> {

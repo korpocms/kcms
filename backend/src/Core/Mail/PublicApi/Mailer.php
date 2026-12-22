@@ -121,11 +121,20 @@ final readonly class Mailer
     }
 
     /**
+     * The name the mails are sent under, for subjects and texts: the
+     * association's name, or KCMS while it has none.
+     */
+    public function senderName(): string
+    {
+        return $this->sender->name() ?? self::DEFAULT_SENDER_NAME;
+    }
+
+    /**
      * A short mail that checks the settings, to send with send().
      */
     public function testMail(Recipient $recipient): TemplateMail
     {
-        $senderName = $this->sender->name() ?? self::DEFAULT_SENDER_NAME;
+        $senderName = $this->senderName();
 
         return new TemplateMail(
             $recipient,

@@ -10,6 +10,7 @@ import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
+import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
@@ -24,6 +25,7 @@ import {
   ManageUsersRoute,
 } from "./manage-routes";
 import { NotFoundRoute } from "./not-found-route";
+import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
@@ -48,9 +50,13 @@ export type AppUser = {
    * configuration page shows when they may change at least one.
    */
   readonly configures: {
+    /** The name and the addresses: association.settings.manage. */
+    readonly association: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
   };
+  /** Whether they may issue links that set the password of an account. */
+  readonly issuesPasswordLinks: boolean;
 };
 
 /**
@@ -130,6 +136,26 @@ const registerRoute = createRoute({
     }
   },
   component: RegisterRoute,
+});
+
+/**
+ * The page a password link leads to (ADR 030). It needs no session; using
+ * the link replaces the session the browser has, if any.
+ */
+const passwordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/password",
+  component: PasswordRoute,
+});
+
+/**
+ * The form that mails a reset link to those who forgot their password
+ * (ADR 030). It needs no session.
+ */
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/password/forgot",
+  component: ForgotPasswordRoute,
 });
 
 /**
@@ -312,6 +338,8 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
   registerRoute,
+  passwordRoute,
+  forgotPasswordRoute,
   shellRoute.addChildren([
     homeRoute,
     profileRoute,

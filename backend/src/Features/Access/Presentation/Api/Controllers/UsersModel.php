@@ -7,12 +7,14 @@ namespace Kcms\Features\Access\Presentation\Api\Controllers;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\LinkMailAvailabilityFailure;
 use Kcms\Features\Access\Domain\PublicApi\UserAccount;
 use Kcms\Features\Access\Domain\PublicApi\UserGroup;
 use Kcms\Features\Access\Domain\PublicApi\UsersDenied;
 use Kcms\Features\Access\Domain\PublicApi\UsersFailure;
 use Kcms\Features\Access\Domain\PublicApi\UsersUnavailable;
 use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
+use Kcms\Features\Access\Presentation\Api\Models\LinkMail;
 use Kcms\Features\Access\Presentation\Api\Models\UserAccount as UserAccountModel;
 use Kcms\Features\Access\Presentation\Api\Models\UserGroup as UserGroupModel;
 use Kcms\Features\Access\Presentation\Api\Models\UserList;
@@ -25,7 +27,8 @@ final class UsersModel
     private function __construct() {}
 
     /**
-     * The response with every account, or the problem why they cannot be listed.
+     * The response with every account and whether links can be mailed,
+     * or the problem why they cannot be listed.
      */
     public static function list(AccessFacade $access): Response
     {
@@ -37,6 +40,10 @@ final class UsersModel
             };
 
             return $problem->toResponse();
+        }
+        $linkMail = $access->linkMailAvailability();
+        if ($linkMail instanceof LinkMailAvailabilityFailure) {
+            return Problem::permissionDenied($linkMail->principalIsAnonymous)->toResponse();
         }
 
         return Response::model(new UserList(array_map(
@@ -52,7 +59,7 @@ final class UsersModel
                 $user->canAdminister,
             ),
             $users,
-        )));
+        ), new LinkMail(null === $linkMail->problem, null === $linkMail->problem ? null : PasswordLinkModel::mailProblem($linkMail->problem))));
     }
 
     public static function unknownUser(): Problem

@@ -21,6 +21,24 @@ export const accessMessages = defineCatalog({
       failed:
         "Die Anmeldung hat gerade nicht geklappt. Bitte versuche es später erneut.",
       register: "Registrieren",
+      forgot: "Passwort vergessen?",
+    },
+    forgotPassword: {
+      title: "Passwort vergessen",
+      description:
+        "Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.",
+      email: "E-Mail-Adresse",
+      emailMissing: "Bitte gib deine E-Mail-Adresse ein.",
+      submit: "Link anfordern",
+      requestedTitle: "Schau in dein Postfach",
+      requestedMessage:
+        "Wenn ein Konto mit dieser Adresse existiert, haben wir dir einen Link geschickt. Er ist eine Stunde gültig. Findest du keine E-Mail, schau im Spam-Ordner nach oder wende dich an einen Administrator.",
+      unavailable:
+        "Passwort-Zurücksetzen per E-Mail ist nicht eingerichtet. Wende dich an einen Administrator.",
+      throttled: (retryAfterSeconds: number): string =>
+        `Zu viele Anfragen. Bitte versuche es ${waitingTime(retryAfterSeconds)} erneut.`,
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es später erneut.",
+      login: "Zurück zur Anmeldung",
     },
     users: {
       title: "Benutzer",
@@ -35,7 +53,7 @@ export const accessMessages = defineCatalog({
       nothingSelectedMessage: "Wähle links einen Benutzer.",
       administrator: "Administrator",
       blocked: "Gesperrt",
-      noPassword: "Noch ohne Passwort",
+      noPassword: "Einladung offen",
       active: "Aktiv",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
@@ -92,8 +110,113 @@ export const accessMessages = defineCatalog({
         "Dein eigenes Konto kann nur ein anderer Administrator sperren oder ihm die Administratorrechte entziehen.",
       lastAdministrator:
         "Das geht nicht: Es muss immer ein aktiver Administrator bleiben.",
+      passwordLink: {
+        action: "Passwort-Link erstellen",
+        title: "Passwort-Link erstellen",
+        description: {
+          activation: (name: string): string =>
+            `${name} hat noch kein Passwort. Mit dem Link legt ${name} das erste Passwort fest. Ein älterer Link für das Konto wird ungültig.`,
+          reset: (name: string): string =>
+            `Mit dem Link legt ${name} ein neues Passwort fest. Das bisherige Passwort gilt weiter, bis der Link verwendet wird. Ein älterer Link für das Konto wird ungültig.`,
+        },
+        delivery: "Wie kommt der Link an?",
+        mail: "Per E-Mail senden",
+        mailHint: (email: string): string => `An ${email}.`,
+        mailUnavailable: {
+          "main-address-missing":
+            "Die Hauptadresse der Seite fehlt noch, daher geht das noch nicht. Ein Administrator trägt sie in der Konfiguration ein.",
+          "mail-not-configured":
+            "Der E-Mail-Versand ist noch nicht eingerichtet, daher geht das noch nicht.",
+        },
+        show: "Link anzeigen",
+        showHint:
+          "Du siehst den Link einmal und gibst ihn selbst weiter. Er wird danach nicht mehr angezeigt.",
+        submit: "Link erstellen",
+        cancel: "Abbrechen",
+        shownTitle: (name: string): string => `Passwort-Link für ${name}`,
+        shownDescription:
+          "Gib den Link nur an diese Person weiter. Er wird nur jetzt angezeigt.",
+        link: "Link",
+        copy: "Kopieren",
+        copied: "Kopiert",
+        validUntil: (date: string): string =>
+          `Gültig bis ${date}, nur einmal verwendbar.`,
+        done: "Fertig",
+        mailedTitle: "Passwort-Link gesendet",
+        mailedDescription: (email: string, date: string): string =>
+          `Der Link ist per E-Mail an ${email} unterwegs. Gültig bis ${date}, nur einmal verwendbar.`,
+        mailFailedDescription:
+          "Die E-Mail mit dem Link ging nicht raus. Gib den Link nur an diese Person weiter. Er wird nur jetzt angezeigt.",
+        mailUnavailableNotice:
+          "Der E-Mail-Versand ist nicht eingerichtet. Lass dir den Link anzeigen und gib ihn selbst weiter.",
+        unknownAccount: "Das ging nicht: Das Konto gibt es nicht mehr.",
+        failed:
+          "Der Link konnte gerade nicht erstellt werden. Bitte versuche es erneut.",
+      },
+      invitation: {
+        section: "Einladung",
+        standing: "Stand",
+        open: "Offen – noch kein Passwort festgelegt.",
+        action: "Einladung erneut senden",
+        question: "Einladung erneut senden?",
+        description: (name: string, email: string): string =>
+          `${name} bekommt per E-Mail an ${email} einen neuen Link, mit dem ${name} das erste Passwort festlegt. Ein älterer Link wird ungültig.`,
+        send: "Senden",
+        cancel: "Abbrechen",
+        sentTitle: "Einladung gesendet",
+        sentDescription: (email: string, date: string): string =>
+          `Die Einladung ist per E-Mail an ${email} unterwegs. Der Link ist gültig bis ${date}.`,
+        notSentTitle: "Einladung nicht gesendet",
+        passOn:
+          "Gib den Link nur an diese Person weiter. Er wird nur jetzt angezeigt.",
+        administratorIssues: "Ein Administrator kann einen Link ausstellen.",
+        hasPassword:
+          "Das Konto hat schon ein Passwort, eine Einladung braucht es nicht mehr.",
+        blocked: "Das Konto ist gesperrt. Entsperre es zuerst.",
+        unknownAccount: "Das ging nicht: Das Konto gibt es nicht mehr.",
+        failed:
+          "Die Einladung konnte gerade nicht gesendet werden. Bitte versuche es erneut.",
+        done: "Fertig",
+      },
+      mailProblems: {
+        "main-address-missing":
+          "Die E-Mail wurde nicht gesendet: Die Hauptadresse der Seite fehlt, die Links in E-Mails brauchen. Ein Administrator trägt sie in der Konfiguration unter „Allgemein“ ein.",
+        "mail-not-configured":
+          "Die E-Mail wurde nicht gesendet: Der E-Mail-Versand ist nicht eingerichtet.",
+        "not-delivered":
+          "Die E-Mail konnte nicht zugestellt werden: Der Mailserver war nicht erreichbar oder hat sie abgelehnt.",
+      },
       refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+    },
+    passwordLink: {
+      checking: "Der Link wird geprüft …",
+      title: {
+        activation: "Willkommen – lege dein Passwort fest",
+        reset: "Neues Passwort festlegen",
+      },
+      account: (name: string, email: string): string =>
+        `Passwort festlegen für ${name} (${email}).`,
+      password: "Neues Passwort",
+      reveal: "Passwort anzeigen",
+      ruleMissing: (characters: number): string =>
+        characters === 1
+          ? "Mindestens 12 Zeichen – noch ein Zeichen."
+          : `Mindestens 12 Zeichen – noch ${characters} Zeichen.`,
+      ruleMet: "Mindestens 12 Zeichen – erfüllt.",
+      ruleTooLong: "Höchstens 128 Zeichen – bitte kürze das Passwort.",
+      tooShort: "Das Passwort braucht mindestens 12 Zeichen.",
+      tooLong: "Das Passwort darf höchstens 128 Zeichen haben.",
+      rejected:
+        "Das Passwort wurde nicht angenommen. Bitte wähle ein anderes mit 12 bis 128 Zeichen.",
+      submit: "Passwort festlegen",
+      invalidTitle: "Link nicht mehr gültig",
+      invalidMessage: "Dieser Link ist abgelaufen oder wurde schon verwendet.",
+      forgot: "Neuen Link anfordern",
+      loadFailed:
+        "Der Link konnte gerade nicht geprüft werden. Bitte lade die Seite neu.",
+      failed:
+        "Das Passwort konnte gerade nicht gespeichert werden. Bitte versuche es erneut.",
     },
     groupPermissions: {
       section: "Zusätzliche Rechte",

@@ -11,6 +11,7 @@ use Kcms\App\Workflows\AccessAccountDirectory;
 use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
@@ -67,6 +68,9 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
+use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
+use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
@@ -139,6 +143,8 @@ final class Kernel implements Entry
     private ?AccessFacade $access = null;
 
     private ?InstallationFacade $installation = null;
+
+    private ?AssociationFacade $association = null;
 
     private bool $schedulerResolved = false;
 
@@ -475,10 +481,11 @@ final class Kernel implements Entry
     {
         if (!$this->mailerResolved) {
             $persistence = $this->persistence();
-            $this->mailer = null === $persistence ? null : Mailer::forInstallation(
+            $association = $this->association();
+            $this->mailer = null === $persistence || null === $association ? null : Mailer::forInstallation(
                 $this->mailSettings(),
                 $this->textRenderer(),
-                new UnnamedSender(),
+                new AssociationSenderIdentity($association, $this->log()->channel('mail')),
                 $persistence,
                 $this->clock(),
                 $this->log()->channel('mail'),
@@ -499,11 +506,14 @@ final class Kernel implements Entry
             $persistence = $this->persistence();
             $members = $this->members();
             $semesters = $this->semesters();
-            $this->access = null === $persistence || null === $members || null === $semesters ? null : new AccessFacade(
+            $mailer = $this->mailer();
+            $this->access = null === $persistence || null === $members || null === $semesters || null === $mailer ? null : new AccessFacade(
                 $persistence,
                 $this->clock(),
                 $this->security(),
                 $this->log()->channel('access'),
+                $this->configuration(),
+                $mailer,
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],
@@ -577,6 +587,23 @@ final class Kernel implements Entry
         }
 
         return $this->scheduler;
+    }
+
+    /**
+     * The Association facade, or null while no database is configured. It
+     * writes the instance's origins to the installation configuration.
+     */
+    public function association(): ?AssociationFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->association ??= new AssociationFacade(
+            $persistence,
+            $this->configuration(),
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('association'),
+        );
     }
 
     /**
@@ -661,7 +688,8 @@ final class Kernel implements Entry
     /**
      * The Registration facade, or null while no database is configured.
      * It creates accounts and members through the Access and Members
-     * facades, which check their own permissions.
+     * facades, which check their own permissions, and invites the new
+     * accounts through Access.
      */
     public function registration(): ?RegistrationFacade
     {
@@ -676,6 +704,7 @@ final class Kernel implements Entry
             $this->log()->channel('registration'),
             new AccessRegistrationAccountCreator($access, $this->security()),
             new MembersRegistrationMemberships($members, $this->security()),
+            new AccessRegistrationInvitations($access, $this->security(), $this->log()->channel('registration')),
         );
     }
 
@@ -839,7 +868,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -969,6 +998,10 @@ final class Kernel implements Entry
         $system = $installed ? $this->system() : null;
         if (null !== $system) {
             $entries[] = new SystemApiEntry($system);
+        }
+        $association = $installed ? $this->association() : null;
+        if (null !== $association) {
+            $entries[] = new AssociationApiEntry($association);
         }
         $members = $installed ? $this->members() : null;
         if (null !== $members) {

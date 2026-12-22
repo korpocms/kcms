@@ -24,6 +24,7 @@ const meta = preview.meta({
       password: "",
     },
     registerHref: "/app/register",
+    forgotHref: "/app/password/forgot",
     onEmailChange: fn(),
     onPasswordChange: fn(),
     onSubmit: fn(),
@@ -49,6 +50,10 @@ export const Idle = meta.story({
     password.blur();
     const [register] = canvas.getAllByRole("link", { name: "Registrieren" });
     await expect(register).toHaveAttribute("href", "/app/register");
+    const [forgot] = canvas.getAllByRole("link", {
+      name: "Passwort vergessen?",
+    });
+    await expect(forgot).toHaveAttribute("href", "/app/password/forgot");
   },
 });
 

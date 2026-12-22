@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
@@ -18,23 +20,34 @@ use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountPrincipalFailure as ResolveAccountPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\ActiveUserFailure;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
+use Kcms\Features\Access\Domain\Internal\CheckMailAvailabilityFailure;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure as CreateAccountFailure;
 use Kcms\Features\Access\Domain\Internal\EndSessionFailure;
+use Kcms\Features\Access\Domain\Internal\FindLinkFailure;
 use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
 use Kcms\Features\Access\Domain\Internal\GrantsFailure;
+use Kcms\Features\Access\Domain\Internal\IssueLinkFailure;
+use Kcms\Features\Access\Domain\Internal\LinkLifetime;
 use Kcms\Features\Access\Domain\Internal\LoginDelayed;
 use Kcms\Features\Access\Domain\Internal\LoginFailure as CheckLoginFailure;
 use Kcms\Features\Access\Domain\Internal\LoginRefused;
+use Kcms\Features\Access\Domain\Internal\MailLinkFailure;
 use Kcms\Features\Access\Domain\Internal\PrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\ReplaceGroupPermissionsRefused;
+use Kcms\Features\Access\Domain\Internal\RequestResetFailure;
+use Kcms\Features\Access\Domain\Internal\RequestResetRefused;
+use Kcms\Features\Access\Domain\Internal\ResetDelayed;
 use Kcms\Features\Access\Domain\Internal\ResolvePrincipalFailure as ResolveRequestPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure as ChangeAdministratorFailure;
 use Kcms\Features\Access\Domain\Internal\SetBlockedFailure as ChangeBlockFailure;
 use Kcms\Features\Access\Domain\Internal\StartSessionFailure;
 use Kcms\Features\Access\Domain\Internal\UngrantablePermissions;
+use Kcms\Features\Access\Domain\Internal\UseLinkFailure;
+use Kcms\Features\Access\Domain\Internal\UserFailure;
 use Kcms\Features\Access\Domain\Internal\UserPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\UsersFailure as AccountUsersFailure;
+use Kcms\Features\Access\Domain\Model\PasswordLinkKind;
 use Kcms\Features\Access\Domain\Model\User;
 use Psr\Log\LoggerInterface;
 
@@ -42,25 +55,33 @@ use Psr\Log\LoggerInterface;
  * Accounts, login, and sessions (ADR 027, ADR 030). App/Composition
  * resolves each request's principal through it before feature code runs.
  *
- * Login, logout, and the current session need no permission: they make
- * sense without a session and are protected by throttling. The first
- * administrator can be created only while no user exists.
+ * Password links and invitations are mailed through core Mail (ADR 031).
+ *
+ * Login, logout, the current session, and asking for a reset link need
+ * no permission: they make sense without a session and are protected by
+ * throttling. Checking and using a password link need none either: the
+ * random token is the proof.
+ * The first administrator can be created only while no user exists.
  */
 final class AccessFacade
 {
     private ?AccessAssembly $assembly = null;
 
     /**
-     * @param list<Permission>       $permissions              every registered permission: those of all features
-     * @param list<Permission>       $alwaysGrantedPermissions those of them that every principal holds
-     * @param list<PermissionSource> $permissionSources        the features that grant users further permissions and groups
-     * @param list<GroupLock>        $groupLocks               the features that keep the permissions of some groups unchanged
+     * @param InstallationConfiguration $configuration            the installation's origins, which password links lead to
+     * @param Mailer                    $mailer                   sends password links and the notices about them
+     * @param list<Permission>          $permissions              every registered permission: those of all features
+     * @param list<Permission>          $alwaysGrantedPermissions those of them that every principal holds
+     * @param list<PermissionSource>    $permissionSources        the features that grant users further permissions and groups
+     * @param list<GroupLock>           $groupLocks               the features that keep the permissions of some groups unchanged
      */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly InstallationConfiguration $configuration,
+        private readonly Mailer $mailer,
         private readonly array $permissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources = [],
@@ -202,6 +223,102 @@ final class AccessFacade
     }
 
     /**
+     * Mails a reset link, valid for 1 hour, to the active account with
+     * this e-mail address; it replaces every older link of the account.
+     * The answer is the same whether or not such an account exists:
+     * unknown and blocked accounts get no mail, an address gets at most
+     * 3 reset mails per hour, and a link that cannot be issued or mailed
+     * is only logged. Only failures that do not depend on the address
+     * are returned: mail is unavailable, the client address asks too
+     * often, or the database fails before the account is looked up.
+     *
+     * @param null|string $clientAddress the connecting address (REMOTE_ADDR), for throttling
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function requestPasswordReset(string $email, ?string $clientAddress): ?RequestPasswordResetFailure
+    {
+        $failure = $this->assembly()->passwordResets()->requestReset($email, $clientAddress);
+        if (!$failure instanceof RequestResetFailure) {
+            return null;
+        }
+
+        return match (true) {
+            $failure instanceof ResetDelayed => new PasswordResetThrottled($failure->retryAfterSeconds),
+            $failure instanceof RequestResetRefused => match ($failure) {
+                RequestResetRefused::MainAddressMissing => PasswordResetUnavailable::MainAddressMissing,
+                RequestResetRefused::MailNotConfigured => PasswordResetUnavailable::MailNotConfigured,
+                RequestResetRefused::DatabaseFailed => PasswordResetUnavailable::DatabaseFailed,
+            },
+        };
+    }
+
+    /**
+     * The account a password link belongs to and what the link is for,
+     * without using it up.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function inspectPasswordLink(#[\SensitiveParameter] string $token): InspectPasswordLinkFailure|PasswordLinkView
+    {
+        $found = $this->assembly()->passwordLinks()->find($token);
+        if ($found instanceof FindLinkFailure) {
+            return match ($found) {
+                FindLinkFailure::Invalid => InspectPasswordLinkFailure::InvalidLink,
+                FindLinkFailure::CorruptRecord => InspectPasswordLinkFailure::CorruptRecord,
+                FindLinkFailure::DatabaseFailed => InspectPasswordLinkFailure::DatabaseFailed,
+            };
+        }
+
+        return new PasswordLinkView(self::purpose($found->link->kind), $found->user->displayName, $found->user->email);
+    }
+
+    /**
+     * Sets the password with a password link and logs the account in: the
+     * link is used up, every session of the account ends, and a new one
+     * starts. The session the request came with, if any, ends as well. A
+     * rejected password keeps the link valid.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function usePasswordLink(#[\SensitiveParameter] string $token, #[\SensitiveParameter] string $password, #[\SensitiveParameter] ?string $currentSessionToken): LoginResult|UsePasswordLinkFailure
+    {
+        $assembly = $this->assembly();
+
+        $user = $assembly->passwordLinks()->use($token, $password);
+        if ($user instanceof UseLinkFailure) {
+            return match ($user) {
+                UseLinkFailure::Invalid => UsePasswordLinkFailure::InvalidLink,
+                UseLinkFailure::PasswordTooShort => UsePasswordLinkFailure::PasswordTooShort,
+                UseLinkFailure::PasswordTooLong => UsePasswordLinkFailure::PasswordTooLong,
+                UseLinkFailure::CorruptRecord => UsePasswordLinkFailure::CorruptRecord,
+                UseLinkFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+        $this->logger->info('Password set with a link', ['user' => $user->id]);
+
+        if (null !== $currentSessionToken && $assembly->sessions()->end($currentSessionToken) instanceof EndSessionFailure) {
+            return UsePasswordLinkFailure::DatabaseFailed;
+        }
+        $sessionToken = $assembly->sessions()->start($user->id);
+        if ($sessionToken instanceof StartSessionFailure) {
+            return match ($sessionToken) {
+                StartSessionFailure::RandomnessFailed => UsePasswordLinkFailure::RandomnessFailed,
+                StartSessionFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+        $principal = $assembly->principalFactory()->user($user);
+        if ($principal instanceof UserPrincipalFailure) {
+            return match ($principal) {
+                UserPrincipalFailure::CorruptUserId => UsePasswordLinkFailure::CorruptUserId,
+                UserPrincipalFailure::DatabaseFailed => UsePasswordLinkFailure::DatabaseFailed,
+            };
+        }
+
+        return new LoginResult($sessionToken, $this->session($user, $principal));
+    }
+
+    /**
      * Creates the first user, an administrator. The setup
      * flow calls it; it fails as soon as any user exists.
      */
@@ -319,6 +436,164 @@ final class AccessFacade
         $this->logger->info('User created', ['user' => $user->id]);
 
         return $user->id;
+    }
+
+    /**
+     * Whether password links can be mailed now, for the user
+     * administration that offers to mail them.
+     */
+    #[\NoDiscard]
+    public function linkMailAvailability(): LinkMailAvailability|LinkMailAvailabilityFailure
+    {
+        $denied = $this->security->require(AccessPermission::ManageUsers);
+        if (null !== $denied) {
+            return new LinkMailAvailabilityFailure($denied->principalIsAnonymous);
+        }
+        $unavailable = $this->assembly()->linkMailing()->checkMailAvailability();
+
+        return new LinkMailAvailability(null === $unavailable ? null : self::unavailable($unavailable));
+    }
+
+    /**
+     * Issues a link that sets the password of the account, valid for
+     * 7 days, and cancels every older link of the account (ADR 030). An
+     * account without a password gets an activation link, any other a
+     * reset link; its password stays valid until the link is used. A link
+     * for an administrator needs administrators' rights, which are never
+     * lent.
+     *
+     * A link to mail needs a mail server and the main address; without
+     * them no link is issued, so an older one stays valid. If the mail
+     * fails after the link was issued, the caller gets the link to pass
+     * on. A shown reset link is announced to the account holder by mail;
+     * if that fails, it is only logged.
+     */
+    #[\NoDiscard]
+    public function issuePasswordLink(string $userId, LinkDelivery $delivery): IssuedPasswordLink|IssuePasswordLinkFailure
+    {
+        $denied = $this->security->require(AccessPermission::PasswordLinksIssue);
+        if (null !== $denied) {
+            return new IssuePasswordLinkDenied($denied->principalIsAnonymous);
+        }
+        $assembly = $this->assembly();
+        $user = $assembly->accounts()->user($userId);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => IssuePasswordLinkRefused::UnknownUser,
+                UserFailure::DatabaseFailed => IssuePasswordLinkRefused::DatabaseFailed,
+            };
+        }
+        if (null !== $user->adminAt) {
+            $denied = $this->security->require(AccessPermission::AdministerUsers);
+            if (null !== $denied) {
+                return new IssuePasswordLinkDenied($denied->principalIsAnonymous);
+            }
+        }
+        if (LinkDelivery::Mail === $delivery) {
+            $unavailable = $assembly->linkMailing()->checkMailAvailability();
+            if (null !== $unavailable) {
+                return match ($unavailable) {
+                    CheckMailAvailabilityFailure::MainAddressMissing => IssuePasswordLinkRefused::MainAddressMissing,
+                    CheckMailAvailabilityFailure::MailNotConfigured => IssuePasswordLinkRefused::MailNotConfigured,
+                };
+            }
+        }
+
+        $issuer = $this->security->principal()->user?->value;
+        $link = $assembly->passwordLinks()->issue($user, PasswordLinkKind::for($user), LinkLifetime::ISSUED_SECONDS, $issuer);
+        if ($link instanceof IssueLinkFailure) {
+            return match ($link) {
+                IssueLinkFailure::RandomnessFailed => IssuePasswordLinkRefused::RandomnessFailed,
+                IssueLinkFailure::ConfigurationFailed => IssuePasswordLinkRefused::ConfigurationFailed,
+                IssueLinkFailure::DatabaseFailed => IssuePasswordLinkRefused::DatabaseFailed,
+            };
+        }
+        // Who issued which link how; never the token or the address.
+        $this->logger->notice('Password link issued', ['issuer' => $issuer, 'user' => $user->id, 'kind' => $link->kind->value, 'delivery' => strtolower($delivery->name)]);
+
+        if (LinkDelivery::Show === $delivery) {
+            if (PasswordLinkKind::Reset === $link->kind) {
+                $this->announceShownReset($user, $issuer);
+            }
+
+            return new IssuedPasswordLink(IssuedLinkOutcome::Shown, self::purpose($link->kind), $link->expiresAt, $link->url, null);
+        }
+        $problem = self::mailProblem($assembly->linkMailing()->mailLink($user, $link));
+        if (null !== $problem) {
+            $this->logger->warning('Password link not mailed', ['user' => $user->id, 'problem' => $problem->name]);
+
+            return new IssuedPasswordLink(IssuedLinkOutcome::MailFailed, self::purpose($link->kind), $link->expiresAt, $link->url, $problem);
+        }
+
+        return new IssuedPasswordLink(IssuedLinkOutcome::Mailed, self::purpose($link->kind), $link->expiresAt, null, null);
+    }
+
+    /**
+     * Mails an account without a password a new activation link, valid
+     * for 7 days, which cancels every older link of the account. Blocked
+     * accounts get none. Registration calls it after accepting a request,
+     * lending only access.users.manage (ADR 027).
+     *
+     * Link visibility: the outcome carries the link only if it was not
+     * mailed and the caller really holds access.passwordLinks.issue, for
+     * an administrator's account also access.users.administer. A
+     * delegation never lends these, so a workflow that lends only
+     * access.users.manage never sees a link. When links cannot be mailed
+     * at all, a link is issued only for such a caller; for anyone else
+     * nothing changes, so an older link stays valid.
+     */
+    #[\NoDiscard]
+    public function sendInvitation(string $userId): InvitationOutcome|SendInvitationFailure
+    {
+        $denied = $this->security->require(AccessPermission::ManageUsers);
+        if (null !== $denied) {
+            return new SendInvitationDenied($denied->principalIsAnonymous);
+        }
+        $assembly = $this->assembly();
+        $user = $assembly->accounts()->user($userId);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => SendInvitationRefused::UnknownUser,
+                UserFailure::DatabaseFailed => SendInvitationRefused::DatabaseFailed,
+            };
+        }
+        if (null !== $user->passwordHash) {
+            return SendInvitationRefused::HasPassword;
+        }
+        if (null !== $user->blockedAt) {
+            return SendInvitationRefused::Blocked;
+        }
+        $caller = $this->security->principal();
+        $showsLink = $caller->holds(AccessPermission::PasswordLinksIssue) && (null === $user->adminAt || $caller->holds(AccessPermission::AdministerUsers));
+
+        $unavailable = $assembly->linkMailing()->checkMailAvailability();
+        if (null !== $unavailable && !$showsLink) {
+            $this->logger->notice('Invitation not sent', ['user' => $user->id, 'status' => 'unavailable', 'issuer' => $caller->user?->value]);
+
+            return new InvitationOutcome(InvitationStatus::Unavailable, self::unavailable($unavailable), null, null);
+        }
+        $link = $assembly->passwordLinks()->issue($user, PasswordLinkKind::Activation, LinkLifetime::ISSUED_SECONDS, $caller->user?->value);
+        if ($link instanceof IssueLinkFailure) {
+            return match ($link) {
+                IssueLinkFailure::RandomnessFailed => SendInvitationRefused::RandomnessFailed,
+                IssueLinkFailure::ConfigurationFailed => SendInvitationRefused::ConfigurationFailed,
+                IssueLinkFailure::DatabaseFailed => SendInvitationRefused::DatabaseFailed,
+            };
+        }
+        if (null !== $unavailable) {
+            $this->logger->notice('Invitation not sent', ['user' => $user->id, 'status' => 'unavailable', 'issuer' => $caller->user?->value]);
+
+            return new InvitationOutcome(InvitationStatus::Unavailable, self::unavailable($unavailable), $link->url, $link->expiresAt);
+        }
+        $problem = self::mailProblem($assembly->linkMailing()->mailLink($user, $link));
+        if (null !== $problem) {
+            $this->logger->warning('Invitation not sent', ['user' => $user->id, 'status' => 'failed', 'problem' => $problem->name, 'issuer' => $caller->user?->value]);
+
+            return new InvitationOutcome(InvitationStatus::Failed, $problem, $showsLink ? $link->url : null, $showsLink ? $link->expiresAt : null);
+        }
+        $this->logger->notice('Invitation sent', ['user' => $user->id, 'status' => 'sent', 'issuer' => $caller->user?->value]);
+
+        return new InvitationOutcome(InvitationStatus::Sent, null, null, $link->expiresAt);
     }
 
     /**
@@ -440,6 +715,50 @@ final class AccessFacade
         return $granted instanceof GrantedToFailure ? $granted : new GroupPermissions($groupReference, $granted, $this->grantablePermissions());
     }
 
+    /**
+     * Tells the account holder that the issuer was shown a reset link
+     * for the account. A failure is only logged.
+     */
+    private function announceShownReset(User $user, ?string $issuerId): void
+    {
+        if (null === $issuerId) {
+            return;
+        }
+        $issuer = $this->assembly()->accounts()->user($issuerId);
+        if ($issuer instanceof UserFailure) {
+            $this->logger->warning('Password link notice not sent', ['user' => $user->id, 'failure' => $issuer]);
+
+            return;
+        }
+        $this->assembly()->linkMailing()->announceShownReset($user, $issuer->displayName);
+    }
+
+    private static function unavailable(CheckMailAvailabilityFailure $failure): LinkMailProblem
+    {
+        return match ($failure) {
+            CheckMailAvailabilityFailure::MainAddressMissing => LinkMailProblem::MainAddressMissing,
+            CheckMailAvailabilityFailure::MailNotConfigured => LinkMailProblem::MailNotConfigured,
+        };
+    }
+
+    private static function mailProblem(?MailLinkFailure $failure): ?LinkMailProblem
+    {
+        return match ($failure) {
+            null => null,
+            MailLinkFailure::MainAddressMissing => LinkMailProblem::MainAddressMissing,
+            MailLinkFailure::MailNotConfigured => LinkMailProblem::MailNotConfigured,
+            MailLinkFailure::NotDelivered => LinkMailProblem::NotDelivered,
+        };
+    }
+
+    private static function purpose(PasswordLinkKind $kind): PasswordLinkPurpose
+    {
+        return match ($kind) {
+            PasswordLinkKind::Activation => PasswordLinkPurpose::Activation,
+            PasswordLinkKind::Reset => PasswordLinkPurpose::Reset,
+        };
+    }
+
     private function session(User $user, Principal $principal): CurrentSession
     {
         return new CurrentSession(new SessionUser($user->displayName, $user->email), $principal->permissionNames);
@@ -451,6 +770,8 @@ final class AccessFacade
             $this->persistence,
             $this->clock,
             $this->logger,
+            $this->configuration,
+            $this->mailer,
             self::names($this->permissions),
             self::names($this->alwaysGrantedPermissions),
             $this->permissionSources,
