@@ -177,7 +177,7 @@ const memberProfileRoute = createRoute({
 
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
-  path: "/members",
+  path: "/people",
   component: DirectoryRoute,
 });
 

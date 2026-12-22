@@ -3,7 +3,7 @@ import { DirectoryScreen } from "../../features/members/presentation/entry/direc
 import { profileHref } from "./navigation";
 
 /**
- * The people of the association at /app/members, each linking to their
+ * The people of the association at /app/people, each linking to their
  * profile.
  */
 export function DirectoryRoute(): ReactElement {

@@ -1,5 +1,7 @@
 import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
+import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import {
   AtomFilterMenu,
   type FilterMenuSection,
@@ -11,7 +13,8 @@ import { card, cards, filterBar, grid, group } from "./org-person-grid.css.ts";
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page, and an optional muted detail below.
+ * linking to the person's page, an optional muted detail below, and an
+ * optional badge, such as a date the person left.
  */
 export type PersonGridPerson = {
   readonly id: string;
@@ -19,6 +22,7 @@ export type PersonGridPerson = {
   readonly href: string;
   readonly detail?: string;
   readonly pictureUrl?: string;
+  readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
 };
 
 /**
@@ -96,6 +100,9 @@ function Group(props: { group: PersonGridGroup; label: string }): ReactElement {
             <AtomLink label={person.name} href={person.href} />
             {person.detail !== undefined && (
               <AtomText text={person.detail} font="body-small" color="muted" />
+            )}
+            {person.badge !== undefined && (
+              <AtomBadge label={person.badge.label} tone={person.badge.tone} />
             )}
           </li>
         ))}

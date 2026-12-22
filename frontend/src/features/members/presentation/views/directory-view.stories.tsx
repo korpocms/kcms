@@ -5,11 +5,32 @@ import {
   type DirectoryGroup,
   type DirectoryState,
   DirectoryView,
+  type PersonMark,
 } from "./directory-view";
 
-const DEFAULT: DirectoryFilter = { scope: "members", grouping: "status" };
+const DEFAULT: DirectoryFilter = {
+  scope: "members",
+  grouping: "status",
+  sort: "lastName",
+};
 
-function person(id: string, name: string, status: string | null) {
+const SCOPES = [
+  { scope: "members", count: 3 },
+  { scope: "others", count: 1 },
+  { scope: "left", count: 1 },
+  { scope: "died", count: 1 },
+  { scope: "all", count: 6 },
+] as const;
+
+const NONE: PersonMark = { kind: "none" };
+
+function person(
+  id: string,
+  name: string,
+  status: string | null,
+  year: string,
+  mark: PersonMark = NONE,
+) {
   return {
     id,
     name,
@@ -17,6 +38,8 @@ function person(id: string, name: string, status: string | null) {
       status === null
         ? ({ kind: "none" } as const)
         : ({ kind: "named", name: status } as const),
+    joined: { kind: "year", year } as const,
+    mark,
   };
 }
 
@@ -32,10 +55,13 @@ const byStatusState: DirectoryState = {
   filter: DEFAULT,
   list: {
     kind: "loaded",
+    scopes: SCOPES,
     groups: [
-      byStatus("Fux", [person("2", "Jonas Klein", "Fux")]),
-      byStatus("Bursch", [person("1", "Anna Berg", "Bursch")]),
-      byStatus("Alter Herr", [person("3", "Heiner Niehaus", "Alter Herr")]),
+      byStatus("Fux", [person("2", "Jonas Klein", "Fux", "2026")]),
+      byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
+      byStatus("Alter Herr", [
+        person("3", "Heiner Niehaus", "Alter Herr", "1978"),
+      ]),
     ],
   },
 };
@@ -66,20 +92,28 @@ export const MembersByStatus = meta.story({
   },
 });
 
-export const EveryoneUngrouped = meta.story({
+export const EveryoneUngroupedByEntry = meta.story({
   args: {
     state: {
-      filter: { scope: "all", grouping: "none" },
+      filter: { scope: "all", grouping: "none", sort: "joined" },
       list: {
         kind: "loaded",
+        scopes: SCOPES,
         groups: [
           {
             id: "all",
             heading: { kind: "none" },
             people: [
-              person("1", "Anna Berg", "Bursch"),
-              person("4", "Paul Weber", "Ausgetreten"),
-              person("5", "Lena Vogt", null),
+              person("6", "Hermann Vogel", "Alter Herr", "1958", {
+                kind: "died",
+                on: "2024-03-12",
+              }),
+              person("3", "Heiner Niehaus", "Alter Herr", "1978"),
+              person("4", "Paul Weber", "Bursch", "2020", {
+                kind: "left",
+                on: "2023-10-01",
+              }),
+              person("5", "Sophie Krämer", "Damenflor", "2023"),
             ],
           },
         ],
@@ -90,8 +124,13 @@ export const EveryoneUngrouped = meta.story({
     await expect(canvas.queryAllByRole("heading", { level: 2 })).toHaveLength(
       0,
     );
-    await expect(canvas.getAllByText("Ausgetreten")[0]).toBeVisible();
-    await expect(canvas.getAllByText("Ohne Status")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText("Alter Herr · seit 1958")[0],
+    ).toBeVisible();
+    await expect(canvas.getAllByText("† 12.03.24")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText("Ausgetreten am 01.10.23")[0],
+    ).toBeVisible();
   },
 });
 

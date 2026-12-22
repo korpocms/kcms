@@ -193,15 +193,28 @@ only while the page is open. The lists offer:
 A list whose order can be changed by dragging, such as statuses and
 positions, can only be reordered while its filter is at the defaults.
 
-### Members see each other in a grid
+### Everyone sees the people of the association in a grid
 
-Outside the management area, "Mitglieder" shows the people of the
+Outside the management area, "Personen" shows the people of the
 association as cards in a grid: a picture, the name linking to the
 profile, and below it the status when the grid is not grouped. Until
-members can upload pictures, the card shows their initials. The filter
-shows only those whose status counts as membership by default, or
-everyone, and groups by status in the order of the statuses, or not at
-all. The page needs the permission to view members.
+members can upload pictures, the card shows their initials. Every
+logged-in user sees the page and the profiles of those who have not
+left or died; those who left or died, and their profiles, need the
+permission to view members.
+
+The filter shows, with how many each:
+
+- Mitglieder, the default: those whose status counts as membership.
+- Weitere Personen: those whose status does not, such as the Damenflor,
+  or who have none.
+- Ausgetreten and Verstorben, with the day on each card; only with the
+  permission to view members.
+- Alle.
+
+It groups by status in the order of the statuses, or not at all, and
+sorts by last name, first name, or the day the person joined, earliest
+first.
 
 ### Members see their profile with sections of other features
 

@@ -27,6 +27,13 @@ const meta = {
             href: "#heiner",
             detail: "Alter Herr",
           },
+          {
+            id: "4",
+            name: "Hermann Vogel",
+            href: "#hermann",
+            detail: "Alter Herr",
+            badge: { label: "† 12.03.2024", tone: "neutral" },
+          },
         ],
       },
     ],

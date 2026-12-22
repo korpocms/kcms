@@ -14,6 +14,13 @@ export function membersQuery(facade: MembersFacade) {
   });
 }
 
+export function directoryQuery(facade: MembersFacade) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "directory"],
+    queryFn: () => facade.directory(),
+  });
+}
+
 export function memberQuery(facade: MembersFacade, id: string) {
   return queryOptions({
     queryKey: [...MEMBERS_QUERY_KEY, "member", id],

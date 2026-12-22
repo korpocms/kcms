@@ -7,7 +7,7 @@ import type { NavigationListItem } from "../../design-system/organisms/navigatio
 export type NavigationPath =
   | "/"
   | "/profile"
-  | "/members"
+  | "/people"
   | "/manage"
   | "/settings";
 
@@ -44,7 +44,7 @@ export function appNavigation(
   labels: {
     readonly home: string;
     readonly profile: string;
-    readonly members: string;
+    readonly people: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly settings: string;
@@ -67,9 +67,9 @@ export function appNavigation(
       isCurrent: isCurrent("/profile", false),
     },
     {
-      label: labels.members,
-      href: "/app/members",
-      isCurrent: isCurrent("/members", false),
+      label: labels.people,
+      href: "/app/people",
+      isCurrent: isCurrent("/people", false),
     },
     withBadge(
       {

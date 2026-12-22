@@ -1,41 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
-  MemberListEntry,
   MembersFacade,
   MembershipStatus,
+  PersonDirectory,
 } from "../../domain/public-api/members-facade";
 import type {
   DirectoryFilter,
   DirectoryGroup,
+  DirectoryScope,
   DirectoryState,
+  PersonMark,
 } from "../views/directory-view";
-import { membersQuery, statusesQuery } from "./member-queries";
+import { directoryQuery } from "./member-queries";
 
 const DEFAULT_FILTER: DirectoryFilter = {
   scope: "members",
   grouping: "status",
+  sort: "lastName",
 };
 
+type Person = PersonDirectory["people"][number];
+
 /**
- * The people of the association as a grid: by default only those whose
- * status counts as member, grouped by status in the statuses' order.
+ * The people of the association as a grid for every logged-in user: by
+ * default those who count as members, grouped by status in the statuses'
+ * order and sorted by last name. Those who left or died can be shown
+ * only when the server included them.
  */
 export function useDirectoryViewModel(facade: MembersFacade) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
-  const members = useQuery(membersQuery(facade));
-  const statuses = useQuery(statusesQuery(facade));
+  const directory = useQuery(directoryQuery(facade));
   const state: DirectoryState = {
     filter,
-    list:
-      members.isPending || statuses.isPending
-        ? { kind: "loading" }
-        : members.isError || statuses.isError
-          ? { kind: "failed" }
-          : {
-              kind: "loaded",
-              groups: directoryGroups(members.data, statuses.data, filter),
-            },
+    list: directory.isPending
+      ? { kind: "loading" }
+      : directory.isError
+        ? { kind: "failed" }
+        : {
+            kind: "loaded",
+            scopes: scopesOf(directory.data, today()),
+            groups: directoryGroups(directory.data, filter, today()),
+          },
   };
   return {
     state,
@@ -45,52 +51,146 @@ export function useDirectoryViewModel(facade: MembersFacade) {
 }
 
 /**
- * The groups the filter shows. Members keep the order they come in
- * within a group; those without a known status come last.
+ * The scopes the filter offers with how many people each shows. Those
+ * who left or died are offered only when the server included them.
+ */
+function scopesOf(
+  directory: PersonDirectory,
+  day: string,
+): readonly { readonly scope: DirectoryScope; readonly count: number }[] {
+  const offered: readonly DirectoryScope[] = directory.includesFormer
+    ? ["members", "others", "left", "died", "all"]
+    : ["members", "others", "all"];
+  return offered.map((scope) => ({
+    scope,
+    count: directory.people.filter((person) =>
+      inScope(person, scope, directory.statuses, day),
+    ).length,
+  }));
+}
+
+/**
+ * The groups the filter shows, each sorted as the filter says. Grouped by
+ * status, the groups follow the statuses' order, those without a known
+ * status last, and empty groups are left out.
  */
 export function directoryGroups(
-  members: readonly MemberListEntry[],
-  statuses: readonly MembershipStatus[],
+  directory: PersonDirectory,
   filter: DirectoryFilter,
+  day: string,
 ): readonly DirectoryGroup[] {
-  const statusOf = (member: MemberListEntry) =>
-    statuses.find((status) => status.id === member.statusId);
-  const shown = members.filter(
-    (member) => filter.scope === "all" || statusOf(member)?.isMember === true,
-  );
-  const person = (member: MemberListEntry) => {
-    const status = statusOf(member);
-    return {
-      id: member.id,
-      name: `${member.firstName} ${member.lastName}`,
-      status:
-        status === undefined
-          ? ({ kind: "none" } as const)
-          : ({ kind: "named", name: status.displayName } as const),
-    };
-  };
+  const statuses = directory.statuses;
+  const shown = directory.people
+    .filter((person) => inScope(person, filter.scope, statuses, day))
+    .sort(compare(filter.sort));
+  const entry = (person: Person) => ({
+    id: person.id,
+    name: `${person.firstName} ${person.lastName}`,
+    status: statusName(person.statusId, statuses),
+    joined:
+      person.joinedOn === null
+        ? ({ kind: "unknown" } as const)
+        : ({ kind: "year", year: person.joinedOn.slice(0, 4) } as const),
+    mark: markOf(person, day),
+  });
   if (filter.grouping === "none") {
-    return [
-      { id: "all", heading: { kind: "none" }, people: shown.map(person) },
-    ];
+    return [{ id: "all", heading: { kind: "none" }, people: shown.map(entry) }];
   }
-  return [
-    ...statuses.map((status) => ({
-      id: status.id,
-      heading: {
-        kind: "status",
-        status: { kind: "named", name: status.displayName },
-      } as const,
-      people: shown
-        .filter((member) => member.statusId === status.id)
-        .map(person),
-    })),
-    {
-      id: "none",
-      heading: { kind: "status", status: { kind: "none" } } as const,
-      people: shown
-        .filter((member) => statusOf(member) === undefined)
-        .map(person),
+  const known = new Set(statuses.map((status) => status.id));
+  const groups: DirectoryGroup[] = statuses.map((status) => ({
+    id: status.id,
+    heading: {
+      kind: "status",
+      status: { kind: "named", name: status.displayName },
     },
-  ];
+    people: shown.filter((person) => person.statusId === status.id).map(entry),
+  }));
+  groups.push({
+    id: "none",
+    heading: { kind: "status", status: { kind: "none" } },
+    people: shown
+      .filter(
+        (person) => person.statusId === null || !known.has(person.statusId),
+      )
+      .map(entry),
+  });
+  return groups.filter((group) => group.people.length > 0);
+}
+
+function inScope(
+  person: Person,
+  scope: DirectoryScope,
+  statuses: readonly MembershipStatus[],
+  day: string,
+): boolean {
+  const died = isOnOrBefore(person.diedAt, day);
+  const left = isOnOrBefore(person.leftAt, day);
+  switch (scope) {
+    case "all":
+      return true;
+    case "died":
+      return died;
+    case "left":
+      return left && !died;
+    case "members":
+    case "others": {
+      if (died || left) {
+        return false;
+      }
+      const isMember =
+        statuses.find((status) => status.id === person.statusId)?.isMember ===
+        true;
+      return scope === "members" ? isMember : !isMember;
+    }
+  }
+}
+
+function markOf(person: Person, day: string): PersonMark {
+  if (person.diedAt !== null && isOnOrBefore(person.diedAt, day)) {
+    return { kind: "died", on: person.diedAt };
+  }
+  if (person.leftAt !== null && isOnOrBefore(person.leftAt, day)) {
+    return { kind: "left", on: person.leftAt };
+  }
+  return { kind: "none" };
+}
+
+function statusName(
+  statusId: string | null,
+  statuses: readonly MembershipStatus[],
+): DirectoryGroup["people"][number]["status"] {
+  const status = statuses.find((candidate) => candidate.id === statusId);
+  return status === undefined
+    ? { kind: "none" }
+    : { kind: "named", name: status.displayName };
+}
+
+// The server sends people by last and first name already.
+function compare(
+  sort: DirectoryFilter["sort"],
+): (a: Person, b: Person) => number {
+  switch (sort) {
+    case "lastName":
+      return () => 0;
+    case "firstName":
+      return (a, b) =>
+        `${a.firstName} ${a.lastName}`.localeCompare(
+          `${b.firstName} ${b.lastName}`,
+          "de",
+        );
+    case "joined":
+      // Those without a first status change come last.
+      return (a, b) =>
+        (a.joinedOn ?? "9999").localeCompare(b.joinedOn ?? "9999");
+  }
+}
+
+function isOnOrBefore(date: string | null, day: string): boolean {
+  return date !== null && date <= day;
+}
+
+function today(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
