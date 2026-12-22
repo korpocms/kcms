@@ -110,6 +110,13 @@ export const popover = style({
   },
 });
 
+// The menu of a block trigger is exactly as wide as the trigger, such as
+// the account in a sidebar.
+export const triggerWidePopover = style([
+  popover,
+  { width: "var(--trigger-width)", minWidth: 0 },
+]);
+
 export const menu = style({
   display: "flex",
   flexDirection: "column",

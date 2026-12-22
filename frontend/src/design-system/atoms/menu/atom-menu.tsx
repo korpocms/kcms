@@ -17,6 +17,7 @@ import {
   popover,
   separator,
   triggerContent,
+  triggerWidePopover,
   triggers,
 } from "./atom-menu.css.ts";
 import type { MenuItemRole } from "./roles/menu-item-role.ts";
@@ -39,7 +40,8 @@ export type MenuAction = {
  * A button that opens a list of actions, such as the actions of a table
  * row. The label names the menu for assistive technology; the icon
  * trigger shows only an ellipsis, and the block trigger shows trigger
- * instead of the label, which must then name the button. Groups of actions are divided by
+ * instead of the label, which must then name the button, and opens a menu
+ * as wide as itself. Groups of actions are divided by
  * separators. The menu opens with pointer and keyboard, its actions are
  * chosen with the arrow keys, and it closes when an action is chosen.
  */
@@ -59,7 +61,7 @@ export function AtomMenu(props: {
         {triggerOf(appearance, props.label, props.trigger)}
       </Button>
       <Popover
-        className={popover}
+        className={appearance === "block" ? triggerWidePopover : popover}
         placement={appearance === "block" ? "top start" : "bottom end"}
       >
         <Menu className={menu} aria-label={props.label}>
