@@ -19,7 +19,7 @@ export function useProfileExtras(memberId: string | undefined) {
     semesterOf: (day: string) =>
       semesters.find(
         (semester) => semester.startsOn <= day && day <= semester.endsOn,
-      )?.displayName ?? null,
+      )?.displayName ?? conventionalSemester(day, messages),
     badges: positions
       .filter((position) => position.isCurrent)
       .map((position) =>
@@ -48,4 +48,21 @@ export function useProfileExtras(memberId: string | undefined) {
       })),
     ],
   };
+}
+
+/**
+ * The semester a day falls in by the usual calendar, for days before the
+ * recorded semesters: April to September is the summer semester, October
+ * to March the winter semester.
+ */
+function conventionalSemester(
+  day: string,
+  messages: (typeof profileMessages)["de-DE"],
+): string {
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7));
+  if (month >= 4 && month <= 9) {
+    return messages.summerSemester(year);
+  }
+  return messages.winterSemester(month >= 10 ? year : year - 1);
 }
