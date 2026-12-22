@@ -9,7 +9,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { eventsMessages } from "../messages/events-messages";
 import { whenText } from "./event-time";
-import type { Place, Repetition } from "./events-view";
+import type { Place } from "./events-view";
 
 /**
  * An event as its page shows it. Times are UTC timestamps shown in
@@ -29,13 +29,6 @@ export type EventPageItem = {
   readonly isCancelled: boolean;
   /** The Verbindlichkeit, empty without internal view. */
   readonly obligation: string;
-  readonly repetition: Repetition;
-  readonly nextDates: readonly {
-    readonly startsAt: string;
-    readonly endsAt: string;
-    /** Cancelled by itself; a cancelled series says so once, above its dates. */
-    readonly status: "takesPlace" | "cancelled";
-  }[];
 };
 
 /**
@@ -161,16 +154,6 @@ function rows(
 ): readonly { label: string; value: string }[] {
   return [
     { label: messages.events.when, value: whenText(event, messages.time) },
-    {
-      label: messages.events.repetition,
-      value: repetitionText(event.repetition, messages),
-    },
-    {
-      label: messages.occurrences.nextDates,
-      value: event.nextDates
-        .map((next) => nextDateText(next, event, messages))
-        .join("; "),
-    },
     { label: messages.events.location, value: event.locationName },
     { label: messages.events.address, value: placeText(event.place, messages) },
     { label: messages.events.dressCode, value: event.dressCode },
@@ -179,47 +162,11 @@ function rows(
   ].filter((row) => row.value !== "");
 }
 
-function repetitionText(repetition: Repetition, messages: Messages): string {
-  switch (repetition.kind) {
-    case "none":
-      return "";
-    case "repeats":
-      return messages.events.repetitionText(
-        repetition.frequency,
-        repetition.interval,
-        repetition.until.split("-").reverse().join("."),
-      );
-  }
-}
-
 function placeText(place: Place, messages: Messages): string {
   switch (place.kind) {
     case "house":
       return messages.events.house;
     case "address":
       return place.address;
-  }
-}
-
-/** A next date, marked when it is cancelled by itself. */
-function nextDateText(
-  next: EventPageItem["nextDates"][number],
-  event: EventPageItem,
-  messages: Messages,
-): string {
-  const when = whenText(
-    {
-      startsAt: next.startsAt,
-      endsAt: next.endsAt,
-      timeZone: event.timeZone,
-      isAllDay: event.isAllDay,
-    },
-    messages.time,
-  );
-  switch (next.status) {
-    case "takesPlace":
-      return when;
-    case "cancelled":
-      return `${when} (${messages.events.cancelledBadge})`;
   }
 }

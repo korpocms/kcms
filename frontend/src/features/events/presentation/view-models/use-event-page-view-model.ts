@@ -39,19 +39,5 @@ export function eventPageItem(page: EventPageEntry): EventPageItem {
       page.obligation === null
         ? ""
         : `${page.obligation.displayName} (${page.obligation.abbreviation})`,
-    repetition:
-      page.recurrence === null
-        ? { kind: "none" }
-        : { kind: "repeats", ...page.recurrence },
-    // A single event's next date is the one it already names.
-    nextDates:
-      page.recurrence === null
-        ? []
-        : page.nextOccurrences.map(({ startsAt, endsAt, cancelled }) => ({
-            startsAt,
-            endsAt,
-            // A cancelled series says so once, above its dates.
-            status: cancelled && !page.isCancelled ? "cancelled" : "takesPlace",
-          })),
   };
 }

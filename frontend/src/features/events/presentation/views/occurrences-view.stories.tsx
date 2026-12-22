@@ -117,17 +117,9 @@ const form: EventForm = {
   obligationId: "o-1",
   visibility: "internal",
   isCancelled: false,
-  repetition: {
-    kind: "repeats",
-    frequency: "weekly",
-    interval: "1",
-    until: "2027-03-31",
-  },
   titleProblem: "none",
   startProblem: "none",
   endProblem: "none",
-  intervalProblem: "none",
-  untilProblem: "none",
 };
 
 const meta = preview.meta({
@@ -150,14 +142,8 @@ const meta = preview.meta({
     onEdit: fn(),
     onDuplicate: fn(),
     onDelete: fn(),
-    onSkip: fn(),
-    onUnskip: fn(),
-    onCancelDate: fn(),
-    onUncancel: fn(),
     onFormChange: fn(),
     onVisibilityChange: fn(),
-    onFrequencyChange: fn(),
-    onDialogDateChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -282,23 +268,11 @@ export const ManagerPanel = meta.story({
             visibility: "internal",
             isCancelled: false,
             obligation: "inoffiziell (io)",
-            repetition: {
-              kind: "repeats",
-              frequency: "weekly",
-              interval: 1,
-              until: "2027-03-31",
-            },
-            nextDates: [],
           },
         },
         management: {
           kind: "manage",
-          event: {
-            title: "Stammtisch",
-            repeats: true,
-            skipped: { kind: "dates", dates: ["2026-12-29"] },
-            cancelled: { kind: "none" },
-          },
+          event: { title: "Stammtisch" },
         },
       },
     },
@@ -308,9 +282,6 @@ export const ManagerPanel = meta.story({
     const [edit] = page.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
-    const [restore] = page.getAllByRole("button", { name: "Wiederherstellen" });
-    await userEvent.click(restore);
-    await expect(args.onUnskip).toHaveBeenCalledWith("2026-12-29");
     const [actions] = page.getAllByRole("button", {
       name: "Aktionen für Stammtisch",
     });
@@ -320,9 +291,9 @@ export const ManagerPanel = meta.story({
       { name: "Aktionen für Stammtisch" },
     );
     await userEvent.click(
-      within(menu).getByRole("menuitem", { name: "Einzelnen Termin absagen" }),
+      within(menu).getByRole("menuitem", { name: "Löschen" }),
     );
-    await expect(args.onCancelDate).toHaveBeenCalledTimes(1);
+    await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 });
 
@@ -356,33 +327,6 @@ export const EditDialog = meta.story({
     const [save] = page.getAllByRole("button", { name: "Speichern" });
     await userEvent.click(save);
     await expect(args.onDialogSubmit).toHaveBeenCalled();
-  },
-});
-
-export const RemoveDateDialog = meta.story({
-  args: {
-    state: {
-      ...state,
-      canManage: true,
-      editor: {
-        ...state.editor,
-        notice: "outside-series",
-        dialog: { kind: "skip", date: "", dateProblem: "invalid" },
-      },
-    },
-  },
-});
-
-export const CancelDateDialog = meta.story({
-  args: {
-    state: {
-      ...state,
-      canManage: true,
-      editor: {
-        ...state.editor,
-        dialog: { kind: "cancelDate", date: "", dateProblem: "none" },
-      },
-    },
   },
 });
 

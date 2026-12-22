@@ -11,11 +11,6 @@ namespace Kcms\Features\Events\Presentation\Api\Models;
  */
 final readonly class EventPage implements \JsonSerializable
 {
-    /**
-     * @param list<string>                       $skippedDates
-     * @param list<string>                       $cancelledDates
-     * @param list<EventPageNextOccurrencesItem> $nextOccurrences
-     */
     public function __construct(
         public string $eventId,
         public string $slug,
@@ -31,10 +26,6 @@ final readonly class EventPage implements \JsonSerializable
         public bool $isPublic,
         public bool $cancelled,
         public ?EventPageObligation $obligation,
-        public ?EventPageRecurrence $recurrence,
-        public array $skippedDates,
-        public array $cancelledDates,
-        public array $nextOccurrences,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -54,10 +45,6 @@ final readonly class EventPage implements \JsonSerializable
         $data->isPublic = $this->isPublic;
         $data->cancelled = $this->cancelled;
         $data->obligation = $this->obligation;
-        $data->recurrence = $this->recurrence;
-        $data->skippedDates = $this->skippedDates;
-        $data->cancelledDates = $this->cancelledDates;
-        $data->nextOccurrences = $this->nextOccurrences;
 
         return $data;
     }

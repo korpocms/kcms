@@ -1,10 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
-import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
@@ -14,7 +12,6 @@ import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/m
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { eventsMessages } from "../messages/events-messages";
 
 /**
@@ -25,8 +22,6 @@ export type ChangeNotice =
   | "none"
   | "title-missing"
   | "ends-before-start"
-  | "invalid-recurrence"
-  | "outside-series"
   | "in-use"
   | "refused"
   | "failed";
@@ -34,14 +29,7 @@ export type ChangeNotice =
 /**
  * What a change that was done did, told by a short toast.
  */
-export type DoneChange =
-  | "saved"
-  | "deleted"
-  | "duplicated"
-  | "skipped"
-  | "unskipped"
-  | "cancelledDate"
-  | "uncancelled";
+export type DoneChange = "saved" | "deleted" | "duplicated";
 
 /**
  * The toast of the last change that was done; a new key shows it again.
@@ -65,46 +53,12 @@ export type FieldProblem = "none" | "invalid";
 export type Choice = { readonly value: string; readonly label: string };
 
 /**
- * How often an event repeats.
- */
-export type Frequency = "daily" | "weekly" | "monthly";
-
-/**
- * Whether and how an event repeats; until is YYYY-MM-DD.
- */
-export type Repetition =
-  | { readonly kind: "none" }
-  | {
-      readonly kind: "repeats";
-      readonly frequency: Frequency;
-      readonly interval: number;
-      readonly until: string;
-    };
-
-/**
  * Where an event takes place besides its location name: the house of
  * the Verbindung, or an address.
  */
 export type Place =
   | { readonly kind: "house" }
   | { readonly kind: "address"; readonly address: string };
-
-/** Days of a series, YYYY-MM-DD, if it has any. */
-export type SeriesDays =
-  | { readonly kind: "none" }
-  | { readonly kind: "dates"; readonly dates: readonly string[] };
-
-/**
- * The repetition as typed: the interval as text until it is checked.
- */
-export type RepetitionForm =
-  | { readonly kind: "none" }
-  | {
-      readonly kind: "repeats";
-      readonly frequency: Frequency;
-      readonly interval: string;
-      readonly until: string;
-    };
 
 /**
  * A new or existing event as typed. Timed events use startsAt and endsAt,
@@ -126,18 +80,14 @@ export type EventForm = {
   readonly obligationId: string;
   readonly visibility: "internal" | "public";
   readonly isCancelled: boolean;
-  readonly repetition: RepetitionForm;
   readonly titleProblem: FieldProblem;
   readonly startProblem: FieldProblem;
   readonly endProblem: FieldProblem;
-  readonly intervalProblem: FieldProblem;
-  readonly untilProblem: FieldProblem;
 };
 
 /**
- * The open dialog: none, creating or editing an event, confirming that
- * it is deleted, or choosing the day of a series that is skipped or
- * cancelled.
+ * The open dialog: none, creating or editing an event, or confirming
+ * that it is deleted.
  */
 export type EventDialogState =
   | { readonly kind: "none" }
@@ -146,12 +96,7 @@ export type EventDialogState =
       readonly form: EventForm;
       readonly obligationOptions: readonly Choice[];
     }
-  | { readonly kind: "delete"; readonly title: string }
-  | {
-      readonly kind: "skip" | "cancelDate";
-      readonly date: string;
-      readonly dateProblem: FieldProblem;
-    };
+  | { readonly kind: "delete"; readonly title: string };
 
 /**
  * The open dialog and how the last change ended.
@@ -165,43 +110,25 @@ export type EventEditorState = {
 
 /**
  * An event whose details offer the management actions: its title for
- * the menu, whether it repeats, and the days of the series that are
- * skipped or cancelled.
+ * the menu.
  */
 export type ManagedEvent = {
   readonly title: string;
-  readonly repeats: boolean;
-  readonly skipped: SeriesDays;
-  readonly cancelled: SeriesDays;
 };
 
 type Messages = (typeof eventsMessages)["de-DE"];
 
 const ACTIONS = {
   duplicate: "duplicate",
-  skip: "skip",
-  cancelDate: "cancelDate",
   delete: "delete",
 } as const;
 
 const VISIBILITIES = ["internal", "public"] as const;
 
-const FREQUENCIES = ["daily", "weekly", "monthly"] as const;
-
-/** What "Wiederholung hinzufügen" starts with: every week, until a day to enter. */
-const NEW_REPETITION: RepetitionForm = {
-  kind: "repeats",
-  frequency: "weekly",
-  interval: "1",
-  until: "",
-};
-
 type Props = {
   state: EventEditorState;
   onFormChange: (form: EventForm) => void;
   onVisibilityChange: (visibility: string) => void;
-  onFrequencyChange: (frequency: string) => void;
-  onDialogDateChange: (date: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -212,10 +139,6 @@ type ManagementProps = {
   state: EventEditorState;
   onDuplicate: () => void;
   onDelete: () => void;
-  onSkip: () => void;
-  onUnskip: (date: string) => void;
-  onCancelDate: () => void;
-  onUncancel: (date: string) => void;
 };
 
 /**
@@ -247,7 +170,6 @@ export function EventActionsMenu(props: ManagementProps): ReactElement {
             label: messages.events.duplicate,
             onAction: props.onDuplicate,
           },
-          ...seriesActions(props.event.repeats, props, messages),
         ],
         [
           {
@@ -263,89 +185,11 @@ export function EventActionsMenu(props: ManagementProps): ReactElement {
 }
 
 /**
- * Why the last change on the event was not done, and the skipped and
- * cancelled days of a series, each with the action to take it back.
+ * Why the last change on the event was not done.
  */
 export function EventManagement(props: ManagementProps): ReactElement {
   const messages = useMessages(eventsMessages);
-  return (
-    <>
-      {pageNotice(props.state, messages)}
-      {seriesDays(
-        props.event.skipped,
-        messages.events.skippedTitle,
-        messages.events.skippedDate,
-        { label: messages.events.unskip, onPress: props.onUnskip },
-        messages,
-      )}
-      {seriesDays(
-        props.event.cancelled,
-        messages.events.cancelledTitle,
-        messages.events.cancelledDate,
-        { label: messages.events.uncancel, onPress: props.onUncancel },
-        messages,
-      )}
-    </>
-  );
-}
-
-/** A day of the form YYYY-MM-DD as 16.01.2027. */
-function dateText(date: string): string {
-  return date.split("-").reverse().join(".");
-}
-
-/** Skipped or cancelled days of a series, each with the action to take it back. */
-function seriesDays(
-  days: SeriesDays,
-  title: string,
-  label: (date: string) => string,
-  action: { label: string; onPress: (date: string) => void },
-  messages: Messages,
-): ReactNode {
-  switch (days.kind) {
-    case "none":
-      return null;
-    case "dates":
-      return (
-        <>
-          <AtomText text={title} font="label" element="h3" />
-          <OrgItemList
-            label={title}
-            emptyText={messages.events.empty}
-            items={days.dates.map((date) => ({
-              id: date,
-              label: label(dateText(date)),
-            }))}
-            action={action}
-          />
-        </>
-      );
-  }
-}
-
-/** Skipping or cancelling a single day, which only a series offers. */
-function seriesActions(
-  repeats: boolean,
-  props: ManagementProps,
-  messages: Messages,
-): readonly { id: string; label: string; onAction: () => void }[] {
-  switch (repeats) {
-    case false:
-      return [];
-    case true:
-      return [
-        {
-          id: ACTIONS.skip,
-          label: messages.events.skip,
-          onAction: props.onSkip,
-        },
-        {
-          id: ACTIONS.cancelDate,
-          label: messages.events.cancelDate,
-          onAction: props.onCancelDate,
-        },
-      ];
-  }
+  return <>{pageNotice(props.state, messages)}</>;
 }
 
 function visibilityText(
@@ -405,30 +249,6 @@ function dialog(props: Props, messages: Messages): ReactNode {
           onClose={props.onDialogClose}
         />
       );
-    case "skip":
-      return dateDialog(
-        state.dialog,
-        edit,
-        {
-          title: messages.events.skipTitle,
-          description: messages.events.skipDescription,
-          submitLabel: messages.events.skipSubmit,
-        },
-        props,
-        messages,
-      );
-    case "cancelDate":
-      return dateDialog(
-        state.dialog,
-        edit,
-        {
-          title: messages.events.cancelDateTitle,
-          description: messages.events.cancelDateDescription,
-          submitLabel: messages.events.cancelDateSubmit,
-        },
-        props,
-        messages,
-      );
   }
 }
 
@@ -442,31 +262,6 @@ type DialogBase = {
   readonly onSubmit: () => void;
   readonly onClose: () => void;
 };
-
-/** The dialog that asks for the day of a series to skip or cancel. */
-function dateDialog(
-  dialog: Extract<EventDialogState, { kind: "skip" | "cancelDate" }>,
-  edit: DialogBase,
-  texts: { title: string; description: string; submitLabel: string },
-  props: Props,
-  messages: Messages,
-): ReactElement {
-  return (
-    <OrgEditDialog
-      {...edit}
-      {...texts}
-      fields={
-        <MolDateField
-          label={messages.events.skipDate}
-          value={dialog.date}
-          onChange={props.onDialogDateChange}
-          isRequired={true}
-          error={fieldError(dialog.dateProblem, messages.common.dateInvalid)}
-        />
-      }
-    />
-  );
-}
 
 function formFields(
   dialog: Extract<EventDialogState, { kind: "create" | "edit" }>,
@@ -533,7 +328,6 @@ function formFields(
         }))}
         onChange={props.onVisibilityChange}
       />
-      {repetitionFields(form, change, props, messages)}
       <MolCheckboxField
         label={messages.events.cancelled}
         hint={messages.events.cancelledHint}
@@ -596,71 +390,6 @@ function periodFields(
   }
 }
 
-function repetitionFields(
-  form: EventForm,
-  change: (next: Partial<EventForm>) => void,
-  props: Props,
-  messages: Messages,
-): ReactNode {
-  const repetition = form.repetition;
-  switch (repetition.kind) {
-    case "none":
-      return (
-        <AtomButton
-          label={messages.events.addRepetition}
-          appearance="quiet"
-          onPress={() =>
-            change({
-              repetition: NEW_REPETITION,
-            })
-          }
-        />
-      );
-    case "repeats":
-      return (
-        <>
-          <AtomSelect
-            label={messages.events.frequency}
-            value={repetition.frequency}
-            options={FREQUENCIES.map((value) => ({
-              value,
-              label: messages.events[value],
-            }))}
-            onChange={props.onFrequencyChange}
-          />
-          <MolTextField
-            label={messages.events.interval}
-            value={repetition.interval}
-            onChange={(interval) =>
-              change({ repetition: { ...repetition, interval } })
-            }
-            hint={messages.events.intervalHint[repetition.frequency]}
-            autoComplete="off"
-            isRequired={true}
-            error={fieldError(
-              form.intervalProblem,
-              messages.events.intervalInvalid,
-            )}
-          />
-          <MolDateField
-            label={messages.events.until}
-            value={repetition.until}
-            onChange={(until) =>
-              change({ repetition: { ...repetition, until } })
-            }
-            isRequired={true}
-            error={fieldError(form.untilProblem, messages.common.dateInvalid)}
-          />
-          <AtomButton
-            label={messages.events.removeRepetition}
-            appearance="quiet"
-            onPress={() => change({ repetition: { kind: "none" } })}
-          />
-        </>
-      );
-  }
-}
-
 function pageNotice(state: EventEditorState, messages: Messages): ReactNode {
   switch (state.dialog.kind) {
     case "none":
@@ -668,8 +397,6 @@ function pageNotice(state: EventEditorState, messages: Messages): ReactNode {
       return changeNotice(state.notice, messages);
     case "create":
     case "edit":
-    case "skip":
-    case "cancelDate":
       return null;
   }
 }
@@ -685,12 +412,6 @@ function changeNotice(notice: ChangeNotice, messages: Messages): ReactNode {
       return <MolNotice tone="danger" text={messages.common.titleMissing} />;
     case "ends-before-start":
       return <MolNotice tone="danger" text={messages.common.endsBeforeStart} />;
-    case "invalid-recurrence":
-      return (
-        <MolNotice tone="danger" text={messages.common.invalidRecurrence} />
-      );
-    case "outside-series":
-      return <MolNotice tone="danger" text={messages.common.outsideSeries} />;
     case "in-use":
       return <MolNotice tone="danger" text={messages.common.inUse} />;
     case "refused":

@@ -11,10 +11,6 @@ namespace Kcms\Features\Events\Presentation\Api\Models;
  */
 final readonly class Event implements \JsonSerializable
 {
-    /**
-     * @param list<string> $skippedDates
-     * @param list<string> $cancelledDates
-     */
     public function __construct(
         public string $id,
         public string $title,
@@ -30,9 +26,6 @@ final readonly class Event implements \JsonSerializable
         public EventObligation $obligation,
         public bool $cancelled,
         public string $slug,
-        public ?EventRecurrence $recurrence,
-        public array $skippedDates,
-        public array $cancelledDates,
         public int $sequence,
     ) {}
 
@@ -53,9 +46,6 @@ final readonly class Event implements \JsonSerializable
         $data->obligation = $this->obligation;
         $data->cancelled = $this->cancelled;
         $data->slug = $this->slug;
-        $data->recurrence = $this->recurrence;
-        $data->skippedDates = $this->skippedDates;
-        $data->cancelledDates = $this->cancelledDates;
         $data->sequence = $this->sequence;
 
         return $data;

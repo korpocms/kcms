@@ -346,8 +346,6 @@ function changeNotice(notice: ChangeNotice, messages: Messages): ReactNode {
       return <MolNotice tone="danger" text={messages.common.inUse} />;
     case "title-missing":
     case "ends-before-start":
-    case "invalid-recurrence":
-    case "outside-series":
     case "refused":
       return <MolNotice tone="danger" text={messages.common.refused} />;
     case "failed":

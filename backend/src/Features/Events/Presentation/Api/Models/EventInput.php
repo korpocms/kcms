@@ -24,7 +24,6 @@ final readonly class EventInput implements \JsonSerializable
         public bool $isPublic,
         public string $obligationId,
         public bool $cancelled,
-        public ?EventInputRecurrence $recurrence,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -42,7 +41,6 @@ final readonly class EventInput implements \JsonSerializable
         $data->isPublic = $this->isPublic;
         $data->obligationId = $this->obligationId;
         $data->cancelled = $this->cancelled;
-        $data->recurrence = $this->recurrence;
 
         return $data;
     }

@@ -155,14 +155,8 @@ type Props = {
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  onSkip: () => void;
-  onUnskip: (date: string) => void;
-  onCancelDate: () => void;
-  onUncancel: (date: string) => void;
   onFormChange: (form: EventForm) => void;
   onVisibilityChange: (visibility: string) => void;
-  onFrequencyChange: (frequency: string) => void;
-  onDialogDateChange: (date: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -305,8 +299,6 @@ function editor(props: Props): ReactNode {
           state={props.state.editor}
           onFormChange={props.onFormChange}
           onVisibilityChange={props.onVisibilityChange}
-          onFrequencyChange={props.onFrequencyChange}
-          onDialogDateChange={props.onDialogDateChange}
           onDialogSubmit={props.onDialogSubmit}
           onDialogClose={props.onDialogClose}
         />
@@ -419,10 +411,6 @@ function managementProps(event: ManagedEvent, props: Props) {
     state: props.state.editor,
     onDuplicate: props.onDuplicate,
     onDelete: props.onDelete,
-    onSkip: props.onSkip,
-    onUnskip: props.onUnskip,
-    onCancelDate: props.onCancelDate,
-    onUncancel: props.onUncancel,
   };
 }
 

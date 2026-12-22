@@ -139,7 +139,6 @@ final class EventsApiTest extends DatabaseTestCase
             2 => ['title' => ' '],
             3 => ['endsAt' => '2189-01-16T18:00:00Z'],
             4 => ['obligationId' => self::UNKNOWN],
-            5 => ['recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-01-01']],
             1 => ['id' => self::UNKNOWN],
         ];
 
@@ -147,36 +146,30 @@ final class EventsApiTest extends DatabaseTestCase
             $refused = $this->call('v1/events.save', self::event($change), $this->token);
             self::assertSame([422, $code], [$refused->status, self::body($refused)['code'] ?? null], (string) json_encode($change));
         }
-        self::assertSame(400, $this->call('v1/events.save', self::event(['recurrence' => ['frequency' => 'yearly', 'interval' => 1, 'until' => '2189-12-31']]), $this->token)->status);
+        self::assertSame(400, $this->call('v1/events.save', self::event(['recurrence' => null]), $this->token)->status, 'Events do not repeat.');
     }
 
-    public function testSeriesSkipDatesInTheListOfDates(): void
+    public function testTheListOfDatesHasEveryEventOnItsFirstDay(): void
     {
-        $series = self::id($this->call('v1/events.save', self::event([
+        $stammtisch = self::id($this->call('v1/events.save', self::event([
             'title' => 'Stammtisch im Löwen',
             'address' => 'Probeweg 7, 12345 Musterstadt',
-            'startsAt' => '2189-03-17T19:00:00Z',
-            'endsAt' => '2189-03-17T22:00:00Z',
-            'recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-04-14'],
+            'startsAt' => '2189-03-24T19:00:00Z',
+            'endsAt' => '2189-03-24T22:00:00Z',
         ]), $this->token));
-        $this->created[] = ['events_event', $series];
+        $this->created[] = ['events_event', $stammtisch];
+        $summer = self::id($this->call('v1/events.save', self::event(['startsAt' => '2189-04-07T18:00:00Z', 'endsAt' => '2189-04-07T21:00:00Z', 'cancelled' => true]), $this->token));
+        $this->created[] = ['events_event', $summer];
         $later = self::id($this->call('v1/events.save', self::event(['startsAt' => '2189-05-01T18:00:00Z', 'endsAt' => '2189-05-01T22:00:00Z']), $this->token));
         $this->created[] = ['events_event', $later];
 
-        $skipped = self::body($this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-03-24', 'skipped' => true], $this->token));
-        self::assertSame([['2189-03-24'], 1], [$skipped['skippedDates'], $skipped['sequence']]);
-        $outside = $this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-04-21', 'skipped' => true], $this->token);
-        self::assertSame([422, 7], [$outside->status, self::body($outside)['code'] ?? null]);
-        $single = $this->call('v1/events.skips.set', ['eventId' => $later, 'date' => '2189-05-01', 'skipped' => true], $this->token);
-        self::assertSame([422, 6], [$single->status, self::body($single)['code'] ?? null]);
-
         $dates = self::body($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token));
         self::assertSame(['Europe/Berlin', true, true], [$dates['timeZone'], $dates['canSeeInternal'], $dates['canManage']]);
-        $stammtisch = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
+        $ours = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token), 'occurrences'), static fn (array $date): bool => in_array($date['eventId'], [$stammtisch, $summer, $later], true)));
         self::assertSame(
-            [['2189-03-31', '2189-03-31T18:00:00Z'], ['2189-04-07', '2189-04-07T18:00:00Z'], ['2189-04-14', '2189-04-14T18:00:00Z']],
-            array_map(static fn (array $date): array => [$date['date'], $date['startsAt']], $stammtisch),
-            'The skipped date is left out; 20:00 stays 20:00 after the clocks change.',
+            [['2189-03-24', '2189-03-24T19:00:00Z', false], ['2189-04-07', '2189-04-07T18:00:00Z', true]],
+            array_map(static fn (array $date): array => [$date['date'], $date['startsAt'], $date['cancelled']], $ours),
+            'Only the events in the range; a cancelled one is marked.',
         );
         $tooLong = $this->call('v1/events.occurrences', ['from' => '2189-01-01', 'to' => '2190-03-01'], $this->token);
         self::assertSame([422, 9], [$tooLong->status, self::body($tooLong)['code'] ?? null]);
@@ -184,42 +177,12 @@ final class EventsApiTest extends DatabaseTestCase
         $inRange = self::body($this->call('v1/events.list', ['from' => '2189-03-01', 'to' => '2189-04-01', 'search' => null], $this->token));
         self::assertSame('Europe/Berlin', $inRange['timeZone']);
         self::assertIsArray($inRange['events']);
-        self::assertContains($series, array_column($inRange['events'], 'id'));
+        self::assertContains($stammtisch, array_column($inRange['events'], 'id'));
         self::assertNotContains($later, array_column($inRange['events'], 'id'));
-        self::assertSame([], self::entries($this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-05-01', 'search' => null], $this->token), 'events'), 'Only the first day of a series counts.');
         $found = array_column(self::entries($this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-04-02', 'search' => 'probeweg löwen'], $this->token), 'events'), 'id');
-        self::assertSame([$series], $found, 'A search ignores the range and needs every word.');
+        self::assertSame([$stammtisch], $found, 'A search ignores the range and needs every word.');
         $backwards = $this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-03-01', 'search' => null], $this->token);
         self::assertSame([422, 9], [$backwards->status, self::body($backwards)['code'] ?? null]);
-
-        $restored = self::body($this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-03-24', 'skipped' => false], $this->token));
-        self::assertSame([[], 2], [$restored['skippedDates'], $restored['sequence']]);
-        $again = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-03-31'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
-        self::assertSame(['2189-03-24'], array_column($again, 'date'), 'A restored date takes place again.');
-    }
-
-    public function testACancelledDateStaysMarkedAsCancelled(): void
-    {
-        $series = self::id($this->call('v1/events.save', self::event([
-            'startsAt' => '2189-03-17T19:00:00Z',
-            'endsAt' => '2189-03-17T22:00:00Z',
-            'recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-04-07'],
-        ]), $this->token));
-        $this->created[] = ['events_event', $series];
-
-        $cancelled = self::body($this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-03-24', 'cancelled' => true], $this->token));
-        self::assertSame([['2189-03-24'], false], [$cancelled['cancelledDates'], $cancelled['cancelled']]);
-        $outside = $this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-04-14', 'cancelled' => true], $this->token);
-        self::assertSame([422, 7], [$outside->status, self::body($outside)['code'] ?? null]);
-
-        $dates = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-17', 'to' => '2189-04-01'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
-        self::assertSame(
-            [['2189-03-17', false], ['2189-03-24', true], ['2189-03-31', false]],
-            array_map(static fn (array $date): array => [$date['date'], $date['cancelled']], $dates),
-        );
-
-        $restored = self::body($this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-03-24', 'cancelled' => false], $this->token));
-        self::assertSame([], $restored['cancelledDates']);
     }
 
     public function testVisitorsSeeOnlyPublicEventsWithoutTheirVerbindlichkeit(): void
@@ -244,7 +207,7 @@ final class EventsApiTest extends DatabaseTestCase
 
         $page = self::body($this->call('v1/events.page', ['slug' => $public['slug']]));
         self::assertSame([$public['id'], null, 'Europe/Berlin'], [$page['eventId'], $page['obligation'], $page['timeZone']]);
-        self::assertSame([['2189-06-01', '2189-06-01T17:00:00Z', '2189-06-01T20:00:00Z', false]], array_map(array_values(...), self::entries($this->call('v1/events.page', ['slug' => $public['slug']]), 'nextOccurrences')));
+        self::assertSame(['2189-06-01T17:00:00Z', '2189-06-01T20:00:00Z', false], [$page['startsAt'], $page['endsAt'], $page['cancelled']]);
         $hidden = $this->call('v1/events.page', ['slug' => $internal['slug']]);
         $missing = $this->call('v1/events.page', ['slug' => '2189-06-02-gibt-es-nicht']);
         self::assertSame([422, 1], [$hidden->status, self::body($hidden)['code'] ?? null]);
@@ -293,8 +256,6 @@ final class EventsApiTest extends DatabaseTestCase
             'v1/events.save' => self::event([]),
             'v1/events.delete' => ['id' => self::UNKNOWN],
             'v1/events.duplicate' => ['id' => self::UNKNOWN],
-            'v1/events.skips.set' => ['eventId' => self::UNKNOWN, 'date' => '2189-01-01', 'skipped' => true],
-            'v1/events.cancellations.set' => ['eventId' => self::UNKNOWN, 'date' => '2189-01-01', 'cancelled' => true],
             'v1/events.obligations.list' => [],
             'v1/events.obligations.save' => ['id' => null, 'displayName' => 'x', 'abbreviation' => 'x'],
             'v1/events.obligations.reorder' => ['ids' => [self::UNKNOWN]],
@@ -330,7 +291,6 @@ final class EventsApiTest extends DatabaseTestCase
             'isPublic' => true,
             'obligationId' => self::OFFIZIELL,
             'cancelled' => false,
-            'recurrence' => null,
         ];
     }
 

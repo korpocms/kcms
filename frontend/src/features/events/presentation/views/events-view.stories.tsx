@@ -4,7 +4,6 @@ import {
   EventActionsMenu,
   EventEditor,
   type EventEditorState,
-  EventManagement,
   type ManagedEvent,
 } from "./events-view";
 
@@ -15,22 +14,13 @@ const closed: EventEditorState = {
   busy: "enabled",
 };
 
-const stammtisch: ManagedEvent = {
-  title: "Stammtisch",
-  repeats: true,
-  skipped: { kind: "dates", dates: ["2027-02-10"] },
-  cancelled: { kind: "dates", dates: ["2027-02-17"] },
-};
+const stammtisch: ManagedEvent = { title: "Stammtisch" };
 
 const management = {
   event: stammtisch,
   state: closed,
   onDuplicate: fn(),
   onDelete: fn(),
-  onSkip: fn(),
-  onUnskip: fn(),
-  onCancelDate: fn(),
-  onUncancel: fn(),
 };
 
 const meta = preview.meta({
@@ -44,8 +34,6 @@ const meta = preview.meta({
     state: closed,
     onFormChange: fn(),
     onVisibilityChange: fn(),
-    onFrequencyChange: fn(),
-    onDialogDateChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -63,22 +51,8 @@ export const ActionsMenu = meta.story({
       { name: "Aktionen für Stammtisch" },
     );
     await userEvent.click(
-      within(menu).getByRole("menuitem", {
-        name: "Einzelnen Termin entfernen",
-      }),
+      within(menu).getByRole("menuitem", { name: "Duplizieren" }),
     );
-    await expect(management.onSkip).toHaveBeenCalledTimes(1);
-  },
-});
-
-export const SeriesDates = meta.story({
-  render: () => <EventManagement {...management} />,
-  play: async ({ canvas }) => {
-    await expect(canvas.getAllByText("Entfernt: 10.02.2027")[0]).toBeVisible();
-    const [uncancel] = canvas.getAllByRole("button", {
-      name: "Absage zurücknehmen",
-    });
-    await userEvent.click(uncancel);
-    await expect(management.onUncancel).toHaveBeenCalledWith("2027-02-17");
+    await expect(management.onDuplicate).toHaveBeenCalledTimes(1);
   },
 });

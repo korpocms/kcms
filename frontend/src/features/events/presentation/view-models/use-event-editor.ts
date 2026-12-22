@@ -15,13 +15,12 @@ import type {
   EventEditorState,
   EventForm,
   FieldProblem,
-  Frequency,
   ManagedEvent,
 } from "../views/events-view";
 import { obligationsQuery } from "./event-queries";
 import { useChange } from "./use-change";
 
-type Dialog = "none" | "create" | "edit" | "delete" | "skip" | "cancelDate";
+type Dialog = "none" | "create" | "edit" | "delete";
 
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
@@ -32,8 +31,6 @@ const NO_PROBLEMS = {
   titleProblem: "none",
   startProblem: "none",
   endProblem: "none",
-  intervalProblem: "none",
-  untilProblem: "none",
 } as const;
 
 /**
@@ -49,8 +46,6 @@ export function useEventEditor(
   // The event the open dialog changes, none while creating.
   const [target, setTarget] = useState<{ id: string; title: string }>();
   const [form, setForm] = useState<EventForm>(emptyForm("", ""));
-  const [day, setDay] = useState("");
-  const [dayProblem, setDayProblem] = useState<FieldProblem>("none");
   const change = useChange<DoneChange>();
   const obligations = useQuery(obligationsQuery(facade));
   const obligationOptions: readonly Choice[] = (obligations.data ?? []).map(
@@ -68,11 +63,6 @@ export function useEventEditor(
     change.clearNotice();
   };
   const close = (): void => setDialog("none");
-  const askDay = (next: "skip" | "cancelDate", page: EventPageEntry): void => {
-    setDay("");
-    setDayProblem("none");
-    open(next, page);
-  };
   const run = (
     action: () => Promise<EventsChangeOutcome | EventsSaveOutcome>,
     toast: DoneChange,
@@ -90,9 +80,6 @@ export function useEventEditor(
         return { kind: dialog, form, obligationOptions };
       case "delete":
         return { kind: "delete", title: target?.title ?? "" };
-      case "skip":
-      case "cancelDate":
-        return { kind: dialog, date: day, dateProblem: dayProblem };
     }
   };
 
@@ -132,31 +119,12 @@ export function useEventEditor(
     duplicate: (page: EventPageEntry) =>
       run(() => facade.duplicateEvent(page.eventId), "duplicated"),
     remove: (page: EventPageEntry) => open("delete", page),
-    skip: (page: EventPageEntry) => askDay("skip", page),
-    cancelDate: (page: EventPageEntry) => askDay("cancelDate", page),
-    unskip: (page: EventPageEntry, date: string) =>
-      run(() => facade.skipDate(page.eventId, date, false), "unskipped"),
-    uncancel: (page: EventPageEntry, date: string) =>
-      run(() => facade.cancelDate(page.eventId, date, false), "uncancelled"),
     onFormChange: (next: EventForm) => setForm(completed(form, next)),
     onVisibilityChange: (value: string) =>
       setForm({
         ...form,
         visibility: value === "public" ? "public" : "internal",
       }),
-    onFrequencyChange: (value: string) =>
-      setForm(
-        form.repetition.kind === "repeats"
-          ? {
-              ...form,
-              repetition: { ...form.repetition, frequency: frequency(value) },
-            }
-          : form,
-      ),
-    onDialogDateChange: (date: string) => {
-      setDay(date);
-      setDayProblem("none");
-    },
     onDialogSubmit: () => {
       const id = target?.id ?? "";
       switch (dialog) {
@@ -173,23 +141,6 @@ export function useEventEditor(
             onEnd: close,
           });
           return;
-        case "skip":
-        case "cancelDate":
-          if (!DATE.test(day)) {
-            setDayProblem("invalid");
-            return;
-          }
-          change.run(
-            () =>
-              dialog === "skip"
-                ? facade.skipDate(id, day, true)
-                : facade.cancelDate(id, day, true),
-            {
-              toast: dialog === "skip" ? "skipped" : "cancelledDate",
-              onDone: close,
-            },
-          );
-          return;
       }
     },
     onDialogClose: close,
@@ -198,18 +149,7 @@ export function useEventEditor(
 
 /** The page of an event as its management actions need it. */
 export function managedEvent(page: EventPageEntry): ManagedEvent {
-  return {
-    title: page.title,
-    repeats: page.recurrence !== null,
-    skipped:
-      page.skippedDates.length === 0
-        ? { kind: "none" }
-        : { kind: "dates", dates: page.skippedDates },
-    cancelled:
-      page.cancelledDates.length === 0
-        ? { kind: "none" }
-        : { kind: "dates", dates: page.cancelledDates },
-  };
+  return { title: page.title };
 }
 
 function emptyForm(timeZone: string, obligationId: string): EventForm {
@@ -228,7 +168,6 @@ function emptyForm(timeZone: string, obligationId: string): EventForm {
     obligationId,
     visibility: "internal",
     isCancelled: false,
-    repetition: { kind: "none" },
     ...NO_PROBLEMS,
   };
 }
@@ -248,15 +187,6 @@ function formOf(page: EventPageEntry): EventForm {
     description: page.description,
     visibility: page.isPublic ? "public" : "internal",
     isCancelled: page.isCancelled,
-    repetition:
-      page.recurrence === null
-        ? { kind: "none" }
-        : {
-            kind: "repeats",
-            frequency: page.recurrence.frequency,
-            interval: String(page.recurrence.interval),
-            until: page.recurrence.until,
-          },
   };
 }
 
@@ -296,11 +226,6 @@ function checkedForm(form: EventForm): {
   form: EventForm;
   draft: Omit<EventDraft, "id"> | null;
 } {
-  const repetition = form.repetition;
-  const interval =
-    repetition.kind === "repeats" && /^\d+$/.test(repetition.interval)
-      ? Number(repetition.interval)
-      : 0;
   const moment = (day: string, at: string): string | null =>
     form.isAllDay
       ? DATE.test(day)
@@ -318,17 +243,8 @@ function checkedForm(form: EventForm): {
     titleProblem: problem(form.title.trim() === ""),
     startProblem: problem(start === null),
     endProblem: problem(end === null),
-    intervalProblem: problem(repetition.kind === "repeats" && interval < 1),
-    untilProblem: problem(
-      repetition.kind === "repeats" && !DATE.test(repetition.until),
-    ),
   };
-  const hasProblem = [
-    checked.titleProblem,
-    checked.intervalProblem,
-    checked.untilProblem,
-  ].includes("invalid");
-  if (start === null || end === null || hasProblem) {
+  if (start === null || end === null || checked.titleProblem === "invalid") {
     return { form: checked, draft: null };
   }
   return {
@@ -345,24 +261,6 @@ function checkedForm(form: EventForm): {
       isPublic: form.visibility === "public",
       obligationId: form.obligationId,
       isCancelled: form.isCancelled,
-      recurrence:
-        repetition.kind === "repeats"
-          ? {
-              frequency: repetition.frequency,
-              interval,
-              until: repetition.until,
-            }
-          : null,
     },
   };
-}
-
-function frequency(value: string): Frequency {
-  switch (value) {
-    case "daily":
-    case "monthly":
-      return value;
-    default:
-      return "weekly";
-  }
 }

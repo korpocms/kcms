@@ -61,13 +61,6 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
       action(page.data);
     }
   };
-  const withPageAndDay =
-    (action: (page: EventPageEntry, date: string) => void) =>
-    (date: string): void => {
-      if (page.data !== undefined && page.data !== null) {
-        action(page.data, date);
-      }
-    };
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
   // The page ends at the months of the first and the last event, but
@@ -189,14 +182,8 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     onEdit: withPage(editor.edit),
     onDuplicate: withPage(editor.duplicate),
     onDelete: withPage(editor.remove),
-    onSkip: withPage(editor.skip),
-    onCancelDate: withPage(editor.cancelDate),
-    onUnskip: withPageAndDay(editor.unskip),
-    onUncancel: withPageAndDay(editor.uncancel),
     onFormChange: editor.onFormChange,
     onVisibilityChange: editor.onVisibilityChange,
-    onFrequencyChange: editor.onFrequencyChange,
-    onDialogDateChange: editor.onDialogDateChange,
     onDialogSubmit: editor.onDialogSubmit,
     onDialogClose: editor.onDialogClose,
   };

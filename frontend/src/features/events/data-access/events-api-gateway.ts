@@ -26,8 +26,6 @@ const UNKNOWN_EVENT = 1;
 const REFUSALS: ReadonlyMap<number, Exclude<ChangeOutcome, "done">> = new Map([
   [2, "title-missing"],
   [3, "ends-before-start"],
-  [5, "invalid-recurrence"],
-  [7, "outside-series"],
   [8, "in-use"],
 ]);
 
@@ -91,14 +89,7 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
           "v1/events.page",
           body,
         );
-        return {
-          ...visible(page),
-          timeZone: page.timeZone,
-          recurrence: page.recurrence,
-          skippedDates: page.skippedDates,
-          cancelledDates: page.cancelledDates,
-          nextOccurrences: page.nextOccurrences,
-        };
+        return { ...visible(page), timeZone: page.timeZone };
       } catch (error) {
         if (
           error instanceof ApiProblem &&
@@ -122,20 +113,6 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
     },
     duplicateEvent(id) {
       return save("v1/events.duplicate", { id });
-    },
-    skipDate({ eventId, date, isSkipped }) {
-      return change("v1/events.skips.set", {
-        eventId,
-        date,
-        skipped: isSkipped,
-      });
-    },
-    cancelDate({ eventId, date, isCancelled }) {
-      return change("v1/events.cancellations.set", {
-        eventId,
-        date,
-        cancelled: isCancelled,
-      });
     },
     async obligations(): Promise<readonly Obligation[]> {
       const body: Body<"v1/events.obligations.list"> = {};
