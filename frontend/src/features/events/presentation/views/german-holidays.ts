@@ -10,6 +10,7 @@ export type GermanHoliday =
   | "easterMonday"
   | "labourDay"
   | "ascension"
+  | "whitSunday"
   | "whitMonday"
   | "corpusChristi"
   | "assumption"
@@ -42,6 +43,7 @@ export function germanHolidays(
     [fromEaster(1), "easterMonday"],
     [fixed(5, 1), "labourDay"],
     [fromEaster(39), "ascension"],
+    [fromEaster(49), "whitSunday"],
     [fromEaster(50), "whitMonday"],
     [fromEaster(60), "corpusChristi"],
     [fixed(8, 15), "assumption"],

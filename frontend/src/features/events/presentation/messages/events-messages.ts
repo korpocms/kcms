@@ -71,6 +71,7 @@ export const eventsMessages = defineCatalog({
       easterMonday: "Ostermontag",
       labourDay: "Tag der Arbeit",
       ascension: "Christi Himmelfahrt",
+      whitSunday: "Pfingstsonntag",
       whitMonday: "Pfingstmontag",
       corpusChristi: "Fronleichnam",
       assumption: "Mariä Himmelfahrt",
