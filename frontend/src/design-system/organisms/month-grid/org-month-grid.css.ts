@@ -56,7 +56,10 @@ export const openableCell = style({
   cursor: "pointer",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&:hover": { backgroundColor: vars.color.surfaceHover },
+    // An entry under the pointer is the click target, not the day.
+    "&:hover:not(:has(a:hover, button:hover))": {
+      backgroundColor: vars.color.surfaceHover,
+    },
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
