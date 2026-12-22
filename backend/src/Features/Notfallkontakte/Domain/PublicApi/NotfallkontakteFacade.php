@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Notfallkontakte\Domain\PublicApi;
+
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Notfallkontakte\Domain\Internal\Assembly\NotfallkontakteAssembly;
+use Kcms\Features\Notfallkontakte\Domain\Internal\ContactsOfFailure;
+use Kcms\Features\Notfallkontakte\Domain\Internal\OwnMember;
+use Kcms\Features\Notfallkontakte\Domain\Internal\ReplaceFailure;
+use Kcms\Features\Notfallkontakte\Domain\Model\Contact;
+use Kcms\Features\Notfallkontakte\Domain\Model\ContactDraft;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The members' emergency contacts. Members are references to the feature
+ * that owns them. Reading needs notfallkontakte.view, changing
+ * notfallkontakte.manage; for the caller's own member,
+ * notfallkontakte.own.view and notfallkontakte.own.manage suffice, which
+ * every principal holds.
+ */
+final class NotfallkontakteFacade
+{
+    private ?NotfallkontakteAssembly $assembly = null;
+
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly Security $security,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /**
+     * The member's emergency contacts section on the profile page, with
+     * whether the caller may change it.
+     */
+    #[\NoDiscard]
+    public function profile(string $memberRef): ContactsProfileView|ProfileFailure
+    {
+        $principal = $this->security->principal();
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnView, NotfallkontaktePermission::View));
+        if (null !== $denied) {
+            return new ProfileDenied($denied->principalIsAnonymous);
+        }
+
+        return $this->view($principal, $memberRef) ?? ProfileUnavailable::DatabaseFailed;
+    }
+
+    /**
+     * Replaces all of the member's contacts with these, in this order.
+     * Contacts with an ID keep it; the member's contacts left out are
+     * removed.
+     *
+     * @param list<ContactInput> $contacts
+     */
+    #[\NoDiscard]
+    public function saveContacts(string $memberRef, array $contacts): ContactsProfileView|SaveContactsFailure
+    {
+        $principal = $this->security->principal();
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::Manage));
+        if (null !== $denied) {
+            return new SaveContactsDenied($denied->principalIsAnonymous);
+        }
+        $refused = $this->assembly()->contacts()->replace($memberRef, array_map(
+            static fn (ContactInput $input): ContactDraft => new ContactDraft($input->id, $input->name, $input->phone, $input->email, $input->comment),
+            $contacts,
+        ));
+        if (null !== $refused) {
+            return match ($refused) {
+                ReplaceFailure::NameMissing => SaveContactsRefused::NameMissing,
+                ReplaceFailure::TooLong => SaveContactsRefused::TooLong,
+                ReplaceFailure::EmailMalformed => SaveContactsRefused::EmailMalformed,
+                ReplaceFailure::UnknownContact => SaveContactsRefused::UnknownContact,
+                ReplaceFailure::RandomnessFailed => SaveContactsRefused::RandomnessFailed,
+                ReplaceFailure::DatabaseFailed => SaveContactsRefused::DatabaseFailed,
+            };
+        }
+
+        return $this->view($principal, $memberRef) ?? SaveContactsRefused::DatabaseFailed;
+    }
+
+    /**
+     * The section after the permission check, or null if the database
+     * failed, which the public methods map to their own failure.
+     */
+    private function view(Principal $principal, string $memberRef): ?ContactsProfileView
+    {
+        $contacts = $this->assembly()->contacts()->ofMember($memberRef);
+        if ($contacts instanceof ContactsOfFailure) {
+            return null;
+        }
+
+        return new ContactsProfileView(
+            array_map(static fn (Contact $contact): ContactView => new ContactView($contact->id, $contact->name, $contact->phone, $contact->email, $contact->comment), $contacts),
+            $principal->holds(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::Manage)),
+        );
+    }
+
+    private function assembly(): NotfallkontakteAssembly
+    {
+        return $this->assembly ??= new NotfallkontakteAssembly($this->persistence, $this->logger);
+    }
+}

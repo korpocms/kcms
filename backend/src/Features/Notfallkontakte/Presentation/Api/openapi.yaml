@@ -1,0 +1,199 @@
+# Operations and business error codes of the Notfallkontakte feature: the
+# emergency contacts section of a member's profile page (ADR 036).
+paths:
+  /v1/notfallkontakte.profile.get:
+    post:
+      operationId: v1/notfallkontakte.profile.get
+      summary: Get the emergency contacts of a member.
+      description: >-
+        The member's emergency contacts in their order, and whether the caller may change them. Needs notfallkontakte.view, or notfallkontakte.own.view for the caller's own member; without it the caller does not see the section.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotfallkontakteProfileReference"
+      responses:
+        "200":
+          description: The emergency contacts section.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotfallkontakteProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotfallkontakteForbiddenOrNotPermitted"
+  /v1/notfallkontakte.contacts.save:
+    post:
+      operationId: v1/notfallkontakte.contacts.save
+      summary: Replace the emergency contacts of a member.
+      description: >-
+        Replaces all of the member's emergency contacts with the given ones, in their order. A contact with an ID keeps it, one with null is created, and the member's contacts left out are removed. Needs notfallkontakte.manage, or notfallkontakte.own.manage for the caller's own member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotfallkontakteProfileInput"
+      responses:
+        "200":
+          description: The emergency contacts section with the saved contacts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotfallkontakteProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotfallkontakteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            NotfallkontakteErrorCode NameMissing: a contact has no name. TooLong: a name is longer than 200 characters, a phone number than 50, an e-mail address than 254, or a comment than 500. EmailMalformed: an e-mail address is not one. UnknownContact: an ID is not one of the member's contacts, or is given twice.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    NotfallkontakteForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    NotfallkontakteErrorCode:
+      type: integer
+      description: The business error codes of the Notfallkontakte feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+      x-enum-varnames:
+        - NameMissing
+        - TooLong
+        - EmailMalformed
+        - UnknownContact
+    NotfallkontakteProfileReference:
+      type: object
+      description: Names the member whose emergency contacts to load.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberId
+      additionalProperties: false
+    NotfallkontakteProfileInput:
+      type: object
+      description: The emergency contacts to save for a member, in their order.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        contacts:
+          type: array
+          items:
+            type: object
+            description: One contact. The server trims the values; an empty optional value is none.
+            properties:
+              id:
+                type:
+                  - string
+                  - "null"
+                description: The ID of a contact the member keeps, or null for a new one.
+                maxLength: 36
+              name:
+                type: string
+                maxLength: 1000
+              phone:
+                type:
+                  - string
+                  - "null"
+                maxLength: 1000
+              email:
+                type:
+                  - string
+                  - "null"
+                maxLength: 1000
+              comment:
+                type:
+                  - string
+                  - "null"
+                maxLength: 1000
+            required:
+              - id
+              - name
+              - phone
+              - email
+              - comment
+            additionalProperties: false
+      required:
+        - memberId
+        - contacts
+      additionalProperties: false
+    NotfallkontakteProfile:
+      type: object
+      description: The emergency contacts section of a member's profile.
+      properties:
+        contacts:
+          type: array
+          description: The contacts in their order.
+          items:
+            $ref: "#/components/schemas/EmergencyContact"
+        canEdit:
+          type: boolean
+          description: Whether the caller may change the contacts.
+      required:
+        - contacts
+        - canEdit
+      additionalProperties: false
+    EmergencyContact:
+      type: object
+      description: One emergency contact of a member.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type:
+            - string
+            - "null"
+        email:
+          type:
+            - string
+            - "null"
+        comment:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - name
+        - phone
+        - email
+        - comment
+      additionalProperties: false
