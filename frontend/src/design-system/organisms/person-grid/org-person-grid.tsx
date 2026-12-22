@@ -1,0 +1,107 @@
+import type { ReactElement } from "react";
+import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
+import {
+  AtomFilterMenu,
+  type FilterMenuSection,
+} from "../../atoms/filter-menu/atom-filter-menu.tsx";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { card, cards, filterBar, grid, group } from "./org-person-grid.css.ts";
+
+/**
+ * One person of a grid: a picture, or the initials without one, the name
+ * linking to the person's page, and an optional muted detail below.
+ */
+export type PersonGridPerson = {
+  readonly id: string;
+  readonly name: string;
+  readonly href: string;
+  readonly detail?: string;
+  readonly pictureUrl?: string;
+};
+
+/**
+ * The people under one heading. Without a title, the group has none,
+ * for a grid that is not grouped.
+ */
+export type PersonGridGroup = {
+  readonly id: string;
+  readonly title?: string;
+  readonly people: readonly PersonGridPerson[];
+};
+
+/**
+ * People as cards in as many columns as fit, in groups in the order
+ * given, or emptyText when no group has anyone. With filter, a filter
+ * menu sits above them. With loadingLabel, placeholder cards stand in
+ * for the people and read the label to assistive technology.
+ */
+export function OrgPersonGrid(props: {
+  label: string;
+  groups: readonly PersonGridGroup[];
+  emptyText: string;
+  filter?: {
+    label: string;
+    sections: readonly FilterMenuSection[];
+    reset: { label: string; onReset: () => void };
+  };
+  loadingLabel?: string;
+}): ReactElement {
+  const shown = props.groups.filter((entry) => entry.people.length > 0);
+  return (
+    <div className={grid}>
+      {props.filter !== undefined && props.loadingLabel === undefined && (
+        <div className={filterBar}>
+          <AtomFilterMenu {...props.filter} />
+        </div>
+      )}
+      {props.loadingLabel !== undefined ? (
+        <ul className={cards} aria-label={props.label} aria-busy="true">
+          {placeholders.map((index) => (
+            <li key={index} className={card}>
+              <AtomSkeleton
+                shape="line"
+                label={index === 0 ? props.loadingLabel : undefined}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : shown.length === 0 ? (
+        <AtomText text={props.emptyText} font="body" color="muted" />
+      ) : (
+        shown.map((entry) => (
+          <Group key={entry.id} group={entry} label={props.label} />
+        ))
+      )}
+    </div>
+  );
+}
+
+function Group(props: { group: PersonGridGroup; label: string }): ReactElement {
+  const title = props.group.title;
+  return (
+    <div className={group}>
+      {title !== undefined && (
+        <AtomText
+          text={`${title} (${props.group.people.length})`}
+          font="title"
+          element="h2"
+        />
+      )}
+      <ul className={cards} aria-label={title ?? props.label}>
+        {props.group.people.map((person) => (
+          <li key={person.id} className={card}>
+            <AtomAvatar name={person.name} pictureUrl={person.pictureUrl} />
+            <AtomLink label={person.name} href={person.href} />
+            {person.detail !== undefined && (
+              <AtomText text={person.detail} font="body-small" color="muted" />
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const placeholders = [0, 1, 2, 3, 4, 5];
