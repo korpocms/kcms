@@ -209,7 +209,6 @@ function dialog(props: Props, messages: Messages): ReactNode {
   const edit: DialogBase = {
     isOpen: true,
     notice: changeNotice(state.notice, messages),
-    submitLabel: messages.common.save,
     cancelLabel: messages.common.cancel,
     submitState: state.busy,
     onSubmit: props.onDialogSubmit,
@@ -223,6 +222,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.events.newTitle}
+          submitLabel={messages.common.create}
           presentation="side-panel"
           fields={formFields(state.dialog, props, messages)}
         />
@@ -232,6 +232,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...edit}
           title={messages.events.editTitle}
+          submitLabel={messages.common.save}
           presentation="side-panel"
           fields={formFields(state.dialog, props, messages)}
         />
@@ -256,7 +257,6 @@ function dialog(props: Props, messages: Messages): ReactNode {
 type DialogBase = {
   readonly isOpen: boolean;
   readonly notice: ReactNode;
-  readonly submitLabel: string;
   readonly cancelLabel: string;
   readonly submitState: ButtonState;
   readonly onSubmit: () => void;

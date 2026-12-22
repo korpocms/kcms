@@ -36,6 +36,7 @@ export const eventsMessages = defineCatalog({
       inUse:
         "Diese Verbindlichkeit wird noch von Terminen verwendet und lässt sich nicht löschen.",
       save: "Speichern",
+      create: "Erstellen",
       cancel: "Abbrechen",
       edit: "Bearbeiten",
       delete: "Löschen",
