@@ -86,7 +86,6 @@ const state: OccurrencesState = {
     timeZone: "Europe/Berlin",
   },
   canSeeInternal: true,
-  abbreviations: ["io", "o", "ho"],
   currentYear: 2026,
   currentMonth: 12,
   scrollTo: { key: "2026-12", count: 1 },
@@ -179,7 +178,6 @@ export const Guest = meta.story({
     state: {
       ...state,
       canSeeInternal: false,
-      abbreviations: [],
     },
   },
   play: async ({ canvas }) => {
