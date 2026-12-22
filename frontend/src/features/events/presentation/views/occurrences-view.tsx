@@ -150,56 +150,54 @@ export function OccurrencesView(props: Props): ReactElement {
       header={null}
       isToolbarSticky={true}
       toolbar={
-        <>
-          <OrgPageHeader
-            title={occurrences.title}
-            description={semesterLine(props.state.semester, messages)}
-            controls={
-              <>
-                <AtomToggleGroup
-                  label={occurrences.views}
-                  options={[
-                    {
-                      id: VIEWS.calendar,
-                      label: occurrences.calendar,
-                      glyph: glyphs.calendar,
-                    },
-                    {
-                      id: VIEWS.list,
-                      label: occurrences.list,
-                      glyph: glyphs.list,
-                    },
-                  ]}
-                  selectedId={props.state.view}
-                  onChange={props.onViewChange}
-                />
-                <MolMonthPicker
-                  label={messages.events.monthTitle(
-                    props.state.currentMonth,
+        <OrgPageHeader
+          title={occurrences.title}
+          description={semesterLine(props.state.semester, messages)}
+          controls={
+            <>
+              <AtomToggleGroup
+                label={occurrences.views}
+                options={[
+                  {
+                    id: VIEWS.calendar,
+                    label: occurrences.calendar,
+                    glyph: glyphs.calendar,
+                  },
+                  {
+                    id: VIEWS.list,
+                    label: occurrences.list,
+                    glyph: glyphs.list,
+                  },
+                ]}
+                selectedId={props.state.view}
+                onChange={props.onViewChange}
+              />
+              <MolMonthPicker
+                label={messages.events.monthTitle(
+                  props.state.currentMonth,
+                  props.state.currentYear,
+                )}
+                labelChoices={messages.time.monthsShort.map((_, index) =>
+                  messages.events.monthTitle(
+                    index + 1,
                     props.state.currentYear,
-                  )}
-                  labelChoices={messages.time.monthsShort.map((_, index) =>
-                    messages.events.monthTitle(
-                      index + 1,
-                      props.state.currentYear,
-                    ),
-                  )}
-                  year={props.state.currentYear}
-                  month={props.state.currentMonth}
-                  monthNames={messages.time.monthsShort}
-                  previousYearLabel={occurrences.previousYear}
-                  nextYearLabel={occurrences.nextYear}
-                  onSelect={props.onPickMonth}
-                />
-                <AtomButton
-                  label={occurrences.today}
-                  appearance="secondary"
-                  onPress={props.onToday}
-                />
-              </>
-            }
-          />
-        </>
+                  ),
+                )}
+                year={props.state.currentYear}
+                month={props.state.currentMonth}
+                monthNames={messages.time.monthsShort}
+                previousYearLabel={occurrences.previousYear}
+                nextYearLabel={occurrences.nextYear}
+                onSelect={props.onPickMonth}
+              />
+              <AtomButton
+                label={occurrences.today}
+                appearance="secondary"
+                onPress={props.onToday}
+              />
+            </>
+          }
+        />
       }
       content={
         <>
