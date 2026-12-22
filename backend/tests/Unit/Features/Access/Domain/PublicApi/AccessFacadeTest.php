@@ -17,6 +17,7 @@ use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsDenied;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
 use Kcms\Features\Access\Domain\PublicApi\LinkMailAvailabilityFailure;
+use Kcms\Features\Access\Domain\PublicApi\LoginAddressesDenied;
 use Kcms\Features\Access\Domain\PublicApi\SendInvitationDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetAdministratorDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetBlockedDenied;
@@ -60,7 +61,7 @@ final class AccessFacadeTest extends TestCase
         }
 
         self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'login', 'logout', 'currentSession', 'requestPasswordReset', 'inspectPasswordLink', 'usePasswordLink', 'createFirstAdministrator'], $unprotected);
-        self::assertSame(['users', 'accountSummaries', 'createUser', 'linkMailAvailability', 'issuePasswordLink', 'sendInvitation', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
+        self::assertSame(['users', 'accountSummaries', 'loginAddresses', 'createUser', 'linkMailAvailability', 'issuePasswordLink', 'sendInvitation', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
     }
 
     /**
@@ -86,6 +87,8 @@ final class AccessFacadeTest extends TestCase
         yield 'users' => [static fn (AccessFacade $access): ?bool => ($denied = $access->users()) instanceof UsersDenied ? $denied->principalIsAnonymous : null];
 
         yield 'accountSummaries' => [static fn (AccessFacade $access): ?bool => ($denied = $access->accountSummaries()) instanceof AccountSummariesDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'loginAddresses' => [static fn (AccessFacade $access): ?bool => ($denied = $access->loginAddresses(['u-1'])) instanceof LoginAddressesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'createUser' => [static fn (AccessFacade $access): ?bool => ($denied = $access->createUser('ben@verein.example', 'Ben Berg')) instanceof CreateUserDenied ? $denied->principalIsAnonymous : null];
 
