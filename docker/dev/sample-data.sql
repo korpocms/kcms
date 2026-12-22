@@ -231,3 +231,45 @@ INSERT IGNORE INTO events_skip (event_id, skipped_on) VALUES
 INSERT IGNORE INTO access_group_permission (group_ref, permission)
 SELECT CONCAT('members.status:', id), 'events.internal.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
 INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'events.manage');
+
+-- Profiles: every member status may edit its own profile and Bierfamilie
+-- and see the Bierfamilie of others; the Senior sees everyone's
+-- emergency contacts.
+INSERT IGNORE INTO access_group_permission (group_ref, permission)
+SELECT CONCAT('members.status:', id), permission FROM members_status
+JOIN (SELECT 'members.own.manage' AS permission UNION ALL SELECT 'bierfamilie.view' UNION ALL SELECT 'bierfamilie.own.manage') AS granted
+WHERE id IN (@fux, @bursch, @ib, @ah);
+INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'notfallkontakte.view');
+
+-- Profile data of the members with accounts, set only where still empty.
+UPDATE members_member SET nickname = 'Fritz', birth_date = '2005-06-02', birth_place = 'Bielefeld', email = 'felix.neumann@example.test', mobile = '+49 151 1000041',
+    vita = 'Studiert **Lehramt** für Mathematik und Sport.\n\n### Im Bund\n- Fux seit diesem Semester\n- Spielt im Verbindungsorchester *Trompete*',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE',
+    address2_label = 'Heimatanschrift', address2_street = 'Am Markt', address2_house_number = '7', address2_postcode = '33602', address2_city = 'Bielefeld', address2_region = 'Nordrhein-Westfalen', address2_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8000-000000000041' AND nickname IS NULL;
+UPDATE members_member SET nickname = 'Bär', birth_date = '2002-11-23', birth_place = 'Osnabrück', email = 'bernd.bauer@example.test', mobile = '+49 151 1000042',
+    vita = 'Studiert **Jura** in Münster.\n\n> Wer feiert, muss auch arbeiten.',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8000-000000000042' AND nickname IS NULL;
+UPDATE members_member SET nickname = 'Seidl', birth_date = '2001-04-09', birth_place = 'Wien', email = 'simon.seidel@example.test', mobile = '+43 660 1000043',
+    vita = 'Studiert **Maschinenbau**.\n\n1. Fuxenstunde gehalten\n2. Senior im laufenden Semester',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE',
+    address2_label = 'Heimatanschrift', address2_street = 'Praterstraße', address2_house_number = '12', address2_postcode = '1020', address2_city = 'Wien', address2_country_code = 'AT'
+WHERE id = '5a3e0000-0000-4000-8000-000000000043' AND nickname IS NULL;
+UPDATE members_member SET nickname = 'Kiste', birth_date = '2003-03-14', birth_place = 'Münster', email = 'moritz.fischer@example.test', mobile = '+49 151 1000044',
+    vita = 'Studiert **Maschinenbau** an der FH Münster.\n\n### In der Verbindung\n- Fuchsmajor im laufenden Semester',
+    address1_label = 'Heimatanschrift', address1_supplement = 'c/o Familie Fischer', address1_street = 'Lindenweg', address1_house_number = '12', address1_postcode = '59269', address1_city = 'Beckum', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8000-000000000044' AND nickname IS NULL;
+
+-- The Bierfamilie: Simon Seidel is the Leibbursch of Moritz Fischer and
+-- Bernd Bauer, Moritz Fischer the Leibbursch of Felix Neumann.
+INSERT IGNORE INTO bierfamilie_leibbursch (member_ref, leibbursch_ref, since) VALUES
+    ('5a3e0000-0000-4000-8000-000000000044', '5a3e0000-0000-4000-8000-000000000043', CURDATE() - INTERVAL 37 MONTH),
+    ('5a3e0000-0000-4000-8000-000000000042', '5a3e0000-0000-4000-8000-000000000043', CURDATE() - INTERVAL 25 MONTH),
+    ('5a3e0000-0000-4000-8000-000000000041', '5a3e0000-0000-4000-8000-000000000044', CURDATE() - INTERVAL 1 MONTH);
+
+-- Emergency contacts of the members with accounts.
+INSERT IGNORE INTO notfallkontakte_contact (id, member_ref, sort_order, name, phone, email, comment) VALUES
+    ('5a3e0000-0000-4000-8003-000000000001', '5a3e0000-0000-4000-8000-000000000041', 0, 'Sabine Neumann', '+49 170 2000041', 'sabine.neumann@example.test', 'Mutter'),
+    ('5a3e0000-0000-4000-8003-000000000002', '5a3e0000-0000-4000-8000-000000000044', 0, 'Anna Fischer', '+49 170 2000044', NULL, 'Mutter, abends am besten erreichbar'),
+    ('5a3e0000-0000-4000-8003-000000000003', '5a3e0000-0000-4000-8000-000000000044', 1, 'Paul Fischer', '+49 171 2000044', NULL, 'Bruder');
