@@ -24,6 +24,7 @@ export type MonthGridChip = {
   readonly label: string;
   readonly href?: string;
   readonly tone: ChipToneRole;
+  readonly isAllDay?: boolean;
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
   readonly onOpen?: () => void;
@@ -93,6 +94,7 @@ export function OrgMonthGrid(props: {
                       label={chip.label}
                       href={chip.href}
                       tone={chip.tone}
+                      isAllDay={chip.isAllDay}
                       isStruck={chip.isStruck}
                       isMuted={chip.isMuted}
                     />

@@ -39,3 +39,11 @@ export const Danger: Story = {
 export const Muted: Story = {
   args: { tone: "primary", isMuted: true },
 };
+
+/** An all-day entry: filled with its tone, with a calendar glyph. */
+export const AllDay: Story = {
+  args: { tone: "primary", isAllDay: true, label: "Stiftungsfest" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Stiftungsfest")[0]).toBeVisible();
+  },
+};
