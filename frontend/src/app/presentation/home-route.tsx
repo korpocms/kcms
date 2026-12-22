@@ -2,6 +2,7 @@ import { AtomFilterMenu } from "../../design-system/atoms/filter-menu/atom-filte
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEndlessScroll } from "../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
+import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
@@ -88,6 +89,20 @@ function Timeline(props: {
 }
 
 function SemesterCard(props: { semester: SemesterPeriod }): ReactElement {
+  const messages = useMessages(appMessages).home;
   const card = useSemesterCard(props.semester);
-  return <OrgDataSection title={card.title} rows={card.rows} />;
+  return (
+    <OrgDataSection
+      title={card.title}
+      rows={card.rows}
+      content={
+        <OrgPersonGrid
+          label={messages.chargen}
+          groups={[card.chargen]}
+          emptyText={messages.noChargen}
+          layout="list"
+        />
+      }
+    />
+  );
 }

@@ -8,7 +8,7 @@ import { useSemestersFacade } from "./semesters-facade-context";
 export type SemesterCharge = {
   readonly positionId: string;
   readonly name: string;
-  readonly holders: readonly string[];
+  readonly holders: readonly { memberId: string; name: string }[];
 };
 
 /**
@@ -37,7 +37,10 @@ export function useSemesterChargen(
       name: position.displayName,
       holders: details.assignments
         .filter((assignment) => assignment.positionId === position.id)
-        .map((assignment) => assignment.memberName),
+        .map((assignment) => ({
+          memberId: assignment.memberId,
+          name: assignment.memberName,
+        })),
     }))
     .filter((charge) => charge.holders.length > 0);
 }

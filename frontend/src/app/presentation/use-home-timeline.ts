@@ -1,16 +1,19 @@
 import type { AtomFilterMenu } from "../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type { LifelineEntry } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
+import type { PersonGridGroup } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { type ComponentProps, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useFormat } from "../../core/i18n/public-api/format";
 import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
 import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-leib-links";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
+import { useMemberPhotos } from "../../features/members/presentation/entry/use-member-photos";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
 import { useSemesterChargen } from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { appMessages } from "./messages/app-messages";
+import { profileHref } from "./navigation";
 
 export type Source = "events" | "status" | "bierfamilie" | "birthdays";
 const SOURCES: readonly Source[] = [
@@ -236,10 +239,16 @@ export function useSectionTimeline(
 export function useSemesterCard(semester: SemesterPeriod): {
   title: string;
   rows: readonly { label: string; value: string }[];
+  chargen: PersonGridGroup;
 } {
   const messages = useMessages(appMessages).home;
   const format = useFormat();
   const chargen = useSemesterChargen(semester.id) ?? [];
+  const photos = useMemberPhotos(
+    chargen.flatMap((charge) =>
+      charge.holders.map((holder) => holder.memberId),
+    ),
+  );
   const day = (value: string): string =>
     format.date(new Date(`${value}T00:00`), "long");
   return {
@@ -249,11 +258,19 @@ export function useSemesterCard(semester: SemesterPeriod): {
         label: messages.period,
         value: `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
       },
-      ...chargen.map((charge) => ({
-        label: charge.name,
-        value: charge.holders.join(", "),
-      })),
     ],
+    chargen: {
+      id: semester.id,
+      people: chargen.flatMap((charge) =>
+        charge.holders.map((holder) => ({
+          id: `${charge.positionId} ${holder.memberId}`,
+          name: holder.name,
+          href: profileHref(holder.memberId),
+          detail: charge.name,
+          pictureUrl: photos.get(holder.memberId),
+        })),
+      ),
+    },
   };
 }
 

@@ -14,7 +14,9 @@ import {
   grid,
   group,
   highlight,
+  listRow,
   picture,
+  plainList,
   row,
   rows,
   rowText,
@@ -67,14 +69,15 @@ export type PersonGridGroup = {
  * given, or emptyText when no group has anyone. With loadingLabel, placeholder cards stand in
  * for the people and read the label to assistive technology. Layout row
  * shows each person as a compact row, small picture beside the name, for
- * a few people inside a section; card is the default.
+ * a few people inside a section; list shows the same rows without a
+ * frame each, for a card that already frames them; card is the default.
  */
 export function OrgPersonGrid(props: {
   label: string;
   groups: readonly PersonGridGroup[];
   emptyText: string;
   loadingLabel?: string;
-  layout?: "card" | "row";
+  layout?: PersonGridLayout;
 }): ReactElement {
   const layout = props.layout ?? "card";
   const shown = props.groups.filter((entry) => entry.people.length > 0);
@@ -109,10 +112,12 @@ export function OrgPersonGrid(props: {
   );
 }
 
+type PersonGridLayout = "card" | "row" | "list";
+
 function Group(props: {
   group: PersonGridGroup;
   label: string;
-  layout: "card" | "row";
+  layout: PersonGridLayout;
 }): ReactElement {
   const title = props.group.title;
   return (
@@ -125,12 +130,15 @@ function Group(props: {
         />
       )}
       <ul
-        className={props.layout === "row" ? rows : cards}
+        className={listClasses[props.layout]}
         aria-label={title ?? props.label}
       >
         {props.group.people.map((person) =>
-          props.layout === "row" ? (
-            <li key={person.id} className={row}>
+          props.layout !== "card" ? (
+            <li
+              key={person.id}
+              className={props.layout === "row" ? row : listRow}
+            >
               <AtomAvatar
                 name={person.name}
                 pictureUrl={person.pictureUrl}
@@ -201,3 +209,9 @@ function Details(props: {
 }
 
 const placeholders = [0, 1, 2, 3, 4, 5];
+
+const listClasses: Record<PersonGridLayout, string> = {
+  card: cards,
+  row: rows,
+  list: plainList,
+};

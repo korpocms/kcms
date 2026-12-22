@@ -100,3 +100,19 @@ export const rowText = style({
   alignItems: "flex-start",
   minWidth: 0,
 });
+
+// Inside a card the rows stack without a frame of their own.
+export const plainList = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+});
+
+export const listRow = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.regular,
+});
