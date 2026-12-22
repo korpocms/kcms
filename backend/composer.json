@@ -15,7 +15,8 @@
     "ext-sodium": "*",
     "composer/semver": "^3.6",
     "ext-curl": "*",
-    "ext-zip": "*"
+    "ext-zip": "*",
+    "latte/latte": "^3.1"
   },
   "require-dev": {
     "phpstan/phpstan": "^2.4",
