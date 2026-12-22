@@ -128,8 +128,8 @@ ADR 016) and the installer (ADR 025) rely on these extensions.
 
 **Optional PHP extensions:**
 
--   `opcache`: without it, the compile check before activation is
-    skipped; the smoke test after activation still runs (ADR 017).
+-   `opcache`: only speeds up requests; the update's compile check does
+    not use it (ADR 017).
 -   `intl`, `gd`, and `imagick` are decided when locale formatting or
     image processing is introduced.
 
@@ -174,6 +174,9 @@ afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Stop using opcache for  Project stakeholders
+                          the compile check
+
   2026-12-20              Define required         Project stakeholders
                           extensions and
                           permissions; require
