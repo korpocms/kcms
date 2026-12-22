@@ -136,6 +136,15 @@ final readonly class MemberService
     }
 
     /**
+     * The day of the next birthday of someone born on birthDate, if it
+     * falls within a week from today.
+     */
+    public function upcomingBirthday(string $birthDate): ?string
+    {
+        return UpcomingBirthday::within($birthDate, $this->today());
+    }
+
+    /**
      * Links the account to the member, or removes the link with null.
      */
     #[\NoDiscard]

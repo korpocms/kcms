@@ -43,6 +43,8 @@ export type PersonDirectory = {
     readonly nickname: string | null;
     /** Whether a photo is stored; the photo itself loads separately. */
     readonly hasPhoto: boolean;
+    /** The next birthday if it falls within a week, YYYY-MM-DD, or null. */
+    readonly nextBirthday: string | null;
   }[];
   readonly statuses: readonly MembershipStatus[];
   readonly includesFormer: boolean;

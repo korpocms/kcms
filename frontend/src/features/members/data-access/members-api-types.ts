@@ -515,6 +515,8 @@ export interface components {
       readonly nickname: components["schemas"]["OptionalText"];
       /** @description Whether a photo is stored; v1/members.photo.get delivers it. */
       readonly hasPhoto: boolean;
+      /** @description The day of the next birthday if it falls within the next seven days, today included; null otherwise and for those who left or died. */
+      readonly nextBirthday: components["schemas"]["OptionalDate"];
     };
     /** @description A member with its status changes, oldest first. */
     readonly Member: {

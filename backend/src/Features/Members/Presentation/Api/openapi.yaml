@@ -1149,6 +1149,9 @@ components:
         hasPhoto:
           type: boolean
           description: Whether a photo is stored; v1/members.photo.get delivers it.
+        nextBirthday:
+          $ref: "#/components/schemas/OptionalDate"
+          description: The day of the next birthday if it falls within the next seven days, today included; null otherwise and for those who left or died.
       required:
         - id
         - firstName
@@ -1159,6 +1162,7 @@ components:
         - diedAt
         - nickname
         - hasPhoto
+        - nextBirthday
       additionalProperties: false
     MemberDates:
       type: object

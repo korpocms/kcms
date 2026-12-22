@@ -223,13 +223,18 @@ final class MembersFacade
         $members = $this->assembly()->members();
         $current = $members->membersWithCurrentStatus();
         $statuses = $members->statuses();
-        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure) {
+        $birthDates = $members->birthDates();
+        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure || $birthDates instanceof ServiceBirthDatesFailure) {
             return DirectoryUnavailable::DatabaseFailed;
         }
         $people = [];
         foreach ($current as [$member, $statusId]) {
-            if ($includesFormer || !$members->isFormer($member)) {
-                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt, $member->nickname, $member->hasPhoto);
+            $isFormer = $members->isFormer($member);
+            if ($includesFormer || !$isFormer) {
+                $birthDate = $birthDates[$member->id] ?? null;
+                // Like birthDates(), no birthday for those who left or died.
+                $birthday = null === $birthDate || $isFormer ? null : $members->upcomingBirthday($birthDate);
+                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt, $member->nickname, $member->hasPhoto, $birthday);
             }
         }
 
