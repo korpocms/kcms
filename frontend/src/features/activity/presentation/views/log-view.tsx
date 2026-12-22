@@ -5,13 +5,15 @@ import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx"
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
+import {
+  AtomFilterMenu,
+  type FilterMenuSection,
+} from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCopyButton } from "../../../../design-system/molecules/copy-button/mol-copy-button.tsx";
-import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { MolSearchField } from "../../../../design-system/molecules/search-field/mol-search-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import {
   type DescriptionListRow,
@@ -20,6 +22,7 @@ import {
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { OrgTimeRangePicker } from "../../../../design-system/organisms/time-range-picker/org-time-range-picker.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { activityMessages } from "../messages/activity-messages";
 
@@ -80,25 +83,65 @@ export type LogRow = {
 export type LogMore = "none" | "available" | "loading" | "failed";
 
 /**
- * The filter above the log. Empty text means no restriction; days have
- * the form YYYY-MM-DD. The correlation ID is the text as typed, with an
- * error while it is not 32 characters of 0–9 and a–f.
+ * A quick range of the time filter, such as the last 15 minutes; all
+ * shows every stored entry, those of the last 90 days.
+ */
+export type LogQuickRange =
+  | "5m"
+  | "15m"
+  | "30m"
+  | "1h"
+  | "3h"
+  | "6h"
+  | "12h"
+  | "24h"
+  | "2d"
+  | "7d"
+  | "30d"
+  | "all";
+
+/**
+ * What the time button names: a quick range, or an exact range from a
+ * start up to now, up to an end, or between both.
+ */
+export type LogTimeLabel =
+  | { readonly kind: "quick"; readonly range: LogQuickRange }
+  | { readonly kind: "since"; readonly from: Date }
+  | { readonly kind: "until"; readonly to: Date }
+  | { readonly kind: "between"; readonly from: Date; readonly to: Date };
+
+/**
+ * The filter above the log: the correlation text as typed, the time,
+ * and the level and channel of the filter menu. An empty channel or
+ * correlation means no restriction.
  */
 export type LogFilterBar = {
-  /** The least severe level shown. */
+  readonly correlation: string;
+  readonly time: {
+    readonly label: LogTimeLabel;
+    /** The chosen quick range, or null for an exact range. */
+    readonly quick: LogQuickRange | null;
+    /**
+     * The times the log shows now as UTC moments, from which the exact
+     * range starts when its panel opens; empty for an open end.
+     */
+    readonly exact: { readonly from: string; readonly to: string };
+    /** Whether the time differs from the default, the last seven days. */
+    readonly isChanged: boolean;
+    readonly isOpen: boolean;
+    /** The IANA time zone the exact range is entered in. */
+    readonly timeZone: string;
+  };
+  /** The least severe level shown, warning by default. */
   readonly minLevel: LogRowLevel;
   readonly channel: string;
   /** The channels to choose from, apart from all of them. */
   readonly channels: readonly string[];
-  readonly from: string;
-  readonly to: string;
-  readonly correlation: string;
-  readonly correlationError: "none" | "malformed";
 };
 
 /**
  * The export of the entries the filter matches. The menu names the
- * filter: its level, its channel or all, and its days, each optional;
+ * filter: its level, its channel or all, and its times, each optional;
  * while the file downloads, its button is pending, and a failed download
  * keeps the menu open with a notice. After a download, the page tells
  * whether the file is complete or a limit cut it at the time of its
@@ -160,12 +203,17 @@ type Props = {
   onRefresh: () => void;
   onRetry: () => void;
   onLoadMore: () => void;
-  /** Gets the value of the chosen option: one of the levels. */
-  onMinLevelChange: (level: string) => void;
-  onChannelChange: (channel: string) => void;
-  onFromChange: (day: string) => void;
-  onToChange: (day: string) => void;
   onCorrelationChange: (text: string) => void;
+  onTimeOpenChange: (isOpen: boolean) => void;
+  /** Gets the ID of the chosen quick range: one of LogQuickRange. */
+  onQuickRangeSelect: (range: string) => void;
+  /** Applies an exact range of UTC moments; empty is an open end. */
+  onExactRangeApply: (from: string, to: string) => void;
+  onMinLevelChange: (level: LogRowLevel) => void;
+  onChannelChange: (channel: string) => void;
+  /** Returns level and channel to their default. */
+  onFilterReset: () => void;
+  /** Returns the whole filter, time and correlation too, to its default. */
   onReset: () => void;
   onExpandedChange: (expanded: readonly string[]) => void;
   /** Shows every entry with the correlation ID of the given request. */
@@ -173,14 +221,33 @@ type Props = {
   onExportOpen: () => void;
   onExportClose: () => void;
   onExportDownload: () => void;
-  /** Sets the last day of the filter to the day a cut export ends at. */
+  /** Ends the time of the filter where a cut export ends. */
   onExportNarrow: () => void;
 };
 
 const COLUMN_IDS = ["time", "level", "channel", "message", "actor"] as const;
 
-/** The value of the channel option that shows every channel. */
+/** The ID of the channel option that shows every channel. */
 const ALL_CHANNELS = "";
+
+/** The level the filter menu counts as unfiltered. */
+const DEFAULT_LEVEL: LogRowLevel = "warning";
+
+/** The quick ranges of the time filter, from the shortest to the longest. */
+const QUICK_RANGES: readonly LogQuickRange[] = [
+  "5m",
+  "15m",
+  "30m",
+  "1h",
+  "3h",
+  "6h",
+  "12h",
+  "24h",
+  "2d",
+  "7d",
+  "30d",
+  "all",
+];
 
 /** The levels of the level filter, from the least to the most severe. */
 const LEVELS: readonly LogRowLevel[] = [
@@ -195,7 +262,9 @@ const LEVELS: readonly LogRowLevel[] = [
 ];
 
 /**
- * The technical log of ADR 035: a filter bar, and the entries it
+ * The technical log of ADR 035: a filter bar with the correlation
+ * search, the time range, and the filter menu of level and channel, and
+ * the entries it
  * matches newest first as a table, with older entries loaded page by
  * page.
  */
@@ -217,7 +286,7 @@ export function LogView(props: Props): ReactElement {
           ]}
         />
       }
-      toolbar={filterBar(props, messages)}
+      toolbar={filterBar(props, messages, format)}
       content={
         <>
           {exportResult(props, messages, format)}
@@ -230,55 +299,131 @@ export function LogView(props: Props): ReactElement {
   );
 }
 
-function filterBar(props: Props, messages: Messages): ReactElement {
+function filterBar(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement {
   const filter = props.state.filter;
   return (
     <>
-      <AtomSelect
-        label={messages.minLevel}
-        value={filter.minLevel}
-        options={LEVELS.map((level) => ({
-          value: level,
-          label: messages.levels[level],
-        }))}
-        onChange={props.onMinLevelChange}
-      />
-      <AtomSelect
-        label={messages.channel}
-        value={filter.channel}
-        options={[
-          { value: ALL_CHANNELS, label: messages.allChannels },
-          ...filter.channels.map((channel) => ({
-            value: channel,
-            label: channel,
-          })),
-        ]}
-        onChange={props.onChannelChange}
-      />
-      <MolDateField
-        label={messages.from}
-        value={filter.from}
-        onChange={props.onFromChange}
-      />
-      <MolDateField
-        label={messages.to}
-        value={filter.to}
-        onChange={props.onToChange}
-      />
-      <MolTextField
+      <MolSearchField
         label={messages.correlation}
         value={filter.correlation}
-        error={correlationError(filter.correlationError, messages)}
-        autoComplete="off"
         onChange={props.onCorrelationChange}
       />
-      <AtomButton
-        label={messages.reset}
-        appearance="secondary"
-        onPress={props.onReset}
+      {timePicker(props, messages, format)}
+      <AtomFilterMenu
+        label={messages.filter}
+        sections={filterSections(props, messages)}
+        reset={{ label: messages.resetFilter, onReset: props.onFilterReset }}
       />
     </>
   );
+}
+
+/**
+ * The time range button, named by the quick range or the exact range it
+ * shows, with the quick ranges and the exact range in its panel.
+ */
+function timePicker(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement {
+  const time = props.state.filter.time;
+  const texts = messages.timeRange;
+  return (
+    <OrgTimeRangePicker
+      label={texts.label}
+      value={timeLabel(time.label, texts, format)}
+      isChanged={time.isChanged}
+      isOpen={time.isOpen}
+      onOpenChange={props.onTimeOpenChange}
+      quick={{
+        title: texts.quickTitle,
+        choices: QUICK_RANGES.map((range) => ({
+          id: range,
+          label: texts.quick[range].label,
+          shortLabel: texts.quick[range].short,
+        })),
+        selectedId: time.quick,
+        onSelect: props.onQuickRangeSelect,
+      }}
+      exact={{
+        title: texts.exactTitle,
+        fromLabel: texts.from,
+        toLabel: texts.to,
+        hint: texts.hint,
+        applyLabel: texts.apply,
+        orderError: texts.orderError,
+        timeZone: time.timeZone,
+        from: time.exact.from,
+        to: time.exact.to,
+        onApply: props.onExactRangeApply,
+      }}
+    />
+  );
+}
+
+/** The text of the time range button. */
+function timeLabel(
+  label: LogTimeLabel,
+  texts: Messages["timeRange"],
+  format: Format,
+): string {
+  switch (label.kind) {
+    case "quick":
+      return texts.quick[label.range].label;
+    case "since":
+      return texts.since(format.dateTime(label.from, "short"));
+    case "until":
+      return texts.until(format.dateTime(label.to, "short"));
+    case "between":
+      return texts.between(
+        format.dateTime(label.from, "short"),
+        format.dateTime(label.to, "short"),
+      );
+  }
+}
+
+/** The sections of the filter menu: the least level, then the channel. */
+function filterSections(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  const filter = props.state.filter;
+  return [
+    {
+      id: "minLevel",
+      title: messages.minLevel,
+      selectedId: filter.minLevel,
+      defaultId: DEFAULT_LEVEL,
+      options: LEVELS.map((level) => ({
+        id: level,
+        label: messages.levels[level],
+        onSelect: () => props.onMinLevelChange(level),
+      })),
+    },
+    {
+      id: "channel",
+      title: messages.channel,
+      selectedId: filter.channel,
+      defaultId: ALL_CHANNELS,
+      options: [
+        {
+          id: ALL_CHANNELS,
+          label: messages.allChannels,
+          onSelect: () => props.onChannelChange(ALL_CHANNELS),
+        },
+        ...filter.channels.map((channel) => ({
+          id: channel,
+          label: channel,
+          onSelect: () => props.onChannelChange(channel),
+        })),
+      ],
+    },
+  ];
 }
 
 /**
@@ -312,7 +457,9 @@ function exportResult(
             text={messages.export.cutOff(format.dateTime(result.until, "long"))}
           />
           <AtomButton
-            label={messages.export.narrow(format.date(result.until, "long"))}
+            label={messages.export.narrow(
+              format.dateTime(result.until, "long"),
+            )}
             appearance="secondary"
             onPress={props.onExportNarrow}
           />
@@ -412,26 +559,14 @@ function rangeSummary(
     case "all":
       return texts.allDays;
     case "since":
-      return texts.since(format.date(range.from, "long"));
+      return texts.since(format.dateTime(range.from, "long"));
     case "until":
-      return texts.until(format.date(range.to, "long"));
+      return texts.until(format.dateTime(range.to, "long"));
     case "between":
       return texts.between(
-        format.date(range.from, "long"),
-        format.date(range.to, "long"),
+        format.dateTime(range.from, "long"),
+        format.dateTime(range.to, "long"),
       );
-  }
-}
-
-function correlationError(
-  error: LogFilterBar["correlationError"],
-  messages: Messages,
-): string | undefined {
-  switch (error) {
-    case "none":
-      return undefined;
-    case "malformed":
-      return messages.correlationMalformed;
   }
 }
 

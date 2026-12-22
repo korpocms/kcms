@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ActivityFacade,
   ActivityLogEntry,
@@ -11,21 +11,29 @@ import type {
   LogMore,
   LogRow,
   LogState,
+  LogTimeLabel,
   LogUserActor,
 } from "../views/log-view";
 import {
   activityLogFilter,
-  dayOf,
-  isCorrelation,
-  LOG_LEVELS,
+  correlationOf,
+  followsNow,
+  isDefaultTime,
   type LogFilterValues,
   type LogSearch,
   logFilterValues,
   logSearchOf,
-  startOfDay,
+  MAX_CORRELATION_LENGTH,
+  QUICK_RANGES,
+  type TimeSelection,
+  type TimeWindow,
+  timeWindow,
 } from "./log-filter";
 import { logChannelsQuery, logPagesQuery } from "./log-queries";
 import { saveFile } from "./save-file";
+
+/** How long the correlation field waits after a keystroke to filter. */
+const CORRELATION_DELAY_MS = 300;
 
 /**
  * The state and actions of the technical log: its filter, which the
@@ -33,31 +41,46 @@ import { saveFile } from "./save-file";
  * loading older pages, loading them all anew, and the details of the
  * expanded entries, and its export as a file. A changed filter starts
  * again from the newest entry with every entry collapsed.
+ *
+ * A quick range is resolved against now, which moves on when the
+ * address changes and with Aktualisieren; older pages keep the times of
+ * the first one. The correlation field filters once typing pauses.
  */
 export function useLogViewModel(
   facade: ActivityFacade,
   search: LogSearch,
   onSearchChange: (search: LogSearch) => void,
 ) {
-  // The day the page was opened, so the default range stays the same
-  // while it is open.
-  const [today] = useState(() => new Date());
-  const values = logFilterValues(search, today);
-  const pages = useInfiniteQuery(logPagesQuery(facade, values));
+  const values = logFilterValues(search);
+  const clock = useClock(JSON.stringify(search));
+  const times = timeWindow(values.time, clock.now);
+  const filter = activityLogFilter(values, times);
+  const pages = useInfiniteQuery(logPagesQuery(facade, filter));
   const channels = useQuery(logChannelsQuery(facade));
   const correlation = useCorrelationDraft(values.correlation);
   const expansion = useExpansion(JSON.stringify(values));
+  const [timeOpen, setTimeOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const exporter = useMutation({
-    mutationFn: () => facade.export(activityLogFilter(values)),
+    mutationFn: () => facade.export(filter),
     onSuccess: (file) => {
       saveFile(file.blob, file.fileName);
       setExportOpen(false);
     },
   });
+  const pending = useDelay();
 
+  // A change takes along correlation text that waits to filter, so the
+  // typed text is not lost.
   const change = (changed: Partial<LogFilterValues>): void => {
-    onSearchChange(logSearchOf({ ...values, ...changed }, today));
+    pending.cancel();
+    onSearchChange(
+      logSearchOf({
+        ...values,
+        correlation: correlationOf(correlation.text),
+        ...changed,
+      }),
+    );
   };
 
   const more: LogMore = pages.isFetchNextPageError
@@ -71,14 +94,22 @@ export function useLogViewModel(
   const rows = loadedPages.flatMap((page) =>
     page.entries.map((entry) => row(entry, page.namesUnavailable)),
   );
-  const filter: LogFilterBar = {
+  const filterBar: LogFilterBar = {
+    correlation: correlation.text,
+    time: {
+      label: timeLabel(values.time),
+      quick: values.time.kind === "quick" ? values.time.range : null,
+      exact: {
+        from: times.from === null ? "" : times.from.toISOString(),
+        to: times.to === null ? "" : times.to.toISOString(),
+      },
+      isChanged: !isDefaultTime(values.time),
+      isOpen: timeOpen,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
     minLevel: values.minLevel,
     channel: values.channel,
     channels: channelChoices(channels.data ?? [], values.channel),
-    from: values.from,
-    to: values.to,
-    correlation: correlation.text,
-    correlationError: correlation.valid ? "none" : "malformed",
   };
   const exportState: LogExportState = {
     menu: exportOpen
@@ -94,7 +125,7 @@ export function useLogViewModel(
         values.channel === ""
           ? { kind: "all" }
           : { kind: "one", name: values.channel },
-      range: range(values),
+      range: range(times),
     },
     result:
       exporter.data === undefined || exportOpen
@@ -104,7 +135,7 @@ export function useLogViewModel(
           : { kind: "cutOff", until: exporter.data.cutOffAt },
   };
   const state: LogState = {
-    filter,
+    filter: filterBar,
     export: exportState,
     list: pages.isPending
       ? { kind: "loading" }
@@ -122,37 +153,57 @@ export function useLogViewModel(
                 : "none",
             },
   };
-  const refresh = () => {
-    void pages.refetch();
-  };
 
   return {
     state,
-    onRefresh: refresh,
-    onRetry: refresh,
+    onRefresh: () => {
+      // A quick range moves on to now, which reads it anew; other times
+      // stay, so their pages are read again.
+      if (followsNow(values.time)) {
+        clock.tick();
+      } else {
+        void pages.refetch();
+      }
+    },
+    onRetry: () => {
+      void pages.refetch();
+    },
     onLoadMore: () => {
       if (!pages.isFetchingNextPage) {
         void pages.fetchNextPage();
       }
     },
-    onMinLevelChange: (value: string) => {
-      const minLevel = LOG_LEVELS.find((level) => level === value);
-      if (minLevel !== undefined) {
-        change({ minLevel });
+    onCorrelationChange: (text: string) => {
+      const typed = text.slice(0, MAX_CORRELATION_LENGTH);
+      correlation.edit(typed);
+      pending.run(() => {
+        onSearchChange(
+          logSearchOf({ ...values, correlation: correlationOf(typed) }),
+        );
+      });
+    },
+    onTimeOpenChange: setTimeOpen,
+    onQuickRangeSelect: (id: string) => {
+      const range = QUICK_RANGES.find((quick) => quick === id);
+      if (range !== undefined) {
+        change({ time: { kind: "quick", range } });
       }
     },
+    onExactRangeApply: (from: string, to: string) => {
+      change({
+        time: { kind: "exact", from: momentOf(from), to: momentOf(to) },
+      });
+      setTimeOpen(false);
+    },
+    onMinLevelChange: (minLevel: LogFilterValues["minLevel"]) =>
+      change({ minLevel }),
     onChannelChange: (channel: string) => change({ channel }),
-    onFromChange: (from: string) => change({ from }),
-    onToChange: (to: string) => change({ to }),
-    onCorrelationChange: (text: string) => {
-      correlation.edit(text);
-      // Only a complete ID filters; an incomplete one shows its error
-      // and leaves the list as it is.
-      if (text === "" || isCorrelation(text)) {
-        change({ correlation: text });
-      }
+    onFilterReset: () => {
+      const defaults = logFilterValues({});
+      change({ minLevel: defaults.minLevel, channel: defaults.channel });
     },
     onReset: () => {
+      pending.cancel();
       correlation.edit("");
       onSearchChange({});
     },
@@ -172,28 +223,112 @@ export function useLogViewModel(
       }
     },
     onExportNarrow: () => {
-      // The day of the oldest exported entry becomes the last day, so
-      // the next export reaches the older entries.
+      // The range ends a second after the oldest exported entry, so the
+      // next export reaches the older entries and also those of that
+      // second the limit left out.
       const until = exporter.data?.cutOffAt;
       if (until !== null && until !== undefined) {
         exporter.reset();
-        change({ to: dayOf(until) });
+        change({
+          time: {
+            kind: "exact",
+            from: times.from,
+            to: new Date(until.getTime() + SECOND_MS),
+          },
+        });
       }
     },
     onShowRequest: (id: string) => {
-      // Every entry of the request: all levels, every day it may lie on,
-      // every channel.
-      onSearchChange({ correlation: id, minLevel: "debug", from: "" });
+      // Every entry of the request: all levels, every stored time, every
+      // channel.
+      pending.cancel();
+      onSearchChange({ correlation: id, minLevel: "debug", range: "all" });
     },
   };
 }
 
+const SECOND_MS = 1000;
+
 /**
- * The days of a filter as the export menu names them.
+ * The moment quick ranges are resolved against: when the page opened,
+ * and again whenever the filter of the address, searchKey, changes or
+ * tick is called.
  */
-function range(values: LogFilterValues): LogExportState["summary"]["range"] {
-  const from = startOfDay(values.from, 0);
-  const to = startOfDay(values.to, 0);
+function useClock(searchKey: string) {
+  const [clock, setClock] = useState(() => ({ searchKey, now: new Date() }));
+  // Adjusts the state while rendering when the address changed, as React
+  // recommends instead of an effect.
+  const current =
+    clock.searchKey === searchKey ? clock : { searchKey, now: new Date() };
+  if (current !== clock) {
+    setClock(current);
+  }
+  return {
+    now: current.now,
+    tick: () => setClock({ searchKey, now: new Date() }),
+  };
+}
+
+/**
+ * Runs an action once a delay has passed without another run; a run or
+ * cancel drops the action that still waits, and so does leaving the
+ * page.
+ */
+function useDelay() {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+      }
+    },
+    [],
+  );
+  const cancel = (): void => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
+  return {
+    cancel,
+    run: (action: () => void): void => {
+      cancel();
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        action();
+      }, CORRELATION_DELAY_MS);
+    },
+  };
+}
+
+/** A UTC moment of the exact range, or null for an empty one. */
+function momentOf(text: string): Date | null {
+  return text === "" ? null : new Date(text);
+}
+
+/**
+ * What the time button names. An exact range without start and end
+ * shows every entry, as the quick range all does.
+ */
+function timeLabel(time: TimeSelection): LogTimeLabel {
+  if (time.kind === "quick") {
+    return { kind: "quick", range: time.range };
+  }
+  const { from, to } = time;
+  if (from === null) {
+    return to === null
+      ? { kind: "quick", range: "all" }
+      : { kind: "until", to };
+  }
+  return to === null ? { kind: "since", from } : { kind: "between", from, to };
+}
+
+/**
+ * The times of a filter as the export menu names them.
+ */
+function range(times: TimeWindow): LogExportState["summary"]["range"] {
+  const { from, to } = times;
   if (from === null) {
     return to === null ? { kind: "all" } : { kind: "until", to };
   }
@@ -217,21 +352,27 @@ function useExpansion(filterKey: string) {
 
 /**
  * The text of the correlation field. It follows the address, such as
- * after going back, and keeps an incomplete ID the user is typing,
- * which the address never holds.
+ * after going back, and keeps the text the user is typing, which reaches
+ * the address only once typing pauses, and then trimmed.
  */
 function useCorrelationDraft(committed: string) {
   const [draft, setDraft] = useState({ text: committed, committed });
   // Adjusts the state while rendering when the address changed, as React
-  // recommends instead of an effect.
+  // recommends instead of an effect. Text that the address now holds,
+  // trimmed, stays as typed.
   const current =
-    draft.committed === committed ? draft : { text: committed, committed };
+    draft.committed === committed
+      ? draft
+      : {
+          text:
+            correlationOf(draft.text) === committed ? draft.text : committed,
+          committed,
+        };
   if (current !== draft) {
     setDraft(current);
   }
   return {
     text: current.text,
-    valid: current.text === "" || isCorrelation(current.text),
     edit: (text: string) => setDraft({ text, committed }),
   };
 }

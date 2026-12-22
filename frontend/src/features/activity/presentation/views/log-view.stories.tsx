@@ -98,22 +98,49 @@ const unnamedRows: readonly LogRow[] = rows.map((row) => {
 
 /** The default filter: warnings and worse of the last seven days. */
 const defaultFilter: LogFilterBar = {
+  correlation: "",
+  time: {
+    label: { kind: "quick", range: "7d" },
+    quick: "7d",
+    exact: { from: new Date(2026, 11, 15, 9, 41).toISOString(), to: "" },
+    isChanged: false,
+    isOpen: false,
+    timeZone: "Europe/Berlin",
+  },
   minLevel: "warning",
   channel: "",
   channels: ["access", "http", "kernel", "mail", "packages"],
-  from: "2026-12-15",
-  to: "",
-  correlation: "",
-  correlationError: "none",
+};
+
+/** An exact range open at its end, from 15 December, 08:00. */
+const exactTime: LogFilterBar["time"] = {
+  label: { kind: "since", from: new Date(2026, 11, 15, 8, 0) },
+  quick: null,
+  exact: { from: new Date(2026, 11, 15, 8, 0).toISOString(), to: "" },
+  isChanged: true,
+  isOpen: false,
+  timeZone: "Europe/Berlin",
+};
+
+/** An exact range and one changed filter of the menu: the level. */
+const changed: LogFilterBar = {
+  ...defaultFilter,
+  correlation: "req-42",
+  time: exactTime,
+  minLevel: "error",
 };
 
 const allSet: LogFilterBar = {
-  ...defaultFilter,
-  minLevel: "error",
+  ...changed,
   channel: "mail",
-  from: "2026-12-01",
-  to: "2026-12-21",
-  correlation: "0123456789abcdef0123456789abcdef",
+  time: {
+    ...exactTime,
+    label: {
+      kind: "between",
+      from: new Date(2026, 11, 1, 0, 0),
+      to: new Date(2026, 11, 21, 18, 30),
+    },
+  },
 };
 
 /** The export menu closed, before any download. */
@@ -122,7 +149,7 @@ const idleExport: LogExportState = {
   summary: {
     minLevel: "warning",
     channel: { kind: "all" },
-    range: { kind: "since", from: new Date(2026, 11, 15) },
+    range: { kind: "since", from: new Date(2026, 11, 15, 9, 41) },
   },
   result: { kind: "none" },
 };
@@ -149,11 +176,13 @@ const meta = preview.meta({
     onRefresh: fn(),
     onRetry: fn(),
     onLoadMore: fn(),
+    onCorrelationChange: fn(),
+    onTimeOpenChange: fn(),
+    onQuickRangeSelect: fn(),
+    onExactRangeApply: fn(),
     onMinLevelChange: fn(),
     onChannelChange: fn(),
-    onFromChange: fn(),
-    onToChange: fn(),
-    onCorrelationChange: fn(),
+    onFilterReset: fn(),
     onReset: fn(),
     onExpandedChange: fn(),
     onShowRequest: fn(),
@@ -247,9 +276,8 @@ export const Empty = meta.story({
       await expect(heading).toBeVisible();
     }
     await expect(canvas.queryAllByText(/geladen/)).toHaveLength(0);
-    // One reset in the filter bar, one in the empty state, per theme.
-    const resets = canvas.getAllByRole("button", { name: "Zurücksetzen" });
-    await userEvent.click(resets[1] as HTMLElement);
+    const [reset] = canvas.getAllByRole("button", { name: "Zurücksetzen" });
+    await userEvent.click(reset as HTMLElement);
     await expect(args.onReset).toHaveBeenCalledTimes(1);
   },
 });
@@ -272,12 +300,43 @@ export const Failed = meta.story({
   },
 });
 
+/**
+ * The default toolbar: an empty correlation search, the last seven days,
+ * and the filter menu without a count. Typing searches; the time button
+ * opens its panel.
+ */
 export const FilterDefault = meta.story({
   play: async ({ args, canvas }) => {
-    const [level] = canvas.getAllByRole("combobox", { name: "Stufe ab" });
-    await expect(level).toHaveValue("warning");
+    const [correlation] = canvas.getAllByRole("searchbox", {
+      name: "Korrelations-ID",
+    });
+    await expect(correlation).toHaveValue("");
+    const [time] = canvas.getAllByRole("button", { name: "Letzte 7 Tage" });
+    await expect(time).toBeVisible();
+    const [filter] = canvas.getAllByRole("button", { name: "Filter" });
+    await expect(filter).toBeVisible();
+
+    await userEvent.type(correlation as HTMLElement, "a");
+    await expect(args.onCorrelationChange).toHaveBeenLastCalledWith("a");
+    await userEvent.click(time as HTMLElement);
+    await expect(args.onTimeOpenChange).toHaveBeenCalledWith(true);
+  },
+});
+
+/**
+ * The filter menu offers the levels from the least severe with Warnung
+ * checked, then every channel after Alle Kanäle; choosing one changes
+ * the filter.
+ */
+export const FilterMenu = meta.story({
+  play: async ({ args, canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: "Filter" });
+    await userEvent.click(filter as HTMLElement);
+    const menu = await screen.findByRole("menu", { name: "Filter" });
     await expect(
-      Array.from((level as HTMLSelectElement).options, (option) => option.text),
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
     ).toEqual([
       "Debug",
       "Info",
@@ -287,86 +346,117 @@ export const FilterDefault = meta.story({
       "Kritisch",
       "Alarm",
       "Notfall",
+      "Alle Kanäle",
+      "access",
+      "http",
+      "kernel",
+      "mail",
+      "packages",
     ]);
-    const [channel] = canvas.getAllByRole("combobox", { name: "Kanal" });
-    await expect(channel).toHaveValue("");
     await expect(
-      Array.from(
-        (channel as HTMLSelectElement).options,
-        (option) => option.text,
-      ),
-    ).toEqual(["Alle Kanäle", "access", "http", "kernel", "mail", "packages"]);
-    for (const group of canvas.getAllByRole("group", { name: "Von" })) {
-      await expect(group).toHaveTextContent("15.12.2026");
-    }
-    const [correlation] = canvas.getAllByRole("textbox", {
-      name: "Korrelations-ID",
-    });
-    await expect(correlation).toHaveValue("");
-    await expect(correlation).not.toHaveAttribute("aria-invalid", "true");
-
-    await userEvent.selectOptions(level as HTMLElement, "error");
-    await expect(args.onMinLevelChange).toHaveBeenCalledWith("error");
-    await userEvent.selectOptions(channel as HTMLElement, "mail");
-    await expect(args.onChannelChange).toHaveBeenCalledWith("mail");
-    // The first calendar button belongs to Von, which shows December.
-    const [calendar] = canvas.getAllByRole("button", { name: /Kalender/ });
-    await userEvent.click(calendar as HTMLElement);
-    const calendarDialog = await screen.findByRole("dialog");
+      within(menu).getByRole("menuitemradio", { name: "Warnung" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await expect(
+      within(menu).getByRole("menuitem", { name: "Filter zurücksetzen" }),
+    ).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(
-      within(calendarDialog).getByRole("button", {
-        name: /\b1\. Dezember 2026/,
-      }),
+      within(menu).getByRole("menuitemradio", { name: "Fehler" }),
     );
-    await expect(args.onFromChange).toHaveBeenCalledWith("2026-12-01");
-    await userEvent.type(correlation as HTMLElement, "a");
-    await expect(args.onCorrelationChange).toHaveBeenLastCalledWith("a");
-    const [reset] = canvas.getAllByRole("button", { name: "Zurücksetzen" });
-    await userEvent.click(reset as HTMLElement);
-    await expect(args.onReset).toHaveBeenCalledTimes(1);
+    await expect(args.onMinLevelChange).toHaveBeenCalledWith("error");
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "mail" }),
+    );
+    await expect(args.onChannelChange).toHaveBeenCalledWith("mail");
   },
 });
 
+/**
+ * Off their default, the time button names the exact range and the
+ * filter button counts the changed level; its reset is enabled.
+ */
+export const FilterChanged = meta.story({
+  args: { state: loaded("none", changed) },
+  play: async ({ args, canvas }) => {
+    const [correlation] = canvas.getAllByRole("searchbox", {
+      name: "Korrelations-ID",
+    });
+    await expect(correlation).toHaveValue("req-42");
+    const [time] = canvas.getAllByRole("button", {
+      name: "15.12.26, 08:00 – jetzt",
+    });
+    await expect(time).toBeVisible();
+    const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Filter zurücksetzen" }),
+    );
+    await expect(args.onFilterReset).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** An exact range with a start and an end names both. */
 export const FilterAllSet = meta.story({
   args: { state: loaded("none", allSet) },
   play: async ({ canvas }) => {
-    const [level] = canvas.getAllByRole("combobox", { name: "Stufe ab" });
-    await expect(level).toHaveValue("error");
-    const [channel] = canvas.getAllByRole("combobox", { name: "Kanal" });
-    await expect(channel).toHaveValue("mail");
-    for (const group of canvas.getAllByRole("group", { name: "Von" })) {
-      await expect(group).toHaveTextContent("01.12.2026");
-    }
-    for (const group of canvas.getAllByRole("group", { name: "Bis" })) {
-      await expect(group).toHaveTextContent("21.12.2026");
-    }
-    const [correlation] = canvas.getAllByRole("textbox", {
-      name: "Korrelations-ID",
-    });
-    await expect(correlation).toHaveValue("0123456789abcdef0123456789abcdef");
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "01.12.26, 00:00 – 21.12.26, 18:30",
+      })[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole("button", { name: "Filter (2)" })[0],
+    ).toBeVisible();
   },
 });
 
-export const FilterInvalidCorrelation = meta.story({
-  args: {
-    state: loaded("none", {
-      ...defaultFilter,
-      correlation: "0123-xyz",
-      correlationError: "malformed",
-    }),
-  },
-  play: async ({ canvas }) => {
-    for (const field of canvas.getAllByRole("textbox", {
-      name: "Korrelations-ID",
-    })) {
-      await expect(field).toHaveAttribute("aria-invalid", "true");
-      await expect(field).toHaveAccessibleDescription(
-        "32 Zeichen aus 0–9 und a–f",
-      );
-    }
+/** The open time panel of the default filter. */
+const timeOpen: LogState = loaded("none", {
+  ...defaultFilter,
+  time: { ...defaultFilter.time, isOpen: true },
+});
+
+/** Choosing a quick range in the open panel selects it. */
+export const TimeQuickRange = meta.story({
+  args: { state: timeOpen },
+  parameters: { overlay: true },
+  play: async ({ args }) => {
+    // Both copies open their panel; the last one opened is in front.
+    const panel = (
+      await screen.findAllByRole("dialog", { name: "Zeitraum" })
+    ).at(-1);
+    await userEvent.click(
+      within(panel as HTMLElement).getByRole("button", {
+        name: /^(Letzte 15 Minuten|15 Min\.)$/,
+      }),
+    );
+    await expect(args.onQuickRangeSelect).toHaveBeenCalledWith("15m");
   },
 });
 
+/**
+ * The exact range starts from the times shown, here the start of the
+ * last seven days and an open end; applying passes them on.
+ */
+export const TimeExactRange = meta.story({
+  args: { state: timeOpen },
+  parameters: { overlay: true },
+  play: async ({ args }) => {
+    // Both copies open their panel; the last one opened is in front.
+    const panel = (
+      await screen.findAllByRole("dialog", { name: "Zeitraum" })
+    ).at(-1);
+    await userEvent.click(
+      within(panel as HTMLElement).getByRole("button", { name: "Anwenden" }),
+    );
+    await expect(args.onExactRangeApply).toHaveBeenCalledWith(
+      new Date(2026, 11, 15, 9, 41).toISOString(),
+      "",
+    );
+  },
+});
+
+/** Before the channels load, the menu offers only Alle Kanäle. */
 export const FilterChannelsLoading = meta.story({
   args: {
     state: {
@@ -376,15 +466,16 @@ export const FilterChannelsLoading = meta.story({
     },
   },
   play: async ({ canvas }) => {
-    for (const channel of canvas.getAllByRole("combobox", { name: "Kanal" })) {
-      await expect(channel).toHaveValue("");
-      await expect(
-        Array.from(
-          (channel as HTMLSelectElement).options,
-          (option) => option.text,
-        ),
-      ).toEqual(["Alle Kanäle"]);
-    }
+    const [filter] = canvas.getAllByRole("button", { name: "Filter" });
+    await userEvent.click(filter as HTMLElement);
+    const menu = await screen.findByRole("menu", { name: "Filter" });
+    await expect(
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent)
+        .slice(8),
+    ).toEqual(["Alle Kanäle"]);
+    await userEvent.keyboard("{Escape}");
   },
 });
 
@@ -485,8 +576,8 @@ const openExport = (
       channel: { kind: "one", name: "mail" },
       range: {
         kind: "between",
-        from: new Date(2026, 11, 1),
-        to: new Date(2026, 11, 21),
+        from: new Date(2026, 11, 1, 0, 0),
+        to: new Date(2026, 11, 21, 18, 30),
       },
     },
     result: { kind: "none" },
@@ -507,7 +598,7 @@ export const ExportMenu = meta.story({
     await expect(menu.getByText("ab Fehler")).toBeVisible();
     await expect(menu.getByText("mail")).toBeVisible();
     await expect(
-      menu.getByText("1. Dezember 2026 – 21. Dezember 2026"),
+      menu.getByText("1. Dezember 2026 um 00:00 – 21. Dezember 2026 um 18:30"),
     ).toBeVisible();
     await expect(
       menu.getByText(
@@ -581,7 +672,7 @@ export const ExportComplete = meta.story({
 
 /**
  * A cut export names the time of its oldest entry and offers to end the
- * range on that day.
+ * range there.
  */
 export const ExportCutOff = meta.story({
   args: {
@@ -600,7 +691,7 @@ export const ExportCutOff = meta.story({
       )[0],
     ).toBeVisible();
     const [narrow] = canvas.getAllByRole("button", {
-      name: "Zeitraum bis 18. Dezember 2026 setzen",
+      name: "Zeitraum bis 18. Dezember 2026 um 14:05 setzen",
     });
     await userEvent.click(narrow as HTMLElement);
     await expect(args.onExportNarrow).toHaveBeenCalledTimes(1);

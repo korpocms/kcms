@@ -260,6 +260,32 @@ expired entries; the retention is configurable.
     An InnoDB secondary index carries the primary key, so each serves a
     filter on its column with the newest IDs first.
 
+### Log page filter
+
+-   **Toolbar:** the technical view filters by a correlation search, a
+    time range, and a filter menu with the minimum level (warning by
+    default) and the channel. The correlation search takes free text,
+    trimmed and cut to 128 characters, and filters 300 ms after the last
+    keystroke; an empty field does not filter.
+-   **Quick ranges:** the last 5, 15, and 30 minutes, 1, 3, 6, 12, and
+    24 hours, and 2, 7, and 30 days, each reaching back from now with an
+    open end. A day counts as 24 hours, regardless of changes to or from
+    daylight saving time. The last seven days are the default. The quick
+    range "all", labelled as the last 90 days, has no lower bound and
+    shows every stored entry, which retention limits to 90 days.
+-   **Exact range:** a start and an end, each a date and a time entered
+    in the browser's time zone and sent as UTC moments; either may stay
+    open. The end is the first moment no longer included.
+-   **Address:** the page address holds the filter, leaving defaults
+    out. `range` names a quick range and wins over `from` and `to`, the
+    RFC 3339 moments of an exact range. Older addresses with days
+    (`YYYY-MM-DD`) still work: a day starts at local midnight, a `to`
+    day includes that whole day, and an empty `from` without `to` means
+    "all".
+-   **Now:** a quick range is resolved to the current time when the page
+    loads, whenever the filter changes, and with "Aktualisieren"; loading
+    older pages keeps the times of the first page.
+
 ### Export
 
 -   **Endpoint:** the technical view exports the entries that match its
@@ -402,7 +428,9 @@ plugins compatible without it.
   ----------------------- ----------------------- -----------------------
   2026-12-22              Accept any correlation  Project stakeholders
                           text of 1 to 128
-                          characters
+                          characters; filter the
+                          log page by quick and
+                          exact time ranges
 
   2026-12-22              Send context and        Project stakeholders
                           params as JSON text;
