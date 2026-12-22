@@ -161,6 +161,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/access.passwordLinks.issue": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Issue a link that sets the password of an account.
+     * @description Issues a single-use link for the account, valid for 7 days, and cancels every older link of the account. An account without a password gets an activation link, any other a reset link; its current password stays valid until the link is used. With delivery show, the response carries the link, once: only its hash is stored. With delivery mail, the link is sent to the account's e-mail address. Needs access.passwordLinks.issue; a link for an administrator also needs access.users.administer.
+     */
+    readonly post: operations["v1/access.passwordLinks.issue"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.passwordLink.inspect": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Check a password link without using it.
+     * @description The account a password link belongs to and what it is for. It needs no session and does not use up the link. Unknown, expired, used, and replaced links and those of blocked accounts all give the same business error.
+     */
+    readonly post: operations["v1/access.passwordLink.inspect"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.passwordLink.use": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Set the password with a password link.
+     * @description Sets the password of the link's account, uses up the link, ends every session of the account, and starts a new session, which it sets in the HttpOnly cookie __Host-kcms-session like v1/access.login. A session sent with the request is ended as well. It needs no session.
+     */
+    readonly post: operations["v1/access.passwordLink.use"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -203,6 +263,48 @@ export interface components {
     readonly GroupReference: {
       /** @description The stable reference in the form <feature>.<kind>:<id>. */
       readonly group: string;
+    };
+    /** @description A password link that was issued. */
+    readonly IssuedPasswordLink: {
+      /** @enum {string} */
+      readonly delivery: "mail" | "show";
+      readonly kind: components["schemas"]["PasswordLinkKind"];
+      /**
+       * Format: date-time
+       * @description When the link stops working, in UTC.
+       */
+      readonly expiresAt: string;
+      /** @description The link, only with delivery show, else null. It is never shown again. It is absolute when the installation knows its first origin, else a path below the instance's origin. */
+      readonly url: string | null;
+    };
+    /** @description The account a password link belongs to. */
+    readonly PasswordLinkAccount: {
+      readonly kind: components["schemas"]["PasswordLinkKind"];
+      readonly displayName: string;
+      readonly email: string;
+    };
+    /**
+     * @description What a password link is for: activation sets the first password of an account, reset replaces it.
+     * @enum {string}
+     */
+    readonly PasswordLinkKind: "activation" | "reset";
+    /** @description The account to issue a password link for, and how it is delivered. */
+    readonly PasswordLinkRequest: {
+      readonly id: string;
+      /**
+       * @description mail sends the link to the account's e-mail address; show returns it in the response, once.
+       * @enum {string}
+       */
+      readonly delivery: "mail" | "show";
+    };
+    /** @description The token of a password link, the fragment of its address. */
+    readonly PasswordLinkToken: {
+      readonly token: string;
+    };
+    /** @description A password link and the new password. */
+    readonly PasswordLinkUse: {
+      readonly token: string;
+      readonly password: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -566,6 +668,114 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
       /** @description AccessErrorCode UnknownPermission: a name is not in the catalog of permissions a group can be granted. GroupLocked: the group's permissions can no longer be changed, such as those of an archived position. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.passwordLinks.issue": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PasswordLinkRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The issued link. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["IssuedPasswordLink"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+      /** @description AccessErrorCode UnknownUser: no account has this ID. MailUnavailable: the installation cannot send e-mail, so no link was issued. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.passwordLink.inspect": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PasswordLinkToken"];
+      };
+    };
+    readonly responses: {
+      /** @description The account of the link. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["PasswordLinkAccount"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 403: components["responses"]["Forbidden"];
+      /** @description AccessErrorCode InvalidLink: the link is unknown, expired, used, or replaced, or the account is blocked. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.passwordLink.use": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PasswordLinkUse"];
+      };
+    };
+    readonly responses: {
+      /** @description The session of the account, now logged in. */
+      readonly 200: {
+        headers: {
+          /** @description The session cookie __Host-kcms-session. */
+          readonly "Set-Cookie"?: string;
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Session"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 403: components["responses"]["Forbidden"];
+      /** @description AccessErrorCode InvalidLink: the link is unknown, expired, used, or replaced, or the account is blocked. PasswordRejected: the password breaks the rules of ADR 030, such as fewer than 12 characters; the link stays valid. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

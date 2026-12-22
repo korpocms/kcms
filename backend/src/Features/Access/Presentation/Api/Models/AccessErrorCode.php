@@ -17,4 +17,7 @@ enum AccessErrorCode: int
     case UnknownPermission = 4;
     case GroupLocked = 5;
     case OwnAccount = 6;
+    case InvalidLink = 7;
+    case PasswordRejected = 8;
+    case MailUnavailable = 9;
 }

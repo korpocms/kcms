@@ -280,6 +280,123 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLinks.issue:
+    post:
+      operationId: v1/access.passwordLinks.issue
+      summary: Issue a link that sets the password of an account.
+      description: >-
+        Issues a single-use link for the account, valid for 7 days, and
+        cancels every older link of the account. An account without a
+        password gets an activation link, any other a reset link; its
+        current password stays valid until the link is used. With
+        delivery show, the response carries the link, once: only its hash
+        is stored. With delivery mail, the link is sent to the account's
+        e-mail address. Needs access.passwordLinks.issue; a link for an
+        administrator also needs access.users.administer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkRequest"
+      responses:
+        "200":
+          description: The issued link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPasswordLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID.
+            MailUnavailable: the installation cannot send e-mail, so no
+            link was issued.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLink.inspect:
+    post:
+      operationId: v1/access.passwordLink.inspect
+      summary: Check a password link without using it.
+      description: >-
+        The account a password link belongs to and what it is for. It
+        needs no session and does not use up the link. Unknown, expired,
+        used, and replaced links and those of blocked accounts all give
+        the same business error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkToken"
+      responses:
+        "200":
+          description: The account of the link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordLinkAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode InvalidLink: the link is unknown, expired,
+            used, or replaced, or the account is blocked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordLink.use:
+    post:
+      operationId: v1/access.passwordLink.use
+      summary: Set the password with a password link.
+      description: >-
+        Sets the password of the link's account, uses up the link, ends
+        every session of the account, and starts a new session, which it
+        sets in the HttpOnly cookie __Host-kcms-session like
+        v1/access.login. A session sent with the request is ended as well.
+        It needs no session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkUse"
+      responses:
+        "200":
+          description: The session of the account, now logged in.
+          headers:
+            Set-Cookie:
+              description: The session cookie __Host-kcms-session.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode InvalidLink: the link is unknown, expired,
+            used, or replaced, or the account is blocked.
+            PasswordRejected: the password breaks the rules of ADR 030,
+            such as fewer than 12 characters; the link stays valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   securitySchemes:
     sessionCookie:
@@ -326,6 +443,9 @@ components:
         - 4
         - 5
         - 6
+        - 7
+        - 8
+        - 9
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
@@ -333,6 +453,9 @@ components:
         - UnknownPermission
         - GroupLocked
         - OwnAccount
+        - InvalidLink
+        - PasswordRejected
+        - MailUnavailable
     Session:
       type: object
       description: The caller of the request.
@@ -545,4 +668,103 @@ components:
         - description
         - source
         - implies
+      additionalProperties: false
+    PasswordLinkRequest:
+      type: object
+      description: The account to issue a password link for, and how it is delivered.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        delivery:
+          type: string
+          description: >-
+            mail sends the link to the account's e-mail address; show
+            returns it in the response, once.
+          enum:
+            - mail
+            - show
+      required:
+        - id
+        - delivery
+      additionalProperties: false
+    IssuedPasswordLink:
+      type: object
+      description: A password link that was issued.
+      properties:
+        delivery:
+          type: string
+          enum:
+            - mail
+            - show
+        kind:
+          $ref: "#/components/schemas/PasswordLinkKind"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link stops working, in UTC.
+        url:
+          type:
+            - string
+            - "null"
+          description: >-
+            The link, only with delivery show, else null. It is never
+            shown again. It is absolute when the installation knows its
+            first origin, else a path below the instance's origin.
+      required:
+        - delivery
+        - kind
+        - expiresAt
+        - url
+      additionalProperties: false
+    PasswordLinkKind:
+      type: string
+      description: >-
+        What a password link is for: activation sets the first password of
+        an account, reset replaces it.
+      enum:
+        - activation
+        - reset
+    PasswordLinkToken:
+      type: object
+      description: The token of a password link, the fragment of its address.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - token
+      additionalProperties: false
+    PasswordLinkAccount:
+      type: object
+      description: The account a password link belongs to.
+      properties:
+        kind:
+          $ref: "#/components/schemas/PasswordLinkKind"
+        displayName:
+          type: string
+        email:
+          type: string
+      required:
+        - kind
+        - displayName
+        - email
+      additionalProperties: false
+    PasswordLinkUse:
+      type: object
+      description: A password link and the new password.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+      required:
+        - token
+        - password
       additionalProperties: false
