@@ -15,7 +15,6 @@ use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
-use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
@@ -56,6 +55,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
+use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
@@ -337,6 +337,7 @@ final class Kernel implements Entry
         if (null === $events || null === $access || 1 !== preg_match('~^/feeds/([A-Za-z0-9_-]+)\.ics$~D', $request->path, $match)) {
             return self::feedNotFound();
         }
+        $account = null;
         if ('events' !== $match[1]) {
             $account = $events->feedAccount($match[1]);
             if (FeedAccountFailure::UnknownToken === $account) {
@@ -345,13 +346,15 @@ final class Kernel implements Entry
             if ($account instanceof FeedAccountFailure) {
                 return $this->requestFailed($account);
             }
-            $principal = $access->accountPrincipal($account);
-            if ($principal instanceof AccountPrincipalFailure) {
-                return $this->requestFailed($principal);
-            }
-            $this->security()->authenticate($principal);
-            $this->log->setActor($principal->user?->value);
         }
+        // The public feed shows what a visitor sees, a personal feed what
+        // its account sees.
+        $principal = null === $account ? $access->resolvePrincipal(null) : $access->accountPrincipal($account);
+        if ($principal instanceof ResolvePrincipalFailure || $principal instanceof AccountPrincipalFailure) {
+            return $this->requestFailed($principal);
+        }
+        $this->security()->authenticate($principal);
+        $this->log->setActor($principal->user?->value);
         $feed = $events->feed();
         if ($feed instanceof FeedFailure) {
             return $this->requestFailed($feed);
@@ -558,20 +561,17 @@ final class Kernel implements Entry
     }
 
     /**
-     * The Events facade, or null while no database is configured. It
-     * gets the semesters for its filter from the Semesters feature.
+     * The Events facade, or null while no database is configured.
      */
     public function events(): ?EventsFacade
     {
         $persistence = $this->persistence();
-        $semesters = $this->semesters();
 
-        return null === $persistence || null === $semesters ? null : $this->events ??= new EventsFacade(
+        return null === $persistence ? null : $this->events ??= new EventsFacade(
             $persistence,
             $this->clock(),
             $this->security(),
             $this->log()->channel('events'),
-            new SemestersSemesterCalendar($semesters, $this->security()),
         );
     }
 
@@ -699,7 +699,7 @@ final class Kernel implements Entry
      */
     private function alwaysGrantedPermissions(): array
     {
-        return [...AccessPermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
+        return [...AccessPermission::alwaysGranted(), ...EventsPermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
     }
 
     /**

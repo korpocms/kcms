@@ -7,15 +7,14 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Presentation\Api\Models;
 
 /**
- * Model of #/components/schemas/EventSemesterList/properties/semesters/items.
+ * Model of #/components/schemas/EventPage/properties/obligation.
  */
-final readonly class EventSemesterListSemestersItem implements \JsonSerializable
+final readonly class EventPageObligation implements \JsonSerializable
 {
     public function __construct(
         public string $id,
         public string $displayName,
-        public string $startsOn,
-        public string $endsOn,
+        public string $abbreviation,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -23,8 +22,7 @@ final readonly class EventSemesterListSemestersItem implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->displayName = $this->displayName;
-        $data->startsOn = $this->startsOn;
-        $data->endsOn = $this->endsOn;
+        $data->abbreviation = $this->abbreviation;
 
         return $data;
     }

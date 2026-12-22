@@ -150,43 +150,79 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame(400, $this->call('v1/events.save', self::event(['recurrence' => ['frequency' => 'yearly', 'interval' => 1, 'until' => '2189-12-31']]), $this->token)->status);
     }
 
-    public function testSeriesSkipDatesAndSemestersFilterEvents(): void
+    public function testSeriesSkipDatesInTheListOfDates(): void
     {
-        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2188/89', 'startsOn' => '2188-10-01', 'endsOn' => '2189-03-31'], $this->token));
-        $this->created[] = ['semesters_semester', $semester];
         $series = self::id($this->call('v1/events.save', self::event([
             'title' => 'Stammtisch im Löwen',
             'address' => 'Probeweg 7, 12345 Musterstadt',
-            'recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-02-27'],
+            'startsAt' => '2189-03-17T19:00:00Z',
+            'endsAt' => '2189-03-17T22:00:00Z',
+            'recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-04-14'],
         ]), $this->token));
         $this->created[] = ['events_event', $series];
         $later = self::id($this->call('v1/events.save', self::event(['startsAt' => '2189-05-01T18:00:00Z', 'endsAt' => '2189-05-01T22:00:00Z']), $this->token));
         $this->created[] = ['events_event', $later];
 
-        $skipped = self::body($this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-01-23', 'skipped' => true], $this->token));
-        self::assertSame([['2189-01-23'], 1], [$skipped['skippedDates'], $skipped['sequence']]);
-        $outside = $this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-03-06', 'skipped' => true], $this->token);
+        $skipped = self::body($this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-03-24', 'skipped' => true], $this->token));
+        self::assertSame([['2189-03-24'], 1], [$skipped['skippedDates'], $skipped['sequence']]);
+        $outside = $this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-04-21', 'skipped' => true], $this->token);
         self::assertSame([422, 7], [$outside->status, self::body($outside)['code'] ?? null]);
         $single = $this->call('v1/events.skips.set', ['eventId' => $later, 'date' => '2189-05-01', 'skipped' => true], $this->token);
         self::assertSame([422, 6], [$single->status, self::body($single)['code'] ?? null]);
 
-        $inSemester = array_column(self::entries($this->call('v1/events.list', ['semesterId' => $semester, 'search' => null], $this->token), 'events'), 'id');
-        self::assertContains($series, $inSemester);
-        self::assertNotContains($later, $inSemester);
-        $found = array_column(self::entries($this->call('v1/events.list', ['semesterId' => $semester, 'search' => 'probeweg löwen'], $this->token), 'events'), 'id');
-        self::assertSame([$series], $found, 'A search ignores the semester and needs every word.');
-        $unknown = $this->call('v1/events.list', ['semesterId' => self::UNKNOWN, 'search' => null], $this->token);
-        self::assertSame([422, 9], [$unknown->status, self::body($unknown)['code'] ?? null]);
-        $semesters = $this->call('v1/events.semesters.list', [], $this->token);
-        self::assertContains($semester, array_column(self::entries($semesters, 'semesters'), 'id'));
-        self::assertSame('Europe/Berlin', self::body($semesters)['timeZone']);
+        $dates = self::body($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token));
+        self::assertSame(['Europe/Berlin', true], [$dates['timeZone'], $dates['canSeeInternal']]);
+        $stammtisch = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
+        self::assertSame(
+            [['2189-03-31', '2189-03-31T18:00:00Z'], ['2189-04-07', '2189-04-07T18:00:00Z'], ['2189-04-14', '2189-04-14T18:00:00Z']],
+            array_map(static fn (array $date): array => [$date['date'], $date['startsAt']], $stammtisch),
+            'The skipped date is left out; 20:00 stays 20:00 after the clocks change.',
+        );
+        $tooLong = $this->call('v1/events.occurrences', ['from' => '2189-01-01', 'to' => '2190-03-01'], $this->token);
+        self::assertSame([422, 9], [$tooLong->status, self::body($tooLong)['code'] ?? null]);
+
+        $inRange = self::body($this->call('v1/events.list', ['from' => '2189-03-01', 'to' => '2189-04-01', 'search' => null], $this->token));
+        self::assertSame('Europe/Berlin', $inRange['timeZone']);
+        self::assertIsArray($inRange['events']);
+        self::assertContains($series, array_column($inRange['events'], 'id'));
+        self::assertNotContains($later, array_column($inRange['events'], 'id'));
+        self::assertSame([], self::entries($this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-05-01', 'search' => null], $this->token), 'events'), 'Only the first day of a series counts.');
+        $found = array_column(self::entries($this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-04-02', 'search' => 'probeweg löwen'], $this->token), 'events'), 'id');
+        self::assertSame([$series], $found, 'A search ignores the range and needs every word.');
+        $backwards = $this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-03-01', 'search' => null], $this->token);
+        self::assertSame([422, 9], [$backwards->status, self::body($backwards)['code'] ?? null]);
+    }
+
+    public function testVisitorsSeeOnlyPublicEventsWithoutTheirVerbindlichkeit(): void
+    {
+        $public = self::body($this->call('v1/events.save', self::event(['title' => 'Offener Abend', 'startsAt' => '2189-06-01T17:00:00Z', 'endsAt' => '2189-06-01T20:00:00Z']), $this->token));
+        self::assertIsString($public['id']);
+        $this->created[] = ['events_event', $public['id']];
+        $internal = self::body($this->call('v1/events.save', self::event(['title' => 'Geheimer Convent', 'isPublic' => false, 'startsAt' => '2189-06-02T17:00:00Z', 'endsAt' => '2189-06-02T20:00:00Z']), $this->token));
+        self::assertIsString($internal['id']);
+        $this->created[] = ['events_event', $internal['id']];
+
+        $visitor = self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']));
+        self::assertFalse($visitor['canSeeInternal']);
+        self::assertSame([[$public['id'], null]], array_map(static fn (array $date): array => [$date['eventId'], $date['obligation']], self::entries($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']), 'occurrences')));
+
+        $page = self::body($this->call('v1/events.page', ['slug' => $public['slug']]));
+        self::assertSame([$public['id'], null, 'Europe/Berlin'], [$page['eventId'], $page['obligation'], $page['timeZone']]);
+        self::assertSame([['2189-06-01', '2189-06-01T17:00:00Z', '2189-06-01T20:00:00Z']], array_map(array_values(...), self::entries($this->call('v1/events.page', ['slug' => $public['slug']]), 'nextOccurrences')));
+        $hidden = $this->call('v1/events.page', ['slug' => $internal['slug']]);
+        $missing = $this->call('v1/events.page', ['slug' => '2189-06-02-gibt-es-nicht']);
+        self::assertSame([422, 1], [$hidden->status, self::body($hidden)['code'] ?? null]);
+        self::assertSame(self::body($missing), self::body($hidden), 'A hidden event answers like a missing one.');
+
+        $member = self::body($this->call('v1/events.page', ['slug' => $internal['slug']], $this->token));
+        self::assertSame(['id' => self::OFFIZIELL, 'displayName' => 'offiziell', 'abbreviation' => 'o'], $member['obligation']);
     }
 
     public function testFeedsShowWhatTheirAccountMaySee(): void
     {
         $public = self::id($this->call('v1/events.save', self::event(['title' => 'Öffentlicher Vortrag', 'startsAt' => '2189-02-01T19:00:00Z', 'endsAt' => '2189-02-01T21:00:00Z']), $this->token));
         $this->created[] = ['events_event', $public];
-        $internal = self::id($this->call('v1/events.save', self::event(['title' => 'Interner Convent', 'isPublic' => false, 'cancelled' => true]), $this->token));
+        $internal = self::id($this->call('v1/events.save', self::event(['title' => 'Interner Convent', 'isPublic' => false, 'cancelled' => true, 'startsAt' => '2189-02-02T19:00:00Z', 'endsAt' => '2189-02-02T21:00:00Z']), $this->token));
         $this->created[] = ['events_event', $internal];
 
         $publicFeed = $this->feed('/feeds/events.ics');
@@ -211,16 +247,15 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame(405, $this->feed('/feeds/events.ics', 'POST')->status);
     }
 
-    public function testEveryEventsOperationNeedsASession(): void
+    public function testEveryManagementOperationNeedsASession(): void
     {
         $calls = [
-            'v1/events.list' => ['semesterId' => null, 'search' => null],
+            'v1/events.list' => ['from' => '2189-01-01', 'to' => '2189-02-01', 'search' => null],
             'v1/events.get' => ['id' => self::UNKNOWN],
             'v1/events.save' => self::event([]),
             'v1/events.delete' => ['id' => self::UNKNOWN],
             'v1/events.duplicate' => ['id' => self::UNKNOWN],
             'v1/events.skips.set' => ['eventId' => self::UNKNOWN, 'date' => '2189-01-01', 'skipped' => true],
-            'v1/events.semesters.list' => [],
             'v1/events.obligations.list' => [],
             'v1/events.obligations.save' => ['id' => null, 'displayName' => 'x', 'abbreviation' => 'x'],
             'v1/events.obligations.reorder' => ['ids' => [self::UNKNOWN]],

@@ -3,6 +3,7 @@
 /** The permissions of the events feature (ADR 027). */
 export const EventsPermission = {
   View: "events.view",
+  InternalView: "events.internal.view",
   Manage: "events.manage",
 } as const;
 
@@ -11,6 +12,7 @@ export type EventsPermission =
 
 /** Whether every principal holds a permission (ADR 027). */
 export const eventsPermissionIsAlwaysGranted = {
-  "events.view": false,
+  "events.view": true,
+  "events.internal.view": false,
   "events.manage": false,
 } as const satisfies Record<EventsPermission, boolean>;

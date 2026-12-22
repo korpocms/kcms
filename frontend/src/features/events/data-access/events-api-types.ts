@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List events.
-     * @description Events that overlap the semester, or every event when semesterId is null, ordered by start. A search over title, location name, address, description, and dress code covers every semester and ignores semesterId. A repeating event counts while its repetition lasts. Needs events.view.
+     * @description The events, or whole series, whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
      */
     readonly post: operations["v1/events.list"];
     readonly delete?: never;
@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get an event.
-     * @description Needs events.view.
+     * @description The event as the management area edits it. Needs events.manage.
      */
     readonly post: operations["v1/events.get"];
     readonly delete?: never;
@@ -121,7 +121,7 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/v1/events.semesters.list": {
+  readonly "/v1/events.occurrences": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -131,10 +131,30 @@ export interface paths {
     readonly get?: never;
     readonly put?: never;
     /**
-     * List the semesters for the filter.
-     * @description Every semester, newest first, the one that includes today in the instance time zone, and that time zone. Needs events.view.
+     * List the dates of the events.
+     * @description Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
      */
-    readonly post: operations["v1/events.semesters.list"];
+    readonly post: operations["v1/events.occurrences"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/events.page": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the page of an event.
+     * @description The event with the slug, if the caller sees it, with its next dates. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
+     */
+    readonly post: operations["v1/events.page"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -152,7 +172,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the Verbindlichkeiten.
-     * @description Every Verbindlichkeit by sort order and name. Needs events.view.
+     * @description Every Verbindlichkeit by sort order and name. Needs events.manage.
      */
     readonly post: operations["v1/events.obligations.list"];
     readonly delete?: never;
@@ -232,7 +252,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the calendar feeds.
-     * @description The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. Needs events.view.
+     * @description The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
      */
     readonly post: operations["v1/events.feed.get"];
     readonly delete?: never;
@@ -252,7 +272,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Renew the personal calendar feed.
-     * @description Replaces the caller's personal feed URL at once; the old one stops working. Needs events.view.
+     * @description Replaces the caller's personal feed URL at once; the old one stops working. Needs a session and events.view, which every account holds.
      */
     readonly post: operations["v1/events.feed.renew"];
     readonly delete?: never;
@@ -265,6 +285,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The days from from to before to, in the instance time zone. */
+    readonly DayRange: {
+      /** Format: date */
+      readonly from: string;
+      /** Format: date */
+      readonly to: string;
+    };
     /** @description An event, or a whole series. Times are UTC timestamps; show and edit them in timeZone, never in the browser's time zone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
     readonly Event: {
       /** @description Also the iCalendar UID. */
@@ -345,32 +372,75 @@ export interface components {
     /** @description The events. */
     readonly EventList: {
       readonly events: readonly components["schemas"]["Event"][];
+      /** @description The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited. */
+      readonly timeZone: string;
+    };
+    /** @description The page of an event or a whole series, with its next dates. Show times in timeZone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
+    readonly EventPage: {
+      readonly eventId: string;
+      readonly slug: string;
+      readonly title: string;
+      readonly description: string;
+      readonly locationName: string;
+      /** @description Empty for the house of the Verbindung. */
+      readonly address: string;
+      /** @description Empty for none. */
+      readonly dressCode: string;
+      /** Format: date-time */
+      readonly startsAt: string;
+      /** Format: date-time */
+      readonly endsAt: string;
+      readonly timeZone: string;
+      readonly allDay: boolean;
+      readonly isPublic: boolean;
+      readonly cancelled: boolean;
+      /** @description The Verbindlichkeit, or null for a caller without events.internal.view, for whom it is member information. */
+      readonly obligation: {
+        readonly id: string;
+        readonly displayName: string;
+        readonly abbreviation: string;
+      } | null;
+      /** @description How the event repeats, or null for a single event. */
+      readonly recurrence: {
+        /** @enum {string} */
+        readonly frequency: "daily" | "weekly" | "monthly";
+        readonly interval: number;
+        /** Format: date */
+        readonly until: string;
+      } | null;
+      readonly skippedDates: readonly string[];
+      /** @description Up to five dates from today on, in order; empty when none is left. */
+      readonly nextOccurrences: readonly {
+        /** Format: date */
+        readonly date: string;
+        /** Format: date-time */
+        readonly startsAt: string;
+        /** Format: date-time */
+        readonly endsAt: string;
+      }[];
+    };
+    /** @description Names the page of one event. */
+    readonly EventPageRequest: {
+      readonly slug: string;
     };
     /** @description Names one event. */
     readonly EventReference: {
       readonly id: string;
     };
-    /** @description The semesters to filter events by. */
-    readonly EventSemesterList: {
-      readonly semesters: readonly {
-        readonly id: string;
-        readonly displayName: string;
-        /** Format: date */
-        readonly startsOn: string;
-        /** Format: date */
-        readonly endsOn: string;
-      }[];
-      /** @description The semester that includes today, or null. */
-      readonly currentSemesterId: string | null;
-      /** @description The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited; the same as every event's timeZone. */
-      readonly timeZone: string;
-    };
     /** @description The operation succeeded. */
     readonly EventsDone: Record<string, never>;
     /** @description Which events to list. */
     readonly EventsListRequest: {
-      /** @description The semester whose events to list, or null for every event. */
-      readonly semesterId: string | null;
+      /**
+       * Format: date
+       * @description The first day, in the instance time zone.
+       */
+      readonly from: string;
+      /**
+       * Format: date
+       * @description The day after the last day, in the instance time zone.
+       */
+      readonly to: string;
       /** @description Words that each must occur in the title, location name, address, description, or dress code, ignoring case; null or blank for no search. */
       readonly search: string | null;
     };
@@ -412,6 +482,44 @@ export interface components {
     /** @description Names one Verbindlichkeit. */
     readonly ObligationReference: {
       readonly id: string;
+    };
+    /** @description One date of an event: the event itself, or one date of a series. For an all-day event startsAt and endsAt are midnight of the first and the last day in the instance time zone. */
+    readonly Occurrence: {
+      readonly eventId: string;
+      readonly slug: string;
+      /**
+       * Format: date
+       * @description The day of this date in the instance time zone.
+       */
+      readonly date: string;
+      readonly title: string;
+      readonly description: string;
+      readonly locationName: string;
+      /** @description Empty for the house of the Verbindung. */
+      readonly address: string;
+      /** @description Empty for none. */
+      readonly dressCode: string;
+      /** Format: date-time */
+      readonly startsAt: string;
+      /** Format: date-time */
+      readonly endsAt: string;
+      readonly allDay: boolean;
+      readonly isPublic: boolean;
+      readonly cancelled: boolean;
+      /** @description The Verbindlichkeit, or null for a caller without events.internal.view, for whom it is member information. */
+      readonly obligation: {
+        readonly id: string;
+        readonly displayName: string;
+        readonly abbreviation: string;
+      } | null;
+    };
+    /** @description The dates of the events the caller sees. */
+    readonly OccurrenceList: {
+      readonly occurrences: readonly components["schemas"]["Occurrence"][];
+      /** @description The instance's IANA time zone, such as Europe/Berlin, in which dates are shown. */
+      readonly timeZone: string;
+      /** @description Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included. */
+      readonly canSeeInternal: boolean;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -505,7 +613,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
-      /** @description EventsErrorCode UnknownSemester: no semester has this ID. */
+      /** @description EventsErrorCode InvalidRange: to is before from. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -696,7 +804,7 @@ export interface operations {
       };
     };
   };
-  readonly "v1/events.semesters.list": {
+  readonly "v1/events.occurrences": {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;
@@ -705,22 +813,67 @@ export interface operations {
     };
     readonly requestBody: {
       readonly content: {
-        readonly "application/json": Record<string, never>;
+        readonly "application/json": components["schemas"]["DayRange"];
       };
     };
     readonly responses: {
-      /** @description The result. */
+      /** @description The dates. */
       readonly 200: {
         headers: {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["EventSemesterList"];
+          readonly "application/json": components["schemas"]["OccurrenceList"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
+      /** @description EventsErrorCode InvalidRange: to is before from, or the range spans more than 400 days. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/events.page": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["EventPageRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The event. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["EventPage"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
+      /** @description EventsErrorCode UnknownEvent: no event the caller sees has this slug. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
   readonly "v1/events.obligations.list": {

@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Features\Events\Domain\Internal;
 
 use Kcms\Features\Events\Domain\Internal\FeedAccountFailure;
 use Kcms\Features\Events\Domain\Internal\FeedService;
+use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\FeedAccess;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Events\Fakes\EventFixtures;
@@ -31,15 +32,15 @@ final class FeedServiceTest extends TestCase
         $this->feeds = new FeedService($this->store, new FrozenClock());
     }
 
-    public function testInternalEventsAreInTheFeedOnlyForThoseWhoSeeThem(): void
+    public function testTheFeedHasOnlyTheEventsTheCallerSees(): void
     {
         $this->store->events = [
             'e-public' => EventFixtures::event(id: 'e-public'),
             'e-internal' => EventFixtures::event(isPublic: false, id: 'e-internal'),
         ];
 
-        $public = $this->feeds->feed(false);
-        $personal = $this->feeds->feed(true);
+        $public = $this->feeds->feed(static fn (Event $event): bool => $event->isPublic);
+        $personal = $this->feeds->feed(static fn (Event $event): bool => true);
 
         self::assertIsString($public);
         self::assertIsString($personal);

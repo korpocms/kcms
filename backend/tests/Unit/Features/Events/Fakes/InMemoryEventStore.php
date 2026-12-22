@@ -11,6 +11,7 @@ use Kcms\Features\Events\Domain\Ports\DeleteEventFailure;
 use Kcms\Features\Events\Domain\Ports\DeleteObligationFailure;
 use Kcms\Features\Events\Domain\Ports\EventsFailure;
 use Kcms\Features\Events\Domain\Ports\EventStore;
+use Kcms\Features\Events\Domain\Ports\FindEventBySlugFailure;
 use Kcms\Features\Events\Domain\Ports\FindEventFailure;
 use Kcms\Features\Events\Domain\Ports\FindFeedAccountFailure;
 use Kcms\Features\Events\Domain\Ports\FindFeedTokenFailure;
@@ -65,6 +66,16 @@ final class InMemoryEventStore implements EventStore
         }
 
         return $this->events[$id] ?? FindEventFailure::NotFound;
+    }
+
+    #[\NoDiscard]
+    public function findEventBySlug(string $slug): Event|FindEventBySlugFailure
+    {
+        if ($this->unavailable) {
+            return FindEventBySlugFailure::DatabaseFailed;
+        }
+
+        return array_find($this->events, static fn (Event $event): bool => $event->slug === $slug) ?? FindEventBySlugFailure::NotFound;
     }
 
     #[\NoDiscard]

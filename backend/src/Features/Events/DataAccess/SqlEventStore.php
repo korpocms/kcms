@@ -17,6 +17,7 @@ use Kcms\Features\Events\Domain\Ports\DeleteEventFailure;
 use Kcms\Features\Events\Domain\Ports\DeleteObligationFailure;
 use Kcms\Features\Events\Domain\Ports\EventsFailure;
 use Kcms\Features\Events\Domain\Ports\EventStore;
+use Kcms\Features\Events\Domain\Ports\FindEventBySlugFailure;
 use Kcms\Features\Events\Domain\Ports\FindEventFailure;
 use Kcms\Features\Events\Domain\Ports\FindFeedAccountFailure;
 use Kcms\Features\Events\Domain\Ports\FindFeedTokenFailure;
@@ -40,6 +41,9 @@ use Psr\Log\LoggerInterface;
 final readonly class SqlEventStore implements EventStore
 {
     private const string DATE_TIME = 'Y-m-d H:i:s';
+
+    /** An event with its skipped dates, separated by commas. */
+    private const string EVENT = 'SELECT e.*, (SELECT GROUP_CONCAT(s.skipped_on ORDER BY s.skipped_on) FROM events_skip s WHERE s.event_id = e.id) AS skipped FROM events_event e';
 
     public function __construct(
         private Persistence $persistence,
@@ -68,8 +72,7 @@ final readonly class SqlEventStore implements EventStore
         }
         $rows = $this->fetchAll(
             'Events not read',
-            'SELECT e.*, (SELECT GROUP_CONCAT(s.skipped_on ORDER BY s.skipped_on) FROM events_skip s WHERE s.event_id = e.id) AS skipped
-            FROM events_event e'.([] === $conditions ? '' : ' WHERE '.implode(' AND ', $conditions)).' ORDER BY e.starts_at, e.id',
+            self::EVENT.([] === $conditions ? '' : ' WHERE '.implode(' AND ', $conditions)).' ORDER BY e.starts_at, e.id',
             $parameters,
         );
         if (null === $rows) {
@@ -90,12 +93,7 @@ final readonly class SqlEventStore implements EventStore
     #[\NoDiscard]
     public function findEvent(string $id): Event|FindEventFailure
     {
-        $rows = $this->fetchAll(
-            'Event not read',
-            'SELECT e.*, (SELECT GROUP_CONCAT(s.skipped_on ORDER BY s.skipped_on) FROM events_skip s WHERE s.event_id = e.id) AS skipped
-            FROM events_event e WHERE e.id = ?',
-            [$id],
-        );
+        $rows = $this->fetchAll('Event not read', self::EVENT.' WHERE e.id = ?', [$id]);
         if (null === $rows) {
             return FindEventFailure::DatabaseFailed;
         }
@@ -104,6 +102,20 @@ final readonly class SqlEventStore implements EventStore
         }
 
         return $this->eventOf($rows[0]) ?? FindEventFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function findEventBySlug(string $slug): Event|FindEventBySlugFailure
+    {
+        $rows = $this->fetchAll('Event not read', self::EVENT.' WHERE e.slug = ?', [$slug]);
+        if (null === $rows) {
+            return FindEventBySlugFailure::DatabaseFailed;
+        }
+        if ([] === $rows) {
+            return FindEventBySlugFailure::NotFound;
+        }
+
+        return $this->eventOf($rows[0]) ?? FindEventBySlugFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]

@@ -8,28 +8,26 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
-use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
-use Kcms\Features\Events\Domain\Extensions\SemestersDenied as CalendarSemestersDenied;
-use Kcms\Features\Events\Domain\Extensions\SemestersFailure as CalendarSemestersFailure;
-use Kcms\Features\Events\Domain\Extensions\SemestersUnavailable as CalendarSemestersUnavailable;
 use Kcms\Features\Events\Domain\PublicApi\DeleteEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\DeleteObligationDenied;
 use Kcms\Features\Events\Domain\PublicApi\DuplicateEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\EventDenied;
 use Kcms\Features\Events\Domain\PublicApi\EventInput;
+use Kcms\Features\Events\Domain\PublicApi\EventPageDenied;
+use Kcms\Features\Events\Domain\PublicApi\EventPageRefused;
 use Kcms\Features\Events\Domain\PublicApi\EventsDenied;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\EventsRefused;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Domain\PublicApi\ObligationsDenied;
+use Kcms\Features\Events\Domain\PublicApi\OccurrencesDenied;
+use Kcms\Features\Events\Domain\PublicApi\OccurrencesRefused;
 use Kcms\Features\Events\Domain\PublicApi\PersonalFeedDenied;
 use Kcms\Features\Events\Domain\PublicApi\RenewPersonalFeedDenied;
 use Kcms\Features\Events\Domain\PublicApi\ReorderObligationsDenied;
 use Kcms\Features\Events\Domain\PublicApi\SaveEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\SaveObligationDenied;
-use Kcms\Features\Events\Domain\PublicApi\SemestersDenied;
-use Kcms\Features\Events\Domain\PublicApi\SemestersUnavailable;
 use Kcms\Features\Events\Domain\PublicApi\SetSkippedDenied;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
@@ -65,7 +63,7 @@ final class EventsFacadeTest extends TestCase
         }
 
         self::assertSame(array_keys(iterator_to_array(self::protectedCalls())), $protected);
-        self::assertSame(['feedAccount', 'feed', 'occurrences'], $unprotected);
+        self::assertSame(['feedAccount', 'feed'], $unprotected);
     }
 
     /**
@@ -75,6 +73,7 @@ final class EventsFacadeTest extends TestCase
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
         self::assertFalse($call(self::facade([])));
+        self::assertTrue($call(self::anonymousFacade()), 'A visitor without any permission is denied too.');
     }
 
     /**
@@ -82,7 +81,7 @@ final class EventsFacadeTest extends TestCase
      */
     public static function protectedCalls(): iterable
     {
-        yield 'events' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->events(null, null)) instanceof EventsDenied ? $denied->principalIsAnonymous : null];
+        yield 'events' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->events('2027-01-01', '2027-02-01', null)) instanceof EventsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'event' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->event('e-1')) instanceof EventDenied ? $denied->principalIsAnonymous : null];
 
@@ -93,8 +92,6 @@ final class EventsFacadeTest extends TestCase
         yield 'duplicateEvent' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->duplicateEvent('e-1')) instanceof DuplicateEventDenied ? $denied->principalIsAnonymous : null];
 
         yield 'setSkipped' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->setSkipped('e-1', '2027-01-05', true)) instanceof SetSkippedDenied ? $denied->principalIsAnonymous : null];
-
-        yield 'semesters' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->semesters()) instanceof SemestersDenied ? $denied->principalIsAnonymous : null];
 
         yield 'obligations' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->obligations()) instanceof ObligationsDenied ? $denied->principalIsAnonymous : null];
 
@@ -107,22 +104,25 @@ final class EventsFacadeTest extends TestCase
         yield 'personalFeed' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->personalFeed()) instanceof PersonalFeedDenied ? $denied->principalIsAnonymous : null];
 
         yield 'renewPersonalFeed' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->renewPersonalFeed()) instanceof RenewPersonalFeedDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'occurrences' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->occurrences('2027-01-01', '2027-02-01')) instanceof OccurrencesDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'eventPage' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->eventPage('2027-01-16-kneipe')) instanceof EventPageDenied ? $denied->principalIsAnonymous : null];
     }
 
-    public function testAnUnknownSemesterIsRefused(): void
+    public function testRangesOfDaysAreChecked(): void
     {
-        self::assertSame(EventsRefused::UnknownSemester, self::facade([EventsPermission::View])->events('sem-unknown', null));
+        $facade = self::facade([EventsPermission::View, EventsPermission::Manage]);
+
+        self::assertSame(EventsRefused::InvalidRange, $facade->events('2027-02-01', '2027-01-01', null));
+        self::assertSame(OccurrencesRefused::InvalidRange, $facade->occurrences('2027-02-01', '2027-01-01'));
+        self::assertSame(OccurrencesRefused::InvalidRange, $facade->occurrences('2027-01-01', '2028-02-06'), 'At most 400 days.');
+        self::assertSame(OccurrencesRefused::DatabaseFailed, $facade->occurrences('2027-01-01', '2028-02-05'));
     }
 
-    public function testTheFailuresOfTheSemesterCalendarAreThoseOfTheFilter(): void
+    public function testAPageNeedsTheDatabaseAfterThePermission(): void
     {
-        $denied = self::facade([EventsPermission::View], new CalendarSemestersDenied(false));
-        $unavailable = self::facade([EventsPermission::View], CalendarSemestersUnavailable::Failed);
-
-        self::assertInstanceOf(SemestersDenied::class, $denied->semesters());
-        self::assertInstanceOf(EventsDenied::class, $denied->events('sem-1', null));
-        self::assertSame(SemestersUnavailable::Failed, $unavailable->semesters());
-        self::assertSame(EventsRefused::SemestersUnavailable, $unavailable->events('sem-1', null));
+        self::assertSame(EventPageRefused::DatabaseFailed, self::facade([EventsPermission::View])->eventPage('2027-01-16-kneipe'));
     }
 
     public function testAnUnreachableDatabaseIsAFailureOfTheFeed(): void
@@ -139,29 +139,31 @@ final class EventsFacadeTest extends TestCase
 
     /**
      * A facade whose database cannot be reached, for a user with the
-     * permissions, and a semester calendar that answers with the
-     * semesters.
+     * permissions.
      *
-     * @param list<EventsPermission>           $permissions
-     * @param array{}|CalendarSemestersFailure $semesters
+     * @param list<EventsPermission> $permissions
      */
-    private static function facade(array $permissions, array|CalendarSemestersFailure $semesters = []): EventsFacade
+    private static function facade(array $permissions): EventsFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), array_map(static fn (EventsPermission $permission): string => $permission->permissionName(), $permissions)));
+
+        return self::facadeFor($security);
+    }
+
+    /**
+     * A facade whose database cannot be reached, for a visitor without
+     * any permission.
+     */
+    private static function anonymousFacade(): EventsFacade
+    {
+        return self::facadeFor(new Security(new NullLogger()));
+    }
+
+    private static function facadeFor(Security $security): EventsFacade
+    {
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new EventsFacade($persistence, new FrozenClock(), $security, new NullLogger(), new readonly class($semesters) implements SemesterCalendar {
-            /**
-             * @param array{}|CalendarSemestersFailure $semesters
-             */
-            public function __construct(private array|CalendarSemestersFailure $semesters) {}
-
-            #[\NoDiscard]
-            public function semesters(): array|CalendarSemestersFailure
-            {
-                return $this->semesters;
-            }
-        });
+        return new EventsFacade($persistence, new FrozenClock(), $security, new NullLogger());
     }
 }

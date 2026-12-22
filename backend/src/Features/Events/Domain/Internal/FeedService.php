@@ -31,11 +31,13 @@ final readonly class FeedService
     ) {}
 
     /**
-     * The feed of the events from one year back onward; internal events
-     * only if the caller may see them.
+     * The feed of the events from one year back onward that the caller
+     * sees.
+     *
+     * @param \Closure(Event): bool $sees whether the caller sees the event
      */
     #[\NoDiscard]
-    public function feed(bool $withInternal): FeedFailure|string
+    public function feed(\Closure $sees): FeedFailure|string
     {
         $now = $this->clock->now();
         $events = $this->store->events(Calendar::plusDays($now, -365), null, []);
@@ -43,7 +45,7 @@ final readonly class FeedService
             return FeedFailure::DatabaseFailed;
         }
 
-        return Calendar::feed(array_values(array_filter($events, static fn (Event $event): bool => $withInternal || $event->isPublic)), $now);
+        return Calendar::feed(array_values(array_filter($events, $sees)), $now);
     }
 
     /**

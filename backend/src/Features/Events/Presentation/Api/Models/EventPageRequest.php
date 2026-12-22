@@ -7,12 +7,19 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Presentation\Api\Models;
 
 /**
- * Model of #/paths/~1v1~1events.semesters.list/post/requestBody/content/application~1json/schema.
+ * Model of #/components/schemas/EventPageRequest.
  */
-final readonly class SemestersListRequest implements \JsonSerializable
+final readonly class EventPageRequest implements \JsonSerializable
 {
+    public function __construct(
+        public string $slug,
+    ) {}
+
     public function jsonSerialize(): \stdClass
     {
-        return new \stdClass();
+        $data = new \stdClass();
+        $data->slug = $this->slug;
+
+        return $data;
     }
 }

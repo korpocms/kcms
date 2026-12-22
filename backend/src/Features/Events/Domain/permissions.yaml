@@ -4,9 +4,15 @@
 View:
   name: events.view
   label: Veranstaltungen ansehen
-  description: Interne Veranstaltungen sehen und abonnieren; öffentliche sieht jeder.
+  description: Öffentliche Veranstaltungen sehen und abonnieren.
+  alwaysGranted: true
+InternalView:
+  name: events.internal.view
+  label: Interne Veranstaltungen ansehen
+  description: Auch interne Veranstaltungen und die Verbindlichkeiten sehen und abonnieren.
+  implies: [View]
 Manage:
   name: events.manage
   label: Veranstaltungen verwalten
   description: Veranstaltungen und Verbindlichkeiten anlegen, ändern, absagen und löschen.
-  implies: [View]
+  implies: [InternalView, View]

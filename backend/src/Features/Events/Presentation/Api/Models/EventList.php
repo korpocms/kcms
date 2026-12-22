@@ -16,12 +16,14 @@ final readonly class EventList implements \JsonSerializable
      */
     public function __construct(
         public array $events,
+        public string $timeZone,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
         $data->events = $this->events;
+        $data->timeZone = $this->timeZone;
 
         return $data;
     }

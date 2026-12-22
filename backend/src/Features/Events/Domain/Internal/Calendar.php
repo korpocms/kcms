@@ -52,13 +52,13 @@ final class Calendar
     }
 
     /**
-     * The dates of the event that overlap the range, in order. A
-     * series skips its skipped dates.
+     * The dates of the event that overlap the range, in order, at most the
+     * limit. A series skips its skipped dates.
      *
      * @return DatesFailure|list<Occurrence>
      */
     #[\NoDiscard]
-    public static function dates(Event $event, \DateTimeImmutable $from, \DateTimeImmutable $to): array|DatesFailure
+    public static function dates(Event $event, \DateTimeImmutable $from, \DateTimeImmutable $to, int $limit = PHP_INT_MAX): array|DatesFailure
     {
         $calendar = new VCalendar(['PRODID' => self::PRODUCT]);
         $zone = InstanceTimeZone::zone();
@@ -73,7 +73,7 @@ final class Calendar
             $dates = new EventIterator($vevent, null, $zone);
             $dates->fastForward($from);
             $occurrences = [];
-            while ($dates->valid() && $dates->getDtStart() < $to) {
+            while ($dates->valid() && $dates->getDtStart() < $to && count($occurrences) < $limit) {
                 $occurrences[] = self::occurrence($event, $dates->getDtStart(), $dates->getDtEnd());
                 $dates->next();
             }
@@ -116,6 +116,15 @@ final class Calendar
     public static function dayOf(\DateTimeImmutable $time): string
     {
         return $time->setTimezone(InstanceTimeZone::zone())->format('Y-m-d');
+    }
+
+    /**
+     * The day of the date in the instance's time zone, in the form
+     * YYYY-MM-DD.
+     */
+    public static function dayOfOccurrence(Occurrence $occurrence): string
+    {
+        return $occurrence->event->allDay ? $occurrence->startsAt->format('Y-m-d') : self::dayOf($occurrence->startsAt);
     }
 
     /**

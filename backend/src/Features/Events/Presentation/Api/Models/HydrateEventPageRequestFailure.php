@@ -10,10 +10,10 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Result\PublicApi\Failure;
 
 /**
- * Request data that does not match #/paths/~1v1~1events.semesters.list/post/requestBody/content/application~1json/schema,
- * with every violation (ADR 032). Returned by SemestersListRequestHydrator::hydrate().
+ * Request data that does not match #/components/schemas/EventPageRequest,
+ * with every violation (ADR 032). Returned by EventPageRequestHydrator::hydrate().
  */
-final readonly class HydrateSemestersListRequestFailure implements Failure
+final readonly class HydrateEventPageRequestFailure implements Failure
 {
     /**
      * @param list<RequestViolation> $violations

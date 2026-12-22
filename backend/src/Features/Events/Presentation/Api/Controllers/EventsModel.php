@@ -5,15 +5,24 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Events\Domain\PublicApi\DateView;
+use Kcms\Features\Events\Domain\PublicApi\EventPageView;
 use Kcms\Features\Events\Domain\PublicApi\EventView;
 use Kcms\Features\Events\Domain\PublicApi\ObligationView;
+use Kcms\Features\Events\Domain\PublicApi\OccurrenceView;
 use Kcms\Features\Events\Domain\PublicApi\PersonalFeed;
 use Kcms\Features\Events\Presentation\Api\Models\Event;
 use Kcms\Features\Events\Presentation\Api\Models\EventObligation;
+use Kcms\Features\Events\Presentation\Api\Models\EventPage;
+use Kcms\Features\Events\Presentation\Api\Models\EventPageNextOccurrencesItem;
+use Kcms\Features\Events\Presentation\Api\Models\EventPageObligation;
+use Kcms\Features\Events\Presentation\Api\Models\EventPageRecurrence;
 use Kcms\Features\Events\Presentation\Api\Models\EventRecurrence;
 use Kcms\Features\Events\Presentation\Api\Models\EventsErrorCode;
 use Kcms\Features\Events\Presentation\Api\Models\FeedLinks;
 use Kcms\Features\Events\Presentation\Api\Models\Obligation;
+use Kcms\Features\Events\Presentation\Api\Models\Occurrence;
+use Kcms\Features\Events\Presentation\Api\Models\OccurrenceObligation;
 
 /**
  * Maps events, Verbindlichkeiten, feeds, and refused changes to the API
@@ -46,6 +55,54 @@ final class EventsModel
             null === $event->recurrence ? null : new EventRecurrence($event->recurrence->frequency, $event->recurrence->interval, $event->recurrence->until),
             $event->skippedDates,
             $event->sequence,
+        );
+    }
+
+    public static function occurrence(OccurrenceView $occurrence): Occurrence
+    {
+        $obligation = $occurrence->obligation;
+
+        return new Occurrence(
+            $occurrence->eventId,
+            $occurrence->slug,
+            $occurrence->date,
+            $occurrence->title,
+            $occurrence->description,
+            $occurrence->locationName,
+            $occurrence->address,
+            $occurrence->dressCode,
+            self::timestamp($occurrence->startsAt),
+            self::timestamp($occurrence->endsAt),
+            $occurrence->allDay,
+            $occurrence->isPublic,
+            $occurrence->cancelled,
+            null === $obligation ? null : new OccurrenceObligation($obligation->id, $obligation->displayName, $obligation->abbreviation),
+        );
+    }
+
+    public static function page(EventPageView $page): EventPage
+    {
+        $obligation = $page->obligation;
+        $recurrence = $page->recurrence;
+
+        return new EventPage(
+            $page->eventId,
+            $page->slug,
+            $page->title,
+            $page->description,
+            $page->locationName,
+            $page->address,
+            $page->dressCode,
+            self::timestamp($page->startsAt),
+            self::timestamp($page->endsAt),
+            $page->timeZone,
+            $page->allDay,
+            $page->isPublic,
+            $page->cancelled,
+            null === $obligation ? null : new EventPageObligation($obligation->id, $obligation->displayName, $obligation->abbreviation),
+            null === $recurrence ? null : new EventPageRecurrence($recurrence->frequency, $recurrence->interval, $recurrence->until),
+            $page->skippedDates,
+            array_map(static fn (DateView $date): EventPageNextOccurrencesItem => new EventPageNextOccurrencesItem($date->date, self::timestamp($date->startsAt), self::timestamp($date->endsAt)), $page->nextOccurrences),
         );
     }
 
@@ -122,9 +179,9 @@ final class EventsModel
         return Problem::businessError(EventsErrorCode::ObligationInUse->value, 'Events use this Verbindlichkeit.');
     }
 
-    public static function unknownSemester(): Problem
+    public static function invalidRange(): Problem
     {
-        return Problem::businessError(EventsErrorCode::UnknownSemester->value, 'No semester has this ID.');
+        return Problem::businessError(EventsErrorCode::InvalidRange->value, 'The range ends before it starts or is too long.');
     }
 
     private static function timestamp(\DateTimeImmutable $time): string

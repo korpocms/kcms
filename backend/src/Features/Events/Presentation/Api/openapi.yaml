@@ -6,7 +6,7 @@ paths:
       operationId: v1/events.list
       summary: List events.
       description: >-
-        Events that overlap the semester, or every event when semesterId is null, ordered by start. A search over title, location name, address, description, and dress code covers every semester and ignores semesterId. A repeating event counts while its repetition lasts. Needs events.view.
+        The events, or whole series, whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -28,7 +28,7 @@ paths:
           $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
         "422":
           description: >-
-            EventsErrorCode UnknownSemester: no semester has this ID.
+            EventsErrorCode InvalidRange: to is before from.
           content:
             application/problem+json:
               schema:
@@ -38,7 +38,7 @@ paths:
       operationId: v1/events.get
       summary: Get an event.
       description: >-
-        Needs events.view.
+        The event as the management area edits it. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -193,38 +193,76 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
-  /v1/events.semesters.list:
+  /v1/events.occurrences:
     post:
-      operationId: v1/events.semesters.list
-      summary: List the semesters for the filter.
+      operationId: v1/events.occurrences
+      summary: List the dates of the events.
       description: >-
-        Every semester, newest first, the one that includes today in the instance time zone, and that time zone. Needs events.view.
+        Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
+              $ref: "#/components/schemas/DayRange"
       responses:
         "200":
-          description: The result.
+          description: The dates.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EventSemesterList"
+                $ref: "#/components/schemas/OccurrenceList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode InvalidRange: to is before from, or the range spans more than 400 days.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.page:
+    post:
+      operationId: v1/events.page
+      summary: Get the page of an event.
+      description: >-
+        The event with the slug, if the caller sees it, with its next dates. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventPageRequest"
+      responses:
+        "200":
+          description: The event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event the caller sees has this slug.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/events.obligations.list:
     post:
       operationId: v1/events.obligations.list
       summary: List the Verbindlichkeiten.
       description: >-
-        Every Verbindlichkeit by sort order and name. Needs events.view.
+        Every Verbindlichkeit by sort order and name. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -339,7 +377,7 @@ paths:
       operationId: v1/events.feed.get
       summary: Get the calendar feeds.
       description: >-
-        The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. Needs events.view.
+        The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. The personal feed shows the events the account may see. Needs a session and events.view, which every account holds.
       requestBody:
         required: true
         content:
@@ -365,7 +403,7 @@ paths:
       operationId: v1/events.feed.renew
       summary: Renew the personal calendar feed.
       description: >-
-        Replaces the caller's personal feed URL at once; the old one stops working. Needs events.view.
+        Replaces the caller's personal feed URL at once; the old one stops working. Needs a session and events.view, which every account holds.
       requestBody:
         required: true
         content:
@@ -431,7 +469,7 @@ components:
         - NotRepeating
         - OutsideSeries
         - ObligationInUse
-        - UnknownSemester
+        - InvalidRange
     EventsDone:
       type: object
       description: The operation succeeded.
@@ -440,12 +478,14 @@ components:
       type: object
       description: Which events to list.
       properties:
-        semesterId:
-          type:
-            - string
-            - "null"
-          description: The semester whose events to list, or null for every event.
-          maxLength: 36
+        from:
+          type: string
+          format: date
+          description: The first day, in the instance time zone.
+        to:
+          type: string
+          format: date
+          description: The day after the last day, in the instance time zone.
         search:
           type:
             - string
@@ -453,8 +493,34 @@ components:
           description: Words that each must occur in the title, location name, address, description, or dress code, ignoring case; null or blank for no search.
           maxLength: 200
       required:
-        - semesterId
+        - from
+        - to
         - search
+      additionalProperties: false
+    DayRange:
+      type: object
+      description: The days from from to before to, in the instance time zone.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+      required:
+        - from
+        - to
+      additionalProperties: false
+    EventPageRequest:
+      type: object
+      description: Names the page of one event.
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 250
+      required:
+        - slug
       additionalProperties: false
     EventReference:
       type: object
@@ -587,8 +653,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Event"
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited.
       required:
         - events
+        - timeZone
       additionalProperties: false
     Event:
       type: object
@@ -696,43 +766,216 @@ components:
         - skippedDates
         - sequence
       additionalProperties: false
-    EventSemesterList:
+    OccurrenceList:
       type: object
-      description: The semesters to filter events by.
+      description: The dates of the events the caller sees.
       properties:
-        semesters:
+        occurrences:
           type: array
+          items:
+            $ref: "#/components/schemas/Occurrence"
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin, in which dates are shown.
+        canSeeInternal:
+          type: boolean
+          description: Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included.
+      required:
+        - occurrences
+        - timeZone
+        - canSeeInternal
+      additionalProperties: false
+    Occurrence:
+      type: object
+      description: >-
+        One date of an event: the event itself, or one date of a series.
+        For an all-day event startsAt and endsAt are midnight of the first
+        and the last day in the instance time zone.
+      properties:
+        eventId:
+          type: string
+        slug:
+          type: string
+        date:
+          type: string
+          format: date
+          description: The day of this date in the instance time zone.
+        title:
+          type: string
+        description:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+          description: Empty for the house of the Verbindung.
+        dressCode:
+          type: string
+          description: Empty for none.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        isPublic:
+          type: boolean
+        cancelled:
+          type: boolean
+        obligation:
+          type:
+            - object
+            - "null"
+          description: The Verbindlichkeit, or null for a caller without events.internal.view, for whom it is member information.
+          properties:
+            id:
+              type: string
+            displayName:
+              type: string
+            abbreviation:
+              type: string
+          required:
+            - id
+            - displayName
+            - abbreviation
+          additionalProperties: false
+      required:
+        - eventId
+        - slug
+        - date
+        - title
+        - description
+        - locationName
+        - address
+        - dressCode
+        - startsAt
+        - endsAt
+        - allDay
+        - isPublic
+        - cancelled
+        - obligation
+      additionalProperties: false
+    EventPage:
+      type: object
+      description: >-
+        The page of an event or a whole series, with its next dates. Show
+        times in timeZone. For an all-day event startsAt and endsAt are
+        midnight of the first and the last day in timeZone.
+      properties:
+        eventId:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+          description: Empty for the house of the Verbindung.
+        dressCode:
+          type: string
+          description: Empty for none.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        allDay:
+          type: boolean
+        isPublic:
+          type: boolean
+        cancelled:
+          type: boolean
+        obligation:
+          type:
+            - object
+            - "null"
+          description: The Verbindlichkeit, or null for a caller without events.internal.view, for whom it is member information.
+          properties:
+            id:
+              type: string
+            displayName:
+              type: string
+            abbreviation:
+              type: string
+          required:
+            - id
+            - displayName
+            - abbreviation
+          additionalProperties: false
+        recurrence:
+          type:
+            - object
+            - "null"
+          description: How the event repeats, or null for a single event.
+          properties:
+            frequency:
+              type: string
+              enum:
+                - daily
+                - weekly
+                - monthly
+            interval:
+              type: integer
+            until:
+              type: string
+              format: date
+          required:
+            - frequency
+            - interval
+            - until
+          additionalProperties: false
+        skippedDates:
+          type: array
+          items:
+            type: string
+            format: date
+        nextOccurrences:
+          type: array
+          description: Up to five dates from today on, in order; empty when none is left.
           items:
             type: object
             properties:
-              id:
-                type: string
-              displayName:
-                type: string
-              startsOn:
+              date:
                 type: string
                 format: date
-              endsOn:
+              startsAt:
                 type: string
-                format: date
+                format: date-time
+              endsAt:
+                type: string
+                format: date-time
             required:
-              - id
-              - displayName
-              - startsOn
-              - endsOn
+              - date
+              - startsAt
+              - endsAt
             additionalProperties: false
-        currentSemesterId:
-          type:
-            - string
-            - "null"
-          description: The semester that includes today, or null.
-        timeZone:
-          type: string
-          description: The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited; the same as every event's timeZone.
       required:
-        - semesters
-        - currentSemesterId
+        - eventId
+        - slug
+        - title
+        - description
+        - locationName
+        - address
+        - dressCode
+        - startsAt
+        - endsAt
         - timeZone
+        - allDay
+        - isPublic
+        - cancelled
+        - obligation
+        - recurrence
+        - skippedDates
+        - nextOccurrences
       additionalProperties: false
     ObligationReference:
       type: object

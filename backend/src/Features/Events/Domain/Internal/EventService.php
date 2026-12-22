@@ -12,6 +12,7 @@ use Kcms\Features\Events\Domain\Model\Occurrence;
 use Kcms\Features\Events\Domain\Ports\DeleteEventFailure as StoreDeleteEventFailure;
 use Kcms\Features\Events\Domain\Ports\EventsFailure as StoreEventsFailure;
 use Kcms\Features\Events\Domain\Ports\EventStore;
+use Kcms\Features\Events\Domain\Ports\FindEventBySlugFailure;
 use Kcms\Features\Events\Domain\Ports\FindEventFailure;
 use Kcms\Features\Events\Domain\Ports\FindObligationFailure;
 use Kcms\Features\Events\Domain\Ports\SaveEventFailure as StoreSaveEventFailure;
@@ -31,18 +32,26 @@ final readonly class EventService
     ) {}
 
     /**
-     * The events in the range, or every event without one. A search
-     * ignores the range.
+     * The events whose first day in the instance's time zone lies from the
+     * first day to before the last, or those a search finds among all.
+     *
+     * @param string $from the first day, in the form YYYY-MM-DD
+     * @param string $to   the day after the last day, in the form YYYY-MM-DD
      *
      * @return EventsFailure|list<Event> ordered by start
      */
     #[\NoDiscard]
-    public function events(?\DateTimeImmutable $from, ?\DateTimeImmutable $to, string $search): array|EventsFailure
+    public function events(string $from, string $to, string $search): array|EventsFailure
     {
         $words = preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $events = [] === $words ? $this->store->events($from, $to, []) : $this->store->events(null, null, $words);
+        $events = [] === $words ? $this->store->events(Calendar::startOfDay($from), Calendar::startOfDay($to), []) : $this->store->events(null, null, $words);
+        if ($events instanceof StoreEventsFailure) {
+            return EventsFailure::DatabaseFailed;
+        }
 
-        return $events instanceof StoreEventsFailure ? EventsFailure::DatabaseFailed : $events;
+        // The store selects every event that reaches into the range; only
+        // those that start in it count.
+        return [] !== $words ? $events : array_values(array_filter($events, static fn (Event $event): bool => Calendar::firstDay($event) >= $from && Calendar::firstDay($event) < $to));
     }
 
     #[\NoDiscard]
@@ -53,6 +62,20 @@ final readonly class EventService
             return match ($event) {
                 FindEventFailure::NotFound => EventFailure::UnknownEvent,
                 FindEventFailure::DatabaseFailed => EventFailure::DatabaseFailed,
+            };
+        }
+
+        return $event;
+    }
+
+    #[\NoDiscard]
+    public function eventBySlug(string $slug): Event|EventBySlugFailure
+    {
+        $event = $this->store->findEventBySlug($slug);
+        if ($event instanceof FindEventBySlugFailure) {
+            return match ($event) {
+                FindEventBySlugFailure::NotFound => EventBySlugFailure::UnknownEvent,
+                FindEventBySlugFailure::DatabaseFailed => EventBySlugFailure::DatabaseFailed,
             };
         }
 
@@ -270,6 +293,27 @@ final readonly class EventService
         usort($occurrences, static fn (Occurrence $a, Occurrence $b): int => $a->startsAt <=> $b->startsAt);
 
         return $occurrences;
+    }
+
+    /**
+     * The next dates of the event that end after the start of today in the
+     * instance's time zone, at most the limit.
+     *
+     * @return list<Occurrence>|UpcomingFailure
+     */
+    #[\NoDiscard]
+    public function upcoming(Event $event, int $limit): array|UpcomingFailure
+    {
+        $today = Calendar::startOfDay(Calendar::dayOf($this->clock->now()));
+        $last = null === $event->recurrence ? $event->endsAt : Calendar::startOfDay($event->recurrence->until);
+        $dates = Calendar::dates($event, $today, Calendar::plusDays(max($last, $today), 2), $limit);
+        if ($dates instanceof DatesFailure) {
+            $this->logger->error('Event dates not expanded', ['failure' => $dates, 'event' => $event->id]);
+
+            return UpcomingFailure::TooManyOccurrences;
+        }
+
+        return $dates;
     }
 
     /**

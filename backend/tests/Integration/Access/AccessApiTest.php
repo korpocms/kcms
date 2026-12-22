@@ -82,13 +82,13 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(200, $logout->status);
         self::assertStringStartsWith('__Host-kcms-session=; Max-Age=0; Path=/', $logout->header('Set-Cookie') ?? '');
 
-        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [], $token)));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [], $token)));
     }
 
     public function testWithoutASessionTheCallerIsAVisitor(): void
     {
-        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [])));
-        self::assertSame(['user' => null, 'permissions' => ['registration.requests.submit']], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [])));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
     }
 
     public function testALoginReplacesTheSessionItWasSentWith(): void

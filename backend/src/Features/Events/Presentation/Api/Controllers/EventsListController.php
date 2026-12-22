@@ -18,7 +18,7 @@ use Kcms\Features\Events\Presentation\Api\Models\EventsListRequestHydrator;
 use Kcms\Features\Events\Presentation\Api\Models\HydrateEventsListRequestFailure;
 
 /**
- * v1/events.list: the events of a semester, all events, or the ones a search finds.
+ * v1/events.list: the events that start in a range of days, or the ones a search finds.
  */
 final readonly class EventsListController implements OperationHandler
 {
@@ -35,13 +35,12 @@ final readonly class EventsListController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $result = $this->events->events($input->semesterId, $input->search);
+        $result = $this->events->events($input->from, $input->to, $input->search);
         if ($result instanceof EventsFailure) {
             $problem = match (true) {
                 $result instanceof EventsDenied => Problem::permissionDenied($result->principalIsAnonymous),
                 $result instanceof EventsRefused => match ($result) {
-                    EventsRefused::UnknownSemester => EventsModel::unknownSemester(),
-                    EventsRefused::SemestersUnavailable => Problem::internalError(),
+                    EventsRefused::InvalidRange => EventsModel::invalidRange(),
                     EventsRefused::DatabaseFailed => Problem::internalError(),
                 },
             };
@@ -49,6 +48,6 @@ final readonly class EventsListController implements OperationHandler
             return $problem->toResponse();
         }
 
-        return Response::model(new EventList(array_map(EventsModel::event(...), $result)));
+        return Response::model(new EventList(array_map(EventsModel::event(...), $result->events), $result->timeZone));
     }
 }

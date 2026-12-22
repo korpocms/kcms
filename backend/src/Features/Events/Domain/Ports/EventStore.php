@@ -27,6 +27,9 @@ interface EventStore
     public function findEvent(string $id): Event|FindEventFailure;
 
     #[\NoDiscard]
+    public function findEventBySlug(string $slug): Event|FindEventBySlugFailure;
+
+    #[\NoDiscard]
     public function slugTaken(string $slug): bool|SlugTakenFailure;
 
     /**

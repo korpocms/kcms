@@ -14,6 +14,7 @@ use Kcms\Core\Security\PublicApi\Permission;
 enum EventsPermission: string implements Permission
 {
     case View = 'events.view';
+    case InternalView = 'events.internal.view';
     case Manage = 'events.manage';
 
     public function permissionName(): string
@@ -26,7 +27,10 @@ enum EventsPermission: string implements Permission
      */
     public function isAlwaysGranted(): bool
     {
-        return false;
+        return match ($this) {
+            self::View => true,
+            default => false,
+        };
     }
 
     /**
@@ -34,7 +38,7 @@ enum EventsPermission: string implements Permission
      */
     public static function alwaysGranted(): array
     {
-        return [];
+        return array_values(array_filter(self::cases(), static fn (self $permission): bool => $permission->isAlwaysGranted()));
     }
 
     /**
@@ -44,6 +48,7 @@ enum EventsPermission: string implements Permission
     {
         return match ($this) {
             self::View => 'Veranstaltungen ansehen',
+            self::InternalView => 'Interne Veranstaltungen ansehen',
             self::Manage => 'Veranstaltungen verwalten',
         };
     }
@@ -54,7 +59,8 @@ enum EventsPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Interne Veranstaltungen sehen und abonnieren; öffentliche sieht jeder.',
+            self::View => 'Öffentliche Veranstaltungen sehen und abonnieren.',
+            self::InternalView => 'Auch interne Veranstaltungen und die Verbindlichkeiten sehen und abonnieren.',
             self::Manage => 'Veranstaltungen und Verbindlichkeiten anlegen, ändern, absagen und löschen.',
         };
     }
@@ -75,7 +81,8 @@ enum EventsPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::Manage => [self::View],
+            self::InternalView => [self::View],
+            self::Manage => [self::InternalView, self::View],
             default => [],
         };
     }

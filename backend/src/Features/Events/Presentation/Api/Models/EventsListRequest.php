@@ -12,14 +12,16 @@ namespace Kcms\Features\Events\Presentation\Api\Models;
 final readonly class EventsListRequest implements \JsonSerializable
 {
     public function __construct(
-        public ?string $semesterId,
+        public string $from,
+        public string $to,
         public ?string $search,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
-        $data->semesterId = $this->semesterId;
+        $data->from = $this->from;
+        $data->to = $this->to;
         $data->search = $this->search;
 
         return $data;

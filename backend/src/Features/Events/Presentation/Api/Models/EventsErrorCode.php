@@ -19,5 +19,5 @@ enum EventsErrorCode: int
     case NotRepeating = 6;
     case OutsideSeries = 7;
     case ObligationInUse = 8;
-    case UnknownSemester = 9;
+    case InvalidRange = 9;
 }

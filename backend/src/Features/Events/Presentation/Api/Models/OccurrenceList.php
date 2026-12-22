@@ -7,25 +7,25 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Presentation\Api\Models;
 
 /**
- * Model of #/components/schemas/EventSemesterList.
+ * Model of #/components/schemas/OccurrenceList.
  */
-final readonly class EventSemesterList implements \JsonSerializable
+final readonly class OccurrenceList implements \JsonSerializable
 {
     /**
-     * @param list<EventSemesterListSemestersItem> $semesters
+     * @param list<Occurrence> $occurrences
      */
     public function __construct(
-        public array $semesters,
-        public ?string $currentSemesterId,
+        public array $occurrences,
         public string $timeZone,
+        public bool $canSeeInternal,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
-        $data->semesters = $this->semesters;
-        $data->currentSemesterId = $this->currentSemesterId;
+        $data->occurrences = $this->occurrences;
         $data->timeZone = $this->timeZone;
+        $data->canSeeInternal = $this->canSeeInternal;
 
         return $data;
     }

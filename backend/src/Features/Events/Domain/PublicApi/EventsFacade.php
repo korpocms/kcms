@@ -9,16 +9,12 @@ use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
-use Kcms\Features\Events\Domain\Extensions\CalendarSemester;
-use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
-use Kcms\Features\Events\Domain\Extensions\SemestersDenied as CalendarSemestersDenied;
-use Kcms\Features\Events\Domain\Extensions\SemestersFailure as CalendarSemestersFailure;
-use Kcms\Features\Events\Domain\Extensions\SemestersUnavailable as CalendarSemestersUnavailable;
 use Kcms\Features\Events\Domain\Internal\Assembly\EventsAssembly;
 use Kcms\Features\Events\Domain\Internal\Calendar;
 use Kcms\Features\Events\Domain\Internal\DeleteEventFailure as ServiceDeleteEventFailure;
 use Kcms\Features\Events\Domain\Internal\DeleteObligationFailure as ServiceDeleteObligationFailure;
 use Kcms\Features\Events\Domain\Internal\DuplicateEventFailure as ServiceDuplicateEventFailure;
+use Kcms\Features\Events\Domain\Internal\EventBySlugFailure;
 use Kcms\Features\Events\Domain\Internal\EventFailure as ServiceEventFailure;
 use Kcms\Features\Events\Domain\Internal\EventsFailure as ServiceEventsFailure;
 use Kcms\Features\Events\Domain\Internal\FeedAccountFailure as ServiceFeedAccountFailure;
@@ -31,6 +27,7 @@ use Kcms\Features\Events\Domain\Internal\ReorderObligationsFailure as ServiceReo
 use Kcms\Features\Events\Domain\Internal\SaveEventFailure as ServiceSaveEventFailure;
 use Kcms\Features\Events\Domain\Internal\SaveObligationFailure as ServiceSaveObligationFailure;
 use Kcms\Features\Events\Domain\Internal\SetSkippedFailure as ServiceSetSkippedFailure;
+use Kcms\Features\Events\Domain\Internal\UpcomingFailure;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\EventDraft;
 use Kcms\Features\Events\Domain\Model\FeedAccess;
@@ -42,16 +39,23 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Events, their Verbindlichkeiten, and the calendar feeds (PRD 007,
- * ADR 038). Managing needs events.manage, reading in the management area
- * events.view.
+ * ADR 038). The management area needs events.manage.
  *
- * Who sees which event is decided in one place, seesInternal(): public
- * events everyone, internal ones only a principal with events.view. The
- * feeds and the dates for the website follow it for the principal of the
- * request, which App/Composition sets.
+ * Who sees which event is decided in one place, sees(): public events a
+ * principal with events.view, which every principal holds, internal ones
+ * only one with events.internal.view. The dates, the event pages, and the
+ * feeds follow it for the principal of the request, which App/Composition
+ * sets. An event the principal may not see answers like a missing one
+ * (ADR 039).
  */
 final class EventsFacade
 {
+    /** The longest range of days whose dates are listed at once. */
+    private const int MAX_RANGE_DAYS = 400;
+
+    /** How many next dates an event page shows. */
+    private const int NEXT_DATES = 5;
+
     private ?EventsAssembly $assembly = null;
 
     public function __construct(
@@ -59,38 +63,26 @@ final class EventsFacade
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
-        private readonly SemesterCalendar $semesters,
     ) {}
 
     /**
-     * The events that overlap the semester, or every event without one, by
-     * start. A search covers every semester; each of its words must occur
-     * in the title, location name, address, description, or dress code.
+     * The events whose first day in the instance's time zone lies from the
+     * first day to before the last, by start, for the management area. A
+     * search covers every event; each of its words must occur in the
+     * title, location name, address, description, or dress code.
      *
-     * @return EventsFailure|list<EventView>
+     * @param string $from the first day, in the form YYYY-MM-DD
+     * @param string $to   the day after the last day, in the form YYYY-MM-DD
      */
     #[\NoDiscard]
-    public function events(?string $semesterId, ?string $search): array|EventsFailure
+    public function events(string $from, string $to, ?string $search): EventSelection|EventsFailure
     {
-        $denied = $this->security->require(EventsPermission::View);
+        $denied = $this->security->require(EventsPermission::Manage);
         if (null !== $denied) {
             return new EventsDenied($denied->principalIsAnonymous);
         }
-        [$from, $to] = [null, null];
-        if (null !== $semesterId && '' === trim($search ?? '')) {
-            $semesters = $this->semesters->semesters();
-            if ($semesters instanceof CalendarSemestersFailure) {
-                return match (true) {
-                    $semesters instanceof CalendarSemestersDenied => new EventsDenied($semesters->principalIsAnonymous),
-                    $semesters instanceof CalendarSemestersUnavailable => EventsRefused::SemestersUnavailable,
-                };
-            }
-            $semester = array_find($semesters, static fn (CalendarSemester $semester): bool => $semester->id === $semesterId);
-            if (null === $semester) {
-                return EventsRefused::UnknownSemester;
-            }
-            $from = Calendar::startOfDay($semester->startsOn);
-            $to = Calendar::plusDays(Calendar::startOfDay($semester->endsOn), 1);
+        if ($to < $from) {
+            return EventsRefused::InvalidRange;
         }
         $events = $this->assembly()->events()->events($from, $to, $search ?? '');
         if ($events instanceof ServiceEventsFailure) {
@@ -98,13 +90,13 @@ final class EventsFacade
         }
         $views = $this->views($events);
 
-        return null === $views ? EventsRefused::DatabaseFailed : $views;
+        return null === $views ? EventsRefused::DatabaseFailed : new EventSelection($views, InstanceTimeZone::NAME);
     }
 
     #[\NoDiscard]
     public function event(string $id): EventFailure|EventView
     {
-        $denied = $this->security->require(EventsPermission::View);
+        $denied = $this->security->require(EventsPermission::Manage);
         if (null !== $denied) {
             return new EventDenied($denied->principalIsAnonymous);
         }
@@ -236,41 +228,12 @@ final class EventsFacade
     }
 
     /**
-     * The semesters to filter events by, newest first, and the one that
-     * includes today in the instance's time zone. Needs events.view and
-     * whatever the semester calendar needs.
-     */
-    #[\NoDiscard]
-    public function semesters(): SemesterChoices|SemestersFailure
-    {
-        $denied = $this->security->require(EventsPermission::View);
-        if (null !== $denied) {
-            return new SemestersDenied($denied->principalIsAnonymous);
-        }
-        $semesters = $this->semesters->semesters();
-        if ($semesters instanceof CalendarSemestersFailure) {
-            return match (true) {
-                $semesters instanceof CalendarSemestersDenied => new SemestersDenied($semesters->principalIsAnonymous),
-                $semesters instanceof CalendarSemestersUnavailable => SemestersUnavailable::Failed,
-            };
-        }
-        $today = Calendar::dayOf($this->clock->now());
-        $current = array_find($semesters, static fn (CalendarSemester $semester): bool => $semester->startsOn <= $today && $semester->endsOn >= $today);
-
-        return new SemesterChoices(
-            array_map(static fn (CalendarSemester $semester): SemesterChoice => new SemesterChoice($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn), $semesters),
-            $current?->id,
-            InstanceTimeZone::NAME,
-        );
-    }
-
-    /**
      * @return list<ObligationView>|ObligationsFailure by sort order and display name
      */
     #[\NoDiscard]
     public function obligations(): array|ObligationsFailure
     {
-        $denied = $this->security->require(EventsPermission::View);
+        $denied = $this->security->require(EventsPermission::Manage);
         if (null !== $denied) {
             return new ObligationsDenied($denied->principalIsAnonymous);
         }
@@ -347,7 +310,7 @@ final class EventsFacade
 
     /**
      * The caller's personal feed, created with its token on first use. The
-     * token is returned only then.
+     * token is returned only then. Needs a session.
      */
     #[\NoDiscard]
     public function personalFeed(): PersonalFeed|PersonalFeedFailure
@@ -413,60 +376,169 @@ final class EventsFacade
 
     /**
      * The iCalendar feed of the events from one year back onward that the
-     * principal sees: public events for everyone, internal ones too with
-     * events.view.
+     * principal sees. A principal without events.view gets an empty feed.
      */
     #[Unprotected]
     #[\NoDiscard]
     public function feed(): FeedFailure|string
     {
-        $feed = $this->assembly()->feeds()->feed($this->seesInternal());
+        $feed = $this->assembly()->feeds()->feed($this->sees(...));
 
         return $feed instanceof ServiceFeedFailure ? FeedFailure::DatabaseFailed : $feed;
     }
 
     /**
-     * The dates of the events in the range that the principal sees, by
-     * start, for the website's list and calendar.
+     * The dates that start from the first day to before the last in the
+     * instance's time zone, of the events the principal sees, by start.
+     * Skipped dates are left out.
      *
-     * @return list<OccurrenceView>|OccurrencesFailure
+     * @param string $from the first day, in the form YYYY-MM-DD
+     * @param string $to   the day after the last day, in the form YYYY-MM-DD, at most 400 days later
      */
-    #[Unprotected]
     #[\NoDiscard]
-    public function occurrences(\DateTimeImmutable $from, \DateTimeImmutable $to): array|OccurrencesFailure
+    public function occurrences(string $from, string $to): OccurrenceSelection|OccurrencesFailure
     {
-        $occurrences = $this->assembly()->events()->occurrences($from, $to);
+        $denied = $this->security->require(EventsPermission::View);
+        if (null !== $denied) {
+            return new OccurrencesDenied($denied->principalIsAnonymous);
+        }
+        $utc = new \DateTimeZone('UTC');
+        $days = Calendar::day($from, $utc)->diff(Calendar::day($to, $utc));
+        if (1 === $days->invert || $days->days > self::MAX_RANGE_DAYS) {
+            return OccurrencesRefused::InvalidRange;
+        }
+        $occurrences = $this->assembly()->events()->occurrences(Calendar::startOfDay($from), Calendar::startOfDay($to));
         if ($occurrences instanceof ServiceOccurrencesFailure) {
             return match ($occurrences) {
-                ServiceOccurrencesFailure::TooManyOccurrences => OccurrencesFailure::TooManyOccurrences,
-                ServiceOccurrencesFailure::DatabaseFailed => OccurrencesFailure::DatabaseFailed,
+                ServiceOccurrencesFailure::TooManyOccurrences => OccurrencesRefused::TooManyOccurrences,
+                ServiceOccurrencesFailure::DatabaseFailed => OccurrencesRefused::DatabaseFailed,
             };
         }
-        $internal = $this->seesInternal();
-        $visible = array_values(array_filter($occurrences, static fn (Occurrence $occurrence): bool => $internal || $occurrence->event->isPublic));
-        $events = $this->views(array_map(static fn (Occurrence $occurrence): Event => $occurrence->event, $visible));
-        if (null === $events) {
-            return OccurrencesFailure::DatabaseFailed;
+        $obligations = $this->obligationsById();
+        if (null === $obligations) {
+            return OccurrencesRefused::DatabaseFailed;
         }
-
-        return array_map(
-            static fn (Occurrence $occurrence, EventView $event): OccurrenceView => new OccurrenceView(
-                $event,
+        $internal = $this->seesInternal();
+        $views = [];
+        foreach ($occurrences as $occurrence) {
+            $event = $occurrence->event;
+            $date = Calendar::dayOfOccurrence($occurrence);
+            // The store selects whole series; a date before the range is not in it.
+            if (!$this->sees($event) || $date < $from || $date >= $to) {
+                continue;
+            }
+            $views[] = new OccurrenceView(
+                $event->id,
+                $event->slug,
+                $date,
+                $event->title,
+                $event->description,
+                $event->locationName,
+                $event->address,
+                $event->dressCode,
                 $event->allDay ? Calendar::startOfDay($occurrence->startsAt->format('Y-m-d')) : $occurrence->startsAt,
                 $event->allDay ? Calendar::startOfDay($occurrence->endsAt->format('Y-m-d')) : $occurrence->endsAt,
+                $event->allDay,
+                $event->isPublic,
+                null !== $event->cancelledAt,
+                $internal ? $obligations[$event->obligationId] ?? null : null,
+            );
+        }
+
+        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal);
+    }
+
+    /**
+     * The page of the event with the slug, with up to five dates from today
+     * on. An event the principal may not see answers like a missing one.
+     */
+    #[\NoDiscard]
+    public function eventPage(string $slug): EventPageFailure|EventPageView
+    {
+        $denied = $this->security->require(EventsPermission::View);
+        if (null !== $denied) {
+            return new EventPageDenied($denied->principalIsAnonymous);
+        }
+        $events = $this->assembly()->events();
+        $event = $events->eventBySlug($slug);
+        if ($event instanceof EventBySlugFailure) {
+            return match ($event) {
+                EventBySlugFailure::UnknownEvent => EventPageRefused::UnknownEvent,
+                EventBySlugFailure::DatabaseFailed => EventPageRefused::DatabaseFailed,
+            };
+        }
+        if (!$this->sees($event)) {
+            return EventPageRefused::UnknownEvent;
+        }
+        $upcoming = $events->upcoming($event, self::NEXT_DATES);
+        if ($upcoming instanceof UpcomingFailure) {
+            return EventPageRefused::TooManyOccurrences;
+        }
+        $view = $this->views([$event])[0] ?? null;
+        if (null === $view) {
+            return EventPageRefused::DatabaseFailed;
+        }
+
+        return new EventPageView(
+            $view->id,
+            $view->slug,
+            $view->title,
+            $view->description,
+            $view->locationName,
+            $view->address,
+            $view->dressCode,
+            $view->startsAt,
+            $view->endsAt,
+            $view->timeZone,
+            $view->allDay,
+            $view->isPublic,
+            $view->cancelled,
+            $this->seesInternal() ? $view->obligation : null,
+            $view->recurrence,
+            $view->skippedDates,
+            array_map(
+                static fn (Occurrence $occurrence): DateView => new DateView(
+                    Calendar::dayOfOccurrence($occurrence),
+                    $event->allDay ? Calendar::startOfDay($occurrence->startsAt->format('Y-m-d')) : $occurrence->startsAt,
+                    $event->allDay ? Calendar::startOfDay($occurrence->endsAt->format('Y-m-d')) : $occurrence->endsAt,
+                ),
+                $upcoming,
             ),
-            $visible,
-            $events,
         );
     }
 
     /**
-     * Whether the principal sees internal events: the one visibility rule
-     * of events (ADR 038).
+     * Whether the principal sees the event: the one visibility rule of
+     * events (ADR 038). Public events need events.view, internal ones
+     * events.internal.view.
      */
+    private function sees(Event $event): bool
+    {
+        return $this->security->principal()->holds(EventsPermission::View) && ($event->isPublic || $this->seesInternal());
+    }
+
     private function seesInternal(): bool
     {
-        return $this->security->principal()->holds(EventsPermission::View);
+        return $this->security->principal()->holds(EventsPermission::InternalView);
+    }
+
+    /**
+     * The Verbindlichkeiten by ID, or null if they could not be read.
+     *
+     * @return null|array<string, ObligationView>
+     */
+    private function obligationsById(): ?array
+    {
+        $obligations = $this->assembly()->obligations()->obligations();
+        if ($obligations instanceof ServiceObligationsFailure) {
+            return null;
+        }
+        $byId = [];
+        foreach ($obligations as $obligation) {
+            $byId[$obligation->id] = self::obligationView($obligation);
+        }
+
+        return $byId;
     }
 
     /**
@@ -479,13 +551,9 @@ final class EventsFacade
      */
     private function views(array $events): ?array
     {
-        $obligations = $this->assembly()->obligations()->obligations();
-        if ($obligations instanceof ServiceObligationsFailure) {
+        $byId = $this->obligationsById();
+        if (null === $byId) {
             return null;
-        }
-        $byId = [];
-        foreach ($obligations as $obligation) {
-            $byId[$obligation->id] = self::obligationView($obligation);
         }
         $views = [];
         foreach ($events as $event) {

@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class EventsListRequestHydrator
 {
-    private const array PROPERTIES = ['semesterId', 'search'];
+    private const array PROPERTIES = ['from', 'to', 'search'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -53,20 +53,37 @@ final class EventsListRequestHydrator
             }
         }
 
-        $semesterIdValue = null;
-        if (array_key_exists('semesterId', $input)) {
-            if (is_string($input['semesterId'])) {
-                $semesterIdValue = $input['semesterId'];
-                if (mb_strlen($semesterIdValue) > 36) {
-                    $violations[] = new RequestViolation($pointer.'/semesterId', 'must be at most 36 characters long');
+        $fromValue = null;
+        if (array_key_exists('from', $input)) {
+            if (is_string($input['from'])) {
+                $fromValue = $input['from'];
+                if (1 !== preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $fromValue, $match1) || !checkdate((int) $match1[2], (int) $match1[3], (int) $match1[1])) {
+                    $violations[] = new RequestViolation($pointer.'/from', 'must be a date in the form YYYY-MM-DD');
                     $valid = false;
                 }
-            } elseif (null !== $input['semesterId']) {
-                $violations[] = new RequestViolation($pointer.'/semesterId', 'must be a string or null');
+            } else {
+                $violations[] = new RequestViolation($pointer.'/from', 'must be a string');
                 $valid = false;
             }
         } else {
-            $violations[] = new RequestViolation($pointer.'/semesterId', 'is required');
+            $violations[] = new RequestViolation($pointer.'/from', 'is required');
+            $valid = false;
+        }
+
+        $toValue = null;
+        if (array_key_exists('to', $input)) {
+            if (is_string($input['to'])) {
+                $toValue = $input['to'];
+                if (1 !== preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $toValue, $match2) || !checkdate((int) $match2[2], (int) $match2[3], (int) $match2[1])) {
+                    $violations[] = new RequestViolation($pointer.'/to', 'must be a date in the form YYYY-MM-DD');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/to', 'must be a string');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/to', 'is required');
             $valid = false;
         }
 
@@ -92,7 +109,8 @@ final class EventsListRequestHydrator
         }
 
         return new EventsListRequest(
-            semesterId: $semesterIdValue,
+            from: $fromValue,
+            to: $toValue,
             search: $searchValue,
         );
     }

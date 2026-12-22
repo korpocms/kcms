@@ -10,6 +10,7 @@ use Kcms\Features\Events\Domain\Internal\SetSkippedFailure;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\EventDraft;
 use Kcms\Features\Events\Domain\Model\Frequency;
+use Kcms\Features\Events\Domain\Model\Occurrence;
 use Kcms\Features\Events\Domain\Model\Recurrence;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
 use Kcms\Tests\Unit\Features\Events\Fakes\InMemoryEventStore;
@@ -111,6 +112,20 @@ final class EventServiceTest extends TestCase
         self::assertNotSame($original->id, $copy->id);
         self::assertSame('2027-01-16-weihnachtskneipe-2', $copy->slug);
         self::assertSame([null, [], 0], [$copy->cancelledAt, $copy->skippedDates, $copy->sequence]);
+    }
+
+    public function testTheNextDatesStartToday(): void
+    {
+        // The clock stands at 2026-12-21 12:00 UTC.
+        $series = $this->saved(self::draft(startsAt: '2026-12-07 19:00:00', endsAt: '2026-12-07 22:00:00', recurrence: new Recurrence(Frequency::Weekly, 1, '2027-03-01')));
+        self::assertInstanceOf(Event::class, $this->events->setSkipped($series->id, '2026-12-28', true));
+        $skipped = $this->events->eventBySlug($series->slug);
+        self::assertInstanceOf(Event::class, $skipped);
+
+        $next = $this->events->upcoming($skipped, 3);
+
+        self::assertIsArray($next);
+        self::assertSame(['2026-12-21', '2027-01-04', '2027-01-11'], array_map(static fn (Occurrence $date): string => $date->startsAt->format('Y-m-d'), $next));
     }
 
     public function testAnUnreachableDatabaseIsAFailure(): void

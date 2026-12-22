@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
+use Kcms\Features\Events\Presentation\Api\Controllers\EventPageController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventsDeleteController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventsDuplicateController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventsGetController;
@@ -19,7 +20,7 @@ use Kcms\Features\Events\Presentation\Api\Controllers\ObligationsDeleteControlle
 use Kcms\Features\Events\Presentation\Api\Controllers\ObligationsListController;
 use Kcms\Features\Events\Presentation\Api\Controllers\ObligationsReorderController;
 use Kcms\Features\Events\Presentation\Api\Controllers\ObligationsSaveController;
-use Kcms\Features\Events\Presentation\Api\Controllers\SemestersListController;
+use Kcms\Features\Events\Presentation\Api\Controllers\OccurrencesController;
 use Kcms\Features\Events\Presentation\Api\Controllers\SkipsSetController;
 
 /**
@@ -37,7 +38,8 @@ final readonly class EventsApiEntry implements ApiRoutes
         $operations->register('v1/events.delete', fn (): OperationHandler => new EventsDeleteController($this->events));
         $operations->register('v1/events.duplicate', fn (): OperationHandler => new EventsDuplicateController($this->events));
         $operations->register('v1/events.skips.set', fn (): OperationHandler => new SkipsSetController($this->events));
-        $operations->register('v1/events.semesters.list', fn (): OperationHandler => new SemestersListController($this->events));
+        $operations->register('v1/events.occurrences', fn (): OperationHandler => new OccurrencesController($this->events));
+        $operations->register('v1/events.page', fn (): OperationHandler => new EventPageController($this->events));
         $operations->register('v1/events.obligations.list', fn (): OperationHandler => new ObligationsListController($this->events));
         $operations->register('v1/events.obligations.save', fn (): OperationHandler => new ObligationsSaveController($this->events));
         $operations->register('v1/events.obligations.reorder', fn (): OperationHandler => new ObligationsReorderController($this->events));
