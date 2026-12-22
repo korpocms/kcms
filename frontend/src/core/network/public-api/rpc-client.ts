@@ -30,6 +30,17 @@ export type RpcClient = {
     file: File,
     onProgress?: (sent: number, total: number) => void,
   ): Promise<Response>;
+  /**
+   * Sends several files to an upload operation like upload(): meta as
+   * JSON in the field "meta", the files in the fields "file0", "file1",
+   * and so on, in their order. Sends no file field for an empty list.
+   */
+  uploadFiles<Response>(
+    operation: string,
+    meta: object,
+    files: readonly File[],
+    onProgress?: (sent: number, total: number) => void,
+  ): Promise<Response>;
 };
 
 /**
@@ -89,6 +100,21 @@ export function createRpcClient(
         const form = new FormData();
         form.append("meta", JSON.stringify(meta));
         form.append("file", file, file.name);
+        return sendForm(url, form, onProgress);
+      });
+    },
+    uploadFiles<Response>(
+      operation: string,
+      meta: object,
+      files: readonly File[],
+      onProgress?: (sent: number, total: number) => void,
+    ): Promise<Response> {
+      return answer<Response>(retry, operation, (url) => {
+        const form = new FormData();
+        form.append("meta", JSON.stringify(meta));
+        files.forEach((file, index) => {
+          form.append(`file${index}`, file, file.name);
+        });
         return sendForm(url, form, onProgress);
       });
     },

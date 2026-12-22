@@ -14,6 +14,7 @@ const configured: MailForm = {
   username: "kcms@verein.example",
   password: { kind: "stored", value: "" },
   senderAddress: "kcms@verein.example",
+  batchSize: "50",
   headers: [
     {
       key: "0",
@@ -28,6 +29,7 @@ const configured: MailForm = {
     username: "none",
     password: "none",
     senderAddress: "none",
+    batchSize: "none",
     headers: "none",
   },
   addHeader: "enabled",

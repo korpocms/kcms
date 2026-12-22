@@ -233,6 +233,7 @@ export const accessMessages = defineCatalog({
         kartellverband: "Kartellverband",
         bierfamilie: "Bierfamilie",
         notfallkontakte: "Notfallkontakte",
+        circulars: "Rundbrief",
         access: "Konten",
       },
       loading: "Wird geladen …",

@@ -11,8 +11,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Sends mail over SMTP with PHPMailer (ADR 031), the only code that uses
- * it (ARCH-12). One connection per mail; mail is sent during the request,
- * so the timeouts are short. Debug output is off and never echoed, and
+ * it (ARCH-12). One connection per mail, or per message to many
+ * recipients with all its batches; mail is sent during the request, so
+ * the timeouts are short. Debug output is off and never echoed, and
  * headers are set only through PHPMailer's API.
  *
  * A failure names the step that failed and the server's reply code; the
@@ -44,28 +45,40 @@ final readonly class PhpMailerTransport
         }
     }
 
+    /**
+     * Sends the batches one after another over one connection and stops
+     * at the first that fails.
+     */
+    #[\NoDiscard]
+    public function sendBulk(SmtpServer $server, SmtpBulkMessage $message): SmtpBulkDelivery
+    {
+        $mailer = new PHPMailer(true);
+
+        try {
+            $failure = $this->prepareBulk($mailer, $server, $message) ?? $this->connect($mailer);
+            if (null !== $failure) {
+                return new SmtpBulkDelivery(0, $failure);
+            }
+            // Keeps the connection open between the batches.
+            $mailer->SMTPKeepAlive = true;
+            foreach ($message->batches as $index => $batch) {
+                $failure = $this->address($mailer, $batch) ?? $this->transmit($mailer);
+                if (null !== $failure) {
+                    return new SmtpBulkDelivery($index, $failure);
+                }
+            }
+
+            return new SmtpBulkDelivery(count($message->batches), null);
+        } finally {
+            $mailer->smtpClose();
+        }
+    }
+
     #[\NoDiscard]
     private function prepare(PHPMailer $mailer, SmtpServer $server, SmtpMessage $message): ?SendSmtpFailure
     {
         try {
-            $mailer->isSMTP();
-            $mailer->SMTPDebug = SMTP::DEBUG_OFF;
-            $mailer->Debugoutput = static function (): void {};
-            $mailer->Host = $server->host;
-            $mailer->Port = $server->port;
-            $mailer->Timeout = self::TIMEOUT_SECONDS;
-            $mailer->getSMTPInstance()->Timelimit = self::TIMEOUT_SECONDS;
-            self::secure($mailer, $server->security);
-            if ('' !== $server->username) {
-                $mailer->SMTPAuth = true;
-                $mailer->Username = $server->username;
-                $mailer->Password = $server->password;
-            }
-            $mailer->CharSet = PHPMailer::CHARSET_UTF8;
-            $mailer->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
-            // No X-Mailer header: it would only announce the library.
-            $mailer->XMailer = ' ';
-            $mailer->isHTML(false);
+            self::configure($mailer, $server);
             $mailer->setFrom($message->fromAddress, $message->fromName);
             $mailer->addAddress($message->toAddress, $message->toName);
             $mailer->Subject = $message->subject;
@@ -78,6 +91,79 @@ final readonly class PhpMailerTransport
         }
 
         return null;
+    }
+
+    /**
+     * Everything but the recipients, which address() sets per batch.
+     * Without a To header PHPMailer writes "undisclosed-recipients:;".
+     */
+    #[\NoDiscard]
+    private function prepareBulk(PHPMailer $mailer, SmtpServer $server, SmtpBulkMessage $message): ?SendSmtpFailure
+    {
+        try {
+            self::configure($mailer, $server);
+            $mailer->setFrom($message->fromAddress, $message->fromName);
+            $mailer->addReplyTo($message->replyToAddress, $message->replyToName);
+            $mailer->Subject = $message->subject;
+            $mailer->Body = $message->body;
+            foreach ($message->attachments as [$name, $mediaType, $content]) {
+                $mailer->addStringAttachment($content, $name, PHPMailer::ENCODING_BASE64, $mediaType);
+            }
+            foreach ($message->headers as [$name, $value]) {
+                $mailer->addCustomHeader($name, $value);
+            }
+        } catch (PhpMailerException $error) {
+            return $this->failed($mailer, SmtpStep::Other, $error);
+        }
+
+        return null;
+    }
+
+    /**
+     * Replaces the BCC recipients with those of the batch.
+     *
+     * @param list<array{string, string}> $batch
+     */
+    #[\NoDiscard]
+    private function address(PHPMailer $mailer, array $batch): ?SendSmtpFailure
+    {
+        $mailer->clearBCCs();
+
+        try {
+            foreach ($batch as [$address, $name]) {
+                $mailer->addBCC($address, $name);
+            }
+        } catch (PhpMailerException $error) {
+            return $this->failed($mailer, SmtpStep::Recipient, $error);
+        }
+
+        return null;
+    }
+
+    /**
+     * The server, its security, and the plain text format. None of
+     * these calls throws.
+     */
+    private static function configure(PHPMailer $mailer, SmtpServer $server): void
+    {
+        $mailer->isSMTP();
+        $mailer->SMTPDebug = SMTP::DEBUG_OFF;
+        $mailer->Debugoutput = static function (): void {};
+        $mailer->Host = $server->host;
+        $mailer->Port = $server->port;
+        $mailer->Timeout = self::TIMEOUT_SECONDS;
+        $mailer->getSMTPInstance()->Timelimit = self::TIMEOUT_SECONDS;
+        self::secure($mailer, $server->security);
+        if ('' !== $server->username) {
+            $mailer->SMTPAuth = true;
+            $mailer->Username = $server->username;
+            $mailer->Password = $server->password;
+        }
+        $mailer->CharSet = PHPMailer::CHARSET_UTF8;
+        $mailer->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
+        // No X-Mailer header: it would only announce the library.
+        $mailer->XMailer = ' ';
+        $mailer->isHTML(false);
     }
 
     /**

@@ -21,6 +21,7 @@ final readonly class MailSettingsInput implements \JsonSerializable
         public string $username,
         public string $senderAddress,
         public array $headers,
+        public int $batchSize,
         public ?string $password = null,
     ) {}
 
@@ -33,6 +34,7 @@ final readonly class MailSettingsInput implements \JsonSerializable
         $data->username = $this->username;
         $data->senderAddress = $this->senderAddress;
         $data->headers = $this->headers;
+        $data->batchSize = $this->batchSize;
         if (null !== $this->password) {
             $data->password = $this->password;
         }

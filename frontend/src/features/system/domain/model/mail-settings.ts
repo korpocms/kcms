@@ -25,6 +25,8 @@ export type MailSettings = {
   readonly passwordSet: boolean;
   readonly senderAddress: string;
   readonly headers: readonly MailHeader[];
+  /** The most recipients of one mail to many people, such as a circular. */
+  readonly batchSize: number;
 };
 
 /**
@@ -47,6 +49,7 @@ export type MailSettingsDraft = {
   readonly password: PasswordChange;
   readonly senderAddress: string;
   readonly headers: readonly MailHeader[];
+  readonly batchSize: number;
 };
 
 /**
@@ -61,7 +64,8 @@ export type MailSettingsProblem =
         | "port"
         | "username"
         | "password"
-        | "senderAddress";
+        | "senderAddress"
+        | "batchSize";
     }
   | {
       readonly kind: "header";

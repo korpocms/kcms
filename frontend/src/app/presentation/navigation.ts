@@ -12,6 +12,7 @@ export type NavigationPath =
   | "/"
   | "/people"
   | "/events"
+  | "/circulars"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
@@ -31,6 +32,7 @@ export type NavigationUser = {
   readonly editsMembers: boolean;
   readonly managesSemesters: boolean;
   readonly managesEvents: boolean;
+  readonly sendsCirculars: boolean;
   readonly managesRegistrations: boolean;
   readonly managesGroupPermissions: boolean;
   readonly managesUsers: boolean;
@@ -49,6 +51,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/people":
     case "/events":
       return true;
+    case "/circulars":
+      return user.sendsCirculars;
     case "/manage/members":
       return user.managesMembers || user.editsMembers;
     case "/manage/semesters":
@@ -120,6 +124,7 @@ export function appNavigation(
     readonly home: string;
     readonly people: string;
     readonly events: string;
+    readonly circulars: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -180,6 +185,7 @@ export function appNavigation(
       glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
+    ...page(labels.circulars, "/circulars"),
     ...(manageItems.length === 0
       ? []
       : [

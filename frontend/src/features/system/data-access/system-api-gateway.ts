@@ -25,6 +25,7 @@ const FIELDS = [
   "username",
   "password",
   "senderAddress",
+  "batchSize",
 ] as const;
 
 /**
@@ -46,6 +47,7 @@ export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
         username: draft.username,
         senderAddress: draft.senderAddress,
         headers: draft.headers,
+        batchSize: draft.batchSize,
         ...password(draft.password),
       };
       try {

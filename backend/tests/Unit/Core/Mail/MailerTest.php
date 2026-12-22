@@ -6,14 +6,19 @@ namespace Kcms\Tests\Unit\Core\Mail;
 
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Mail\PublicApi\BulkMail;
+use Kcms\Core\Mail\PublicApi\BulkMailNotSent;
+use Kcms\Core\Mail\PublicApi\BulkMailReport;
 use Kcms\Core\Mail\PublicApi\DeliverMailFailure;
 use Kcms\Core\Mail\PublicApi\DeliveryStep;
+use Kcms\Core\Mail\PublicApi\MailAttachment;
 use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Mail\PublicApi\MailHeader;
 use Kcms\Core\Mail\PublicApi\MailNotDelivered;
 use Kcms\Core\Mail\PublicApi\MailNotSent;
 use Kcms\Core\Mail\PublicApi\MailSettings;
 use Kcms\Core\Mail\PublicApi\MailSettingsStore;
+use Kcms\Core\Mail\PublicApi\Recipient;
 use Kcms\Core\Mail\PublicApi\SenderIdentity;
 use Kcms\Core\Mail\PublicApi\TemplateMail;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
@@ -173,12 +178,144 @@ final class MailerTest extends TestCase
         self::assertStringContainsString('dass Corps Beispiel E-Mails versenden kann', $mail->body);
     }
 
+    public function testABulkMailGoesInBatchesToBccRecipientsUnderTheAuthorsName(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure([['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']], batchSize: 2);
+        $recipients = self::recipients(5);
+
+        $report = $this->mailer($transport, 'Corps Beispiel')->sendBulk(self::bulkMail($recipients));
+
+        self::assertEquals(new BulkMailReport($recipients, [], null), $report);
+        self::assertSame([2, 2, 1], array_map(count(...), $transport->batches));
+        self::assertCount(1, $transport->bulkMails);
+        $mail = $transport->bulkMails[0];
+        self::assertSame(['kcms@verein.example', 'Max Muster via Corps Beispiel'], [$mail->senderAddress, $mail->senderName]);
+        self::assertSame(['max@verein.example', 'Max Muster'], [$mail->replyTo->address, $mail->replyTo->name]);
+        self::assertSame(['Semesterprogramm', "Liebe Bundesbrüder,\n\nanbei das Programm.\n\nMax"], [$mail->subject, $mail->body]);
+        self::assertSame([['programm.pdf', 'application/pdf', '%PDF']], array_map(static fn (MailAttachment $file): array => [$file->name, $file->mediaType, $file->content], $mail->attachments));
+        self::assertSame([['BIMI-Selector', 'v=BIMI1; s=kcms']], array_map(static fn (MailHeader $header): array => [$header->name, $header->value], $mail->headers));
+    }
+
+    public function testABulkMailHasNoLayout(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure();
+
+        self::assertInstanceOf(BulkMailReport::class, $this->mailer($transport, 'Corps Beispiel')->sendBulk(self::bulkMail(self::recipients(1))));
+
+        self::assertStringNotContainsString('-- ', $transport->bulkMails[0]->body);
+        self::assertStringNotContainsString('Corps Beispiel', $transport->bulkMails[0]->body);
+    }
+
+    public function testWithoutTheAssociationsNameABulkMailComesFromTheAuthorOnly(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure();
+
+        self::assertInstanceOf(BulkMailReport::class, $this->mailer($transport, null)->sendBulk(self::bulkMail(self::recipients(1))));
+
+        self::assertSame('Max Muster', $transport->bulkMails[0]->senderName);
+    }
+
+    public function testABulkMailStopsAtTheFirstFailedBatch(): void
+    {
+        $this->configure(batchSize: 2);
+        $recipients = self::recipients(5);
+
+        $report = $this->mailer(new RecordingTransport(new DeliverMailFailure(DeliveryStep::Recipient, 452), 1), null)->sendBulk(self::bulkMail($recipients));
+
+        self::assertEquals(new BulkMailReport(array_slice($recipients, 0, 2), array_slice($recipients, 2), new MailNotDelivered(DeliveryStep::Recipient, 452)), $report);
+        self::assertSame('Bulk mail not sent', $this->logger->records[1]['message']);
+        self::assertSame(['feature' => 'circulars', 'host' => 'smtp.verein.example', 'batch' => 2, 'batches' => 3], array_diff_key($this->logger->records[1]['context'], ['failure' => true]));
+    }
+
+    public function testEveryBatchTriedIsOneSendLogEntry(): void
+    {
+        $this->configure(batchSize: 2);
+
+        self::assertInstanceOf(BulkMailReport::class, $this->mailer(new RecordingTransport(new DeliverMailFailure(DeliveryStep::Message, 554), 1), null)->sendBulk(self::bulkMail(self::recipients(5))));
+
+        // The database is unreachable, so every entry is logged as not recorded.
+        self::assertSame(['Mail send not recorded', 'Bulk mail not sent', 'Mail send not recorded'], $this->logger->messages());
+    }
+
+    public function testRepeatedAddressesReceiveABulkMailOnce(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure();
+        $anna = MailFixtures::recipient('anna@verein.example', 'Anna');
+
+        $report = $this->mailer($transport, null)->sendBulk(self::bulkMail([$anna, MailFixtures::recipient('ANNA@Verein.example', 'Anna B.'), MailFixtures::recipient('ben@verein.example')]));
+
+        self::assertInstanceOf(BulkMailReport::class, $report);
+        self::assertSame(['anna@verein.example', 'ben@verein.example'], array_map(static fn (Recipient $recipient): string => $recipient->address, $report->reached));
+        self::assertSame($anna, $transport->batches[0][0]);
+    }
+
+    public function testABulkMailWithoutRecipientsSendsNothing(): void
+    {
+        $transport = new RecordingTransport();
+        $this->configure();
+
+        self::assertEquals(new BulkMailReport([], [], null), $this->mailer($transport, null)->sendBulk(self::bulkMail([])));
+        self::assertSame([], $transport->bulkMails);
+    }
+
+    public function testWithoutSettingsNoBulkMailIsSent(): void
+    {
+        $transport = new RecordingTransport();
+        $mailer = $this->mailer($transport, null);
+
+        self::assertSame(BulkMailNotSent::NotConfigured, $mailer->sendBulk(self::bulkMail(self::recipients(1))));
+        self::assertSame(MailSettings::DEFAULT_BATCH_SIZE, $mailer->batchSize());
+        self::assertSame([], $transport->bulkMails);
+    }
+
+    public function testTheBatchSizeIsTheConfiguredOne(): void
+    {
+        $this->configure(batchSize: 120);
+
+        self::assertSame(120, $this->mailer(new RecordingTransport(), null)->batchSize());
+    }
+
+    public function testControlCharactersInABulkMailsSubjectAndAuthorBecomeSpaces(): void
+    {
+        $mail = new BulkMail("Max\r\nBcc: x", MailFixtures::recipient('max@verein.example'), [], "Programm\r\nBcc: x", 'Text', [], 'circulars');
+
+        self::assertSame(['Max Bcc: x', 'Programm Bcc: x'], [$mail->authorName, $mail->subject]);
+    }
+
     /**
      * @param list<array{name: string, value: string}> $headers
      */
-    private function configure(array $headers = []): void
+    private function configure(array $headers = [], int $batchSize = MailSettings::DEFAULT_BATCH_SIZE): void
     {
-        self::assertInstanceOf(MailSettings::class, $this->store()->save(MailFixtures::settings(headers: $headers)));
+        self::assertInstanceOf(MailSettings::class, $this->store()->save(MailFixtures::settings(headers: $headers, batchSize: $batchSize)));
+    }
+
+    /**
+     * @return list<Recipient>
+     */
+    private static function recipients(int $count): array
+    {
+        return array_map(static fn (int $number): Recipient => MailFixtures::recipient(sprintf('mitglied%d@verein.example', $number), sprintf('Mitglied %d', $number)), range(1, $count));
+    }
+
+    /**
+     * @param list<Recipient> $recipients
+     */
+    private static function bulkMail(array $recipients): BulkMail
+    {
+        return new BulkMail(
+            'Max Muster',
+            MailFixtures::recipient('max@verein.example', 'Max Muster'),
+            $recipients,
+            'Semesterprogramm',
+            "Liebe Bundesbrüder,\n\nanbei das Programm.\n\nMax",
+            [new MailAttachment('programm.pdf', 'application/pdf', '%PDF')],
+            'circulars',
+        );
     }
 
     private function mailer(RecordingTransport $transport, ?string $senderName): Mailer

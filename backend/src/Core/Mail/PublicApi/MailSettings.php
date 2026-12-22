@@ -6,13 +6,20 @@ namespace Kcms\Core\Mail\PublicApi;
 
 /**
  * The SMTP server that sends the installation's mail, the sender
- * address, and the headers added to every mail (ADR 031). Without a user
- * name the server is used without authentication.
+ * address, the headers added to every mail, and the most recipients of
+ * one message to many recipients (ADR 031). Without a user name the
+ * server is used without authentication.
  */
 final readonly class MailSettings
 {
+    /** Recipients per message to many recipients while none are set. */
+    public const int DEFAULT_BATCH_SIZE = 50;
+
+    public const int MAX_BATCH_SIZE = 500;
+
     /**
      * @param list<MailHeader> $headers
+     * @param int<1, 500>      $batchSize
      */
     private function __construct(
         public string $host,
@@ -23,6 +30,7 @@ final readonly class MailSettings
         public string $password,
         public string $senderAddress,
         public array $headers,
+        public int $batchSize,
     ) {}
 
     /**
@@ -38,6 +46,7 @@ final readonly class MailSettings
             'password' => '[redacted]',
             'senderAddress' => $this->senderAddress,
             'headers' => $this->headers,
+            'batchSize' => $this->batchSize,
         ];
     }
 
@@ -46,6 +55,7 @@ final readonly class MailSettings
      * most MailHeader::MAX_HEADERS, and no name twice in any case.
      *
      * @param list<array{name: string, value: string}> $headers
+     * @param int                                      $batchSize the most recipients of one message to many recipients, 1 to MAX_BATCH_SIZE
      */
     #[\NoDiscard]
     public static function parse(
@@ -57,6 +67,7 @@ final readonly class MailSettings
         string $password,
         string $senderAddress,
         array $headers = [],
+        int $batchSize = self::DEFAULT_BATCH_SIZE,
     ): ParseMailSettingsFailure|self {
         if (1 !== preg_match('/^[A-Za-z0-9.:\[\]-]{1,253}$/', $host)) {
             return MailSettingsInvalid::HostInvalid;
@@ -73,12 +84,15 @@ final readonly class MailSettings
         if (false === filter_var($senderAddress, FILTER_VALIDATE_EMAIL)) {
             return MailSettingsInvalid::SenderAddressInvalid;
         }
+        if ($batchSize < 1 || $batchSize > self::MAX_BATCH_SIZE) {
+            return MailSettingsInvalid::BatchSizeInvalid;
+        }
         $parsed = self::headers($headers);
         if ($parsed instanceof MailHeaderRefused) {
             return $parsed;
         }
 
-        return new self($host, $port, $encryption, $username, $password, $senderAddress, $parsed);
+        return new self($host, $port, $encryption, $username, $password, $senderAddress, $parsed, $batchSize);
     }
 
     /**
@@ -87,7 +101,7 @@ final readonly class MailSettings
      */
     public function withPasswordOf(?self $other): self
     {
-        return new self($this->host, $this->port, $this->encryption, $this->username, $other->password ?? '', $this->senderAddress, $this->headers);
+        return new self($this->host, $this->port, $this->encryption, $this->username, $other->password ?? '', $this->senderAddress, $this->headers, $this->batchSize);
     }
 
     public function hasPassword(): bool

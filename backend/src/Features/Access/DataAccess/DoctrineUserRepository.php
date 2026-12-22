@@ -18,6 +18,7 @@ use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
 use Kcms\Features\Access\Domain\Ports\FindUsersByIdsFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
+use Kcms\Features\Access\Domain\Ports\UsersByIdsFailure;
 
 final readonly class DoctrineUserRepository implements UserRepository
 {
@@ -93,6 +94,14 @@ final readonly class DoctrineUserRepository implements UserRepository
         $entities = $this->doctrine->run('Reading the users', static fn (EntityManagerInterface $entityManager): array => $entityManager->getRepository(UserEntity::class)->findBy([], ['displayName' => 'ASC', 'email' => 'ASC']));
 
         return $entities instanceof RunDoctrineWorkFailure ? AllUsersFailure::DatabaseFailed : array_map(self::toModel(...), $entities);
+    }
+
+    #[\NoDiscard]
+    public function byIds(array $ids): array|UsersByIdsFailure
+    {
+        $entities = $this->doctrine->run('Reading users by ID', static fn (EntityManagerInterface $entityManager): array => $entityManager->getRepository(UserEntity::class)->findBy(['id' => $ids]));
+
+        return $entities instanceof RunDoctrineWorkFailure ? UsersByIdsFailure::DatabaseFailed : array_map(self::toModel(...), $entities);
     }
 
     #[\NoDiscard]

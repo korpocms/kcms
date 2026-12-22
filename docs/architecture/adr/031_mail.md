@@ -92,6 +92,8 @@ atomically through core `Configuration`:
 -   `username` and `password`; an empty user name means no
     authentication.
 -   `sender_address`: the address every mail comes from.
+-   `batch_size`: the number of recipients per message for mail to many
+    recipients, 1 to 500, by default 50.
 -   `headers`: a list of `name` and `value`, the global headers below.
 
 Without the file no mail server is configured: `Mailer::isConfigured()`
@@ -112,6 +114,18 @@ the section "Allgemein" of the page "Konfiguration". While no name is
 set, mails have no display name and the layout names KCMS. A name that
 cannot be read, for example while the database fails, counts as none:
 the mail still goes out, and the log records the failure.
+
+A circular (PRD 010) is also sent from `sender_address`, but under the
+name of the member who writes it: `<writer> via <association>`, such
+as "Max Muster via Corps Example", or only the writer's name while the
+association has none. Its `Reply-To` is the writer's address, so
+replies reach them. The writer's own address is never the sender:
+the association's mail server is not authorized for the writer's
+domain, so SPF, DKIM, and DMARC checks would make mailbox providers
+reject or junk the mail, and many SMTP providers refuse a sender other
+than the logged-in mailbox. The caller passes the writer's name and
+reply address; which address that is belongs to the feature that sends
+circulars.
 
 ### Settings page and permission
 
@@ -177,12 +191,22 @@ previous version of the product, but is expected to be added later.
     `DataAccess/Mail/` directory, next to the adapter.
 -   **Circulars** to members are written in the SPA as plain text by a
     user with the corresponding permission. They are not templates. The
-    permission belongs to the feature that sends circulars, not to core
-    `Mail`. Administrators grant it through groups (ADR 027), for example
-    to a member status, so that every member can send one.
--   `Mail` wraps every message in a shared plain text layout with the
-    instance name and a footer explaining why the recipient receives it,
-    filled from the instance settings.
+    permission, `circulars.send`, belongs to the feature that sends
+    circulars, not to core `Mail`. Administrators grant it through
+    statuses and positions (ADR 027), for example to a member status,
+    so that every member of it can send one.
+-   `Mail` wraps every system mail in a shared plain text layout with
+    the instance name and a footer explaining why the recipient receives
+    it, filled from the instance settings. Circulars get no layout: they
+    are sent exactly as written, without signature or footer, so they
+    read like a letter from their writer.
+-   **Attachments** are passed with the message as name, media type,
+    and content. `Mail` does not limit them; the sending feature does.
+    Circulars allow at most 10 attachments with at most 10 MB together,
+    or less where PHP's upload limits are lower, and refuse executable
+    and script types. The limit is a constant: every batch sends the
+    attachments again within one request, and most mailboxes accept
+    mail of this size.
 -   Adding HTML mail later means an HTML template next to each text
     template, an HTML variant of the layout, and multipart messages. The
     message model and the template mechanism leave room for that.
@@ -191,8 +215,18 @@ previous version of the product, but is expected to be added later.
 
 -   Mail is sent synchronously during the request.
 -   A message to many recipients is sent with all recipients in BCC, in
-    batches of configurable size, over one SMTP connection. Recipients
-    never see each other's addresses.
+    batches of `batch_size` recipients, 50 by default, over one SMTP
+    connection. Recipients never see each other's addresses. The batch
+    size is a setting because providers limit the recipients per
+    message differently. Administrators change it in the section
+    "E-Mail-Versand".
+-   An address that occurs twice among the recipients receives the
+    message once.
+-   Sending stops at the first batch that fails; later batches are not
+    tried, since a refusing server most likely refuses them as well.
+    The result names the recipients that were not reached, so the
+    caller can send the same message to exactly them. Batches already
+    sent cannot be taken back.
 -   Messages to many recipients are not personalized. Personal messages,
     such as activation links, go to one recipient each.
 -   There is no queue. The public API is designed so that a queue in the
@@ -274,7 +308,9 @@ yet.
 -   The encryption `starttls` or `tls` encrypts the connection; `none`
     is meant for local servers such as Mailpit.
 -   Header values are set only through PHPMailer's API, never assembled
-    from strings, which prevents header injection.
+    from strings, which prevents header injection. This includes the
+    writer's name in the sender and the `Reply-To` of circulars, which
+    come from member data.
 -   The send log holds recipient addresses, which are personal data; its
     retention period limits how long they are kept.
 
@@ -283,14 +319,13 @@ yet.
 -   [x] How are mail bodies templated: through core `Rendering` and Latte,
     or as plain composed text? Plain text: Latte text templates for
     system mails, user-written text for circulars.
--   [ ] Which batch size is the default? Postponed until circulars to
-    many recipients are built; the first development release sends only
-    personal mails such as activation links.
+-   [x] Which batch size is the default? 50 recipients per message,
+    configurable from 1 to 500 in the section "E-Mail-Versand".
 -   [x] How long is the send log kept? 90 days, the general retention
     for logs.
 -   [x] Who may send to all members, and which permission is that?
-    Every member by default, through a permission of the feature that
-    sends circulars; its name is defined with that feature.
+    Every member by default, through the permission `circulars.send`
+    of the feature that sends circulars (PRD 010).
 
 ## References
 
@@ -300,12 +335,19 @@ yet.
 -   [FSF license list: LGPL 2.1](https://www.gnu.org/licenses/license-list.html#LGPLv2.1)
 -   024_no_loopback_requests.md
 -   030_session_and_login.md
+-   [PRD 010: Rundbrief](../../product/010_circulars.md)
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Send circulars under    Project stakeholders
+                          the writer's name with
+                          Reply-To, without
+                          layout; default batch
+                          size 50; stop at the
+                          first failed batch
   2026-12-22              Move the settings page  Project stakeholders
                           to Konfiguration ›
                           Allgemein

@@ -20,6 +20,16 @@ interface MemberStore
     public function membersWithStatusOn(string $day): array|MembersWithStatusOnFailure;
 
     /**
+     * The members who had neither left nor died by the day, each with the
+     * ID of its status in effect on the day and its profile contact
+     * address, each null without one.
+     *
+     * @return CurrentMembersOnFailure|list<array{Member, ?string, ?string}> ordered by last and first name
+     */
+    #[\NoDiscard]
+    public function currentMembersOn(string $day): array|CurrentMembersOnFailure;
+
+    /**
      * The member linked to the account, with the ID of its status in
      * effect on the day, or null.
      *

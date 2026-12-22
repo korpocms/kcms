@@ -14,6 +14,9 @@ import { currentSession } from "../../features/access/presentation/entry/session
 import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
 import { AssociationPermission } from "../../features/association/domain/public-api/association-permission";
 import { AssociationFacadeProvider } from "../../features/association/presentation/entry/association-facade-context";
+import { createCircularsFacade } from "../../features/circulars/domain/public-api/circulars-facade";
+import { CircularsPermission } from "../../features/circulars/domain/public-api/circulars-permission";
+import { CircularsFacadeProvider } from "../../features/circulars/presentation/entry/circulars-facade-context";
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
@@ -64,6 +67,7 @@ export function composeApp(): ReactElement {
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
+  const circularsFacade = createCircularsFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -111,6 +115,9 @@ export function composeApp(): ReactElement {
             readsTechnicalLog: session.permissions.includes(
               ActivityPermission.ReadLog,
             ),
+            sendsCirculars: session.permissions.includes(
+              CircularsPermission.Send,
+            ),
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
@@ -151,11 +158,13 @@ export function composeApp(): ReactElement {
                         <SystemFacadeProvider facade={systemFacade}>
                           <AssociationFacadeProvider facade={associationFacade}>
                             <ActivityFacadeProvider facade={activityFacade}>
-                              <App
-                                router={router}
-                                queryClient={queryClient}
-                                colorScheme={colorScheme}
-                              />
+                              <CircularsFacadeProvider facade={circularsFacade}>
+                                <App
+                                  router={router}
+                                  queryClient={queryClient}
+                                  colorScheme={colorScheme}
+                                />
+                              </CircularsFacadeProvider>
                             </ActivityFacadeProvider>
                           </AssociationFacadeProvider>
                         </SystemFacadeProvider>

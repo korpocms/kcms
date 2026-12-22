@@ -41,6 +41,16 @@ interface UserRepository
     public function all(): AllUsersFailure|array;
 
     /**
+     * The users with the IDs, blocked or not; unknown IDs are left out.
+     *
+     * @param non-empty-list<string> $ids
+     *
+     * @return list<User>|UsersByIdsFailure
+     */
+    #[\NoDiscard]
+    public function byIds(array $ids): array|UsersByIdsFailure;
+
+    /**
      * @return AdministratorsFailure|list<User> the users whose admin time is set, blocked or not
      */
     #[\NoDiscard]

@@ -61,7 +61,30 @@ final class MailSettingsStoreTest extends TestCase
             'password' => 's3cret',
             'sender_address' => 'kcms@verein.example',
             'headers' => [['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']],
+            'batch_size' => 50,
         ]), $this->files()->read('mail'));
+    }
+
+    public function testAFileWithoutBatchSizeHasTheDefault(): void
+    {
+        self::assertNull($this->files()->write('mail', [
+            'host' => 'smtp.verein.example',
+            'port' => 587,
+            'encryption' => 'starttls',
+            'username' => '',
+            'password' => '',
+            'sender_address' => 'kcms@verein.example',
+            'headers' => [],
+        ]));
+
+        self::assertSame(MailSettings::DEFAULT_BATCH_SIZE, $this->read('1.0.0')?->batchSize);
+    }
+
+    public function testTheBatchSizeSurvivesARoundTrip(): void
+    {
+        self::assertInstanceOf(MailSettings::class, $this->store('1.0.0')->save(MailFixtures::settings(batchSize: 120)));
+
+        self::assertSame(120, $this->read('1.0.0')?->batchSize);
     }
 
     public function testThePasswordIsKeptOnRequest(): void

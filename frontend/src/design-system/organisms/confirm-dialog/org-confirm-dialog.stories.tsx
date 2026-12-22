@@ -27,7 +27,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Enabled: Story = {
-  args: { confirmState: "enabled" },
+  args: { confirmState: "enabled", tone: "danger" },
   play: async ({ args, canvasElement }) => {
     const document = canvasElement.ownerDocument;
     const body = within(document.body);
@@ -55,5 +55,32 @@ export const Pending: Story = {
     await expect(confirm).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(confirm);
     await expect(args.onConfirm).not.toHaveBeenCalled();
+  },
+};
+
+export const Primary: Story = {
+  args: {
+    tone: "primary",
+    title: "Nachricht senden?",
+    description: "Die Nachricht geht an 42 Empfänger.",
+    facts: [
+      { label: "Von", value: "Vorstand <vorstand@example.org>" },
+      { label: "Antwort", value: "senior@example.org" },
+      { label: "Betreff", value: "Einladung zum Stiftungsfest" },
+      { label: "Dateien", value: "Programm.pdf, Anfahrt.pdf" },
+    ],
+    confirmLabel: "Senden",
+  },
+  play: async ({ args, canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const body = within(document.body);
+    // Cancel has the focus in this tone too.
+    const cancels = body.getAllByRole("button", { name: "Abbrechen" });
+    await waitFor(() => expect(cancels).toContain(document.activeElement));
+    const [subject] = body.getAllByText("Einladung zum Stiftungsfest");
+    await expect(subject).toBeVisible();
+    const [confirm] = body.getAllByRole("button", { name: "Senden" });
+    await userEvent.click(confirm);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
   },
 };
