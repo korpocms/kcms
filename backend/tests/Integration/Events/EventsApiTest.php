@@ -207,8 +207,12 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertIsString($internal['id']);
         $this->created[] = ['events_event', $internal['id']];
 
+        $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01', 'endsOn' => '2189-09-30'], $this->token));
+        $this->created[] = ['semesters_semester', $semester];
+
         $visitor = self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']));
         self::assertFalse($visitor['canSeeInternal']);
+        self::assertSame([['displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01', 'endsOn' => '2189-09-30']], $visitor['semesters'], 'Visitors see which semester the dates belong to.');
         self::assertSame([[$public['id'], null]], array_map(static fn (array $date): array => [$date['eventId'], $date['obligation']], self::entries($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']), 'occurrences')));
 
         $page = self::body($this->call('v1/events.page', ['slug' => $public['slug']]));

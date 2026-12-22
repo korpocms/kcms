@@ -20,6 +20,7 @@ use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
@@ -689,11 +690,14 @@ final class Kernel implements Entry
     {
         $persistence = $this->persistence();
 
-        return null === $persistence ? null : $this->events ??= new EventsFacade(
+        $semesters = $this->semesters();
+
+        return null === $persistence || null === $semesters ? null : $this->events ??= new EventsFacade(
             $persistence,
             $this->clock(),
             $this->security(),
             $this->log()->channel('events'),
+            new SemestersSemesterCalendar($semesters, $this->security()),
         );
     }
 

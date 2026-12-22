@@ -11,11 +11,13 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\OccurrencesDenied;
+use Kcms\Features\Events\Domain\PublicApi\OccurrenceSemester as OccurrenceSemesterView;
 use Kcms\Features\Events\Domain\PublicApi\OccurrencesFailure;
 use Kcms\Features\Events\Domain\PublicApi\OccurrencesRefused;
 use Kcms\Features\Events\Presentation\Api\Models\DayRangeHydrator;
 use Kcms\Features\Events\Presentation\Api\Models\HydrateDayRangeFailure;
 use Kcms\Features\Events\Presentation\Api\Models\OccurrenceList;
+use Kcms\Features\Events\Presentation\Api\Models\OccurrenceSemester;
 
 /**
  * v1/events.occurrences: the dates of the events the caller sees in a range of days.
@@ -49,6 +51,11 @@ final readonly class OccurrencesController implements OperationHandler
             return $problem->toResponse();
         }
 
-        return Response::model(new OccurrenceList(array_map(EventsModel::occurrence(...), $result->occurrences), $result->timeZone, $result->canSeeInternal));
+        return Response::model(new OccurrenceList(
+            array_map(EventsModel::occurrence(...), $result->occurrences),
+            $result->timeZone,
+            $result->canSeeInternal,
+            array_map(static fn (OccurrenceSemesterView $semester): OccurrenceSemester => new OccurrenceSemester($semester->displayName, $semester->startsOn, $semester->endsOn), $result->semesters),
+        ));
     }
 }

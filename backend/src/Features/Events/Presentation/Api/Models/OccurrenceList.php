@@ -12,12 +12,14 @@ namespace Kcms\Features\Events\Presentation\Api\Models;
 final readonly class OccurrenceList implements \JsonSerializable
 {
     /**
-     * @param list<Occurrence> $occurrences
+     * @param list<Occurrence>         $occurrences
+     * @param list<OccurrenceSemester> $semesters
      */
     public function __construct(
         public array $occurrences,
         public string $timeZone,
         public bool $canSeeInternal,
+        public array $semesters,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -26,6 +28,7 @@ final readonly class OccurrenceList implements \JsonSerializable
         $data->occurrences = $this->occurrences;
         $data->timeZone = $this->timeZone;
         $data->canSeeInternal = $this->canSeeInternal;
+        $data->semesters = $this->semesters;
 
         return $data;
     }

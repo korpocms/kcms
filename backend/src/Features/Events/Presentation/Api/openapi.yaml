@@ -780,10 +780,33 @@ components:
         canSeeInternal:
           type: boolean
           description: Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included.
+        semesters:
+          type: array
+          description: The semesters that overlap the requested days, by start; empty when none is known.
+          items:
+            $ref: "#/components/schemas/OccurrenceSemester"
       required:
         - occurrences
         - timeZone
         - canSeeInternal
+        - semesters
+      additionalProperties: false
+    OccurrenceSemester:
+      type: object
+      description: A semester from its first to its last day.
+      properties:
+        displayName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+      required:
+        - displayName
+        - startsOn
+        - endsOn
       additionalProperties: false
     Occurrence:
       type: object

@@ -121,13 +121,20 @@ export type VisibleEvent = {
 export type Occurrence = VisibleEvent & { readonly date: string };
 
 /**
- * The dates of a day range, the instance time zone, and whether the
- * caller sees internal events.
+ * The dates of a day range, the instance time zone, whether the caller
+ * sees internal events, and the semesters that overlap the range.
  */
 export type OccurrenceList = {
   readonly occurrences: readonly Occurrence[];
   readonly timeZone: string;
   readonly canSeeInternal: boolean;
+  readonly semesters: readonly {
+    readonly displayName: string;
+    /** YYYY-MM-DD */
+    readonly startsOn: string;
+    /** YYYY-MM-DD */
+    readonly endsOn: string;
+  }[];
 };
 
 /**

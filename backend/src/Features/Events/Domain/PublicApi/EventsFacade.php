@@ -9,6 +9,9 @@ use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Events\Domain\Extensions\CalendarSemester;
+use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
+use Kcms\Features\Events\Domain\Extensions\SemestersFailure;
 use Kcms\Features\Events\Domain\Internal\Assembly\EventsAssembly;
 use Kcms\Features\Events\Domain\Internal\Calendar;
 use Kcms\Features\Events\Domain\Internal\DeleteEventFailure as ServiceDeleteEventFailure;
@@ -63,6 +66,7 @@ final class EventsFacade
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly SemesterCalendar $semesters,
     ) {}
 
     /**
@@ -445,7 +449,7 @@ final class EventsFacade
             );
         }
 
-        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal);
+        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal, $this->semestersBetween($from, $to));
     }
 
     /**
@@ -505,6 +509,25 @@ final class EventsFacade
                 $upcoming,
             ),
         );
+    }
+
+    /**
+     * The semesters that overlap the days from the first to before the
+     * last, by start. They only name the dates, so without them the dates
+     * are still shown.
+     *
+     * @return list<OccurrenceSemester>
+     */
+    private function semestersBetween(string $from, string $to): array
+    {
+        $semesters = $this->semesters->semesters();
+        if ($semesters instanceof SemestersFailure) {
+            return [];
+        }
+        $overlapping = array_values(array_filter($semesters, static fn (CalendarSemester $semester): bool => $semester->startsOn < $to && $semester->endsOn >= $from));
+        usort($overlapping, static fn (CalendarSemester $a, CalendarSemester $b): int => $a->startsOn <=> $b->startsOn);
+
+        return array_map(static fn (CalendarSemester $semester): OccurrenceSemester => new OccurrenceSemester($semester->displayName, $semester->startsOn, $semester->endsOn), $overlapping);
     }
 
     /**

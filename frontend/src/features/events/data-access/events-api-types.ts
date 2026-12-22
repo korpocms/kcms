@@ -515,6 +515,16 @@ export interface components {
       readonly timeZone: string;
       /** @description Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included. */
       readonly canSeeInternal: boolean;
+      /** @description The semesters that overlap the requested days, by start; empty when none is known. */
+      readonly semesters: readonly components["schemas"]["OccurrenceSemester"][];
+    };
+    /** @description A semester from its first to its last day. */
+    readonly OccurrenceSemester: {
+      readonly displayName: string;
+      /** Format: date */
+      readonly startsOn: string;
+      /** Format: date */
+      readonly endsOn: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {

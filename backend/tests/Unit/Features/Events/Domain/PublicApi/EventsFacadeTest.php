@@ -32,6 +32,7 @@ use Kcms\Features\Events\Domain\PublicApi\SetSkippedDenied;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Events\Fakes\NoSemesters;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -164,6 +165,6 @@ final class EventsFacadeTest extends TestCase
     {
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new EventsFacade($persistence, new FrozenClock(), $security, new NullLogger());
+        return new EventsFacade($persistence, new FrozenClock(), $security, new NullLogger(), new NoSemesters());
     }
 }
