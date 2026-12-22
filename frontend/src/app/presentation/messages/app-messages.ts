@@ -7,6 +7,7 @@ export const appMessages = defineCatalog({
   "de-DE": {
     shell: {
       productName: "KCMS",
+      documentTitle: "KC Management System",
       navigationLabel: "Bereiche",
       accountLabel: "Konto",
       accountHint: "Profil und Einstellungen",
