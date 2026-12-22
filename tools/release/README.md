@@ -215,3 +215,23 @@ environment `demo` holds the secrets `KCMS_DEMO_EMAIL` and
 `system.jobs.run` and `system.info.read`. Use an account only for this,
 not a person's. The instance must run a prerelease, such as an alpha
 installed from the release zip, to be offered the next alpha (ADR 017).
+
+#### Updating Past the Old Check
+
+Releases from 0.1.0-alpha.13 up to the release before the syntax-only
+check cannot update while OPcache is on: their check compiles the new
+release with OPcache, which collides with the files the running release
+already loaded, and without OPcache it only parses them. Until the
+instance runs a newer release, update it once by hand:
+
+1. Turn OPcache off for the instance, in the hosting panel or with
+   `opcache.enable=0` in a `.user.ini` in the web root where the host
+   reads one.
+2. Run `packages.update-check`, then `packages.update-run` through
+   `v1/system.jobs.run`, and repeat `packages.update-run` while it
+   reports more work, until `v1/system.info.get` reports the new
+   version. The snapshot, migrations, activation, smoke test, and
+   rollback of the updater still apply.
+3. Turn OPcache back on.
+
+Remove this part once no installation runs an affected release.
