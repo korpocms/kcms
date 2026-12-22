@@ -65,7 +65,6 @@ export const appMessages = defineCatalog({
       title: (displayName: string): string => `Willkommen, ${displayName}`,
       message:
         "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel, Bierfamilie und runde Geburtstage.",
-      period: "Zeitraum",
       chargen: "Chargen",
       noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
       timeline: "Zeitstrahl",

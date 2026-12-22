@@ -234,31 +234,20 @@ export function useSectionTimeline(
 }
 
 /**
- * The card of a semester: its period and who held each Charge.
+ * The card of a semester: who held each Charge.
  */
 export function useSemesterCard(semester: SemesterPeriod): {
   title: string;
-  rows: readonly { label: string; value: string }[];
   chargen: PersonGridGroup;
 } {
-  const messages = useMessages(appMessages).home;
-  const format = useFormat();
   const chargen = useSemesterChargen(semester.id) ?? [];
   const photos = useMemberPhotos(
     chargen.flatMap((charge) =>
       charge.holders.map((holder) => holder.memberId),
     ),
   );
-  const day = (value: string): string =>
-    format.date(new Date(`${value}T00:00`), "long");
   return {
     title: semester.displayName,
-    rows: [
-      {
-        label: messages.period,
-        value: `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
-      },
-    ],
     chargen: {
       id: semester.id,
       people: chargen.flatMap((charge) =>

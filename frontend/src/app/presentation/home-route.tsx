@@ -94,7 +94,7 @@ function SemesterCard(props: { semester: SemesterPeriod }): ReactElement {
   return (
     <OrgDataSection
       title={card.title}
-      rows={card.rows}
+      rows={[]}
       content={
         <OrgPersonGrid
           label={messages.chargen}
