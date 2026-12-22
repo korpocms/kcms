@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { AtomChip } from "../../atoms/chip/atom-chip.tsx";
+import { openInPlace } from "../../atoms/link/open-in-place.ts";
 import type { ChipToneRole } from "../../atoms/chip/roles/chip-tone-role.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
@@ -14,7 +15,8 @@ import {
 } from "./org-month-grid.css.ts";
 
 /**
- * An entry of a day in a month grid.
+ * An entry of a day in a month grid. With onOpen, a plain click opens it
+ * in place, such as in a panel, instead of following href.
  */
 export type MonthGridChip = {
   readonly id: string;
@@ -23,6 +25,7 @@ export type MonthGridChip = {
   readonly tone: ChipToneRole;
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
+  readonly onOpen?: () => void;
 };
 
 /**
@@ -84,7 +87,7 @@ export function OrgMonthGrid(props: {
               </div>
               <ul className={chipList}>
                 {(chipsOf.get(date) ?? []).map((chip) => (
-                  <li key={chip.id}>
+                  <li key={chip.id} onClickCapture={openInPlace(chip.onOpen)}>
                     <AtomChip
                       label={chip.label}
                       href={chip.href}

@@ -2,6 +2,7 @@ import { Fragment, type ReactElement } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { openInPlace } from "../../atoms/link/open-in-place.ts";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   agenda,
@@ -20,7 +21,8 @@ import {
  * A dated entry of an agenda: its day, a title that links to its page,
  * lines such as time and place, and badges. isStruck crosses the title
  * out, such as when it is called off; isMuted fades it, such as when it
- * is past.
+ * is past. With onOpen, a plain click opens the entry in place, such as
+ * in a panel, instead of following the link.
  */
 export type AgendaEntry = {
   readonly id: string;
@@ -35,6 +37,7 @@ export type AgendaEntry = {
   }[];
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
+  readonly onOpen?: () => void;
 };
 
 /**
@@ -69,7 +72,10 @@ export function OrgAgenda(props: {
       {props.entries.map((item, index) => (
         <Fragment key={item.id}>
           {markerRow(index)}
-          <li className={`${entry} ${item.isMuted === true ? mutedEntry : ""}`}>
+          <li
+            className={`${entry} ${item.isMuted === true ? mutedEntry : ""}`}
+            onClickCapture={openInPlace(item.onOpen)}
+          >
             <div className={date}>
               <AtomText text={item.weekday} font="eyebrow" color="muted" />
               <AtomText text={item.day} font="title" />
