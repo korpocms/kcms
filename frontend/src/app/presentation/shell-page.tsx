@@ -1,4 +1,4 @@
-import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
+import { AtomLink } from "../../design-system/atoms/link/atom-link.tsx";
 import { MolAccountMenu } from "../../design-system/molecules/account-menu/mol-account-menu.tsx";
 import {
   type NavigationListGroup,
@@ -9,10 +9,12 @@ import { TemplateAppShell } from "../../design-system/templates/app-shell/templa
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
+import { homeHref } from "./navigation";
 
 /**
  * The frame of every page for signed-in users: brandName, the name of
- * the association or the app's own, cut off with an ellipsis when long, the
+ * the association or the app's own, cut off with an ellipsis when long and
+ * leading to the app's start page, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
  * content. On a phone the navigation and the account sit in a menu;
@@ -42,7 +44,9 @@ export function ShellPage(props: {
     };
   return (
     <TemplateAppShell
-      brand={<AtomText text={props.brandName} font="label" isTruncated />}
+      brand={
+        <AtomLink label={props.brandName} href={homeHref} appearance="brand" />
+      }
       navigation={
         <OrgNavigationList
           label={messages.navigationLabel}

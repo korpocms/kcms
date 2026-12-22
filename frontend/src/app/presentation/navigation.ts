@@ -74,6 +74,9 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
   }
 }
 
+/** The address of the app's start page. */
+export const homeHref = "/app/";
+
 /**
  * The address of a member's profile page.
  */
@@ -176,7 +179,7 @@ export function appNavigation(
   return [
     {
       label: labels.home,
-      href: "/app/",
+      href: homeHref,
       glyph: glyphs.home,
       isCurrent: isCurrent("/", false),
     },

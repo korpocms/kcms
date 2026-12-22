@@ -4,7 +4,14 @@
  * page, such as writing an e-mail or calling, card for the name of a
  * card whose whole area opens the link, quiet for a link that reads as
  * the text around it, such as a date in a muted line, with an icon as
- * trailing to show it opens something. A card link needs a positioned
- * card around it.
+ * trailing to show it opens something, brand for the name of an app or
+ * organization that leads to its start page, ending in an ellipsis where
+ * it does not fit. A card link needs a positioned card around it.
  */
-export type LinkRole = "inline" | "navigation" | "button" | "card" | "quiet";
+export type LinkRole =
+  | "inline"
+  | "navigation"
+  | "button"
+  | "card"
+  | "quiet"
+  | "brand";
