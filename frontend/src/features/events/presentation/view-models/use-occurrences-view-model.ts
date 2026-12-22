@@ -29,6 +29,8 @@ export const EVENT_PAGES = "/app/events/";
 export function useOccurrencesViewModel(facade: EventsFacade) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
   const range = useMonthRange();
+  // The month at the top of the view, which the month picker shows.
+  const [shownMonth, setShownMonth] = useState<number>();
   const chunks = useQueries({
     queries: range.chunks.map((chunk) => occurrencesQuery(facade, chunk)),
   });
@@ -43,7 +45,7 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   });
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
-  const current = yearMonth(range.currentMonth);
+  const current = yearMonth(shownMonth ?? range.currentMonth);
 
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];
@@ -96,6 +98,7 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     onPickMonth: (year: number, month: number) =>
       range.jumpTo(year * 12 + month - 1),
     onToday: () => range.jumpTo(range.currentMonth),
+    onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
   };
 }
 

@@ -114,6 +114,7 @@ type Props = {
   onReachEnd: () => void;
   onPickMonth: (year: number, month: number) => void;
   onToday: () => void;
+  onMonthInView: (key: string) => void;
 };
 
 /** The values of the two views in the view choice. */
@@ -154,7 +155,10 @@ export function OccurrencesView(props: Props): ReactElement {
             onChange={props.onViewChange}
           />
           <MolMonthPicker
-            label={occurrences.pickMonth}
+            label={messages.events.monthTitle(
+              props.state.currentMonth,
+              props.state.currentYear,
+            )}
             year={props.state.currentYear}
             month={props.state.currentMonth}
             monthNames={messages.time.monthsShort}
@@ -177,6 +181,7 @@ export function OccurrencesView(props: Props): ReactElement {
           onReachStart={props.onReachStart}
           onReachEnd={props.onReachEnd}
           scrollTo={props.state.scrollTo}
+          onSectionInView={props.onMonthInView}
         />
       }
     />

@@ -100,6 +100,7 @@ const meta = preview.meta({
     onReachEnd: fn(),
     onPickMonth: fn(),
     onToday: fn(),
+    onMonthInView: fn(),
   },
 });
 

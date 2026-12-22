@@ -160,7 +160,6 @@ export const eventsMessages = defineCatalog({
       calendar: "Kalender",
       today: "Heute",
       todayMarker: (day: string): string => `Heute · ${day}`,
-      pickMonth: "Monat wählen",
       previousYear: "Vorjahr",
       nextYear: "Folgejahr",
       legend: "Legende",
