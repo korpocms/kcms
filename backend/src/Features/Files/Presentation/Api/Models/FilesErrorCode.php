@@ -17,4 +17,5 @@ enum FilesErrorCode: int
     case InsufficientSpace = 4;
     case MaintenanceInProgress = 5;
     case UnknownGroup = 6;
+    case MoveIntoOwnSubtree = 7;
 }

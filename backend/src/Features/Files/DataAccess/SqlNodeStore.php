@@ -9,6 +9,8 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Features\Files\Domain\Model\ActivityAction;
+use Kcms\Features\Files\Domain\Model\ActivityCursor;
 use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
@@ -16,16 +18,24 @@ use Kcms\Features\Files\Domain\Model\Node;
 use Kcms\Features\Files\Domain\Model\NodeKind;
 use Kcms\Features\Files\Domain\Model\NodeName;
 use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Model\RootSize;
+use Kcms\Features\Files\Domain\Model\SubtreeNode;
 use Kcms\Features\Files\Domain\Ports\ActivityRetentionFailure;
 use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
 use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
+use Kcms\Features\Files\Domain\Ports\DeleteNodesFailure;
+use Kcms\Features\Files\Domain\Ports\ExistingIdsFailure;
 use Kcms\Features\Files\Domain\Ports\GrantedDirectoriesFailure;
 use Kcms\Features\Files\Domain\Ports\GrantsOfFailure;
 use Kcms\Features\Files\Domain\Ports\InsertNodeFailure;
 use Kcms\Features\Files\Domain\Ports\NodeStore;
 use Kcms\Features\Files\Domain\Ports\PathFailure;
+use Kcms\Features\Files\Domain\Ports\ReadActivityFailure;
 use Kcms\Features\Files\Domain\Ports\ReplaceGrantsFailure;
 use Kcms\Features\Files\Domain\Ports\RevokeGroupFailure;
+use Kcms\Features\Files\Domain\Ports\RootSizesFailure;
+use Kcms\Features\Files\Domain\Ports\SaveRetentionFailure;
+use Kcms\Features\Files\Domain\Ports\SubtreeFailure;
 use Kcms\Features\Files\Domain\Ports\UpdateNodeFailure;
 use Psr\Log\LoggerInterface;
 
@@ -235,7 +245,7 @@ final readonly class SqlNodeStore implements NodeStore
     }
 
     #[\NoDiscard]
-    public function update(Node $node, ?ActivityEntry $activity = null): ?UpdateNodeFailure
+    public function update(Node $node, ?ActivityEntry $activity = null, ?string $replacedId = null): ?UpdateNodeFailure
     {
         $connection = $this->persistence->connection();
 
@@ -249,6 +259,9 @@ final readonly class SqlNodeStore implements NodeStore
         $committed = false;
 
         try {
+            if (null !== $replacedId && !$this->execute('Replaced file not deleted', 'DELETE FROM files_node WHERE id = ? AND kind = \'file\'', [$replacedId])) {
+                return UpdateNodeFailure::DatabaseFailed;
+            }
             $updated = $this->persistence->executeStatement(
                 'UPDATE files_node SET parent_id = ?, name = ?, name_key = ?, media_type = ?, size = ?, updated_by = ?, updated_at = ? WHERE id = ?',
                 [
@@ -362,6 +375,145 @@ final readonly class SqlNodeStore implements NodeStore
         }
 
         return (int) $months;
+    }
+
+    #[\NoDiscard]
+    public function saveActivityRetentionMonths(int $months): ?SaveRetentionFailure
+    {
+        return $this->execute('Files settings not saved', 'UPDATE files_settings SET activity_retention_months = ? WHERE id = 1', [$months]) ? null : SaveRetentionFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function subtree(array $ids): array|SubtreeFailure
+    {
+        if ([] === $ids) {
+            return [];
+        }
+        $rows = $this->fetchAll(
+            'Subtree not read',
+            'WITH RECURSIVE tree AS (
+                SELECT '.self::COLUMNS.', 0 AS depth, id AS start_id FROM files_node WHERE id IN ('.implode(', ', array_fill(0, count($ids), '?')).')
+                UNION ALL
+                SELECT n.id, n.parent_id, n.kind, n.name, n.media_type, n.size, n.created_by, n.created_at, n.updated_by, n.updated_at, t.depth + 1, t.start_id
+                FROM files_node n JOIN tree t ON n.parent_id = t.id
+                WHERE t.depth < ?
+            )
+            SELECT * FROM tree',
+            [...$ids, self::MAX_DEPTH],
+        );
+        if (null === $rows) {
+            return SubtreeFailure::DatabaseFailed;
+        }
+        $nodes = [];
+        foreach ($rows as $row) {
+            $node = $this->nodeOf($row);
+            if (null === $node) {
+                return SubtreeFailure::DatabaseFailed;
+            }
+            $nodes[] = new SubtreeNode($node, (int) self::string($row, 'depth'), self::string($row, 'start_id'));
+        }
+
+        return $nodes;
+    }
+
+    #[\NoDiscard]
+    public function deleteNodes(array $levels, array $activities): ?DeleteNodesFailure
+    {
+        $deleted = $this->transactionally('Nodes not deleted', function () use ($levels, $activities): bool {
+            foreach ($activities as $activity) {
+                if (!$this->recordActivity($activity)) {
+                    return false;
+                }
+            }
+            // One statement per level: MySQL checks the parent key row by
+            // row, so a directory goes only after everything in it.
+            foreach ($levels as $ids) {
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    if (!$this->execute('Nodes not deleted', 'DELETE FROM files_node WHERE id IN ('.implode(', ', array_fill(0, count($chunk), '?')).')', $chunk)) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        });
+
+        return $deleted ? null : DeleteNodesFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function activity(?ActivityCursor $after, \DateTimeImmutable $now, int $limit): array|ReadActivityFailure
+    {
+        $sql = 'SELECT id, occurred_at, user_ref, action, path, detail, expires_at FROM files_activity WHERE expires_at > ?';
+        $parameters = [$now->format(self::DATE_TIME)];
+        if (null !== $after) {
+            $occurredAt = $after->occurredAt->format(self::DATE_TIME);
+            $sql .= ' AND (occurred_at < ? OR (occurred_at = ? AND id < ?))';
+            $parameters = [...$parameters, $occurredAt, $occurredAt, $after->id];
+        }
+        $rows = $this->fetchAll('Activity not read', $sql.' ORDER BY occurred_at DESC, id DESC LIMIT '.max(1, $limit), $parameters);
+        if (null === $rows) {
+            return ReadActivityFailure::DatabaseFailed;
+        }
+        $entries = [];
+        foreach ($rows as $row) {
+            $entry = $this->activityOf($row);
+            if (null === $entry) {
+                return ReadActivityFailure::DatabaseFailed;
+            }
+            $entries[] = $entry;
+        }
+
+        return $entries;
+    }
+
+    #[\NoDiscard]
+    public function rootSizes(): array|RootSizesFailure
+    {
+        $rows = $this->fetchAll(
+            'Sizes of the roots not read',
+            'WITH RECURSIVE tree AS (
+                SELECT id AS root_id, id, size, 0 AS depth FROM files_node WHERE parent_id IS NULL
+                UNION ALL
+                SELECT t.root_id, n.id, n.size, t.depth + 1 FROM files_node n JOIN tree t ON n.parent_id = t.id
+                WHERE t.depth < ?
+            ),
+            sizes AS (SELECT root_id, COALESCE(SUM(size), 0) AS total FROM tree GROUP BY root_id)
+            SELECT '.implode(', ', array_map(static fn (string $column): string => 'r.'.$column, explode(', ', self::COLUMNS))).', s.total
+            FROM files_node r JOIN sizes s ON s.root_id = r.id
+            ORDER BY r.name_key',
+            [self::MAX_DEPTH],
+        );
+        if (null === $rows) {
+            return RootSizesFailure::DatabaseFailed;
+        }
+        $roots = [];
+        foreach ($rows as $row) {
+            $root = $this->nodeOf($row);
+            if (null === $root) {
+                return RootSizesFailure::DatabaseFailed;
+            }
+            $roots[] = new RootSize($root, (int) self::string($row, 'total'));
+        }
+
+        return $roots;
+    }
+
+    #[\NoDiscard]
+    public function existingIds(array $ids): array|ExistingIdsFailure
+    {
+        $existing = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = $this->fetchAll('Node IDs not read', 'SELECT id FROM files_node WHERE id IN ('.implode(', ', array_fill(0, count($chunk), '?')).')', $chunk);
+            if (null === $rows) {
+                return ExistingIdsFailure::DatabaseFailed;
+            }
+            foreach ($rows as $row) {
+                $existing[] = self::string($row, 'id');
+            }
+        }
+
+        return $existing;
     }
 
     /**
@@ -478,6 +630,42 @@ final readonly class SqlNodeStore implements NodeStore
             self::string($row, 'updated_by'),
             $updatedAt,
         );
+    }
+
+    /**
+     * The activity entry of a row, or null if a stored value does not
+     * parse, which is logged.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function activityOf(array $row): ?ActivityEntry
+    {
+        $action = ActivityAction::tryFrom(self::string($row, 'action'));
+        $occurredAt = $this->dateTime($row, 'occurred_at');
+        $expiresAt = $this->dateTime($row, 'expires_at');
+        $userRef = $row['user_ref'] ?? null;
+        $decoded = json_decode(self::string($row, 'detail'), true);
+        $detail = [];
+        foreach (is_array($decoded) ? $decoded : [] as $key => $value) {
+            if (is_int($value) || is_string($value)) {
+                $detail[(string) $key] = $value;
+            } elseif (is_array($value)) {
+                $map = [];
+                foreach ($value as $mapKey => $mapValue) {
+                    if (is_scalar($mapValue)) {
+                        $map[(string) $mapKey] = (string) $mapValue;
+                    }
+                }
+                $detail[(string) $key] = $map;
+            }
+        }
+        if (null === $action || null === $occurredAt || null === $expiresAt || (null !== $userRef && !is_string($userRef)) || !is_array($decoded)) {
+            $this->logger->error('Activity record corrupt', ['entry' => $row['id'] ?? null]);
+
+            return null;
+        }
+
+        return new ActivityEntry(self::string($row, 'id'), $occurredAt, $userRef, $action, self::string($row, 'path'), $detail, $expiresAt);
     }
 
     /**

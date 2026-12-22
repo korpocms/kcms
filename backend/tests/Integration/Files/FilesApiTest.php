@@ -216,6 +216,44 @@ final class FilesApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/files.directory.info', ['directoryId' => $root])->status);
     }
 
+    public function testItemsAreRenamedMovedAndDeleted(): void
+    {
+        $root = $this->createRoot('Ablage');
+        $directory = self::body($this->call('v1/files.directory.create', ['parentId' => $root, 'name' => 'Ordner'], $this->token));
+        self::assertIsString($directory['id']);
+        $this->created[] = $directory['id'];
+        $file = self::body($this->upload($root, 'Notiz.txt', 'Hallo'));
+        self::assertIsString($file['id']);
+        $this->created[] = $file['id'];
+
+        self::assertSame('Merkzettel.txt', self::body($this->call('v1/files.rename', ['id' => $file['id'], 'name' => 'Merkzettel.txt'], $this->token))['name'] ?? null);
+        self::assertSame(['gains' => [], 'loses' => [], 'conflicts' => []], self::body($this->call('v1/files.move.preview', ['ids' => [$file['id']], 'targetId' => $directory['id']], $this->token)));
+        $own = $this->call('v1/files.move', ['ids' => [$directory['id']], 'targetId' => $directory['id'], 'onConflict' => 'ask'], $this->token);
+        self::assertSame([422, 7], [$own->status, self::body($own)['code'] ?? null]);
+        $moved = self::body($this->call('v1/files.move', ['ids' => [$file['id']], 'targetId' => $directory['id'], 'onConflict' => 'ask'], $this->token));
+        self::assertSame(1, count(self::list($moved['entries'] ?? null)));
+        self::assertSame(['files' => 1, 'directories' => 1], self::body($this->call('v1/files.delete.preview', ['ids' => [$directory['id']]], $this->token)));
+        self::assertSame(['deleted' => 2], self::body($this->call('v1/files.delete', ['ids' => [$directory['id']]], $this->token)));
+
+        $activity = self::body($this->call('v1/files.activity.list', ['cursor' => null], $this->token));
+        self::assertEqualsCanonicalizing(['delete', 'move'], array_slice(array_map(static fn (mixed $entry): mixed => is_array($entry) ? $entry['action'] : null, self::list($activity['entries'] ?? null)), 0, 2));
+        self::assertSame(400, $this->call('v1/files.activity.list', ['cursor' => 'x'], $this->token)->status);
+        self::assertArrayHasKey('freeBytes', self::body($this->call('v1/files.usage', [], $this->token)));
+        $settings = self::body($this->call('v1/files.settings.get', [], $this->token));
+        self::assertSame($settings, self::body($this->call('v1/files.settings.save', ['activityRetentionMonths' => $settings['activityRetentionMonths'] ?? null], $this->token)));
+        self::assertSame(400, $this->call('v1/files.settings.save', ['activityRetentionMonths' => 0], $this->token)->status);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function list(mixed $value): array
+    {
+        self::assertIsList($value);
+
+        return $value;
+    }
+
     private function createRoot(string $name): string
     {
         $root = self::body($this->call('v1/files.directory.create', ['parentId' => null, 'name' => $name.$this->suffix], $this->token));

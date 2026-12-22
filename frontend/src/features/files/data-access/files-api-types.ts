@@ -121,14 +121,252 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/files.rename": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Rename a directory or file.
+     * @description Gives the directory or file a new name in the same directory. Renaming a file needs write access to its directory; renaming a directory needs write access to its parent, and renaming a root files.manage. Renames are not recorded in the activity log.
+     */
+    readonly post: operations["v1/files.rename"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.move.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Preview a move.
+     * @description What moving the directories and files into the target directory would change, without changing anything: the groups that would gain or lose read access to the moved items, and the names that the target already holds. A group gains or loses access if it can read an item before and not after the move, or the other way round. Needs the same access as files.move.
+     */
+    readonly post: operations["v1/files.move.preview"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.move": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Move directories and files.
+     * @description Moves the directories and files into the target directory, also into another root. Needs write access to the directory each item is in (for a root, files.manage) and to the target. Moving changes who can read the items, since grants are not inherited (ADR 040). With onConflict ask, a name the target already holds refuses the whole move with NameTaken; keepBoth numbers the moved name; replace deletes the target's file of the same name, unless a backup runs, while a directory's name stays taken. Each moved item is recorded in the activity log.
+     */
+    readonly post: operations["v1/files.move"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.delete.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Preview a deletion.
+     * @description How many files and directories deleting the items would remove, counting the whole subtrees, including what the caller may not see. Needs the same access as files.delete.
+     */
+    readonly post: operations["v1/files.delete.preview"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Delete directories and files permanently.
+     * @description Deletes the items with everything below them, permanently: there is no trash. Needs write access to the directory each item is in, or files.manage for a root. Refused while a backup runs. Each selected item is recorded in the activity log with the counts of its subtree.
+     */
+    readonly post: operations["v1/files.delete"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.activity.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the activity log.
+     * @description The entries of the activity log, newest first, 50 at a time: deletions, replacements, moves, grant changes, and revocations. Pass the nextCursor of a page to get the next one. Needs files.manage.
+     */
+    readonly post: operations["v1/files.activity.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.usage": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Show the storage used.
+     * @description The total size of the files below each root, and the free space of the storage where the host tells it. Needs files.manage.
+     */
+    readonly post: operations["v1/files.usage"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Read the settings of the Dateiablage.
+     * @description How many months entries of the activity log are kept. Needs files.manage.
+     */
+    readonly post: operations["v1/files.settings.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save the settings of the Dateiablage.
+     * @description Replaces the retention of the activity log, between 1 and 120 months. It applies to entries written from now on. Needs files.manage.
+     */
+    readonly post: operations["v1/files.settings.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description What else the entry records; a field the action does not record is null. */
+    readonly FilesActivityDetail: {
+      /** @description delete, the files removed. */
+      readonly files: number | null;
+      /** @description delete, the directories removed, the item itself included. */
+      readonly directories: number | null;
+      /** @description replace, the size in bytes before. */
+      readonly previousSize: number | null;
+      /** @description replace, the size in bytes after. */
+      readonly size: number | null;
+      /** @description move, the path after the move. */
+      readonly to: string | null;
+      /** @description grants and revoke, the groups whose access changed. */
+      readonly groups: readonly components["schemas"]["FilesActivityGroupChange"][];
+    };
+    /** @description An entry of the activity log. */
+    readonly FilesActivityEntry: {
+      readonly id: string;
+      /** Format: date-time */
+      readonly occurredAt: string;
+      /** @description The name of the person who acted; null if no person did. */
+      readonly person: string | null;
+      /** @enum {string} */
+      readonly action: "delete" | "replace" | "move" | "grants" | "revoke";
+      /** @description The path of the directory or file when it happened. */
+      readonly path: string;
+      readonly detail: components["schemas"]["FilesActivityDetail"];
+    };
+    /** @description How a group's access changed. */
+    readonly FilesActivityGroupChange: {
+      /** @description The group's name; empty if the group no longer exists. */
+      readonly name: string;
+      /** @description read, write, or null for no access. */
+      readonly before: string | null;
+      /** @description read, write, or null for no access. */
+      readonly after: string | null;
+    };
+    /** @description Which page of the activity log to list. */
+    readonly FilesActivityListRequest: {
+      /** @description The nextCursor of the previous page, or null for the newest entries. */
+      readonly cursor: string | null;
+    };
+    /** @description A page of the activity log, newest first. */
+    readonly FilesActivityPage: {
+      readonly entries: readonly components["schemas"]["FilesActivityEntry"][];
+      /** @description The cursor of the next page; null on the last page. */
+      readonly nextCursor: string | null;
+    };
     /** @description A directory on the path. */
     readonly FilesCrumb: {
       readonly id: string;
       readonly name: string;
+    };
+    /** @description What a deletion would remove, counting the whole subtrees. */
+    readonly FilesDeletePreview: {
+      readonly files: number;
+      readonly directories: number;
+    };
+    /** @description What a deletion removed. */
+    readonly FilesDeleted: {
+      /** @description The directories and files deleted, the whole subtrees counted. */
+      readonly deleted: number;
     };
     /** @description The directory to create. */
     readonly FilesDirectoryCreateRequest: {
@@ -160,6 +398,10 @@ export interface components {
     /** @description Which directory to describe. */
     readonly FilesDirectoryInfoRequest: {
       readonly directoryId: string;
+    };
+    /** @description The moved directories and files, with their names in the target. */
+    readonly FilesEntries: {
+      readonly entries: readonly components["schemas"]["FilesEntry"][];
     };
     /** @description A directory or a file. */
     readonly FilesEntry: {
@@ -229,6 +471,10 @@ export interface components {
     readonly FilesGroupsSearchResult: {
       readonly groups: readonly components["schemas"]["FilesGroupOption"][];
     };
+    /** @description The directories and files to delete. */
+    readonly FilesItemsRequest: {
+      readonly ids: readonly string[];
+    };
     /** @description Which directory to list. */
     readonly FilesListRequest: {
       /** @description The directory, or null for the roots. */
@@ -250,6 +496,46 @@ export interface components {
       /** @description The largest file in bytes the host accepts in one upload. */
       readonly uploadLimit: number;
     };
+    /** @description What a move would change. */
+    readonly FilesMovePreview: {
+      /** @description The groups that would gain read access to a moved item, by name. */
+      readonly gains: readonly components["schemas"]["FilesGroupOption"][];
+      /** @description The groups that would lose read access to a moved item, by name. */
+      readonly loses: readonly components["schemas"]["FilesGroupOption"][];
+      /** @description The names of moved items that the target already holds. */
+      readonly conflicts: readonly string[];
+    };
+    /** @description The directories and files to move and where to. */
+    readonly FilesMovePreviewRequest: {
+      readonly ids: readonly string[];
+      readonly targetId: string;
+    };
+    /** @description The directories and files to move and where to. */
+    readonly FilesMoveRequest: {
+      readonly ids: readonly string[];
+      readonly targetId: string;
+      /**
+       * @description What to do when the target already has a name.
+       * @enum {string}
+       */
+      readonly onConflict: "ask" | "replace" | "keepBoth";
+    };
+    /** @description The directory or file to rename and its new name. */
+    readonly FilesRenameRequest: {
+      readonly id: string;
+      readonly name: string;
+    };
+    /** @description The total size of the files below a root. */
+    readonly FilesRootUsage: {
+      readonly id: string;
+      readonly name: string;
+      readonly size: number;
+    };
+    /** @description The settings of the Dateiablage. */
+    readonly FilesSettings: {
+      /** @description How many months entries of the activity log are kept. */
+      readonly activityRetentionMonths: number;
+    };
     /** @description The data that goes with an uploaded file, in the part meta. */
     readonly FilesUploadMeta: {
       readonly directoryId: string;
@@ -258,6 +544,13 @@ export interface components {
        * @enum {string}
        */
       readonly onConflict: "ask" | "replace" | "keepBoth";
+    };
+    /** @description The storage the Dateiablage uses. */
+    readonly FilesUsage: {
+      /** @description Every root by name. */
+      readonly roots: readonly components["schemas"]["FilesRootUsage"][];
+      /** @description The free space of the storage in bytes; null where the host does not tell. */
+      readonly freeBytes: number | null;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -541,6 +834,302 @@ export interface operations {
         };
       };
       readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/files.rename": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesRenameRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesEntry"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: no directory or file has this ID, or the caller may not read it. InvalidName: the name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has another directory or file with this name, without regard to letter case. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.move.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesMovePreviewRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesMovePreview"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: an item or the target does not exist, or the caller may not read it. MoveIntoOwnSubtree: a directory would move into itself or below itself. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.move": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesMoveRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesEntries"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: an item or the target does not exist, or the caller may not read it. MoveIntoOwnSubtree: a directory would move into itself or below itself. NameTaken: the target holds a name of a moved item and onConflict is ask, or replace on a directory. MaintenanceInProgress: a backup is running, so no file can be replaced now. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.delete.preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesItemsRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesDeletePreview"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: an item does not exist, or the caller may not read it. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.delete": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesItemsRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesDeleted"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: an item does not exist, or the caller may not read it. MaintenanceInProgress: a backup is running. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.activity.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesActivityListRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesActivityPage"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/files.usage": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesUsage"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/files.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The settings. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesSettings"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/files.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesSettings"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved settings. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesSettings"];
+        };
+      };
+      /** @description The body does not match the schema, or the retention is shorter than 1 or longer than 120 months (/activityRetentionMonths). */
+      readonly 400: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
     };

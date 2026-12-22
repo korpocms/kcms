@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Files\Domain\Ports;
 
+use Kcms\Features\Files\Domain\Model\ActivityCursor;
 use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
 use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Model\RootSize;
+use Kcms\Features\Files\Domain\Model\SubtreeNode;
 
 /**
  * The directories, files, and grants of the Dateiablage (ADR 040).
@@ -61,10 +64,13 @@ interface NodeStore
     /**
      * Stores the node's parent, name, media type, size, and change; the
      * creation stays. A name whose key the directory already holds is
-     * refused. An activity entry is recorded in the same transaction.
+     * refused. An activity entry is recorded in the same transaction, in
+     * which a move also deletes the file it replaces.
+     *
+     * @param null|string $replacedId a file in the node's new directory that the node replaces
      */
     #[\NoDiscard]
-    public function update(Node $node, ?ActivityEntry $activity = null): ?UpdateNodeFailure;
+    public function update(Node $node, ?ActivityEntry $activity = null, ?string $replacedId = null): ?UpdateNodeFailure;
 
     /**
      * Replaces every grant of the directory and records the change, in one
@@ -98,4 +104,59 @@ interface NodeStore
      */
     #[\NoDiscard]
     public function activityRetentionMonths(): ActivityRetentionFailure|int;
+
+    /**
+     * Stores how many months entries of the activity log are kept.
+     */
+    #[\NoDiscard]
+    public function saveActivityRetentionMonths(int $months): ?SaveRetentionFailure;
+
+    /**
+     * The nodes and everything below them, read in one recursive query;
+     * IDs that do not exist are left out.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<SubtreeNode>|SubtreeFailure
+     */
+    #[\NoDiscard]
+    public function subtree(array $ids): array|SubtreeFailure;
+
+    /**
+     * Deletes the nodes and records the entries, in one transaction. A
+     * directory is deleted only after everything in it, so the levels
+     * come deepest first; the grants go with their directories.
+     *
+     * @param list<list<string>>  $levels     the node IDs by depth, deepest first
+     * @param list<ActivityEntry> $activities
+     */
+    #[\NoDiscard]
+    public function deleteNodes(array $levels, array $activities): ?DeleteNodesFailure;
+
+    /**
+     * Entries of the activity log that have not expired, newest first,
+     * starting after the cursor.
+     *
+     * @return list<ActivityEntry>|ReadActivityFailure
+     */
+    #[\NoDiscard]
+    public function activity(?ActivityCursor $after, \DateTimeImmutable $now, int $limit): array|ReadActivityFailure;
+
+    /**
+     * Every root with the total size of the files below it, by name.
+     *
+     * @return list<RootSize>|RootSizesFailure
+     */
+    #[\NoDiscard]
+    public function rootSizes(): array|RootSizesFailure;
+
+    /**
+     * The IDs among the given ones that have a node.
+     *
+     * @param list<string> $ids
+     *
+     * @return ExistingIdsFailure|list<string>
+     */
+    #[\NoDiscard]
+    public function existingIds(array $ids): array|ExistingIdsFailure;
 }

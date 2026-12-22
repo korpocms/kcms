@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace Kcms\Features\Files\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Features\Files\Domain\PublicApi\ActivityEntryView;
+use Kcms\Features\Files\Domain\PublicApi\ActivityGroupChangeView;
+use Kcms\Features\Files\Domain\PublicApi\ActivityPageView;
 use Kcms\Features\Files\Domain\PublicApi\CrumbView;
 use Kcms\Features\Files\Domain\PublicApi\DirectoryInfoView;
 use Kcms\Features\Files\Domain\PublicApi\EntryView;
 use Kcms\Features\Files\Domain\PublicApi\GrantView;
 use Kcms\Features\Files\Domain\PublicApi\ListingView;
+use Kcms\Features\Files\Presentation\Api\Models\FilesActivityDetail;
+use Kcms\Features\Files\Presentation\Api\Models\FilesActivityEntry;
+use Kcms\Features\Files\Presentation\Api\Models\FilesActivityGroupChange;
+use Kcms\Features\Files\Presentation\Api\Models\FilesActivityPage;
 use Kcms\Features\Files\Presentation\Api\Models\FilesCrumb;
 use Kcms\Features\Files\Presentation\Api\Models\FilesDirectoryInfo;
 use Kcms\Features\Files\Presentation\Api\Models\FilesEntry;
@@ -90,6 +97,33 @@ final class FilesModel
         );
     }
 
+    public static function activity(ActivityPageView $page): FilesActivityPage
+    {
+        return new FilesActivityPage(
+            array_map(static fn (ActivityEntryView $entry): FilesActivityEntry => new FilesActivityEntry(
+                $entry->id,
+                self::time($entry->occurredAt),
+                $entry->person,
+                $entry->action,
+                $entry->path,
+                new FilesActivityDetail(
+                    $entry->detail->files,
+                    $entry->detail->directories,
+                    $entry->detail->previousSize,
+                    $entry->detail->size,
+                    $entry->detail->to,
+                    array_map(static fn (ActivityGroupChangeView $change): FilesActivityGroupChange => new FilesActivityGroupChange($change->name, $change->before, $change->after), $entry->detail->groups),
+                ),
+            ), $page->entries),
+            $page->nextCursor,
+        );
+    }
+
+    public static function moveIntoOwnSubtree(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::MoveIntoOwnSubtree->value, 'A directory cannot move into itself or below itself.');
+    }
+
     public static function unknownGroup(): Problem
     {
         return Problem::businessError(FilesErrorCode::UnknownGroup->value, 'A group is neither a position nor a status, or no longer exists.');
@@ -97,7 +131,7 @@ final class FilesModel
 
     public static function unknownDirectory(): Problem
     {
-        return Problem::businessError(FilesErrorCode::UnknownDirectory->value, 'No directory has this ID.');
+        return Problem::businessError(FilesErrorCode::UnknownDirectory->value, 'No directory or file has this ID.');
     }
 
     public static function invalidName(): Problem

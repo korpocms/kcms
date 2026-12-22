@@ -215,6 +215,273 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+  /v1/files.rename:
+    post:
+      operationId: v1/files.rename
+      summary: Rename a directory or file.
+      description: >-
+        Gives the directory or file a new name in the same directory. Renaming a file needs write access to its directory; renaming a directory needs write access to its parent, and renaming a root files.manage. Renames are not recorded in the activity log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesRenameRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: no directory or file has this ID, or the caller may not read it. InvalidName: the name is not allowed on Windows, macOS, or Linux. NameTaken: the directory already has another directory or file with this name, without regard to letter case.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.move.preview:
+    post:
+      operationId: v1/files.move.preview
+      summary: Preview a move.
+      description: >-
+        What moving the directories and files into the target directory would change, without changing anything: the groups that would gain or lose read access to the moved items, and the names that the target already holds. A group gains or loses access if it can read an item before and not after the move, or the other way round. Needs the same access as files.move.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesMovePreviewRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesMovePreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: an item or the target does not exist, or the caller may not read it. MoveIntoOwnSubtree: a directory would move into itself or below itself.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.move:
+    post:
+      operationId: v1/files.move
+      summary: Move directories and files.
+      description: >-
+        Moves the directories and files into the target directory, also into another root. Needs write access to the directory each item is in (for a root, files.manage) and to the target. Moving changes who can read the items, since grants are not inherited (ADR 040). With onConflict ask, a name the target already holds refuses the whole move with NameTaken; keepBoth numbers the moved name; replace deletes the target's file of the same name, unless a backup runs, while a directory's name stays taken. Each moved item is recorded in the activity log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesMoveRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesEntries"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: an item or the target does not exist, or the caller may not read it. MoveIntoOwnSubtree: a directory would move into itself or below itself. NameTaken: the target holds a name of a moved item and onConflict is ask, or replace on a directory. MaintenanceInProgress: a backup is running, so no file can be replaced now.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.delete.preview:
+    post:
+      operationId: v1/files.delete.preview
+      summary: Preview a deletion.
+      description: >-
+        How many files and directories deleting the items would remove, counting the whole subtrees, including what the caller may not see. Needs the same access as files.delete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesItemsRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesDeletePreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: an item does not exist, or the caller may not read it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.delete:
+    post:
+      operationId: v1/files.delete
+      summary: Delete directories and files permanently.
+      description: >-
+        Deletes the items with everything below them, permanently: there is no trash. Needs write access to the directory each item is in, or files.manage for a root. Refused while a backup runs. Each selected item is recorded in the activity log with the counts of its subtree.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesItemsRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesDeleted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            FilesErrorCode UnknownDirectory: an item does not exist, or the caller may not read it. MaintenanceInProgress: a backup is running.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/files.activity.list:
+    post:
+      operationId: v1/files.activity.list
+      summary: List the activity log.
+      description: >-
+        The entries of the activity log, newest first, 50 at a time: deletions, replacements, moves, grant changes, and revocations. Pass the nextCursor of a page to get the next one. Needs files.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesActivityListRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesActivityPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+  /v1/files.usage:
+    post:
+      operationId: v1/files.usage
+      summary: Show the storage used.
+      description: >-
+        The total size of the files below each root, and the free space of the storage where the host tells it. Needs files.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesUsage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+  /v1/files.settings.get:
+    post:
+      operationId: v1/files.settings.get
+      summary: Read the settings of the Dateiablage.
+      description: >-
+        How many months entries of the activity log are kept. Needs files.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
+  /v1/files.settings.save:
+    post:
+      operationId: v1/files.settings.save
+      summary: Save the settings of the Dateiablage.
+      description: >-
+        Replaces the retention of the activity log, between 1 and 120 months. It applies to entries written from now on. Needs files.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesSettings"
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilesSettings"
+        "400":
+          description: >-
+            The body does not match the schema, or the retention is shorter than 1 or longer than 120 months (/activityRetentionMonths).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/FilesForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -249,6 +516,7 @@ components:
         - 4
         - 5
         - 6
+        - 7
       x-enum-varnames:
         - UnknownDirectory
         - InvalidName
@@ -256,6 +524,7 @@ components:
         - InsufficientSpace
         - MaintenanceInProgress
         - UnknownGroup
+        - MoveIntoOwnSubtree
     FilesListRequest:
       type: object
       description: Which directory to list.
@@ -583,4 +852,318 @@ components:
         - ref
         - name
         - kind
+      additionalProperties: false
+    FilesRenameRequest:
+      type: object
+      description: The directory or file to rename and its new name.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+        - id
+        - name
+      additionalProperties: false
+    FilesMoveRequest:
+      type: object
+      description: The directories and files to move and where to.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+        targetId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        onConflict:
+          type: string
+          description: What to do when the target already has a name.
+          enum:
+            - ask
+            - replace
+            - keepBoth
+      required:
+        - ids
+        - targetId
+        - onConflict
+      additionalProperties: false
+    FilesMovePreviewRequest:
+      type: object
+      description: The directories and files to move and where to.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+        targetId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - ids
+        - targetId
+      additionalProperties: false
+    FilesMovePreview:
+      type: object
+      description: What a move would change.
+      properties:
+        gains:
+          type: array
+          description: The groups that would gain read access to a moved item, by name.
+          items:
+            $ref: "#/components/schemas/FilesGroupOption"
+        loses:
+          type: array
+          description: The groups that would lose read access to a moved item, by name.
+          items:
+            $ref: "#/components/schemas/FilesGroupOption"
+        conflicts:
+          type: array
+          description: The names of moved items that the target already holds.
+          items:
+            type: string
+      required:
+        - gains
+        - loses
+        - conflicts
+      additionalProperties: false
+    FilesEntries:
+      type: object
+      description: The moved directories and files, with their names in the target.
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilesEntry"
+      required:
+        - entries
+      additionalProperties: false
+    FilesItemsRequest:
+      type: object
+      description: The directories and files to delete.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - ids
+      additionalProperties: false
+    FilesDeletePreview:
+      type: object
+      description: What a deletion would remove, counting the whole subtrees.
+      properties:
+        files:
+          type: integer
+          minimum: 0
+        directories:
+          type: integer
+          minimum: 0
+      required:
+        - files
+        - directories
+      additionalProperties: false
+    FilesDeleted:
+      type: object
+      description: What a deletion removed.
+      properties:
+        deleted:
+          type: integer
+          minimum: 0
+          description: The directories and files deleted, the whole subtrees counted.
+      required:
+        - deleted
+      additionalProperties: false
+    FilesActivityListRequest:
+      type: object
+      description: Which page of the activity log to list.
+      properties:
+        cursor:
+          type:
+            - string
+            - "null"
+          description: The nextCursor of the previous page, or null for the newest entries.
+          maxLength: 100
+      required:
+        - cursor
+      additionalProperties: false
+    FilesActivityPage:
+      type: object
+      description: A page of the activity log, newest first.
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilesActivityEntry"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          description: The cursor of the next page; null on the last page.
+      required:
+        - entries
+        - nextCursor
+      additionalProperties: false
+    FilesActivityEntry:
+      type: object
+      description: An entry of the activity log.
+      properties:
+        id:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        person:
+          type:
+            - string
+            - "null"
+          description: The name of the person who acted; null if no person did.
+        action:
+          type: string
+          enum:
+            - delete
+            - replace
+            - move
+            - grants
+            - revoke
+        path:
+          type: string
+          description: The path of the directory or file when it happened.
+        detail:
+          $ref: "#/components/schemas/FilesActivityDetail"
+      required:
+        - id
+        - occurredAt
+        - person
+        - action
+        - path
+        - detail
+      additionalProperties: false
+    FilesActivityDetail:
+      type: object
+      description: What else the entry records; a field the action does not record is null.
+      properties:
+        files:
+          type:
+            - integer
+            - "null"
+          description: delete, the files removed.
+        directories:
+          type:
+            - integer
+            - "null"
+          description: delete, the directories removed, the item itself included.
+        previousSize:
+          type:
+            - integer
+            - "null"
+          description: replace, the size in bytes before.
+        size:
+          type:
+            - integer
+            - "null"
+          description: replace, the size in bytes after.
+        to:
+          type:
+            - string
+            - "null"
+          description: move, the path after the move.
+        groups:
+          type: array
+          description: grants and revoke, the groups whose access changed.
+          items:
+            $ref: "#/components/schemas/FilesActivityGroupChange"
+      required:
+        - files
+        - directories
+        - previousSize
+        - size
+        - to
+        - groups
+      additionalProperties: false
+    FilesActivityGroupChange:
+      type: object
+      description: How a group's access changed.
+      properties:
+        name:
+          type: string
+          description: The group's name; empty if the group no longer exists.
+        before:
+          type:
+            - string
+            - "null"
+          description: read, write, or null for no access.
+        after:
+          type:
+            - string
+            - "null"
+          description: read, write, or null for no access.
+      required:
+        - name
+        - before
+        - after
+      additionalProperties: false
+    FilesUsage:
+      type: object
+      description: The storage the Dateiablage uses.
+      properties:
+        roots:
+          type: array
+          description: Every root by name.
+          items:
+            $ref: "#/components/schemas/FilesRootUsage"
+        freeBytes:
+          type:
+            - integer
+            - "null"
+          description: The free space of the storage in bytes; null where the host does not tell.
+      required:
+        - roots
+        - freeBytes
+      additionalProperties: false
+    FilesRootUsage:
+      type: object
+      description: The total size of the files below a root.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+      required:
+        - id
+        - name
+        - size
+      additionalProperties: false
+    FilesSettings:
+      type: object
+      description: The settings of the Dateiablage.
+      properties:
+        activityRetentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: How many months entries of the activity log are kept.
+      required:
+        - activityRetentionMonths
       additionalProperties: false

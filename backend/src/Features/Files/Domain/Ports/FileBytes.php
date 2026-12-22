@@ -33,4 +33,13 @@ interface FileBytes
      * not tell.
      */
     public function freeBytes(): ?int;
+
+    /**
+     * Every stored file with the time it was last written, for the sweep
+     * of files without a node.
+     *
+     * @return array<string, \DateTimeImmutable>|StoredBytesFailure the time by node ID
+     */
+    #[\NoDiscard]
+    public function stored(): array|StoredBytesFailure;
 }

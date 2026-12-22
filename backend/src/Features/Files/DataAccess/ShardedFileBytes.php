@@ -8,6 +8,7 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Files\Domain\Ports\DeleteBytesFailure;
 use Kcms\Features\Files\Domain\Ports\FileBytes;
 use Kcms\Features\Files\Domain\Ports\StoreBytesFailure;
+use Kcms\Features\Files\Domain\Ports\StoredBytesFailure;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -85,5 +86,33 @@ final readonly class ShardedFileBytes implements FileBytes
         $free = @disk_free_space($directory);
 
         return false === $free ? null : (int) $free;
+    }
+
+    #[\NoDiscard]
+    public function stored(): array|StoredBytesFailure
+    {
+        if (!is_dir($this->directory)) {
+            return [];
+        }
+        $stored = [];
+
+        try {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || !$file->isFile() || 1 !== preg_match(self::ID, $file->getFilename())) {
+                    continue;
+                }
+                $written = \DateTimeImmutable::createFromFormat('U', (string) $file->getMTime());
+                if (false !== $written) {
+                    $stored[$file->getFilename()] = $written;
+                }
+            }
+        } catch (\RuntimeException $e) {
+            $this->logger->error('Stored files not listed', ['exception' => $e]);
+
+            return StoredBytesFailure::StorageFailed;
+        }
+
+        return $stored;
     }
 }
