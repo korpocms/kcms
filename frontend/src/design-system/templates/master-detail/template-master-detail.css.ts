@@ -33,3 +33,25 @@ export const detail = style({
   gap: vars.space.stack.loose,
   minWidth: 0,
 });
+
+// Keeps the search of an endless list in reach; the background hides
+// what scrolls beneath it.
+export const masterToolbar = style({
+  position: "sticky",
+  insetBlockStart: 0,
+  zIndex: 1,
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+  paddingBlock: vars.space.stack.regular,
+  backgroundColor: vars.color.background,
+});
+
+// Beside an endless list the details stay in view and scroll on their
+// own when they are taller than the screen.
+export const stickyDetail = style({
+  position: "sticky",
+  insetBlockStart: 0,
+  maxBlockSize: vars.size.page.minHeight,
+  overflowY: "auto",
+});

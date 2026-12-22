@@ -105,3 +105,11 @@ export const Empty: Story = {
     }
   },
 };
+
+export const StickyToolbar: Story = {
+  args: { isToolbarSticky: true },
+  play: async ({ canvas }) => {
+    const [search] = canvas.getAllByRole("textbox", { name: "Suchen" });
+    await expect(search).toBeVisible();
+  },
+};

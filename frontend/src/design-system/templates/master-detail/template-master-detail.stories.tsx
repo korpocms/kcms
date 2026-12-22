@@ -63,3 +63,12 @@ export const WithContent: Story = {
     }
   },
 };
+
+export const WithMasterToolbar: Story = {
+  args: {
+    masterToolbar: <AtomText text="Suche und Filter" font="label" />,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Suche und Filter")).toHaveLength(2);
+  },
+};

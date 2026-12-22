@@ -33,3 +33,13 @@ export const content = style({
   minWidth: 0,
   overflowX: "auto",
 });
+
+// Keeps the controls of an endless list in reach; the background hides
+// what scrolls beneath it.
+export const stickyToolbar = style({
+  position: "sticky",
+  insetBlockStart: 0,
+  zIndex: 1,
+  paddingBlock: vars.space.stack.regular,
+  backgroundColor: vars.color.background,
+});
