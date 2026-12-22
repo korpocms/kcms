@@ -114,10 +114,15 @@ script; do not adopt option 3.
     in use cannot be deleted.
 -   **`events_feed_token`:** an account reference, the SHA-256 hash of
     the account's feed token, and its creation time; one per account.
--   **Time zone:** start and end are stored as local date and time in
-    the instance's time zone, a new configuration value that defaults
-    to `Europe/Berlin`. A weekly event at 20:00 then stays at 20:00 in
-    summer and winter. All-day events store dates only.
+-   **Time zone:** start and end are stored as UTC timestamps, like all
+    other times in KCMS. Everything that turns them into dates and times
+    of day, such as display, the month grid, and the expansion of
+    repetitions, uses the instance's time zone. Repetitions expand in
+    that time zone, so a weekly event at 20:00 stays at 20:00 in summer
+    and winter. All-day events store dates only.
+-   **Instance time zone:** one system setting. Until it exists, the
+    code assumes `Europe/Berlin` in a single place that the setting
+    replaces later.
 -   **Slug:** generated from date and title when an event is created, in
     ASCII (ADR 021), and kept when the title changes, so links stay
     valid.
@@ -193,8 +198,9 @@ exact time.
 `sabre/vobject` removes the error-prone part, escaping, time zones, and
 repetition, from both the feeds and the website, which therefore show
 the same occurrences. Resolving the principal on every feed request
-keeps subscriptions in step with permissions. Local times keep repeating
-events stable across daylight saving. Server-rendered months keep the
+keeps subscriptions in step with permissions. UTC timestamps keep the
+stored data independent of any time zone, and expanding repetitions in
+the instance's time zone keeps them stable across daylight saving. Server-rendered months keep the
 calendar readable without JavaScript, and appending months is enough
 for the number of events a Verbindung has.
 
@@ -223,8 +229,9 @@ for the number of events a Verbindung has.
 
 -   Add `sabre/vobject` through Composer and declare any PHP extensions
     it requires in `composer.json`.
--   Add the time zone to the installation configuration (ADR 019) with
-    the default `Europe/Berlin`.
+-   Read the instance time zone from one place, for now a constant
+    `Europe/Berlin`; a later system setting replaces it. Changing the
+    setting moves the time of day of existing repetitions.
 -   Index `events_event` by start so a month or a feed range is one
     range query; repeating events are selected by their start and end
     date of repetition.
@@ -249,6 +256,8 @@ for the number of events a Verbindung has.
 
 -   [ ] How does installation grant `events.view` to the member
     statuses: through the default groups of ADR 036 or a migration?
+-   [ ] Where does the instance time zone setting live, and who may
+    change it?
 -   [ ] How do Google Calendar and Outlook display cancelled events?
     Test on a staging instance once the feeds exist.
 
@@ -263,6 +272,11 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Store times as UTC      Project stakeholders
+                          timestamps; assume
+                          Europe/Berlin until the
+                          time zone setting
+                          exists
   2026-12-22              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
