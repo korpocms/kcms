@@ -164,6 +164,7 @@ export const eventsMessages = defineCatalog({
       previousYear: "Vorjahr",
       nextYear: "Folgejahr",
       internalBadge: "intern",
+      noSemester: "Kein Semester",
       empty: "Keine Veranstaltungen.",
       back: "Zurück zu den Veranstaltungen",
       nextDates: "Nächste Termine",

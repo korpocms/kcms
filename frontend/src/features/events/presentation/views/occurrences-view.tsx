@@ -103,8 +103,9 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   readonly currentYear: number;
   readonly currentMonth: number;
-  /** The semester of the month in view. */
+  /** The semester of the month in view, until the dates load unknown. */
   readonly semester:
+    | { readonly kind: "loading" }
     | { readonly kind: "none" }
     | { readonly kind: "known"; readonly name: string };
   readonly scrollTo: { readonly key: string; readonly count: number };
@@ -131,6 +132,9 @@ type Props = {
   onClosePanel: () => void;
 };
 
+/** Holds the height of a line of text that is still loading. */
+const NO_BREAK_SPACE = "\u00a0";
+
 /** The values of the two views in the view choice. */
 const VIEWS = { list: "list", calendar: "calendar" } as const;
 
@@ -149,7 +153,7 @@ export function OccurrencesView(props: Props): ReactElement {
         <>
           <OrgPageHeader
             title={occurrences.title}
-            description={semesterLine(props.state.semester)}
+            description={semesterLine(props.state.semester, messages)}
             controls={
               <>
                 <AtomToggleGroup
@@ -215,13 +219,19 @@ export function OccurrencesView(props: Props): ReactElement {
   );
 }
 
-/** The semester of the month in view, if one is known. */
+/**
+ * The semester of the month in view. The line is always there, so the
+ * header keeps its height while the user scrolls.
+ */
 function semesterLine(
   semester: OccurrencesState["semester"],
-): string | undefined {
+  messages: Messages,
+): string {
   switch (semester.kind) {
+    case "loading":
+      return NO_BREAK_SPACE;
     case "none":
-      return undefined;
+      return messages.occurrences.noSemester;
     case "known":
       return semester.name;
   }

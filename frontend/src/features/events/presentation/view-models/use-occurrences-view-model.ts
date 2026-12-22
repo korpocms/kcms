@@ -95,9 +95,11 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     currentYear: current.year,
     currentMonth: current.month,
     semester:
-      semester === undefined
-        ? { kind: "none" }
-        : { kind: "known", name: semester.displayName },
+      chunks[range.chunkOf(shown)]?.data === undefined
+        ? { kind: "loading" }
+        : semester === undefined
+          ? { kind: "none" }
+          : { kind: "known", name: semester.displayName },
     scrollTo: range.scrollTo,
     panel:
       openSlug === undefined
