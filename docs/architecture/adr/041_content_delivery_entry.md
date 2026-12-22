@@ -207,9 +207,12 @@ uploaded HTML or SVG file from running as part of the app.
 -   ADR 026 names the presentation layer of delivered content
     `Presentation/Content` (`feature:presentation.content-entry`).
 -   The enforcement matrix checks that the web root keeps only the
-    agreed entries (ARCH-39). The rule that keeps `ContentEntry`
-    implementations in `Presentation/Content/` is added with the first
-    entry.
+    agreed entries (ARCH-39), and that `ContentEntry` implementations
+    lie only in `Presentation/Content/` (ARCH-39,
+    `ContentEntriesStayInPresentationContent`).
+-   The first entry is `FilesContentEntry` with the prefix `files`
+    (ADR 040). A query parameter `download` forces an attachment; the
+    request exposes the query through `Request::hasQueryParameter()`.
 
 ## Security Considerations
 
@@ -240,6 +243,9 @@ uploaded HTML or SVG file from running as part of the app.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Add the rule for        Project stakeholders
+                          content entries with
+                          the Files entry
   2026-12-22              Record the router,      Project stakeholders
                           encoded rest, and web
                           root rule as built

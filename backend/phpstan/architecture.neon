@@ -89,6 +89,12 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        class: Kcms\Tests\Architecture\Rules\Routing\ContentEntriesStayInPresentationContent
+        arguments:
+            entryInterface: Kcms\Core\Http\PublicApi\ContentEntry
+        tags:
+            - phpstan.rules.rule
+    -
         class: Kcms\Tests\Architecture\Rules\Network\OnlyNetworkOpensConnections
         tags:
             - phpstan.rules.rule

@@ -28,6 +28,7 @@
             <exclude>tests/Architecture/Rules/Plugins/OnlyPluginDiscoveryLoadsPlugins.php</exclude>
             <exclude>tests/Architecture/Rules/Security/FacadeMethodsCheckPermissions.php</exclude>
             <exclude>tests/Architecture/Rules/Security/OnlyWorkflowsDelegatePermissions.php</exclude>
+            <exclude>tests/Architecture/Rules/Routing/ContentEntriesStayInPresentationContent.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyNetworkUsesHttpClients.php</exclude>
             <exclude>tests/Architecture/Rules/Network/OnlyMailUsesPhpMailer.php</exclude>
             <exclude>tests/Architecture/Rules/Persistence/DoctrineStaysInDataAccess.php</exclude>
