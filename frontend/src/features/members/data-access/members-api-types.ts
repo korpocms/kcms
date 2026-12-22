@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the frame of a member's profile page.
-     * @description The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member and any other who has not left or died need only a session; one who left or died needs members.view.
+     * @description The member's name and status today, and whether it is the caller's own member (ADR 036). Each section of the page loads and checks on its own. A null ID names the caller's own member. The own member and any other who has not left or died need only a session; one who left or died needs members.view, and without it is reported as UnknownMember.
      */
     readonly post: operations["v1/members.profile.get"];
     readonly delete?: never;

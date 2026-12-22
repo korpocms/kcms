@@ -220,8 +220,9 @@ final class MembersFacade
     /**
      * The profile frame of the member, or of the caller's own member when
      * the ID is null. The own member needs no permission, any other a
-     * session, and one who left or died members.view; its sections check
-     * their own permissions.
+     * session, and one who left or died members.view; without it such a
+     * member is reported as unknown, so nobody learns that they exist. Its
+     * sections check their own permissions.
      *
      * @throws MembersFailed if the member does not exist, or the caller has no own member
      */
@@ -241,8 +242,8 @@ final class MembersFacade
             $this->security->require(MembersPermission::View);
         }
         $member = self::attempt(fn (): Member => $this->assembly()->members()->member($id));
-        if (!$isOwn && $this->assembly()->members()->isFormer($member)) {
-            $this->security->require(MembersPermission::View);
+        if (!$isOwn && $this->assembly()->members()->isFormer($member) && !$principal->holds(MembersPermission::View)) {
+            throw new MembersFailed(MembersProblem::UnknownMember, 'No member has this ID.');
         }
         // ponytail: scans every member and status; add a single-member query if lists grow large.
         $statusId = null;

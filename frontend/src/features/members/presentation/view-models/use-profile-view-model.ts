@@ -22,6 +22,8 @@ export function useProfileViewModel(
   switch (outcome.kind) {
     case "no-own-member":
       return { state: { kind: "no-own-member" }, memberId: undefined };
+    case "not-found":
+      return { state: { kind: "not-found" }, memberId: undefined };
     case "found":
       return {
         state: {

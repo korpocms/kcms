@@ -9,11 +9,12 @@ import { appMessages } from "./messages/app-messages";
  * Why a page cannot be shown: the API failed, or there is no page at the
  * address.
  */
-export type Problem = "failed" | "not-found";
+export type Problem = "failed" | "not-found" | "not-found-signed-out";
 
 /**
  * The page shown instead of another one that cannot be shown, with the
- * action that most likely helps: trying again, or going to the overview.
+ * action that most likely helps: trying again, going to the overview, or
+ * logging in, as the page may be visible only to members.
  */
 export function ProblemPage(props: {
   problem: Problem;
@@ -44,6 +45,22 @@ export function ProblemPage(props: {
               message={messages.notFound.message}
               action={{
                 label: messages.notFound.home,
+                onPress: props.onAction,
+              }}
+            />
+          }
+        />
+      );
+    case "not-found-signed-out":
+      return (
+        <TemplateCenteredContent
+          content={
+            <OrgEmptyState
+              glyph={glyphs.info}
+              title={messages.notFound.title}
+              message={messages.notFound.signedOutMessage}
+              action={{
+                label: messages.notFound.logIn,
                 onPress: props.onAction,
               }}
             />

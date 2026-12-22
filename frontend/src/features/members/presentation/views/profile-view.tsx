@@ -5,6 +5,7 @@ import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { TemplateCenteredContent } from "../../../../design-system/templates/centered-content/template-centered-content.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { membersMessages } from "../messages/members-messages";
 
@@ -16,6 +17,8 @@ export type ProfileState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
   | { readonly kind: "no-own-member" }
+  /** No such member, or one the caller may not see. */
+  | { readonly kind: "not-found" }
   | {
       readonly kind: "loaded";
       readonly name: string;
@@ -29,6 +32,8 @@ type Messages = (typeof membersMessages)["de-DE"];
 type Props = {
   state: ProfileState;
   sections: ReactNode;
+  /** Goes back to the people of the association. */
+  onBack: () => void;
 };
 
 /**
@@ -71,6 +76,19 @@ export function ProfileView(props: Props): ReactElement {
           }
         />
       );
+    case "not-found":
+      return (
+        <TemplateCenteredContent
+          content={
+            <OrgEmptyState
+              glyph={glyphs.info}
+              title={messages.profile.notFoundTitle}
+              message={messages.profile.notFoundMessage}
+              action={{ label: messages.profile.back, onPress: props.onBack }}
+            />
+          }
+        />
+      );
     case "loaded":
       return (
         <TemplateProfile
@@ -78,6 +96,9 @@ export function ProfileView(props: Props): ReactElement {
             <OrgPageHeader
               title={state.name}
               description={statusText(state.status, messages)}
+              secondaryActions={[
+                { label: messages.profile.back, onPress: props.onBack },
+              ]}
             />
           }
           sections={props.sections}

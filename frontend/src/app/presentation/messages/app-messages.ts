@@ -62,6 +62,9 @@ export const appMessages = defineCatalog({
       title: "Seite nicht gefunden",
       message: "Die Adresse ist veraltet oder falsch geschrieben.",
       home: "Zur Übersicht",
+      signedOutMessage:
+        "Die Adresse ist veraltet oder falsch geschrieben, oder die Seite ist nur für Mitglieder sichtbar. Melde dich an, um sie zu sehen.",
+      logIn: "Anmelden",
     },
     cookiesRefused: {
       title: "Einrichtung und Anmeldung sind hier nicht möglich",

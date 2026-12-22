@@ -27,6 +27,9 @@ export const membersMessages = defineCatalog({
     },
     profile: {
       noStatus: "Ohne Status",
+      back: "Zurück zu Personen",
+      notFoundTitle: "Seite nicht gefunden",
+      notFoundMessage: "Die Adresse ist veraltet oder falsch geschrieben.",
       notLinkedTitle: "Kein Mitglied verknüpft",
       notLinkedMessage:
         "Dein Konto ist noch mit keinem Mitglied verknüpft. Bitte wende dich an die Verwaltung.",

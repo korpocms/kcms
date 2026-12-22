@@ -37,3 +37,13 @@ export const NotFound = meta.story({
     }
   },
 });
+
+export const NotFoundSignedOut = meta.story({
+  args: { problem: "not-found-signed-out" },
+  play: async ({ args, canvas }) => {
+    const [logIn] = canvas.getAllByRole("button", { name: "Anmelden" });
+    await userEvent.click(logIn);
+    await expect(args.onAction).toHaveBeenCalledTimes(1);
+    logIn.blur();
+  },
+});

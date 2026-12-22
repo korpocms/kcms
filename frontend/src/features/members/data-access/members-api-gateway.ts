@@ -19,6 +19,7 @@ type Body<Operation extends keyof operations> =
 type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
+const UNKNOWN_MEMBER = 1;
 const NO_OWN_MEMBER = 10;
 
 /**
@@ -73,6 +74,9 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
       } catch (error) {
         if (error instanceof ApiProblem && error.code === NO_OWN_MEMBER) {
           return { kind: "no-own-member" };
+        }
+        if (error instanceof ApiProblem && error.code === UNKNOWN_MEMBER) {
+          return { kind: "not-found" };
         }
         throw error;
       }

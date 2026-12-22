@@ -51,7 +51,9 @@ export type MemberProfileView = {
  */
 export type MemberProfileOutcome =
   | { readonly kind: "found"; readonly profile: MemberProfileView }
-  | { readonly kind: "no-own-member" };
+  | { readonly kind: "no-own-member" }
+  /** No such member, or one the caller may not see; the two look the same. */
+  | { readonly kind: "not-found" };
 
 /**
  * A member with its status changes, oldest first; since is YYYY-MM-DD.

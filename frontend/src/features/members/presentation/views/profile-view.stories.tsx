@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { type ProfileState, ProfileView } from "./profile-view";
@@ -18,6 +18,7 @@ const meta = preview.meta({
   },
   args: {
     state: viewing,
+    onBack: fn(),
     sections: (
       <OrgDataSection
         title="Kartellverband"
@@ -29,7 +30,12 @@ const meta = preview.meta({
 });
 
 export const Loaded = meta.story({
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas }) => {
+    const [back] = canvas.getAllByRole("button", {
+      name: "Zurück zu Personen",
+    });
+    await userEvent.click(back as HTMLElement);
+    await expect(args.onBack).toHaveBeenCalledTimes(1);
     await expect(canvas.getAllByText("Bursch")[0]).toBeVisible();
     await expect(
       canvas.getAllByRole("button", { name: "Bearbeiten" })[0],
@@ -62,6 +68,18 @@ export const LoadFailed = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByText("Die Daten konnten nicht geladen werden.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const NotFound = meta.story({
+  args: { state: { kind: "not-found" } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { name: "Seite nicht gefunden" })[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole("button", { name: "Zurück zu Personen" })[0],
     ).toBeVisible();
   },
 });

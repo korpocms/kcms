@@ -12,6 +12,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\UserReference;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
+use Kcms\Features\Members\Domain\PublicApi\DirectoryPerson;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersFailed;
 use Kcms\Features\Members\Domain\PublicApi\MembersProblem;
@@ -76,13 +77,18 @@ final class MemberProfileTest extends DatabaseTestCase
         $this->members($visitor)->profile($this->other);
     }
 
-    public function testThoseWhoLeftOrDiedNeedToViewMembers(): void
+    public function testThoseWhoLeftOrDiedAreUnknownWithoutViewingMembers(): void
     {
         $this->members($this->admin())->saveDates($this->other, '2021-05-01', null);
 
         self::assertFalse($this->members($this->caller(['members.view']))->profile($this->other)->isOwn);
-        $this->expectException(AuthorizationFailed::class);
-        $this->members($this->caller([]))->profile($this->other);
+
+        try {
+            $this->members($this->caller([]))->profile($this->other);
+            self::fail('The profile was shown.');
+        } catch (MembersFailed $failed) {
+            self::assertSame(MembersProblem::UnknownMember, $failed->problem);
+        }
     }
 
     public function testTheDirectoryShowsThoseWhoLeftOrDiedOnlyToThoseWhoViewMembers(): void
@@ -92,11 +98,10 @@ final class MemberProfileTest extends DatabaseTestCase
         $everyone = $this->members($this->caller([]))->directory();
         $viewer = $this->members($this->caller(['members.view']))->directory();
 
-        $ids = static fn (array $people): array => array_map(static fn ($person): string => $person->id, $people);
-        self::assertContains($this->own, $ids($everyone->people));
-        self::assertNotContains($this->other, $ids($everyone->people));
+        self::assertContains($this->own, array_map(static fn (DirectoryPerson $person): string => $person->id, $everyone->people));
+        self::assertNotContains($this->other, array_map(static fn (DirectoryPerson $person): string => $person->id, $everyone->people));
         self::assertFalse($everyone->includesFormer);
-        self::assertContains($this->other, $ids($viewer->people));
+        self::assertContains($this->other, array_map(static fn (DirectoryPerson $person): string => $person->id, $viewer->people));
         self::assertTrue($viewer->includesFormer);
         foreach ($viewer->people as $person) {
             if ($person->id === $this->own) {
@@ -116,7 +121,7 @@ final class MemberProfileTest extends DatabaseTestCase
 
         $members->saveDates($this->own, '2021-05-01', null);
 
-        self::assertNull($members->accountMember('u-profile-test')?->status);
+        self::assertNull($members->accountMember('u-profile-test')->status);
     }
 
     public function testAnAccountWithoutMemberHasNoOwnProfile(): void

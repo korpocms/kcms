@@ -2,9 +2,11 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  notFound,
   redirect,
 } from "@tanstack/react-router";
 import type { ComponentType } from "react";
+import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
@@ -118,6 +120,10 @@ const setupRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  validateSearch: (search): { next?: string } => {
+    const next = returnAddress(search.next);
+    return next === undefined ? {} : { next };
+  },
   beforeLoad: async ({ context }) => {
     if ((await context.currentUser()) !== null) {
       throw redirect({ to: "/" });
@@ -147,10 +153,15 @@ const registerRoute = createRoute({
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, location }) => {
     const user = await context.currentUser();
     if (user === null) {
-      throw redirect({ to: "/login" });
+      // A person's page answers like a missing one, so a visitor cannot
+      // tell whether the person exists (ADR 021).
+      if (location.pathname.startsWith("/profile/")) {
+        throw notFound({ data: "signed-out" });
+      }
+      throw redirect({ to: "/login", search: { next: location.href } });
     }
     return { user, plugins: await context.plugins() };
   },

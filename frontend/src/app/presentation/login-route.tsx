@@ -1,6 +1,7 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { LoginScreen } from "../../features/access/presentation/entry/login-screen";
+import { afterLogin } from "./addresses";
 import { CookiesRefusedPage } from "./cookies-refused-page";
 
 const login = getRouteApi("/login");
@@ -9,13 +10,15 @@ const login = getRouteApi("/login");
 const REGISTER_HREF = "/app/register";
 
 /**
- * The login at /app/login. After signing in it shows the overview.
+ * The login at /app/login. After signing in it shows the address it was
+ * opened for, or the overview.
  */
 export function LoginRoute(): ReactElement {
   const { cookies } = login.useRouteContext();
+  const { next } = login.useSearch();
   const navigate = useNavigate();
   const showOverview = (): void => {
-    void navigate({ to: "/" });
+    void navigate({ href: afterLogin(next) });
   };
   switch (cookies) {
     case "refused":
