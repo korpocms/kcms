@@ -10,7 +10,10 @@ import { MolTitleMessage } from "../../../../design-system/molecules/title-messa
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListFilter,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
@@ -51,9 +54,18 @@ export type UserEntry = {
 };
 
 /**
+ * Which accounts the list shows: all, or those of one standing. The
+ * first value is the default.
+ */
+export type UserFilter = {
+  readonly standing: "all" | UserEntry["standing"];
+};
+
+/**
  * What the user administration shows.
  */
 export type UsersState = {
+  readonly filter: UserFilter;
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -84,6 +96,7 @@ type Props = {
   /** Whether the danger zone with blocking and administration shows. */
   administers: boolean;
   onSelect: (id: string) => void;
+  onFilterChange: (filter: UserFilter) => void;
   onRequest: (change: UserChange) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -107,7 +120,7 @@ export function UsersView(props: Props): ReactElement {
           />
         </>
       }
-      master={userList(props.state, messages, props.onSelect)}
+      master={userList(props, messages)}
       detail={
         <>
           {notice(props.state.notice, messages)}
@@ -119,11 +132,8 @@ export function UsersView(props: Props): ReactElement {
   );
 }
 
-function userList(
-  state: UsersState,
-  messages: Messages,
-  onSelect: (id: string) => void,
-): ReactNode {
+function userList(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
   switch (state.list.kind) {
     case "loading":
       return (
@@ -148,9 +158,57 @@ function userList(
             badges: badges(user, messages),
           }))}
           selectedId={selectedId(state)}
-          onSelect={onSelect}
+          onSelect={props.onSelect}
+          filter={userFilter(props, messages)}
         />
       );
+  }
+}
+
+function userFilter(props: Props, messages: Messages): ItemListFilter {
+  const standings = [
+    "all",
+    "active",
+    "administrator",
+    "no-password",
+    "blocked",
+  ] as const;
+  return {
+    label: messages.filter,
+    sections: [
+      {
+        id: "standing",
+        title: messages.standing,
+        selectedId: props.state.filter.standing,
+        options: standings.map((standing) => ({
+          id: standing,
+          label: standingLabel(standing, messages),
+          onSelect: () => props.onFilterChange({ standing }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.resetFilter,
+      onReset: () => props.onFilterChange({ standing: "all" }),
+    },
+  };
+}
+
+function standingLabel(
+  standing: UserFilter["standing"],
+  messages: Messages,
+): string {
+  switch (standing) {
+    case "all":
+      return messages.allStandings;
+    case "active":
+      return messages.active;
+    case "administrator":
+      return messages.administrators;
+    case "no-password":
+      return messages.noPassword;
+    case "blocked":
+      return messages.blocked;
   }
 }
 

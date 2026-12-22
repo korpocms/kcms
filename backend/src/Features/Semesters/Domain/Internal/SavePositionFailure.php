@@ -14,6 +14,9 @@ enum SavePositionFailure implements Failure
     /** The position is a Charge but has no Kürzel. */
     case AbbreviationMissing;
 
+    /** The position is archived and no longer changed. */
+    case Archived;
+
     /** The system could not provide random bytes. */
     case RandomnessFailed;
 

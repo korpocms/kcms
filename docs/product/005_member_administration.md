@@ -81,24 +81,28 @@ held.
 
 A position that has been held cannot be deleted, so the history of
 past semesters stays complete. A position the association no longer
-uses, such as a former "Datenbankwart", is archived instead: its menu
-offers "Archivieren", and "Wiederherstellen" brings it back unchanged.
+uses, such as a former "Datenbankwart", is archived instead: next to
+"Duplizieren" the selected position offers "Archivieren", and
+"Wiederherstellen" brings it back unchanged at the end of the order.
 Archiving is always allowed, also while someone holds the position.
 
-An archived position is only hidden where positions are chosen: it can
-no longer be assigned in any semester, and the server rejects a new
-assignment. Everything that exists stays as it is: its holders in past,
+An archived position can no longer be assigned in any semester or
+edited: neither its details nor its "Zusätzliche Rechte" offer
+"Bearbeiten", and the server rejects a new assignment and any change of
+its name, Charge, Kürzel, or permissions. Everything that exists stays as it is: its holders in past,
 current, and future semesters remain listed and can still be removed,
 they keep its permissions in the semester they hold it, a Charge can
-still be discharged, and its Kürzel stays reserved and is still written
-behind its holders' names. The list of positions hides archived ones
-unless "Archivierte anzeigen" is selected; they then follow the active
-ones, sorted by name, and take no part in the sort order.
+still be discharged, and its Kürzel is still written behind its
+holders' names. The list of positions hides archived ones
+unless its filter menu shows them ("Mit archivierten"); they then
+follow the active ones, sorted by name, and take no part in the sort
+order.
 
 ### The Convent discharges Chargen
 
 Each Charge held in a semester is either discharged ("dechargiert") or
-not; an Amt never is. In the semester's list of Funktionsträger, every
+not; an Amt never is. The semester's list of Funktionsträger shows the
+Chargen and the Ämter as two sections, Chargen first. Every
 Charge shows "Dechargiert" or "Nicht dechargiert", and its menu offers
 "Dechargieren" or "Dechargierung zurücknehmen". This needs the
 permission "Chargen dechargieren", which can be granted like any other,
@@ -150,6 +154,25 @@ administration shows each account's resulting permissions.
 The app has a management area with a master-detail view each for
 members, semesters, and positions. Members show their status history;
 semesters show who holds which position.
+
+A filter icon above each list opens a menu that narrows or sorts the
+list. Each section of the menu has one choice, and its first option is
+the default; the icon is tinted while a choice differs from it, and
+"Filter zurücksetzen" goes back to the defaults. The filters are kept
+only while the page is open. The lists offer:
+
+- Mitglieder: by status, including "Ohne Status", and sorted by name or
+  by status.
+- Status: all, those that count as membership, or the others.
+- Semester: all, the running and upcoming ones, or the past ones,
+  newest or oldest first.
+- Funktionen: all, only Chargen, or only Ämter, without or with the
+  archived ones.
+- Benutzer: by standing: active, administrators, without a password
+  yet, or blocked.
+
+A list whose order can be changed by dragging, such as statuses and
+positions, can only be reordered while its filter is at the defaults.
 
 ### Members see their profile with sections of other features
 

@@ -12,6 +12,7 @@ import type {
   SemesterDetailState,
   SemesterDialogState,
   SemesterForm,
+  SemesterFilter,
   SemesterItem,
   SemestersState,
 } from "../views/semesters-view";
@@ -56,6 +57,10 @@ export function useSemestersViewModel(facade: SemestersFacade) {
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
+  const [filter, setFilter] = useState<SemesterFilter>({
+    period: "all",
+    order: "newest",
+  });
   const semesters = useQuery(semestersQuery(facade));
   const positions = useQuery(positionsQuery(facade));
   const members = useQuery({
@@ -68,10 +73,9 @@ export function useSemestersViewModel(facade: SemestersFacade) {
   });
   const today = localToday();
   const positionList = positions.data ?? [];
-  const positionOptions: readonly Choice[] = positionList.map((position) => ({
-    value: position.id,
-    label: position.displayName,
-  }));
+  const positionOptions: readonly Choice[] = positionList
+    .filter((position) => !position.isArchived)
+    .map((position) => ({ value: position.id, label: position.displayName }));
   const memberOptions: readonly Choice[] = (members.data ?? []).map(
     (member) => ({ value: member.id, label: member.name }),
   );
@@ -105,8 +109,11 @@ export function useSemestersViewModel(facade: SemestersFacade) {
           ? { kind: "empty" }
           : {
               kind: "loaded",
-              semesters: semesters.data.map((entry) => item(entry, today)),
+              semesters: shownSemesters(semesters.data, filter, today).map(
+                (entry) => item(entry, today),
+              ),
             },
+    filter,
     selectedId,
     detail,
     dialog: dialogState(dialog, form, detail, {
@@ -146,6 +153,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
 
   return {
     state,
+    onFilterChange: setFilter,
     onSelect: (id: string) => {
       setSelectedId(id);
       change.clearNotice();
@@ -323,5 +331,30 @@ function dialogState(
         member: assignment?.member ?? unknown,
       };
     }
+  }
+}
+
+/** The semesters arrive newest first. */
+function shownSemesters(
+  semesters: readonly SemesterEntry[],
+  filter: SemesterFilter,
+  today: string,
+): SemesterEntry[] {
+  const shown = semesters.filter((entry) => inPeriod(entry, filter, today));
+  return filter.order === "oldest" ? shown.reverse() : shown;
+}
+
+function inPeriod(
+  entry: SemesterEntry,
+  filter: SemesterFilter,
+  today: string,
+): boolean {
+  switch (filter.period) {
+    case "all":
+      return true;
+    case "upcoming":
+      return entry.endsOn >= today;
+    case "past":
+      return entry.endsOn < today;
   }
 }

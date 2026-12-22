@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
+import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
@@ -19,6 +20,7 @@ import { RegistrationFacadeProvider } from "../../features/registration/presenta
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { App } from "../presentation/app";
+import { createColorSchemeStore } from "../presentation/color-scheme";
 import { createAppRouter } from "../presentation/router";
 
 /**
@@ -33,6 +35,7 @@ export function composeApp(): ReactElement {
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
       // The API client already retries while an update pauses the
@@ -41,6 +44,7 @@ export function composeApp(): ReactElement {
     },
   });
   const router = createAppRouter({
+    colorScheme,
     cookies: browserKeepsSecureCookies() ? "kept" : "refused",
     setupFinished: () => setupFinished(queryClient, installationFacade),
     currentUser: async () => {
@@ -77,7 +81,11 @@ export function composeApp(): ReactElement {
           <KartellverbandFacadeProvider facade={kartellverbandFacade}>
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
-                <App router={router} queryClient={queryClient} />
+                <App
+                  router={router}
+                  queryClient={queryClient}
+                  colorScheme={colorScheme}
+                />
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>
           </KartellverbandFacadeProvider>

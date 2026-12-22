@@ -29,6 +29,10 @@ export type SemestersGateway = {
     readonly isCharge: boolean;
   }): Promise<SaveOutcome>;
   reorderPositions(ids: readonly string[]): Promise<ChangeOutcome>;
+  archivePosition(position: {
+    readonly id: string;
+    readonly isArchived: boolean;
+  }): Promise<ChangeOutcome>;
   deletePosition(id: string): Promise<ChangeOutcome>;
   addAssignment(assignment: {
     readonly semesterId: string;

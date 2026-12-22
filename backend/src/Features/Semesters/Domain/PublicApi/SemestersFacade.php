@@ -15,11 +15,13 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\Internal\AddAssignmentDenied as ServiceAddAssignmentDenied;
 use Kcms\Features\Semesters\Domain\Internal\AddAssignmentFailure as ServiceAddAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Internal\AddAssignmentRefused as ServiceAddAssignmentRefused;
+use Kcms\Features\Semesters\Domain\Internal\ArchivePositionFailure as ServiceArchivePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\Assembly\SemestersAssembly;
 use Kcms\Features\Semesters\Domain\Internal\AssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeletePositionFailure as ServiceDeletePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeleteSemesterFailure as ServiceDeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\DischargeFailure as ServiceDischargeFailure;
+use Kcms\Features\Semesters\Domain\Internal\IsArchivedFailure as ServiceIsArchivedFailure;
 use Kcms\Features\Semesters\Domain\Internal\OwnMember;
 use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\PositionsHeldOnFailure as ServicePositionsHeldOnFailure;
@@ -121,7 +123,10 @@ final class SemestersFacade
     }
 
     /**
-     * @return list<PositionView>|PositionsFailure ordered by sort order and display name
+     * @return list<PositionView>|PositionsFailure the active ones by sort
+     *                                             order and display name,
+     *                                             then the archived ones by
+     *                                             display name
      */
     #[\NoDiscard]
     public function positions(): array|PositionsFailure
@@ -155,8 +160,24 @@ final class SemestersFacade
     }
 
     /**
+     * Whether the position is archived, so its permissions stay as they
+     * are (PRD 005). Access asks it before it changes a group's
+     * permissions, under that feature's own permission check, so it
+     * checks none. An unknown position is not archived.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function isPositionArchived(string $id): bool|IsPositionArchivedFailure
+    {
+        $archived = $this->assembly()->semesters()->isArchived($id);
+
+        return $archived instanceof ServiceIsArchivedFailure ? IsPositionArchivedFailure::DatabaseFailed : $archived;
+    }
+
+    /**
      * Creates a position at the end of the order when the ID is null,
-     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none.
+     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none. An
+     * archived position is not changed.
      */
     #[\NoDiscard]
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): PositionView|SavePositionFailure
@@ -170,6 +191,7 @@ final class SemestersFacade
             return match ($position) {
                 ServiceSavePositionFailure::UnknownPosition => SavePositionRefused::UnknownPosition,
                 ServiceSavePositionFailure::AbbreviationMissing => SavePositionRefused::AbbreviationMissing,
+                ServiceSavePositionFailure::Archived => SavePositionRefused::Archived,
                 ServiceSavePositionFailure::RandomnessFailed => SavePositionRefused::RandomnessFailed,
                 ServiceSavePositionFailure::DatabaseFailed => SavePositionRefused::DatabaseFailed,
             };
@@ -199,6 +221,28 @@ final class SemestersFacade
         $positions = $semesters->positions();
 
         return $positions instanceof ServicePositionsFailure ? ReorderPositionsUnavailable::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    /**
+     * Archives the position or brings it back. An archived position can no
+     * longer be assigned; its assignments stay.
+     */
+    #[\NoDiscard]
+    public function archivePosition(string $id, bool $archived): ArchivePositionFailure|PositionView
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new ArchivePositionDenied($denied->principalIsAnonymous);
+        }
+        $position = $this->assembly()->semesters()->archivePosition($id, $archived);
+        if ($position instanceof ServiceArchivePositionFailure) {
+            return match ($position) {
+                ServiceArchivePositionFailure::UnknownPosition => ArchivePositionRefused::UnknownPosition,
+                ServiceArchivePositionFailure::DatabaseFailed => ArchivePositionRefused::DatabaseFailed,
+            };
+        }
+
+        return self::positionView($position);
     }
 
     #[\NoDiscard]
@@ -232,6 +276,7 @@ final class SemestersFacade
                 $refused instanceof ServiceAddAssignmentRefused => match ($refused) {
                     ServiceAddAssignmentRefused::UnknownSemester => AddAssignmentRefused::UnknownSemester,
                     ServiceAddAssignmentRefused::UnknownPosition => AddAssignmentRefused::UnknownPosition,
+                    ServiceAddAssignmentRefused::Archived => AddAssignmentRefused::Archived,
                     ServiceAddAssignmentRefused::UnknownMember => AddAssignmentRefused::UnknownMember,
                     ServiceAddAssignmentRefused::MembersUnavailable => AddAssignmentRefused::MembersUnavailable,
                     ServiceAddAssignmentRefused::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
@@ -410,7 +455,7 @@ final class SemestersFacade
 
     private static function positionView(Position $position): PositionView
     {
-        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
+        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
     }
 
     private function assembly(): SemestersAssembly

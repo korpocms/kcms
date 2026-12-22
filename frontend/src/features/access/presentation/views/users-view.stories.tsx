@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { type UserEntry, type UsersState, UsersView } from "./users-view";
 
@@ -29,6 +29,7 @@ const ben: UserEntry = {
 };
 
 const loaded: UsersState = {
+  filter: { standing: "all" },
   list: {
     kind: "loaded",
     users: [
@@ -69,6 +70,7 @@ const meta = preview.meta({
     navigation: null,
     administers: true,
     onSelect: fn(),
+    onFilterChange: fn(),
     onRequest: fn(),
     onConfirm: fn(),
     onCancel: fn(),
@@ -84,6 +86,14 @@ export const NothingSelected = meta.story({
     await expect(anna).toHaveTextContent("anna@verein.example");
     await expect(within(anna).getAllByText("Administrator")).toHaveLength(1);
     await expect(canvas.getAllByText("Noch ohne Passwort")).toHaveLength(2);
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(filter);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Gesperrt" }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      standing: "blocked",
+    });
   },
 });
 

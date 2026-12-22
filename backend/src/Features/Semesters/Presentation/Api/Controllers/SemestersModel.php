@@ -37,7 +37,7 @@ final class SemestersModel
 
     public static function position(PositionView $position): Position
     {
-        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
+        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
     }
 
     public static function unknownSemester(): Problem
@@ -88,6 +88,16 @@ final class SemestersModel
     public static function positionsHeldInSemester(): Problem
     {
         return Problem::businessError(SemestersErrorCode::InUse->value, 'Positions are held in this semester.');
+    }
+
+    public static function archivedNotChanged(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::Archived->value, 'An archived position is no longer changed.');
+    }
+
+    public static function archivedNotAssigned(): Problem
+    {
+        return Problem::businessError(SemestersErrorCode::Archived->value, 'An archived position is no longer assigned.');
     }
 
     public static function positionHeld(): Problem

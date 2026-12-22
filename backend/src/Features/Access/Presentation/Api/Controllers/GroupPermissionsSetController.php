@@ -43,6 +43,7 @@ final readonly class GroupPermissionsSetController implements OperationHandler
                 $permissions instanceof PermissionsNotGrantable => Problem::businessError(AccessErrorCode::UnknownPermission->value, 'A group cannot be granted '.implode(', ', $permissions->names).'.'),
                 $permissions instanceof SetGroupPermissionsRefused => match ($permissions) {
                     SetGroupPermissionsRefused::MalformedGroupReference => Problem::businessError(AccessErrorCode::UnknownPermission->value, "{$change->group} is not a group reference."),
+                    SetGroupPermissionsRefused::Locked => Problem::businessError(AccessErrorCode::GroupLocked->value, "The permissions of {$change->group} can no longer be changed."),
                     SetGroupPermissionsRefused::DatabaseFailed => Problem::internalError(),
                 },
             };

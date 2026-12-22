@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type RequestEntry,
@@ -21,7 +21,7 @@ const archivedBen: RequestEntry = {
 };
 
 const loaded: RequestsState = {
-  shown: "open",
+  filter: { shown: "open", order: "oldest" },
   list: {
     kind: "loaded",
     requests: [
@@ -59,7 +59,7 @@ const meta = preview.meta({
     state: loaded,
     navigation: null,
     onSelect: fn(),
-    onShowChange: fn(),
+    onFilterChange: fn(),
     onReviewOpenChange: fn(),
     onDecisionChange: fn(),
     onMemberChange: fn(),
@@ -71,15 +71,16 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas, canvasElement }) => {
-    const [filter] = canvas.getAllByRole("button", { name: "Status: Offen" });
+  play: async ({ args, canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
     await userEvent.click(filter);
-    const archived = await within(canvasElement.ownerDocument.body).findByRole(
-      "menuitem",
-      { name: "Archiviert" },
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Archiviert" }),
     );
-    await userEvent.click(archived);
-    await expect(args.onShowChange).toHaveBeenCalledWith("archived");
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      shown: "archived",
+      order: "oldest",
+    });
     const [request] = canvas.getAllByRole("button", { name: /Carla/ });
     await userEvent.click(request);
     await expect(args.onSelect).toHaveBeenCalledWith("r-2");
@@ -275,7 +276,7 @@ export const WithoutMemberChoices = meta.story({
 
 const archived: RequestsState = {
   ...loaded,
-  shown: "archived",
+  filter: { shown: "archived", order: "newest" },
   list: {
     kind: "loaded",
     requests: [

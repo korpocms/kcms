@@ -14,6 +14,7 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\ArchivePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterDenied;
@@ -95,6 +96,8 @@ final class SemestersFacadeTest extends TestCase
         yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior', 'x', true)) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
 
         yield 'reorderPositions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->reorderPositions(['p-1'])) instanceof ReorderPositionsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'archivePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->archivePosition('p-1', true)) instanceof ArchivePositionDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deletePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deletePosition('p-1')) instanceof DeletePositionDenied ? $denied->principalIsAnonymous : null];
 

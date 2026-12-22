@@ -17,6 +17,7 @@ final readonly class Position implements \JsonSerializable
         public int $sortOrder,
         public ?string $abbreviation,
         public bool $isCharge,
+        public bool $isArchived,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -27,6 +28,7 @@ final readonly class Position implements \JsonSerializable
         $data->sortOrder = $this->sortOrder;
         $data->abbreviation = $this->abbreviation;
         $data->isCharge = $this->isCharge;
+        $data->isArchived = $this->isArchived;
 
         return $data;
     }

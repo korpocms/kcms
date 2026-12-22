@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
@@ -7,15 +7,23 @@ const loaded: PositionsState = {
   list: {
     kind: "loaded",
     positions: [
-      { id: "p-1", displayName: "Senior", abbreviation: "x", isCharge: true },
+      {
+        id: "p-1",
+        displayName: "Senior",
+        abbreviation: "x",
+        isCharge: true,
+        isArchived: false,
+      },
       {
         id: "p-2",
         displayName: "Kassenwart",
         abbreviation: null,
         isCharge: false,
+        isArchived: false,
       },
     ],
   },
+  filter: { kind: "all", shown: "active" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -32,6 +40,7 @@ const existing: PositionsState = {
     displayName: "Senior",
     abbreviation: "x",
     isCharge: true,
+    isArchived: false,
   },
 };
 
@@ -58,6 +67,8 @@ const meta = preview.meta({
     onDuplicate: fn(),
     onRename: fn(),
     onDelete: fn(),
+    onFilterChange: fn(),
+    onArchive: fn(),
     onMove: fn(),
     permissionsSection: () => null,
     onDisplayNameChange: fn(),
@@ -91,6 +102,59 @@ export const Existing = meta.story({
     const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
     await userEvent.click(deleteButton);
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
+    const [archive] = canvas.getAllByRole("button", { name: "Archivieren" });
+    await userEvent.click(archive);
+    await expect(args.onArchive).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const Archived = meta.story({
+  args: {
+    state: {
+      ...existing,
+      filter: { kind: "all", shown: "all" },
+      list: {
+        kind: "loaded",
+        positions: [
+          ...(loaded.list.kind === "loaded" ? loaded.list.positions : []),
+          {
+            id: "p-3",
+            displayName: "Datenbankwart",
+            abbreviation: null,
+            isCharge: false,
+            isArchived: true,
+          },
+        ],
+      },
+      selectedId: "p-3",
+      detail: {
+        kind: "existing",
+        displayName: "Datenbankwart",
+        abbreviation: null,
+        isCharge: false,
+        isArchived: true,
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText("Archiviert").length).toBeGreaterThan(0);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Bearbeiten" }),
+    ).toHaveLength(0);
+    const [restore] = canvas.getAllByRole("button", {
+      name: "Wiederherstellen",
+    });
+    await userEvent.click(restore);
+    await expect(args.onArchive).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(filter);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Ohne archivierte" }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      kind: "all",
+      shown: "active",
+    });
   },
 });
 

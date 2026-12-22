@@ -10,7 +10,10 @@ import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-di
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListFilter,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import {
   OrgPageHeader,
   type PageHeaderAction,
@@ -73,10 +76,20 @@ export type StatusDialogState =
   | { readonly kind: "delete"; readonly name: string };
 
 /**
- * What the status administration shows.
+ * Which statuses the list shows: all, only those that count as
+ * membership, or only those that do not. The first value is the default.
+ */
+export type StatusFilter = {
+  readonly membership: "all" | "member" | "not-member";
+};
+
+/**
+ * What the status administration shows. The order can only change while
+ * the filter shows every status.
  */
 export type StatusesState = {
   readonly list: StatusListState;
+  readonly filter: StatusFilter;
   readonly selectedId: string | undefined;
   readonly detail: StatusDetailState;
   readonly dialog: StatusDialogState;
@@ -98,7 +111,9 @@ type Props = {
   onDelete: () => void;
   onDisplayNameChange: (value: string) => void;
   onIsMemberChange: (value: string) => void;
-  onMove: (id: string, toIndex: number) => void;
+  onFilterChange: (filter: StatusFilter) => void;
+  /** Left out while the filter hides statuses from the order. */
+  onMove?: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
@@ -177,8 +192,46 @@ function statusList(props: Props, messages: Messages): ReactNode {
           selectedId={state.selectedId}
           onSelect={props.onSelect}
           onMove={props.onMove}
+          filter={statusFilter(props, messages)}
         />
       );
+  }
+}
+
+function statusFilter(props: Props, messages: Messages): ItemListFilter {
+  const memberships = ["all", "member", "not-member"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "membership",
+        title: messages.statuses.kind,
+        selectedId: props.state.filter.membership,
+        options: memberships.map((membership) => ({
+          id: membership,
+          label: membershipFilterLabel(membership, messages),
+          onSelect: () => props.onFilterChange({ membership }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () => props.onFilterChange({ membership: "all" }),
+    },
+  };
+}
+
+function membershipFilterLabel(
+  membership: StatusFilter["membership"],
+  messages: Messages,
+): string {
+  switch (membership) {
+    case "all":
+      return messages.statuses.allStatuses;
+    case "member":
+      return messages.statuses.countsAsMember;
+    case "not-member":
+      return messages.statuses.countsNotAsMember;
   }
 }
 

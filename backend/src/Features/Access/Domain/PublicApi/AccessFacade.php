@@ -11,6 +11,8 @@ use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Access\Domain\Extensions\GroupLock;
+use Kcms\Features\Access\Domain\Extensions\IsLockedFailure;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\ActiveUserFailure;
@@ -51,6 +53,7 @@ final class AccessFacade
      * @param list<Permission>       $permissions              every registered permission: those of all features
      * @param list<Permission>       $alwaysGrantedPermissions those of them that every principal holds
      * @param list<PermissionSource> $permissionSources        the features that grant users further permissions and groups
+     * @param list<GroupLock>        $groupLocks               the features that keep the permissions of some groups unchanged
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -60,6 +63,7 @@ final class AccessFacade
         private readonly array $permissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources = [],
+        private readonly array $groupLocks = [],
     ) {}
 
     /**
@@ -367,6 +371,15 @@ final class AccessFacade
         $denied = $this->security->require(AccessPermission::ManageGroupPermissions);
         if (null !== $denied) {
             return new SetGroupPermissionsDenied($denied->principalIsAnonymous);
+        }
+        foreach ($this->groupLocks as $lock) {
+            $locked = $lock->isLocked($groupReference);
+            if ($locked instanceof IsLockedFailure) {
+                return SetGroupPermissionsRefused::DatabaseFailed;
+            }
+            if ($locked) {
+                return SetGroupPermissionsRefused::Locked;
+            }
         }
         $refused = $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);
         if (null !== $refused) {

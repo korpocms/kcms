@@ -19,6 +19,8 @@ export const membersMessages = defineCatalog({
       delete: "Löschen",
       remove: "Entfernen",
       dangerZone: "Gefahrenbereich",
+      filter: "Filtern",
+      resetFilter: "Filter zurücksetzen",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -59,6 +61,10 @@ export const membersMessages = defineCatalog({
       fieldsRefused:
         "Die Angaben wurden nicht übernommen: Ein Wert passt nicht oder ist schon vergeben.",
       noStatus: "Ohne Status",
+      allStatuses: "Alle",
+      sort: "Sortieren",
+      byName: "Name",
+      byStatus: "Status",
       history: "Statusverlauf",
       historyEmpty: "Noch kein Status eingetragen.",
       since: (status: string, date: string): string => `${status} seit ${date}`,
@@ -104,6 +110,8 @@ export const membersMessages = defineCatalog({
       no: "Nein",
       countsAsMember: "Zählt als Mitglied",
       countsNotAsMember: "Zählt nicht als Mitglied",
+      kind: "Art",
+      allStatuses: "Alle",
       permissionsDescription:
         "Mitglieder mit diesem Status erhalten diese Rechte zusätzlich zu den Rechten aus ihren Funktionen.",
     },

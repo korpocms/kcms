@@ -98,7 +98,7 @@ final readonly class SqlSemesterStore implements SemesterStore
     #[\NoDiscard]
     public function positions(): array|PositionsFailure
     {
-        $rows = $this->fetchAll('Positions not read', 'SELECT * FROM semesters_position ORDER BY sort_order, display_name, id');
+        $rows = $this->fetchAll('Positions not read', 'SELECT * FROM semesters_position ORDER BY is_archived, IF(is_archived = 1, 0, sort_order), display_name, id');
 
         return null === $rows ? PositionsFailure::DatabaseFailed : array_map(self::positionOf(...), $rows);
     }
@@ -136,9 +136,9 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $saved = $this->execute(
             'Position not saved',
-            'INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES (?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), abbreviation = VALUES(abbreviation), is_charge = VALUES(is_charge)',
-            [$position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge ? 1 : 0],
+            'INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge, is_archived) VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), abbreviation = VALUES(abbreviation), is_charge = VALUES(is_charge), is_archived = VALUES(is_archived)',
+            [$position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge ? 1 : 0, $position->isArchived ? 1 : 0],
         );
 
         return $saved ? null : SavePositionFailure::DatabaseFailed;
@@ -264,6 +264,7 @@ final readonly class SqlSemesterStore implements SemesterStore
             (int) self::string($row, 'sort_order'),
             null === $abbreviation ? null : self::string($row, 'abbreviation'),
             '1' === self::string($row, 'is_charge'),
+            '1' === self::string($row, 'is_archived'),
         );
     }
 

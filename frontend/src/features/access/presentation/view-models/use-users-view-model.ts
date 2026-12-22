@@ -5,7 +5,12 @@ import type {
   AccessFacade,
   AccountChangeResult,
 } from "../../domain/public-api/access-facade";
-import type { UserChange, UserEntry, UsersState } from "../views/users-view";
+import type {
+  UserChange,
+  UserEntry,
+  UserFilter,
+  UsersState,
+} from "../views/users-view";
 
 const USERS_QUERY_KEY = ["access", "users"] as const;
 
@@ -21,6 +26,7 @@ export function useUsersViewModel(facade: AccessFacade) {
   const [confirm, setConfirm] = useState<UsersState["confirm"]>("none");
   const [toast, setToast] = useState<UsersState["toast"]>({ kind: "none" });
   const [saves, setSaves] = useState(0);
+  const [filter, setFilter] = useState<UserFilter>(DEFAULT_FILTER);
   const users = useQuery({
     queryKey: USERS_QUERY_KEY,
     queryFn: () => facade.users(),
@@ -54,11 +60,21 @@ export function useUsersViewModel(facade: AccessFacade) {
   const selected = users.data?.find((user) => user.id === selectedId);
 
   const state: UsersState = {
+    filter,
     list: users.isPending
       ? { kind: "loading" }
       : users.isError
         ? { kind: "failed" }
-        : { kind: "loaded", users: users.data.map(entry) },
+        : {
+            kind: "loaded",
+            users: users.data
+              .map(entry)
+              .filter(
+                (user) =>
+                  filter.standing === "all" ||
+                  user.standing === filter.standing,
+              ),
+          },
     selected:
       selected === undefined
         ? { kind: "none" }
@@ -82,6 +98,7 @@ export function useUsersViewModel(facade: AccessFacade) {
       setNotice("none");
       setConfirm("none");
     },
+    onFilterChange: setFilter,
     onRequest: (userChange: UserChange) => setConfirm(userChange),
     onConfirm: () => {
       if (confirm !== "none") {
@@ -95,6 +112,8 @@ export function useUsersViewModel(facade: AccessFacade) {
     },
   };
 }
+
+const DEFAULT_FILTER: UserFilter = { standing: "all" };
 
 function apply(
   facade: AccessFacade,

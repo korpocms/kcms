@@ -19,4 +19,5 @@ enum SemestersErrorCode: int
     case NotACharge = 6;
     case OwnCharge = 7;
     case AbbreviationMissing = 8;
+    case Archived = 9;
 }

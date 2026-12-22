@@ -36,6 +36,8 @@ export type PositionEntry = {
   readonly abbreviation: string | null;
   /** A Charge is discharged by the Convent; any other position is an Amt. */
   readonly isCharge: boolean;
+  /** An archived position can no longer be assigned; its holders stay. */
+  readonly isArchived: boolean;
 };
 
 /**
@@ -90,6 +92,11 @@ export type SemestersFacade = {
   ): Promise<SemestersSaveOutcome>;
   /** Puts the positions in the order of the IDs. */
   reorderPositions(ids: readonly string[]): Promise<SemestersChangeOutcome>;
+  /** Archives the position, or brings it back to the end of the order. */
+  archivePosition(
+    id: string,
+    isArchived: boolean,
+  ): Promise<SemestersChangeOutcome>;
   deletePosition(id: string): Promise<SemestersChangeOutcome>;
   addAssignment(
     semesterId: string,
@@ -137,6 +144,8 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
         isCharge,
       }),
     reorderPositions: (ids) => gateway().reorderPositions(ids),
+    archivePosition: (id, isArchived) =>
+      gateway().archivePosition({ id, isArchived }),
     deletePosition: (id) => gateway().deletePosition(id),
     addAssignment: (semesterId, positionId, memberId) =>
       gateway().addAssignment({ semesterId, positionId, memberId }),

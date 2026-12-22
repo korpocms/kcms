@@ -33,7 +33,9 @@ interface SemesterStore
     public function deleteSemester(string $id): ?DeleteSemesterFailure;
 
     /**
-     * @return list<Position>|PositionsFailure ordered by sort order and display name
+     * @return list<Position>|PositionsFailure the active ones by sort order
+     *                                         and display name, then the
+     *                                         archived ones by display name
      */
     #[\NoDiscard]
     public function positions(): array|PositionsFailure;

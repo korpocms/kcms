@@ -6,6 +6,7 @@ import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -19,6 +20,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
+  type ItemListFilter,
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
@@ -40,7 +42,12 @@ export type ChangeNotice =
 /**
  * What a change that was done did, told by a short toast.
  */
-export type DoneChange = "saved" | "deleted" | "removed";
+export type DoneChange =
+  | "saved"
+  | "deleted"
+  | "removed"
+  | "archived"
+  | "restored";
 
 /**
  * The toast of the last change that was done; a new key shows it again.
@@ -155,10 +162,20 @@ export type SemesterDialogState =
     };
 
 /**
+ * Which semesters the list shows, by their period, and in which order.
+ * The first value of each is the default.
+ */
+export type SemesterFilter = {
+  readonly period: "all" | "upcoming" | "past";
+  readonly order: "newest" | "oldest";
+};
+
+/**
  * What the semester administration shows.
  */
 export type SemestersState = {
   readonly list: SemesterListState;
+  readonly filter: SemesterFilter;
   readonly selectedId: string | undefined;
   readonly detail: SemesterDetailState;
   readonly dialog: SemesterDialogState;
@@ -173,6 +190,7 @@ type Props = {
   state: SemestersState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
+  onFilterChange: (filter: SemesterFilter) => void;
   onCreate: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -273,8 +291,70 @@ function semesterList(
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
+          filter={semesterFilter(props, messages)}
         />
       );
+  }
+}
+
+function semesterFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const periods = ["all", "upcoming", "past"] as const;
+  const orders = ["newest", "oldest"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "period",
+        title: messages.semesters.period,
+        selectedId: filter.period,
+        options: periods.map((value) => ({
+          id: value,
+          label: periodLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, period: value }),
+        })),
+      },
+      {
+        id: "order",
+        title: messages.common.order,
+        selectedId: filter.order,
+        options: orders.map((value) => ({
+          id: value,
+          label: orderLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, order: value }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () => props.onFilterChange({ period: "all", order: "newest" }),
+    },
+  };
+}
+
+function periodLabel(
+  period: SemesterFilter["period"],
+  messages: Messages,
+): string {
+  switch (period) {
+    case "all":
+      return messages.semesters.allPeriods;
+    case "upcoming":
+      return messages.semesters.upcoming;
+    case "past":
+      return messages.semesters.past;
+  }
+}
+
+function orderLabel(
+  order: SemesterFilter["order"],
+  messages: Messages,
+): string {
+  switch (order) {
+    case "newest":
+      return messages.semesters.newestFirst;
+    case "oldest":
+      return messages.semesters.oldestFirst;
   }
 }
 
@@ -328,13 +408,7 @@ function detail(
               onPress: props.onAssign,
             }}
           />
-          <OrgItemList
-            label={messages.semesters.assignments}
-            emptyText={messages.semesters.assignmentsEmpty}
-            items={state.detail.assignments.map((assignment) =>
-              assignmentItem(assignment, props, messages),
-            )}
-          />
+          {assignmentGroups(state.detail.assignments, props, messages)}
           <OrgDangerZone
             title={messages.common.dangerZone}
             rows={[
@@ -528,6 +602,34 @@ function pageNotice(state: SemestersState, messages: Messages): ReactNode {
   }
 }
 
+/** Chargen first, then Ämter, each under its heading. */
+function assignmentGroups(
+  assignments: readonly AssignmentEntry[],
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <>
+      <AtomText text={messages.semesters.charges} font="label" element="h3" />
+      <OrgItemList
+        label={messages.semesters.charges}
+        emptyText={messages.semesters.chargesEmpty}
+        items={assignments
+          .filter((entry) => entry.charge !== "none")
+          .map((assignment) => assignmentItem(assignment, props, messages))}
+      />
+      <AtomText text={messages.semesters.offices} font="label" element="h3" />
+      <OrgItemList
+        label={messages.semesters.offices}
+        emptyText={messages.semesters.officesEmpty}
+        items={assignments
+          .filter((entry) => entry.charge === "none")
+          .map((assignment) => assignmentItem(assignment, props, messages))}
+      />
+    </>
+  );
+}
+
 type AssignmentEntry = Extract<
   SemesterDetailState,
   { kind: "existing" }
@@ -646,6 +748,10 @@ function doneText(change: DoneChange, messages: Messages): string {
       return messages.common.deleted;
     case "removed":
       return messages.common.removed;
+    case "archived":
+      return messages.common.archived;
+    case "restored":
+      return messages.common.restored;
   }
 }
 

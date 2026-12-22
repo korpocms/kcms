@@ -129,7 +129,7 @@ paths:
       operationId: v1/semesters.positions.list
       summary: List the positions.
       description: >-
-        Every position, ordered by sort order and display name. Needs semesters.view.
+        Every position: the active ones by sort order and display name, then the archived ones by display name. Needs semesters.view.
       requestBody:
         required: true
         content:
@@ -155,7 +155,7 @@ paths:
       operationId: v1/semesters.positions.save
       summary: Create or change a position.
       description: >-
-        Creates a position at the end of the order when id is null, otherwise changes it. Needs semesters.manage.
+        Creates a position at the end of the order when id is null, otherwise changes it. An archived position is not changed. Needs semesters.manage.
       requestBody:
         required: true
         content:
@@ -177,7 +177,39 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel.
+            SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel. Archived: the position is archived.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/semesters.positions.archive:
+    post:
+      operationId: v1/semesters.positions.archive
+      summary: Archive a position, or bring it back.
+      description: >-
+        An archived position can no longer be assigned; who held it keeps it, with its permissions. A position brought back goes to the end of the order. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PositionArchiveInput"
+      responses:
+        "200":
+          description: The position.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Position"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownPosition: no position has this ID.
           content:
             application/problem+json:
               schema:
@@ -241,7 +273,7 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownSemester, UnknownPosition, or UnknownMember: no such semester, position, or member.
+            SemestersErrorCode UnknownSemester, UnknownPosition, or UnknownMember: no such semester, position, or member. Archived: the position is archived.
           content:
             application/problem+json:
               schema:
@@ -398,6 +430,7 @@ components:
         - 6
         - 7
         - 8
+        - 9
       x-enum-varnames:
         - UnknownSemester
         - UnknownPosition
@@ -407,6 +440,7 @@ components:
         - NotACharge
         - OwnCharge
         - AbbreviationMissing
+        - Archived
     SemestersDone:
       type: object
       description: The operation succeeded.
@@ -602,6 +636,20 @@ components:
         - abbreviation
         - isCharge
       additionalProperties: false
+    PositionArchiveInput:
+      type: object
+      description: A position, and whether it is archived.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+        isArchived:
+          type: boolean
+      required:
+        - id
+        - isArchived
+      additionalProperties: false
     PositionList:
       type: object
       description: The positions.
@@ -629,12 +677,16 @@ components:
             - "null"
         isCharge:
           type: boolean
+        isArchived:
+          type: boolean
+          description: Whether the position is archived, so it can no longer be assigned.
       required:
         - id
         - displayName
         - sortOrder
         - abbreviation
         - isCharge
+        - isArchived
       additionalProperties: false
     MemberChoiceList:
       type: object

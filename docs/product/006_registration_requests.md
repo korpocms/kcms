@@ -56,9 +56,11 @@ member page.
 ### Archiving puts a request aside
 
 "Archivieren" moves the request out of the open list without creating
-anything. A status filter button above the list switches between the
-open and the archived requests, the archived ones most recently archived first, with the date
-each was archived. Requests an account was created from stay in the
+anything. The filter menu above the list switches between the open and
+the archived requests, the archived ones most recently archived first,
+with the date each was archived. It also reverses the order: open
+requests by when they were sent, archived ones by when they were
+archived. Requests an account was created from stay in the
 database but are not listed.
 
 ### Restoring opens an archived request again

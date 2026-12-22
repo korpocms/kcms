@@ -152,7 +152,8 @@ final readonly class SemesterService
     }
 
     /**
-     * Only a Charge carries a Kürzel; an Amt drops any it had.
+     * Only a Charge carries a Kürzel; an Amt drops any it had. An archived
+     * position is not changed.
      */
     #[\NoDiscard]
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): Position|SavePositionFailure
@@ -178,6 +179,9 @@ final readonly class SemesterService
                     FindPositionFailure::DatabaseFailed => SavePositionFailure::DatabaseFailed,
                 };
             }
+            if ($existing->isArchived) {
+                return SavePositionFailure::Archived;
+            }
             $sortOrder = $existing->sortOrder;
         }
         $position = new Position($id, trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
@@ -194,6 +198,50 @@ final readonly class SemesterService
     public function reorderPositions(array $ids): ?ReorderPositionsFailure
     {
         return $this->store->reorderPositions($ids) instanceof StoreReorderPositionsFailure ? ReorderPositionsFailure::DatabaseFailed : null;
+    }
+
+    /**
+     * Whether the position is archived. An unknown position is not.
+     */
+    #[\NoDiscard]
+    public function isArchived(string $positionId): bool|IsArchivedFailure
+    {
+        $position = $this->store->findPosition($positionId);
+
+        return match (true) {
+            FindPositionFailure::NotFound === $position => false,
+            FindPositionFailure::DatabaseFailed === $position => IsArchivedFailure::DatabaseFailed,
+            $position instanceof Position => $position->isArchived,
+        };
+    }
+
+    /**
+     * Archives the position or brings it back; a position brought back
+     * goes to the end of the order.
+     */
+    #[\NoDiscard]
+    public function archivePosition(string $id, bool $archived): ArchivePositionFailure|Position
+    {
+        $position = $this->store->findPosition($id);
+        if ($position instanceof FindPositionFailure) {
+            return match ($position) {
+                FindPositionFailure::NotFound => ArchivePositionFailure::UnknownPosition,
+                FindPositionFailure::DatabaseFailed => ArchivePositionFailure::DatabaseFailed,
+            };
+        }
+        if ($position->isArchived === $archived) {
+            return $position;
+        }
+        $sortOrder = $position->sortOrder;
+        if (!$archived) {
+            $sortOrder = $this->store->nextPositionSortOrder();
+            if ($sortOrder instanceof NextPositionSortOrderFailure) {
+                return ArchivePositionFailure::DatabaseFailed;
+            }
+        }
+        $changed = new Position($position->id, $position->displayName, $sortOrder, $position->abbreviation, $position->isCharge, $archived);
+
+        return $this->store->savePosition($changed) instanceof StoreSavePositionFailure ? ArchivePositionFailure::DatabaseFailed : $changed;
     }
 
     #[\NoDiscard]
@@ -237,6 +285,9 @@ final readonly class SemesterService
                 FindPositionFailure::NotFound => AddAssignmentRefused::UnknownPosition,
                 FindPositionFailure::DatabaseFailed => AddAssignmentRefused::DatabaseFailed,
             };
+        }
+        if ($position->isArchived) {
+            return AddAssignmentRefused::Archived;
         }
         $members = $this->members->members();
         if ($members instanceof MembersFailure) {

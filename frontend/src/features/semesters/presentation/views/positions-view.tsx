@@ -11,7 +11,11 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListFilter,
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import {
   OrgPageHeader,
   type PageHeaderAction,
@@ -43,6 +47,7 @@ export type PositionListState =
         readonly displayName: string;
         readonly abbreviation: string | null;
         readonly isCharge: boolean;
+        readonly isArchived: boolean;
       }[];
     };
 
@@ -68,6 +73,7 @@ export type PositionDetailState =
       readonly displayName: string;
       readonly abbreviation: string | null;
       readonly isCharge: boolean;
+      readonly isArchived: boolean;
     };
 
 /**
@@ -83,10 +89,22 @@ export type PositionDialogState =
   | { readonly kind: "delete"; readonly name: string };
 
 /**
- * What the position administration shows.
+ * Which positions the list shows: all, only Chargen, or only Ämter, and
+ * whether archived ones are among them. The first value of each is the
+ * default.
+ */
+export type PositionFilter = {
+  readonly kind: "all" | "charge" | "office";
+  readonly shown: "active" | "all";
+};
+
+/**
+ * What the position administration shows. The order can only change
+ * while the filter shows every active position and no archived one.
  */
 export type PositionsState = {
   readonly list: PositionListState;
+  readonly filter: PositionFilter;
   readonly selectedId: string | undefined;
   readonly detail: PositionDetailState;
   readonly dialog: PositionDialogState;
@@ -106,7 +124,11 @@ type Props = {
   onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
-  onMove: (id: string, toIndex: number) => void;
+  onFilterChange: (filter: PositionFilter) => void;
+  /** Archives the chosen position, or brings an archived one back. */
+  onArchive: () => void;
+  /** Left out while the filter hides or adds positions to the order. */
+  onMove?: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
   onAbbreviationChange: (value: string) => void;
@@ -182,12 +204,75 @@ function positionList(props: Props, messages: Messages): ReactNode {
             id: position.id,
             label: position.displayName,
             detail: summary(position, messages),
+            badges: archivedBadges(position.isArchived, messages),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
           onMove={props.onMove}
+          filter={positionFilter(props, messages)}
         />
       );
+  }
+}
+
+function positionFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const kinds = ["all", "charge", "office"] as const;
+  const shown = ["active", "all"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "kind",
+        title: messages.positions.kind,
+        selectedId: filter.kind,
+        options: kinds.map((kind) => ({
+          id: kind,
+          label: filterKindLabel(kind, messages),
+          onSelect: () => props.onFilterChange({ ...filter, kind }),
+        })),
+      },
+      {
+        id: "shown",
+        title: messages.common.shown,
+        selectedId: filter.shown,
+        options: shown.map((value) => ({
+          id: value,
+          label: shownLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, shown: value }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () => props.onFilterChange({ kind: "all", shown: "active" }),
+    },
+  };
+}
+
+function filterKindLabel(
+  kind: PositionFilter["kind"],
+  messages: Messages,
+): string {
+  switch (kind) {
+    case "all":
+      return messages.positions.allKinds;
+    case "charge":
+      return messages.positions.charges;
+    case "office":
+      return messages.positions.offices;
+  }
+}
+
+function shownLabel(
+  shown: PositionFilter["shown"],
+  messages: Messages,
+): string {
+  switch (shown) {
+    case "active":
+      return messages.positions.activeOnly;
+    case "all":
+      return messages.positions.withArchived;
   }
 }
 
@@ -200,6 +285,7 @@ function detail(props: Props, messages: Messages): ReactNode {
       return (
         <>
           <AtomText text={state.detail.displayName} font="title" element="h2" />
+          {archivedNotice(state.detail.isArchived, messages)}
           <OrgDataSection
             title={messages.positions.details}
             rows={[
@@ -213,7 +299,7 @@ function detail(props: Props, messages: Messages): ReactNode {
                 value: kindLabel(state.detail.isCharge, messages),
               },
             ]}
-            action={{ label: messages.common.edit, onPress: props.onRename }}
+            action={editAction(state.detail.isArchived, props, messages)}
           />
           {props.permissionsSection(messages.positions.permissionsDescription)}
           <OrgDangerZone
@@ -435,7 +521,55 @@ function duplicateAction(
           label: messages.positions.duplicate,
           onPress: () => props.onDuplicate(name),
         },
+        {
+          label: archiveLabel(props.state.detail.isArchived, messages),
+          onPress: props.onArchive,
+        },
       ];
     }
+  }
+}
+
+function archivedBadges(
+  isArchived: boolean,
+  messages: Messages,
+): ItemListItem["badges"] {
+  switch (isArchived) {
+    case true:
+      return [{ label: messages.positions.archived, tone: "neutral" }];
+    case false:
+      return [];
+  }
+}
+
+function archivedNotice(isArchived: boolean, messages: Messages): ReactNode {
+  switch (isArchived) {
+    case true:
+      return <MolNotice tone="info" text={messages.positions.archivedNotice} />;
+    case false:
+      return null;
+  }
+}
+
+function archiveLabel(isArchived: boolean, messages: Messages): string {
+  switch (isArchived) {
+    case true:
+      return messages.positions.restore;
+    case false:
+      return messages.positions.archive;
+  }
+}
+
+/** An archived position is no longer changed, so it offers no edit. */
+function editAction(
+  isArchived: boolean,
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (isArchived) {
+    case true:
+      return undefined;
+    case false:
+      return { label: messages.common.edit, onPress: props.onRename };
   }
 }

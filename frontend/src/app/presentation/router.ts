@@ -4,6 +4,7 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
+import type { ColorSchemeStore } from "./color-scheme";
 import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
@@ -18,6 +19,7 @@ import {
 import { NotFoundRoute } from "./not-found-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
+import { SettingsRoute } from "./settings-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
@@ -39,6 +41,8 @@ export type AppUser = {
  * it, so the routes know no feature facade (ADR 026).
  */
 export type AppRouterContext = {
+  /** The theme the user chose for this browser. */
+  readonly colorScheme: ColorSchemeStore;
   /**
    * Whether the browser keeps the Secure cookies of the setup and the
    * session; without them, neither can work.
@@ -143,6 +147,15 @@ const memberProfileRoute = createRoute({
 });
 
 /**
+ * The settings of the user in this browser, such as the theme.
+ */
+const settingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/settings",
+  component: SettingsRoute,
+});
+
+/**
  * The management of members, statuses, semesters, positions, accounts,
  * and registration requests (PRD 005). Its start page is the member list.
  */
@@ -209,6 +222,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     profileRoute,
     memberProfileRoute,
+    settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
       manageMembersRoute,

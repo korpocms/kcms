@@ -1,14 +1,17 @@
-import { type ReactElement, useState } from "react";
+import { type ComponentProps, type ReactElement, useState } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
+import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
 import { AtomMenu, type MenuAction } from "../../atoms/menu/atom-menu.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   dropTarget,
   empty,
+  filterBar,
+  filtered,
   entry,
   firstLine,
   item,
@@ -42,6 +45,12 @@ export type ItemListItem = {
 };
 
 /**
+ * The filter menu of an item list: its sections, each with a default
+ * first option, and the action that resets them.
+ */
+export type ItemListFilter = ComponentProps<typeof AtomFilterMenu>;
+
+/**
  * A list of entries with an optional second line each. With onSelect,
  * every entry can be chosen and the selected one is marked as current, as
  * the master list of a master-detail page. With action, every entry gets
@@ -50,7 +59,8 @@ export type ItemListItem = {
  * instead. With onMove, selectable entries can be
  * dragged to a new place, or moved with Alt and the arrow keys; onMove
  * gets the entry and its new index. An entry's badges show at the end of
- * its first line. emptyText shows while there are none.
+ * its first line. emptyText shows while there are none. With filter, a
+ * filter menu sits above the entries, also while none match.
  * With loadingLabel, the list shows placeholder rows instead of its
  * entries and reads the label, such as "Lädt …", to assistive technology.
  */
@@ -64,7 +74,23 @@ export function OrgItemList(props: {
   secondaryAction?: { label: string; onPress: (id: string) => void };
   onMove?: (id: string, toIndex: number) => void;
   loadingLabel?: string;
+  filter?: ItemListFilter;
 }): ReactElement {
+  const list = <Entries {...props} />;
+  if (props.filter === undefined || props.loadingLabel !== undefined) {
+    return list;
+  }
+  return (
+    <div className={filtered}>
+      <div className={filterBar}>
+        <AtomFilterMenu {...props.filter} />
+      </div>
+      {list}
+    </div>
+  );
+}
+
+function Entries(props: Parameters<typeof OrgItemList>[0]): ReactElement {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   if (props.loadingLabel !== undefined) {

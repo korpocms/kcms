@@ -4,6 +4,7 @@ import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
 import type {
   PositionDialogState,
   PositionForm,
+  PositionFilter,
   PositionsState,
 } from "../views/positions-view";
 import { positionsQuery } from "./semester-queries";
@@ -31,6 +32,10 @@ export function usePositionsViewModel(
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
+  const [filter, setFilter] = useState<PositionFilter>(DEFAULT_FILTER);
+  const isFiltered =
+    filter.kind !== DEFAULT_FILTER.kind ||
+    filter.shown !== DEFAULT_FILTER.shown;
   const change = useChange();
   const queryClient = useQueryClient();
   const positions = useQuery(positionsQuery(facade));
@@ -58,7 +63,13 @@ export function usePositionsViewModel(
         ? { kind: "failed" }
         : positions.data.length === 0
           ? { kind: "empty" }
-          : { kind: "loaded", positions: positions.data },
+          : {
+              kind: "loaded",
+              positions: positions.data.filter((position) =>
+                matches(position, filter),
+              ),
+            },
+    filter,
     selectedId,
     detail:
       selected === undefined
@@ -68,6 +79,7 @@ export function usePositionsViewModel(
             displayName: selected.displayName,
             abbreviation: selected.abbreviation,
             isCharge: selected.isCharge,
+            isArchived: selected.isArchived,
           },
     dialog: dialogState(dialog, form, selected?.displayName ?? ""),
     notice: change.notice,
@@ -86,6 +98,15 @@ export function usePositionsViewModel(
       open("duplicate", { ...selectedForm(), displayName }),
     onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
+    onFilterChange: setFilter,
+    onArchive: () => {
+      if (selected !== undefined) {
+        const isArchived = !selected.isArchived;
+        change.run(() => facade.archivePosition(selected.id, isArchived), {
+          toast: isArchived ? "archived" : "restored",
+        });
+      }
+    },
     onDisplayNameChange: (displayName: string) =>
       setForm({ ...form, displayName, nameProblem: "none" }),
     onAbbreviationChange: (abbreviation: string) =>
@@ -96,20 +117,25 @@ export function usePositionsViewModel(
         kind: isCharge ? "charge" : "office",
         abbreviationProblem: "none",
       }),
-    onMove: (id: string, toIndex: number) => {
-      const list = positions.data ?? [];
-      const moved = list.find((position) => position.id === id);
-      if (moved === undefined) {
-        return;
-      }
-      const order = list.filter((position) => position.id !== id);
-      order.splice(toIndex, 0, moved);
-      // Shown at once; the reload after the change confirms it.
-      queryClient.setQueryData(positionsQuery(facade).queryKey, order);
-      change.run(() =>
-        facade.reorderPositions(order.map((position) => position.id)),
-      );
-    },
+    onMove: isFiltered
+      ? undefined
+      : (id: string, toIndex: number) => {
+          // Archived positions take no part in the order.
+          const list = (positions.data ?? []).filter(
+            (position) => !position.isArchived,
+          );
+          const moved = list.find((position) => position.id === id);
+          if (moved === undefined) {
+            return;
+          }
+          const order = list.filter((position) => position.id !== id);
+          order.splice(toIndex, 0, moved);
+          // Shown at once; the reload after the change confirms it.
+          queryClient.setQueryData(positionsQuery(facade).queryKey, order);
+          change.run(() =>
+            facade.reorderPositions(order.map((position) => position.id)),
+          );
+        },
     onDialogSubmit: () => {
       switch (dialog) {
         case "none":
@@ -216,4 +242,15 @@ function formProblems(
   return nameProblem === "none" && abbreviationProblem === "none"
     ? null
     : { nameProblem, abbreviationProblem };
+}
+
+const DEFAULT_FILTER: PositionFilter = { kind: "all", shown: "active" };
+
+function matches(
+  position: { readonly isCharge: boolean; readonly isArchived: boolean },
+  filter: PositionFilter,
+): boolean {
+  const kindMatches =
+    filter.kind === "all" || position.isCharge === (filter.kind === "charge");
+  return kindMatches && (filter.shown === "all" || !position.isArchived);
 }

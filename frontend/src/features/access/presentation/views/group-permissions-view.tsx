@@ -58,6 +58,8 @@ export type GrantedPermissions =
 export type GroupPermissionsState = {
   readonly granted: GrantedPermissions;
   readonly description: string;
+  /** Whether the permissions can be changed here. */
+  readonly editing: "allowed" | "locked";
   readonly panel:
     | { readonly kind: "closed" }
     | {
@@ -118,7 +120,7 @@ function section(props: Props, messages: Messages): ReactNode {
         <OrgNameList
           {...list}
           items={granted.labels.map((name) => ({ name }))}
-          action={{ label: messages.edit, onPress: props.onEdit }}
+          action={editAction(props, messages)}
         />
       );
   }
@@ -247,5 +249,17 @@ function toastState(
         key: String(toast.key),
         message: messages.saved(toast.name),
       };
+  }
+}
+
+function editAction(
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (props.state.editing) {
+    case "allowed":
+      return { label: messages.edit, onPress: props.onEdit };
+    case "locked":
+      return undefined;
   }
 }

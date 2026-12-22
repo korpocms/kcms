@@ -5,7 +5,7 @@ import { type RegistrationState, RegistrationView } from "./registration-view";
 const empty: RegistrationState = {
   values: { email: "", firstName: "", lastName: "", birthday: "" },
   honeypot: "",
-  missing: [],
+  errors: {},
   status: "idle",
 };
 
@@ -58,7 +58,12 @@ export const MissingFields = meta.story({
   args: {
     state: {
       ...empty,
-      missing: ["email", "firstName", "lastName", "birthday"],
+      errors: {
+        email: "missing",
+        firstName: "missing",
+        lastName: "missing",
+        birthday: "missing",
+      },
     },
   },
   play: async ({ canvas }) => {
@@ -91,5 +96,20 @@ export const Sent = meta.story({
     for (const heading of canvas.getAllByText("Registrierung gesendet")) {
       await expect(heading).toBeVisible();
     }
+  },
+});
+
+export const InvalidEmail = meta.story({
+  args: {
+    state: {
+      ...filled,
+      values: { ...filled.values, email: "ben@verein" },
+      errors: { email: "invalidEmail" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Bitte gib eine gültige E-Mail-Adresse ein.")[0],
+    ).toBeVisible();
   },
 });

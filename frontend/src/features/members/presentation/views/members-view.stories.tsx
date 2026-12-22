@@ -18,6 +18,11 @@ const loaded: MembersState = {
       { id: "m-2", name: "Erika Beispiel", status: { kind: "none" } },
     ],
   },
+  filter: { status: { kind: "all" }, sort: "name" },
+  filterStatuses: [
+    { id: "s-1", name: "Fux" },
+    { id: "s-2", name: "Bursch" },
+  ],
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -77,6 +82,7 @@ const meta = preview.meta({
     state: loaded,
     navigation: null,
     onSelect: fn(),
+    onFilterChange: fn(),
     onCreate: fn(),
     onEditNames: fn(),
     onDelete: fn(),
@@ -102,6 +108,15 @@ export const NothingSelected = meta.story({
     const [member] = canvas.getAllByRole("button", { name: /Max Muster/ });
     await userEvent.click(member);
     await expect(args.onSelect).toHaveBeenCalledWith("m-1");
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(filter);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Bursch" }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      status: { kind: "status", id: "s-2" },
+      sort: "name",
+    });
   },
 });
 

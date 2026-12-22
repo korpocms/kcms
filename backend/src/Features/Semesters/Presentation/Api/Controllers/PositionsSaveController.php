@@ -41,6 +41,7 @@ final readonly class PositionsSaveController implements OperationHandler
                 $position instanceof SavePositionRefused => match ($position) {
                     SavePositionRefused::UnknownPosition => SemestersModel::unknownPosition(),
                     SavePositionRefused::AbbreviationMissing => SemestersModel::abbreviationMissing(),
+                    SavePositionRefused::Archived => SemestersModel::archivedNotChanged(),
                     SavePositionRefused::RandomnessFailed => Problem::internalError(),
                     SavePositionRefused::DatabaseFailed => Problem::internalError(),
                 },

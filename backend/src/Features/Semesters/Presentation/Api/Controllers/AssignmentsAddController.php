@@ -41,6 +41,7 @@ final readonly class AssignmentsAddController implements OperationHandler
                 $details instanceof AddAssignmentRefused => match ($details) {
                     AddAssignmentRefused::UnknownSemester => SemestersModel::unknownSemester(),
                     AddAssignmentRefused::UnknownPosition => SemestersModel::unknownPosition(),
+                    AddAssignmentRefused::Archived => SemestersModel::archivedNotAssigned(),
                     AddAssignmentRefused::UnknownMember => SemestersModel::unknownMember(),
                     AddAssignmentRefused::MembersUnavailable => Problem::internalError(),
                     AddAssignmentRefused::DatabaseFailed => Problem::internalError(),

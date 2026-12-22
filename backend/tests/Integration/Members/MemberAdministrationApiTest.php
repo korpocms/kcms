@@ -130,6 +130,19 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertFalse(self::entries($this->call('v1/semesters.assignments.discharge', ['isDischarged' => false] + $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null);
         self::assertSame(422, $this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)->status);
+
+        self::assertTrue(self::body($this->call('v1/semesters.positions.archive', ['id' => $position, 'isArchived' => true], $this->token))['isArchived'] ?? null);
+        $archivedAdd = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
+        self::assertSame([422, 9], [$archivedAdd->status, self::body($archivedAdd)['code'] ?? null]);
+        self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null, 'An archived Charge is still discharged.');
+        $archivedSave = $this->call('v1/semesters.positions.save', ['id' => $position, 'displayName' => 'Senior neu', 'abbreviation' => 'x', 'isCharge' => true], $this->token);
+        self::assertSame([422, 9], [$archivedSave->status, self::body($archivedSave)['code'] ?? null]);
+        $lockedRights = $this->call('v1/access.groupPermissions.set', ['group' => 'semesters.position:'.$position, 'permissions' => []], $this->token);
+        self::assertSame([422, 5], [$lockedRights->status, self::body($lockedRights)['code'] ?? null]);
+        $positions = self::entries($this->call('v1/semesters.positions.list', [], $this->token), 'positions');
+        self::assertSame($position, end($positions)['id'] ?? null, 'Archived positions come last.');
+        self::assertFalse(self::body($this->call('v1/semesters.positions.archive', ['id' => $position, 'isArchived' => false], $this->token))['isArchived'] ?? null);
+
         self::assertSame([], self::body($this->call('v1/semesters.assignments.remove', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token))['assignments']);
     }
 

@@ -9,6 +9,8 @@ export const semestersMessages = defineCatalog({
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
       saved: "Gespeichert.",
+      archived: "Archiviert.",
+      restored: "Wiederhergestellt.",
       deleted: "Gelöscht.",
       removed: "Entfernt.",
       refused:
@@ -23,6 +25,10 @@ export const semestersMessages = defineCatalog({
       delete: "Löschen",
       remove: "Entfernen",
       dangerZone: "Gefahrenbereich",
+      filter: "Filtern",
+      resetFilter: "Filter zurücksetzen",
+      shown: "Anzeigen",
+      order: "Sortieren",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -56,7 +62,15 @@ export const semestersMessages = defineCatalog({
       deleteDescription: (name: string): string =>
         `Das Semester „${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       assignments: "Funktionsträger",
-      assignmentsEmpty: "In diesem Semester ist noch keine Funktion besetzt.",
+      allPeriods: "Alle",
+      upcoming: "Laufende und kommende",
+      past: "Vergangene",
+      newestFirst: "Neueste zuerst",
+      oldestFirst: "Älteste zuerst",
+      charges: "Chargen",
+      chargesEmpty: "In diesem Semester ist noch keine Charge besetzt.",
+      offices: "Ämter",
+      officesEmpty: "In diesem Semester ist noch kein Amt besetzt.",
       assignment: (position: string, member: string): string =>
         `${position}: ${member}`,
       unknown: "Unbekannt",
@@ -100,9 +114,19 @@ export const semestersMessages = defineCatalog({
       kind: "Art",
       charge: "Charge",
       office: "Amt",
+      allKinds: "Alle",
+      charges: "Chargen",
+      offices: "Ämter",
+      activeOnly: "Ohne archivierte",
+      withArchived: "Mit archivierten",
+      archived: "Archiviert",
+      archive: "Archivieren",
+      restore: "Wiederherstellen",
+      archivedNotice:
+        "Diese Funktion ist archiviert: Sie lässt sich weder besetzen noch bearbeiten, auch ihre Rechte nicht. Wer sie innehatte, bleibt eingetragen und behält ihre Rechte.",
       delete: "Funktion löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",
+        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist. Sonst archiviere sie.",
       deleteTitle: "Funktion löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,

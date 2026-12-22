@@ -30,13 +30,20 @@ export type RegistrationStatus =
   | "failed";
 
 /**
- * What the registration screen shows. missing lists the fields left
- * empty at the last attempt.
+ * Why a field was refused at the last attempt.
+ */
+export type RegistrationFieldError = "missing" | "invalidEmail";
+
+/**
+ * What the registration screen shows. errors holds the fields refused at
+ * the last attempt.
  */
 export type RegistrationState = {
   readonly values: Readonly<Record<RegistrationField, string>>;
   readonly honeypot: string;
-  readonly missing: readonly RegistrationField[];
+  readonly errors: Readonly<
+    Partial<Record<RegistrationField, RegistrationFieldError>>
+  >;
   readonly status: RegistrationStatus;
 };
 
@@ -98,7 +105,7 @@ function form(
       isRequired={true}
       value={props.state.values[name]}
       onChange={(value) => props.onChange(name, value)}
-      error={fieldError(props.state.missing.includes(name), messages)}
+      error={fieldError(props.state.errors[name], messages)}
     />
   );
   return (
@@ -114,13 +121,7 @@ function form(
             {field("firstName", messages.firstName, "text", "given-name")}
             {field("lastName", messages.lastName, "text", "family-name")}
           </OrgFormRow>
-          {field(
-            "birthday",
-            messages.birthday,
-            "date",
-            "bday",
-            messages.birthdayHint,
-          )}
+          {field("birthday", messages.birthday, "date", "bday")}
           <AtomHoneypot
             label={messages.honeypot}
             value={props.state.honeypot}
@@ -136,11 +137,16 @@ function form(
   );
 }
 
-function fieldError(missing: boolean, messages: Messages): string | undefined {
-  switch (missing) {
-    case true:
+function fieldError(
+  error: RegistrationFieldError | undefined,
+  messages: Messages,
+): string | undefined {
+  switch (error) {
+    case "missing":
       return messages.missing;
-    case false:
+    case "invalidEmail":
+      return messages.invalidEmail;
+    case undefined:
       return undefined;
   }
 }
