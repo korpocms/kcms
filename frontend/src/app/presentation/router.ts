@@ -10,6 +10,7 @@ import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
+import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
@@ -145,6 +146,16 @@ const passwordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/password",
   component: PasswordRoute,
+});
+
+/**
+ * The form that mails a reset link to those who forgot their password
+ * (ADR 030). It needs no session.
+ */
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/password/forgot",
+  component: ForgotPasswordRoute,
 });
 
 /**
@@ -310,6 +321,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
   passwordRoute,
+  forgotPasswordRoute,
   shellRoute.addChildren([
     homeRoute,
     profileRoute,

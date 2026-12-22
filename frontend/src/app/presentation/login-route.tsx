@@ -9,6 +9,9 @@ const login = getRouteApi("/login");
 /** The address of the registration. */
 const REGISTER_HREF = "/app/register";
 
+/** The form that sends a reset link. */
+const FORGOT_HREF = "/app/password/forgot";
+
 /**
  * The login at /app/login. After signing in it shows the address it was
  * opened for, or the overview.
@@ -25,7 +28,11 @@ export function LoginRoute(): ReactElement {
       return <CookiesRefusedPage />;
     case "kept":
       return (
-        <LoginScreen onSignedIn={showOverview} registerHref={REGISTER_HREF} />
+        <LoginScreen
+          onSignedIn={showOverview}
+          registerHref={REGISTER_HREF}
+          forgotHref={FORGOT_HREF}
+        />
       );
   }
 }
