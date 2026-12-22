@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
@@ -29,7 +30,8 @@ import type { LifelineToneRole } from "./roles/lifeline-tone-role.ts";
  * comes from, such as Status or Bierfamilie, and whether it lasts until
  * today. With dateHref the date links to it, such as the page of a
  * semester; noteLabel adds a plain fact next to the title, such as that
- * a Charge was discharged. isFilled fills the marker for emphasis. The glyph is decoration; the title must say what happened.
+ * a Charge was discharged, in noteTone. isStruck crosses the title out,
+ * such as for something called off. isFilled fills the marker for emphasis. The glyph is decoration; the title must say what happened.
  */
 export type LifelineEntry = {
   readonly id: string;
@@ -43,6 +45,8 @@ export type LifelineEntry = {
   readonly isFilled?: boolean;
   readonly currentLabel?: string;
   readonly noteLabel?: string;
+  readonly noteTone?: BadgeToneRole;
+  readonly isStruck?: boolean;
 };
 
 /**
@@ -116,12 +120,16 @@ export function OrgLifeline(props: {
                   </div>
                 )}
                 <div className={titleRow}>
-                  <AtomText text={item.title} font="label" />
+                  <AtomText
+                    text={item.title}
+                    font="label"
+                    isStruck={item.isStruck}
+                  />
                   {item.currentLabel !== undefined && (
                     <AtomBadge label={item.currentLabel} tone="success" />
                   )}
                   {item.noteLabel !== undefined && (
-                    <AtomBadge label={item.noteLabel} />
+                    <AtomBadge label={item.noteLabel} tone={item.noteTone} />
                   )}
                 </div>
                 {item.detail !== undefined && (
