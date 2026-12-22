@@ -282,17 +282,21 @@ test("the administrator shares a PDF in the Dateiablage", async ({ page }) => {
   ).toBeVisible();
   await expectAccessible(page);
 
+  // Headless Chromium has no PDF viewer and downloads the file instead of
+  // navigating the new tab, so the response is read from the context.
+  const delivered = page
+    .context()
+    .waitForEvent("response", (candidate) =>
+      /\/content\/files\/[0-9a-f-]{36}\/Convent\.pdf$/.test(candidate.url()),
+    );
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Aktionen für Convent.pdf" }).click();
   await page.getByRole("menuitem", { name: "Im Browser öffnen" }).click();
-  const opened = await popup;
-  // The new tab starts blank and then loads the file.
-  await opened.waitForURL(/\/content\/files\/[0-9a-f-]{36}\/Convent\.pdf$/);
-  const response = await page.request.get(opened.url());
+  const response = await delivered;
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("application/pdf");
   expect(response.headers()["content-disposition"]).toMatch(/^inline/);
-  await opened.close();
+  await (await popup).close();
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Aktionen für Convent.pdf" }).click();
