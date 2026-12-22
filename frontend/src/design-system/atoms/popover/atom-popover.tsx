@@ -12,6 +12,7 @@ import {
   labelStack,
   popover,
   trigger,
+  triggerRoles,
 } from "./atom-popover.css.ts";
 
 /**
@@ -21,11 +22,13 @@ import {
  * and a press outside call onOpenChange with false, and focus returns to
  * the button when it closes. With labelChoices, every label the button
  * may show, it keeps the width of the widest, so it does not jump while
- * the label changes.
+ * the label changes. appearance picks the colours of the button,
+ * primary unless it says otherwise.
  */
 export function AtomPopover(props: {
   label: string;
   labelChoices?: readonly string[];
+  appearance?: "primary" | "secondary";
   glyph: IconGlyph;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -33,7 +36,9 @@ export function AtomPopover(props: {
 }): ReactElement {
   return (
     <DialogTrigger isOpen={props.isOpen} onOpenChange={props.onOpenChange}>
-      <Button className={trigger}>
+      <Button
+        className={`${trigger} ${triggerRoles[props.appearance ?? "primary"]}`}
+      >
         <svg className={icon} {...glyphSvgProps(props.glyph)} />
         <span className={labelSlot}>
           <span className={labelStack}>{props.label}</span>

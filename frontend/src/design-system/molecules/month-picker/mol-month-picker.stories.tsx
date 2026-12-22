@@ -86,3 +86,8 @@ export const WithLimits: Story = {
     ).toBeDisabled();
   },
 };
+
+/** Without the main emphasis, such as for a month other than today's. */
+export const Secondary: Story = {
+  args: { appearance: "secondary" },
+};

@@ -1,4 +1,4 @@
-import { keyframes, style } from "@vanilla-extract/css";
+import { keyframes, style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 export const trigger = style({
@@ -13,8 +13,6 @@ export const trigger = style({
   // A transparent border keeps the edge visible in forced colours modes.
   border: `${vars.border.width.regular} solid transparent`,
   borderRadius: vars.radius.m,
-  backgroundColor: vars.color.primary,
-  color: vars.color.onPrimary,
   boxShadow: vars.shadow.s,
   fontFamily: vars.font.family.text,
   fontSize: vars.font.size.label,
@@ -25,9 +23,6 @@ export const trigger = style({
   outline: "none",
   transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
   selectors: {
-    "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
-      backgroundColor: vars.color.primaryHover,
-    },
     "&[data-focus-visible]": {
       outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
       outlineOffset: vars.focus.offset,
@@ -35,6 +30,30 @@ export const trigger = style({
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+// The colours of the trigger: primary for the one main choice of a page,
+// secondary like a secondary button.
+export const triggerRoles = styleVariants({
+  primary: {
+    backgroundColor: vars.color.primary,
+    color: vars.color.onPrimary,
+    selectors: {
+      "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
+        backgroundColor: vars.color.primaryHover,
+      },
+    },
+  },
+  secondary: {
+    backgroundColor: vars.color.surface,
+    borderColor: vars.color.outlineSubtle,
+    color: vars.color.onSurface,
+    selectors: {
+      "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
+        backgroundColor: vars.color.surfaceHover,
+      },
+    },
   },
 });
 

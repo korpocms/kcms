@@ -11,12 +11,13 @@ import { months, panel, years } from "./mol-month-picker.css.ts";
  * January. The month of year and month, from 1, is marked; choosing one
  * calls onSelect and closes the panel. Months before first and after
  * last, each a year and a month from 1, cannot be chosen. labelChoices
- * are passed to the button, so it keeps one width while its label
- * changes.
+ * and appearance are passed to the button, so it keeps one width while
+ * its label changes.
  */
 export function MolMonthPicker(props: {
   label: string;
   labelChoices?: readonly string[];
+  appearance?: "primary" | "secondary";
   year: number;
   month: number;
   monthNames: readonly string[];
@@ -42,6 +43,7 @@ export function MolMonthPicker(props: {
     <AtomPopover
       label={props.label}
       labelChoices={props.labelChoices}
+      appearance={props.appearance}
       glyph={glyphs.calendar}
       isOpen={isOpen}
       onOpenChange={(open) => {
