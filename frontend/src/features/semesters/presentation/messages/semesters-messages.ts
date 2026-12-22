@@ -18,6 +18,7 @@ export const semestersMessages = defineCatalog({
       invalidPeriod:
         "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      close: "Schließen",
       ownCharge: "Die eigene Charge kann nur jemand anderes dechargieren.",
       save: "Speichern",
       cancel: "Abbrechen",
@@ -93,6 +94,7 @@ export const semestersMessages = defineCatalog({
       description:
         "Die Funktionen, die Mitglieder in einem Semester innehaben können, in ihrer Reihenfolge.",
       list: "Funktionen, zum Sortieren ziehen",
+      order: "Reihenfolge",
       empty: "Noch keine Funktionen.",
       emptyTitle: "Noch keine Funktionen",
       emptyMessage:

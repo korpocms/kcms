@@ -1,20 +1,20 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
-import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
-import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
-import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { eventsMessages } from "../messages/events-messages";
 import {
   type ChangeNotice,
@@ -76,6 +76,7 @@ type Messages = (typeof eventsMessages)["de-DE"];
 type Props = {
   state: ObligationsState;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onMove: (id: string, toIndex: number) => void;
   onCreate: () => void;
   onEdit: () => void;
@@ -86,14 +87,14 @@ type Props = {
 };
 
 /**
- * The Verbindlichkeiten in their order next to the chosen one, and the
- * dialogs that change them (PRD 007).
+ * The Verbindlichkeiten in their order in a table; the chosen one opens
+ * in a side panel, and dialogs change it (PRD 007).
  */
 export function ObligationsView(props: Props): ReactElement {
   const messages = useMessages(eventsMessages);
   return (
-    <TemplateMasterDetail
-      navigation={
+    <TemplateCollection
+      header={
         <OrgPageHeader
           title={messages.obligations.title}
           description={messages.obligations.description}
@@ -103,11 +104,15 @@ export function ObligationsView(props: Props): ReactElement {
           }}
         />
       }
-      master={obligationList(props, messages)}
-      detail={
+      content={
         <>
-          {pageNotice(props.state, messages)}
-          {detail(props, messages)}
+          {listNotice(props, messages)}
+          {obligationTable(props, messages)}
+        </>
+      }
+      overlays={
+        <>
+          {detailPanel(props, messages)}
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
@@ -116,57 +121,81 @@ export function ObligationsView(props: Props): ReactElement {
   );
 }
 
-function obligationList(props: Props, messages: Messages): ReactNode {
+function obligationTable(props: Props, messages: Messages): ReactNode {
   const list = props.state.list;
   switch (list.kind) {
-    case "loading":
-      return (
-        <OrgItemList
-          label={messages.obligations.list}
-          emptyText={messages.obligations.empty}
-          items={[]}
-          loadingLabel={messages.common.loading}
-        />
-      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
+    case "loading":
+      return (
+        <OrgDataTable
+          state="loading"
+          label={messages.obligations.list}
+          loadingLabel={messages.common.loading}
+          empty={null}
+          columns={obligationColumns(messages)}
+          rows={[]}
+        />
+      );
     case "loaded":
       return (
-        <OrgItemList
+        <OrgDataTable
+          state="loaded"
           label={messages.obligations.list}
-          emptyText={messages.obligations.empty}
-          items={list.obligations.map((obligation) => ({
+          loadingLabel={messages.common.loading}
+          empty={messages.obligations.empty}
+          columns={obligationColumns(messages)}
+          rows={list.obligations.map((obligation) => ({
             id: obligation.id,
-            label: obligation.displayName,
-            badges: [{ label: obligation.abbreviation, tone: "neutral" }],
+            cells: [obligation.displayName, obligation.abbreviation],
           }))}
-          selectedId={props.state.selectedId}
-          onSelect={props.onSelect}
+          onRowAction={props.onSelect}
           onMove={props.onMove}
+          moveLabel={messages.obligations.order}
         />
       );
   }
 }
 
-function detail(props: Props, messages: Messages): ReactNode {
+function obligationColumns(messages: Messages): readonly TableColumn[] {
+  return [
+    { id: "name", label: messages.obligations.displayName },
+    { id: "abbreviation", label: messages.obligations.abbreviation },
+  ];
+}
+
+/** Without an open side panel, notices show above the table. */
+function listNotice(props: Props, messages: Messages): ReactNode {
+  switch (props.state.detail.kind) {
+    case "none":
+      return pageNotice(props.state, messages);
+    case "existing":
+      return null;
+  }
+}
+
+function detailPanel(props: Props, messages: Messages): ReactNode {
   const state = props.state;
   switch (state.detail.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
+      return null;
     case "existing": {
       const obligation = state.detail.obligation;
       return (
-        <>
-          <MolTitleMessage
-            title={obligation.displayName}
-            message={obligation.abbreviation}
-          />
+        <AtomModal
+          isOpen={true}
+          title={obligation.displayName}
+          presentation="side-panel"
+          onClose={props.onDetailClose}
+          footer={
+            <AtomButton
+              label={messages.events.closeDetail}
+              appearance="secondary"
+              onPress={props.onDetailClose}
+            />
+          }
+        >
+          {pageNotice(state, messages)}
           <OrgDataSection
             title={messages.obligations.details}
             rows={[
@@ -195,7 +224,7 @@ function detail(props: Props, messages: Messages): ReactNode {
               },
             ]}
           />
-        </>
+        </AtomModal>
       );
     }
   }

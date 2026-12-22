@@ -1,7 +1,11 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
@@ -11,16 +15,10 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import {
-  type ItemListFilter,
-  type ItemListItem,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import {
-  OrgPageHeader,
-  type PageHeaderAction,
-} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
+import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
 import {
   type BusyState,
@@ -118,6 +116,7 @@ type Messages = (typeof semestersMessages)["de-DE"];
 type Props = {
   state: PositionsState;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onCreate: () => void;
   /** Opens the duplicate with the name the copy gets at first. */
   onDuplicate: (displayName: string) => void;
@@ -137,14 +136,14 @@ type Props = {
 };
 
 /**
- * The positions in their order next to the chosen one, and the dialogs
- * that change them.
+ * The positions in their order in a table; the chosen one opens in a
+ * side panel, and dialogs change it.
  */
 export function PositionsView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   return (
-    <TemplateMasterDetail
-      navigation={
+    <TemplateCollection
+      header={
         <OrgPageHeader
           title={messages.positions.title}
           description={messages.positions.description}
@@ -152,14 +151,18 @@ export function PositionsView(props: Props): ReactElement {
             label: messages.positions.create,
             onPress: props.onCreate,
           }}
-          secondaryActions={duplicateAction(props, messages)}
         />
       }
-      master={positionList(props, messages)}
-      detail={
+      toolbar={<AtomFilterMenu {...positionFilter(props, messages)} />}
+      content={
         <>
-          {pageNotice(props.state, messages)}
-          {detail(props, messages)}
+          {listNotice(props, messages)}
+          {positionTable(props, messages)}
+        </>
+      }
+      overlays={
+        <>
+          {detailPanel(props, messages)}
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
@@ -168,18 +171,9 @@ export function PositionsView(props: Props): ReactElement {
   );
 }
 
-function positionList(props: Props, messages: Messages): ReactNode {
+function positionTable(props: Props, messages: Messages): ReactNode {
   const list = props.state.list;
   switch (list.kind) {
-    case "loading":
-      return (
-        <OrgItemList
-          label={messages.positions.list}
-          emptyText={messages.positions.empty}
-          items={[]}
-          loadingLabel={messages.common.loading}
-        />
-      );
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
     case "empty":
@@ -191,23 +185,109 @@ function positionList(props: Props, messages: Messages): ReactNode {
           action={{ label: messages.positions.create, onPress: props.onCreate }}
         />
       );
-    case "loaded":
+    case "loading":
       return (
-        <OrgItemList
+        <OrgDataTable
+          state="loading"
           label={messages.positions.list}
-          emptyText={messages.positions.empty}
-          items={list.positions.map((position) => ({
-            id: position.id,
-            label: position.displayName,
-            detail: summary(position, messages),
-            badges: archivedBadges(position.isArchived, messages),
-          }))}
-          selectedId={props.state.selectedId}
-          onSelect={props.onSelect}
-          onMove={props.onMove}
-          filter={positionFilter(props, messages)}
+          loadingLabel={messages.common.loading}
+          empty={null}
+          columns={positionColumns(messages)}
+          rows={[]}
         />
       );
+    case "loaded":
+      return (
+        <OrgDataTable
+          state="loaded"
+          label={messages.positions.list}
+          loadingLabel={messages.common.loading}
+          empty={messages.positions.empty}
+          columns={positionColumns(messages)}
+          rows={list.positions.map((position) => ({
+            id: position.id,
+            cells: [
+              <>
+                {position.displayName}
+                {archivedBadge(position.isArchived, messages)}
+              </>,
+              kindLabel(position.isCharge, messages),
+              position.abbreviation,
+            ],
+          }))}
+          onRowAction={props.onSelect}
+          onMove={props.onMove}
+          moveLabel={messages.positions.order}
+        />
+      );
+  }
+}
+
+function positionColumns(messages: Messages): readonly TableColumn[] {
+  return [
+    { id: "name", label: messages.common.displayName },
+    { id: "kind", label: messages.positions.kind },
+    { id: "abbreviation", label: messages.positions.abbreviation },
+  ];
+}
+
+function archivedBadge(isArchived: boolean, messages: Messages): ReactNode {
+  switch (isArchived) {
+    case true:
+      return <AtomBadge label={messages.positions.archived} tone="neutral" />;
+    case false:
+      return null;
+  }
+}
+
+/** Without an open side panel, notices show above the table. */
+function listNotice(props: Props, messages: Messages): ReactNode {
+  switch (props.state.detail.kind) {
+    case "none":
+      return pageNotice(props.state, messages);
+    case "existing":
+      return null;
+  }
+}
+
+function detailPanel(props: Props, messages: Messages): ReactNode {
+  const detail = props.state.detail;
+  switch (detail.kind) {
+    case "none":
+      return null;
+    case "existing": {
+      const copyName = messages.positions.copyName(detail.displayName);
+      return (
+        <AtomModal
+          isOpen={true}
+          title={detail.displayName}
+          presentation="side-panel"
+          onClose={props.onDetailClose}
+          footer={
+            <>
+              <AtomButton
+                label={messages.positions.duplicate}
+                appearance="secondary"
+                onPress={() => props.onDuplicate(copyName)}
+              />
+              <AtomButton
+                label={archiveLabel(detail.isArchived, messages)}
+                appearance="secondary"
+                onPress={props.onArchive}
+              />
+              <AtomButton
+                label={messages.common.close}
+                appearance="secondary"
+                onPress={props.onDetailClose}
+              />
+            </>
+          }
+        >
+          {pageNotice(props.state, messages)}
+          {detailContent(detail, props, messages)}
+        </AtomModal>
+      );
+    }
   }
 }
 
@@ -272,69 +352,43 @@ function shownLabel(
   }
 }
 
-function detail(props: Props, messages: Messages): ReactNode {
-  const state = props.state;
-  switch (state.detail.kind) {
-    case "none":
-      return nothingSelected(state.list, messages);
-    case "existing":
-      return (
-        <>
-          <AtomText text={state.detail.displayName} font="title" element="h2" />
-          {archivedNotice(state.detail.isArchived, messages)}
-          <OrgDataSection
-            title={messages.positions.details}
-            rows={[
-              {
-                label: messages.common.displayName,
-                value: state.detail.displayName,
-              },
-              ...abbreviationRows(state.detail.abbreviation, messages),
-              {
-                label: messages.positions.kind,
-                value: kindLabel(state.detail.isCharge, messages),
-              },
-            ]}
-            action={editAction(state.detail.isArchived, props, messages)}
-          />
-          {props.permissionsSection(messages.positions.permissionsDescription)}
-          <OrgDangerZone
-            title={messages.common.dangerZone}
-            rows={[
-              {
-                title: messages.positions.delete,
-                description: messages.positions.deleteHint,
-                action: {
-                  label: messages.common.delete,
-                  onPress: props.onDelete,
-                  state: dangerState(state.busy),
-                },
-              },
-            ]}
-          />
-        </>
-      );
-  }
-}
-
-function nothingSelected(
-  list: PositionListState,
+function detailContent(
+  detail: Extract<PositionDetailState, { kind: "existing" }>,
+  props: Props,
   messages: Messages,
 ): ReactNode {
-  switch (list.kind) {
-    case "empty":
-    case "failed":
-      return null;
-    case "loading":
-    case "loaded":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
-  }
+  return (
+    <>
+      {archivedNotice(detail.isArchived, messages)}
+      <OrgDataSection
+        title={messages.positions.details}
+        rows={[
+          { label: messages.common.displayName, value: detail.displayName },
+          ...abbreviationRows(detail.abbreviation, messages),
+          {
+            label: messages.positions.kind,
+            value: kindLabel(detail.isCharge, messages),
+          },
+        ]}
+        action={editAction(detail.isArchived, props, messages)}
+      />
+      {props.permissionsSection(messages.positions.permissionsDescription)}
+      <OrgDangerZone
+        title={messages.common.dangerZone}
+        rows={[
+          {
+            title: messages.positions.delete,
+            description: messages.positions.deleteHint,
+            action: {
+              label: messages.common.delete,
+              onPress: props.onDelete,
+              state: dangerState(props.state.busy),
+            },
+          },
+        ]}
+      />
+    </>
+  );
 }
 
 function dialog(props: Props, messages: Messages): ReactNode {
@@ -462,16 +516,6 @@ function abbreviationField(
   }
 }
 
-function summary(
-  position: { abbreviation: string | null; isCharge: boolean },
-  messages: Messages,
-): string {
-  return messages.positions.summary(
-    kindLabel(position.isCharge, messages),
-    position.abbreviation,
-  );
-}
-
 /** The Kürzel row, left out for a position without one. */
 function abbreviationRows(
   abbreviation: string | null,
@@ -500,41 +544,6 @@ function pageNotice(state: PositionsState, messages: Messages): ReactNode {
     case "duplicate":
     case "rename":
       return null;
-  }
-}
-
-function duplicateAction(
-  props: Props,
-  messages: Messages,
-): readonly PageHeaderAction[] {
-  switch (props.state.detail.kind) {
-    case "none":
-      return [];
-    case "existing": {
-      const name = messages.positions.copyName(props.state.detail.displayName);
-      return [
-        {
-          label: messages.positions.duplicate,
-          onPress: () => props.onDuplicate(name),
-        },
-        {
-          label: archiveLabel(props.state.detail.isArchived, messages),
-          onPress: props.onArchive,
-        },
-      ];
-    }
-  }
-}
-
-function archivedBadges(
-  isArchived: boolean,
-  messages: Messages,
-): ItemListItem["badges"] {
-  switch (isArchived) {
-    case true:
-      return [{ label: messages.positions.archived, tone: "neutral" }];
-    case false:
-      return [];
   }
 }
 

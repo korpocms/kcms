@@ -93,6 +93,10 @@ export function usePositionsViewModel(
       setSelectedId(id);
       change.clearNotice();
     },
+    onDetailClose: () => {
+      setSelectedId(undefined);
+      change.clearNotice();
+    },
     onCreate: () => open("create", EMPTY_FORM),
     onDuplicate: (displayName: string) =>
       open("duplicate", { ...selectedForm(), displayName }),

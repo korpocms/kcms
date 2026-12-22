@@ -88,6 +88,7 @@ const meta = preview.meta({
     state: loaded,
     administers: true,
     onSelect: fn(),
+    onDetailClose: fn(),
     onFilterChange: fn(),
     onRequest: fn(),
     onConfirm: fn(),
@@ -103,11 +104,12 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas }) => {
-    const [user] = canvas.getAllByRole("button", { name: /Ben/ });
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
+    const [user] = canvas.getAllByRole("row", { name: /Ben/ });
     await userEvent.click(user);
     await expect(args.onSelect).toHaveBeenCalledWith("u-2");
-    const [anna] = canvas.getAllByRole("button", { name: /Anna/ });
+    const [anna] = canvas.getAllByRole("row", { name: /Anna/ });
     await expect(anna).toHaveTextContent("anna@verein.example");
     await expect(within(anna).getAllByText("Administrator")).toHaveLength(1);
     await expect(canvas.getAllByText("Einladung offen")).toHaveLength(2);
@@ -135,7 +137,8 @@ export const Administrator = meta.story({
       },
     },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [revoke] = canvas.getAllByRole("button", { name: "Entziehen" });
     await userEvent.click(revoke);
     await expect(args.onRequest).toHaveBeenCalledWith("administrator-revoked");
@@ -163,7 +166,8 @@ export const OwnAccount = meta.story({
       },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [revoke] = canvas.getAllByRole("button", { name: "Entziehen" });
     await expect(revoke).toHaveAttribute("aria-disabled", "true");
     const [block] = canvas.getAllByRole("button", { name: "Sperren" });
@@ -180,9 +184,10 @@ export const AccountManager = meta.story({
     administers: false,
     state: { ...loaded, selected: { kind: "user", user: anna } },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     await expect(canvas.getAllByRole("list", { name: "Rechte" })).toHaveLength(
-      2,
+      1,
     );
     await expect(
       canvas.queryAllByRole("button", { name: "Sperren" }),
@@ -230,7 +235,8 @@ export const Blocked = meta.story({
       toast: { kind: "saved", key: "2", change: "blocked", name: "Ben" },
     },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [grant] = canvas.getAllByRole("button", { name: "Vergeben" });
     await userEvent.click(grant);
     await expect(args.onRequest).toHaveBeenCalledWith("administrator-granted");
@@ -270,7 +276,8 @@ export const Refused = meta.story({
       toast: { kind: "saved", key: "3", change: "unblocked", name: "Ben" },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [unblock] = canvas.getAllByRole("button", { name: "Entsperren" });
     await expect(unblock).toBeDisabled();
   },
@@ -312,7 +319,8 @@ export const PasswordLinkAction = meta.story({
       linkIssue: "allowed",
     },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [action] = canvas.getAllByRole("button", {
       name: "Passwort-Link erstellen",
     });
@@ -516,7 +524,8 @@ export const InvitationOpen = meta.story({
       invitation: "allowed",
     },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [action] = canvas.getAllByRole("button", {
       name: "Einladung erneut senden",
     });
@@ -647,4 +656,13 @@ function lastDialog(canvasElement: HTMLElement): HTMLElement {
     throw new Error("No dialog is open.");
   }
   return dialog;
+}
+
+/**
+ * The side panel opens outside the story canvas, once per theme; only the
+ * dialog opened last takes input. Without one, the whole page.
+ */
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
 }

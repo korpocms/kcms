@@ -183,6 +183,7 @@ export const eventsMessages = defineCatalog({
       description:
         "Wie verbindlich ein Termin ist. Das Kürzel steht bei jedem Termin.",
       list: "Verbindlichkeiten, zum Sortieren ziehen",
+      order: "Reihenfolge",
       empty: "Noch keine Verbindlichkeiten.",
       create: "Neue Verbindlichkeit",
       newTitle: "Neue Verbindlichkeit",

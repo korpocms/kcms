@@ -62,6 +62,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
+    onDetailClose: fn(),
     onCreate: fn(),
     onDuplicate: fn(),
     onRename: fn(),
@@ -79,11 +80,21 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     await userEvent.click(
       canvas.getAllByRole("button", { name: "Neue Funktion" })[0],
     );
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
+    await userEvent.click(filter);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Mit archivierten" }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      kind: "all",
+      shown: "all",
+    });
   },
 });
 
@@ -91,7 +102,8 @@ export const Existing = meta.story({
   args: {
     state: { ...existing, toast: { kind: "shown", key: 1, change: "deleted" } },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit);
     await expect(args.onRename).toHaveBeenCalledTimes(1);
@@ -135,8 +147,11 @@ export const Archived = meta.story({
       },
     },
   },
-  play: async ({ args, canvas }) => {
-    await expect(canvas.getAllByText("Archiviert").length).toBeGreaterThan(0);
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
+    await expect(
+      within(canvasElement).getAllByText("Archiviert").length,
+    ).toBeGreaterThan(0);
     await expect(
       canvas.queryAllByRole("button", { name: "Bearbeiten" }),
     ).toHaveLength(0);
@@ -145,15 +160,6 @@ export const Archived = meta.story({
     });
     await userEvent.click(restore);
     await expect(args.onArchive).toHaveBeenCalledTimes(1);
-    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
-    await userEvent.click(filter);
-    await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Ohne archivierte" }),
-    );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      kind: "all",
-      shown: "active",
-    });
   },
 });
 
@@ -248,7 +254,8 @@ export const ConfirmDelete = meta.story({
       dialog: { kind: "delete", name: "Senior" },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [deleteButton] = canvas.getAllByRole("button", { name: "Löschen" });
     await expect(deleteButton).toBeDisabled();
   },
@@ -288,10 +295,20 @@ export const WithPermissionsSection = meta.story({
       />
     ),
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const lists = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
     for (const list of lists) {
       await expect(list).toHaveTextContent("Mitglieder ansehen");
     }
   },
 });
+
+/**
+ * The side panel opens outside the story canvas, once per theme; only the
+ * dialog opened last takes input. Without one, the whole page.
+ */
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
+}

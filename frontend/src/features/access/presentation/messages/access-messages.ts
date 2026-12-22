@@ -46,6 +46,9 @@ export const accessMessages = defineCatalog({
         "Wer sich anmelden kann, wer Administrator ist und welche Rechte jemand über Gruppen hat.",
       list: "Benutzerkonten",
       empty: "Noch keine Benutzerkonten.",
+      name: "Name",
+      email: "E-Mail-Adresse",
+      close: "Schließen",
       loading: "Wird geladen …",
       loadFailed:
         "Die Benutzerkonten konnten nicht geladen werden. Bitte lade die Seite neu.",

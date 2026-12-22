@@ -19,6 +19,7 @@ export const membersMessages = defineCatalog({
       delete: "Löschen",
       remove: "Entfernen",
       dangerZone: "Gefahrenbereich",
+      close: "Schließen",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       nothingSelectedTitle: "Nichts ausgewählt",
@@ -219,6 +220,7 @@ export const membersMessages = defineCatalog({
       description:
         "Die Status, die ein Mitglied haben kann, in ihrer Reihenfolge.",
       list: "Status, zum Sortieren ziehen",
+      order: "Reihenfolge",
       empty: "Noch keine Status.",
       emptyMessage:
         "Lege Status wie Fux oder Bursch an, um sie Mitgliedern einzutragen.",
@@ -232,6 +234,7 @@ export const membersMessages = defineCatalog({
       deleteConsequence: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       newTitle: "Neuer Status",
+      details: "Status",
       displayName: "Bezeichnung",
       nameMissing: "Bitte gib eine Bezeichnung an.",
       permissionsDescription:
