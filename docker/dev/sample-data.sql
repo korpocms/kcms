@@ -13,13 +13,13 @@
 -- Bursch who left, and an Alter Herr who died.
 --
 -- Finally adds events (PRD 007): public and internal ones, a weekly
--- Stammtisch with a skipped date, a cancelled one, and one at 20:15 c.t.
+-- Stammtisch, a cancelled one, and one at 20:15 c.t.
 -- Fuxen, Burschen, Inaktive Burschen, and Alte Herren may see internal
 -- events; the Senior may manage them. Everyone sees the public ones.
 --
 -- It also fills in profiles, KV numbers, the Bierfamilie, emergency
 -- contacts, offices of this and the previous semester, registration
--- requests, and repeating events (monthly, every other week, daily).
+-- requests, and more events (monthly, every other week, daily).
 -- Profile pictures are files, not rows: docker/dev/load-sample-data.sh
 -- loads this file and copies them from docker/dev/sample-photos/.
 --
@@ -216,23 +216,23 @@ SET @convent = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 5 DAY, '20:00:00'), 'Eu
 SET @ausflug = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 20 DAY, '10:00:00'), 'Europe/Berlin', 'UTC');
 
 INSERT IGNORE INTO events_event (id, title, description, location_name, address, dress_code, starts_at, ends_at, all_day, is_public, obligation_id, slug,
-    cancelled_at, repeat_frequency, repeat_interval, repeat_until, sequence, created_at, updated_at) VALUES
+    cancelled_at, sequence, created_at, updated_at) VALUES
     ('5a3e0000-0000-4000-8002-000000000001', 'Weihnachtskneipe', 'Mit Damen und Gästen.', 'Kneipsaal', '', 'Vollwichs', @kneipe, @kneipe + INTERVAL 4 HOUR, 0, 1, @ho,
-        CONCAT(DATE(@kneipe), '-weihnachtskneipe'), NULL, NULL, NULL, NULL, 0, @now, @now),
+        CONCAT(DATE(@kneipe), '-weihnachtskneipe'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000002', 'Stammtisch', '', 'Zum Löwen', 'Marktplatz 1, 12345 Musterstadt', '', @stammtisch, @stammtisch + INTERVAL 3 HOUR, 0, 0, @io,
-        CONCAT(DATE(@stammtisch), '-stammtisch'), NULL, 'weekly', 1, CURDATE() + INTERVAL 8 WEEK, 1, @now, @now),
+        CONCAT(DATE(@stammtisch), '-stammtisch'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000011', 'Stammtisch', '', 'Zum Löwen', 'Marktplatz 1, 12345 Musterstadt', '', @stammtisch + INTERVAL 1 WEEK, @stammtisch + INTERVAL 1 WEEK + INTERVAL 3 HOUR, 0, 0, @io,
+        CONCAT(DATE(@stammtisch + INTERVAL 1 WEEK), '-stammtisch'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000012', 'Stammtisch', '', 'Zum Löwen', 'Marktplatz 1, 12345 Musterstadt', '', @stammtisch + INTERVAL 3 WEEK, @stammtisch + INTERVAL 3 WEEK + INTERVAL 3 HOUR, 0, 0, @io,
+        CONCAT(DATE(@stammtisch + INTERVAL 3 WEEK), '-stammtisch'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000003', 'Vortrag: Geschichte der Verbindung', 'Ein Alter Herr erzählt.', 'Bibliothek', '', '', @vortrag, @vortrag + INTERVAL 2 HOUR, 0, 1, @o,
-        CONCAT(DATE(@vortrag), '-vortrag-geschichte-der-verbindung'), NULL, NULL, NULL, NULL, 0, @now, @now),
+        CONCAT(DATE(@vortrag), '-vortrag-geschichte-der-verbindung'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000004', 'Convent', '', 'Conventsraum', '', 'Couleur', @convent, @convent + INTERVAL 2 HOUR, 0, 0, @ho,
-        CONCAT(DATE(@convent), '-convent'), @now, NULL, NULL, NULL, 1, @now, @now),
+        CONCAT(DATE(@convent), '-convent'), @now, 1, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000005', 'Stiftungsfest', 'Drei Tage Fest.', '', '', '', CURDATE() + INTERVAL 30 DAY, CURDATE() + INTERVAL 32 DAY, 1, 1, @ho,
-        CONCAT(CURDATE() + INTERVAL 30 DAY, '-stiftungsfest'), NULL, NULL, NULL, NULL, 0, @now, @now),
+        CONCAT(CURDATE() + INTERVAL 30 DAY, '-stiftungsfest'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000006', 'Wanderung', 'Treffpunkt am Haus.', '', '', 'Wanderschuhe', @ausflug, @ausflug + INTERVAL 6 HOUR, 0, 0, @io,
-        CONCAT(DATE(@ausflug), '-wanderung'), NULL, NULL, NULL, NULL, 0, @now, @now);
-
--- The Stammtisch skips the coming week.
-INSERT IGNORE INTO events_skip (event_id, skipped_on) VALUES
-    ('5a3e0000-0000-4000-8002-000000000002', CURDATE() + INTERVAL 7 DAY);
+        CONCAT(DATE(@ausflug), '-wanderung'), NULL, 0, @now, @now);
 
 INSERT IGNORE INTO access_group_permission (group_ref, permission)
 SELECT CONCAT('members.status:', id), 'events.internal.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
@@ -451,20 +451,32 @@ INSERT IGNORE INTO registration_request (id, email, first_name, last_name, birth
     ('5a3e0000-0000-4000-8004-000000000005', 'spam@example.test', 'Max', 'Mustermann', '2000-01-01', @now - INTERVAL 1 MONTH, NULL, @now - INTERVAL 1 MONTH);
 
 -- More events: a monthly Altherren-Stammtisch, a Fuxenstunde every other
--- week, a daily Lernraum in the exam weeks, and a public event of last
--- month that is already past.
+-- week, a Lernraum on the first days of the exam weeks, and a public
+-- event of last month that is already past. Each date is its own event.
 SET @ahstammtisch = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 2 MONTH, '19:00:00'), 'Europe/Berlin', 'UTC');
 SET @fuxenstunde = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 4 WEEK, '18:00:00'), 'Europe/Berlin', 'UTC');
 SET @lernraum = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 40 DAY, '09:00:00'), 'Europe/Berlin', 'UTC');
 SET @tag = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 25 DAY, '11:00:00'), 'Europe/Berlin', 'UTC');
 INSERT IGNORE INTO events_event (id, title, description, location_name, address, dress_code, starts_at, ends_at, all_day, is_public, obligation_id, slug,
-    cancelled_at, repeat_frequency, repeat_interval, repeat_until, sequence, created_at, updated_at) VALUES
-    ('5a3e0000-0000-4000-8002-000000000007', 'Altherren-Stammtisch', 'Jeden Monat, auch für Gäste aus anderen Verbindungen.', 'Ratskeller', 'Prinzipalmarkt 8, 48143 Münster', '', @ahstammtisch, @ahstammtisch + INTERVAL 3 HOUR, 0, 0, @o,
-        CONCAT(DATE(@ahstammtisch), '-altherren-stammtisch'), NULL, 'monthly', 1, CURDATE() + INTERVAL 12 MONTH, 0, @now, @now),
+    cancelled_at, sequence, created_at, updated_at) VALUES
+    ('5a3e0000-0000-4000-8002-000000000007', 'Altherren-Stammtisch', 'Auch für Gäste aus anderen Verbindungen.', 'Ratskeller', 'Prinzipalmarkt 8, 48143 Münster', '', @ahstammtisch, @ahstammtisch + INTERVAL 3 HOUR, 0, 0, @o,
+        CONCAT(DATE(@ahstammtisch), '-altherren-stammtisch'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000013', 'Altherren-Stammtisch', 'Auch für Gäste aus anderen Verbindungen.', 'Ratskeller', 'Prinzipalmarkt 8, 48143 Münster', '', @ahstammtisch + INTERVAL 1 MONTH, @ahstammtisch + INTERVAL 1 MONTH + INTERVAL 3 HOUR, 0, 0, @o,
+        CONCAT(DATE(@ahstammtisch + INTERVAL 1 MONTH), '-altherren-stammtisch'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000014', 'Altherren-Stammtisch', 'Auch für Gäste aus anderen Verbindungen.', 'Ratskeller', 'Prinzipalmarkt 8, 48143 Münster', '', @ahstammtisch + INTERVAL 3 MONTH, @ahstammtisch + INTERVAL 3 MONTH + INTERVAL 3 HOUR, 0, 0, @o,
+        CONCAT(DATE(@ahstammtisch + INTERVAL 3 MONTH), '-altherren-stammtisch'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000008', 'Fuxenstunde', 'Mit dem Fuchsmajor. Bitte Liederbuch mitbringen.', 'Fuxenzimmer', '', 'Couleur', @fuxenstunde, @fuxenstunde + INTERVAL 90 MINUTE, 0, 0, @ho,
-        CONCAT(DATE(@fuxenstunde), '-fuxenstunde'), NULL, 'weekly', 2, CURDATE() + INTERVAL 4 MONTH, 0, @now, @now),
+        CONCAT(DATE(@fuxenstunde), '-fuxenstunde'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000015', 'Fuxenstunde', 'Mit dem Fuchsmajor. Bitte Liederbuch mitbringen.', 'Fuxenzimmer', '', 'Couleur', @fuxenstunde + INTERVAL 2 WEEK, @fuxenstunde + INTERVAL 2 WEEK + INTERVAL 90 MINUTE, 0, 0, @ho,
+        CONCAT(DATE(@fuxenstunde + INTERVAL 2 WEEK), '-fuxenstunde'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000016', 'Fuxenstunde', 'Mit dem Fuchsmajor. Bitte Liederbuch mitbringen.', 'Fuxenzimmer', '', 'Couleur', @fuxenstunde + INTERVAL 6 WEEK, @fuxenstunde + INTERVAL 6 WEEK + INTERVAL 90 MINUTE, 0, 0, @ho,
+        CONCAT(DATE(@fuxenstunde + INTERVAL 6 WEEK), '-fuxenstunde'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000009', 'Lernraum in der Klausurenphase', 'Das Haus ist ruhig, Kaffee steht bereit.', 'Bibliothek', '', '', @lernraum, @lernraum + INTERVAL 8 HOUR, 0, 0, @io,
-        CONCAT(DATE(@lernraum), '-lernraum-in-der-klausurenphase'), NULL, 'daily', 1, CURDATE() + INTERVAL 49 DAY, 0, @now, @now),
+        CONCAT(DATE(@lernraum), '-lernraum-in-der-klausurenphase'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000017', 'Lernraum in der Klausurenphase', 'Das Haus ist ruhig, Kaffee steht bereit.', 'Bibliothek', '', '', @lernraum + INTERVAL 1 DAY, @lernraum + INTERVAL 1 DAY + INTERVAL 8 HOUR, 0, 0, @io,
+        CONCAT(DATE(@lernraum + INTERVAL 1 DAY), '-lernraum-in-der-klausurenphase'), NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000018', 'Lernraum in der Klausurenphase', 'Das Haus ist ruhig, Kaffee steht bereit.', 'Bibliothek', '', '', @lernraum + INTERVAL 2 DAY, @lernraum + INTERVAL 2 DAY + INTERVAL 8 HOUR, 0, 0, @io,
+        CONCAT(DATE(@lernraum + INTERVAL 2 DAY), '-lernraum-in-der-klausurenphase'), NULL, 0, @now, @now),
     ('5a3e0000-0000-4000-8002-000000000010', 'Tag der offenen Tür', 'Für Schülerinnen, Schüler und Erstsemester.', 'Verbindungshaus', '', '', @tag, @tag + INTERVAL 5 HOUR, 0, 1, @io,
-        CONCAT(DATE(@tag), '-tag-der-offenen-tuer'), NULL, NULL, NULL, NULL, 0, @now, @now);
+        CONCAT(DATE(@tag), '-tag-der-offenen-tuer'), NULL, 0, @now, @now);
 
