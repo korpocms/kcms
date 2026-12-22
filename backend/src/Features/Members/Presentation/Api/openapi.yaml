@@ -502,6 +502,31 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.statusChanges.list:
+    post:
+      operationId: v1/members.statusChanges.list
+      summary: List the status changes of all members in a range.
+      description: >-
+        Every status change from from to before to, oldest first, such as for the timeline of the start page. For every logged-in user; changes of members who left or died by today are left out unless the caller holds members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusChangeRange"
+      responses:
+        "200":
+          description: The status changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusChangeFeed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
   /v1/members.statuses.list:
     post:
       operationId: v1/members.statuses.list
@@ -706,6 +731,47 @@ components:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
+    StatusChangeRange:
+      type: object
+      description: The days from from to before to.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+      required:
+        - from
+        - to
+      additionalProperties: false
+    StatusChangeFeed:
+      type: object
+      description: Members who got a status, with the day.
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              memberId:
+                type: string
+              memberName:
+                type: string
+              statusName:
+                type: string
+              since:
+                type: string
+                format: date
+            required:
+              - memberId
+              - memberName
+              - statusName
+              - since
+            additionalProperties: false
+      required:
+        - changes
+      additionalProperties: false
     MembersErrorCode:
       type: integer
       description: The business error codes of the Members feature (ADR 032).

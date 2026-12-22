@@ -19,6 +19,7 @@ use Kcms\Features\Members\Domain\PublicApi\DirectoryPerson;
 use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
 use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\MemberStatusChange;
 use Kcms\Features\Members\Domain\PublicApi\PhotoRefused;
 use Kcms\Features\Members\Domain\PublicApi\PhotoView;
 use Kcms\Features\Members\Domain\PublicApi\ProfileDenied;
@@ -27,6 +28,7 @@ use Kcms\Features\Members\Domain\PublicApi\SavePhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\SavePhotoRefused;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileRefused;
+use Kcms\Features\Members\Domain\PublicApi\StatusChangesBetweenDenied;
 use Kcms\Features\Members\Domain\PublicApi\StatusHistoryEntry;
 use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
@@ -67,13 +69,14 @@ final class MemberProfileTest extends DatabaseTestCase
         $this->other = $other->id;
         $this->status = $status->id;
         self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($this->own, $this->status, '2020-01-01'));
+        self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($this->other, $this->status, '2020-01-02'));
     }
 
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
         $connection->executeStatement('DELETE FROM kartellverband_member WHERE member_ref IN (?, ?)', [$this->own, $this->other]);
-        $connection->executeStatement('DELETE FROM members_member_status WHERE member_id = ?', [$this->own]);
+        $connection->executeStatement('DELETE FROM members_member_status WHERE member_id IN (?, ?)', [$this->own, $this->other]);
         $connection->executeStatement('DELETE FROM members_member WHERE id IN (?, ?)', [$this->own, $this->other]);
         $connection->executeStatement('DELETE FROM members_status WHERE id = ?', [$this->status]);
         parent::tearDown();
@@ -134,6 +137,23 @@ final class MemberProfileTest extends DatabaseTestCase
                 self::assertSame('2022-02-02', $person->diedAt);
             }
         }
+    }
+
+    public function testStatusChangesOfARangeHideThoseWhoLeftLikeTheDirectory(): void
+    {
+        self::assertInstanceOf(MemberDetails::class, $this->members($this->admin())->saveDates($this->other, null, '2022-02-02'));
+
+        self::assertEquals(
+            [new MemberStatusChange($this->own, 'Karl Profil', 'Profilstatus', '2020-01-01')],
+            $this->members($this->caller([]))->statusChangesBetween('2020-01-01', '2020-02-01'),
+        );
+        self::assertEquals(
+            [new MemberStatusChange($this->other, 'Kurt Profil', 'Profilstatus', '2020-01-02')],
+            $this->members($this->caller(['members.view']))->statusChangesBetween('2020-01-02', '2020-01-03'),
+        );
+        $visitor = new Security(new NullLogger());
+        $visitor->authenticate(Principal::anonymous());
+        self::assertInstanceOf(StatusChangesBetweenDenied::class, $this->members($visitor)->statusChangesBetween('2020-01-01', '2020-02-01'));
     }
 
     public function testAMemberWhoLeftNoLongerHasTheirStatusGroup(): void

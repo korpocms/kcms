@@ -24,6 +24,7 @@ use Kcms\Features\Members\Presentation\Api\Controllers\PhotoSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\ProfileGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\ProfileSaveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesAddController;
+use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesListController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesRemoveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusChangesUpdateController;
 use Kcms\Features\Members\Presentation\Api\Controllers\StatusesDeleteController;
@@ -56,6 +57,7 @@ final readonly class MembersApiEntry implements ApiRoutes
         $operations->register('v1/members.statusChanges.remove', fn (): OperationHandler => new StatusChangesRemoveController($this->members));
         $operations->register('v1/members.accounts.list', fn (): OperationHandler => new AccountsListController($this->members));
         $operations->register('v1/members.account.set', fn (): OperationHandler => new AccountSetController($this->members));
+        $operations->register('v1/members.statusChanges.list', fn (): OperationHandler => new StatusChangesListController($this->members));
         $operations->register('v1/members.statuses.list', fn (): OperationHandler => new StatusesListController($this->members));
         $operations->register('v1/members.statuses.save', fn (): OperationHandler => new StatusesSaveController($this->members));
         $operations->register('v1/members.statuses.reorder', fn (): OperationHandler => new StatusesReorderController($this->members));

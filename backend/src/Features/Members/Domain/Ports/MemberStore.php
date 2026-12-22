@@ -56,6 +56,15 @@ interface MemberStore
     public function statusChanges(string $memberId): array|StatusChangesFailure;
 
     /**
+     * The changes of every member from from to before to, each
+     * YYYY-MM-DD, as the member ID and the change.
+     *
+     * @return list<array{string, StatusChange}>|StatusChangesBetweenFailure oldest first
+     */
+    #[\NoDiscard]
+    public function statusChangesBetween(string $from, string $to): array|StatusChangesBetweenFailure;
+
+    /**
      * Records the change, replacing a change of the member on the same day.
      */
     #[\NoDiscard]

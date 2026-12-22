@@ -43,6 +43,7 @@ use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMember
 use Kcms\Features\Members\Domain\Internal\SavePhotoFailure as ServiceSavePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\SaveProfileDataFailure as ServiceSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
+use Kcms\Features\Members\Domain\Internal\StatusChangesBetweenFailure as ServiceStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Internal\StatusesFailure as ServiceStatusesFailure;
 use Kcms\Features\Members\Domain\Internal\UpdateStatusChangeFailure as ServiceUpdateStatusChangeFailure;
@@ -232,6 +233,55 @@ final class MembersFacade
         }
 
         return new Directory($people, array_map(self::statusView(...), $statuses), $includesFormer);
+    }
+
+    /**
+     * The status changes of all members from from to before to, each
+     * YYYY-MM-DD, oldest first, for every logged-in user, such as for a
+     * timeline of the association. Like the directory, changes of those
+     * who left or died by today are left out unless the caller may view
+     * members.
+     *
+     * @return list<MemberStatusChange>|StatusChangesBetweenFailure
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function statusChangesBetween(string $from, string $to): array|StatusChangesBetweenFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new StatusChangesBetweenDenied($denied->principalIsAnonymous);
+            }
+        }
+        $includesFormer = $principal->holds(MembersPermission::View);
+        $members = $this->assembly()->members();
+        $current = $members->membersWithCurrentStatus();
+        $statuses = $members->statuses();
+        $changes = $members->statusChangesBetween($from, $to);
+        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure || $changes instanceof ServiceStatusChangesBetweenFailure) {
+            return StatusChangesBetweenUnavailable::DatabaseFailed;
+        }
+        $names = [];
+        foreach ($current as [$member]) {
+            if ($includesFormer || !$members->isFormer($member)) {
+                $names[$member->id] = self::name($member);
+            }
+        }
+        $statusNames = [];
+        foreach ($statuses as $status) {
+            $statusNames[$status->id] = $status->displayName;
+        }
+        $entries = [];
+        foreach ($changes as [$memberId, $change]) {
+            if (isset($names[$memberId], $statusNames[$change->statusId])) {
+                $entries[] = new MemberStatusChange($memberId, $names[$memberId], $statusNames[$change->statusId], $change->since);
+            }
+        }
+
+        return $entries;
     }
 
     /**

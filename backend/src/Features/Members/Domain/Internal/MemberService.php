@@ -29,6 +29,7 @@ use Kcms\Features\Members\Domain\Ports\SaveDatesFailure as StoreSaveDatesFailure
 use Kcms\Features\Members\Domain\Ports\SaveMemberFailure as StoreSaveMemberFailure;
 use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure as StoreSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure as StoreSaveStatusFailure;
+use Kcms\Features\Members\Domain\Ports\StatusChangesBetweenFailure as StoreStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure as StoreStatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
 use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure as StoreUpdateStatusChangeFailure;
@@ -109,6 +110,17 @@ final readonly class MemberService
         $changes = $this->store->statusChanges($memberId);
 
         return $changes instanceof StoreStatusChangesFailure ? StatusChangesFailure::DatabaseFailed : $changes;
+    }
+
+    /**
+     * @return list<array{string, StatusChange}>|StatusChangesBetweenFailure the member ID and the change, oldest first
+     */
+    #[\NoDiscard]
+    public function statusChangesBetween(string $from, string $to): array|StatusChangesBetweenFailure
+    {
+        $changes = $this->store->statusChangesBetween($from, $to);
+
+        return $changes instanceof StoreStatusChangesBetweenFailure ? StatusChangesBetweenFailure::DatabaseFailed : $changes;
     }
 
     /**

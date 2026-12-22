@@ -33,6 +33,7 @@ use Kcms\Features\Members\Domain\Ports\SaveMemberFailure;
 use Kcms\Features\Members\Domain\Ports\SavePhotoTypeFailure;
 use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure;
+use Kcms\Features\Members\Domain\Ports\StatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure;
 use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure;
@@ -223,6 +224,21 @@ final readonly class SqlMemberStore implements MemberStore
 
         return null === $rows ? StatusChangesFailure::DatabaseFailed : array_map(
             static fn (array $row): StatusChange => new StatusChange(self::string($row, 'id'), self::string($row, 'status_id'), self::string($row, 'since')),
+            $rows,
+        );
+    }
+
+    #[\NoDiscard]
+    public function statusChangesBetween(string $from, string $to): array|StatusChangesBetweenFailure
+    {
+        $rows = $this->fetchAll(
+            'Status changes not read',
+            'SELECT id, member_id, status_id, since FROM members_member_status WHERE since >= ? AND since < ? ORDER BY since, member_id',
+            [$from, $to],
+        );
+
+        return null === $rows ? StatusChangesBetweenFailure::DatabaseFailed : array_map(
+            static fn (array $row): array => [self::string($row, 'member_id'), new StatusChange(self::string($row, 'id'), self::string($row, 'status_id'), self::string($row, 'since'))],
             $rows,
         );
     }

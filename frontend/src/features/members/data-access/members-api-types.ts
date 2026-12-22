@@ -321,6 +321,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.statusChanges.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the status changes of all members in a range.
+     * @description Every status change from from to before to, oldest first, such as for the timeline of the start page. For every logged-in user; changes of members who left or died by today are left out unless the caller holds members.view.
+     */
+    readonly post: operations["v1/members.statusChanges.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.statuses.list": {
     readonly parameters: {
       readonly query?: never;
@@ -670,12 +690,29 @@ export interface components {
       /** Format: date */
       readonly since: string;
     };
+    /** @description Members who got a status, with the day. */
+    readonly StatusChangeFeed: {
+      readonly changes: readonly {
+        readonly memberId: string;
+        readonly memberName: string;
+        readonly statusName: string;
+        /** Format: date */
+        readonly since: string;
+      }[];
+    };
     /** @description A status a member has from a date on. */
     readonly StatusChangeInput: {
       readonly memberId: string;
       readonly statusId: string;
       /** Format: date */
       readonly since: string;
+    };
+    /** @description The days from from to before to. */
+    readonly StatusChangeRange: {
+      /** Format: date */
+      readonly from: string;
+      /** Format: date */
+      readonly to: string;
     };
     /** @description Names one status change of a member. */
     readonly StatusChangeReference: {
@@ -1298,6 +1335,33 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+    };
+  };
+  readonly "v1/members.statusChanges.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["StatusChangeRange"];
+      };
+    };
+    readonly responses: {
+      /** @description The status changes. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["StatusChangeFeed"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
     };
   };
   readonly "v1/members.statuses.list": {
