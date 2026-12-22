@@ -57,6 +57,7 @@ export const eventsMessages = defineCatalog({
       academic: "c.t.",
       allDay: "ganztägig",
       until: "bis",
+      endOfDay: "Tagesende",
     },
     holidays: {
       newYear: "Neujahr",
@@ -94,6 +95,7 @@ export const eventsMessages = defineCatalog({
       titleField: "Titel",
       startsAt: "Beginn",
       endsAt: "Ende",
+      untilEndOfDay: "Bis Tagesende",
       allDay: "Ganztägig",
       location: "Ort",
       dressCode: "Dresscode",

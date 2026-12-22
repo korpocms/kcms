@@ -68,6 +68,8 @@ export type Place =
 export type EventForm = {
   readonly title: string;
   readonly isAllDay: boolean;
+  /** A timed event that ends with its start's day; endsAt is unused. */
+  readonly isUntilEndOfDay: boolean;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly startsOn: string;
@@ -377,15 +379,36 @@ function periodFields(
               messages.common.dateTimeInvalid,
             )}
           />
-          <MolDateField
-            label={messages.events.endsAt}
-            value={form.endsAt}
-            onChange={(endsAt) => change({ endsAt })}
-            timeZone={form.timeZone}
-            isRequired={true}
-            error={fieldError(form.endProblem, messages.common.dateTimeInvalid)}
+          <MolCheckboxField
+            label={messages.events.untilEndOfDay}
+            isSelected={form.isUntilEndOfDay}
+            onChange={(isUntilEndOfDay) => change({ isUntilEndOfDay })}
           />
+          {timedEndField(form, change, messages)}
         </>
+      );
+  }
+}
+
+/** The end of a timed event, unless it lasts until the end of the day. */
+function timedEndField(
+  form: EventForm,
+  change: (next: Partial<EventForm>) => void,
+  messages: Messages,
+): ReactNode {
+  switch (form.isUntilEndOfDay) {
+    case true:
+      return null;
+    case false:
+      return (
+        <MolDateField
+          label={messages.events.endsAt}
+          value={form.endsAt}
+          onChange={(endsAt) => change({ endsAt })}
+          timeZone={form.timeZone}
+          isRequired={true}
+          error={fieldError(form.endProblem, messages.common.dateTimeInvalid)}
+        />
       );
   }
 }

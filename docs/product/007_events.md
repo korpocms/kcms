@@ -73,7 +73,9 @@ date is written into the title or description.
 Events are entered with their exact start and end time. Wherever a
 start is shown, one on the full hour reads "20 Uhr s.t.", one at a
 quarter past "20 Uhr c.t.", and others "19:30 Uhr"; where space is
-tight, "Uhr" is left out. End times never get a suffix. Nothing is
+tight, "Uhr" is left out. End times never get a suffix. An event can
+last until the end of its day instead of a set end; it then ends one
+second before midnight and reads "bis Tagesende". Nothing is
 added to titles or descriptions, and subscribed calendars receive the
 exact times.
 
@@ -83,6 +85,7 @@ There is no separate management page for events. Those who may manage
 events see on the page "Veranstaltungen" a button for a new event, and
 in the details of every event the ways to change, cancel, duplicate,
 and delete it. Everyone else sees the page without these buttons.
+A new event lasts until the end of its day unless an end is set.
 
 ### "Veranstaltungen" shows the program as a calendar or a list
 
