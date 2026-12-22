@@ -68,3 +68,15 @@ export const WithControls: Story = {
     ).toBeVisible();
   },
 };
+
+/** A highlight follows the description in stronger type. */
+export const WithHighlight: Story = {
+  args: {
+    title: "Veranstaltungen",
+    description: "WS 2026/27",
+    highlight: "Dezember 2026",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Dezember 2026")[0]).toBeVisible();
+  },
+};
