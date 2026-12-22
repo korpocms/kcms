@@ -4,7 +4,19 @@ import type { NavigationListItem } from "../../design-system/organisms/navigatio
  * The paths of the app's own pages that the navigation leads to, relative
  * to /app/.
  */
-export type NavigationPath = "/" | "/profile" | "/manage" | "/settings";
+export type NavigationPath =
+  | "/"
+  | "/profile"
+  | "/members"
+  | "/manage"
+  | "/settings";
+
+/**
+ * The address of a member's profile page.
+ */
+export function profileHref(memberId: string): string {
+  return `/app/profile/${memberId}`;
+}
 
 /**
  * The entry with a count of open items, named for assistive technology by
@@ -32,6 +44,7 @@ export function appNavigation(
   labels: {
     readonly home: string;
     readonly profile: string;
+    readonly members: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly settings: string;
@@ -52,6 +65,11 @@ export function appNavigation(
       label: labels.profile,
       href: "/app/profile",
       isCurrent: isCurrent("/profile", false),
+    },
+    {
+      label: labels.members,
+      href: "/app/members",
+      isCurrent: isCurrent("/members", false),
     },
     withBadge(
       {

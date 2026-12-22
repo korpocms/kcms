@@ -85,6 +85,22 @@ export const membersMessages = defineCatalog({
       accountRefused:
         "Das ging nicht: Das Konto gehört schon zu einem anderen Mitglied oder existiert nicht mehr.",
     },
+    directory: {
+      title: "Mitglieder",
+      description: "Die Personen deiner Verbindung.",
+      grid: "Personen",
+      empty: "Keine Personen für diesen Filter.",
+      show: "Zeigen",
+      onlyMembers: "Nur Mitglieder",
+      everyone: "Alle",
+      group: "Gruppieren",
+      byStatus: "Nach Status",
+      ungrouped: "Nicht gruppieren",
+      noStatus: "Ohne Status",
+      filter: "Filter",
+      reset: "Filter zurücksetzen",
+      loadFailed: "Die Personen konnten nicht geladen werden.",
+    },
     statuses: {
       title: "Mitgliedsstatus",
       description:

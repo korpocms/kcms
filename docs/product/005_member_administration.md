@@ -176,6 +176,16 @@ only while the page is open. The lists offer:
 A list whose order can be changed by dragging, such as statuses and
 positions, can only be reordered while its filter is at the defaults.
 
+### Members see each other in a grid
+
+Outside the management area, "Mitglieder" shows the people of the
+association as cards in a grid: a picture, the name linking to the
+profile, and below it the status when the grid is not grouped. Until
+members can upload pictures, the card shows their initials. The filter
+shows only those whose status counts as membership by default, or
+everyone, and groups by status in the order of the statuses, or not at
+all. The page needs the permission to view members.
+
 ### Members see their profile with sections of other features
 
 Every member has a profile page: the member's name and current status,

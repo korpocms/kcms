@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import type { ColorSchemeStore } from "./color-scheme";
+import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
@@ -174,6 +175,12 @@ const memberProfileRoute = createRoute({
   component: ProfileRoute,
 });
 
+const directoryRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/members",
+  component: DirectoryRoute,
+});
+
 /**
  * The settings of the user in this browser, such as the theme.
  */
@@ -261,6 +268,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     profileRoute,
     memberProfileRoute,
+    directoryRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
