@@ -15,7 +15,13 @@
     "ext-sodium": "*",
     "composer/semver": "^3.6",
     "ext-curl": "*",
-    "ext-zip": "*"
+    "ext-zip": "*",
+    "ext-mbstring": "*",
+    "ext-json": "*",
+    "ext-dom": "*",
+    "ext-xmlreader": "*",
+    "ext-xmlwriter": "*",
+    "sabre/vobject": "^5.0"
   },
   "require-dev": {
     "phpstan/phpstan": "^2.4",
