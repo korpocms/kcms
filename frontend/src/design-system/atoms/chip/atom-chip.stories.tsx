@@ -1,0 +1,41 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { AtomChip } from "./atom-chip.tsx";
+
+const meta = {
+  title: "Atoms/Chip",
+  component: AtomChip,
+  args: { label: "20 c.t. Kneipe" },
+} satisfies Meta<typeof AtomChip>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Primary: Story = {
+  args: { tone: "primary", href: "#kneipe" },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", {
+      name: "20 c.t. Kneipe",
+    })) {
+      await expect(link).toHaveAttribute("href", "#kneipe");
+    }
+  },
+};
+
+export const Neutral: Story = {
+  args: { tone: "neutral" },
+};
+
+export const Danger: Story = {
+  args: { tone: "danger", isStruck: true },
+  play: async ({ canvas }) => {
+    for (const chip of canvas.getAllByText("20 c.t. Kneipe")) {
+      await expect(chip).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};
+
+export const Muted: Story = {
+  args: { tone: "primary", isMuted: true },
+};
