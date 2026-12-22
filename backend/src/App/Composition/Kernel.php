@@ -519,6 +519,7 @@ final class Kernel implements Entry
             [new KartellverbandMemberFields($this->kartellverband ??= new KartellverbandFacade($persistence, $this->security(), $this->log()->channel('kartellverband')), $this->security())],
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
+            $this->paths->storageDirectory().'/members/photos',
         );
     }
 
@@ -557,6 +558,7 @@ final class Kernel implements Entry
             $this->security(),
             $this->log()->channel('semesters'),
             new MembersMemberDirectory($members),
+            $this->clock(),
         );
     }
 
