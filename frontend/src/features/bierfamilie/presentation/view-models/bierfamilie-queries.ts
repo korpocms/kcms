@@ -16,6 +16,17 @@ export function profileQuery(facade: BierfamilieFacade, memberId: string) {
   });
 }
 
+export function linksQuery(
+  facade: BierfamilieFacade,
+  from: string,
+  to: string,
+) {
+  return queryOptions({
+    queryKey: [...BIERFAMILIE_QUERY_KEY, "links", from, to],
+    queryFn: () => facade.links(from, to),
+  });
+}
+
 export function choicesQuery(facade: BierfamilieFacade) {
   return queryOptions({
     queryKey: [...BIERFAMILIE_QUERY_KEY, "choices"],

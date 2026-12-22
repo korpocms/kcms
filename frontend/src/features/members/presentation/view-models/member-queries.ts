@@ -14,6 +14,17 @@ export function membersQuery(facade: MembersFacade) {
   });
 }
 
+export function statusChangesQuery(
+  facade: MembersFacade,
+  from: string,
+  to: string,
+) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "statusChanges", from, to],
+    queryFn: () => facade.statusChanges(from, to),
+  });
+}
+
 export function directoryQuery(facade: MembersFacade) {
   return queryOptions({
     queryKey: [...MEMBERS_QUERY_KEY, "directory"],

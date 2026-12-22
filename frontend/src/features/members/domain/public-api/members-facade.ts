@@ -21,6 +21,16 @@ export type MemberListEntry = {
  * only when includesFormer, as the caller may view members. joinedOn is
  * the day of the first status change, YYYY-MM-DD.
  */
+/**
+ * A member got a status on a day of the form YYYY-MM-DD.
+ */
+export type StatusChangeEntry = {
+  readonly memberId: string;
+  readonly memberName: string;
+  readonly statusName: string;
+  readonly since: string;
+};
+
 export type PersonDirectory = {
   readonly people: readonly {
     readonly id: string;
@@ -226,6 +236,15 @@ export type MembersFacade = {
   members(): Promise<readonly MemberListEntry[]>;
   member(id: string): Promise<MemberDetails>;
   directory(): Promise<PersonDirectory>;
+  /**
+   * The status changes of all members from from to before to, each
+   * YYYY-MM-DD, oldest first. Like the directory, those who left or died
+   * are left out without members.view.
+   */
+  statusChanges(
+    from: string,
+    to: string,
+  ): Promise<readonly StatusChangeEntry[]>;
   /** Sets the days the member left and died; null clears one. */
   saveDates(
     memberId: string,
@@ -303,6 +322,7 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     members: () => gateway().members(),
     member: (id) => gateway().member(id),
     directory: () => gateway().directory(),
+    statusChanges: (from, to) => gateway().statusChanges(from, to),
     saveDates: (memberId, leftAt, diedAt) =>
       gateway().saveDates(memberId, leftAt, diedAt),
     saveMember: (id, firstName, lastName) =>

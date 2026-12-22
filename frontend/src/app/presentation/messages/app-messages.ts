@@ -60,13 +60,23 @@ export const appMessages = defineCatalog({
     },
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
-      message: "Termine und Geburtstage deiner Verbindung im Semester.",
+      message:
+        "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel und die Bierfamilie.",
       semester: "Semester",
-      timeline: "Termine und Geburtstage",
-      notRegistered: "nicht angemeldet",
-      subscribeBirthdays: "Geburtstage abonnieren",
-      birthday: (age: number, name: string): string =>
-        `${age}. Geburtstag von ${name}`,
+      timeline: "Zeitstrahl",
+      empty: "In diesem Semester ist noch nichts eingetragen.",
+      filter: "Filter",
+      show: "Anzeigen",
+      hide: "Ausblenden",
+      resetFilter: "Alle anzeigen",
+      sourceEvents: "Veranstaltungen",
+      sourceStatus: "Status",
+      sourceBierfamilie: "Bierfamilie",
+      cancelled: "Abgesagt",
+      status: (name: string, status: string): string =>
+        `${name} wird ${status}`,
+      leib: (leibfux: string, leibbursch: string): string =>
+        `${leibfux} wird Leibfux von ${leibbursch}`,
     },
     failed: {
       title: "Das hat nicht geklappt",

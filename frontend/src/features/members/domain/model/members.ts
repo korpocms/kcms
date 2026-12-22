@@ -141,6 +141,16 @@ export type Directory = {
 };
 
 /**
+ * A member got a status on a day of the form YYYY-MM-DD.
+ */
+export type MemberStatusChange = {
+  readonly memberId: string;
+  readonly memberName: string;
+  readonly statusName: string;
+  readonly since: string;
+};
+
+/**
  * A member has a status from a date on, in the form YYYY-MM-DD.
  */
 export type StatusChange = {

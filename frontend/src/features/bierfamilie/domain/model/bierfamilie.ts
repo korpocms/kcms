@@ -38,6 +38,18 @@ export type LeibburschSaveOutcome =
   | { readonly kind: "missing-since" };
 
 /**
+ * A member became the Leibfux of a Leibbursch on a day of the form
+ * YYYY-MM-DD.
+ */
+export type LeibLink = {
+  readonly leibfuxId: string;
+  readonly leibfuxName: string;
+  readonly leibburschId: string;
+  readonly leibburschName: string;
+  readonly since: string;
+};
+
+/**
  * A member that can be chosen as Leibbursch.
  */
 export type LeibburschChoice = {

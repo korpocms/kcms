@@ -2,6 +2,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
+import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
@@ -20,12 +21,14 @@ import type { LifelineToneRole } from "./roles/lifeline-tone-role.ts";
 /**
  * One step of a lifeline: when, what, an optional detail, where the step
  * comes from, such as Status or Bierfamilie, and whether it lasts until
- * today. The glyph is decoration; the title must say what happened.
+ * today. With href the title links to it. The glyph is decoration; the
+ * title must say what happened.
  */
 export type LifelineEntry = {
   readonly id: string;
   readonly date: string;
   readonly title: string;
+  readonly href?: string;
   readonly detail?: string;
   readonly source: string;
   readonly glyph: IconGlyph;
@@ -74,7 +77,11 @@ export function OrgLifeline(props: {
                   color="muted"
                 />
                 <div className={titleRow}>
-                  <AtomText text={item.title} font="label" />
+                  {item.href === undefined ? (
+                    <AtomText text={item.title} font="label" />
+                  ) : (
+                    <AtomLink label={item.title} href={item.href} />
+                  )}
                   {item.currentLabel !== undefined && (
                     <AtomBadge label={item.currentLabel} tone="success" />
                   )}

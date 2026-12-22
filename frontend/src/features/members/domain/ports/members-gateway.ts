@@ -5,6 +5,7 @@ import type {
   Member,
   MemberFieldGroup,
   MemberStatus,
+  MemberStatusChange,
   MemberSummary,
   ProfileInput,
   ProfileOutcome,
@@ -21,6 +22,11 @@ export type MembersGateway = {
   members(): Promise<readonly MemberSummary[]>;
   member(id: string): Promise<Member>;
   directory(): Promise<Directory>;
+  /** The status changes of all members from from to before to, oldest first. */
+  statusChanges(
+    from: string,
+    to: string,
+  ): Promise<readonly MemberStatusChange[]>;
   saveDates(
     memberId: string,
     leftAt: string | null,

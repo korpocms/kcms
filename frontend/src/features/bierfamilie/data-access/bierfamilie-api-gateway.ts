@@ -3,6 +3,7 @@ import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   BierfamilieProfileOutcome,
   LeibburschChoice,
+  LeibLink,
   LeibburschSaveOutcome,
 } from "../domain/model/bierfamilie";
 import type { BierfamilieGateway } from "../domain/ports/bierfamilie-gateway";
@@ -88,6 +89,21 @@ export function createBierfamilieApiGateway(
         body,
       );
       return list.members;
+    },
+    async links(from, to): Promise<readonly LeibLink[]> {
+      const body: Body<"v1/bierfamilie.links.list"> = { from, to };
+      try {
+        const list = await rpc.call<Schemas["LinkList"]>(
+          "v1/bierfamilie.links.list",
+          body,
+        );
+        return list.links;
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === FORBIDDEN) {
+          return [];
+        }
+        throw error;
+      }
     },
   };
 }

@@ -7,6 +7,7 @@ import type {
   Member,
   MemberFieldGroup,
   MemberStatus,
+  MemberStatusChange,
   MemberSummary,
   ProfileOutcome,
   SavePhotoOutcome,
@@ -71,6 +72,14 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     member(id): Promise<Member> {
       const body: Body<"v1/members.get"> = { id };
       return rpc.call<Schemas["Member"]>("v1/members.get", body);
+    },
+    async statusChanges(from, to): Promise<readonly MemberStatusChange[]> {
+      const body: Body<"v1/members.statusChanges.list"> = { from, to };
+      const feed = await rpc.call<Schemas["StatusChangeFeed"]>(
+        "v1/members.statusChanges.list",
+        body,
+      );
+      return feed.changes;
     },
     directory(): Promise<Directory> {
       const body: Body<"v1/members.directory"> = {};

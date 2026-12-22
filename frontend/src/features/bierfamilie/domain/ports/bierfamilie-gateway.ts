@@ -1,6 +1,7 @@
 import type {
   BierfamilieProfileOutcome,
   LeibburschChoice,
+  LeibLink,
   LeibburschSaveOutcome,
 } from "../model/bierfamilie";
 
@@ -16,4 +17,6 @@ export type BierfamilieGateway = {
     since: string | null,
   ): Promise<LeibburschSaveOutcome>;
   choices(): Promise<readonly LeibburschChoice[]>;
+  /** The links that began from from to before to; none without bierfamilie.view. */
+  links(from: string, to: string): Promise<readonly LeibLink[]>;
 };

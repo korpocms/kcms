@@ -49,6 +49,18 @@ export type LeibburschChoiceView = {
 };
 
 /**
+ * A member became the Leibfux of a Leibbursch on a day of the form
+ * YYYY-MM-DD.
+ */
+export type LeibLinkView = {
+  readonly leibfuxId: string;
+  readonly leibfuxName: string;
+  readonly leibburschId: string;
+  readonly leibburschName: string;
+  readonly since: string;
+};
+
+/**
  * The Bierfamilie feature for the rest of the frontend: the section and
  * the Werdegang entries of the profile page (ADR 036). A plain object;
  * app/composition creates it and passes it on through
@@ -63,6 +75,11 @@ export type BierfamilieFacade = {
     since: string | null,
   ): Promise<LeibburschSaveResult>;
   choices(): Promise<readonly LeibburschChoiceView[]>;
+  /**
+   * The links that began from from to before to, each YYYY-MM-DD,
+   * oldest first; none if the caller may not see Bierfamilien.
+   */
+  links(from: string, to: string): Promise<readonly LeibLinkView[]>;
 };
 
 /**
@@ -75,5 +92,6 @@ export function createBierfamilieFacade(rpc: RpcClient): BierfamilieFacade {
     setLeibbursch: (memberId, leibburschId, since) =>
       assembly.gateway().setLeibbursch(memberId, leibburschId, since),
     choices: () => assembly.gateway().choices(),
+    links: (from, to) => assembly.gateway().links(from, to),
   };
 }
