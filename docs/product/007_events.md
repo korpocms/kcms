@@ -51,81 +51,83 @@ the Verbindlichkeit is shown only to those who see internal events.
 
 ### Verbindlichkeiten are a list the Verbindung names
 
-A Verbindlichkeit says how binding an event is. Konfiguration ›
-Verbindlichkeiten lists them with name, Kürzel, and order; a new installation starts with
-"inoffiziell" (io), "offiziell" (o), and "hochoffiziell" (ho). They
-carry no rules: they do not yet decide who must attend or who may send
-regrets. All Verbindlichkeiten look the same; the Kürzel tells them
-apart. A Verbindlichkeit that events use cannot be deleted.
+A Verbindlichkeit says how binding an event is. Those who manage events
+configure them with a name, a Kürzel, and an order; a new installation
+starts with "inoffiziell" (io), "offiziell" (o), and "hochoffiziell"
+(ho). They carry no rules: they do not yet decide who must attend or
+who may send regrets, and they have no colors of their own. A
+Verbindlichkeit that events use cannot be deleted.
 
 ### Events can repeat
 
-"Wiederholung hinzufügen" adds a repetition: daily, weekly, or monthly,
-every n days, weeks, or months, until a date. Single dates of a series
-can be skipped. A change applies to the whole series; to change one
-date, the date is skipped and a single event is created for it.
+An event can repeat daily, weekly, or monthly, every n days, weeks, or
+months, until a date; a single event needs no repetition settings.
+Single dates of a series can be skipped and restored. A change applies
+to the whole series; to change one date, the date is skipped and a
+single event is created for it.
 
 ### A cancelled event stays visible
 
-"Termin abgesagt" in the event's edit dialog marks it as cancelled;
-unticking it takes the cancellation back. A cancelled event stays in
-lists, calendars, and subscriptions, crossed out and marked "abgesagt".
-Subscribed calendars show "Abgesagt: " before its title, because Apple
-Calendar shows a cancelled event like any other. To remove an event
-completely, it is deleted. There is no tentative state; an uncertain
-date is written into the title or description.
+An event can be marked as cancelled while it is edited, and the
+cancellation can be taken back. A cancelled event stays in lists,
+calendars, and subscriptions and is recognizable as cancelled
+everywhere. Subscribed calendars show "Abgesagt: " before its title,
+because Apple Calendar shows a cancelled event like any other. To
+remove an event completely, it is deleted. There is no tentative
+state; an uncertain date is written into the title or description.
 
 ### Times appear the way a Verbindung writes them
 
-The editor stores the exact start and end time. Lists, details, and
-calendars show a start on the full hour as "20 Uhr s.t." and a start at
-a quarter past as "20 Uhr c.t."; other starts as "19:30 Uhr". In the
-calendar grid the same starts read "20 s.t.", "20 c.t.", and "19:30".
-End times never get a suffix. Nothing is added to titles or
-descriptions, and subscribed calendars receive the exact times.
+Events are entered with their exact start and end time. Wherever a
+start is shown, one on the full hour reads "20 Uhr s.t.", one at a
+quarter past "20 Uhr c.t.", and others "19:30 Uhr"; where space is
+tight, "Uhr" is left out. End times never get a suffix. Nothing is
+added to titles or descriptions, and subscribed calendars receive the
+exact times.
 
-### Events are managed under Verwaltung › Termine
+### Those who manage events find all of them in one place
 
-The management area lists events in a master-detail view, one list
-with month headings that opens at the current month and continues into
-the past and the future as the user scrolls. A search covers title,
-location, address, description, and dress code of all events. The
-detail links to the event's page in a new tab. Verbindlichkeiten follow
-right below Termine in the management navigation. Duplicating and
-deleting are in the event's action menu; skipped dates of a series can
-be restored.
+The management shows all events by month, opening at the current month
+and continuing into the past and the future as the user scrolls,
+without sections per semester. A search covers title, location,
+address, description, and dress code of all events. The details of an
+event can be opened on every screen size, and from there its page.
+Events can be created, changed, duplicated, and deleted.
 
-### "Veranstaltungen" shows a list and a calendar
+### "Veranstaltungen" shows the program as a calendar or a list
 
-The page "Veranstaltungen" in the app's main navigation shows public
-events to every logged-in user and internal events as well to those who
-may see them. Later the same page appears on the website, where
-visitors who are not logged in see the public events. A switch
-toggles between a list and a month calendar; both open on the current
-month and continue as the visitor scrolls, into the future and into the
-past. A month picker and "Heute" jump directly. Past events stay in
-view, muted; the list marks today with a line. Members see each event's
-Verbindlichkeit; a legend explains public, internal, cancelled, and
-past. On the website, visitors who are not logged in will not be able
-to go back before the start of the current semester.
+The page "Veranstaltungen" shows public events to every logged-in user
+and internal events as well to those who may see them. Later the same
+page appears on the website, where visitors who are not logged in see
+the public events. The events can be seen as a month calendar, the
+default, or as a list. Both open on the current month and continue
+into the future and the past as the user scrolls; the user can jump to
+any month and back to today. The page always tells which month and
+which semester are in view. Past events stay visible but recede, and
+today is marked. Those who see internal events also see each event's
+Verbindlichkeit. Choosing an event shows its details without leaving
+the page, with a way to its own page. On the website, visitors who are
+not logged in will not be able to go back before the start of the
+current semester.
 
 ### Calendars subscribe through a link
 
-"Kalender abonnieren" in Einstellungen offers the public feed and a
-personal link that shows exactly the events the account may see in the
-app, checked on every refresh. The personal link is shown once when it
-is created; renewing it replaces it, for example after a leak. Feeds
-are only served over HTTPS.
+Every logged-in user can subscribe through a personal link in the
+settings. It shows exactly the events the account may see in the app,
+checked on every refresh. The link stays available and can be renewed,
+for example after a leak; the old link stops working at once. The
+settings point out that calendar providers fetch subscriptions through
+their own servers. A public feed with the public events serves the
+website. Feeds are only served over HTTPS.
 
 ### Restricted addresses look like missing ones
 
 An address that does not exist and an address the visitor may not see
 answer the same way, for events, persons, and pages alike. A visitor
-who is not logged in sees "Seite nicht gefunden" with the note that the
-page may be visible only to members, and "Anmelden und erneut
-versuchen", which returns to the same address after the login. A
-logged-in member sees a plain "Seite nicht gefunden". Nobody can tell
-from the answer whether something exists.
+who is not logged in learns that the page may be visible only to
+members and can log in, returning to the same address afterwards. A
+logged-in member is told only that the page was not found. Nobody can
+tell from the answer whether something exists.
 
 ## Alternative Solutions Considered
 
@@ -140,6 +142,8 @@ from the answer whether something exists.
     means members.
 -   **Sections by semester in the management:** dropped; one list by
     month with a search is enough.
+-   **A legend of the colors and marks:** dropped; it took more room
+    than it explained.
 -   **Removing months that scrolled far away:** a Verbindung has too few
     events for this to matter.
 -   **A "403" for restricted pages:** it reveals that something exists
