@@ -21,6 +21,24 @@ export const accessMessages = defineCatalog({
       failed:
         "Die Anmeldung hat gerade nicht geklappt. Bitte versuche es später erneut.",
       register: "Registrieren",
+      forgot: "Passwort vergessen?",
+    },
+    forgotPassword: {
+      title: "Passwort vergessen",
+      description:
+        "Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.",
+      email: "E-Mail-Adresse",
+      emailMissing: "Bitte gib deine E-Mail-Adresse ein.",
+      submit: "Link anfordern",
+      requestedTitle: "Schau in dein Postfach",
+      requestedMessage:
+        "Wenn ein Konto mit dieser Adresse existiert, haben wir dir einen Link geschickt. Er ist eine Stunde gültig. Findest du keine E-Mail, schau im Spam-Ordner nach oder wende dich an einen Administrator.",
+      unavailable:
+        "Passwort-Zurücksetzen per E-Mail ist nicht eingerichtet. Wende dich an einen Administrator.",
+      throttled: (retryAfterSeconds: number): string =>
+        `Zu viele Anfragen. Bitte versuche es ${waitingTime(retryAfterSeconds)} erneut.`,
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es später erneut.",
+      login: "Zurück zur Anmeldung",
     },
     users: {
       title: "Benutzer",
