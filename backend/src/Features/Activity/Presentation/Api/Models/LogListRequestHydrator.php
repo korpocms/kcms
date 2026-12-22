@@ -120,8 +120,12 @@ final class LogListRequestHydrator
         if (array_key_exists('correlation', $input)) {
             if (is_string($input['correlation'])) {
                 $correlationValue = $input['correlation'];
-                if (1 !== preg_match('/^[0-9a-f]{32}$/u', $correlationValue)) {
-                    $violations[] = new RequestViolation($pointer.'/correlation', 'must match the pattern ^[0-9a-f]{32}$');
+                if (mb_strlen($correlationValue) < 1) {
+                    $violations[] = new RequestViolation($pointer.'/correlation', 'must be at least 1 characters long');
+                    $valid = false;
+                }
+                if (mb_strlen($correlationValue) > 128) {
+                    $violations[] = new RequestViolation($pointer.'/correlation', 'must be at most 128 characters long');
                     $valid = false;
                 }
             } elseif (null !== $input['correlation']) {

@@ -180,7 +180,7 @@ export interface operations {
            * @description Only entries written before this time.
            */
           readonly to?: string | null;
-          /** @description Only entries of the request or job with this correlation ID. */
+          /** @description Only entries of the request or job with this correlation ID. Any text is accepted; one that matches no entry yields no entries. */
           readonly correlation?: string | null;
           /** @description Only entries older than the one with this ID; next of the previous page. */
           readonly before?: number | null;

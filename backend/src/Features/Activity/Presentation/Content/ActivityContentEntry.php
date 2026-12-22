@@ -20,7 +20,8 @@ use Kcms\Features\Activity\Domain\PublicApi\LogLevel;
  * /content/activity/kcms-log-<any>.jsonl?minLevel=…: the entries the
  * filter in the query string matches, as a JSON Lines download. The
  * query takes minLevel (required), channel, from, and to (RFC 3339
- * times), and correlation. An address that is not such a file name, or
+ * times), and correlation (any text of up to 128 characters; one that
+ * matches no entry yields no entries). An address that is not such a file name, or
  * a query that is no such filter, answers 404 like missing content
  * (ADR 039); nothing below /content/ explains.
  */
@@ -33,10 +34,11 @@ final readonly class ActivityContentEntry implements ContentEntry
 
     private const string FILE_NAME = '/^kcms-log-[^\/]*\.jsonl$/D';
 
-    private const string CORRELATION = '/^[0-9a-f]{32}$/D';
-
     /** The longest channel the API accepts. */
     private const int MAX_CHANNEL_LENGTH = 64;
+
+    /** The longest correlation the API accepts. */
+    private const int MAX_CORRELATION_LENGTH = 128;
 
     private const array KEYS = ['minLevel', 'channel', 'from', 'to', 'correlation'];
 
@@ -99,7 +101,7 @@ final readonly class ActivityContentEntry implements ContentEntry
             && (null === $channel || ('' !== $channel && mb_check_encoding($channel, 'UTF-8') && mb_strlen($channel) <= self::MAX_CHANNEL_LENGTH))
             && (isset($values['from']) === (null !== $from))
             && (isset($values['to']) === (null !== $to))
-            && (null === $correlation || 1 === preg_match(self::CORRELATION, $correlation));
+            && (null === $correlation || ('' !== $correlation && mb_check_encoding($correlation, 'UTF-8') && mb_strlen($correlation) <= self::MAX_CORRELATION_LENGTH));
 
         return $valid ? new LogFilter($minLevel, $channel, $from, $to, $correlation) : null;
     }

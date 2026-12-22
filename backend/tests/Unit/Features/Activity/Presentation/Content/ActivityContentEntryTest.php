@@ -74,6 +74,17 @@ final class ActivityContentEntryTest extends TestCase
         self::assertSame('attachment; filename="kcms-log-20261215-20261221.jsonl"', $response->header('Content-Disposition'));
     }
 
+    public function testAnyCorrelationTextReachesTheReader(): void
+    {
+        $reader = new InMemoryLogReader();
+
+        $response = self::respond($reader, self::NAME, 'minLevel=warning&correlation=req%20abc-123');
+
+        self::assertSame(200, $response->status);
+        [$query] = $reader->queries;
+        self::assertSame('req abc-123', $query->correlation);
+    }
+
     public function testAnAnonymousCallerIsAskedToLogIn(): void
     {
         $response = self::respond(new InMemoryLogReader(), self::NAME, 'minLevel=warning', Principal::anonymous());
@@ -137,7 +148,9 @@ final class ActivityContentEntryTest extends TestCase
 
         yield 'an invalid to' => [self::NAME, 'minLevel=warning&to=yesterday'];
 
-        yield 'a short correlation' => [self::NAME, 'minLevel=warning&correlation=abc'];
+        yield 'an empty correlation' => [self::NAME, 'minLevel=warning&correlation='];
+
+        yield 'a long correlation' => [self::NAME, 'minLevel=warning&correlation='.str_repeat('a', 129)];
     }
 
     private static function respond(InMemoryLogReader $reader, string $rest, string $query, ?Principal $principal = null): Response

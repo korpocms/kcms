@@ -42,8 +42,9 @@ paths:
                   type:
                     - string
                     - "null"
-                  description: Only entries of the request or job with this correlation ID.
-                  pattern: "^[0-9a-f]{32}$"
+                  description: Only entries of the request or job with this correlation ID. Any text is accepted; one that matches no entry yields no entries.
+                  minLength: 1
+                  maxLength: 128
                 before:
                   type:
                     - integer

@@ -114,6 +114,18 @@ final class LogListControllerTest extends TestCase
         self::assertSame(['id' => 'b41e0000-0000-4000-8000-000000009a07', 'name' => null], $entries[0]['actor'], 'A user without a name was deleted.');
     }
 
+    public function testAnyCorrelationTextReachesTheReader(): void
+    {
+        $reader = new InMemoryLogReader();
+
+        $response = self::handle($reader, ['minLevel' => 'info', 'correlation' => 'not-hex']);
+
+        self::assertSame(200, $response->status);
+        self::assertSame([], self::body($response)['entries']);
+        [$query] = $reader->queries;
+        self::assertSame('not-hex', $query->correlation);
+    }
+
     public function testTheLastPageHasNoNext(): void
     {
         $response = self::handle(new InMemoryLogReader(InMemoryLogReader::entries(3)), ['minLevel' => 'debug', 'before' => 3]);
@@ -152,7 +164,9 @@ final class LogListControllerTest extends TestCase
 
         yield 'too precise time' => [['minLevel' => 'info', 'to' => '2026-12-15T10:00:00.1234567Z'], ['/to']];
 
-        yield 'malformed correlation' => [['minLevel' => 'info', 'correlation' => 'not-hex'], ['/correlation']];
+        yield 'empty correlation' => [['minLevel' => 'info', 'correlation' => ''], ['/correlation']];
+
+        yield 'long correlation' => [['minLevel' => 'info', 'correlation' => str_repeat('c', 129)], ['/correlation']];
 
         yield 'before below one' => [['minLevel' => 'info', 'before' => 0], ['/before']];
 

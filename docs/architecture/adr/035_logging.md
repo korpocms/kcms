@@ -231,6 +231,10 @@ expired entries; the retention is configurable.
     every more severe level, by channel, by a time range, and by
     correlation ID. The reader also lists the channels of the stored
     entries, from which the channel filter is chosen.
+-   **Correlation filter:** the `correlation` filter of
+    `v1/activity.log.list` and of the export takes any text of 1 to 128
+    characters and matches it exactly. A value that matches no entry
+    returns no entries; it is not an error.
 -   **Channels:** the API operation `v1/activity.log.channels` lists
     those channels for the channel filter; it needs `activity.log.read`.
 -   **Values as text:** `v1/activity.log.list` sends the `context` and
@@ -263,7 +267,7 @@ expired entries; the retention is configurable.
     `GET /content/activity/kcms-log-<any>.jsonl?minLevel=…`. The query
     takes `minLevel` (required), `channel`, `from` and `to` (RFC 3339
     times; `to` is the first time no longer included), and
-    `correlation`. The download name comes from the server:
+    `correlation` (any text of 1 to 128 characters). The download name comes from the server:
     `kcms-log-<from>-<to>.jsonl` with days as `YYYYMMDD` in the
     instance's time zone; `from` is the start of the filter or else the
     day of the oldest entry in the file, `to` the last day the filter
@@ -396,6 +400,10 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Accept any correlation  Project stakeholders
+                          text of 1 to 128
+                          characters
+
   2026-12-22              Send context and        Project stakeholders
                           params as JSON text;
                           show actors with their
