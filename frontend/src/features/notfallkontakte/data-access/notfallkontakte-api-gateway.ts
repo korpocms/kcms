@@ -18,6 +18,8 @@ const REFUSALS = {
   2: "tooLong",
   3: "emailMalformed",
   4: "unknownContact",
+  5: "unknownMember",
+  6: "tooManyContacts",
 } as const;
 
 /**

@@ -47,4 +47,6 @@ export type ContactsSaveOutcome =
   | { readonly kind: "nameMissing" }
   | { readonly kind: "tooLong" }
   | { readonly kind: "emailMalformed" }
-  | { readonly kind: "unknownContact" };
+  | { readonly kind: "unknownContact" }
+  | { readonly kind: "unknownMember" }
+  | { readonly kind: "tooManyContacts" };

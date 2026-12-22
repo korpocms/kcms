@@ -44,14 +44,17 @@ export type ContactsProfileResult =
 /**
  * How saving the contacts ended: saved, or refused because a contact has
  * no name, a value is too long, an e-mail address is not one, or a
- * contact was removed in the meantime.
+ * contact was removed in the meantime, the member is unknown, or there
+ * are more contacts than allowed.
  */
 export type ContactsSaveResult =
   | { readonly kind: "saved"; readonly profile: ContactsProfileView }
   | { readonly kind: "nameMissing" }
   | { readonly kind: "tooLong" }
   | { readonly kind: "emailMalformed" }
-  | { readonly kind: "unknownContact" };
+  | { readonly kind: "unknownContact" }
+  | { readonly kind: "unknownMember" }
+  | { readonly kind: "tooManyContacts" };
 
 /**
  * The Notfallkontakte feature for the rest of the frontend: the emergency

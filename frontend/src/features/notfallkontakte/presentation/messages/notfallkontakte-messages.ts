@@ -33,6 +33,8 @@ export const notfallkontakteMessages = defineCatalog({
       emailMalformed: "Eine E-Mail-Adresse ist nicht gültig. Bitte prüfe sie.",
       unknownContact:
         "Die Notfallkontakte wurden inzwischen geändert. Bitte schließe das Fenster und öffne es erneut.",
+      unknownMember: "Dieses Mitglied gibt es nicht mehr.",
+      tooManyContacts: "Es sind höchstens 20 Notfallkontakte möglich.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",
       cancel: "Abbrechen",

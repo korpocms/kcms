@@ -13,6 +13,9 @@ import type {
   ContactsSectionState,
 } from "../views/contacts-section-view";
 
+/** As many contacts as the server keeps for one member. */
+const MAX_CONTACTS = 20;
+
 type Draft = Omit<ContactRow, "isNameMissing"> & {
   readonly id: string | null;
 };
@@ -60,6 +63,8 @@ export function useContactsSectionViewModel(
         case "tooLong":
         case "emailMalformed":
         case "unknownContact":
+        case "unknownMember":
+        case "tooManyContacts":
           setDialog({ kind: "open", contacts, problem: result.kind });
           return;
         case "saved":
@@ -115,6 +120,8 @@ export function useContactsSectionViewModel(
             })),
             problem: dialog.problem,
             submitState: save.isPending ? "pending" : "enabled",
+            addState:
+              dialog.contacts.length < MAX_CONTACTS ? "enabled" : "disabled",
           },
     toast,
   };

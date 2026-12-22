@@ -69,6 +69,7 @@ const open = (problem: ContactsProblem): ContactsSectionState => ({
     ],
     problem,
     submitState: "enabled",
+    addState: "enabled",
   },
 });
 

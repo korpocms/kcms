@@ -50,6 +50,8 @@ export type ContactsProblem =
   | "tooLong"
   | "emailMalformed"
   | "unknownContact"
+  | "unknownMember"
+  | "tooManyContacts"
   | "failed";
 
 /**
@@ -78,6 +80,8 @@ export type ContactsSectionState = {
         readonly contacts: readonly ContactRow[];
         readonly problem: ContactsProblem;
         readonly submitState: ButtonState;
+        /** Disabled once the most contacts are there. */
+        readonly addState: ButtonState;
       };
   readonly toast:
     | { readonly kind: "none" }
@@ -197,6 +201,7 @@ function dialog(props: Props, messages: Messages): ReactNode {
               <AtomButton
                 label={messages.dialog.add}
                 appearance="secondary"
+                state={state.addState}
                 onPress={props.onAdd}
               />
             </>
@@ -274,6 +279,8 @@ function notice(problem: ContactsProblem, messages: Messages): ReactNode {
     case "tooLong":
     case "emailMalformed":
     case "unknownContact":
+    case "unknownMember":
+    case "tooManyContacts":
     case "failed":
       return <MolNotice tone="danger" text={messages.dialog[problem]} />;
   }
