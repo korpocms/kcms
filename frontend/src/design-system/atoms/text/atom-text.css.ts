@@ -32,6 +32,7 @@ export const fonts = styleVariants(fontStyles);
 const colorStyles: Record<TextColorRole, StyleRule> = {
   default: { color: vars.color.onSurface },
   muted: { color: vars.color.onSurfaceMuted },
+  faint: { color: vars.color.onDisabled },
   primary: { color: vars.color.primary },
   danger: { color: vars.color.danger },
 };

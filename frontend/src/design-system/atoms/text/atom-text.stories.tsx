@@ -75,6 +75,10 @@ export const ColorMuted: Story = {
   args: { color: "muted" },
 };
 
+export const ColorFaint: Story = {
+  args: { color: "faint" },
+};
+
 export const ColorPrimary: Story = {
   args: { color: "primary" },
 };

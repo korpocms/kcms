@@ -43,7 +43,8 @@ export type MonthGridDay = {
 
 /**
  * A month as a calendar grid, weeks from Monday, at least as high as the
- * screen. Days that days leaves out are empty; today, YYYY-MM-DD, is
+ * screen, filled up to whole weeks with the neighbouring months' dates,
+ * shown faintly. Days that days leaves out are empty; today, YYYY-MM-DD, is
  * marked. weekdayNames are the seven column headings from Monday. month
  * counts from 1; label names the grid, such as "Dezember 2026".
  * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
@@ -60,6 +61,10 @@ export function OrgMonthGrid(props: {
   const first = new Date(Date.UTC(props.year, props.month - 1, 1));
   const leading = (first.getUTCDay() + 6) % 7;
   const length = new Date(Date.UTC(props.year, props.month, 0)).getUTCDate();
+  const previousLength = new Date(
+    Date.UTC(props.year, props.month - 1, 0),
+  ).getUTCDate();
+  const trailing = (7 - ((leading + length) % 7)) % 7;
   const prefix = `${props.year}-${String(props.month).padStart(2, "0")}-`;
   const chipsOf = new Map(props.days.map((day) => [day.date, day.chips]));
   return (
@@ -72,10 +77,9 @@ export function OrgMonthGrid(props: {
         ))}
       </div>
       <ol className={dayList} aria-label={props.label}>
-        {Array.from({ length: leading }, (_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: blank cells have no identity.
-          <li key={`blank-${index}`} className={blank} aria-hidden={true} />
-        ))}
+        {Array.from({ length: leading }, (_, index) =>
+          outsideDay(`before-${index}`, previousLength - leading + index + 1),
+        )}
         {Array.from({ length }, (_, index) => {
           const date = `${prefix}${String(index + 1).padStart(2, "0")}`;
           const isToday = date === props.today;
@@ -118,7 +122,19 @@ export function OrgMonthGrid(props: {
             </li>
           );
         })}
+        {Array.from({ length: trailing }, (_, index) =>
+          outsideDay(`after-${index}`, index + 1),
+        )}
       </ol>
     </div>
+  );
+}
+
+/** A day of the previous or next month, filling up a week. */
+function outsideDay(key: string, day: number): ReactElement {
+  return (
+    <li key={key} className={blank} aria-hidden={true}>
+      <AtomText text={String(day)} font="label" color="faint" />
+    </li>
   );
 }
