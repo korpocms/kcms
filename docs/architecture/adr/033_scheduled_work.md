@@ -211,7 +211,8 @@ Proposed overnight, pending review:
     triggers leave the work to it.
 -   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
     batches of 500. Declared tables: `core_log` (ADR 035),
-    `access_session`, and `access_login_attempt` (ADR 030).
+    `core_mail_send_log` (ADR 031), `access_session`, and
+    `access_login_attempt` (ADR 030).
 -   **Triggers:** the kernel runs due work after `fastcgi_finish_request`
     or `litespeed_finish_request`, never before the setup is finished.
     The cron script is `backend/bin/kcms-cron.php [<paths file>]`; it
@@ -262,6 +263,8 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Declare the mail send   Project stakeholders
+                          log as expiring table
   2026-12-21              Return failures from    Project stakeholders
                           jobs instead of
                           throwing (ADR 037)

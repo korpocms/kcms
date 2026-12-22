@@ -81,6 +81,79 @@ Adopt option 3 behind a core module `Mail`.
 -   SMTP host, port, encryption, and credentials are configuration in
     persistent storage (ADR 019).
 
+### Configuration
+
+The settings live in `config/mail.php` of the data directory, written
+atomically through core `Configuration`:
+
+-   `host` and `port` of the SMTP server.
+-   `encryption`: `none`, `starttls`, or `tls`. `none` is a plain
+    connection without even opportunistic STARTTLS.
+-   `username` and `password`; an empty user name means no
+    authentication.
+-   `sender_address`: the address every mail comes from.
+-   `headers`: a list of `name` and `value`, the global headers below.
+
+Without the file no mail server is configured: `Mailer::isConfigured()`
+is false and `Mailer::send()` returns `MailNotSent::NotConfigured`. A development release
+(the Docker checkout) without the file falls back to the environment
+variables `MAIL_HOST` and `MAIL_PORT`, without authentication or
+encryption, like the `DB_*` fallback of the database. The development
+and end-to-end environments point them to Mailpit, which catches every
+mail; its web UI is <http://localhost:8025/>. Other releases never read
+the environment.
+
+The sender's display name is the association's name. `Mail` gets it
+through the port `SenderIdentity`, which App/Composition implements with
+the feature that keeps the name. While no name is set, mails have no
+display name and the layout names KCMS.
+
+### Settings page and permission
+
+Administrators edit the settings on the page "Konfiguration"
+(`/app/manage/configuration`), in the section "E-Mail-Versand", which
+needs the permission `system.mail.manage` of the `System` feature. The
+permission is reserved for administrators. The page is separate from the
+user's own settings in this browser.
+
+-   The password is write-only: the API never returns it, only whether
+    one is stored. Saving without a password keeps the stored one; an
+    empty password removes it.
+-   "Testmail senden" sends a short mail with the stored settings to the
+    caller's own address. If it fails, the page names the step that
+    failed, such as connecting or logging in, and the server's reply
+    code. Failures carry no text (ADR 037), so the server's own
+    explanation is only in the log.
+
+### Global headers
+
+Administrators can add up to 20 headers that every mail carries, for
+example `BIMI-Selector: v=BIMI1; s=kcms`. They are set only through
+PHPMailer's `addCustomHeader`. Each header is checked when it is saved:
+
+-   The name has 1 to 64 letters, digits, and hyphens.
+-   The name is none of the headers the mail module or the mail server
+    set, compared case-insensitively: From, To, Cc, Bcc, Reply-To,
+    Sender, Subject, Date, Message-ID, Return-Path, MIME-Version,
+    Content-Type, Content-Transfer-Encoding, Content-Disposition,
+    Received, DKIM-Signature, Authentication-Results.
+-   No name appears twice, compared case-insensitively.
+-   The value is non-empty UTF-8 of at most 998 bytes without line
+    breaks or other control characters.
+
+A refused header or value is reported like an invalid request field
+(ADR 032), with the JSON pointer of the field, such as
+`/headers/2/name` or `/senderAddress`.
+The log records the header names when they change, never their values
+or the password.
+
+Headers such as BIMI-Selector only select a record. Sender badges, such
+as BIMI logos or Apple's branded mail, appear only when the sending
+domain is prepared in DNS: SPF and DKIM, a DMARC policy of `quarantine`
+or `reject`, a BIMI record with the logo, and for many mailbox
+providers a mark certificate. This work happens at the domain and the
+mail provider, not in KCMS.
+
 ### Content
 
 All mail is plain text for now. HTML mail is out of scope, as in the
@@ -121,8 +194,9 @@ previous version of the product, but is expected to be added later.
 
 ### Send log
 
-`Mail` records every send in the database: time, subject, recipients,
-outcome, and the calling feature. Message bodies are not stored. The log
+`Mail` records every send in the table `core_mail_send_log`: time,
+subject, recipients, outcome, the failed step and reply code of a
+failure, and the calling feature. Message bodies are not stored. The log
 shows administrators what was sent to whom and which batches failed.
 
 ### Network rule
@@ -167,8 +241,17 @@ yet.
 
 ## Implementation Notes
 
--   Add `phpmailer/phpmailer` to the backend Composer dependencies when
-    `Mail` is implemented.
+-   `phpmailer/phpmailer` is a backend Composer dependency. Only
+    `Mail/Internal/PhpMailerTransport` uses it; it connects with short
+    timeouts, since mail is sent during the request, and never echoes
+    debug output.
+-   Every mail is rendered through `Rendering`: the body template, then
+    the shared layout `Mail/Internal/layout.latte` with the sender's name
+    and the footer reason.
+-   `Mailer::send()` returns its failures as types (ADR 037): the mail
+    did not reach the server (not configured, unreadable settings, or a
+    template that cannot be rendered), or the server could not be
+    reached or refused it, with the failed step and reply code.
 -   Tests use a fake SMTP server or a test double of the `Mail` API; they
     never send real mail.
 -   The send log is a log like any other: its entries expire after the
@@ -178,9 +261,11 @@ yet.
 ## Security Considerations
 
 -   SMTP credentials are secrets in persistent configuration and are never
-    logged.
--   Connections use TLS when the provider offers it; the configuration
-    can require it.
+    logged. The API never returns the password. The transport logs the
+    server's explanation of a failure without PHPMailer's exception,
+    whose trace could hold the password.
+-   The encryption `starttls` or `tls` encrypts the connection; `none`
+    is meant for local servers such as Mailpit.
 -   Header values are set only through PHPMailer's API, never assembled
     from strings, which prevents header injection.
 -   The send log holds recipient addresses, which are personal data; its
@@ -214,6 +299,11 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Configure mail in       Project stakeholders
+                          config/mail.php and on
+                          the configuration page;
+                          add global headers and
+                          the Mailpit fallback
   2026-12-22              Grant circulars         Project stakeholders
                           through groups instead
                           of the member role

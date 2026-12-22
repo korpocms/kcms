@@ -66,7 +66,7 @@ TypeScript feature is missing. A feature without a frontend part is listed
 in `features.json`:
 
 ```json
-{ "backendOnly": ["system"] }
+{ "backendOnly": ["<feature>"] }
 ```
 
 The list lives here and not in the spec file, because ADR 029 allows no
