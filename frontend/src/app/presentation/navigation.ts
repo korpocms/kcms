@@ -167,11 +167,11 @@ export function appNavigation(
     ...page(manageLabels.log, "/manage/log"),
   ];
   const configureItems = [
+    ...page(configureLabels.general, "/configuration/general"),
+    ...page(configureLabels.users, "/configuration/users"),
     ...page(configureLabels.statuses, "/configuration/statuses"),
     ...page(configureLabels.positions, "/configuration/positions"),
     ...page(configureLabels.obligations, "/configuration/obligations"),
-    ...page(configureLabels.users, "/configuration/users"),
-    ...page(configureLabels.general, "/configuration/general"),
   ];
   return [
     {
