@@ -4,8 +4,11 @@ import type {
   AccessAccount,
   AccessFacade,
   AccountChangeResult,
+  PasswordLinkIssueResult,
 } from "../../domain/public-api/access-facade";
 import type {
+  LinkDeliveryChoice,
+  PasswordLinkDialog,
   UserChange,
   UserEntry,
   UserFilter,
@@ -15,11 +18,22 @@ import type {
 const USERS_QUERY_KEY = ["access", "users"] as const;
 
 /**
- * The state and actions of the user administration: the accounts and
- * changing the chosen one's administration and block, each after
- * confirmation.
+ * Whether the installation can send e-mail. Mail delivery of password
+ * links follows with core Mail; until then links are only shown.
  */
-export function useUsersViewModel(facade: AccessFacade) {
+const MAIL: "available" | "unavailable" = "unavailable";
+
+/**
+ * The state and actions of the user administration: the accounts,
+ * changing the chosen one's administration and block, each after
+ * confirmation, and issuing a password link for it. issuesLinks says
+ * whether the user may issue password links, administers whether they
+ * are an administrator, which links for administrators need.
+ */
+export function useUsersViewModel(
+  facade: AccessFacade,
+  rights: { readonly issuesLinks: boolean; readonly administers: boolean },
+) {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<UsersState["notice"]>("none");
@@ -27,6 +41,9 @@ export function useUsersViewModel(facade: AccessFacade) {
   const [toast, setToast] = useState<UsersState["toast"]>({ kind: "none" });
   const [saves, setSaves] = useState(0);
   const [filter, setFilter] = useState<UserFilter>(DEFAULT_FILTER);
+  const [linkDialog, setLinkDialog] = useState<PasswordLinkDialog>({
+    kind: "closed",
+  });
   const users = useQuery({
     queryKey: USERS_QUERY_KEY,
     queryFn: () => facade.users(),
@@ -57,6 +74,22 @@ export function useUsersViewModel(facade: AccessFacade) {
       return queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
     },
   });
+  const issue = useMutation({
+    mutationFn: (input: {
+      user: AccessAccount;
+      delivery: LinkDeliveryChoice;
+    }): Promise<PasswordLinkIssueResult> =>
+      facade.issuePasswordLink(input.user.id, input.delivery),
+    onMutate: (input) =>
+      setLinkDialog(choosing(input.delivery, "pending", "none")),
+    onSuccess: (result, input) => {
+      setLinkDialog(dialogAfter(result, input.delivery));
+    },
+    onError: (_error, input) =>
+      setLinkDialog(choosing(input.delivery, "enabled", "failed")),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY }),
+  });
   const selected = users.data?.find((user) => user.id === selectedId);
 
   const state: UsersState = {
@@ -83,6 +116,13 @@ export function useUsersViewModel(facade: AccessFacade) {
     confirm,
     toast,
     busy: change.isPending ? "pending" : "enabled",
+    linkIssue:
+      selected !== undefined &&
+      rights.issuesLinks &&
+      (!selected.administrator || rights.administers)
+        ? "allowed"
+        : "not-allowed",
+    linkDialog,
   };
 
   const run = (userChange: UserChange) => {
@@ -97,6 +137,7 @@ export function useUsersViewModel(facade: AccessFacade) {
       setSelectedId(id);
       setNotice("none");
       setConfirm("none");
+      setLinkDialog({ kind: "closed" });
     },
     onFilterChange: setFilter,
     onRequest: (userChange: UserChange) => setConfirm(userChange),
@@ -110,10 +151,66 @@ export function useUsersViewModel(facade: AccessFacade) {
         setConfirm("none");
       }
     },
+    onLinkOpen: () =>
+      setLinkDialog(choosing(defaultDelivery(MAIL), "enabled", "none")),
+    onLinkDeliveryChange: (value: string) => {
+      if (linkDialog.kind === "choosing" && !issue.isPending) {
+        setLinkDialog({
+          ...linkDialog,
+          delivery: value === "mail" ? "mail" : "show",
+          notice: "none",
+        });
+      }
+    },
+    onLinkIssue: () => {
+      if (
+        selected !== undefined &&
+        linkDialog.kind === "choosing" &&
+        !issue.isPending
+      ) {
+        issue.mutate({ user: selected, delivery: linkDialog.delivery });
+      }
+    },
+    onLinkClose: () => {
+      if (!issue.isPending) {
+        setLinkDialog({ kind: "closed" });
+      }
+    },
   };
 }
 
 const DEFAULT_FILTER: UserFilter = { standing: "all" };
+
+/** Mail is the default, unless the installation cannot send e-mail. */
+function defaultDelivery(
+  mail: "available" | "unavailable",
+): LinkDeliveryChoice {
+  return mail === "available" ? "mail" : "show";
+}
+
+function choosing(
+  delivery: LinkDeliveryChoice,
+  busy: "enabled" | "pending",
+  notice: Extract<PasswordLinkDialog, { kind: "choosing" }>["notice"],
+): PasswordLinkDialog {
+  return { kind: "choosing", delivery, mail: MAIL, busy, notice };
+}
+
+function dialogAfter(
+  result: PasswordLinkIssueResult,
+  delivery: LinkDeliveryChoice,
+): PasswordLinkDialog {
+  switch (result.kind) {
+    case "shown":
+      return { kind: "shown", url: result.url, expiresAt: result.expiresAt };
+    case "mailed":
+      return { kind: "closed" };
+    case "mail-unavailable":
+      return choosing("show", "enabled", "mail-unavailable");
+    case "unknown-account":
+      return choosing(delivery, "enabled", "unknown-account");
+  }
+}
 
 function apply(
   facade: AccessFacade,
@@ -139,6 +236,7 @@ function entry(user: AccessAccount): UserEntry {
     administrator: user.administrator,
     canAdminister: user.canAdminister,
     blocked: user.blocked,
+    hasPassword: user.hasPassword,
     groups: user.groups.map((group) => ({
       name: group.displayName,
       kind: group.kind,

@@ -1,17 +1,23 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import { useFormat } from "../../../../core/i18n/public-api/format";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolCopyField } from "../../../../design-system/molecules/copy-field/mol-copy-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type DangerZoneRow,
   OrgDangerZone,
 } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
   type ItemListFilter,
@@ -47,6 +53,8 @@ export type UserEntry = {
   /** Whether its administration and block can be changed: never one's own. */
   readonly canAdminister: boolean;
   readonly blocked: boolean;
+  /** Whether a password is set; without one, the invitation is open. */
+  readonly hasPassword: boolean;
   /** Ordered by name. */
   readonly groups: readonly {
     readonly name: string;
@@ -65,6 +73,38 @@ export type UserEntry = {
 export type UserFilter = {
   readonly standing: "all" | UserEntry["standing"];
 };
+
+/**
+ * How a password link reaches the account holder.
+ */
+export type LinkDeliveryChoice = "mail" | "show";
+
+const MAIL: LinkDeliveryChoice = "mail";
+const SHOW: LinkDeliveryChoice = "show";
+
+/**
+ * The dialog that issues a password link for the chosen account: closed,
+ * choosing the delivery, or showing the issued link once.
+ */
+export type PasswordLinkDialog =
+  | { readonly kind: "closed" }
+  | {
+      readonly kind: "choosing";
+      readonly delivery: LinkDeliveryChoice;
+      /** Whether the installation can send e-mail. */
+      readonly mail: "available" | "unavailable";
+      readonly busy: ButtonState;
+      readonly notice:
+        | "none"
+        | "mail-unavailable"
+        | "unknown-account"
+        | "failed";
+    }
+  | {
+      readonly kind: "shown";
+      readonly url: string;
+      readonly expiresAt: Date;
+    };
 
 /**
  * What the user administration shows.
@@ -91,6 +131,9 @@ export type UsersState = {
         readonly name: string;
       };
   readonly busy: UsersBusyState;
+  /** Whether the user may issue a password link for the chosen account. */
+  readonly linkIssue: "allowed" | "not-allowed";
+  readonly linkDialog: PasswordLinkDialog;
 };
 
 type Messages = (typeof accessMessages)["de-DE"]["users"];
@@ -104,12 +147,19 @@ type Props = {
   onRequest: (change: UserChange) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  onLinkOpen: () => void;
+  /** The value of the chosen option, "mail" or "show". */
+  onLinkDeliveryChange: (delivery: string) => void;
+  onLinkIssue: () => void;
+  onLinkClose: () => void;
 };
 
 /**
  * The accounts next to the chosen one. Granting or revoking
  * administration and blocking or unblocking sit in a danger zone, shown
- * only to administrators, and each asks first.
+ * only to administrators, and each asks first. Those who may issue
+ * password links create one for the chosen account in a dialog, which
+ * shows a link to pass on once.
  */
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
@@ -243,6 +293,7 @@ function record(props: Props, messages: Messages): ReactNode {
             message={selected.user.email}
             titleElement="h2"
             badges={badges(selected.user, messages)}
+            action={linkAction(props, messages)}
           />
           <OrgNameList
             title={messages.groups}
@@ -259,8 +310,161 @@ function record(props: Props, messages: Messages): ReactNode {
           />
           {dangerZone(props, selected.user, messages)}
           {confirmDialog(props, selected.user.displayName, messages)}
+          <PasswordLinkDialogView
+            dialog={props.state.linkDialog}
+            user={selected.user}
+            onDeliveryChange={props.onLinkDeliveryChange}
+            onIssue={props.onLinkIssue}
+            onClose={props.onLinkClose}
+          />
         </>
       );
+  }
+}
+
+/** Creating a password link, for those who may issue one. */
+function linkAction(props: Props, messages: Messages): ReactNode {
+  switch (props.state.linkIssue) {
+    case "not-allowed":
+      return null;
+    case "allowed":
+      return (
+        <AtomButton
+          label={messages.passwordLink.action}
+          appearance="secondary"
+          state={actionState(props.state.busy)}
+          onPress={props.onLinkOpen}
+        />
+      );
+  }
+}
+
+/**
+ * The dialog of a password link: the choice of delivery, then the link
+ * itself, which is shown only this once.
+ */
+function PasswordLinkDialogView(props: {
+  dialog: PasswordLinkDialog;
+  user: UserEntry;
+  onDeliveryChange: (delivery: string) => void;
+  onIssue: () => void;
+  onClose: () => void;
+}): ReactElement | null {
+  const messages = useMessages(accessMessages).users.passwordLink;
+  const format = useFormat();
+  const dialog = props.dialog;
+  switch (dialog.kind) {
+    case "closed":
+      return null;
+    case "choosing":
+      return (
+        <OrgEditDialog
+          isOpen={true}
+          title={messages.title}
+          description={linkDescription(props.user, messages)}
+          notice={linkNotice(dialog.notice, messages)}
+          fields={
+            <MolRadioGroup
+              label={messages.delivery}
+              value={dialog.delivery}
+              onChange={props.onDeliveryChange}
+              options={[
+                {
+                  value: MAIL,
+                  label: messages.mail,
+                  description: mailHint(dialog.mail, props.user, messages),
+                  isDisabled: mailDisabled(dialog.mail),
+                },
+                {
+                  value: SHOW,
+                  label: messages.show,
+                  description: messages.showHint,
+                },
+              ]}
+            />
+          }
+          submitLabel={messages.submit}
+          cancelLabel={messages.cancel}
+          submitState={dialog.busy}
+          onSubmit={props.onIssue}
+          onClose={props.onClose}
+        />
+      );
+    case "shown":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={messages.shownTitle(props.user.displayName)}
+          description={messages.shownDescription}
+          onClose={props.onClose}
+          footer={
+            <AtomButton
+              label={messages.done}
+              appearance="primary"
+              onPress={props.onClose}
+            />
+          }
+        >
+          <MolCopyField
+            label={messages.link}
+            value={dialog.url}
+            copyLabel={messages.copy}
+            copiedLabel={messages.copied}
+            hint={messages.validUntil(
+              format.dateTime(dialog.expiresAt, "long"),
+            )}
+          />
+        </AtomModal>
+      );
+  }
+}
+
+type LinkMessages = Messages["passwordLink"];
+
+function linkDescription(user: UserEntry, messages: LinkMessages): string {
+  switch (user.hasPassword) {
+    case false:
+      return messages.description.activation(user.displayName);
+    case true:
+      return messages.description.reset(user.displayName);
+  }
+}
+
+function mailHint(
+  mail: "available" | "unavailable",
+  user: UserEntry,
+  messages: LinkMessages,
+): string {
+  switch (mail) {
+    case "available":
+      return messages.mailHint(user.email);
+    case "unavailable":
+      return messages.mailUnavailable;
+  }
+}
+
+function mailDisabled(mail: "available" | "unavailable"): boolean {
+  switch (mail) {
+    case "available":
+      return false;
+    case "unavailable":
+      return true;
+  }
+}
+
+function linkNotice(
+  notice: Extract<PasswordLinkDialog, { kind: "choosing" }>["notice"],
+  messages: LinkMessages,
+): ReactNode {
+  switch (notice) {
+    case "none":
+      return null;
+    case "mail-unavailable":
+      return <MolNotice tone="info" text={messages.mailUnavailableNotice} />;
+    case "unknown-account":
+      return <MolNotice tone="danger" text={messages.unknownAccount} />;
+    case "failed":
+      return <MolNotice tone="danger" text={messages.failed} />;
   }
 }
 

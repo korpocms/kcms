@@ -82,6 +82,9 @@ export function composeApp(): ReactElement {
             configures: {
               mail: session.permissions.includes(SystemPermission.ManageMail),
             },
+            issuesPasswordLinks: session.permissions.includes(
+              AccessPermission.PasswordLinksIssue,
+            ),
           };
     },
     signOut: async () => {

@@ -51,6 +51,8 @@ export type AppUser = {
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
   };
+  /** Whether they may issue links that set the password of an account. */
+  readonly issuesPasswordLinks: boolean;
 };
 
 /**

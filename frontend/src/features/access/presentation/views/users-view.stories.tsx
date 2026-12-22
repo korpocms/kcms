@@ -9,6 +9,7 @@ const anna: UserEntry = {
   administrator: true,
   canAdminister: true,
   blocked: false,
+  hasPassword: true,
   groups: [
     { name: "Anna Muster", kind: "Mitglied" },
     { name: "Bursch", kind: "Status" },
@@ -25,6 +26,7 @@ const ben: UserEntry = {
   administrator: false,
   canAdminister: true,
   blocked: true,
+  hasPassword: true,
   groups: [],
   permissions: [],
   standing: "blocked",
@@ -42,6 +44,7 @@ const loaded: UsersState = {
         id: "u-3",
         displayName: "Carla",
         blocked: false,
+        hasPassword: false,
         standing: "no-password",
       },
       {
@@ -58,6 +61,18 @@ const loaded: UsersState = {
   confirm: "none",
   toast: { kind: "none" },
   busy: "enabled",
+  linkIssue: "not-allowed",
+  linkDialog: { kind: "closed" },
+};
+
+const carla: UserEntry = {
+  ...ben,
+  id: "u-3",
+  displayName: "Carla",
+  email: "carla@verein.example",
+  blocked: false,
+  hasPassword: false,
+  standing: "no-password",
 };
 
 const meta = preview.meta({
@@ -75,6 +90,10 @@ const meta = preview.meta({
     onRequest: fn(),
     onConfirm: fn(),
     onCancel: fn(),
+    onLinkOpen: fn(),
+    onLinkDeliveryChange: fn(),
+    onLinkIssue: fn(),
+    onLinkClose: fn(),
   },
 });
 
@@ -86,7 +105,7 @@ export const NothingSelected = meta.story({
     const [anna] = canvas.getAllByRole("button", { name: /Anna/ });
     await expect(anna).toHaveTextContent("anna@verein.example");
     await expect(within(anna).getAllByText("Administrator")).toHaveLength(1);
-    await expect(canvas.getAllByText("Noch ohne Passwort")).toHaveLength(2);
+    await expect(canvas.getAllByText("Einladung offen")).toHaveLength(2);
     const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
@@ -279,3 +298,144 @@ export const Failed = meta.story({
 export const Empty = meta.story({
   args: { state: { ...loaded, list: { kind: "loaded", users: [] } } },
 });
+
+export const PasswordLinkAction = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [action] = canvas.getAllByRole("button", {
+      name: "Passwort-Link erstellen",
+    });
+    await userEvent.click(action);
+    await expect(args.onLinkOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const PasswordLinkChoice = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "choosing",
+        delivery: "show",
+        mail: "unavailable",
+        busy: "enabled",
+        notice: "none",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent("Carla hat noch kein Passwort.");
+    const [mail] = within(dialog).getAllByRole("radio", {
+      name: /Per E-Mail senden/,
+    });
+    await expect(mail).toBeDisabled();
+    const [show] = within(dialog).getAllByRole("radio", {
+      name: /Link anzeigen/,
+    });
+    await expect(show).toBeChecked();
+    const [submit] = within(dialog).getAllByRole("button", {
+      name: "Link erstellen",
+    });
+    await userEvent.click(submit);
+    await expect(args.onLinkIssue).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const PasswordLinkResetMailAvailable = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: {
+        kind: "user",
+        user: { ...ben, blocked: false, standing: "active" },
+      },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "choosing",
+        delivery: "mail",
+        mail: "available",
+        busy: "enabled",
+        notice: "none",
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    await expect(dialog).toHaveTextContent(
+      "Das bisherige Passwort gilt weiter, bis der Link verwendet wird.",
+    );
+    const [show] = within(dialog).getAllByRole("radio", {
+      name: /Link anzeigen/,
+    });
+    await userEvent.click(show);
+    await expect(args.onLinkDeliveryChange).toHaveBeenCalledWith("show");
+  },
+});
+
+export const PasswordLinkFailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "choosing",
+        delivery: "show",
+        mail: "unavailable",
+        busy: "enabled",
+        notice: "failed",
+      },
+    },
+  },
+});
+
+export const PasswordLinkShown = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selected: { kind: "user", user: carla },
+      linkIssue: "allowed",
+      linkDialog: {
+        kind: "shown",
+        url: "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc",
+        expiresAt: new Date("2026-12-29T13:05:00Z"),
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = lastDialog(canvasElement);
+    const [link] = within(dialog).getAllByLabelText("Link");
+    await expect(link).toHaveValue(
+      "https://verein.example/app/password#q3Vh8m1lG0bR4xY7nT2pK9sW5cJ6dF1aE3uZ8oI4vNc",
+    );
+    await expect(link).toHaveAccessibleDescription(
+      /^Gültig bis .*, nur einmal verwendbar\.$/,
+    );
+    const [done] = within(dialog).getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done);
+    await expect(args.onLinkClose).toHaveBeenCalledTimes(1);
+  },
+});
+
+/**
+ * Both themes open a dialog; a press in one closes the other, so the
+ * stories use the one opened last.
+ */
+function lastDialog(canvasElement: HTMLElement): HTMLElement {
+  const dialog = within(canvasElement.ownerDocument.body)
+    .getAllByRole("dialog")
+    .at(-1);
+  if (dialog === undefined) {
+    throw new Error("No dialog is open.");
+  }
+  return dialog;
+}

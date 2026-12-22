@@ -35,7 +35,7 @@ export const accessMessages = defineCatalog({
       nothingSelectedMessage: "Wähle links einen Benutzer.",
       administrator: "Administrator",
       blocked: "Gesperrt",
-      noPassword: "Noch ohne Passwort",
+      noPassword: "Einladung offen",
       active: "Aktiv",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
@@ -92,6 +92,40 @@ export const accessMessages = defineCatalog({
         "Dein eigenes Konto kann nur ein anderer Administrator sperren oder ihm die Administratorrechte entziehen.",
       lastAdministrator:
         "Das geht nicht: Es muss immer ein aktiver Administrator bleiben.",
+      passwordLink: {
+        action: "Passwort-Link erstellen",
+        title: "Passwort-Link erstellen",
+        description: {
+          activation: (name: string): string =>
+            `${name} hat noch kein Passwort. Mit dem Link legt ${name} das erste Passwort fest. Ein älterer Link für das Konto wird ungültig.`,
+          reset: (name: string): string =>
+            `Mit dem Link legt ${name} ein neues Passwort fest. Das bisherige Passwort gilt weiter, bis der Link verwendet wird. Ein älterer Link für das Konto wird ungültig.`,
+        },
+        delivery: "Wie kommt der Link an?",
+        mail: "Per E-Mail senden",
+        mailHint: (email: string): string => `An ${email}.`,
+        mailUnavailable:
+          "Der E-Mail-Versand ist noch nicht eingerichtet, daher geht das noch nicht.",
+        show: "Link anzeigen",
+        showHint:
+          "Du siehst den Link einmal und gibst ihn selbst weiter. Er wird danach nicht mehr angezeigt.",
+        submit: "Link erstellen",
+        cancel: "Abbrechen",
+        shownTitle: (name: string): string => `Passwort-Link für ${name}`,
+        shownDescription:
+          "Gib den Link nur an diese Person weiter. Er wird nur jetzt angezeigt.",
+        link: "Link",
+        copy: "Kopieren",
+        copied: "Kopiert",
+        validUntil: (date: string): string =>
+          `Gültig bis ${date}, nur einmal verwendbar.`,
+        done: "Fertig",
+        mailUnavailableNotice:
+          "Der E-Mail-Versand ist nicht eingerichtet. Lass dir den Link anzeigen und gib ihn selbst weiter.",
+        unknownAccount: "Das ging nicht: Das Konto gibt es nicht mehr.",
+        failed:
+          "Der Link konnte gerade nicht erstellt werden. Bitte versuche es erneut.",
+      },
       refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },

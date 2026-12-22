@@ -132,7 +132,12 @@ export function ManageObligationsRoute(): ReactElement {
 /** The accounts at /app/manage/users. */
 export function ManageUsersRoute(): ReactElement {
   const { user } = shell.useRouteContext();
-  return <UsersScreen administers={user.administersUsers} />;
+  return (
+    <UsersScreen
+      administers={user.administersUsers}
+      issuesLinks={user.issuesPasswordLinks}
+    />
+  );
 }
 
 /** The registration requests at /app/manage/registrations. */
