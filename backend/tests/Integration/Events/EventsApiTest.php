@@ -191,6 +191,11 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame([$series], $found, 'A search ignores the range and needs every word.');
         $backwards = $this->call('v1/events.list', ['from' => '2189-04-01', 'to' => '2189-03-01', 'search' => null], $this->token);
         self::assertSame([422, 9], [$backwards->status, self::body($backwards)['code'] ?? null]);
+
+        $restored = self::body($this->call('v1/events.skips.set', ['eventId' => $series, 'date' => '2189-03-24', 'skipped' => false], $this->token));
+        self::assertSame([[], 2], [$restored['skippedDates'], $restored['sequence']]);
+        $again = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-03-31'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
+        self::assertSame(['2189-03-24'], array_column($again, 'date'), 'A restored date takes place again.');
     }
 
     public function testVisitorsSeeOnlyPublicEventsWithoutTheirVerbindlichkeit(): void
