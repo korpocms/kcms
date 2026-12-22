@@ -146,6 +146,12 @@ export const body = style({
   paddingBlockEnd: vars.space.element.relaxed,
 });
 
+// The date link takes the small type of the line it sits in.
+export const meta = style({
+  fontSize: vars.font.size.bodySmall,
+  lineHeight: vars.font.lineHeight.bodySmall,
+});
+
 export const titleRow = style({
   display: "flex",
   flexWrap: "wrap",

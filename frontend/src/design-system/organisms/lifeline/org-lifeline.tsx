@@ -12,6 +12,7 @@ import {
   line,
   list,
   filledMarkers,
+  meta,
   markers,
   nowBody,
   nowDot,
@@ -26,20 +27,22 @@ import type { LifelineToneRole } from "./roles/lifeline-tone-role.ts";
 /**
  * One step of a lifeline: when, what, an optional detail, where the step
  * comes from, such as Status or Bierfamilie, and whether it lasts until
- * today. With href the title links to it; isFilled fills the marker for
- * emphasis. The glyph is decoration; the title must say what happened.
+ * today. With dateHref the date links to it, such as the page of a
+ * semester; noteLabel adds a plain fact next to the title, such as that
+ * a Charge was discharged. isFilled fills the marker for emphasis. The glyph is decoration; the title must say what happened.
  */
 export type LifelineEntry = {
   readonly id: string;
   readonly date: string;
   readonly title: string;
-  readonly href?: string;
+  readonly dateHref?: string;
   readonly detail?: string;
   readonly source: string;
   readonly glyph: IconGlyph;
   readonly tone: LifelineToneRole;
   readonly isFilled?: boolean;
   readonly currentLabel?: string;
+  readonly noteLabel?: string;
 };
 
 /**
@@ -96,19 +99,29 @@ export function OrgLifeline(props: {
                 <div className={line} />
               </div>
               <div className={body}>
-                <AtomText
-                  text={`${item.date} · ${item.source}`}
-                  font="body-small"
-                  color="muted"
-                />
+                {item.dateHref === undefined ? (
+                  <AtomText
+                    text={`${item.date} · ${item.source}`}
+                    font="body-small"
+                    color="muted"
+                  />
+                ) : (
+                  <span className={meta}>
+                    <AtomLink label={item.date} href={item.dateHref} />
+                    <AtomText
+                      text={` · ${item.source}`}
+                      font="body-small"
+                      color="muted"
+                    />
+                  </span>
+                )}
                 <div className={titleRow}>
-                  {item.href === undefined ? (
-                    <AtomText text={item.title} font="label" />
-                  ) : (
-                    <AtomLink label={item.title} href={item.href} />
-                  )}
+                  <AtomText text={item.title} font="label" />
                   {item.currentLabel !== undefined && (
                     <AtomBadge label={item.currentLabel} tone="success" />
+                  )}
+                  {item.noteLabel !== undefined && (
+                    <AtomBadge label={item.noteLabel} />
                   )}
                 </div>
                 {item.detail !== undefined && (
