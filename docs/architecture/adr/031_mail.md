@@ -104,17 +104,24 @@ mail; its web UI is <http://localhost:8025/>. Other releases never read
 the environment.
 
 The sender's display name is the association's name. `Mail` gets it
-through the port `SenderIdentity`, which App/Composition implements with
-the feature that keeps the name. While no name is set, mails have no
-display name and the layout names KCMS.
+through the port `SenderIdentity`, which
+`App/Composition/AssociationSenderIdentity` implements with the
+unprotected `AssociationFacade::name()` of the `Association` feature. The
+name is stored once, in that feature's table `association`, and edited in
+the section "Allgemein" of the page "Konfiguration". While no name is
+set, mails have no display name and the layout names KCMS. A name that
+cannot be read, for example while the database fails, counts as none:
+the mail still goes out, and the log records the failure.
 
 ### Settings page and permission
 
 Administrators edit the settings on the page "Konfiguration"
 (`/app/manage/configuration`), in the section "E-Mail-Versand", which
 needs the permission `system.mail.manage` of the `System` feature. The
-permission is reserved for administrators. The page is separate from the
-user's own settings in this browser.
+section "Allgemein" before it, with the association's name and the
+instance's addresses, needs `association.settings.manage` of the
+`Association` feature. Both permissions are reserved for administrators.
+The page is separate from the user's own settings in this browser.
 
 -   The password is write-only: the API never returns it, only whether
     one is stored. Saving without a password keeps the stored one; an
@@ -299,6 +306,9 @@ yet.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Take the sender name    Project stakeholders
+                          from the Association
+                          feature
   2026-12-22              Configure mail in       Project stakeholders
                           config/mail.php and on
                           the configuration page;
