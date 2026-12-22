@@ -56,3 +56,5 @@ const roleStyles: Record<LinkRole, StyleRule> = {
 };
 
 export const roles = styleVariants(roleStyles);
+
+export const struck = style({ textDecorationLine: "line-through" });

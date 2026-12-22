@@ -57,3 +57,22 @@ export const KeyboardFocus: Story = {
     await expect(link).toHaveAttribute("data-focus-visible", "true");
   },
 };
+
+export const OpensInNewTab: Story = {
+  args: { opensInNewTab: true },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Satzung" })) {
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  },
+};
+
+export const Struck: Story = {
+  args: { isStruck: true },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "Satzung" })) {
+      await expect(link).toHaveStyle({ textDecorationLine: "line-through" });
+    }
+  },
+};

@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { Link } from "react-aria-components";
-import { base, roles } from "./atom-link.css.ts";
+import { base, roles, struck } from "./atom-link.css.ts";
 import type { LinkRole } from "./roles/link-role.ts";
 
 /**
@@ -8,7 +8,9 @@ import type { LinkRole } from "./roles/link-role.ts";
  * assistive technology that it is the current page and is highlighted.
  * accessibleLabel replaces the name assistive technology reads; it must
  * contain the visible label. trailing, such as a badge, sits inside the
- * link after the label.
+ * link after the label. With opensInNewTab the page opens in a new tab
+ * without access to this one. isStruck crosses the label out, such as
+ * for something called off.
  */
 export function AtomLink(props: {
   label: string;
@@ -17,11 +19,16 @@ export function AtomLink(props: {
   isCurrent?: boolean;
   accessibleLabel?: string;
   trailing?: ReactNode;
+  opensInNewTab?: boolean;
+  isStruck?: boolean;
 }): ReactElement {
+  const newTab = props.opensInNewTab === true;
   return (
     <Link
-      className={`${base} ${roles[props.appearance ?? "inline"]}`}
+      className={`${base} ${roles[props.appearance ?? "inline"]} ${props.isStruck === true ? struck : ""}`}
       href={props.href}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener noreferrer" : undefined}
       aria-current={props.isCurrent === true ? "page" : undefined}
       aria-label={props.accessibleLabel}
     >
