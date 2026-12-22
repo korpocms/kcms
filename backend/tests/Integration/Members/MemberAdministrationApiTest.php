@@ -57,6 +57,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-members-'.bin2hex(random_bytes(4));
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));

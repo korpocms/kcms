@@ -20,6 +20,9 @@ import { CircularsFacadeProvider } from "../../features/circulars/presentation/e
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
+import { createFilesFacade } from "../../features/files/domain/public-api/files-facade";
+import { FilesPermission } from "../../features/files/domain/public-api/files-permission";
+import { FilesFacadeProvider } from "../../features/files/presentation/entry/files-facade-context";
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
@@ -64,6 +67,7 @@ export function composeApp(): ReactElement {
   const registrationFacade = createRegistrationFacade(rpc);
   const birthdaysFacade = createBirthdaysFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
+  const filesFacade = createFilesFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
@@ -118,6 +122,7 @@ export function composeApp(): ReactElement {
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
             ),
+            managesFiles: session.permissions.includes(FilesPermission.Manage),
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
@@ -126,6 +131,7 @@ export function composeApp(): ReactElement {
                 SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
+              files: session.permissions.includes(FilesPermission.Manage),
             },
             issuesPasswordLinks: session.permissions.includes(
               AccessPermission.PasswordLinksIssue,
@@ -150,27 +156,33 @@ export function composeApp(): ReactElement {
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
                 <EventsFacadeProvider facade={eventsFacade}>
-                  <BierfamilieFacadeProvider facade={bierfamilieFacade}>
-                    <NotfallkontakteFacadeProvider
-                      facade={notfallkontakteFacade}
-                    >
-                      <BirthdaysFacadeProvider facade={birthdaysFacade}>
-                        <SystemFacadeProvider facade={systemFacade}>
-                          <AssociationFacadeProvider facade={associationFacade}>
-                            <ActivityFacadeProvider facade={activityFacade}>
-                              <CircularsFacadeProvider facade={circularsFacade}>
-                                <App
-                                  router={router}
-                                  queryClient={queryClient}
-                                  colorScheme={colorScheme}
-                                />
-                              </CircularsFacadeProvider>
-                            </ActivityFacadeProvider>
-                          </AssociationFacadeProvider>
-                        </SystemFacadeProvider>
-                      </BirthdaysFacadeProvider>
-                    </NotfallkontakteFacadeProvider>
-                  </BierfamilieFacadeProvider>
+                  <FilesFacadeProvider facade={filesFacade}>
+                    <BierfamilieFacadeProvider facade={bierfamilieFacade}>
+                      <NotfallkontakteFacadeProvider
+                        facade={notfallkontakteFacade}
+                      >
+                        <BirthdaysFacadeProvider facade={birthdaysFacade}>
+                          <SystemFacadeProvider facade={systemFacade}>
+                            <AssociationFacadeProvider
+                              facade={associationFacade}
+                            >
+                              <ActivityFacadeProvider facade={activityFacade}>
+                                <CircularsFacadeProvider
+                                  facade={circularsFacade}
+                                >
+                                  <App
+                                    router={router}
+                                    queryClient={queryClient}
+                                    colorScheme={colorScheme}
+                                  />
+                                </CircularsFacadeProvider>
+                              </ActivityFacadeProvider>
+                            </AssociationFacadeProvider>
+                          </SystemFacadeProvider>
+                        </BirthdaysFacadeProvider>
+                      </NotfallkontakteFacadeProvider>
+                    </BierfamilieFacadeProvider>
+                  </FilesFacadeProvider>
                 </EventsFacadeProvider>
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>

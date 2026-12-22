@@ -13,6 +13,7 @@ export type NavigationPath =
   | "/people"
   | "/events"
   | "/circulars"
+  | "/dateiablage"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
@@ -50,6 +51,7 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/":
     case "/people":
     case "/events":
+    case "/dateiablage":
       return true;
     case "/circulars":
       return user.sendsCirculars;
@@ -92,6 +94,17 @@ export function semesterHref(semesterId: string): string {
 }
 
 /**
+ * The address of a directory of the Dateiablage, or of its top for null.
+ * The links load the page anew until design system links can use the
+ * router.
+ */
+export function filesHref(directoryId: string | null): string {
+  return directoryId === null
+    ? "/app/dateiablage"
+    : `/app/dateiablage/${encodeURIComponent(directoryId)}`;
+}
+
+/**
  * The entry with a count of open items, named for assistive technology by
  * badgeLabel. The count is left out while it is unknown.
  */
@@ -126,7 +139,8 @@ export function menuBadgeLabel(
  * management entry and the registrations show. shows tells whether the
  * user may use a page; a group without such a page is left out. The
  * entries at the top carry the icon of their area, the pages of a group
- * none. The links
+ * none. Every signed-in user sees the Dateiablage, which lists only
+ * what they may read. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -135,6 +149,7 @@ export function appNavigation(
     readonly people: string;
     readonly events: string;
     readonly circulars: string;
+    readonly files: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -199,6 +214,12 @@ export function appNavigation(
       ...item,
       glyph: glyphs.mail,
     })),
+    {
+      label: labels.files,
+      href: "/app/dateiablage",
+      glyph: glyphs.folder,
+      isCurrent: isCurrent("/dateiablage", true),
+    },
     ...(manageItems.length === 0
       ? []
       : [

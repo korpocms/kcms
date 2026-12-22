@@ -154,6 +154,10 @@ Adopt option 4 in a new feature `Files` with the UI name
 -   Everyone who can read a directory sees its grants. Grants whose
     group is unknown to `GroupDirectory` are stale and shown only to
     those who may change them.
+-   Setting grants replaces the whole set. A group the directory does
+    not grant yet must be known to `GroupDirectory`; a stale grant may
+    stay until someone removes it, so an editor can save without
+    removing it first. A set that does not change is not logged.
 
 This refines ADR 036, where "who may change grants is an ordinary
 permission of that feature": in `Files` the grants of a directory are
@@ -205,9 +209,12 @@ core `Storage` module:
 -   **Media type** is detected with `finfo` from the content at upload,
     never taken from the client.
 -   **Limits:** the host's `upload_max_filesize` and `post_max_size`
-    limit a file; the app shows the limit before the upload. There are
-    no quotas. Uploads are refused with `InsufficientSpace` below a
-    free-space margin; `files.usage` shows managers the size per root.
+    limit a file; `files.list` returns the limit as `uploadLimit`, so
+    the app shows it and refuses a larger file before sending it. A file
+    above the limit that still arrives is answered with a plain `413`.
+    There are no quotas. Uploads are refused with `InsufficientSpace`
+    when less than 100 MiB would remain free; `files.usage` shows
+    managers the size per root.
 
 ### Names
 
@@ -263,7 +270,9 @@ or change rows only.
 | `files_settings` | one row with `activity_retention_months` |
 
 -   A unique index on the parent and `name_key` enforces unique names;
-    roots use a generated column for the null parent.
+    roots use a generated column for the null parent. The node IDs are
+    `VARCHAR(36)`, because MariaDB refuses a generated column over a
+    `CHAR` column.
 -   `parent_id` references `files_node` without `ON DELETE CASCADE`,
     because InnoDB stops cascading after 15 levels; the store deletes
     deepest first.
@@ -318,15 +327,79 @@ to missing files.
 
 -   Facade methods return typed failures (ADR 037). Business errors
     with their own code: `NameTaken`, `InvalidName`,
-    `MoveIntoOwnSubtree`, `MaintenanceInProgress`, `UnknownGroup`,
-    `FileTooLarge`, and `InsufficientSpace`.
+    `MoveIntoOwnSubtree`, `MaintenanceInProgress`, `UnknownGroup`, and
+    `InsufficientSpace`. A file too large for the host is the plain
+    `413` of the HTTP layer, not a business error.
+-   `NameTaken` carries the existing node's ID through the facade. The
+    API answers with the code only, because problem details carry no
+    extension fields (ADR 032); the app finds the node by its name in
+    the listing it shows.
+-   `files.upload` is the first upload operation. Its request is
+    `multipart/form-data` with a JSON part `meta` and a part `file`; the
+    spec generator hydrates `meta` like a JSON request body (ADR 029).
+-   An upload with `onConflict: replace` keeps the file's ID, name,
+    and creation, and stores the new bytes before it updates the row;
+    the `replace` activity entry, with the path at that moment and the
+    expiry from `files_settings`, is written in the same transaction as
+    the row. Replacing a directory's name answers `NameTaken`.
+    `MaintenanceInProgress` is business error code 5 of the API.
 -   Extension ports, implemented in `App/Workflows`: `PersonNames` for
     the names of `created_by` and `updated_by`, and `MaintenanceLock`.
     `GroupDirectory` comes from core `Security`.
+-   The side panel's counts cover what is directly in the directory and
+    visible to the caller, like its list: files, readable
+    subdirectories, and the total size of those files. A whole subtree
+    would count what the caller may not see.
+-   `setGrants` and `revokeAll` write the grants and their activity
+    entries in one transaction. Inside an open transaction, such as
+    that of deleting a status, DBAL nests it as a savepoint, so the
+    outer transaction decides what is committed.
+-   `grantsOf` and `revokeAll` of `GroupGrants` need `files.manage`:
+    they show and change directories regardless of the caller's own
+    access.
 -   `files_activity` is declared as an expiring table; the orphan sweep
-    is a scheduled job of the feature.
--   The ETag of a file is derived from its ID and `updated_at`, since
-    replacing keeps the ID.
+    is a scheduled job of the feature, `files.orphan-sweep`, weekly. It
+    deletes stored files without a node that are older than one day,
+    because an upload stores its bytes before it inserts its row.
+-   Renaming, moving, and deleting check each item: read on its path
+    and write on the directory it is in, or `files.manage` for a root.
+    A move also needs write on the target. A directory refused for any
+    item refuses the whole request.
+-   `files.move.preview` compares, for each item, the groups that have a
+    grant on every directory of its path before and after the move
+    (for a moved directory, its own grants included). Groups that no
+    longer exist are left out. `conflicts` lists the names the target
+    already holds.
+-   A move decides every name before it changes anything, so `ask`
+    refuses the whole move. `replace` replaces only a file with a file;
+    any other clash answers `NameTaken`. It asks the `MaintenanceLock`
+    only if something is replaced, deletes the replaced row in the
+    transaction of the move, and its bytes after the commit. Each item
+    is moved in its own transaction with its `move` entry, whose detail
+    holds the new path (`to`) and a replaced file's ID.
+-   `files.delete.preview` and the `delete` entries count the whole
+    subtrees, also what the caller may not see. Delete removes the rows
+    one depth level per statement, deepest first, in one transaction
+    with one `delete` entry per selected item.
+-   `MoveIntoOwnSubtree` is business error code 7. Code 1
+    (`UnknownDirectory`) also answers an unknown or hidden file.
+-   `files.activity.list` returns 50 entries per page, newest first,
+    with an opaque cursor of time and ID. Entries carry the person's
+    name and a typed detail (counts, sizes, the new path, and the
+    groups whose level changed with their names). Times are stored to
+    the second, so entries of the same second have no defined order.
+-   The retention (`files.settings.save`, 1 to 120 months) applies to
+    entries written afterwards; existing entries keep their expiry.
+-   `App/Workflows/FilesStatusDeletion` is the `StatusDeletionListener`
+    of `Members`: it lends `files.manage` from `members.manage` and calls
+    `revokeAll` for `members.status:<id>` inside the deletion's
+    transaction.
+-   The ETag of a file is derived from its ID, `updated_at`, and size,
+    since replacing keeps the ID.
+-   `PersonNames` names an account by its member record and else by
+    the display name of its Access account, so an account without a
+    member, such as the first administrator, still has a name. An
+    unknown account is shown as "Unbekannt".
 
 ## Security Considerations
 
@@ -361,5 +434,28 @@ to missing files.
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
   2026-12-22              Initial proposal        Project stakeholders
+
+  2026-12-22              Record the upload       Project stakeholders
+                          limit in files.list,
+                          the plain 413, the
+                          VARCHAR node IDs, and
+                          the multipart upload
+
+  2026-12-22              Record how an upload    Project stakeholders
+                          replaces a file and
+                          logs it
+
+  2026-12-22              Record what the side    Project stakeholders
+                          panel counts, how
+                          grants are replaced and
+                          revoked, and who may
+                          list and revoke them
+
+  2026-12-22              Record how renames,     Project stakeholders
+                          moves, and deletions
+                          check and log, the
+                          activity paging, the
+                          retention range, and
+                          the orphan sweep
 
   -----------------------------------------------------------------------

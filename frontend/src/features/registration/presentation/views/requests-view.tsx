@@ -188,6 +188,7 @@ type Messages = (typeof registrationMessages)["de-DE"]["requests"];
 type Props = {
   state: RequestsState;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onFilterChange: (filter: RequestsFilter) => void;
   onReviewOpenChange: (isOpen: boolean) => void;
   onDecisionChange: (decision: string) => void;
@@ -222,6 +223,16 @@ export function RequestsView(props: Props): ReactElement {
         <>
           {notice(props.state.notice, messages)}
           {detail(props, messages, format)}
+        </>
+      }
+      narrowPanel={{
+        isOpen: selectedId(props.state) !== undefined,
+        title: messages.title,
+        closeLabel: messages.backToList,
+        onClose: props.onDetailClose,
+      }}
+      overlays={
+        <>
           <AtomToast state={toast(props.state.toast, messages, format)} />
           <InvitationDialogView
             dialog={props.state.invitation}

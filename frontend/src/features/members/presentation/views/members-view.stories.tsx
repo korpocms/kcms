@@ -85,6 +85,7 @@ const meta = preview.meta({
     state: loaded,
     profileHref: (memberId: string) => `/app/profile/${memberId}`,
     onSelect: fn(),
+    onDetailClose: fn(),
     onFilterChange: fn(),
     onCreate: fn(),
     onEditNames: fn(),

@@ -38,6 +38,7 @@ final class MemberPositionsTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $member = $this->members()->saveMember(null, 'Paul', 'Posten', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->member = $member->id;

@@ -40,6 +40,7 @@ export const semestersMessages = defineCatalog({
       description:
         "Semester mit ihrem Beginn, und wer darin welche Funktion innehat. Ein Semester dauert bis zum Beginn des nächsten.",
       list: "Semester",
+      backToList: "Zurück zu den Semestern",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
       emptyMessage:

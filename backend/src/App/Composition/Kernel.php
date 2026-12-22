@@ -16,6 +16,9 @@ use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\FilesMaintenanceLock;
+use Kcms\App\Workflows\FilesPersonNames;
+use Kcms\App\Workflows\FilesStatusDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
@@ -27,6 +30,7 @@ use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -97,6 +101,10 @@ use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
+use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
+use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
+use Kcms\Features\Files\Presentation\Api\FilesApiEntry;
+use Kcms\Features\Files\Presentation\Content\FilesContentEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
@@ -187,6 +195,8 @@ final class Kernel implements Entry
     private ?EventsFacade $events = null;
 
     private ?ActivityFacade $activity = null;
+
+    private ?FilesFacade $files = null;
 
     /**
      * @param array<string, string> $environment
@@ -730,8 +740,8 @@ final class Kernel implements Entry
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
-            // The features that remove their data of a deleted status; none yet.
-            [],
+            // Lazy: building Files needs this facade for its person names and groups.
+            [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
         );
     }
 
@@ -830,6 +840,32 @@ final class Kernel implements Entry
             $this->log()->channel('activity'),
             new AccessActivityUserNames($access),
             $this->clock,
+        );
+    }
+
+    /**
+     * The Files facade, the Dateiablage, or null while no database is
+     * configured. It keeps the bytes of its files in persistent storage
+     * (ADR 040), gets the names of the people who changed them from
+     * the Members and Access features, and the groups it grants from the
+     * Semesters and Members features.
+     */
+    public function files(): ?FilesFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+        $access = $this->access();
+        $semesters = $this->semesters();
+
+        return null === $persistence || null === $members || null === $access || null === $semesters ? null : $this->files ??= new FilesFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('files'),
+            $this->paths->storageDirectory().'/core/files',
+            new FilesPersonNames($members, $access, $this->log()->channel('files')),
+            new FilesMaintenanceLock(),
+            new SemestersMembersGroupDirectory($semesters, $members),
         );
     }
 
@@ -969,7 +1005,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -990,19 +1026,20 @@ final class Kernel implements Entry
      */
     private function jobs(): array
     {
-        return $this->packages()?->jobs() ?? [];
+        return [...$this->packages()?->jobs() ?? [], ...$this->files()?->jobs() ?? []];
     }
 
     /**
      * The expiring tables of the core modules and features, whose expired
      * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
-     * send log (ADR 031), sessions and login throttling records (ADR 030).
+     * send log (ADR 031), sessions and login throttling records (ADR 030),
+     * and the activity log of the Dateiablage (ADR 040).
      *
      * @return list<ExpiringTable>
      */
     private function expiringTables(): array
     {
-        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables()];
+        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables(), ...FilesFacade::expiringTables()];
     }
 
     /**
@@ -1024,6 +1061,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
             fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Files facade, created on first use: building it needs the
+     * Members facade, which needs it.
+     */
+    private function lazyFiles(): FilesFacade
+    {
+        return new \ReflectionClass(FilesFacade::class)->newLazyProxy(
+            fn (): FilesFacade => $this->files() ?? throw new Unrecoverable('the Files facade exists whenever the Members facade does: both need only the database'),
         );
     }
 
@@ -1091,7 +1139,8 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade. The router is built after the installed check.
+     * facade: the log export of the Activity feature and the files of the
+     * Dateiablage. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
@@ -1101,6 +1150,10 @@ final class Kernel implements Entry
         $activity = $this->activity();
         if (null !== $activity) {
             $entries[] = new ActivityContentEntry($activity);
+        }
+        $files = $this->files();
+        if (null !== $files) {
+            $entries[] = new FilesContentEntry($files);
         }
 
         return $entries;
@@ -1193,6 +1246,10 @@ final class Kernel implements Entry
         $circulars = $installed ? $this->circulars() : null;
         if (null !== $circulars) {
             $entries[] = new CircularsApiEntry($circulars);
+        }
+        $files = $installed ? $this->files() : null;
+        if (null !== $files) {
+            $entries[] = new FilesApiEntry($files);
         }
 
         return $entries;

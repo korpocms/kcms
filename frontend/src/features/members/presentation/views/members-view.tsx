@@ -283,6 +283,7 @@ type Props = {
   /** The address of a member's profile page. */
   profileHref: (memberId: string) => string;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onFilterChange: (filter: MemberFilter) => void;
   onCreate: () => void;
   onEditNames: () => void;
@@ -331,6 +332,16 @@ export function MembersView(props: Props): ReactElement {
         <>
           {pageNotice(props.state, messages)}
           {detail(props, messages)}
+        </>
+      }
+      narrowPanel={{
+        isOpen: props.state.selectedId !== undefined,
+        title: messages.members.list,
+        closeLabel: messages.members.backToList,
+        onClose: props.onDetailClose,
+      }}
+      overlays={
+        <>
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>

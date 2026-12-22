@@ -73,14 +73,14 @@ export const WithMasterToolbar: Story = {
   },
 };
 
-/** On narrow screens the details open in a side panel instead of below. */
+/** On narrow screens the chosen record replaces the list, with a button back. */
 export const WithNarrowPanel: Story = {
   args: {
     masterToolbar: <AtomText text="Suche und Filter" font="label" />,
     narrowPanel: {
       isOpen: true,
       title: "Max Muster",
-      closeLabel: "Schließen",
+      closeLabel: "Zurück zu den Mitgliedern",
       onClose: fn(),
     },
   },

@@ -13,11 +13,14 @@ import {
   Ellipsis,
   Download,
   House,
+  File,
+  Folder,
   ImageUp,
   Info,
   Link,
   List,
   ListFilter,
+  Lock,
   Mail,
   Menu,
   Minus,
@@ -27,6 +30,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Star,
+  Upload,
   UserPlus,
   Users,
   X,
@@ -83,6 +87,10 @@ export const glyphs: {
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
   readonly clock: IconGlyph;
+  readonly folder: IconGlyph;
+  readonly document: IconGlyph;
+  readonly upload: IconGlyph;
+  readonly lock: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -115,6 +123,10 @@ export const glyphs: {
   menu: glyph("menu", Menu),
   close: glyph("close", X),
   clock: glyph("clock", Clock),
+  folder: glyph("folder", Folder),
+  document: glyph("document", File),
+  upload: glyph("upload", Upload),
+  lock: glyph("lock", Lock),
 };
 
 /**

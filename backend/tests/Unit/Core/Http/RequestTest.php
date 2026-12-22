@@ -44,6 +44,15 @@ final class RequestTest extends TestCase
         self::assertNull(new Request('GET', '/')->secureOrigin());
     }
 
+    public function testQueryParametersAreFoundWithOrWithoutAValue(): void
+    {
+        self::assertTrue(new Request('GET', '/content/files/x/a.pdf', query: 'download')->hasQueryParameter('download'));
+        self::assertTrue(new Request('GET', '/content/files/x/a.pdf', query: 'v=2&download=1')->hasQueryParameter('download'));
+        self::assertTrue(new Request('GET', '/', query: 'down%6Coad')->hasQueryParameter('download'), 'Names are decoded.');
+        self::assertFalse(new Request('GET', '/', query: 'downloads&x=download')->hasQueryParameter('download'));
+        self::assertFalse(new Request('GET', '/')->hasQueryParameter('download'));
+    }
+
     public function testAnUploadedFileIsRead(): void
     {
         $request = self::multipart(files: ['file' => new FormFile('Haushalt 2026.xlsx', '/tmp/phpA1b2C3', 4096)]);

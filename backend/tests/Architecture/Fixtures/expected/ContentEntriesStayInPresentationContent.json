@@ -1,0 +1,6 @@
+{
+  "matrixId": "ARCH-39",
+  "violations": [
+    { "file": "Features/Alpha/Presentation/Api/AlphaFilesEntry.php", "message": "Kcms\\Features\\Alpha\\Presentation\\Api\\AlphaFilesEntry implements Kcms\\Core\\Http\\PublicApi\\ContentEntry outside a feature's Presentation/Content/." }
+  ]
+}

@@ -176,6 +176,11 @@ export function useMembersViewModel(
       change.clearNotice();
       onSelect(id);
     },
+    onDetailClose: () => {
+      close();
+      change.clearNotice();
+      onDeselect();
+    },
     onFilterChange: setFilter,
     onCreate: () =>
       open({

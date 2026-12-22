@@ -90,6 +90,34 @@ final class GeneratorTest extends TestCase
         }
     }
 
+    public function testAnUploadHydratesItsMetaPart(): void
+    {
+        $spec = self::with(self::spec(), ['paths', '/v1/members.notes.add', 'post', 'requestBody', 'content'], ['multipart/form-data' => [
+            'schema' => [
+                'type' => 'object',
+                'properties' => ['meta' => ['$ref' => '#/components/schemas/Note'], 'file' => ['type' => 'string']],
+                'required' => ['meta', 'file'],
+                'additionalProperties' => false,
+            ],
+        ]]);
+
+        $files = (new Generator($this->temporaryLayout($spec, ['members'])))->generate()->files;
+
+        self::assertArrayHasKey($this->directory.'/backend/Members/Presentation/Api/Models/NoteHydrator.php', $files);
+    }
+
+    public function testAnUploadNeedsExactlyMetaAndFile(): void
+    {
+        $spec = self::with(self::spec(), ['paths', '/v1/members.notes.add', 'post', 'requestBody', 'content'], ['multipart/form-data' => [
+            'schema' => ['type' => 'object', 'properties' => ['meta' => ['$ref' => '#/components/schemas/Note']], 'additionalProperties' => false],
+        ]]);
+
+        $this->expectException(GenerationFailed::class);
+        $this->expectExceptionMessage('must have exactly the properties meta and file');
+
+        (new Generator($this->temporaryLayout($spec, ['members'])))->generate();
+    }
+
     public function testCheckReportsChangedMissingAndOrphanedFiles(): void
     {
         $layout = $this->temporaryLayout(self::spec(), ['members']);

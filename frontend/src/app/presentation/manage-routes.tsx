@@ -15,6 +15,7 @@ import {
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
+import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
@@ -172,6 +173,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
   const general = useGeneralSettingsSection();
   const semesters = useSemesterSettingsSection();
   const mail = useMailSettingsSection();
+  const files = useFilesSettingsSection();
   return (
     <TemplateSettings
       header={
@@ -184,6 +186,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
         ...permitted(user.configures.association, general),
         ...permitted(user.configures.semesters, semesters),
         ...permitted(user.configures.mail, mail),
+        ...permitted(user.configures.files, files),
       ]}
     />
   );
