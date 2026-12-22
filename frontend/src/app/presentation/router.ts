@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
+import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
@@ -52,6 +53,8 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may send Rundbriefe to members. */
+  readonly sendsCirculars: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -228,6 +231,16 @@ const eventRoute = createRoute({
   component: EventRoute,
 });
 
+/**
+ * The page that writes a Rundbrief to the members of chosen statuses
+ * (PRD 009).
+ */
+const circularsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/circulars",
+  component: CircularsRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
@@ -350,6 +363,7 @@ const routeTree = rootRoute.addChildren([
     directoryRoute,
     eventsRoute,
     eventRoute,
+    circularsRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
