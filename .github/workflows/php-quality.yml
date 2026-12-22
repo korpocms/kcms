@@ -1,10 +1,11 @@
 name: PHP quality
 
+# Temporary, for the current sprint: the Release workflow calls this
+# workflow for every push to main and releases only if it passes, so it
+# does not run on that push itself.
 on:
   pull_request:
-  push:
-    branches:
-      - main
+  workflow_call:
 
 permissions:
   contents: read

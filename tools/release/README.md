@@ -73,6 +73,19 @@ It is the signing workflow of
 
 A pushed tag such as `v0.1.0-alpha.1` publishes a release. The tag is `v`
 followed by a SemVer version, and the tagged commit must be part of `main`.
+
+Temporarily, for the current sprint, every push to `main` also publishes a
+release. The workflow first calls the CI workflows `API generated code`,
+`End-to-end tests`, `Frontend quality`, and `PHP quality`, which in turn
+no longer run on that push themselves. Only if all of them pass, the job
+`tag` tags the pushed commit with the next alpha version
+after the newest `v*-alpha.*` tag, for example `v0.1.0-alpha.7` after
+`v0.1.0-alpha.6`, and the run builds and publishes that tag. A tag pushed
+with the workflow token starts no run of its own. A commit that already
+carries a `v*` tag is left to the run of that tag. While a run is busy,
+GitHub keeps only the newest waiting run, so a quick series of pushes
+publishes only its last commit. The steps to revert this are in the
+[sprint notes](../../docs/sprint-notes.md).
 The weekly schedule on Monday at 03:00 UTC and a manual start of the
 workflow only re-sign the index, so it never reaches its 14-day expiry.
 Runs never overlap and never cancel each other.
@@ -82,7 +95,8 @@ Runs never overlap and never cancel each other.
 GitHub gives each job only one environment, so the workflow has three
 jobs.
 
-The build job runs only for tags and has no secrets.
+The build job runs only for tags, pushed or created by the job `tag`, and
+has no secrets.
 `ci/build.sh <tag> [<out dir>]` checks the tag, exports the tagged commit
 with `git archive`, and runs `package.sh` with the commit time as source
 date. It then writes the index entry with `make-entry.php`, builds the
