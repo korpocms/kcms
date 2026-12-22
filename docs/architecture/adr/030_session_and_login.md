@@ -99,10 +99,12 @@ Adopt option 3.
     `Access` permission to review applications. The permission sources
     of ADR 027 decide who holds it, for example administrators, a
     membership status, or an office.
--   **Acceptance** creates the account without a password and sends an
-    e-mail with a single-use link to set it (ADR 031). Using the link
-    shows that its owner can read the mail, but no "e-mail confirmed"
-    flag is stored.
+-   **Acceptance** creates the account without a password and, once
+    that is committed, sends it an invitation: an e-mail with a
+    single-use link to set the password (ADR 031). A failed mail never
+    undoes the acceptance; the handler sees what became of it. Using
+    the link shows that its owner can read the mail, but no "e-mail
+    confirmed" flag is stored.
 -   **Rejection** deletes the application, because it contains personal
     data. The applicant is not notified.
 -   **Unreviewed applications** expire 90 days after submission and are
@@ -366,6 +368,22 @@ Proposed overnight, pending review:
     mailed, a link is issued only for such a caller; otherwise nothing
     changes. Each invitation is logged with the account and its status,
     never the token.
+-   **Invitation on acceptance:** the Registration feature invites the
+    account of an accepted request through its extension port
+    `Invitations`, only after the acceptance transaction has committed,
+    so a failed mail never rolls it back.
+    `AccessRegistrationInvitations` in `App/Workflows` implements it with
+    `AccessFacade::sendInvitation` inside a delegation that requires
+    `registration.requests.manage` and lends only `access.users.manage`.
+    A delegation adds the lent permissions to the caller's own, so the
+    outcome carries the link only for a handler who holds
+    `access.passwordLinks.issue` themselves. `registration.requests.create`
+    answers the outcome in the shape of `access.users.sendInvitation`;
+    if no link could be issued at all, the status is failed with the
+    reason `notIssued`, and the cause is logged.
+    `registration.memberChoices` tells whether invitations can be
+    mailed now, from `AccessFacade::linkMailAvailability`, so the
+    decision panel warns before accepting.
 -   **Not yet:** the leaked-password blocklist and configurable
     timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
@@ -420,6 +438,11 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Invite the account of   Project stakeholders
+                          an accepted request
+                          after the commit; lend
+                          only
+                          access.users.manage
   2026-12-22              Mail password links     Project stakeholders
                           and invitations; check
                           mail and main address
