@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Integration\Association;
+
+use Kcms\App\Composition\Kernel;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
+use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Features\Association\Domain\PublicApi\AssociationNameLookup;
+use Kcms\Tests\Integration\ApiSpecification;
+use Kcms\Tests\Integration\Database\DatabaseTestCase;
+use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\TemporaryDirectory;
+
+/**
+ * The name and the addresses of the association through the kernel.
+ * Every response is checked against the bundled spec.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AssociationApiTest extends DatabaseTestCase
+{
+    private const string EMAIL = 'anna@verein.example';
+
+    private const string PASSWORD = 'correct horse battery staple';
+
+    private const string ORIGIN = 'https://kcms.test';
+
+    private TemporaryDirectory $data;
+
+    /** @var list<Kernel> */
+    private array $kernels = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $association = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->migrateCore();
+        $this->setAsideAccessRows();
+        $connection = $this->persistence->connection();
+        $this->association = $connection->fetchAllAssociative('SELECT * FROM association');
+        $connection->executeStatement('DELETE FROM association');
+        $this->data = new TemporaryDirectory();
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+        self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = $this->persistence->connection();
+        foreach ($this->kernels as $kernel) {
+            $kernel->log()->flush();
+            $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
+            // The log's shutdown hook keeps the kernel and its connection
+            // alive until the process ends, so close it per test.
+            $kernel->persistence()?->connection()->close();
+        }
+        $connection->executeStatement('DELETE FROM association');
+        foreach ($this->association as $row) {
+            $connection->insert('association', $row);
+        }
+        $this->restoreAccessRows();
+        $this->data->remove();
+        parent::tearDown();
+    }
+
+    public function testTheSettingsNeedThePermission(): void
+    {
+        self::assertSame(401, $this->call('v1/association.settings.get')->status);
+
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+
+        self::assertSame(403, $this->call('v1/association.settings.get', token: $token)->status);
+        self::assertSame(403, $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $token)->status);
+        self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM association'));
+    }
+
+    public function testWithoutSettingsThereIsNoNameAndNoAddress(): void
+    {
+        $response = $this->call('v1/association.settings.get', token: $this->login());
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['name' => null, 'addresses' => []], self::body($response));
+    }
+
+    public function testAnAdministratorSavesTheNameAndTheAddresses(): void
+    {
+        $token = $this->login();
+
+        $response = $this->call('v1/association.settings.save', ['name' => ' Corps Beispiel ', 'addresses' => ['HTTPS://KCMS.test:443', 'http://localhost:5173']], $token);
+
+        self::assertSame(200, $response->status);
+        $saved = ['name' => 'Corps Beispiel', 'addresses' => ['https://kcms.test', 'http://localhost:5173']];
+        self::assertSame($saved, self::body($response));
+        self::assertSame($saved, self::body($this->call('v1/association.settings.get', token: $token)));
+        self::assertEquals(new AssociationNameLookup('Corps Beispiel'), $this->kernel()->association()?->name());
+        self::assertSame(['https://kcms.test', 'http://localhost:5173'], $this->kernel()->configuration()->instanceOrigins());
+    }
+
+    public function testOnceAddressesAreStoredOnlyTheyAreAccepted(): void
+    {
+        $token = $this->login();
+        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN]], $token);
+
+        self::assertSame(403, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
+        self::assertSame(200, $this->call('v1/association.settings.get', token: $token)->status);
+    }
+
+    public function testAListWithoutTheOriginOfTheRequestIsRefused(): void
+    {
+        $token = $this->login();
+
+        $response = $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => ['https://verein.example']], $token);
+
+        $problem = self::body($response);
+        self::assertSame(400, $response->status);
+        self::assertIsArray($problem['errors']);
+        self::assertIsArray($problem['errors'][0]);
+        self::assertSame('/addresses', $problem['errors'][0]['pointer']);
+        self::assertSame([], $this->kernel()->configuration()->instanceOrigins());
+        self::assertSame(0, $this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM association'));
+    }
+
+    public function testARefusedAddressIsReportedAtItsField(): void
+    {
+        $response = $this->call('v1/association.settings.save', ['name' => null, 'addresses' => ['http://verein.example', self::ORIGIN]], $this->login());
+
+        $problem = self::body($response);
+        self::assertSame(400, $response->status);
+        self::assertIsArray($problem['errors']);
+        self::assertIsArray($problem['errors'][0]);
+        self::assertSame('/addresses/0', $problem['errors'][0]['pointer']);
+    }
+
+    public function testAnEmptyListAcceptsTheRequestOriginAgain(): void
+    {
+        $token = $this->login();
+        $this->call('v1/association.settings.save', ['name' => null, 'addresses' => [self::ORIGIN]], $token);
+
+        self::assertSame(['name' => null, 'addresses' => []], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => []], $token)));
+        self::assertSame(200, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
+    }
+
+    private function login(): string
+    {
+        $response = $this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        self::assertSame(1, preg_match('/^__Host-kcms-session=([A-Za-z0-9_-]{43});/', $response->header('Set-Cookie') ?? '', $match));
+
+        return $match[1];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function call(string $operation, array $body = [], ?string $token = null, string $origin = self::ORIGIN, string $host = 'kcms.test'): Response
+    {
+        $headers = ['host' => $host, 'origin' => $origin, 'content-type' => 'application/json'];
+        if (null !== $token) {
+            $headers['cookie'] = '__Host-kcms-session='.$token;
+        }
+        $response = $this->kernel()->respondToApi(new Request('POST', '/api/'.$operation, $headers, json_encode((object) $body, JSON_THROW_ON_ERROR), remoteAddress: '192.0.2.10'));
+        if (!in_array($response->status, [404, 503], true)) {
+            ApiSpecification::bundled()->assertResponseMatches($operation, $response);
+        }
+
+        return $response;
+    }
+
+    private function kernel(): Kernel
+    {
+        // Without MAIL_HOST, so the development fallback to Mailpit does
+        // not configure mail behind the tests' back.
+        $environment = array_filter(getenv(), is_string(...));
+        unset($environment['MAIL_HOST'], $environment['MAIL_PORT']);
+        $kernel = Kernel::open($this->paths(), $environment);
+        self::assertInstanceOf(Kernel::class, $kernel);
+        // Its log is flushed and removed in tearDown(), before shutdown.
+        $this->kernels[] = $kernel;
+
+        return $kernel;
+    }
+
+    private function paths(): InstallationPaths
+    {
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function body(Response $response): array
+    {
+        $body = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        return $body;
+    }
+}

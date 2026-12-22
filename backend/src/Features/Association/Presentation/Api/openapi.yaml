@@ -1,0 +1,144 @@
+# Operations of the Association feature: the general information about
+# the association, its name and the addresses of the installation.
+paths:
+  /v1/association.settings.get:
+    post:
+      operationId: v1/association.settings.get
+      summary: Read the general settings.
+      description: >-
+        The name of the association, which mails carry as their sender
+        (ADR 031), and the addresses under which members reach the
+        installation (ADR 030). The first address is the main address,
+        which links in mails use. Needs association.settings.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The general settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssociationSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SettingsForbidden"
+  /v1/association.settings.save:
+    post:
+      operationId: v1/association.settings.save
+      summary: Save the general settings.
+      description: >-
+        Replaces the name and the list of addresses. An empty name removes
+        it. An empty list accepts the origin each request is sent to
+        again. Once addresses are stored, the installation accepts
+        changing requests only from them (ADR 030), so a list that leaves
+        out the origin of this request is refused. A refused value is
+        reported like an invalid field: status 400 with the JSON pointer
+        of the field. Needs association.settings.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssociationSettingsInput"
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssociationSettings"
+        "400":
+          description: >-
+            The body does not match the schema, or a value is refused: a
+            name that is longer than 100 characters or not one line
+            (/name); an address that is no http(s) origin without a path,
+            repeats an earlier one, or is a main address without https
+            outside the local machine (/addresses/<index>); or a list that
+            is too long or leaves out the origin of this request
+            (/addresses).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SettingsForbidden"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    SettingsForbidden:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission association.settings.manage.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    AssociationSettings:
+      type: object
+      description: The general settings of the association.
+      properties:
+        name:
+          type:
+            - string
+            - "null"
+          description: >-
+            The name of the association, or null while none is set; then
+            mails have no sender name and name KCMS instead.
+        addresses:
+          type: array
+          description: >-
+            The origins under which members reach the installation, such
+            as https://verein.example. The first is the main address,
+            which links in mails use. Empty while none are set; then the
+            installation accepts the origin each request is sent to.
+          items:
+            type: string
+      required:
+        - name
+        - addresses
+      additionalProperties: false
+    AssociationSettingsInput:
+      type: object
+      description: The general settings to save.
+      properties:
+        name:
+          type:
+            - string
+            - "null"
+          description: The name of the association; null or empty removes it.
+          maxLength: 400
+        addresses:
+          type: array
+          description: >-
+            The origins of the installation, the main address first; at
+            most 10.
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 300
+      required:
+        - name
+        - addresses
+      additionalProperties: false

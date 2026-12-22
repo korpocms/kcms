@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Tests\Unit\Features\Association\Domain\Internal;
+
+use Kcms\Features\Association\Domain\Internal\AssociationService;
+use Kcms\Features\Association\Domain\Internal\SaveRefused;
+use Kcms\Features\Association\Domain\Internal\SettingsFailure;
+use Kcms\Features\Association\Domain\Internal\SettingsRejected;
+use Kcms\Features\Association\Domain\Model\Association;
+use Kcms\Features\Association\Domain\Model\AssociationName;
+use Kcms\Features\Association\Domain\Model\SettingsProblem;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
+use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryAssociation;
+use Kcms\Tests\Unit\Features\Association\Fakes\InMemoryInstanceAddresses;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The rules for the name and the addresses of the association.
+ *
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AssociationServiceTest extends TestCase
+{
+    private const string ORIGIN = 'https://verein.example';
+
+    private InMemoryAssociation $association;
+
+    private InMemoryInstanceAddresses $addresses;
+
+    private RecordingLogger $logger;
+
+    private AssociationService $service;
+
+    protected function setUp(): void
+    {
+        $this->association = new InMemoryAssociation();
+        $this->addresses = new InMemoryInstanceAddresses();
+        $this->logger = new RecordingLogger();
+        $this->service = new AssociationService($this->association, $this->addresses, new FrozenClock(), $this->logger);
+    }
+
+    public function testWithoutAnythingStoredThereIsNoNameAndNoAddress(): void
+    {
+        $settings = $this->service->settings();
+
+        self::assertInstanceOf(Association::class, $settings);
+        self::assertNull($settings->name);
+        self::assertSame([], $settings->addresses);
+    }
+
+    public function testTheNameIsTrimmed(): void
+    {
+        $saved = $this->save('  Corps Beispiel ', [], self::ORIGIN);
+
+        self::assertSame('Corps Beispiel', $saved->name);
+        self::assertEquals(new AssociationName('Corps Beispiel'), $this->service->name());
+        self::assertEquals(new \DateTimeImmutable('2026-12-21 12:00:00', new \DateTimeZone('UTC')), $this->association->updatedAt);
+    }
+
+    public function testAnEmptyNameRemovesIt(): void
+    {
+        $this->association->storedName = 'Corps Beispiel';
+
+        self::assertNull($this->save('  ', [], self::ORIGIN)->name);
+        self::assertNull($this->association->storedName);
+        self::assertNull($this->save(null, [], self::ORIGIN)->name);
+    }
+
+    public function testANameHasAtMostOneHundredCharacters(): void
+    {
+        self::assertSame(str_repeat('ä', 100), $this->save(str_repeat('ä', 100), [], self::ORIGIN)->name);
+
+        $this->assertRejected(SettingsProblem::NameTooLong, str_repeat('ä', 101), []);
+    }
+
+    public function testANameIsOneLine(): void
+    {
+        $this->assertRejected(SettingsProblem::NameNotOneLine, "Corps\nBeispiel", []);
+    }
+
+    public function testAnUnchangedSaveChangesNothing(): void
+    {
+        $this->save('Corps Beispiel', [self::ORIGIN], self::ORIGIN);
+        $this->save('Corps Beispiel', [self::ORIGIN], self::ORIGIN);
+
+        self::assertSame([1, 1], [$this->association->saves, $this->addresses->replacements]);
+    }
+
+    public function testChangesAreLoggedWithTheNewValues(): void
+    {
+        $this->save('Corps Beispiel', [self::ORIGIN, 'http://localhost:5173'], self::ORIGIN);
+
+        self::assertSame(['Association name changed', 'Instance addresses changed'], $this->logger->messages());
+        self::assertSame(['name' => 'Corps Beispiel'], $this->logger->records[0]['context']);
+        self::assertSame(['addresses' => 'https://verein.example http://localhost:5173'], $this->logger->records[1]['context']);
+    }
+
+    public function testAddressesAreStoredNormalized(): void
+    {
+        $saved = $this->save(null, ['HTTPS://Verein.Example:443/', 'http://LOCALHOST:5173'], self::ORIGIN);
+
+        self::assertSame(['https://verein.example', 'http://localhost:5173'], $saved->addresses);
+        self::assertSame($saved->addresses, $this->addresses->stored);
+    }
+
+    public function testAnEmptyListAcceptsEveryRequestOriginAgain(): void
+    {
+        $this->addresses->stored = [self::ORIGIN];
+
+        self::assertSame([], $this->save(null, [], 'https://other.example')->addresses);
+        self::assertSame([], $this->addresses->stored);
+    }
+
+    /**
+     * @param list<string> $addresses
+     */
+    #[DataProvider('refusedAddresses')]
+    public function testInvalidAddressesAreRefusedAtTheirPosition(SettingsRejected $expected, array $addresses): void
+    {
+        $this->addresses->stored = [self::ORIGIN];
+
+        self::assertEquals($expected, $this->service->save(null, $addresses, self::ORIGIN));
+        self::assertSame([self::ORIGIN], $this->addresses->stored);
+    }
+
+    /**
+     * @return iterable<string, array{SettingsRejected, list<string>}>
+     */
+    public static function refusedAddresses(): iterable
+    {
+        yield 'with a path' => [new SettingsRejected(SettingsProblem::AddressInvalid, 1), [self::ORIGIN, 'https://verein.example/app']];
+
+        yield 'no origin' => [new SettingsRejected(SettingsProblem::AddressInvalid, 0), ['verein.example']];
+
+        yield 'other scheme' => [new SettingsRejected(SettingsProblem::AddressInvalid, 1), [self::ORIGIN, 'ftp://verein.example']];
+
+        yield 'duplicate after normalizing' => [new SettingsRejected(SettingsProblem::AddressDuplicate, 1), [self::ORIGIN, 'HTTPS://verein.example:443']];
+
+        yield 'main address without https' => [new SettingsRejected(SettingsProblem::MainAddressInsecure, 0), ['http://verein.example', self::ORIGIN]];
+
+        yield 'too many' => [new SettingsRejected(SettingsProblem::TooManyAddresses), array_map(static fn (int $number): string => "https://host{$number}.verein.example", range(1, 11))];
+    }
+
+    public function testFurtherAddressesMayUseHttp(): void
+    {
+        self::assertSame([self::ORIGIN, 'http://verein.example'], $this->save(null, [self::ORIGIN, 'http://verein.example'], self::ORIGIN)->addresses);
+    }
+
+    #[DataProvider('localAddresses')]
+    public function testOnTheLocalMachineTheMainAddressMayUseHttp(string $address): void
+    {
+        self::assertSame([$address], $this->save(null, [$address], $address)->addresses);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function localAddresses(): iterable
+    {
+        yield 'localhost' => ['http://localhost:5173'];
+
+        yield 'IPv4 loopback' => ['http://127.0.0.1:8080'];
+
+        yield 'IPv6 loopback' => ['http://[::1]'];
+    }
+
+    public function testAListWithoutTheOriginOfTheSavingRequestIsRefused(): void
+    {
+        $this->addresses->stored = [self::ORIGIN];
+
+        $this->assertRejected(SettingsProblem::RequestOriginMissing, null, ['https://new.verein.example'], self::ORIGIN);
+        self::assertSame([self::ORIGIN], $this->addresses->stored);
+    }
+
+    public function testTheOriginOfTheSavingRequestIsComparedNormalized(): void
+    {
+        self::assertSame([self::ORIGIN], $this->save(null, [self::ORIGIN], 'HTTPS://VEREIN.example:443')->addresses);
+    }
+
+    public function testAMissingRequestOriginRefusesEveryList(): void
+    {
+        $this->assertRejected(SettingsProblem::RequestOriginMissing, null, [self::ORIGIN], '');
+    }
+
+    public function testNothingIsStoredWhenAnAddressIsRefused(): void
+    {
+        $this->assertRejected(SettingsProblem::AddressInvalid, 'Corps Beispiel', [self::ORIGIN, 'nonsense']);
+
+        self::assertNull($this->association->storedName);
+    }
+
+    public function testAnUnreachableDatabaseIsAFailure(): void
+    {
+        $this->association->databaseFails = true;
+
+        self::assertSame(SettingsFailure::DatabaseFailed, $this->service->settings());
+        self::assertSame(SaveRefused::DatabaseFailed, $this->service->save('Corps Beispiel', [], self::ORIGIN));
+    }
+
+    public function testAnUnusableConfigurationIsAFailure(): void
+    {
+        $this->addresses->configurationFails = true;
+
+        self::assertSame(SettingsFailure::ConfigurationFailed, $this->service->settings());
+        self::assertSame(SaveRefused::ConfigurationFailed, $this->service->save('Corps Beispiel', [self::ORIGIN], self::ORIGIN));
+        self::assertNull($this->association->storedName);
+    }
+
+    /**
+     * @param list<string> $addresses
+     */
+    private function save(?string $name, array $addresses, string $requestOrigin): Association
+    {
+        $saved = $this->service->save($name, $addresses, $requestOrigin);
+        self::assertInstanceOf(Association::class, $saved);
+
+        return $saved;
+    }
+
+    /**
+     * @param list<string> $addresses
+     */
+    private function assertRejected(SettingsProblem $problem, ?string $name, array $addresses, string $requestOrigin = self::ORIGIN): void
+    {
+        $rejected = $this->service->save($name, $addresses, $requestOrigin);
+
+        self::assertInstanceOf(SettingsRejected::class, $rejected);
+        self::assertSame($problem, $rejected->problem);
+    }
+}

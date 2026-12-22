@@ -65,6 +65,9 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
+use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
+use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
@@ -135,6 +138,8 @@ final class Kernel implements Entry
     private ?AccessFacade $access = null;
 
     private ?InstallationFacade $installation = null;
+
+    private ?AssociationFacade $association = null;
 
     private bool $schedulerResolved = false;
 
@@ -577,6 +582,23 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Association facade, or null while no database is configured. It
+     * writes the instance's origins to the installation configuration.
+     */
+    public function association(): ?AssociationFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->association ??= new AssociationFacade(
+            $persistence,
+            $this->configuration(),
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('association'),
+        );
+    }
+
+    /**
      * The Kartellverband facade, or null while no database is configured.
      */
     public function kartellverband(): ?KartellverbandFacade
@@ -822,7 +844,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -952,6 +974,10 @@ final class Kernel implements Entry
         $system = $installed ? $this->system() : null;
         if (null !== $system) {
             $entries[] = new SystemApiEntry($system);
+        }
+        $association = $installed ? $this->association() : null;
+        if (null !== $association) {
+            $entries[] = new AssociationApiEntry($association);
         }
         $members = $installed ? $this->members() : null;
         if (null !== $members) {
