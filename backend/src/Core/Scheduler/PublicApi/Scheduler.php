@@ -242,7 +242,19 @@ final class Scheduler
     private function runJob(Job $job, TimeBudget $budget, ?JobState $state, Trigger $trigger, bool $forced): array
     {
         $started = hrtime(true);
-        $result = $job->run($budget);
+        $ran = false;
+
+        try {
+            $result = $job->run($budget);
+            $ran = true;
+        } finally {
+            if (!$ran) {
+                // A bug unwinds through the job and ends the run. Record
+                // the failure first, so the next run waits instead of
+                // crashing on the same job again and again.
+                $this->recordCrash($job, $state);
+            }
+        }
         $now = $this->now();
         if ($result instanceof RunJobFailure) {
             $failures = ($state->failures ?? 0) + 1;
@@ -325,6 +337,19 @@ final class Scheduler
         $this->pauseAfterFailure();
 
         return new RunReport(RunStatus::Failed);
+    }
+
+    private function recordCrash(Job $job, ?JobState $state): void
+    {
+        $now = $this->now();
+        $failures = ($state->failures ?? 0) + 1;
+        $delay = RetryDelay::afterFailures($failures);
+        $this->logger->error('Scheduled job crashed', ['job' => $job->id(), 'failures' => $failures, 'retryInSeconds' => $delay]);
+        $failure = $this->states->save(new JobState($job->id(), $now + $delay, $failures), $now);
+        if (null !== $failure) {
+            $this->logger->error('Crashed job state not saved', ['job' => $job->id(), 'failure' => $failure]);
+        }
+        $this->pauseAfterFailure();
     }
 
     private function pauseAfterFailure(): void

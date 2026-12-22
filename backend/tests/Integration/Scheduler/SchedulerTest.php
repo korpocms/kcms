@@ -348,6 +348,23 @@ final class SchedulerTest extends DatabaseTestCase
         self::token(new RunnerLock($this->persistence, new NullLogger())->acquire($clock->now()->getTimestamp(), 60));
     }
 
+    public function testACrashedJobWaitsSoTheNextRunReachesTheOthers(): void
+    {
+        $clock = new FrozenClock(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $later = new RecordingJob('test.later', 600, JobResult::Done);
+
+        try {
+            $this->scheduler($clock, new BuggyJob(), $later)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+            self::fail('The scheduler must not catch a bug.');
+        } catch (Unrecoverable) {
+        }
+
+        self::assertSame(['1', 60], $this->failuresAndDelay('test.buggy', $clock));
+        $report = $this->scheduler($clock, new BuggyJob(), $later)->runDueWork(Trigger::Manual, TimeBudget::of($clock, 20));
+        self::assertSame(RunStatus::Ran, $report->status);
+        self::assertSame(1, $later->runs);
+    }
+
     private function trigger(Clock $clock, Job $job, Trigger $trigger): RunStatus
     {
         return $this->scheduler($clock, $job)->runDueWork($trigger, TimeBudget::of($clock, 20))->status;
