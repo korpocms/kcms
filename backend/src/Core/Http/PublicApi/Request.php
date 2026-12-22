@@ -24,6 +24,7 @@ final readonly class Request
      * @param array<string, string>   $formFields        the text fields of a multipart/form-data request, as PHP parsed them ($_POST)
      * @param array<string, FormFile> $formFiles         the file fields of a multipart/form-data request, as PHP received them ($_FILES)
      * @param bool                    $multipartTooLarge whether a multipart request exceeded post_max_size, so PHP dropped all its fields and files
+     * @param string                  $query             the query string of the URL without "?", still percent-encoded, such as "download" or "a=1&b=2"
      */
     public function __construct(
         public string $method,
@@ -36,6 +37,7 @@ final readonly class Request
         public array $formFields = [],
         public array $formFiles = [],
         public bool $multipartTooLarge = false,
+        public string $query = '',
     ) {}
 
     /**
@@ -58,6 +60,7 @@ final readonly class Request
 
         $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
         $path = parse_url($uri, PHP_URL_PATH);
+        $query = parse_url($uri, PHP_URL_QUERY);
         $method = is_string($server['REQUEST_METHOD'] ?? null) ? strtoupper($server['REQUEST_METHOD']) : 'GET';
         $https = $server['HTTPS'] ?? '';
 
@@ -86,6 +89,7 @@ final readonly class Request
             // PHP drops every field of a body above post_max_size and
             // only warns; an empty request of that length is the sign.
             multipartTooLarge: $multipart && [] === $_POST && [] === $_FILES && $postMaxSize > 0 && $length > $postMaxSize,
+            query: is_string($query) ? $query : '',
         );
     }
 

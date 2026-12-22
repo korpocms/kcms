@@ -75,6 +75,7 @@ use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Presentation\Api\ActivityApiEntry;
+use Kcms\Features\Activity\Presentation\Content\ActivityContentEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
@@ -797,6 +798,7 @@ final class Kernel implements Entry
             $this->security(),
             $this->log()->channel('activity'),
             new AccessActivityUserNames($access),
+            $this->clock,
         );
     }
 
@@ -1046,13 +1048,19 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade; none yet.
+     * facade. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
     private function contentEntries(): array
     {
-        return [];
+        $entries = [];
+        $activity = $this->activity();
+        if (null !== $activity) {
+            $entries[] = new ActivityContentEntry($activity);
+        }
+
+        return $entries;
     }
 
     private static function feedNotFound(): Response

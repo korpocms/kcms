@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Activity\Domain\PublicApi;
 
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Core\Logging\PublicApi\LogReader;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Activity\Domain\Extensions\UserNames;
 use Kcms\Features\Activity\Domain\Internal\Assembly\ActivityAssembly;
 use Kcms\Features\Activity\Domain\Internal\ListChannelsFailure;
+use Kcms\Features\Activity\Domain\Internal\ReadNewestFailure;
 use Kcms\Features\Activity\Domain\Internal\ReadPageFailure;
 use Kcms\Features\Activity\Domain\Internal\ResolveNamesFailure;
 use Kcms\Features\Activity\Domain\Model\Entry;
@@ -18,9 +21,10 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The log of ADR 035 for administrators: the technical view, which lists
- * the stored entries for troubleshooting. Entries are read through the
- * reader of core Logging that App/Composition passes in, and the names
- * of the users who caused them through UserNames when they are shown.
+ * the stored entries for troubleshooting, and its export as a file.
+ * Entries are read through the reader of core Logging that
+ * App/Composition passes in, and the names of the users who caused them
+ * through UserNames when they are shown.
  */
 final class ActivityFacade
 {
@@ -34,6 +38,7 @@ final class ActivityFacade
         private readonly Security $security,
         private readonly LoggerInterface $logger,
         private readonly UserNames $userNames,
+        private readonly Clock $clock,
     ) {}
 
     /**
@@ -51,13 +56,7 @@ final class ActivityFacade
         if (null !== $denied) {
             return new LogDenied($denied->principalIsAnonymous);
         }
-        $page = $this->assembly()->log()->readPage(new EntryFilter(
-            self::level($filter->minLevel),
-            $filter->channel,
-            $filter->from,
-            $filter->to,
-            $filter->correlation,
-        ), $before);
+        $page = $this->assembly()->log()->readPage(self::entryFilter($filter), $before);
         if ($page instanceof ReadPageFailure) {
             return match ($page) {
                 ReadPageFailure::LogUnreadable => LogUnavailable::LogUnreadable,
@@ -67,6 +66,35 @@ final class ActivityFacade
         $names = $this->actorNames($page->entries);
 
         return new LogPage(array_map(static fn (Entry $entry): LogEntryView => self::view($entry, $names ?? []), $page->entries), $page->next, null === $names);
+    }
+
+    /**
+     * The entries the filter matches as a JSON Lines file, newest first:
+     * at most 10,000 entries and 20 MiB. Users appear by their ID only,
+     * never by name. If a limit leaves out older entries, cutOffAt names
+     * the time of the oldest entry in the file.
+     */
+    #[\NoDiscard]
+    public function export(LogFilter $filter): ExportFailure|LogExport
+    {
+        $denied = $this->security->require(ActivityPermission::ReadLog);
+        if (null !== $denied) {
+            return new ExportDenied($denied->principalIsAnonymous);
+        }
+        $writer = $this->assembly()->jsonLines();
+        $entries = $this->assembly()->log()->readNewest(self::entryFilter($filter), $writer->readLimit());
+        if ($entries instanceof ReadNewestFailure) {
+            return match ($entries) {
+                ReadNewestFailure::LogUnreadable => ExportUnavailable::LogUnreadable,
+            };
+        }
+        $body = $writer->write($entries);
+
+        return new LogExport(
+            $this->exportFileName($filter, $body->oldest),
+            $body->lines,
+            $body->cut ? $body->oldest : null,
+        );
     }
 
     /**
@@ -90,6 +118,28 @@ final class ActivityFacade
         }
 
         return $channels;
+    }
+
+    private static function entryFilter(LogFilter $filter): EntryFilter
+    {
+        return new EntryFilter(self::level($filter->minLevel), $filter->channel, $filter->from, $filter->to, $filter->correlation);
+    }
+
+    /**
+     * The name of an export file, kcms-log-<from>-<to>.jsonl, with the
+     * days of the instance's time zone as YYYYMMDD: from is the start of
+     * the filter or else the day of the oldest entry in the file, to the
+     * last day the filter includes or else today.
+     */
+    private function exportFileName(LogFilter $filter, ?\DateTimeImmutable $oldest): string
+    {
+        $zone = InstanceTimeZone::zone();
+        // The filter's to is the first time no longer included, the start
+        // of the day after the last one.
+        $to = null === $filter->to ? $this->clock->now() : $filter->to->setTimezone($zone)->modify('-1 day');
+        $from = $filter->from ?? $oldest ?? $to;
+
+        return sprintf('kcms-log-%s-%s.jsonl', $from->setTimezone($zone)->format('Ymd'), $to->setTimezone($zone)->format('Ymd'));
     }
 
     private static function level(LogLevel $level): Level

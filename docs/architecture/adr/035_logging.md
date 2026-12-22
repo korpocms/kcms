@@ -13,7 +13,9 @@
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [031_mail.md](./031_mail.md);
     [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
-    [033_scheduled_work.md](./033_scheduled_work.md)
+    [033_scheduled_work.md](./033_scheduled_work.md);
+    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
 
 ## Context
 
@@ -254,6 +256,37 @@ expired entries; the retention is configurable.
     An InnoDB secondary index carries the primary key, so each serves a
     filter on its column with the newest IDs first.
 
+### Export
+
+-   **Endpoint:** the technical view exports the entries that match its
+    filter as a file through the content entry of ADR 041:
+    `GET /content/activity/kcms-log-<any>.jsonl?minLevel=…`. The query
+    takes `minLevel` (required), `channel`, `from` and `to` (RFC 3339
+    times; `to` is the first time no longer included), and
+    `correlation`. The download name comes from the server:
+    `kcms-log-<from>-<to>.jsonl` with days as `YYYYMMDD` in the
+    instance's time zone; `from` is the start of the filter or else the
+    day of the oldest entry in the file, `to` the last day the filter
+    includes or else today.
+-   **Format:** JSON Lines, one compact JSON object per entry and line,
+    newest first, as `application/x-ndjson; charset=utf-8` with
+    `Content-Disposition: attachment` and `Cache-Control: no-store`.
+    The fields are `id`, `time`, `level`, `channel`, `message`,
+    `context` (object), `event`, `params` (object or null), `actor`,
+    `correlation`, and `expiresAt`; times are ISO 8601 in UTC.
+-   **IDs only:** `actor` is the user ID or null. The export never
+    resolves names, so a file that leaves the instance carries no more
+    personal data than the log itself.
+-   **Limits:** at most 10,000 entries and 20 MiB. When a limit leaves
+    out older entries that match the filter, the response carries
+    `Kcms-Export-Cut-Off` with the time of the oldest entry in the file,
+    and the screen offers to narrow the range to export the rest.
+-   **Status codes:** `200` with the file; `401` for an anonymous
+    caller; `404` without `activity.log.read`, for an address that is no
+    such file name, and for a query that is no valid filter (ADR 039:
+    nothing below `/content/` explains); `503` when the log cannot be
+    read.
+
 ### Interfaces
 
 -   `Logging` implements PSR-3's `LoggerInterface`, so libraries such as
@@ -368,7 +401,10 @@ plugins compatible without it.
                           show actors with their
                           display names; flag a
                           page whose names could
-                          not be read
+                          not be read; export the
+                          log as JSON Lines
+                          through
+                          /content/activity/
 
   2026-12-22              List the channels of    Project stakeholders
                           the log through

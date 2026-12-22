@@ -16,14 +16,18 @@ use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Domain\PublicApi\Actor;
 use Kcms\Features\Activity\Domain\PublicApi\ChannelsDenied;
 use Kcms\Features\Activity\Domain\PublicApi\ChannelsUnavailable;
+use Kcms\Features\Activity\Domain\PublicApi\ExportDenied;
+use Kcms\Features\Activity\Domain\PublicApi\ExportUnavailable;
 use Kcms\Features\Activity\Domain\PublicApi\LogDenied;
 use Kcms\Features\Activity\Domain\PublicApi\LogEntryView;
+use Kcms\Features\Activity\Domain\PublicApi\LogExport;
 use Kcms\Features\Activity\Domain\PublicApi\LogFilter;
 use Kcms\Features\Activity\Domain\PublicApi\LogLevel;
 use Kcms\Features\Activity\Domain\PublicApi\LogPage;
 use Kcms\Features\Activity\Domain\PublicApi\LogUnavailable;
 use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Activity\Fakes\FixedClock;
 use Kcms\Tests\Unit\Features\Activity\Fakes\FixedUserNames;
 use Kcms\Tests\Unit\Features\Activity\Fakes\InMemoryLogReader;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,6 +79,12 @@ final class ActivityFacadeTest extends TestCase
             $page = $facade->log(new LogFilter(LogLevel::Warning), null);
 
             return $page instanceof LogDenied ? $page->principalIsAnonymous : null;
+        }];
+
+        yield 'export' => [static function (ActivityFacade $facade): ?bool {
+            $export = $facade->export(new LogFilter(LogLevel::Warning));
+
+            return $export instanceof ExportDenied ? $export->principalIsAnonymous : null;
         }];
 
         yield 'channels' => [static function (ActivityFacade $facade): ?bool {
@@ -217,6 +227,70 @@ final class ActivityFacadeTest extends TestCase
         self::assertSame(LogUnavailable::LogUnreadable, $page);
     }
 
+    public function testAnExportHoldsTheMatchingEntriesNewestFirst(): void
+    {
+        $reader = new InMemoryLogReader(InMemoryLogReader::entries(3));
+
+        $export = self::facade($reader)->export(new LogFilter(LogLevel::Warning));
+
+        self::assertInstanceOf(LogExport::class, $export);
+        $lines = explode("\n", $export->body);
+        self::assertCount(4, $lines);
+        self::assertSame('', $lines[3]);
+        self::assertSame([3, 2, 1], array_map(static function (string $line): mixed {
+            $entry = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+
+            return is_array($entry) ? $entry['id'] ?? null : null;
+        }, array_slice($lines, 0, 3)));
+        self::assertNull($export->cutOffAt);
+        // No range: from the day of the oldest entry to today.
+        self::assertSame('kcms-log-20261222-20261222.jsonl', $export->fileName);
+        // One more than the export holds tells whether older entries exist.
+        self::assertSame(10_001, $reader->queries[0]->limit);
+        self::assertNull($reader->queries[0]->before);
+    }
+
+    public function testAnExportNamesTheDaysOfItsFilter(): void
+    {
+        $reader = new InMemoryLogReader(InMemoryLogReader::entries(1));
+        // Midnight in Berlin at the start of 15 and 22 December.
+        $from = new \DateTimeImmutable('2026-12-14T23:00:00+00:00');
+        $to = new \DateTimeImmutable('2026-12-21T23:00:00+00:00');
+
+        $export = self::facade($reader)->export(new LogFilter(LogLevel::Error, 'http', $from, $to, str_repeat('a', 32)));
+
+        self::assertInstanceOf(LogExport::class, $export);
+        self::assertSame('kcms-log-20261215-20261221.jsonl', $export->fileName);
+        [$query] = $reader->queries;
+        self::assertSame(['emergency', 'alert', 'critical', 'error'], $query->levels);
+        self::assertSame(['http', $from, $to, str_repeat('a', 32)], [$query->channel, $query->from, $query->to, $query->correlation]);
+    }
+
+    public function testAnExportOfMoreThanTenThousandEntriesIsCutOffAtItsOldestEntry(): void
+    {
+        $export = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(10_001)))->export(new LogFilter(LogLevel::Warning));
+
+        self::assertInstanceOf(LogExport::class, $export);
+        self::assertSame(10_000, substr_count($export->body, "\n"));
+        // Entry 1 is left out; entry 2 is the oldest in the file.
+        self::assertEquals(new \DateTimeImmutable('2026-12-22T10:02:00+00:00'), $export->cutOffAt);
+    }
+
+    public function testAnExportOfExactlyTenThousandEntriesIsComplete(): void
+    {
+        $export = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(10_000)))->export(new LogFilter(LogLevel::Warning));
+
+        self::assertInstanceOf(LogExport::class, $export);
+        self::assertNull($export->cutOffAt);
+    }
+
+    public function testAnUnreadableLogMakesTheExportUnavailable(): void
+    {
+        $export = self::facade(new InMemoryLogReader(failure: ReadLogFailure::StoreUnreachable))->export(new LogFilter(LogLevel::Warning));
+
+        self::assertSame(ExportUnavailable::LogUnreadable, $export);
+    }
+
     public function testTheChannelsAreListedEachOnceSorted(): void
     {
         $entries = array_map(
@@ -240,6 +314,6 @@ final class ActivityFacadeTest extends TestCase
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
 
-        return new ActivityFacade($reader, $security, $logger ?? new NullLogger(), $names ?? new FixedUserNames());
+        return new ActivityFacade($reader, $security, $logger ?? new NullLogger(), $names ?? new FixedUserNames(), new FixedClock());
     }
 }

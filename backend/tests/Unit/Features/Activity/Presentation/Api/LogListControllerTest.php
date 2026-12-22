@@ -14,6 +14,7 @@ use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Presentation\Api\Controllers\LogListController;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Activity\Fakes\FixedClock;
 use Kcms\Tests\Unit\Features\Activity\Fakes\FixedUserNames;
 use Kcms\Tests\Unit\Features\Activity\Fakes\InMemoryLogReader;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -192,7 +193,7 @@ final class LogListControllerTest extends TestCase
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
-        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger(), $names ?? new FixedUserNames(['3f1c2a9e-0000-4000-8000-000000000001' => 'Anna Alt'])));
+        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger(), $names ?? new FixedUserNames(['3f1c2a9e-0000-4000-8000-000000000001' => 'Anna Alt']), new FixedClock()));
 
         return $controller->handle(new Request('POST', '/api/v1/activity.log.list', ['content-type' => 'application/json'], json_encode((object) $body, JSON_THROW_ON_ERROR)));
     }
