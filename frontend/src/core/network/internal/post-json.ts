@@ -10,8 +10,9 @@ export type JsonResponse = {
 };
 
 /**
- * Sends body as JSON to url with POST and reads the JSON answer. This is
- * the only place of the frontend that sends HTTP requests (ARCH-12).
+ * Sends body as JSON to url with POST and reads the JSON answer. With
+ * postMultipart for uploads, this is the only place of the frontend that
+ * sends HTTP requests (ARCH-12).
  * Rejects only when no response arrives, such as when the network is
  * down.
  */

@@ -1,4 +1,5 @@
 import { type JsonResponse, postJson } from "../internal/post-json";
+import { postMultipart } from "../internal/post-multipart";
 import { ApiProblem, ApiUnreachable, type InvalidField } from "./api-problem";
 
 /**
@@ -16,6 +17,18 @@ export type RpcClient = {
    * (ADR 018).
    */
   call<Response>(operation: string, body: object): Promise<Response>;
+  /**
+   * Sends file to an upload operation as multipart/form-data: meta as
+   * JSON in the field "meta", the file in the field "file". Reports the
+   * bytes sent so far to onProgress. Answers, rejects, and retries while
+   * the installation is paused like call(); a retry sends the file again.
+   */
+  upload<Response>(
+    operation: string,
+    meta: object,
+    file: File,
+    onProgress?: (sent: number, total: number) => void,
+  ): Promise<Response>;
 };
 
 /**
@@ -55,46 +68,73 @@ const SERVICE_UNAVAILABLE = 503;
 export function createRpcClient(
   retry: MaintenanceRetry = defaultMaintenanceRetry,
   send: (url: string, body: object) => Promise<JsonResponse> = postJson,
+  sendForm: (
+    url: string,
+    form: FormData,
+    onProgress?: (sent: number, total: number) => void,
+  ) => Promise<JsonResponse> = postMultipart,
 ): RpcClient {
   return {
-    async call<Response>(operation: string, body: object): Promise<Response> {
-      for (let attempt = 0; ; attempt++) {
-        const response = await sendOrFail(send, operation, body);
-        if (response.status >= 200 && response.status < 300) {
-          if (response.body === null) {
-            throw new ApiUnreachable(
-              `${operation} answered ${response.status} without JSON`,
-            );
-          }
-          return response.body as Response;
-        }
-        const problem = problemOf(response);
-        if (
-          problem.status !== SERVICE_UNAVAILABLE ||
-          attempt >= retry.attempts
-        ) {
-          throw problem;
-        }
-        // The installation is paused for an update and has not handled
-        // the request, so sending it again is safe (ADR 018).
-        await retry.sleep(
-          Math.min(
-            problem.retryAfterSeconds ?? retry.defaultDelaySeconds,
-            retry.maximumDelaySeconds,
-          ),
-        );
-      }
+    call<Response>(operation: string, body: object): Promise<Response> {
+      return answer<Response>(retry, operation, (url) => send(url, body));
+    },
+    upload<Response>(
+      operation: string,
+      meta: object,
+      file: File,
+      onProgress?: (sent: number, total: number) => void,
+    ): Promise<Response> {
+      return answer<Response>(retry, operation, (url) => {
+        const form = new FormData();
+        form.append("meta", JSON.stringify(meta));
+        form.append("file", file, file.name);
+        return sendForm(url, form, onProgress);
+      });
     },
   };
 }
 
-async function sendOrFail(
-  send: (url: string, body: object) => Promise<JsonResponse>,
+/**
+ * Sends a request to POST /api/<operation> until it is answered: returns
+ * the JSON of a success, rejects with the problem of an error, and sends
+ * it again while the installation is paused for an update.
+ */
+async function answer<Response>(
+  retry: MaintenanceRetry,
   operation: string,
-  body: object,
+  send: (url: string) => Promise<JsonResponse>,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await sendOrFail(send, operation);
+    if (response.status >= 200 && response.status < 300) {
+      if (response.body === null) {
+        throw new ApiUnreachable(
+          `${operation} answered ${response.status} without JSON`,
+        );
+      }
+      return response.body as Response;
+    }
+    const problem = problemOf(response);
+    if (problem.status !== SERVICE_UNAVAILABLE || attempt >= retry.attempts) {
+      throw problem;
+    }
+    // The installation is paused for an update and has not handled the
+    // request, so sending it again is safe (ADR 018).
+    await retry.sleep(
+      Math.min(
+        problem.retryAfterSeconds ?? retry.defaultDelaySeconds,
+        retry.maximumDelaySeconds,
+      ),
+    );
+  }
+}
+
+async function sendOrFail(
+  send: (url: string) => Promise<JsonResponse>,
+  operation: string,
 ): Promise<JsonResponse> {
   try {
-    return await send(`/api/${operation}`, body);
+    return await send(`/api/${operation}`);
   } catch (error) {
     throw new ApiUnreachable(`${operation} could not be sent`, {
       cause: error,
