@@ -15,6 +15,7 @@ import {
   type EndlessScrollSection,
   OrgEndlessScroll,
 } from "../../../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
+import { germanHolidays } from "./german-holidays.ts";
 import { OrgMonthGrid } from "../../../../design-system/organisms/month-grid/org-month-grid.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -645,6 +646,7 @@ function calendarContent(
           month={month.month}
           weekdayNames={messages.time.weekdaysFromMonday}
           today={state.today.date}
+          holidays={holidayNames(month.year, messages)}
           days={content.days.map((day) => ({
             date: day.date,
             chips: day.occurrences.map((occurrence) => ({
@@ -662,6 +664,18 @@ function calendarContent(
         />
       );
   }
+}
+
+function holidayNames(
+  year: number,
+  messages: Messages,
+): ReadonlyMap<string, string> {
+  return new Map(
+    [...germanHolidays(year)].map(([date, holiday]) => [
+      date,
+      messages.holidays[holiday],
+    ]),
+  );
 }
 
 /** "20 c.t. · Kneipsaal" above the title; an all-day entry has no time. */

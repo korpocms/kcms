@@ -63,6 +63,17 @@ export const eventsMessages = defineCatalog({
       allDay: "ganztägig",
       until: "bis",
     },
+    holidays: {
+      newYear: "Neujahr",
+      goodFriday: "Karfreitag",
+      easterMonday: "Ostermontag",
+      labourDay: "Tag der Arbeit",
+      ascension: "Christi Himmelfahrt",
+      whitMonday: "Pfingstmontag",
+      germanUnity: "Tag der Deutschen Einheit",
+      christmasDay: "1. Weihnachtstag",
+      boxingDay: "2. Weihnachtstag",
+    },
     events: {
       title: "Termine",
       closeDetail: "Schließen",

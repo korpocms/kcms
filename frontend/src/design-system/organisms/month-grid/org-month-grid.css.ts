@@ -57,6 +57,18 @@ export const todayCell = style({
   boxShadow: `inset 0 0 0 ${vars.border.width.strong} ${vars.color.primary}`,
 });
 
+export const dayHead = style({
+  display: "flex",
+  alignItems: "baseline",
+  gap: vars.space.element.compact,
+  minWidth: 0,
+});
+
+export const holidayName = style({
+  minWidth: 0,
+  overflowWrap: "anywhere",
+});
+
 export const today = style({
   alignSelf: "flex-start",
   paddingInline: vars.space.element.compact,

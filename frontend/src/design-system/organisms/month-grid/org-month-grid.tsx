@@ -7,8 +7,10 @@ import {
   blank,
   cell,
   chipList,
+  dayHead,
   dayList,
   grid,
+  holidayName,
   today,
   todayCell,
   weekday,
@@ -44,6 +46,7 @@ export type MonthGridDay = {
  * screen. Days that days leaves out are empty; today, YYYY-MM-DD, is
  * marked. weekdayNames are the seven column headings from Monday. month
  * counts from 1; label names the grid, such as "Dezember 2026".
+ * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
  */
 export function OrgMonthGrid(props: {
   label: string;
@@ -52,6 +55,7 @@ export function OrgMonthGrid(props: {
   weekdayNames: readonly string[];
   days: readonly MonthGridDay[];
   today?: string;
+  holidays?: ReadonlyMap<string, string>;
 }): ReactElement {
   const first = new Date(Date.UTC(props.year, props.month - 1, 1));
   const leading = (first.getUTCDay() + 6) % 7;
@@ -75,18 +79,26 @@ export function OrgMonthGrid(props: {
         {Array.from({ length }, (_, index) => {
           const date = `${prefix}${String(index + 1).padStart(2, "0")}`;
           const isToday = date === props.today;
+          const holiday = props.holidays?.get(date);
           return (
             <li
               key={date}
               className={`${cell} ${isToday ? todayCell : ""}`}
               aria-current={isToday ? "date" : undefined}
             >
-              <div className={isToday ? today : undefined}>
-                <AtomText
-                  text={String(index + 1)}
-                  font="label"
-                  color={isToday ? "primary" : "muted"}
-                />
+              <div className={dayHead}>
+                <div className={isToday ? today : undefined}>
+                  <AtomText
+                    text={String(index + 1)}
+                    font="label"
+                    color={isToday ? "primary" : "muted"}
+                  />
+                </div>
+                {holiday !== undefined && (
+                  <div className={holidayName}>
+                    <AtomText text={holiday} font="body-small" color="muted" />
+                  </div>
+                )}
               </div>
               <ul className={chipList}>
                 {(chipsOf.get(date) ?? []).map((chip) => (
