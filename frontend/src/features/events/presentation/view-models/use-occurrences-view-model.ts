@@ -120,6 +120,8 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     canSeeInternal,
     currentYear: current.year,
     currentMonth: current.month,
+    firstMonth: bounds === undefined ? undefined : yearMonth(bounds.first),
+    lastMonth: bounds === undefined ? undefined : yearMonth(bounds.last),
     semester:
       chunks[range.chunkOf(shown)]?.data === undefined
         ? { kind: "loading" }

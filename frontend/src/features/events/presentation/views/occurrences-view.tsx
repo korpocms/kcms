@@ -103,6 +103,9 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   readonly currentYear: number;
   readonly currentMonth: number;
+  /** The months of the first and the last event, once they are known. */
+  readonly firstMonth?: { readonly year: number; readonly month: number };
+  readonly lastMonth?: { readonly year: number; readonly month: number };
   /** The semester of the month in view, until the dates load unknown. */
   readonly semester:
     | { readonly kind: "loading" }
@@ -179,6 +182,8 @@ export function OccurrencesView(props: Props): ReactElement {
                 monthNames={messages.time.monthsShort}
                 previousYearLabel={occurrences.previousYear}
                 nextYearLabel={occurrences.nextYear}
+                first={props.state.firstMonth}
+                last={props.state.lastMonth}
                 onSelect={props.onPickMonth}
               />
               <AtomToggleGroup
