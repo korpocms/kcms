@@ -1,0 +1,23 @@
+import { style } from "@vanilla-extract/css";
+import { vars } from "../../tokens/contract.css.ts";
+
+// The aside sticks within its own layout, so the next layout's aside
+// pushes it up as it arrives. Once both no longer fit side by side, the
+// reversed wrap puts the aside on top of the content.
+export const layout = style({
+  display: "flex",
+  flexWrap: "wrap-reverse",
+  alignItems: "flex-start",
+  gap: vars.space.stack.loose,
+});
+
+export const main = style({
+  flex: `1 1 ${vars.size.content.narrow}`,
+  minInlineSize: 0,
+});
+
+export const aside = style({
+  flex: `0 1 ${vars.size.content.sidebar}`,
+  position: "sticky",
+  insetBlockStart: vars.space.element.relaxed,
+});
