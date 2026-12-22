@@ -77,6 +77,29 @@ const roleStyles: Record<LinkRole, StyleRule> = {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
     },
   },
+  card: {
+    color: vars.color.onSurface,
+    fontSize: vars.font.size.label,
+    fontWeight: vars.font.weight.label,
+    lineHeight: vars.font.lineHeight.label,
+    textDecoration: "none",
+    // Stretches the click target over the card, so a picture or a
+    // nickname opens the page too, and rings the whole card on focus.
+    "::after": {
+      content: '""',
+      position: "absolute",
+      inset: 0,
+      borderRadius: "inherit",
+    },
+    selectors: {
+      "&[data-focus-visible]": { outline: "none" },
+      "&[data-focus-visible]::after": {
+        outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+        outlineOffset: vars.focus.offset,
+        borderRadius: vars.radius.m,
+      },
+    },
+  },
 };
 
 export const roles = styleVariants(roleStyles);

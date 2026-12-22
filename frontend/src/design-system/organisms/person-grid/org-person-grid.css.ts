@@ -7,37 +7,72 @@ export const grid = style({
   gap: vars.space.stack.loose,
 });
 
-export const filterBar = style({
-  display: "flex",
-  justifyContent: "flex-end",
-});
-
 export const group = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.regular,
 });
 
-// As many columns as fit cards of at least the menu width.
+// As many columns as fit cards with a large picture beside a text at
+// least as wide as a menu.
 export const cards = style({
   display: "grid",
-  gridTemplateColumns: `repeat(auto-fill, minmax(${vars.size.menu.minWidth}, 1fr))`,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, calc(${vars.size.avatarLarge} + ${vars.size.menu.minWidth})), 1fr))`,
   gap: vars.space.stack.regular,
   margin: 0,
   padding: 0,
   listStyle: "none",
 });
 
+// The whole card opens the person's page, so it answers to the pointer
+// as one large button. Positioned for the link that covers it; clips the
+// picture to its rounded corners.
 export const card = style({
+  position: "relative",
+  display: "flex",
+  minBlockSize: vars.size.avatarLarge,
+  overflow: "hidden",
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.l,
+  backgroundColor: vars.color.surface,
+  boxShadow: vars.shadow.s,
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}, box-shadow ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&:hover": {
+      backgroundColor: vars.color.surfaceHover,
+      boxShadow: vars.shadow.m,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+// The square picture runs to the card's edges; a card taller than it,
+// such as with a long name, crops the picture to its middle.
+export const picture = style({
+  display: "flex",
+  flex: "none",
+  inlineSize: vars.size.avatarLarge,
+  alignSelf: "stretch",
+});
+
+export const cardText = style({
+  flex: 1,
   display: "flex",
   flexDirection: "column",
-  alignItems: "center",
+  justifyContent: "center",
+  alignItems: "flex-start",
   gap: vars.space.stack.tight,
-  padding: vars.space.element.regular,
-  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderRadius: vars.radius.m,
-  backgroundColor: vars.color.surface,
-  textAlign: "center",
+  minWidth: 0,
+  paddingBlock: vars.space.element.regular,
+  paddingInline: vars.space.element.relaxed,
+});
+
+export const highlight = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.compact,
 });
 
 // Rows hold the name and detail side by side with the picture, so they

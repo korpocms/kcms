@@ -44,6 +44,13 @@ function person(
         ? ({ kind: "text", text: "„Bergziege“" } as const)
         : ({ kind: "empty" } as const),
     picture: { kind: "empty" } as const,
+    chargen: name === "Anna Berg" ? ["Senior"] : [],
+    birthday:
+      name === "Anna Berg"
+        ? ({ kind: "on", day: "2026-12-26" } as const)
+        : name === "Jonas Klein"
+          ? ({ kind: "today" } as const)
+          : ({ kind: "none" } as const),
   };
 }
 
@@ -94,6 +101,9 @@ export const MembersByStatus = meta.story({
       canvas.getAllByRole("link", { name: "Anna Berg" })[0],
     ).toHaveAttribute("href", "/app/profile/1");
     await expect(canvas.getAllByText("„Bergziege“")[0]).toBeVisible();
+    await expect(canvas.getAllByText("Senior")[0]).toBeVisible();
+    await expect(canvas.getAllByText("Sa., 26.12.")[0]).toBeVisible();
+    await expect(canvas.getAllByText("Heute")[0]).toBeVisible();
   },
 });
 

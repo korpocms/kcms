@@ -39,4 +39,12 @@ export const sizes = styleVariants({
     blockSize: vars.size.avatarLarge,
     fontSize: vars.font.size.display,
   },
+  // The box sets the size and clips the corners, so no shape of its own.
+  fill: {
+    inlineSize: "100%",
+    blockSize: "100%",
+    borderRadius: 0,
+    fontSize: vars.font.size.display,
+    "@supports": { "(corner-shape: squircle)": { borderRadius: 0 } },
+  },
 });

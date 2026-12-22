@@ -8,4 +8,5 @@ export type IconColorRole =
   | "primary"
   | "danger"
   | "success"
+  | "warning"
   | "inherit";

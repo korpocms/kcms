@@ -214,6 +214,9 @@ export const membersMessages = defineCatalog({
       joinedUnknown: "Eintritt unbekannt",
       leftOn: (date: string): string => `Ausgetreten am ${date}`,
       diedOn: (date: string): string => `† ${date}`,
+      birthdayToday: "Heute",
+      birthday: "Geburtstag",
+      charge: "Charge",
     },
     statuses: {
       title: "Mitgliedsstatus",

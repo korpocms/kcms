@@ -28,7 +28,10 @@ type Person = PersonDirectory["people"][number];
  * statuses' order and sorted by last name. Those who left or died can be
  * shown only when the server included them.
  */
-export function useDirectoryViewModel(facade: MembersFacade) {
+export function useDirectoryViewModel(
+  facade: MembersFacade,
+  chargen: ReadonlyMap<string, readonly string[]>,
+) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
   const directory = useQuery(directoryQuery(facade));
   // ponytail: one request per photo; a list endpoint or /media/ when lists grow large.
@@ -50,7 +53,13 @@ export function useDirectoryViewModel(facade: MembersFacade) {
         : {
             kind: "loaded",
             scopes: scopesOf(directory.data, today()),
-            groups: directoryGroups(directory.data, filter, today(), pictures),
+            groups: directoryGroups(
+              directory.data,
+              filter,
+              today(),
+              pictures,
+              chargen,
+            ),
           },
   };
   return {
@@ -88,6 +97,7 @@ export function directoryGroups(
   filter: DirectoryFilter,
   day: string,
   pictures: ReadonlyMap<string, string | null>,
+  chargen: ReadonlyMap<string, readonly string[]>,
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
@@ -107,6 +117,13 @@ export function directoryGroups(
         ? ({ kind: "empty" } as const)
         : ({ kind: "text", text: person.nickname } as const),
     picture: textOrEmpty(pictures.get(person.id) ?? null),
+    chargen: chargen.get(person.id) ?? [],
+    birthday:
+      person.nextBirthday === null
+        ? ({ kind: "none" } as const)
+        : person.nextBirthday === day
+          ? ({ kind: "today" } as const)
+          : ({ kind: "on", day: person.nextBirthday } as const),
   });
   if (filter.grouping === "none") {
     return [{ id: "all", heading: { kind: "none" }, people: shown.map(entry) }];

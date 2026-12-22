@@ -1,11 +1,14 @@
-import type { ComponentProps, ReactElement } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
+import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import {
   OrgPersonGrid,
   type PersonGridGroup,
+  type PersonGridHighlight,
   type PersonGridPerson,
 } from "../../../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -59,8 +62,20 @@ export type DirectoryGroup = {
     readonly nickname: MaybeText;
     /** The photo as a data URL. */
     readonly picture: MaybeText;
+    /** The Chargen held in the current semester. */
+    readonly chargen: readonly string[];
+    readonly birthday: Birthday;
   }[];
 };
+
+/**
+ * A birthday within the coming week: today, on a later day YYYY-MM-DD,
+ * or none.
+ */
+export type Birthday =
+  | { readonly kind: "none" }
+  | { readonly kind: "today" }
+  | { readonly kind: "on"; readonly day: string };
 
 /**
  * A text that may be missing.
@@ -115,6 +130,7 @@ export function DirectoryView(props: Props): ReactElement {
             props.state.filter.scope,
             messages.directory,
           )}
+          controls={controls(props, messages.directory)}
         />
       }
       content={content(
@@ -154,7 +170,6 @@ function content(
             gridGroup(group, props, messages, format),
           )}
           emptyText={messages.empty}
-          filter={filterMenu(props, list.scopes, messages)}
         />
       );
   }
@@ -176,6 +191,7 @@ function gridGroup(
         pictureUrl: maybe(person.picture),
         href: props.profileHref(person.id),
         detail: detail(person, heading.kind, props.state.filter, messages),
+        highlights: highlights(person, messages, format),
       },
       person.mark,
       messages,
@@ -240,6 +256,47 @@ function joinedSince(
       return messages.joinedUnknown;
     case "year":
       return messages.joinedIn(joined.year);
+  }
+}
+
+function highlights(
+  person: DirectoryGroup["people"][number],
+  messages: Messages,
+  format: Format,
+): readonly PersonGridHighlight[] {
+  const chargen = person.chargen.map((name) => ({
+    id: `charge-${name}`,
+    glyph: glyphs.star,
+    glyphLabel: messages.charge,
+    tone: "primary" as const,
+    text: name,
+  }));
+  const birthday = person.birthday;
+  switch (birthday.kind) {
+    case "none":
+      return chargen;
+    case "today":
+      return [
+        ...chargen,
+        {
+          id: "birthday",
+          glyph: glyphs.cake,
+          glyphLabel: messages.birthday,
+          tone: "warning",
+          text: messages.birthdayToday,
+        },
+      ];
+    case "on":
+      return [
+        ...chargen,
+        {
+          id: "birthday",
+          glyph: glyphs.cake,
+          glyphLabel: messages.birthday,
+          tone: "warning",
+          text: format.date(day(birthday.day), "weekday"),
+        },
+      ];
   }
 }
 
@@ -315,11 +372,23 @@ function scopeDescription(scope: DirectoryScope, messages: Messages): string {
   }
 }
 
+// The filter waits for the counts of its scopes.
+function controls(props: Props, messages: Messages): ReactNode {
+  const list = props.state.list;
+  switch (list.kind) {
+    case "loading":
+    case "failed":
+      return undefined;
+    case "loaded":
+      return <AtomFilterMenu {...filterMenu(props, list.scopes, messages)} />;
+  }
+}
+
 function filterMenu(
   props: Props,
   scopes: Extract<DirectoryState["list"], { kind: "loaded" }>["scopes"],
   messages: Messages,
-): ComponentProps<typeof OrgPersonGrid>["filter"] {
+): ComponentProps<typeof AtomFilterMenu> {
   const filter = props.state.filter;
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {

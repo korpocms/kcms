@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { OrgPersonGrid } from "./org-person-grid.tsx";
 
 const meta = {
@@ -19,6 +20,22 @@ const meta = {
             nickname: "„Bergziege“",
             href: "#anna",
             detail: "Aktive",
+            highlights: [
+              {
+                id: "charge",
+                glyph: glyphs.star,
+                glyphLabel: "Charge",
+                tone: "primary",
+                text: "Senior",
+              },
+              {
+                id: "birthday",
+                glyph: glyphs.cake,
+                glyphLabel: "Geburtstag",
+                tone: "warning",
+                text: "Sa., 27.12.",
+              },
+            ],
           },
           { id: "2", name: "Jonas Klein", href: "#jonas", detail: "Aktive" },
         ],
@@ -43,21 +60,6 @@ const meta = {
         ],
       },
     ],
-    filter: {
-      label: "Filter",
-      sections: [
-        {
-          id: "group",
-          title: "Gruppieren",
-          selectedId: "status",
-          options: [
-            { id: "status", label: "Nach Status", onSelect: fn() },
-            { id: "none", label: "Nicht gruppieren", onSelect: fn() },
-          ],
-        },
-      ],
-      reset: { label: "Filter zurücksetzen", onReset: fn() },
-    },
   },
 } satisfies Meta<typeof OrgPersonGrid>;
 
@@ -73,6 +75,7 @@ export const Grouped: Story = {
     await expect(
       canvas.getAllByRole("link", { name: "Heiner Niehaus" })[0],
     ).toHaveAttribute("href", "#heiner");
+    await expect(canvas.getAllByText("Sa., 27.12.")[0]).toBeVisible();
   },
 };
 

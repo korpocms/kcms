@@ -89,3 +89,13 @@ export const Button: Story = {
     ).toHaveAttribute("href", "mailto:max@example.org");
   },
 };
+
+/** The name of a card; the card around it opens the link. */
+export const Card: Story = {
+  args: { appearance: "card", label: "Anna Berg", href: "#anna" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Anna Berg" })[0],
+    ).toHaveAttribute("href", "#anna");
+  },
+};

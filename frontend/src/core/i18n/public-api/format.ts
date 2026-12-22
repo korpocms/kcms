@@ -5,8 +5,11 @@ import { useLocale } from "./locale";
  * Formats values for display in the locale of the UI.
  */
 export type Format = {
-  /** A date in the short (20.12.26) or long (20. Dezember 2026) style. */
-  date(value: Date, style: "short" | "long"): string;
+  /**
+   * A date in the short (20.12.26), long (20. Dezember 2026), or weekday
+   * (So., 20.12.) style; weekday suits a day of the coming week.
+   */
+  date(value: Date, style: "short" | "long" | "weekday"): string;
   /** A date with its time in the short (20.12.26, 14:05) or long (20. Dezember 2026 um 14:05) style. */
   dateTime(value: Date, style: "short" | "long"): string;
   /** A number with the locale's separators. */
@@ -23,6 +26,11 @@ export function useFormat(): Format {
     const dates = {
       short: new Intl.DateTimeFormat(locale, { dateStyle: "short" }),
       long: new Intl.DateTimeFormat(locale, { dateStyle: "long" }),
+      weekday: new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        day: "2-digit",
+        month: "2-digit",
+      }),
     };
     const dateTimes = {
       short: new Intl.DateTimeFormat(locale, {
