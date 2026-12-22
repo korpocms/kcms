@@ -116,7 +116,11 @@ function item(
     dressCode: occurrence.dressCode,
     visibility: occurrence.isPublic ? "public" : "internal",
     isCancelled: occurrence.isCancelled,
-    isPast: Date.parse(occurrence.endsAt) < Date.parse(now),
+    // An all-day event ends at the start of its last day, so it is past
+    // only once that day is over.
+    isPast: occurrence.isAllDay
+      ? dayOf(occurrence.endsAt, timeZone) < dayOf(now, timeZone)
+      : Date.parse(occurrence.endsAt) < Date.parse(now),
     abbreviation: occurrence.obligation?.abbreviation ?? "",
   };
 }
