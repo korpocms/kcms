@@ -49,3 +49,29 @@ To revert:
    ```
 
 Run `actionlint .github/workflows/*.yml` before pushing the revert.
+
+## Update the Demo After Every Release
+
+Added 2026-12-22.
+
+The job `demo` of the `Release` workflow makes the demo instance install
+each release right after it is published (`tools/release/README.md`,
+"Demo instance"). Together with the entry above, every push to `main`
+that passes CI reaches `https://demo.korpocms.de` within minutes. The job
+itself is not temporary; its setup for the sprint is:
+
+-   The repository variable `KCMS_DEMO_URL` is `https://demo.korpocms.de`.
+-   The environment `demo` holds the secrets `KCMS_DEMO_EMAIL` and
+    `KCMS_DEMO_PASSWORD` of an account on the demo instance that holds
+    `system.jobs.run` and `system.info.read`.
+
+To turn it off:
+
+1. Delete the repository variable `KCMS_DEMO_URL`. The job is skipped
+   from the next release on, and the demo updates itself at its next
+   update check instead.
+2. Delete both secrets from the environment `demo`, and the account from
+   the demo instance.
+
+Reverting the entry above alone keeps this job: it then updates the demo
+after every tagged release.
