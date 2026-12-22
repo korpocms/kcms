@@ -8,6 +8,7 @@ use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
+use Kcms\App\Workflows\AccessActivityUserNames;
 use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
@@ -738,16 +739,19 @@ final class Kernel implements Entry
 
     /**
      * The Activity facade, or null while no database is configured. It
-     * reads the log through the reader of the log table (ADR 035).
+     * reads the log through the reader of the log table (ADR 035) and the
+     * names of the users who caused entries through the Access facade.
      */
     public function activity(): ?ActivityFacade
     {
         $persistence = $this->persistence();
+        $access = $this->access();
 
-        return null === $persistence ? null : $this->activity ??= new ActivityFacade(
+        return null === $persistence || null === $access ? null : $this->activity ??= new ActivityFacade(
             new DatabaseLogReader($persistence),
             $this->security(),
             $this->log()->channel('activity'),
+            new AccessActivityUserNames($access),
         );
     }
 

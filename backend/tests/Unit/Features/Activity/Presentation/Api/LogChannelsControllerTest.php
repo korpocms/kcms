@@ -13,6 +13,7 @@ use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Presentation\Api\Controllers\LogChannelsController;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Activity\Fakes\FixedUserNames;
 use Kcms\Tests\Unit\Features\Activity\Fakes\InMemoryLogReader;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -69,7 +70,7 @@ final class LogChannelsControllerTest extends TestCase
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
-        $controller = new LogChannelsController(new ActivityFacade($reader, $security, new NullLogger()));
+        $controller = new LogChannelsController(new ActivityFacade($reader, $security, new NullLogger(), new FixedUserNames()));
 
         return $controller->handle(new Request('POST', '/api/v1/activity.log.channels', ['content-type' => 'application/json'], json_encode((object) $body, JSON_THROW_ON_ERROR)));
     }

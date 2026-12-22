@@ -151,6 +151,6 @@ function row(entry: ActivityLogEntry): LogRow {
     actor:
       entry.actor === null
         ? { kind: "system" }
-        : { kind: "user", id: entry.actor },
+        : { kind: "user", id: entry.actor.id },
   };
 }

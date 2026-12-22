@@ -17,8 +17,10 @@ final readonly class LogEntry implements \JsonSerializable
         public string $level,
         public string $channel,
         public string $message,
+        public string $context,
         public ?string $event,
-        public ?string $actor,
+        public ?string $params,
+        public ?LogEntryActor $actor,
         public string $correlation,
         public string $expiresAt,
     ) {}
@@ -31,7 +33,9 @@ final readonly class LogEntry implements \JsonSerializable
         $data->level = $this->level;
         $data->channel = $this->channel;
         $data->message = $this->message;
+        $data->context = $this->context;
         $data->event = $this->event;
+        $data->params = $this->params;
         $data->actor = $this->actor;
         $data->correlation = $this->correlation;
         $data->expiresAt = $this->expiresAt;

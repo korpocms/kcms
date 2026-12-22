@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\RequestViolation;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\LogDenied;
 use Kcms\Features\Activity\Domain\PublicApi\LogEntryView;
@@ -19,6 +20,7 @@ use Kcms\Features\Activity\Domain\PublicApi\LogLevel;
 use Kcms\Features\Activity\Domain\PublicApi\LogUnavailable;
 use Kcms\Features\Activity\Presentation\Api\Models\HydrateLogListRequestFailure;
 use Kcms\Features\Activity\Presentation\Api\Models\LogEntry;
+use Kcms\Features\Activity\Presentation\Api\Models\LogEntryActor;
 use Kcms\Features\Activity\Presentation\Api\Models\LogListRequestHydrator;
 use Kcms\Features\Activity\Presentation\Api\Models\LogPage;
 
@@ -81,11 +83,34 @@ final readonly class LogListController implements OperationHandler
             $entry->level->value,
             $entry->channel,
             $entry->message,
+            self::json($entry->context),
             $entry->event,
-            $entry->actor,
+            null === $entry->params ? null : self::json($entry->params),
+            null === $entry->actor ? null : new LogEntryActor($entry->actor->id, $entry->actor->name),
             $entry->correlation,
             $entry->expiresAt->format(\DateTimeInterface::ATOM),
         );
+    }
+
+    /**
+     * The values as a JSON object for reading, indented by two spaces.
+     * They are text on the wire because their shape is free, and ADR 029
+     * allows only objects with a fixed shape.
+     *
+     * @param array<string, mixed> $values
+     */
+    private static function json(array $values): string
+    {
+        // Partial output writes 0 for a number JSON cannot hold, such as an
+        // infinite one a damaged row decoded to, so the entry stays readable.
+        $json = json_encode((object) $values, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        if (false === $json) {
+            throw new Unrecoverable('values decoded from JSON always encode with partial output');
+        }
+
+        // json_encode indents by four spaces; strings never span lines, so
+        // every leading space is indentation.
+        return preg_replace_callback('/^(?: {4})+/m', static fn (array $indent): string => str_repeat(' ', intdiv(strlen($indent[0]), 2)), $json) ?? throw new Unrecoverable('the indentation pattern is valid');
     }
 
     private static function time(string $timestamp): ?\DateTimeImmutable

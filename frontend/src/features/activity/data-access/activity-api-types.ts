@@ -58,10 +58,19 @@ export interface components {
       /** @description The writer, such as a core module, a feature, frontend, or plugin:<id>. */
       readonly channel: string;
       readonly message: string;
+      /** @description The values of the entry as a JSON object, pretty-printed with an indentation of two spaces. It is text because its shape is free: each message has its own values. */
+      readonly context: string;
       /** @description The event code of an activity entry, or null. */
       readonly event: string | null;
-      /** @description The user ID of the person who caused the entry, or null. */
-      readonly actor: string | null;
+      /** @description The parameters of an activity entry as a JSON object, pretty-printed like context, or null for other entries. */
+      readonly params: string | null;
+      /** @description The person who caused the entry, or null for the system. */
+      readonly actor: {
+        /** @description The user ID. */
+        readonly id: string;
+        /** @description The display name of the user, or null if the user was deleted or the names could not be read. */
+        readonly name: string | null;
+      } | null;
       /** @description The ID of the request or job that wrote the entry. */
       readonly correlation: string;
       /**

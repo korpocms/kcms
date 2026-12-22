@@ -10,8 +10,10 @@ use Kcms\Core\Logging\PublicApi\StoredLogEntry;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Activity\Domain\Internal\ResolveNamesFailure;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
+use Kcms\Features\Activity\Domain\PublicApi\Actor;
 use Kcms\Features\Activity\Domain\PublicApi\ChannelsDenied;
 use Kcms\Features\Activity\Domain\PublicApi\ChannelsUnavailable;
 use Kcms\Features\Activity\Domain\PublicApi\LogDenied;
@@ -20,10 +22,13 @@ use Kcms\Features\Activity\Domain\PublicApi\LogFilter;
 use Kcms\Features\Activity\Domain\PublicApi\LogLevel;
 use Kcms\Features\Activity\Domain\PublicApi\LogPage;
 use Kcms\Features\Activity\Domain\PublicApi\LogUnavailable;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Activity\Fakes\FixedUserNames;
 use Kcms\Tests\Unit\Features\Activity\Fakes\InMemoryLogReader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 /**
@@ -36,6 +41,9 @@ use Psr\Log\NullLogger;
  */
 final class ActivityFacadeTest extends TestCase
 {
+    /** The actor of the entries with even IDs that InMemoryLogReader writes. */
+    private const string ANNA = '3f1c2a9e-0000-4000-8000-000000000001';
+
     public function testEveryMethodIsProtected(): void
     {
         $methods = [];
@@ -123,7 +131,7 @@ final class ActivityFacadeTest extends TestCase
 
     public function testEntriesKeepTheirValues(): void
     {
-        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(2, 'critical')))->log(new LogFilter(LogLevel::Debug), null);
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(2, 'critical')), names: new FixedUserNames([self::ANNA => 'Anna Alt']))->log(new LogFilter(LogLevel::Debug), null);
 
         self::assertInstanceOf(LogPage::class, $page);
         self::assertEquals(new LogEntryView(
@@ -135,11 +143,55 @@ final class ActivityFacadeTest extends TestCase
             ['operation' => 'v1/members.get'],
             null,
             null,
-            '3f1c2a9e-0000-4000-8000-000000000001',
+            new Actor('3f1c2a9e-0000-4000-8000-000000000001', 'Anna Alt'),
             str_repeat('c', 32),
             new \DateTimeImmutable('2027-03-22T10:00:00+00:00'),
         ), $page->entries[0]);
         self::assertNull($page->entries[1]->actor);
+    }
+
+    public function testTheNamesOfAPageAreResolvedInOneCall(): void
+    {
+        $names = new FixedUserNames([self::ANNA => 'Anna Alt']);
+
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(6)), names: $names)->log(new LogFilter(LogLevel::Warning), null);
+
+        self::assertInstanceOf(LogPage::class, $page);
+        self::assertSame([[self::ANNA]], $names->calls);
+        self::assertEquals(
+            [new Actor(self::ANNA, 'Anna Alt'), null, new Actor(self::ANNA, 'Anna Alt'), null, new Actor(self::ANNA, 'Anna Alt'), null],
+            array_map(static fn (LogEntryView $entry): ?Actor => $entry->actor, $page->entries),
+        );
+    }
+
+    public function testAPageWithoutActorsAsksForNoNames(): void
+    {
+        $names = new FixedUserNames([self::ANNA => 'Anna Alt']);
+
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(1)), names: $names)->log(new LogFilter(LogLevel::Warning), null);
+
+        self::assertInstanceOf(LogPage::class, $page);
+        self::assertSame([], $names->calls);
+    }
+
+    public function testADeletedUserHasNoName(): void
+    {
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(2)), names: new FixedUserNames(['someone-else' => 'Ben Berg']))->log(new LogFilter(LogLevel::Warning), null);
+
+        self::assertInstanceOf(LogPage::class, $page);
+        self::assertEquals(new Actor(self::ANNA, null), $page->entries[0]->actor);
+    }
+
+    public function testAFailedNameLookupKeepsThePageWithoutNames(): void
+    {
+        $logger = new RecordingLogger();
+
+        $page = self::facade(new InMemoryLogReader(InMemoryLogReader::entries(4)), names: new FixedUserNames([self::ANNA => 'Anna Alt'], unavailable: true), logger: $logger)->log(new LogFilter(LogLevel::Warning), null);
+
+        self::assertInstanceOf(LogPage::class, $page);
+        self::assertCount(4, $page->entries);
+        self::assertEquals([new Actor(self::ANNA, null), new Actor(self::ANNA, null)], [$page->entries[0]->actor, $page->entries[2]->actor]);
+        self::assertSame([['level' => 'warning', 'message' => 'Actor names not resolved', 'context' => ['failure' => ResolveNamesFailure::NamesUnavailable]]], $logger->records);
     }
 
     public function testAnUnreadableLogMakesTheLogUnavailable(): void
@@ -174,11 +226,11 @@ final class ActivityFacadeTest extends TestCase
         self::assertSame(ChannelsUnavailable::LogUnreadable, $channels);
     }
 
-    private static function facade(InMemoryLogReader $reader, ?Principal $principal = null): ActivityFacade
+    private static function facade(InMemoryLogReader $reader, ?Principal $principal = null, ?FixedUserNames $names = null, ?LoggerInterface $logger = null): ActivityFacade
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
 
-        return new ActivityFacade($reader, $security, new NullLogger());
+        return new ActivityFacade($reader, $security, $logger ?? new NullLogger(), $names ?? new FixedUserNames());
     }
 }

@@ -6,9 +6,11 @@ namespace Kcms\Features\Activity\Domain\PublicApi;
 
 use Kcms\Core\Logging\PublicApi\LogReader;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Activity\Domain\Extensions\UserNames;
 use Kcms\Features\Activity\Domain\Internal\Assembly\ActivityAssembly;
 use Kcms\Features\Activity\Domain\Internal\ListChannelsFailure;
 use Kcms\Features\Activity\Domain\Internal\ReadPageFailure;
+use Kcms\Features\Activity\Domain\Internal\ResolveNamesFailure;
 use Kcms\Features\Activity\Domain\Model\Entry;
 use Kcms\Features\Activity\Domain\Model\EntryFilter;
 use Kcms\Features\Activity\Domain\Model\Level;
@@ -17,21 +19,28 @@ use Psr\Log\LoggerInterface;
 /**
  * The log of ADR 035 for administrators: the technical view, which lists
  * the stored entries for troubleshooting. Entries are read through the
- * reader of core Logging that App/Composition passes in.
+ * reader of core Logging that App/Composition passes in, and the names
+ * of the users who caused them through UserNames when they are shown.
  */
 final class ActivityFacade
 {
     private ?ActivityAssembly $assembly = null;
 
+    /**
+     * @param UserNames $userNames the names of the users who caused entries, from the feature that owns accounts
+     */
     public function __construct(
         private readonly LogReader $reader,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly UserNames $userNames,
     ) {}
 
     /**
      * A page of the technical log, newest first, at most 50 entries. The
-     * next page starts before next of this one.
+     * next page starts before next of this one. Each actor carries the
+     * name of the user; if the names cannot be read, the page comes
+     * without them, because the log must stay readable.
      *
      * @param null|int $before the id the page starts before, or null for the newest entries
      */
@@ -55,7 +64,9 @@ final class ActivityFacade
             };
         }
 
-        return new LogPage(array_map(self::view(...), $page->entries), $page->next);
+        $names = $this->actorNames($page->entries);
+
+        return new LogPage(array_map(static fn (Entry $entry): LogEntryView => self::view($entry, $names), $page->entries), $page->next);
     }
 
     /**
@@ -95,7 +106,31 @@ final class ActivityFacade
         };
     }
 
-    private static function view(Entry $entry): LogEntryView
+    /**
+     * The names of the actors of the entries, by user ID, or none if they
+     * cannot be read; that failure is only logged.
+     *
+     * @param list<Entry> $entries
+     *
+     * @return array<string, string>
+     */
+    private function actorNames(array $entries): array
+    {
+        $actors = array_values(array_filter(array_map(static fn (Entry $entry): ?string => $entry->actor, $entries), static fn (?string $actor): bool => null !== $actor));
+        $names = $this->assembly()->actorNames()->resolve($actors);
+        if ($names instanceof ResolveNamesFailure) {
+            $this->logger->warning('Actor names not resolved', ['failure' => $names]);
+
+            return [];
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param array<string, string> $names the names of the actors, by user ID
+     */
+    private static function view(Entry $entry, array $names): LogEntryView
     {
         return new LogEntryView(
             $entry->id,
@@ -115,7 +150,7 @@ final class ActivityFacade
             $entry->context,
             $entry->event,
             $entry->params,
-            $entry->actor,
+            null === $entry->actor ? null : new Actor($entry->actor, $names[$entry->actor] ?? null),
             $entry->correlation,
             $entry->expiresAt,
         );
@@ -123,6 +158,6 @@ final class ActivityFacade
 
     private function assembly(): ActivityAssembly
     {
-        return $this->assembly ??= new ActivityAssembly($this->reader, $this->logger);
+        return $this->assembly ??= new ActivityAssembly($this->reader, $this->logger, $this->userNames);
     }
 }

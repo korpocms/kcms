@@ -7,12 +7,14 @@ namespace Kcms\Tests\Unit\Features\Activity\Presentation\Api;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ReadLogFailure;
+use Kcms\Core\Logging\PublicApi\StoredLogEntry;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
 use Kcms\Features\Activity\Presentation\Api\Controllers\LogListController;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
+use Kcms\Tests\Unit\Features\Activity\Fakes\FixedUserNames;
 use Kcms\Tests\Unit\Features\Activity\Fakes\InMemoryLogReader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -44,8 +46,10 @@ final class LogListControllerTest extends TestCase
             'level' => 'warning',
             'channel' => 'http',
             'message' => 'Request failed',
+            'context' => "{\n  \"operation\": \"v1/members.get\"\n}",
             'event' => null,
-            'actor' => '3f1c2a9e-0000-4000-8000-000000000001',
+            'params' => null,
+            'actor' => ['id' => '3f1c2a9e-0000-4000-8000-000000000001', 'name' => 'Anna Alt'],
             'correlation' => str_repeat('c', 32),
             'expiresAt' => '2027-03-22T10:00:00+00:00',
         ], $body['entries'][0]);
@@ -53,6 +57,59 @@ final class LogListControllerTest extends TestCase
         self::assertSame('2026-12-15T10:00:00+00:00', $query->from?->format(\DATE_ATOM));
         self::assertNull($query->to);
         self::assertSame('http', $query->channel);
+    }
+
+    public function testContextAndParamsAreIndentedJsonText(): void
+    {
+        $reader = new InMemoryLogReader([new StoredLogEntry(
+            1,
+            new \DateTimeImmutable('2026-12-22T10:00:00+00:00'),
+            'info',
+            'members',
+            'Member renamed',
+            ['member' => 'm-1', 'path' => '/members/m-1', 'changes' => ['fields' => ['name', 'status'], 'counts' => []]],
+            'members.renamed',
+            ['from' => 'Müller'],
+            null,
+            str_repeat('c', 32),
+            new \DateTimeImmutable('2027-03-22T10:00:00+00:00'),
+        ), new StoredLogEntry(
+            2,
+            new \DateTimeImmutable('2026-12-22T10:01:00+00:00'),
+            'info',
+            'http',
+            'Request served',
+            [],
+            null,
+            null,
+            'b41e0000-0000-4000-8000-000000009a07',
+            str_repeat('d', 32),
+            new \DateTimeImmutable('2027-03-22T10:01:00+00:00'),
+        )]);
+
+        $entries = self::body(self::handle($reader, ['minLevel' => 'debug']))['entries'];
+
+        self::assertIsArray($entries);
+        self::assertIsArray($entries[1]);
+        self::assertSame(<<<'JSON'
+            {
+              "member": "m-1",
+              "path": "/members/m-1",
+              "changes": {
+                "fields": [
+                  "name",
+                  "status"
+                ],
+                "counts": []
+              }
+            }
+            JSON, $entries[1]['context']);
+        self::assertSame("{\n  \"from\": \"Müller\"\n}", $entries[1]['params']);
+        self::assertNull($entries[1]['actor']);
+        self::assertIsArray($entries[0]);
+        self::assertSame('{}', $entries[0]['context']);
+        self::assertNull($entries[0]['params']);
+        self::assertSame(['id' => 'b41e0000-0000-4000-8000-000000009a07', 'name' => null], $entries[0]['actor'], 'A user without a name was deleted.');
     }
 
     public function testTheLastPageHasNoNext(): void
@@ -122,7 +179,7 @@ final class LogListControllerTest extends TestCase
     {
         $security = new Security(new NullLogger());
         $security->authenticate($principal ?? Principal::user(TestUserReference::of('u-1'), [ActivityPermission::ReadLog->value]));
-        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger()));
+        $controller = new LogListController(new ActivityFacade($reader, $security, new NullLogger(), new FixedUserNames(['3f1c2a9e-0000-4000-8000-000000000001' => 'Anna Alt'])));
 
         return $controller->handle(new Request('POST', '/api/v1/activity.log.list', ['content-type' => 'application/json'], json_encode((object) $body, JSON_THROW_ON_ERROR)));
     }

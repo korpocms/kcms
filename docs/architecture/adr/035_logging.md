@@ -231,6 +231,16 @@ expired entries; the retention is configurable.
     entries, from which the channel filter is chosen.
 -   **Channels:** the API operation `v1/activity.log.channels` lists
     those channels for the channel filter; it needs `activity.log.read`.
+-   **Values as text:** `v1/activity.log.list` sends the `context` and
+    `params` of an entry as JSON text, indented by two spaces, because
+    ADR 029 allows only objects with a fixed schema and their shape is
+    free.
+-   **Names:** each entry of a page carries its actor as user ID and
+    display name. The `Activity` feature reads the names of a page in one
+    call through its extension port `UserNames`, which `App/Workflows`
+    implements with the `Access` facade. A deleted user has no name. If
+    the names cannot be read, the page comes without them and the failure
+    is logged; names never enter the entries themselves.
 -   **Paging:** entries are listed newest first, by descending ID, 50 per
     page. The next page is read with `before` set to the ID of the last
     entry of the previous one (keyset paging), so entries written
@@ -351,6 +361,11 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Send context and        Project stakeholders
+                          params as JSON text;
+                          show actors with their
+                          display names
+
   2026-12-22              List the channels of    Project stakeholders
                           the log through
                           v1/activity.log.channels

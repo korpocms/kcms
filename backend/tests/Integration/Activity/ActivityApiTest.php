@@ -89,6 +89,29 @@ final class ActivityApiTest extends DatabaseTestCase
         self::assertNull($second['next']);
     }
 
+    public function testEntriesCarryTheirContextAsTextAndTheirActorsByName(): void
+    {
+        $anna = $this->persistence->connection()->fetchOne('SELECT id FROM access_user WHERE email = ?', [self::EMAIL]);
+        self::assertIsString($anna);
+        $deleted = 'b41e0000-0000-4000-8000-000000009a07';
+        self::assertNull(new DatabaseLogSink($this->persistence)->write([
+            $this->entry('warning', 'By the system'),
+            $this->entry('warning', 'By a deleted user', $deleted),
+            $this->entry('warning', 'By Anna', $anna, 'members.renamed', ['member' => 'm-1']),
+        ]));
+
+        $entries = self::body($this->call('v1/activity.log.list', ['minLevel' => 'warning', 'channel' => $this->channel], $this->login()))['entries'];
+
+        self::assertIsList($entries);
+        self::assertSame([
+            ['By Anna', ['id' => $anna, 'name' => 'Anna'], 'members.renamed', "{\n  \"member\": \"m-1\"\n}"],
+            ['By a deleted user', ['id' => $deleted, 'name' => null], null, null],
+            ['By the system', null, null, null],
+        ], array_map(static fn (mixed $entry): array => is_array($entry) ? [$entry['message'], $entry['actor'], $entry['event'], $entry['params']] : [], $entries));
+        self::assertIsArray($entries[0]);
+        self::assertSame("{\n  \"operation\": \"v1/members.get\"\n}", $entries[0]['context']);
+    }
+
     public function testAnAdministratorListsTheChannels(): void
     {
         self::assertNull(new DatabaseLogSink($this->persistence)->write([$this->entry('warning', 'Entry')]));
@@ -126,7 +149,10 @@ final class ActivityApiTest extends DatabaseTestCase
         self::assertSame(400, $this->call('v1/activity.log.list', ['minLevel' => 'fatal'], $this->login())->status);
     }
 
-    private function entry(string $level, string $message): LogEntry
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function entry(string $level, string $message, ?string $actor = null, ?string $event = null, array $params = []): LogEntry
     {
         return new LogEntry(
             new \DateTimeImmutable(),
@@ -134,9 +160,9 @@ final class ActivityApiTest extends DatabaseTestCase
             $this->channel,
             $message,
             ['operation' => 'v1/members.get'],
-            null,
-            [],
-            null,
+            $event,
+            $params,
+            $actor,
             str_repeat('0', 32),
             new \DateTimeImmutable('+90 days'),
         );

@@ -37,12 +37,25 @@ export type LogRecord = {
   readonly channel: string;
   /** Fixed English text without values. */
   readonly message: string;
+  /** The values of the entry as a JSON object, indented by two spaces. */
+  readonly context: string;
   /** The event code of an activity entry, or null. */
   readonly event: string | null;
-  /** The user ID of the person who caused the entry, or null. */
-  readonly actor: string | null;
+  /** The parameters of an activity entry as JSON like context, or null. */
+  readonly params: string | null;
+  /** The person who caused the entry, or null for the system. */
+  readonly actor: LogActorRecord | null;
   readonly correlation: string;
   readonly expiresAt: Date;
+};
+
+/**
+ * The user who caused a log entry.
+ */
+export type LogActorRecord = {
+  readonly id: string;
+  /** The display name, or null if the user was deleted. */
+  readonly name: string | null;
 };
 
 /**
