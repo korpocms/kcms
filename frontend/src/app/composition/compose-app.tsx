@@ -7,6 +7,9 @@ import { AccessPermission } from "../../features/access/domain/public-api/access
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
+import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
+import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
+import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
@@ -35,6 +38,7 @@ export function composeApp(): ReactElement {
   const kartellverbandFacade = createKartellverbandFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const eventsFacade = createEventsFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -62,6 +66,10 @@ export function composeApp(): ReactElement {
             administersUsers: session.permissions.includes(
               AccessPermission.AdministerUsers,
             ),
+            viewsEvents: session.permissions.includes(EventsPermission.View),
+            managesEvents: session.permissions.includes(
+              EventsPermission.Manage,
+            ),
           };
     },
     signOut: async () => {
@@ -81,11 +89,13 @@ export function composeApp(): ReactElement {
           <KartellverbandFacadeProvider facade={kartellverbandFacade}>
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
-                <App
-                  router={router}
-                  queryClient={queryClient}
-                  colorScheme={colorScheme}
-                />
+                <EventsFacadeProvider facade={eventsFacade}>
+                  <App
+                    router={router}
+                    queryClient={queryClient}
+                    colorScheme={colorScheme}
+                  />
+                </EventsFacadeProvider>
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>
           </KartellverbandFacadeProvider>

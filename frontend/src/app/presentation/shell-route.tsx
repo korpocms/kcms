@@ -30,6 +30,7 @@ export function ShellRoute(): ReactElement {
         messages.manage,
         isCurrent,
         openRegistrations,
+        user.managesEvents,
       )}
       onSignOut={signOutNow}
       content={<Outlet />}

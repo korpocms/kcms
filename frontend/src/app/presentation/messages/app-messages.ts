@@ -21,15 +21,21 @@ export const appMessages = defineCatalog({
     },
     settings: {
       title: "Einstellungen",
-      description: "Diese Einstellungen gelten nur in diesem Browser.",
+      description: "Deine Einstellungen für die Anwendung.",
       appearance: {
         title: "Darstellung",
-        description: "Wähle, ob die Anwendung hell oder dunkel erscheint.",
+        description:
+          "Wähle, ob die Anwendung hell oder dunkel erscheint. Gilt nur in diesem Browser.",
         label: "Design",
         system: "Wie das System",
         systemDescription: "Folgt der Einstellung deines Geräts.",
         light: "Hell",
         dark: "Dunkel",
+      },
+      calendar: {
+        title: "Kalender abonnieren",
+        description:
+          "Die Termine in Apple Kalender, Google Kalender oder Outlook. Änderungen kommen beim nächsten Abruf an.",
       },
     },
     manage: {
@@ -37,6 +43,8 @@ export const appMessages = defineCatalog({
       statuses: "Status",
       semesters: "Semester",
       positions: "Funktionsträger",
+      events: "Termine",
+      obligations: "Verbindlichkeiten",
       users: "Benutzer",
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>

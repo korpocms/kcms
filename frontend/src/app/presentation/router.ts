@@ -12,7 +12,9 @@ import { ErrorRoute } from "./error-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
+  ManageEventsRoute,
   ManageMembersRoute,
+  ManageObligationsRoute,
   ManagePositionsRoute,
   ManageRegistrationsRoute,
   ManageSemestersRoute,
@@ -37,6 +39,10 @@ export type AppUser = {
   readonly managesGroupPermissions: boolean;
   /** Whether they may block accounts and grant administration. */
   readonly administersUsers: boolean;
+  /** Whether they may see internal events, so they get a personal calendar feed. */
+  readonly viewsEvents: boolean;
+  /** Whether they may change events and Verbindlichkeiten. */
+  readonly managesEvents: boolean;
 };
 
 /**
@@ -179,8 +185,8 @@ const settingsRoute = createRoute({
 });
 
 /**
- * The management of members, statuses, semesters, positions, accounts,
- * and registration requests (PRD 005). Its start page is the member list.
+ * The management of members, statuses, semesters, positions, events,
+ * Verbindlichkeiten, accounts, and registration requests (PRD 005, 007). Its start page is the member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -225,6 +231,18 @@ const managePositionsRoute = createRoute({
   component: ManagePositionsRoute,
 });
 
+const manageEventsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/events",
+  component: ManageEventsRoute,
+});
+
+const manageObligationsRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/obligations",
+  component: ManageObligationsRoute,
+});
+
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -254,6 +272,8 @@ const routeTree = rootRoute.addChildren([
       manageStatusesRoute,
       manageSemestersRoute,
       managePositionsRoute,
+      manageEventsRoute,
+      manageObligationsRoute,
       manageUsersRoute,
       manageRegistrationsRoute,
     ]),

@@ -1,0 +1,188 @@
+import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+
+const MONTHS = [
+  "Januar",
+  "Februar",
+  "März",
+  "April",
+  "Mai",
+  "Juni",
+  "Juli",
+  "August",
+  "September",
+  "Oktober",
+  "November",
+  "Dezember",
+];
+
+/**
+ * The texts of the Events feature's screens.
+ */
+export const eventsMessages = defineCatalog({
+  "de-DE": {
+    common: {
+      loading: "Wird geladen …",
+      loadFailed: "Die Daten konnten nicht geladen werden.",
+      saved: "Gespeichert.",
+      deleted: "Gelöscht.",
+      duplicated: "Dupliziert.",
+      skipped: "Der Termin fällt aus.",
+      refused:
+        "Das ging nicht: Der Eintrag existiert nicht mehr oder wurde geändert.",
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      titleMissing: "Bitte gib einen Titel an.",
+      endsBeforeStart: "Der Termin endet vor seinem Beginn.",
+      invalidRecurrence: "Die Wiederholung endet vor dem Beginn des Termins.",
+      outsideSeries: "An diesem Tag findet der Termin nicht statt.",
+      inUse:
+        "Diese Verbindlichkeit wird noch von Terminen verwendet und lässt sich nicht löschen.",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      edit: "Bearbeiten",
+      delete: "Löschen",
+      dangerZone: "Gefahrenbereich",
+      nothingSelectedTitle: "Nichts ausgewählt",
+      nothingSelectedMessage:
+        "Wähle links einen Eintrag oder lege einen neuen an.",
+      dateInvalid: "Bitte gib ein vollständiges Datum an.",
+      dateTimeInvalid: "Bitte gib Datum und Uhrzeit an.",
+    },
+    time: {
+      weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+      oClock: "Uhr",
+      sharp: "s.t.",
+      academic: "c.t.",
+      allDay: "ganztägig",
+      until: "bis",
+    },
+    events: {
+      title: "Termine",
+      description:
+        "Das Semesterprogramm: Kneipen, Convente, Stammtische und alles andere.",
+      create: "Neuer Termin",
+      list: "Termine",
+      empty: "Keine Termine.",
+      semester: "Semester",
+      allSemesters: "Alle Termine",
+      search: "Suchen",
+      monthTitle: (month: number, year: number): string =>
+        `${MONTHS[month - 1]} ${year}`,
+      newTitle: "Neuer Termin",
+      editTitle: "Termin bearbeiten",
+      titleField: "Titel",
+      startsAt: "Beginn",
+      endsAt: "Ende",
+      allDay: "Ganztägig",
+      location: "Ort",
+      dressCode: "Dresscode",
+      dressCodes: [
+        "Zivil",
+        "Zivil mit Band",
+        "Kleines Couleur",
+        "Vollcouleur",
+        "Festlich",
+      ],
+      address: "Adresse",
+      addressHint:
+        "Leer lassen für das Verbindungshaus. Kalender-Apps zeigen damit eine Karte.",
+      house: "Verbindungshaus",
+      descriptionField: "Beschreibung",
+      obligation: "Verbindlichkeit",
+      visibility: "Sichtbarkeit",
+      internal: "Intern",
+      public: "Öffentlich",
+      internalText: "Intern – nur für Mitglieder",
+      publicText: "Öffentlich – für alle auf der Website",
+      publicBadge: "öffentlich",
+      cancelledBadge: "abgesagt",
+      cancelled: "Termin abgesagt",
+      cancelledHint:
+        "Der Termin bleibt sichtbar und in abonnierten Kalendern steht „Abgesagt:“ vor dem Titel. Zum Entfernen den Termin löschen.",
+      addRepetition: "Wiederholung hinzufügen",
+      removeRepetition: "Wiederholung entfernen",
+      frequency: "Rhythmus",
+      daily: "Täglich",
+      weekly: "Wöchentlich",
+      monthly: "Monatlich",
+      interval: "Alle",
+      intervalHint: {
+        daily: "Tage",
+        weekly: "Wochen",
+        monthly: "Monate",
+      },
+      intervalInvalid: "Bitte gib eine ganze Zahl ab 1 an.",
+      until: "Bis",
+      repetition: "Wiederholung",
+      repetitionText: (
+        frequency: "daily" | "weekly" | "monthly",
+        interval: number,
+        until: string,
+      ): string => {
+        const every = {
+          daily: ["Täglich", "Tage"],
+          weekly: ["Wöchentlich", "Wochen"],
+          monthly: ["Monatlich", "Monate"],
+        }[frequency];
+        return interval === 1
+          ? `${every[0]} bis ${until}`
+          : `Alle ${interval} ${every[1]} bis ${until}`;
+      },
+      skippedDates: "Fällt aus",
+      details: "Termin",
+      when: "Wann",
+      page: "Seite",
+      pageText: (path: string): string => `${path} (automatisch)`,
+      actions: (title: string): string => `Aktionen für ${title}`,
+      duplicate: "Duplizieren",
+      skip: "Einzelnen Termin ausfallen lassen",
+      skipTitle: "Einzelnen Termin ausfallen lassen",
+      skipDescription:
+        "Der Termin fällt an diesem Tag aus; die übrige Serie bleibt.",
+      skipDate: "Datum",
+      skipSubmit: "Ausfallen lassen",
+      deleteTitle: "Termin löschen?",
+      deleteDescription: (title: string): string =>
+        `„${title}“ wird mit allen Wiederholungen gelöscht. Das lässt sich nicht rückgängig machen. Um ihn sichtbar abzusagen, bearbeite ihn stattdessen.`,
+    },
+    obligations: {
+      title: "Verbindlichkeiten",
+      description:
+        "Wie verbindlich ein Termin ist. Das Kürzel steht bei jedem Termin.",
+      list: "Verbindlichkeiten, zum Sortieren ziehen",
+      empty: "Noch keine Verbindlichkeiten.",
+      create: "Neue Verbindlichkeit",
+      newTitle: "Neue Verbindlichkeit",
+      editTitle: "Verbindlichkeit bearbeiten",
+      details: "Verbindlichkeit",
+      displayName: "Name",
+      nameMissing: "Bitte gib einen Namen an.",
+      abbreviation: "Kürzel",
+      abbreviationHint: "Steht bei jedem Termin, etwa ho für hochoffiziell.",
+      abbreviationMissing: "Bitte gib ein Kürzel an.",
+      delete: "Verbindlichkeit löschen",
+      deleteHint: "Lässt sich nur löschen, solange kein Termin sie verwendet.",
+      deleteTitle: "Verbindlichkeit löschen?",
+      deleteDescription: (name: string): string =>
+        `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
+    },
+    feeds: {
+      personal: "Persönlicher Kalender",
+      personalHint:
+        "Alle Termine, die du sehen darfst, auch die internen. Gib den Link nicht weiter.",
+      personalHidden: (since: string): string =>
+        `Dein persönlicher Link besteht seit ${since}. Er wird nur einmal angezeigt; erneuere ihn, um einen neuen zu sehen.`,
+      public: "Öffentlicher Kalender",
+      publicHint: "Alle öffentlichen Termine, auch für Gäste.",
+      copy: "Link kopieren",
+      copied: "Link kopiert.",
+      open: "In Kalender-App öffnen",
+      renew: "Link erneuern",
+      renewed: "Neuer Link erstellt.",
+      renewTitle: "Persönlichen Link erneuern?",
+      renewDescription:
+        "Der bisherige Link funktioniert sofort nicht mehr. Kalender, die ihn abonniert haben, musst du mit dem neuen Link neu abonnieren.",
+      providers:
+        "Google und Apple rufen abonnierte Kalender von ihren eigenen Servern ab. Die Termine deines persönlichen Links gehen dabei auch über deren Server.",
+    },
+  },
+});

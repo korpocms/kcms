@@ -15,6 +15,8 @@ export type NavigationPath =
   | "/manage/statuses"
   | "/manage/semesters"
   | "/manage/positions"
+  | "/manage/events"
+  | "/manage/obligations"
   | "/manage/users"
   | "/manage/registrations"
   | "/settings";
@@ -47,7 +49,8 @@ export function withBadge<
  * path, or with includingSubpages a page below it, is the page shown now.
  * The management pages sit in a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. The links load the page
+ * management entry and the registrations show. managesEvents adds the
+ * events and their Verbindlichkeiten. The links load the page
  * anew until design system links can use the router.
  */
 export function appNavigation(
@@ -64,12 +67,15 @@ export function appNavigation(
     readonly statuses: string;
     readonly semesters: string;
     readonly positions: string;
+    readonly events: string;
+    readonly obligations: string;
     readonly users: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
+  managesEvents: boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem => ({
     label,
@@ -96,6 +102,12 @@ export function appNavigation(
           page(manageLabels.statuses, "/manage/statuses"),
           page(manageLabels.semesters, "/manage/semesters"),
           page(manageLabels.positions, "/manage/positions"),
+          ...(managesEvents
+            ? [
+                page(manageLabels.events, "/manage/events"),
+                page(manageLabels.obligations, "/manage/obligations"),
+              ]
+            : []),
           page(manageLabels.users, "/manage/users"),
           withBadge(
             page(manageLabels.registrations, "/manage/registrations"),
