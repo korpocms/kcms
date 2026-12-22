@@ -17,6 +17,7 @@ use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
+use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -80,6 +81,28 @@ final readonly class SqlMemberStore implements MemberStore
         $rows = $this->fetchAll('Members not read', self::WITH_STATUS.' ORDER BY m.last_name, m.first_name, m.id', [$day]);
 
         return null === $rows ? MembersWithStatusOnFailure::DatabaseFailed : array_map(self::withStatusOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function currentMembersOn(string $day): array|CurrentMembersOnFailure
+    {
+        $rows = $this->fetchAll(
+            'Current members not read',
+            'SELECT '.self::COLUMNS.', NULLIF(m.email, \'\') AS email, (
+                SELECT h.status_id FROM members_member_status h
+                WHERE h.member_id = m.id AND h.since <= ?
+                ORDER BY h.since DESC LIMIT 1
+            ) AS status_id
+            FROM members_member m
+            WHERE (m.left_at IS NULL OR m.left_at > ?) AND (m.died_at IS NULL OR m.died_at > ?)
+            ORDER BY m.last_name, m.first_name, m.id',
+            [$day, $day, $day],
+        );
+
+        return null === $rows ? CurrentMembersOnFailure::DatabaseFailed : array_map(
+            static fn (array $row): array => [...self::withStatusOf($row), self::optional($row, 'email')],
+            $rows,
+        );
     }
 
     #[\NoDiscard]

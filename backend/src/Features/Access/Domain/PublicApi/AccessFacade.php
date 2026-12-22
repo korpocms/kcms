@@ -30,6 +30,7 @@ use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
 use Kcms\Features\Access\Domain\Internal\GrantsFailure;
 use Kcms\Features\Access\Domain\Internal\IssueLinkFailure;
 use Kcms\Features\Access\Domain\Internal\LinkLifetime;
+use Kcms\Features\Access\Domain\Internal\LoginAddressesFailure as AccountLoginAddressesFailure;
 use Kcms\Features\Access\Domain\Internal\LoginDelayed;
 use Kcms\Features\Access\Domain\Internal\LoginFailure as CheckLoginFailure;
 use Kcms\Features\Access\Domain\Internal\LoginRefused;
@@ -434,6 +435,26 @@ final class AccessFacade
         }
 
         return array_map(static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email), $users);
+    }
+
+    /**
+     * The login addresses of the accounts, blocked or not, by account ID;
+     * unknown IDs are left out.
+     *
+     * @param list<string> $userIds
+     *
+     * @return array<string, string>|LoginAddressesFailure
+     */
+    #[\NoDiscard]
+    public function loginAddresses(array $userIds): array|LoginAddressesFailure
+    {
+        $denied = $this->security->require(AccessPermission::ViewUsers);
+        if (null !== $denied) {
+            return new LoginAddressesDenied($denied->principalIsAnonymous);
+        }
+        $addresses = $this->assembly()->accounts()->loginAddresses($userIds);
+
+        return $addresses instanceof AccountLoginAddressesFailure ? LoginAddressesUnavailable::DatabaseFailed : $addresses;
     }
 
     /**

@@ -17,6 +17,7 @@ use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
+use Kcms\Features\Access\Domain\Ports\UsersByIdsFailure;
 
 /**
  * Creates and administers accounts: the first administrator, which the
@@ -129,6 +130,32 @@ final readonly class AccountService
         $users = $this->users->all();
 
         return $users instanceof AllUsersFailure ? UsersFailure::DatabaseFailed : $users;
+    }
+
+    /**
+     * The login addresses of the accounts, blocked or not, by account ID;
+     * unknown IDs are left out.
+     *
+     * @param list<string> $userIds
+     *
+     * @return array<string, string>|LoginAddressesFailure
+     */
+    #[\NoDiscard]
+    public function loginAddresses(array $userIds): array|LoginAddressesFailure
+    {
+        if ([] === $userIds) {
+            return [];
+        }
+        $users = $this->users->byIds(array_values(array_unique($userIds)));
+        if ($users instanceof UsersByIdsFailure) {
+            return LoginAddressesFailure::DatabaseFailed;
+        }
+        $addresses = [];
+        foreach ($users as $user) {
+            $addresses[$user->id] = $user->email;
+        }
+
+        return $addresses;
     }
 
     /**

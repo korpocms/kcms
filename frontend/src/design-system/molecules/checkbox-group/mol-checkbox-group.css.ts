@@ -13,3 +13,16 @@ export const options = style({
   gap: vars.space.stack.regular,
   paddingBlock: vars.space.stack.tight,
 });
+
+// The detail stands at the end of the option's first line.
+export const option = style({
+  display: "flex",
+  alignItems: "baseline",
+  justifyContent: "space-between",
+  gap: vars.space.element.compact,
+});
+
+export const detail = style({
+  flexShrink: 0,
+  fontVariantNumeric: "tabular-nums",
+});

@@ -36,8 +36,9 @@ final class MailFixtures
         array $headers = [],
         string $host = 'smtp.verein.example',
         string $username = 'kcms@verein.example',
+        int $batchSize = MailSettings::DEFAULT_BATCH_SIZE,
     ): MailSettings {
-        $settings = MailSettings::parse($host, 587, MailEncryption::StartTls, $username, $password, 'kcms@verein.example', $headers);
+        $settings = MailSettings::parse($host, 587, MailEncryption::StartTls, $username, $password, 'kcms@verein.example', $headers, $batchSize);
         Assert::assertInstanceOf(MailSettings::class, $settings);
 
         return $settings;

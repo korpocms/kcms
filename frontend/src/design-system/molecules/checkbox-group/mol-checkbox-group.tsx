@@ -4,20 +4,23 @@ import { AtomCheckbox } from "../../atoms/checkbox/atom-checkbox.tsx";
 import { AtomFieldError } from "../../atoms/field-error/atom-field-error.tsx";
 import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
 import { AtomLabel } from "../../atoms/label/atom-label.tsx";
-import { field, options } from "./mol-checkbox-group.css.ts";
+import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { detail, field, option, options } from "./mol-checkbox-group.css.ts";
 
 /**
  * A labelled choice of any number of a few options, listed one below the
  * other, with an optional hint and error. value holds the values of the
  * selected options. The group is invalid exactly while an error is set;
  * the caller validates. Hint and error describe the group and each option
- * for assistive technology.
+ * for assistive technology. An option's detail, such as how many
+ * records it stands for, stands muted at the end of its line.
  */
 export function MolCheckboxGroup(props: {
   label: string;
   options: readonly {
     value: string;
     label: string;
+    detail?: string;
     isDisabled?: boolean;
   }[];
   value: readonly string[];
@@ -39,13 +42,19 @@ export function MolCheckboxGroup(props: {
     >
       <AtomLabel text={props.label} />
       <div className={options}>
-        {props.options.map((option) => (
+        {props.options.map((entry) => (
           <CheckboxField
-            key={option.value}
-            value={option.value}
-            isDisabled={option.isDisabled ?? false}
+            key={entry.value}
+            className={entry.detail === undefined ? undefined : option}
+            value={entry.value}
+            isDisabled={entry.isDisabled ?? false}
           >
-            <AtomCheckbox label={option.label} />
+            <AtomCheckbox label={entry.label} />
+            {entry.detail !== undefined && (
+              <div className={detail}>
+                <AtomText text={entry.detail} font="body-small" color="muted" />
+              </div>
+            )}
           </CheckboxField>
         ))}
       </div>

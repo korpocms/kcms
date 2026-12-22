@@ -24,6 +24,9 @@ enum MailSettingsProblem
     /** The sender address is no e-mail address. */
     case SenderAddressInvalid;
 
+    /** The batch size lies outside 1 to 500. */
+    case BatchSizeInvalid;
+
     /** A header name is empty, too long, or has characters other than letters, digits, and hyphens. */
     case HeaderNameInvalid;
 

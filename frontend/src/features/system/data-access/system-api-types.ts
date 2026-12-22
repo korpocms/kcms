@@ -167,6 +167,8 @@ export interface components {
       /** @description The address every mail comes from. */
       readonly senderAddress: string;
       readonly headers: readonly components["schemas"]["MailHeader"][];
+      /** @description The most recipients of one mail to many people, such as a circular; more recipients get the mail in several batches. */
+      readonly batchSize: number;
     };
     /** @description The mail settings to save. */
     readonly MailSettingsInput: {
@@ -181,6 +183,8 @@ export interface components {
       /** Format: email */
       readonly senderAddress: string;
       readonly headers: readonly components["schemas"]["MailHeader"][];
+      /** @description The most recipients of one mail to many people. */
+      readonly batchSize: number;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -420,7 +424,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["MailSettings"];
         };
       };
-      /** @description The body does not match the schema, or a value is refused at its field: an invalid host (/host), port (/port), user name (/username), password (/password), or sender address (/senderAddress), a header name that is malformed, reserved, or repeated (/headers/<index>/name), a header value that is not one line (/headers/<index>/value), or too many headers (/headers). */
+      /** @description The body does not match the schema, or a value is refused at its field: an invalid host (/host), port (/port), user name (/username), password (/password), sender address (/senderAddress), or batch size (/batchSize), a header name that is malformed, reserved, or repeated (/headers/<index>/name), a header value that is not one line (/headers/<index>/value), or too many headers (/headers). */
       readonly 400: {
         headers: {
           readonly [name: string]: unknown;

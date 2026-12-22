@@ -103,7 +103,7 @@ final class SystemFacadeTest extends TestCase
 
         yield 'mailSettings' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->mailSettings()) instanceof MailSettingsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveMailSettings' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [])) instanceof SaveMailSettingsDenied ? $denied->principalIsAnonymous : null];
+        yield 'saveMailSettings' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 50)) instanceof SaveMailSettingsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'sendTestMail' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->sendTestMail()) instanceof SendTestMailDenied ? $denied->principalIsAnonymous : null];
     }
@@ -128,14 +128,14 @@ final class SystemFacadeTest extends TestCase
     {
         $facade = $this->facade();
 
-        $saved = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', 's3cret', 'kcms@verein.example', [['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']]);
-        $kept = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', null, 'kcms@verein.example', []);
-        $cleared = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', '', 'kcms@verein.example', []);
+        $saved = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', 's3cret', 'kcms@verein.example', [['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']], 120);
+        $kept = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', null, 'kcms@verein.example', [], 50);
+        $cleared = $facade->saveMailSettings('smtp.verein.example', 465, MailEncryptionMode::Tls, 'kcms', '', 'kcms@verein.example', [], 50);
 
         self::assertInstanceOf(MailSettingsView::class, $saved);
         self::assertInstanceOf(MailSettingsView::class, $kept);
         self::assertInstanceOf(MailSettingsView::class, $cleared);
-        self::assertSame([true, true, MailEncryptionMode::Tls], [$saved->configured, $saved->passwordSet, $saved->encryption]);
+        self::assertSame([true, true, MailEncryptionMode::Tls, 120], [$saved->configured, $saved->passwordSet, $saved->encryption, $saved->batchSize]);
         self::assertTrue($kept->passwordSet);
         self::assertSame([], $kept->headers);
         self::assertStringNotContainsString('s3cret', print_r($saved, true));
@@ -148,7 +148,7 @@ final class SystemFacadeTest extends TestCase
     #[DataProvider('refusedHeaders')]
     public function testARefusedHeaderNamesItsProblemAndPosition(array $headers, MailSettingsRejected $expected): void
     {
-        self::assertEquals($expected, $this->facade()->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', $headers));
+        self::assertEquals($expected, $this->facade()->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', $headers, 50));
     }
 
     /**
@@ -171,14 +171,22 @@ final class SystemFacadeTest extends TestCase
     {
         self::assertEquals(
             new MailSettingsRejected(MailSettingsProblem::SenderAddressInvalid),
-            $this->facade()->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'no address', []),
+            $this->facade()->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'no address', [], 50),
+        );
+    }
+
+    public function testABatchSizeOutsideOneToFiveHundredIsRefused(): void
+    {
+        self::assertEquals(
+            new MailSettingsRejected(MailSettingsProblem::BatchSizeInvalid),
+            $this->facade()->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 501),
         );
     }
 
     public function testTheTestMailGoesToTheCallersOwnAddress(): void
     {
         $facade = $this->facade();
-        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', []));
+        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 50));
 
         self::assertSame('anna@verein.example', $facade->sendTestMail());
         self::assertSame(['anna@verein.example', 'Anna'], [$this->transport->sent[0][1]->recipient->address, $this->transport->sent[0][1]->recipient->name]);
@@ -192,7 +200,7 @@ final class SystemFacadeTest extends TestCase
     public function testWithoutACallerTheTestMailFails(): void
     {
         $facade = $this->facade(caller: CurrentContactFailure::NoUser);
-        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', []));
+        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 50));
 
         self::assertSame(TestMailNotSent::Failed, $facade->sendTestMail());
         self::assertSame([], $this->transport->sent);
@@ -202,7 +210,7 @@ final class SystemFacadeTest extends TestCase
     {
         $this->transport = new RecordingTransport(new DeliverMailFailure(DeliveryStep::Authenticate, 535));
         $facade = $this->facade();
-        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', []));
+        self::assertInstanceOf(MailSettingsView::class, $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 50));
 
         self::assertEquals(new TestMailNotDelivered(MailDeliveryStep::Authenticate, 535), $facade->sendTestMail());
     }

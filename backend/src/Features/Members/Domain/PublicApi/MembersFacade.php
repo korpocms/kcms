@@ -31,6 +31,7 @@ use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddSt
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
 use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMemberFailure;
+use Kcms\Features\Members\Domain\Internal\CurrentMembersFailure as ServiceCurrentMembersFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
@@ -203,6 +204,30 @@ final class MembersFacade
 
         return array_map(
             static fn (array $entry): MemberSummary => new MemberSummary($entry[0]->id, $entry[0]->firstName, $entry[0]->lastName, $entry[1], $entry[0]->leftAt, $entry[0]->diedAt),
+            $members,
+        );
+    }
+
+    /**
+     * The members who count as members today, with what a mail to them
+     * needs (PRD 010). Those who left or died by today are left out.
+     *
+     * @return CurrentMembersFailure|list<CurrentMember> ordered by last and first name
+     */
+    #[\NoDiscard]
+    public function currentMembers(): array|CurrentMembersFailure
+    {
+        $denied = $this->security->require(MembersPermission::View);
+        if (null !== $denied) {
+            return new CurrentMembersDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->assembly()->members()->currentMembers();
+        if ($members instanceof ServiceCurrentMembersFailure) {
+            return CurrentMembersUnavailable::DatabaseFailed;
+        }
+
+        return array_map(
+            static fn (array $entry): CurrentMember => new CurrentMember($entry[0]->id, self::name($entry[0]), $entry[1], $entry[2], $entry[0]->userRef),
             $members,
         );
     }

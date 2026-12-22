@@ -23,4 +23,7 @@ enum MailSettingsInvalid implements ParseMailSettingsFailure
 
     /** The sender address is no e-mail address. */
     case SenderAddressInvalid;
+
+    /** The batch size lies outside 1 to MailSettings::MAX_BATCH_SIZE. */
+    case BatchSizeInvalid;
 }

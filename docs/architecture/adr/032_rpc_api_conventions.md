@@ -77,11 +77,13 @@ Adopt option 2.
     successful response is a JSON object.
 -   **Uploads:** an operation that the spec and its registration mark
     as an upload takes `multipart/form-data` instead: a part `meta` with
-    the JSON object of its request and a part `file` with the bytes,
-    such as `files.upload` (ADR 040). Every other operation refuses
-    multipart bodies with `415`, and an upload refuses any other body
-    with `415`, before its controller runs. A file larger than the host's limit
-    answers `413`. The response stays a JSON object.
+    the JSON object of its request and the files in parts of their own,
+    `file` for a single file, such as `files.upload` (ADR 040), or
+    `file0`, `file1`, and so on for several, such as the attachments of
+    a circular (PRD 010). Every other operation refuses multipart bodies
+    with `415`, and an upload refuses any other body with `415`, before
+    its controller runs. A file larger than the host's limit answers
+    `413`. The response stays a JSON object.
 -   Feature and operation names are lower camel case, separated by dots.
 -   Plugin operations are mounted under the plugin's ID as ADR 011
     defines: `POST /api/plugins/<plugin-id>/v<n>/<area>.<operation>`,
@@ -236,6 +238,10 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Send several files in   Project stakeholders
+                          one upload as parts
+                          `file0`, `file1`, and so
+                          on (PRD 010)
   2026-12-22              Accept                  Project stakeholders
                           `multipart/form-data`
                           for operations marked
