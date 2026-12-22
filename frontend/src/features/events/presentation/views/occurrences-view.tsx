@@ -159,6 +159,9 @@ export function OccurrencesView(props: Props): ReactElement {
               props.state.currentMonth,
               props.state.currentYear,
             )}
+            labelChoices={messages.time.monthsShort.map((_, index) =>
+              messages.events.monthTitle(index + 1, props.state.currentYear),
+            )}
             year={props.state.currentYear}
             month={props.state.currentMonth}
             monthNames={messages.time.monthsShort}
