@@ -14,7 +14,6 @@ import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
-  ManageEventsRoute,
   ConfigurationGeneralRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
@@ -278,12 +277,6 @@ const manageSemestersRoute = createRoute({
   component: ManageSemestersRoute,
 });
 
-const manageEventsRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/events",
-  component: ManageEventsRoute,
-});
-
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -361,7 +354,6 @@ const routeTree = rootRoute.addChildren([
       manageMembersRoute,
       manageMemberRoute,
       manageSemestersRoute,
-      manageEventsRoute,
       manageRegistrationsRoute,
     ]),
     configurationRoute.addChildren([

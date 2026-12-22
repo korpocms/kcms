@@ -16,8 +16,8 @@ Not yet agreed.
 
 ## Proposed Solution
 
-Authorized members manage events in the management area. Each event is
-internal or public. Logged-in users see the events on the page
+Authorized members manage events right on the page "Veranstaltungen",
+where everyone looks for them. Each event is internal or public. Logged-in users see the events on the page
 "Veranstaltungen" of the app, internal ones only with the right
 permission, and subscribe to them in Apple Calendar, Google Calendar,
 or Outlook. The same page later appears on the website for guests,
@@ -108,17 +108,14 @@ tight, "Uhr" is left out. End times never get a suffix. Nothing is
 added to titles or descriptions, and subscribed calendars receive the
 exact times.
 
-### Those who manage events find all of them in one place
+### Those who manage events do it on "Veranstaltungen"
 
-The management shows all events by month, opening at the current month
-and continuing into the past and the future as the user scrolls,
-without sections per semester. A search covers title, location,
-address, description, and dress code of all events. The details of an
-event can be opened on every screen size, and from there its page.
-Events can be created, changed, cancelled, duplicated, and deleted. The
-details of a series list its next dates, each of which can be opened
-and changed on its own, and its changed and deleted dates; a deleted
-date can be restored from there.
+There is no separate management page for events. Those who may manage
+events see on the page "Veranstaltungen" a button for a new event, and
+in the details of every event the button to change it, next to the
+actions to cancel, duplicate, and delete it. The details of a series
+also list its changed and deleted dates; a deleted date can be restored
+from there. Everyone else sees the page without these buttons.
 
 ### "Veranstaltungen" shows the program as a calendar or a list
 
@@ -166,8 +163,9 @@ tell from the answer whether something exists.
     apps need the exact time.
 -   **Audiences per event, such as only Aktivitas:** dropped; internal
     means members.
--   **Sections by semester in the management:** dropped; one list by
-    month with a search is enough.
+-   **A separate management page with a search:** dropped; events are
+    managed where members look for them, and the month picker finds
+    the month of an event.
 -   **A legend of the colors and marks:** dropped; it took more room
     than it explained.
 -   **Removing months that scrolled far away:** a Verbindung has too few

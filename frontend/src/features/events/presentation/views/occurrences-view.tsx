@@ -25,6 +25,14 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { eventsMessages } from "../messages/events-messages";
 import { EventPageDetails, type EventPageState } from "./event-page-view";
 import {
+  EventActionsMenu,
+  type EventEditorState,
+  EventEditor,
+  type EventForm,
+  EventManagement,
+  type ManagedEvent,
+} from "./events-view";
+import {
   compactStartText,
   dayText,
   endText,
@@ -101,6 +109,9 @@ export type OccurrencesState = {
     readonly timeZone: string;
   };
   readonly canSeeInternal: boolean;
+  /** Whether the page offers to create, change, and delete events. */
+  readonly canManage: boolean;
+  readonly editor: EventEditorState;
   readonly currentYear: number;
   readonly currentMonth: number;
   /** Whether the month in view is today's month. */
@@ -121,6 +132,10 @@ export type OccurrencesState = {
         readonly kind: "open";
         readonly href: string;
         readonly page: EventPageState;
+        /** The actions on the event, for those who manage events. */
+        readonly management:
+          | { readonly kind: "none" }
+          | { readonly kind: "manage"; readonly event: ManagedEvent };
       };
 };
 
@@ -135,10 +150,27 @@ type Props = {
   onToday: () => void;
   onMonthInView: (key: string) => void;
   onClosePanel: () => void;
+  onCreate: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onSkip: () => void;
+  onUnskip: (date: string) => void;
+  onCancelDate: () => void;
+  onUncancel: (date: string) => void;
+  onFormChange: (form: EventForm) => void;
+  onVisibilityChange: (visibility: string) => void;
+  onFrequencyChange: (frequency: string) => void;
+  onDialogDateChange: (date: string) => void;
+  onDialogSubmit: () => void;
+  onDialogClose: () => void;
 };
 
 /** Separates the semester from the month in view. */
 const SEPARATOR = " · ";
+
+/** Separates time and place in a calendar entry. */
+const META_SEPARATOR = " · ";
 
 /** Holds the height of a line of text that is still loading. */
 const NO_BREAK_SPACE = "\u00a0";
@@ -163,6 +195,7 @@ export function OccurrencesView(props: Props): ReactElement {
           description={semesterLine(props.state, messages)}
           controls={
             <>
+              {newEventButton(props, messages)}
               {todayButton(props, messages)}
               <MolMonthPicker
                 label={messages.events.monthTitle(
@@ -218,6 +251,7 @@ export function OccurrencesView(props: Props): ReactElement {
             onSectionInView={props.onMonthInView}
           />
           {eventPanel(props, messages)}
+          {editor(props)}
         </>
       }
     />
@@ -240,6 +274,42 @@ function semesterLine(state: OccurrencesState, messages: Messages): string {
       return `${messages.occurrences.noSemester}${SEPARATOR}${month}`;
     case "known":
       return `${state.semester.name}${SEPARATOR}${month}`;
+  }
+}
+
+/** Creating events is offered only to those who manage them. */
+function newEventButton(props: Props, messages: Messages): ReactNode {
+  switch (props.state.canManage) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomButton
+          label={messages.events.create}
+          glyph={glyphs.plus}
+          onPress={props.onCreate}
+        />
+      );
+  }
+}
+
+/** The dialogs that change events, for those who manage them. */
+function editor(props: Props): ReactNode {
+  switch (props.state.canManage) {
+    case false:
+      return null;
+    case true:
+      return (
+        <EventEditor
+          state={props.state.editor}
+          onFormChange={props.onFormChange}
+          onVisibilityChange={props.onVisibilityChange}
+          onFrequencyChange={props.onFrequencyChange}
+          onDialogDateChange={props.onDialogDateChange}
+          onDialogSubmit={props.onDialogSubmit}
+          onDialogClose={props.onDialogClose}
+        />
+      );
   }
 }
 
@@ -269,7 +339,10 @@ function monthAppearance(isThisMonth: boolean): "primary" | "secondary" {
   }
 }
 
-/** The chosen event in a side panel, with a link to its own page. */
+/**
+ * The chosen event in a side panel, with a link to its own page; for
+ * those who manage events also the actions that change it.
+ */
 function eventPanel(props: Props, messages: Messages): ReactNode {
   const panel = props.state.panel;
   switch (panel.kind) {
@@ -288,6 +361,7 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
                 label={messages.occurrences.openPage}
                 href={panel.href}
               />
+              {panelMenu(panel.management, props)}
               <AtomButton
                 label={messages.events.closeDetail}
                 appearance="secondary"
@@ -296,10 +370,59 @@ function eventPanel(props: Props, messages: Messages): ReactNode {
             </>
           }
         >
-          <EventPageDetails state={panel.page} />
+          {panelContent(panel.page, panel.management, props, messages)}
         </AtomModal>
       );
   }
+}
+
+type Management = Extract<
+  OccurrencesState["panel"],
+  { kind: "open" }
+>["management"];
+
+function panelContent(
+  page: EventPageState,
+  management: Management,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (management.kind) {
+    case "none":
+      return <EventPageDetails state={page} />;
+    case "manage":
+      return (
+        <>
+          <EventPageDetails
+            state={page}
+            action={{ label: messages.common.edit, onPress: props.onEdit }}
+          />
+          <EventManagement {...managementProps(management.event, props)} />
+        </>
+      );
+  }
+}
+
+function panelMenu(management: Management, props: Props): ReactNode {
+  switch (management.kind) {
+    case "none":
+      return null;
+    case "manage":
+      return <EventActionsMenu {...managementProps(management.event, props)} />;
+  }
+}
+
+function managementProps(event: ManagedEvent, props: Props) {
+  return {
+    event,
+    state: props.state.editor,
+    onDuplicate: props.onDuplicate,
+    onDelete: props.onDelete,
+    onSkip: props.onSkip,
+    onUnskip: props.onUnskip,
+    onCancelDate: props.onCancelDate,
+    onUncancel: props.onUncancel,
+  };
 }
 
 function panelTitle(page: EventPageState, messages: Messages): string {
@@ -452,7 +575,7 @@ function cancelledBadge(
     case false:
       return [];
     case true:
-      return [{ label: messages.events.cancelledBadge, tone: "danger" }];
+      return [{ label: messages.events.cancelledBadge, tone: "neutral" }];
   }
 }
 
@@ -526,13 +649,14 @@ function calendarContent(
             date: day.date,
             chips: day.occurrences.map((occurrence) => ({
               id: occurrence.id,
-              label: chipLabel(occurrence, messages.time),
+              label: occurrence.title,
+              meta: chipMeta(occurrence, messages.time),
               href: occurrence.href,
               onOpen: occurrence.onOpen,
-              tone: chipTone(occurrence),
+              tone: visibilityTone(occurrence.visibility),
               isAllDay: occurrence.isAllDay,
               isStruck: occurrence.isCancelled,
-              isMuted: occurrence.isPast,
+              isMuted: isFaded(occurrence),
             })),
           }))}
         />
@@ -540,22 +664,36 @@ function calendarContent(
   }
 }
 
-/** "20 c.t. Kneipe"; an all-day entry shows its glyph instead of a time. */
-function chipLabel(occurrence: OccurrenceItem, words: TimeWords): string {
+/** "20 c.t. · Kneipsaal" above the title; an all-day entry has no time. */
+function chipMeta(
+  occurrence: OccurrenceItem,
+  words: TimeWords,
+): string | undefined {
+  const time = compactStartText(occurrence, words);
   switch (occurrence.isAllDay) {
     case true:
-      return occurrence.title;
+      return undefined;
     case false:
-      return `${compactStartText(occurrence, words)} ${occurrence.title}`;
+      return withPlace(time, occurrence.locationName);
   }
 }
 
-function chipTone(occurrence: OccurrenceItem): ChipToneRole {
+function withPlace(time: string, place: string): string {
+  switch (place === "") {
+    case true:
+      return time;
+    case false:
+      return `${time}${META_SEPARATOR}${place}`;
+  }
+}
+
+/** Called-off entries fade like past ones; their title is crossed out. */
+function isFaded(occurrence: OccurrenceItem): boolean {
   switch (occurrence.isCancelled) {
     case true:
-      return "danger";
+      return true;
     case false:
-      return visibilityTone(occurrence.visibility);
+      return occurrence.isPast;
   }
 }
 

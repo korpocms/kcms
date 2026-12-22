@@ -5,6 +5,7 @@ import {
   type OccurrencesState,
   OccurrencesView,
 } from "./occurrences-view";
+import type { EventForm } from "./events-view";
 
 const stammtisch: OccurrenceItem = {
   id: "ev-1|2026-12-08",
@@ -86,12 +87,47 @@ const state: OccurrencesState = {
     timeZone: "Europe/Berlin",
   },
   canSeeInternal: true,
+  canManage: false,
+  editor: {
+    dialog: { kind: "none" },
+    notice: "none",
+    toast: { kind: "none" },
+    busy: "enabled",
+  },
   currentYear: 2026,
   currentMonth: 12,
   isThisMonth: false,
   scrollTo: { key: "2026-12", count: 1 },
   panel: { kind: "closed" },
   semester: { kind: "known", name: "WS 2026/27" },
+};
+
+const form: EventForm = {
+  title: "Stammtisch",
+  isAllDay: false,
+  startsAt: "2027-01-20T18:30:00Z",
+  endsAt: "2027-01-20T21:00:00Z",
+  startsOn: "2027-01-20",
+  endsOn: "2027-01-20",
+  timeZone: "Europe/Berlin",
+  locationName: "Zum Goldenen Hirsch",
+  dressCode: "",
+  address: "Marktplatz 3, 69117 Heidelberg",
+  description: "",
+  obligationId: "o-1",
+  visibility: "internal",
+  isCancelled: false,
+  repetition: {
+    kind: "repeats",
+    frequency: "weekly",
+    interval: "1",
+    until: "2027-03-31",
+  },
+  titleProblem: "none",
+  startProblem: "none",
+  endProblem: "none",
+  intervalProblem: "none",
+  untilProblem: "none",
 };
 
 const meta = preview.meta({
@@ -110,6 +146,20 @@ const meta = preview.meta({
     onToday: fn(),
     onMonthInView: fn(),
     onClosePanel: fn(),
+    onCreate: fn(),
+    onEdit: fn(),
+    onDuplicate: fn(),
+    onDelete: fn(),
+    onSkip: fn(),
+    onUnskip: fn(),
+    onCancelDate: fn(),
+    onUncancel: fn(),
+    onFormChange: fn(),
+    onVisibilityChange: fn(),
+    onFrequencyChange: fn(),
+    onDialogDateChange: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
   },
 });
 
@@ -140,7 +190,7 @@ export const Calendar = meta.story({
   args: { state: { ...state, view: "calendar" } },
   play: async ({ canvas }) => {
     const [chip] = canvas.getAllByRole("link", {
-      name: "19:30 Vortrag: Geschichte der Verbindung",
+      name: /^19:30 .*Vortrag: Geschichte der Verbindung$/,
     });
     await expect(chip).toHaveAttribute(
       "href",
@@ -160,6 +210,7 @@ export const WithEventPanel = meta.story({
         kind: "open",
         href: "/app/events/2026-12-25-vortrag",
         page: { kind: "loading" },
+        management: { kind: "none" },
       },
     },
   },
@@ -198,3 +249,148 @@ export const Failed = meta.story({
     },
   },
 });
+
+export const Manager = meta.story({
+  args: { state: { ...state, canManage: true } },
+  play: async ({ args, canvas }) => {
+    const [create] = canvas.getAllByRole("button", { name: "Neuer Termin" });
+    await userEvent.click(create);
+    await expect(args.onCreate).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const ManagerPanel = meta.story({
+  args: {
+    state: {
+      ...state,
+      canManage: true,
+      panel: {
+        kind: "open",
+        href: "/app/events/2026-12-08-stammtisch",
+        page: {
+          kind: "loaded",
+          event: {
+            title: "Stammtisch",
+            startsAt: "2026-12-08T19:00:00Z",
+            endsAt: "2026-12-08T22:00:00Z",
+            timeZone: "Europe/Berlin",
+            isAllDay: false,
+            locationName: "Zum Löwen",
+            place: { kind: "house" },
+            dressCode: "",
+            description: "",
+            visibility: "internal",
+            isCancelled: false,
+            obligation: "inoffiziell (io)",
+            repetition: {
+              kind: "repeats",
+              frequency: "weekly",
+              interval: 1,
+              until: "2027-03-31",
+            },
+            nextDates: [],
+          },
+        },
+        management: {
+          kind: "manage",
+          event: {
+            title: "Stammtisch",
+            repeats: true,
+            skipped: { kind: "dates", dates: ["2026-12-29"] },
+            cancelled: { kind: "none" },
+          },
+        },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const page = topmost(canvasElement);
+    const [edit] = page.getAllByRole("button", { name: "Bearbeiten" });
+    await userEvent.click(edit);
+    await expect(args.onEdit).toHaveBeenCalledTimes(1);
+    const [restore] = page.getAllByRole("button", { name: "Wiederherstellen" });
+    await userEvent.click(restore);
+    await expect(args.onUnskip).toHaveBeenCalledWith("2026-12-29");
+    const [actions] = page.getAllByRole("button", {
+      name: "Aktionen für Stammtisch",
+    });
+    await userEvent.click(actions);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      "menu",
+      { name: "Aktionen für Stammtisch" },
+    );
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Einzelnen Termin absagen" }),
+    );
+    await expect(args.onCancelDate).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const Visitor = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Neuer Termin" }),
+    ).toHaveLength(0);
+  },
+});
+
+export const EditDialog = meta.story({
+  args: {
+    state: {
+      ...state,
+      canManage: true,
+      editor: {
+        ...state.editor,
+        dialog: {
+          kind: "edit",
+          form,
+          obligationOptions: [{ value: "o-1", label: "offiziell (o)" }],
+        },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const page = topmost(canvasElement);
+    const [title] = page.getAllByRole("textbox", { name: "Titel" });
+    await expect(title).toHaveValue("Stammtisch");
+    const [save] = page.getAllByRole("button", { name: "Speichern" });
+    await userEvent.click(save);
+    await expect(args.onDialogSubmit).toHaveBeenCalled();
+  },
+});
+
+export const RemoveDateDialog = meta.story({
+  args: {
+    state: {
+      ...state,
+      canManage: true,
+      editor: {
+        ...state.editor,
+        notice: "outside-series",
+        dialog: { kind: "skip", date: "", dateProblem: "invalid" },
+      },
+    },
+  },
+});
+
+export const CancelDateDialog = meta.story({
+  args: {
+    state: {
+      ...state,
+      canManage: true,
+      editor: {
+        ...state.editor,
+        dialog: { kind: "cancelDate", date: "", dateProblem: "none" },
+      },
+    },
+  },
+});
+
+/**
+ * Each theme opens its own panel or dialog outside the story canvas; only
+ * the one opened last takes input.
+ */
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
+}

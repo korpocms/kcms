@@ -6,8 +6,8 @@ namespace Kcms\Features\Events\Domain\PublicApi;
 
 /**
  * The dates of the events a caller sees, by start, with the instance's
- * IANA time zone, whether the caller sees internal events, and the
- * semesters that overlap the requested days.
+ * IANA time zone, whether the caller sees internal events and may manage
+ * events, and the semesters that overlap the requested days.
  */
 final readonly class OccurrenceSelection
 {
@@ -21,6 +21,7 @@ final readonly class OccurrenceSelection
         public array $occurrences,
         public string $timeZone,
         public bool $canSeeInternal,
+        public bool $canManage,
         public array $semesters,
         public ?string $firstDay,
         public ?string $lastDay,

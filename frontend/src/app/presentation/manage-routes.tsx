@@ -13,7 +13,6 @@ import {
 } from "../../features/access/presentation/entry/group-permissions-section";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
-import { EventsScreen } from "../../features/events/presentation/entry/events-screen";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
@@ -118,11 +117,6 @@ export function ManagePositionsRoute(): ReactElement {
       copyPermissions={useCopyPermissions()}
     />
   );
-}
-
-/** The events at /app/manage/events. */
-export function ManageEventsRoute(): ReactElement {
-  return <EventsScreen />;
 }
 
 /** The Verbindlichkeiten at /app/configuration/obligations. */

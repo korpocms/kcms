@@ -838,6 +838,9 @@ components:
         canSeeInternal:
           type: boolean
           description: Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included.
+        canManage:
+          type: boolean
+          description: Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself.
         semesters:
           type: array
           description: The semesters that overlap the requested days, by start; empty when none is known.
@@ -859,6 +862,7 @@ components:
         - occurrences
         - timeZone
         - canSeeInternal
+        - canManage
         - semesters
         - firstDay
         - lastDay

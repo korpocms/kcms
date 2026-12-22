@@ -16,8 +16,8 @@
 ## Context
 
 PRD 007 introduces events: internal or public, optionally repeating,
-cancellable, and shown in the management area, on the website, and in
-calendar apps that subscribe to a feed. Apple Calendar, Google Calendar,
+cancellable, and shown in the app, on the website, and in calendar apps
+that subscribe to a feed. Apple Calendar, Google Calendar,
 and Outlook read iCalendar (RFC 5545) and fetch subscriptions with
 plain `GET` requests, without a session. The API accepts only `POST`
 (ADR 032), and public pages must not depend on browser JavaScript for
@@ -101,8 +101,11 @@ script; do not adopt option 3.
     all use the same rule.
 -   The Verbindlichkeit of an event is member information: responses
     contain it only for principals with `events.internal.view`.
--   The management lists events by a date range and searches all
-    events; it has no semester filter. Semester periods come through an
+-   Events are managed on the page "Veranstaltungen"; there is no
+    separate management page. The answer with the dates of a range says
+    whether the principal holds `events.manage` (`canManage`), so the
+    page offers the actions; every operation checks the permission
+    again. Semester periods come through an
     extension port, implemented in `App/Workflows` with the facade of
     the Semesters feature, which lends `semesters.view` to everyone who
     may see events. The dates of a range carry the semesters that
@@ -189,8 +192,9 @@ A single event has no scope. A change of a whole part keeps the
 exceptions whose original day the changed repetition still gives and
 drops the others; a date whose own start was set keeps it. Duplicating
 copies one part without its exceptions. The parts of a series are
-listed as one series in the management, and the page of each part
-shows the next dates of all its parts.
+listed as one series in the app, and the page of each part
+shows the next dates of all its parts. The details of a series list
+its changed and removed dates.
 
 ### Cancellation and changes
 
@@ -309,14 +313,14 @@ restoring the date showed it twice.
 -   A split series consists of several events with their own pages;
     the series ID holds them together only inside KCMS.
 -   Exceptions and splits make changes to a series harder to follow;
-    the management lists a series' changed and removed dates.
+    the details of a series list its changed and removed dates.
 -   Changes reach subscribed calendars only on their next refresh, which
     Google Calendar may delay by a day.
 
 ### Neutral Consequences
 
 -   The website's list and calendar wait for the pages feature and core
-    `Rendering`; the management area and the feeds do not.
+    `Rendering`; the app's page and the feeds do not.
 
 ## Implementation Notes
 
@@ -334,7 +338,7 @@ restoring the date showed it twice.
     restore, and reset. They replace `v1/events.skips.set` and
     `v1/events.cancellations.set`.
 -   Build it in steps: exceptions for this date only, then this date
-    and all following, then opening single dates in the management.
+    and all following, then opening single dates on "Veranstaltungen".
 
 ## Security Considerations
 
@@ -374,6 +378,9 @@ restoring the date showed it twice.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Manage events on        Project stakeholders
+                          Veranstaltungen; drop
+                          the management page
   2026-12-22              Change a date of a      Project stakeholders
                           series for this date
                           only or for this and

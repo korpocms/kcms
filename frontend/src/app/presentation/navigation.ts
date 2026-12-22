@@ -13,7 +13,6 @@ export type NavigationPath =
   | "/events"
   | "/manage/members"
   | "/manage/semesters"
-  | "/manage/events"
   | "/manage/registrations"
   | "/configuration/statuses"
   | "/configuration/positions"
@@ -51,7 +50,6 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesMembers || user.editsMembers;
     case "/manage/semesters":
       return user.managesSemesters;
-    case "/manage/events":
     case "/configuration/obligations":
       return user.managesEvents;
     case "/manage/registrations":
@@ -112,7 +110,6 @@ export function appNavigation(
   manageLabels: {
     readonly members: string;
     readonly semesters: string;
-    readonly events: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
   },
@@ -134,7 +131,6 @@ export function appNavigation(
   const manageItems = [
     ...page(manageLabels.members, "/manage/members"),
     ...page(manageLabels.semesters, "/manage/semesters"),
-    ...page(manageLabels.events, "/manage/events"),
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),

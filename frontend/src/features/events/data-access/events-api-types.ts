@@ -550,6 +550,8 @@ export interface components {
       readonly timeZone: string;
       /** @description Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included. */
       readonly canSeeInternal: boolean;
+      /** @description Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself. */
+      readonly canManage: boolean;
       /** @description The semesters that overlap the requested days, by start; empty when none is known. */
       readonly semesters: readonly components["schemas"]["OccurrenceSemester"][];
       /**

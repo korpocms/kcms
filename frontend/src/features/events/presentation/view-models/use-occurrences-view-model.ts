@@ -14,6 +14,7 @@ import type {
 } from "../views/occurrences-view";
 import type { EventPageState } from "../views/event-page-view";
 import { eventPageQuery, occurrencesQuery } from "./event-queries";
+import { managedEvent, useEventEditor } from "./use-event-editor";
 import { eventPageItem } from "./use-event-page-view-model";
 import {
   monthKey,
@@ -27,7 +28,8 @@ export const EVENT_PAGES = "/app/events/";
 
 /**
  * The state and actions of the page of the Verbindung's events: the
- * months around the current one, loaded in chunks as the user scrolls.
+ * months around the current one, loaded in chunks as the user scrolls,
+ * and for those who manage events the dialogs that change them.
  */
 export function useOccurrencesViewModel(facade: EventsFacade) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
@@ -48,6 +50,24 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   );
   const timeZone = loaded[0]?.timeZone ?? "UTC";
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
+  const canManage = loaded[0]?.canManage ?? false;
+  const editor = useEventEditor(facade, {
+    timeZone,
+    onDeleted: () => setOpenSlug(undefined),
+  });
+  // Actions on the event in the side panel wait until its page is loaded.
+  const withPage = (action: (page: EventPageEntry) => void) => (): void => {
+    if (page.data !== undefined && page.data !== null) {
+      action(page.data);
+    }
+  };
+  const withPageAndDay =
+    (action: (page: EventPageEntry, date: string) => void) =>
+    (date: string): void => {
+      if (page.data !== undefined && page.data !== null) {
+        action(page.data, date);
+      }
+    };
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
   // The page ends at the months of the first and the last event, but
@@ -118,6 +138,8 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     months: range.months.filter(withinEvents).map(monthState),
     today: { date: today, now, timeZone },
     canSeeInternal,
+    canManage,
+    editor: editor.state,
     currentYear: current.year,
     currentMonth: current.month,
     isThisMonth: shown === range.currentMonth,
@@ -137,6 +159,10 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
             kind: "open",
             href: `${EVENT_PAGES}${openSlug}`,
             page: pageState(page),
+            management:
+              canManage && page.data !== undefined && page.data !== null
+                ? { kind: "manage", event: managedEvent(page.data) }
+                : { kind: "none" },
           },
   };
 
@@ -159,6 +185,20 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     onToday: () => range.jumpTo(range.currentMonth),
     onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
     onClosePanel: () => setOpenSlug(undefined),
+    onCreate: editor.create,
+    onEdit: withPage(editor.edit),
+    onDuplicate: withPage(editor.duplicate),
+    onDelete: withPage(editor.remove),
+    onSkip: withPage(editor.skip),
+    onCancelDate: withPage(editor.cancelDate),
+    onUnskip: withPageAndDay(editor.unskip),
+    onUncancel: withPageAndDay(editor.uncancel),
+    onFormChange: editor.onFormChange,
+    onVisibilityChange: editor.onVisibilityChange,
+    onFrequencyChange: editor.onFrequencyChange,
+    onDialogDateChange: editor.onDialogDateChange,
+    onDialogSubmit: editor.onDialogSubmit,
+    onDialogClose: editor.onDialogClose,
   };
 }
 

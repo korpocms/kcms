@@ -19,6 +19,7 @@ final readonly class OccurrenceList implements \JsonSerializable
         public array $occurrences,
         public string $timeZone,
         public bool $canSeeInternal,
+        public bool $canManage,
         public array $semesters,
         public ?string $firstDay,
         public ?string $lastDay,
@@ -30,6 +31,7 @@ final readonly class OccurrenceList implements \JsonSerializable
         $data->occurrences = $this->occurrences;
         $data->timeZone = $this->timeZone;
         $data->canSeeInternal = $this->canSeeInternal;
+        $data->canManage = $this->canManage;
         $data->semesters = $this->semesters;
         $data->firstDay = $this->firstDay;
         $data->lastDay = $this->lastDay;

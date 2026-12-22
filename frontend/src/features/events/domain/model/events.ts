@@ -130,6 +130,8 @@ export type OccurrenceList = {
   readonly occurrences: readonly Occurrence[];
   readonly timeZone: string;
   readonly canSeeInternal: boolean;
+  /** Whether the caller may create, change, and delete events. */
+  readonly canManage: boolean;
   readonly semesters: readonly {
     readonly displayName: string;
     /** YYYY-MM-DD */

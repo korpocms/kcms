@@ -171,7 +171,7 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame([422, 6], [$single->status, self::body($single)['code'] ?? null]);
 
         $dates = self::body($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token));
-        self::assertSame(['Europe/Berlin', true], [$dates['timeZone'], $dates['canSeeInternal']]);
+        self::assertSame(['Europe/Berlin', true, true], [$dates['timeZone'], $dates['canSeeInternal'], $dates['canManage']]);
         $stammtisch = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-20', 'to' => '2189-04-15'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
         self::assertSame(
             [['2189-03-31', '2189-03-31T18:00:00Z'], ['2189-04-07', '2189-04-07T18:00:00Z'], ['2189-04-14', '2189-04-14T18:00:00Z']],
@@ -236,6 +236,7 @@ final class EventsApiTest extends DatabaseTestCase
 
         $visitor = self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03']));
         self::assertFalse($visitor['canSeeInternal']);
+        self::assertFalse($visitor['canManage']);
         self::assertSame([['displayName' => 'SoSe 2189', 'startsOn' => '2189-04-01', 'endsOn' => '2189-09-30']], $visitor['semesters'], 'Visitors see which semester the dates belong to.');
         self::assertSame('2189-06-01', $visitor['lastDay'], 'The page ends with the last event the visitor sees.');
         self::assertSame('2189-06-02', self::body($this->call('v1/events.occurrences', ['from' => '2189-06-01', 'to' => '2189-06-03'], $this->token))['lastDay']);

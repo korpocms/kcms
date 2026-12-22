@@ -88,15 +88,23 @@ function title(state: EventPageState, messages: Messages): ReactNode {
   }
 }
 
-/** The details of an event, such as in a side panel. */
+/**
+ * The details of an event, such as in a side panel; with action, its
+ * section offers that action, such as changing the event.
+ */
 export function EventPageDetails(props: {
   state: EventPageState;
+  action?: { label: string; onPress: () => void };
 }): ReactElement {
   const messages = useMessages(eventsMessages);
-  return <>{content(props.state, messages)}</>;
+  return <>{content(props.state, messages, props.action)}</>;
 }
 
-function content(state: EventPageState, messages: Messages): ReactNode {
+function content(
+  state: EventPageState,
+  messages: Messages,
+  action?: { label: string; onPress: () => void },
+): ReactNode {
   switch (state.kind) {
     case "loading":
       return <AtomSkeleton shape="block" />;
@@ -107,6 +115,7 @@ function content(state: EventPageState, messages: Messages): ReactNode {
         <OrgDataSection
           title={messages.events.details}
           rows={rows(state.event, messages)}
+          action={action}
         />
       );
   }

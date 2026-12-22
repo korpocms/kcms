@@ -485,7 +485,7 @@ final class EventsFacade
             return OccurrencesRefused::DatabaseFailed;
         }
 
-        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal, $this->semestersBetween($from, $to), $span[0], $span[1]);
+        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal, $this->security->principal()->holds(EventsPermission::Manage), $this->semestersBetween($from, $to), $span[0], $span[1]);
     }
 
     /**
