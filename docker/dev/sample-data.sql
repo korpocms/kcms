@@ -15,7 +15,7 @@
 -- Finally adds events (PRD 007): public and internal ones, a weekly
 -- Stammtisch with a skipped date, a cancelled one, and one at 20:15 c.t.
 -- Fuxen, Burschen, Inaktive Burschen, and Alte Herren may see internal
--- events; the Senior may manage them.
+-- events; the Senior may manage them. Everyone sees the public ones.
 --
 -- The statuses Fux and Bursch, the positions Senior and Fuchsmajor, and a
 -- semester that includes today are reused by name or date if they exist.
@@ -229,5 +229,5 @@ INSERT IGNORE INTO events_skip (event_id, skipped_on) VALUES
     ('5a3e0000-0000-4000-8002-000000000002', CURDATE() + INTERVAL 7 DAY);
 
 INSERT IGNORE INTO access_group_permission (group_ref, permission)
-SELECT CONCAT('members.status:', id), 'events.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
+SELECT CONCAT('members.status:', id), 'events.internal.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
 INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'events.manage');
