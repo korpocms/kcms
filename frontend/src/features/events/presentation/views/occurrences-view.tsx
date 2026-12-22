@@ -158,22 +158,10 @@ export function OccurrencesView(props: Props): ReactElement {
           description={semesterLine(props.state, messages)}
           controls={
             <>
-              <AtomToggleGroup
-                label={occurrences.views}
-                options={[
-                  {
-                    id: VIEWS.calendar,
-                    label: occurrences.calendar,
-                    glyph: glyphs.calendar,
-                  },
-                  {
-                    id: VIEWS.list,
-                    label: occurrences.list,
-                    glyph: glyphs.list,
-                  },
-                ]}
-                selectedId={props.state.view}
-                onChange={props.onViewChange}
+              <AtomButton
+                label={occurrences.today}
+                appearance="secondary"
+                onPress={props.onToday}
               />
               <MolMonthPicker
                 label={messages.events.monthTitle(
@@ -193,10 +181,22 @@ export function OccurrencesView(props: Props): ReactElement {
                 nextYearLabel={occurrences.nextYear}
                 onSelect={props.onPickMonth}
               />
-              <AtomButton
-                label={occurrences.today}
-                appearance="secondary"
-                onPress={props.onToday}
+              <AtomToggleGroup
+                label={occurrences.views}
+                options={[
+                  {
+                    id: VIEWS.calendar,
+                    label: occurrences.calendar,
+                    glyph: glyphs.calendar,
+                  },
+                  {
+                    id: VIEWS.list,
+                    label: occurrences.list,
+                    glyph: glyphs.list,
+                  },
+                ]}
+                selectedId={props.state.view}
+                onChange={props.onViewChange}
               />
             </>
           }
