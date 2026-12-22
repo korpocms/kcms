@@ -105,8 +105,9 @@ final readonly class SemesterService
         if ($isCharge && '' === $abbreviation) {
             throw new SemestersRejected(SemestersRejection::AbbreviationMissing, 'A Charge needs a Kürzel.');
         }
-        $sortOrder = null === $id ? $this->store->nextPositionSortOrder() : $this->position($id)->sortOrder;
-        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
+        $existing = null === $id ? null : $this->position($id);
+        $sortOrder = $existing->sortOrder ?? $this->store->nextPositionSortOrder();
+        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge, $existing->isArchived ?? false);
         $this->store->savePosition($position);
 
         return $position;
@@ -123,6 +124,25 @@ final readonly class SemesterService
     }
 
     /**
+     * Archives the position or brings it back; a position brought back
+     * goes to the end of the order.
+     *
+     * @throws SemestersRejected if the position does not exist
+     */
+    public function archivePosition(string $id, bool $archived): Position
+    {
+        $position = $this->position($id);
+        if ($position->isArchived === $archived) {
+            return $position;
+        }
+        $sortOrder = $archived ? $position->sortOrder : $this->store->nextPositionSortOrder();
+        $changed = new Position($position->id, $position->displayName, $sortOrder, $position->abbreviation, $position->isCharge, $archived);
+        $this->store->savePosition($changed);
+
+        return $changed;
+    }
+
+    /**
      * @throws SemestersRejected if the position does not exist or is held in a semester
      */
     public function deletePosition(string $id): void
@@ -135,12 +155,14 @@ final readonly class SemesterService
     }
 
     /**
-     * @throws SemestersRejected if the semester, the position, or the member does not exist
+     * @throws SemestersRejected if the semester, the position, or the member does not exist, or the position is archived
      */
     public function addAssignment(string $semesterId, string $positionId, string $memberId): void
     {
         $this->semester($semesterId);
-        $this->position($positionId);
+        if ($this->position($positionId)->isArchived) {
+            throw new SemestersRejected(SemestersRejection::Archived, 'An archived position is no longer assigned.');
+        }
         if (!array_key_exists($memberId, $this->memberNames())) {
             throw new SemestersRejected(SemestersRejection::UnknownMember, 'No member has this ID.');
         }

@@ -91,6 +91,9 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     reorderPositions(ids) {
       return change("v1/semesters.positions.reorder", { ids: [...ids] });
     },
+    archivePosition(position) {
+      return change("v1/semesters.positions.archive", { ...position });
+    },
     deletePosition(id) {
       return change("v1/semesters.positions.delete", { id });
     },

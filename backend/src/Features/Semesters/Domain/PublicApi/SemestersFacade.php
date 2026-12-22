@@ -77,7 +77,8 @@ final class SemestersFacade
     }
 
     /**
-     * @return list<PositionView> ordered by sort order and display name
+     * @return list<PositionView> the active ones by sort order and display
+     *                            name, then the archived ones by display name
      */
     public function positions(): array
     {
@@ -131,6 +132,19 @@ final class SemestersFacade
     }
 
     /**
+     * Archives the position or brings it back. An archived position can no
+     * longer be assigned; its assignments stay.
+     *
+     * @throws SemestersFailed if the position does not exist
+     */
+    public function archivePosition(string $id, bool $archived): PositionView
+    {
+        $this->security->require(SemestersPermission::Manage);
+
+        return self::positionView(self::attempt(fn (): Position => $this->assembly()->semesters()->archivePosition($id, $archived)));
+    }
+
+    /**
      * @throws SemestersFailed if the position does not exist or is held in a semester
      */
     public function deletePosition(string $id): void
@@ -140,7 +154,7 @@ final class SemestersFacade
     }
 
     /**
-     * @throws SemestersFailed if the semester, the position, or the member does not exist
+     * @throws SemestersFailed if the semester, the position, or the member does not exist, or the position is archived
      */
     public function addAssignment(string $semesterId, string $positionId, string $memberId): SemesterDetails
     {
@@ -239,6 +253,7 @@ final class SemestersFacade
                 SemestersRejection::NotACharge => SemestersProblem::NotACharge,
                 SemestersRejection::OwnCharge => SemestersProblem::OwnCharge,
                 SemestersRejection::AbbreviationMissing => SemestersProblem::AbbreviationMissing,
+                SemestersRejection::Archived => SemestersProblem::Archived,
             }, $rejected->getMessage(), $rejected);
         }
     }
@@ -250,7 +265,7 @@ final class SemestersFacade
 
     private static function positionView(Position $position): PositionView
     {
-        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
+        return new PositionView($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
     }
 
     private function assembly(): SemestersAssembly

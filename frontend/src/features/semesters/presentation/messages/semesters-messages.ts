@@ -9,6 +9,8 @@ export const semestersMessages = defineCatalog({
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
       saved: "Gespeichert.",
+      archived: "Archiviert.",
+      restored: "Wiederhergestellt.",
       deleted: "Gelöscht.",
       removed: "Entfernt.",
       refused:
@@ -100,9 +102,15 @@ export const semestersMessages = defineCatalog({
       kind: "Art",
       charge: "Charge",
       office: "Amt",
+      showArchived: "Archivierte anzeigen",
+      archived: "Archiviert",
+      archive: "Archivieren",
+      restore: "Wiederherstellen",
+      archivedNotice:
+        "Diese Funktion ist archiviert: Sie lässt sich nicht mehr besetzen. Wer sie innehatte, bleibt eingetragen.",
       delete: "Funktion löschen",
       deleteHint:
-        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist.",
+        "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist. Sonst archiviere sie.",
       deleteTitle: "Funktion löschen?",
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,

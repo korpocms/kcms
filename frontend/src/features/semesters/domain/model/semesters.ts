@@ -41,6 +41,8 @@ export type Position = {
   readonly abbreviation: string | null;
   /** A Charge is discharged by the Convent; any other position is an Amt. */
   readonly isCharge: boolean;
+  /** An archived position can no longer be assigned; its holders stay. */
+  readonly isArchived: boolean;
 };
 
 /**

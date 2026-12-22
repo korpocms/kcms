@@ -15,5 +15,6 @@ final readonly class PositionView
         public int $sortOrder,
         public ?string $abbreviation,
         public bool $isCharge,
+        public bool $isArchived,
     ) {}
 }

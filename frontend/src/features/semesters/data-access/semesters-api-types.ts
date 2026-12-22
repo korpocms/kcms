@@ -92,7 +92,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the positions.
-     * @description Every position, ordered by sort order and display name. Needs semesters.view.
+     * @description Every position: the active ones by sort order and display name, then the archived ones by display name. Needs semesters.view.
      */
     readonly post: operations["v1/semesters.positions.list"];
     readonly delete?: never;
@@ -115,6 +115,26 @@ export interface paths {
      * @description Creates a position at the end of the order when id is null, otherwise changes it. Needs semesters.manage.
      */
     readonly post: operations["v1/semesters.positions.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/semesters.positions.archive": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Archive a position, or bring it back.
+     * @description An archived position can no longer be assigned; who held it keeps it, with its permissions. A position brought back goes to the end of the order. Needs semesters.manage.
+     */
+    readonly post: operations["v1/semesters.positions.archive"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -283,6 +303,13 @@ export interface components {
       readonly sortOrder: number;
       readonly abbreviation: string | null;
       readonly isCharge: boolean;
+      /** @description Whether the position is archived, so it can no longer be assigned. */
+      readonly isArchived: boolean;
+    };
+    /** @description A position, and whether it is archived. */
+    readonly PositionArchiveInput: {
+      readonly id: string;
+      readonly isArchived: boolean;
     };
     /** @description A new or changed position. */
     readonly PositionInput: {
@@ -595,6 +622,42 @@ export interface operations {
       };
     };
   };
+  readonly "v1/semesters.positions.archive": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PositionArchiveInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The position. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Position"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+      /** @description SemestersErrorCode UnknownPosition: no position has this ID. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
   readonly "v1/semesters.positions.delete": {
     readonly parameters: {
       readonly query?: never;
@@ -656,7 +719,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
-      /** @description SemestersErrorCode UnknownSemester, UnknownPosition, or UnknownMember: no such semester, position, or member. */
+      /** @description SemestersErrorCode UnknownSemester, UnknownPosition, or UnknownMember: no such semester, position, or member. Archived: the position is archived. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

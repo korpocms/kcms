@@ -11,7 +11,10 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListItem,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import {
   OrgPageHeader,
   type PageHeaderAction,
@@ -43,6 +46,7 @@ export type PositionListState =
         readonly displayName: string;
         readonly abbreviation: string | null;
         readonly isCharge: boolean;
+        readonly isArchived: boolean;
       }[];
     };
 
@@ -68,6 +72,7 @@ export type PositionDetailState =
       readonly displayName: string;
       readonly abbreviation: string | null;
       readonly isCharge: boolean;
+      readonly isArchived: boolean;
     };
 
 /**
@@ -83,10 +88,12 @@ export type PositionDialogState =
   | { readonly kind: "delete"; readonly name: string };
 
 /**
- * What the position administration shows.
+ * What the position administration shows. Archived positions are listed
+ * only with showArchived, and the order can only change without them.
  */
 export type PositionsState = {
   readonly list: PositionListState;
+  readonly showArchived: boolean;
   readonly selectedId: string | undefined;
   readonly detail: PositionDetailState;
   readonly dialog: PositionDialogState;
@@ -106,7 +113,11 @@ type Props = {
   onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
-  onMove: (id: string, toIndex: number) => void;
+  onShowArchivedChange: (showArchived: boolean) => void;
+  /** Archives the chosen position, or brings an archived one back. */
+  onArchive: () => void;
+  /** Left out while archived positions are shown, which keep no order. */
+  onMove?: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
   onAbbreviationChange: (value: string) => void;
@@ -137,7 +148,16 @@ export function PositionsView(props: Props): ReactElement {
           />
         </>
       }
-      master={positionList(props, messages)}
+      master={
+        <>
+          <MolCheckboxField
+            label={messages.positions.showArchived}
+            isSelected={props.state.showArchived}
+            onChange={props.onShowArchivedChange}
+          />
+          {positionList(props, messages)}
+        </>
+      }
       detail={
         <>
           {pageNotice(props.state, messages)}
@@ -182,6 +202,7 @@ function positionList(props: Props, messages: Messages): ReactNode {
             id: position.id,
             label: position.displayName,
             detail: summary(position, messages),
+            badges: archivedBadges(position.isArchived, messages),
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
@@ -200,6 +221,7 @@ function detail(props: Props, messages: Messages): ReactNode {
       return (
         <>
           <AtomText text={state.detail.displayName} font="title" element="h2" />
+          {archivedNotice(state.detail.isArchived, messages)}
           <OrgDataSection
             title={messages.positions.details}
             rows={[
@@ -435,7 +457,41 @@ function duplicateAction(
           label: messages.positions.duplicate,
           onPress: () => props.onDuplicate(name),
         },
+        {
+          label: archiveLabel(props.state.detail.isArchived, messages),
+          onPress: props.onArchive,
+        },
       ];
     }
+  }
+}
+
+function archivedBadges(
+  isArchived: boolean,
+  messages: Messages,
+): ItemListItem["badges"] {
+  switch (isArchived) {
+    case true:
+      return [{ label: messages.positions.archived, tone: "neutral" }];
+    case false:
+      return [];
+  }
+}
+
+function archivedNotice(isArchived: boolean, messages: Messages): ReactNode {
+  switch (isArchived) {
+    case true:
+      return <MolNotice tone="info" text={messages.positions.archivedNotice} />;
+    case false:
+      return null;
+  }
+}
+
+function archiveLabel(isArchived: boolean, messages: Messages): string {
+  switch (isArchived) {
+    case true:
+      return messages.positions.restore;
+    case false:
+      return messages.positions.archive;
   }
 }

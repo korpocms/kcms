@@ -40,7 +40,12 @@ export type ChangeNotice =
 /**
  * What a change that was done did, told by a short toast.
  */
-export type DoneChange = "saved" | "deleted" | "removed";
+export type DoneChange =
+  | "saved"
+  | "deleted"
+  | "removed"
+  | "archived"
+  | "restored";
 
 /**
  * The toast of the last change that was done; a new key shows it again.
@@ -646,6 +651,10 @@ function doneText(change: DoneChange, messages: Messages): string {
       return messages.common.deleted;
     case "removed":
       return messages.common.removed;
+    case "archived":
+      return messages.common.archived;
+    case "restored":
+      return messages.common.restored;
   }
 }
 

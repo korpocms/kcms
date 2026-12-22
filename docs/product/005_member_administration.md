@@ -81,8 +81,9 @@ held.
 
 A position that has been held cannot be deleted, so the history of
 past semesters stays complete. A position the association no longer
-uses, such as a former "Datenbankwart", is archived instead: its menu
-offers "Archivieren", and "Wiederherstellen" brings it back unchanged.
+uses, such as a former "Datenbankwart", is archived instead: next to
+"Duplizieren" the selected position offers "Archivieren", and
+"Wiederherstellen" brings it back unchanged at the end of the order.
 Archiving is always allowed, also while someone holds the position.
 
 An archived position is only hidden where positions are chosen: it can
@@ -90,8 +91,8 @@ no longer be assigned in any semester, and the server rejects a new
 assignment. Everything that exists stays as it is: its holders in past,
 current, and future semesters remain listed and can still be removed,
 they keep its permissions in the semester they hold it, a Charge can
-still be discharged, and its Kürzel stays reserved and is still written
-behind its holders' names. The list of positions hides archived ones
+still be discharged, and its Kürzel is still written behind its
+holders' names. The list of positions hides archived ones
 unless "Archivierte anzeigen" is selected; they then follow the active
 ones, sorted by name, and take no part in the sort order.
 

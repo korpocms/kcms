@@ -40,7 +40,7 @@ final class SemestersModel
 
     public static function position(PositionView $position): Position
     {
-        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge);
+        return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
     }
 
     public static function problem(SemestersFailed $failed): HttpProblem
@@ -54,6 +54,7 @@ final class SemestersModel
             SemestersProblem::NotACharge => SemestersErrorCode::NotACharge,
             SemestersProblem::OwnCharge => SemestersErrorCode::OwnCharge,
             SemestersProblem::AbbreviationMissing => SemestersErrorCode::AbbreviationMissing,
+            SemestersProblem::Archived => SemestersErrorCode::Archived,
         };
 
         return new HttpProblem(Problem::businessError($code->value, $failed->getMessage()), $failed);

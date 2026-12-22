@@ -28,7 +28,8 @@ interface SemesterStore
     public function deleteSemester(string $id): void;
 
     /**
-     * @return list<Position> ordered by sort order and display name
+     * @return list<Position> the active ones by sort order and display
+     *                        name, then the archived ones by display name
      */
     public function positions(): array;
 

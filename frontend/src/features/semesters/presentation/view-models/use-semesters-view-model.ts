@@ -68,10 +68,9 @@ export function useSemestersViewModel(facade: SemestersFacade) {
   });
   const today = localToday();
   const positionList = positions.data ?? [];
-  const positionOptions: readonly Choice[] = positionList.map((position) => ({
-    value: position.id,
-    label: position.displayName,
-  }));
+  const positionOptions: readonly Choice[] = positionList
+    .filter((position) => !position.isArchived)
+    .map((position) => ({ value: position.id, label: position.displayName }));
   const memberOptions: readonly Choice[] = (members.data ?? []).map(
     (member) => ({ value: member.id, label: member.name }),
   );
