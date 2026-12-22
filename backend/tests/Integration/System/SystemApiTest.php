@@ -30,7 +30,7 @@ final class SystemApiTest extends DatabaseTestCase
     private const string PASSWORD = 'correct horse battery staple';
 
     /** The jobs of the features and the scheduler's expiry job (ADR 033). */
-    private const array JOBS = ['core.expiry', 'packages.update-check', 'packages.update-run'];
+    private const array JOBS = ['core.expiry', 'files.orphan-sweep', 'packages.update-check', 'packages.update-run'];
 
     private TemporaryDirectory $data;
 
@@ -105,6 +105,7 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame(['status' => 'ran', 'jobs' => [
             ['id' => 'packages.update-check', 'outcome' => 'done'],
             ['id' => 'packages.update-run', 'outcome' => 'done'],
+            ['id' => 'files.orphan-sweep', 'outcome' => 'done'],
             ['id' => 'core.expiry', 'outcome' => 'done'],
         ]], self::body($response));
         self::assertSame(['status' => 'ran', 'jobs' => []], self::body($this->call('v1/system.jobs.run', token: $this->login())));
