@@ -101,7 +101,8 @@ Adopt option 3.
     membership status, or an office.
 -   **Acceptance** creates the account without a password and sends an
     e-mail with a single-use link to set it (ADR 031). Using the link
-    confirms the e-mail address.
+    shows that its owner can read the mail, but no "e-mail confirmed"
+    flag is stored.
 -   **Rejection** deletes the application, because it contains personal
     data. The applicant is not notified.
 -   **Unreviewed applications** expire 90 days after submission and are
@@ -122,9 +123,11 @@ Adopt option 3.
     does not reveal whether an account exists.
 -   Link tokens are random, stored only as hashes, and invalid after use
     or expiry.
--   Activation links are valid for **7 days**, reset links for
-    **1 hour**. Both are configurable. A new link invalidates older
-    unused links of the same kind.
+-   Links that someone issues for an account, and invitations, are
+    valid for **7 days**; reset links the account holder asks for, for
+    **1 hour**. Making them configurable is deferred.
+-   An account has at most **one live link**. A new link of any kind
+    invalidates the older one, also one issued by someone else.
 -   An expired activation needs no extra function: the account exists
     without a password, so "Forgot password" sends a reset link that
     sets the first password. The activation mail says so.
@@ -292,10 +295,41 @@ Proposed overnight, pending review:
     `OwnAccount`.
 -   **Blocked accounts:** `access_user.blocked_at` records when an
     account was blocked; NULL means it is not.
--   **Expiring tables:** `access_session` and `access_login_attempt`
-    are declared to the expiry job of ADR 033 through
-    `AccessFacade::expiringTables()`. Reads ignore expired rows, so
+-   **Expiring tables:** `access_session`, `access_login_attempt`, and
+    `access_password_link` are declared to the expiry job of ADR 033
+    through `AccessFacade::expiringTables()`. Reads ignore expired rows, so
     correctness never depends on when the job last ran.
+-   **Password links:** `access_password_link` has one row per account,
+    keyed by the user ID, so an account has at most one live link; a new
+    link replaces the row. A token is 32 bytes from `random_bytes` in
+    Base64url, like a session token; the row stores its SHA-256 hash,
+    the kind (`activation` for an account without a password, else
+    `reset`), who issued it (NULL when the account holder asked for
+    it), and its expiry. Reads ignore expired rows and compare hashes
+    with `hash_equals`. Unknown, expired, used, and replaced links and
+    links of blocked accounts give the same answer. Using a link sets
+    the password, deletes the row, ends every session of the account,
+    and starts a new session as a login does. A failing database, random
+    source, or `config/instance.php` is a typed failure (ADR 037) that
+    the API answers with a `500` problem.
+-   **Link address:** a link is
+    `<first origin>/app/password#<token>`. The first origin of
+    `config/instance.php` is the instance's main address; the Host
+    header of a request is never used, because any client can set it.
+    The token is in the fragment, so browsers send it neither to a
+    server nor as a referrer, and the app removes it from the address
+    bar at once and posts it to the API. While no origin is configured,
+    the API returns the path alone, which the browser that shows the
+    link completes with its own origin; such a link cannot be mailed.
+-   **Issuing links:** issuing a link for an account needs
+    `access.passwordLinks.issue`, which implies `access.users.manage`
+    and can be granted to groups. A link for an administrator's account
+    also needs `access.users.administer`, which only administrators
+    hold. A shown link is returned once and never again. Workflows never
+    lend `access.passwordLinks.issue` (ARCH-29), so a link is visible
+    only to someone who holds the permission. Every issued link is
+    logged with the issuer, the account, the kind, and the delivery,
+    never with the token or the address.
 -   **Not yet:** the leaked-password blocklist and configurable
     timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
@@ -324,8 +358,9 @@ Proposed overnight, pending review:
     application kept before deletion, if at all? No notification; a
     rejected application is deleted at once, an unreviewed one after
     90 days.
--   [x] How long are activation and reset links valid? Activation
-    7 days, reset 1 hour, both configurable.
+-   [x] How long are activation and reset links valid? Invitations and
+    links issued by someone 7 days, resets the account holder asks for
+    1 hour; configurable lifetimes are deferred.
 -   [x] Which minimum password length applies? 12 characters, with a
     blocklist of common passwords instead of composition rules.
 -   [x] Which permissions do anonymous visitors hold by default
@@ -349,6 +384,15 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Define password links:  Project stakeholders
+                          one live link per
+                          account, lifetimes,
+                          address from the first
+                          origin with the token
+                          in the fragment, the
+                          permission to issue
+                          them, and no "e-mail
+                          confirmed" flag
   2026-12-22              Forbid changing one's   Project stakeholders
                           own administrator flag
                           or block
