@@ -9,7 +9,6 @@ import type {
  */
 export type NavigationPath =
   | "/"
-  | "/profile"
   | "/people"
   | "/events"
   | "/manage/members"
@@ -20,8 +19,7 @@ export type NavigationPath =
   | "/manage/obligations"
   | "/manage/users"
   | "/manage/registrations"
-  | "/manage/configuration"
-  | "/settings";
+  | "/manage/configuration";
 
 /**
  * The address of a member's profile page.
@@ -59,12 +57,10 @@ export function withBadge<
 export function appNavigation(
   labels: {
     readonly home: string;
-    readonly profile: string;
     readonly people: string;
     readonly events: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
-    readonly settings: string;
   },
   manageLabels: {
     readonly members: string;
@@ -90,11 +86,6 @@ export function appNavigation(
   });
   return [
     { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
-    {
-      label: labels.profile,
-      href: "/app/profile",
-      isCurrent: isCurrent("/profile", false),
-    },
     {
       label: labels.people,
       href: "/app/people",
@@ -133,10 +124,5 @@ export function appNavigation(
       openRegistrations,
       labels.manageOpen,
     ),
-    {
-      label: labels.settings,
-      href: "/app/settings",
-      isCurrent: isCurrent("/settings", false),
-    },
   ];
 }

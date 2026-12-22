@@ -1,5 +1,5 @@
-import { AtomButton } from "../../design-system/atoms/button/atom-button.tsx";
 import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
+import { MolAccountMenu } from "../../design-system/molecules/account-menu/mol-account-menu.tsx";
 import {
   type NavigationListGroup,
   type NavigationListItem,
@@ -12,11 +12,16 @@ import { appMessages } from "./messages/app-messages";
 
 /**
  * The frame of every page for signed-in users: the app's name, the
- * navigation, the signed-in user with the logout, and the page's content.
+ * navigation, the signed-in user with their Spitzname and a menu to their
+ * profile, their settings, and the logout, and the page's content.
  */
 export function ShellPage(props: {
   userName: string;
+  nickname?: string;
+  photoUrl?: string;
   navigation: readonly (NavigationListItem | NavigationListGroup)[];
+  onProfile: () => void;
+  onSettings: () => void;
   onSignOut: () => void;
   content: ReactNode;
 }): ReactElement {
@@ -31,14 +36,33 @@ export function ShellPage(props: {
         />
       }
       actions={
-        <>
-          <AtomText text={props.userName} font="body-small" color="muted" />
-          <AtomButton
-            label={messages.signOut}
-            appearance="quiet"
-            onPress={props.onSignOut}
-          />
-        </>
+        <MolAccountMenu
+          name={props.userName}
+          detail={props.nickname}
+          pictureUrl={props.photoUrl}
+          label={messages.accountLabel}
+          groups={[
+            [
+              {
+                id: messages.profile,
+                label: messages.profile,
+                onAction: props.onProfile,
+              },
+              {
+                id: messages.settings,
+                label: messages.settings,
+                onAction: props.onSettings,
+              },
+            ],
+            [
+              {
+                id: messages.signOut,
+                label: messages.signOut,
+                onAction: props.onSignOut,
+              },
+            ],
+          ]}
+        />
       }
       content={props.content}
     />

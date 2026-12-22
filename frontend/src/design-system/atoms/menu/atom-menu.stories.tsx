@@ -48,6 +48,14 @@ export const Button: Story = {
   args: { appearance: "button", label: "Exportieren" },
 };
 
+export const Block: Story = {
+  args: {
+    appearance: "block",
+    label: "Konto",
+    trigger: "Anna Schmidt",
+  },
+};
+
 export const Open: Story = {
   play: async ({ args, canvas }) => {
     const [trigger] = canvas.getAllByRole("button", {

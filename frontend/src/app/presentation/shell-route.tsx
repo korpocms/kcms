@@ -1,6 +1,12 @@
-import { getRouteApi, Outlet, useMatchRoute } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  Outlet,
+  useMatchRoute,
+  useNavigate,
+} from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { useOwnMember } from "../../features/members/presentation/entry/own-member";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { appMessages } from "./messages/app-messages";
 import { appNavigation, type NavigationPath } from "./navigation";
@@ -10,12 +16,14 @@ const shell = getRouteApi("/shell");
 
 /**
  * The app shell around the pages of signed-in users, with the user the
- * route checked before it loaded.
+ * route checked before it loaded and their member, once it loaded.
  */
 export function ShellRoute(): ReactElement {
   const { user, signOut } = shell.useRouteContext();
   const messages = useMessages(appMessages);
   const matchRoute = useMatchRoute();
+  const navigate = useNavigate();
+  const ownMember = useOwnMember(user.displayName);
   const openRegistrations = useOpenRequestCount(user.managesRegistrations);
   const isCurrent = (path: NavigationPath, fuzzy: boolean): boolean =>
     matchRoute({ to: path, fuzzy }) !== false;
@@ -24,7 +32,9 @@ export function ShellRoute(): ReactElement {
   };
   return (
     <ShellPage
-      userName={user.displayName}
+      userName={ownMember.name}
+      nickname={ownMember.nickname}
+      photoUrl={ownMember.photoUrl}
       navigation={appNavigation(
         messages.navigation,
         messages.manage,
@@ -33,6 +43,12 @@ export function ShellRoute(): ReactElement {
         user.managesEvents,
         Object.values(user.configures).includes(true),
       )}
+      onProfile={() => {
+        void navigate({ to: "/profile" });
+      }}
+      onSettings={() => {
+        void navigate({ to: "/settings" });
+      }}
       onSignOut={signOutNow}
       content={<Outlet />}
     />

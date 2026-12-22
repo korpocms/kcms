@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from "react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 import {
   Button,
   Menu,
@@ -16,6 +16,7 @@ import {
   menu,
   popover,
   separator,
+  triggerContent,
   triggers,
 } from "./atom-menu.css.ts";
 import type { MenuItemRole } from "./roles/menu-item-role.ts";
@@ -37,7 +38,8 @@ export type MenuAction = {
 /**
  * A button that opens a list of actions, such as the actions of a table
  * row. The label names the menu for assistive technology; the icon
- * trigger shows only an ellipsis. Groups of actions are divided by
+ * trigger shows only an ellipsis, and the block trigger shows trigger
+ * instead of the label, which must then name the button. Groups of actions are divided by
  * separators. The menu opens with pointer and keyboard, its actions are
  * chosen with the arrow keys, and it closes when an action is chosen.
  */
@@ -45,6 +47,7 @@ export function AtomMenu(props: {
   label: string;
   groups: readonly (readonly MenuAction[])[];
   appearance?: MenuRole;
+  trigger?: ReactNode;
 }): ReactElement {
   const appearance = props.appearance ?? "icon";
   return (
@@ -53,16 +56,12 @@ export function AtomMenu(props: {
         className={triggers[appearance]}
         aria-label={appearance === "icon" ? props.label : undefined}
       >
-        {appearance === "icon" ? (
-          <svg className={icon} {...glyphSvgProps(glyphs.more)} />
-        ) : (
-          <>
-            {props.label}
-            <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
-          </>
-        )}
+        {triggerOf(appearance, props.label, props.trigger)}
       </Button>
-      <Popover className={popover} placement="bottom end">
+      <Popover
+        className={popover}
+        placement={appearance === "block" ? "top start" : "bottom end"}
+      >
         <Menu className={menu} aria-label={props.label}>
           {props.groups.map((group, index) => (
             <Fragment key={group.map((action) => action.id).join(" ")}>
@@ -84,4 +83,29 @@ export function AtomMenu(props: {
       </Popover>
     </MenuTrigger>
   );
+}
+
+function triggerOf(
+  appearance: MenuRole,
+  label: string,
+  trigger: ReactNode,
+): ReactNode {
+  switch (appearance) {
+    case "icon":
+      return <svg className={icon} {...glyphSvgProps(glyphs.more)} />;
+    case "button":
+      return (
+        <>
+          {label}
+          <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
+        </>
+      );
+    case "block":
+      return (
+        <>
+          <span className={triggerContent}>{trigger}</span>
+          <svg className={chevron} {...glyphSvgProps(glyphs.chevronUpDown)} />
+        </>
+      );
+  }
 }

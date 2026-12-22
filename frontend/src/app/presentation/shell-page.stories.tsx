@@ -1,6 +1,6 @@
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import { OrgEmptyState } from "../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { ShellPage } from "./shell-page";
 
@@ -13,7 +13,10 @@ const meta = preview.meta({
   },
   args: {
     userName: "Anna Schmidt",
+    nickname: "Anni",
     navigation: [{ label: "Übersicht", href: "#uebersicht", isCurrent: true }],
+    onProfile: fn(),
+    onSettings: fn(),
     onSignOut: fn(),
     content: (
       <OrgEmptyState
@@ -33,22 +36,26 @@ export const SignedIn = meta.story({
     for (const name of canvas.getAllByText("Anna Schmidt")) {
       await expect(name).toBeVisible();
     }
-    const [signOut] = canvas.getAllByRole("button", { name: "Abmelden" });
-    await userEvent.click(signOut);
+    const [account] = canvas.getAllByRole("button", { name: /Anna Schmidt/ });
+    await userEvent.click(account);
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Abmelden" }),
+    );
     await expect(args.onSignOut).toHaveBeenCalledTimes(1);
-    signOut.blur();
+    account.blur();
   },
 });
 
 export const ManyEntries = meta.story({
   args: {
     userName: "Maximilian von Hohenstein-Waldburg",
+    nickname: undefined,
     navigation: [
       { label: "Übersicht", href: "#uebersicht", isCurrent: false },
       { label: "Termine", href: "#termine", isCurrent: true },
       { label: "Mitglieder", href: "#mitglieder", isCurrent: false },
       { label: "Seiten", href: "#seiten", isCurrent: false },
-      { label: "Einstellungen", href: "#einstellungen", isCurrent: false },
     ],
   },
 });

@@ -56,6 +56,15 @@ const triggerStyles: Record<MenuRole, StyleRule> = {
     borderColor: vars.color.outlineSubtle,
     boxShadow: vars.shadow.s,
   },
+  block: {
+    width: "100%",
+    minHeight: vars.size.interaction.regular,
+    paddingBlock: vars.space.stack.tight,
+    paddingInline: vars.space.element.compact,
+    backgroundColor: "transparent",
+    textAlign: "start",
+    whiteSpace: "normal",
+  },
 };
 
 export const triggers = styleVariants(triggerStyles, (rule) => [trigger, rule]);
@@ -68,6 +77,14 @@ export const icon = style({
 });
 
 export const chevron = style([icon, { color: vars.color.onSurfaceMuted }]);
+
+export const triggerContent = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.stack.regular,
+  flex: "1 1 0%",
+  minInlineSize: 0,
+});
 
 const appear = keyframes({
   from: { opacity: 0 },
