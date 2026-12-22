@@ -12,13 +12,8 @@ namespace Kcms\Features\Events\Domain\Extensions;
 interface SemesterCalendar
 {
     /**
-     * The semester each day, in the form YYYY-MM-DD, belongs to, by day.
-     * Days before the first semester are left out.
-     *
-     * @param list<string> $days
-     *
-     * @return array<string, CalendarSemester>|SemestersFailure
+     * @return list<CalendarSemester>|SemestersFailure newest first
      */
     #[\NoDiscard]
-    public function semestersOn(array $days): array|SemestersFailure;
+    public function semesters(): array|SemestersFailure;
 }

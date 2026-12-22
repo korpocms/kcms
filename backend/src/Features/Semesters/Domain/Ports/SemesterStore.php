@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Ports;
 
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 
@@ -23,7 +24,7 @@ interface SemesterStore
      * Whether another semester than the excluded one starts on the day.
      */
     #[\NoDiscard]
-    public function startTaken(string $startsOn, ?string $excludedId): bool|StartTakenFailure;
+    public function hasSemesterStartingOn(string $startsOn, ?string $excludedId): bool|HasSemesterStartingOnFailure;
 
     #[\NoDiscard]
     public function saveSemester(Semester $semester): ?SaveSemesterFailure;
@@ -43,12 +44,18 @@ interface SemesterStore
     public function findPosition(string $id): FindPositionFailure|Position;
 
     /**
-     * The positions the member holds in the semester.
+     * The positions the member holds in a semester that shares a day with
+     * the days from the first to the last, both included. A semester lasts
+     * from its start until the next semester starts; the newest has no
+     * end.
      *
-     * @return list<Position>|PositionsHeldOnFailure ordered by sort order and display name
+     * @param string $firstDay in the form YYYY-MM-DD
+     * @param string $lastDay  in the form YYYY-MM-DD, not before the first
+     *
+     * @return list<Position>|PositionsHeldBetweenFailure ordered by sort order and display name, each once
      */
     #[\NoDiscard]
-    public function positionsHeldIn(string $memberRef, string $semesterId): array|PositionsHeldOnFailure;
+    public function positionsHeldBetween(string $memberRef, string $firstDay, string $lastDay): array|PositionsHeldBetweenFailure;
 
     /**
      * Every position the member held in any semester, with whether the
@@ -100,4 +107,13 @@ interface SemesterStore
      */
     #[\NoDiscard]
     public function setDischarged(string $semesterId, Assignment $assignment): ?SetDischargedFailure;
+
+    /**
+     * The handover period in days; the default until one is saved.
+     */
+    #[\NoDiscard]
+    public function handoverDays(): HandoverDaysFailure|HandoverPeriod;
+
+    #[\NoDiscard]
+    public function saveHandoverDays(HandoverPeriod $handover): ?SaveHandoverDaysFailure;
 }

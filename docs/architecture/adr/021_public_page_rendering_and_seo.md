@@ -11,7 +11,8 @@
     [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md);
     [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
     [030_session_and_login.md](./030_session_and_login.md);
-    [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md)
+    [038_events_and_calendar_feeds.md](./038_events_and_calendar_feeds.md);
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
 
 ## Context
 
@@ -75,11 +76,13 @@ the PHP block renderers to produce the initial HTML response.
 
 Use PHP to render public pages into complete HTML responses. The React
 application is the authenticated user application and is served under
-`/app/`. The PHP application API is served under `/api/`. Files are
-delivered under `/media/` (ADR 019), calendar feeds under `/feeds/`
-(ADR 038). Other paths are resolved as public URLs by the CMS page
-router; `app`, `api`, `media`, and `feeds` cannot be used as the first
-segment of a page path. Web-server rewrite
+`/app/`. The PHP application API is served under `/api/`. Files and
+other delivered content go through `/content/` (ADR 041), calendar
+feeds through `/feeds/` (ADR 038). Other paths are resolved as public
+URLs by the CMS page router; `app`, `api`, `content`, and `feeds`
+cannot be used as the first segment of a page path. Features never add
+further top-level segments; they register a prefix below `/content/`
+instead (ADR 041). Web-server rewrite
 rules must preserve these boundaries and must not send public paths to
 the React application fallback.
 
@@ -156,7 +159,7 @@ separate public output implementations.
 
 -   **Paths the system defines** are English, in lower case, with
     hyphens between words: the reserved segments, every path below
-    `/app/`, `/api/`, `/media/`, and `/feeds/`, and every query
+    `/app/`, `/api/`, `/content/`, and `/feeds/`, and every query
     parameter, such as `next`, `from`, or `view`.
 -   **Paths that come from content** are in the language of the
     instance: page paths that admins choose, such as `/ueber-uns`,
@@ -201,8 +204,8 @@ leaves the public site without explanation.
 ## Implementation Notes
 
 -   Serve the React application at `/app/`, reserve `/api/` for the
-    PHP API, `/media/` for file delivery, and `/feeds/` for calendar
-    feeds, each with its own front controller. Route remaining requests
+    PHP API, `/content/` for delivered content (ADR 041), and `/feeds/`
+    for calendar feeds, each with its own front controller. Route remaining requests
     through the public page resolver.
 -   Return correct HTTP status codes for published, unpublished,
     redirected, and missing pages; restricted content answers like
@@ -248,6 +251,7 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-22  Reserve /content/   Project stakeholders
   2026-12-22  404 for restricted  Project stakeholders
   2026-12-22  Block subpaths      Project stakeholders
   2026-12-22  Reserve /feeds/     Project stakeholders

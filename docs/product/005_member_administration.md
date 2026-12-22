@@ -23,7 +23,8 @@ semesters, positions, and which member holds which position in which
 semester. Statuses and positions carry permissions. A user's rights are
 those of the administrator flag, the always-granted permissions, the
 current status of the linked member, and the positions the member holds
-in the current semester.
+in the current semester, with a handover period around the turn of the
+semester.
 
 ## Solution Details
 
@@ -82,14 +83,35 @@ that recorded "Ausgetreten" and "Verstorben" as statuses are migrated:
 the day of the first such change becomes the day left or died, and those
 changes and statuses are removed.
 
-### Semesters are entered by hand
+### Semesters are entered by hand and follow each other
 
-A semester has a display name, a sort order, and a start date. It lasts
-until the next semester starts, so no two semesters start on the same
-day and there is no gap between semesters. A day belongs to the latest
-semester that started on or before it; the current semester is the one
-today belongs to. Before the first semester there is none. One rule,
-in the backend and once in the frontend, places days in semesters.
+A semester has a display name, a sort order, and a start date. It
+lasts until the next semester starts, so semesters never overlap and
+leave no gap: there is always exactly one current semester once the
+first one has started. No two semesters start on the same day. The
+management area shows the end as the day before the next start; the
+newest semester has no end yet. There is no end date to enter.
+
+The start dates are the hard boundaries: on any day, exactly one
+semester is current, and everything that shows the current semester,
+such as the badges of the current Chargen and Ämter, uses it.
+
+### Office holders hand over around the turn of the semester
+
+Outgoing and incoming office holders need to work together for a few
+weeks: the old Kassenwart closes the books while the new one starts.
+The rights of positions therefore follow soft boundaries, widened by a
+handover period of by default 4 weeks (28 days): a position held in a
+semester grants its rights from the semester's start minus the
+handover period until the next semester's start plus the handover
+period. The newest semester
+has no soft end. During the handover, both holders have the
+permissions and the file access (PRD 009) of the position. Statuses
+are not affected.
+
+The handover period is one setting for the instance, between 0 and 90
+days, in a section "Semester" of the page Konfiguration. Whoever may
+manage semesters changes it.
 
 ### Positions are held per semester
 
@@ -104,7 +126,7 @@ calls the positions "Funktionen" and their holders "Funktionsträger".
 In each semester any number of members can
 hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
-held.
+held, widened by the handover period.
 
 ### Positions no longer in use are archived
 
@@ -153,7 +175,8 @@ or Registrierung, to tick what it allows. Each entry has a short name
 and a sentence saying what it allows. Ticking "Registrierungsanträge bearbeiten" on
 "Fuchsmajor" lets whoever holds that position in the current semester
 handle registration requests; at the turn of the semester the rights
-move with the position to its next holder. A status grants its
+move with the position to its next holder, and both hold them during
+the handover period. A status grants its
 permissions to every member who currently has it.
 
 "Duplizieren" next to the button that creates a new position or status

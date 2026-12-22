@@ -25,13 +25,13 @@ import { KartellverbandFacadeProvider } from "../../features/kartellverband/pres
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
-import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
+import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { SystemPermission } from "../../features/system/domain/public-api/system-permission";
 import { createSystemFacade } from "../../features/system/domain/public-api/system-facade";
@@ -105,6 +105,9 @@ export function composeApp(): ReactElement {
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
+              ),
+              semesters: session.permissions.includes(
+                SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
             },

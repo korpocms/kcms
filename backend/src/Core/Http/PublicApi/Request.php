@@ -14,13 +14,16 @@ final readonly class Request
     public const int DEFAULT_MAX_BODY_BYTES = 1048576;
 
     /**
-     * @param string                $method        upper case, such as "POST"
-     * @param string                $path          the URL path without query string, such as "/api/v1/access.login"
-     * @param array<string, string> $headers       header values by lower-case name
-     * @param string                $scheme        "http" or "https", as the web server reports it
-     * @param bool                  $bodyTooLarge  whether the body exceeded the limit and was cut off
-     * @param null|string           $remoteAddress the address of the connecting client as the web server reports it (REMOTE_ADDR);
-     *                                             proxy headers such as X-Forwarded-For are never read, because any client can send them
+     * @param string                  $method            upper case, such as "POST"
+     * @param string                  $path              the URL path without query string, such as "/api/v1/access.login"
+     * @param array<string, string>   $headers           header values by lower-case name
+     * @param string                  $scheme            "http" or "https", as the web server reports it
+     * @param bool                    $bodyTooLarge      whether the body exceeded the limit and was cut off
+     * @param null|string             $remoteAddress     the address of the connecting client as the web server reports it (REMOTE_ADDR);
+     *                                                   proxy headers such as X-Forwarded-For are never read, because any client can send them
+     * @param array<string, string>   $formFields        the text fields of a multipart/form-data request, as PHP parsed them ($_POST)
+     * @param array<string, FormFile> $formFiles         the file fields of a multipart/form-data request, as PHP received them ($_FILES)
+     * @param bool                    $multipartTooLarge whether a multipart request exceeded post_max_size, so PHP dropped all its fields and files
      */
     public function __construct(
         public string $method,
@@ -30,6 +33,9 @@ final readonly class Request
         public string $scheme = 'https',
         public bool $bodyTooLarge = false,
         public ?string $remoteAddress = null,
+        public array $formFields = [],
+        public array $formFiles = [],
+        public bool $multipartTooLarge = false,
     ) {}
 
     /**
@@ -56,11 +62,16 @@ final readonly class Request
         $https = $server['HTTPS'] ?? '';
 
         $body = '';
-        $tooLarge = (int) ($headers['content-length'] ?? 0) > $maxBodyBytes;
-        if (!$tooLarge && !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+        $length = (int) ($headers['content-length'] ?? 0);
+        // PHP parses a multipart body itself, within post_max_size, and
+        // leaves php://input empty; the operation decides what it accepts.
+        $multipart = 'POST' === $method && self::isMultipartType($headers['content-type'] ?? '');
+        $tooLarge = !$multipart && $length > $maxBodyBytes;
+        if (!$multipart && !$tooLarge && !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
             $body = (string) file_get_contents('php://input', false, null, 0, max(0, $maxBodyBytes) + 1);
             $tooLarge = strlen($body) > $maxBodyBytes;
         }
+        $postMaxSize = UploadLimit::postMaxSize();
 
         return new self(
             method: $method,
@@ -70,7 +81,76 @@ final readonly class Request
             scheme: is_string($https) && '' !== $https && 'off' !== strtolower($https) ? 'https' : 'http',
             bodyTooLarge: $tooLarge,
             remoteAddress: is_string($server['REMOTE_ADDR'] ?? null) && '' !== $server['REMOTE_ADDR'] ? $server['REMOTE_ADDR'] : null,
+            formFields: $multipart ? self::formFieldsOf($_POST) : [],
+            formFiles: $multipart ? self::formFilesOf($_FILES) : [],
+            // PHP drops every field of a body above post_max_size and
+            // only warns; an empty request of that length is the sign.
+            multipartTooLarge: $multipart && [] === $_POST && [] === $_FILES && $postMaxSize > 0 && $length > $postMaxSize,
         );
+    }
+
+    /**
+     * Whether the request is a multipart/form-data request, as uploads are
+     * sent.
+     */
+    public function isMultipart(): bool
+    {
+        return self::isMultipartType($this->header('content-type') ?? '');
+    }
+
+    /**
+     * The file of a field of a multipart/form-data request.
+     */
+    #[\NoDiscard]
+    public function uploadedFile(string $field): UploadedFile|UploadedFileFailure
+    {
+        if (!$this->isMultipart()) {
+            return UploadedFileFailure::NotMultipart;
+        }
+        if ($this->multipartTooLarge) {
+            return UploadedFileFailure::TooLarge;
+        }
+        $file = $this->formFiles[$field] ?? null;
+        if (null === $file) {
+            return UploadedFileFailure::Missing;
+        }
+
+        return match ($file->error) {
+            UPLOAD_ERR_OK => new UploadedFile($file->clientName, $file->temporaryPath, $file->size),
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => UploadedFileFailure::TooLarge,
+            UPLOAD_ERR_PARTIAL => UploadedFileFailure::Partial,
+            UPLOAD_ERR_NO_FILE => UploadedFileFailure::Missing,
+            default => UploadedFileFailure::Failed,
+        };
+    }
+
+    /**
+     * A text field of a multipart/form-data request as a JSON object, as
+     * uploads send the data that goes with the file.
+     *
+     * @return array<string, mixed>|MultipartJsonFailure
+     */
+    #[\NoDiscard]
+    public function multipartJson(string $field): array|MultipartJsonFailure
+    {
+        if (!$this->isMultipart()) {
+            return MultipartJsonFailure::NotMultipart;
+        }
+        if ($this->multipartTooLarge) {
+            return MultipartJsonFailure::TooLarge;
+        }
+        $value = $this->formFields[$field] ?? null;
+        if (null === $value) {
+            return MultipartJsonFailure::Missing;
+        }
+
+        $object = self::decodeObject($value);
+
+        return match ($object) {
+            JsonObjectFailure::EmptyBody, JsonObjectFailure::InvalidJson => MultipartJsonFailure::InvalidJson,
+            JsonObjectFailure::NotAnObject => MultipartJsonFailure::NotAnObject,
+            default => $object,
+        };
     }
 
     public function header(string $name): ?string
@@ -139,12 +219,21 @@ final readonly class Request
     #[\NoDiscard]
     public function jsonObject(): array|JsonObjectFailure
     {
-        if ('' === trim($this->body)) {
+        return self::decodeObject($this->body);
+    }
+
+    /**
+     * @return array<string, mixed>|JsonObjectFailure
+     */
+    #[\NoDiscard]
+    private static function decodeObject(string $json): array|JsonObjectFailure
+    {
+        if ('' === trim($json)) {
             return JsonObjectFailure::EmptyBody;
         }
 
         try {
-            $value = json_decode($this->body, false, 64, JSON_THROW_ON_ERROR);
+            $value = json_decode($json, false, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             return JsonObjectFailure::InvalidJson;
         }
@@ -153,7 +242,7 @@ final readonly class Request
         }
 
         try {
-            $decoded = json_decode($this->body, true, 64, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new Unrecoverable('a body that decodes as an object also decodes as an array', $e);
         }
@@ -164,5 +253,53 @@ final readonly class Request
         }
 
         return $object;
+    }
+
+    private static function isMultipartType(string $contentType): bool
+    {
+        return 'multipart/form-data' === strtolower(trim(explode(';', $contentType, 2)[0]));
+    }
+
+    /**
+     * The text fields PHP parsed. A field sent as a list, such as
+     * "name[]", is left out: no operation reads one.
+     *
+     * @param array<mixed> $post
+     *
+     * @return array<string, string>
+     */
+    private static function formFieldsOf(array $post): array
+    {
+        $fields = [];
+        foreach ($post as $name => $value) {
+            if (is_string($value)) {
+                $fields[(string) $name] = $value;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * The files PHP received. A field sent as a list of files is left out:
+     * every upload sends one file per request. A temporary path PHP did
+     * not create for this request is treated as a failed upload.
+     *
+     * @param array<mixed> $files
+     *
+     * @return array<string, FormFile>
+     */
+    private static function formFilesOf(array $files): array
+    {
+        $received = [];
+        foreach ($files as $name => $file) {
+            if (!is_array($file) || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null) || !is_int($file['size'] ?? null) || !is_int($file['error'] ?? null)) {
+                continue;
+            }
+            $error = UPLOAD_ERR_OK === $file['error'] && !is_uploaded_file($file['tmp_name']) ? UPLOAD_ERR_CANT_WRITE : $file['error'];
+            $received[(string) $name] = new FormFile($file['name'], $file['tmp_name'], $file['size'], $error);
+        }
+
+        return $received;
     }
 }

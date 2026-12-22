@@ -75,6 +75,8 @@ const roleStyles: Record<LinkRole, StyleRule> = {
     },
     "@media": {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
+      // A finger needs a larger row than a mouse pointer.
+      "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
     },
   },
   quiet: {
@@ -113,5 +115,12 @@ const roleStyles: Record<LinkRole, StyleRule> = {
 };
 
 export const roles = styleVariants(roleStyles);
+
+// The glyph before the label does not shrink in a narrow row.
+export const leading = style({
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  flexShrink: 0,
+});
 
 export const struck = style({ textDecorationLine: "line-through" });

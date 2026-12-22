@@ -40,7 +40,7 @@ final readonly class SemestersSaveController implements OperationHandler
                 $semester instanceof SaveSemesterDenied => Problem::permissionDenied($semester->principalIsAnonymous),
                 $semester instanceof SaveSemesterRefused => match ($semester) {
                     SaveSemesterRefused::UnknownSemester => SemestersModel::unknownSemester(),
-                    SaveSemesterRefused::StartTaken => SemestersModel::semesterStartTaken(),
+                    SaveSemesterRefused::StartDateTaken => SemestersModel::startDateTaken(),
                     SaveSemesterRefused::RandomnessFailed => Problem::internalError(),
                     SaveSemesterRefused::DatabaseFailed => Problem::internalError(),
                 },

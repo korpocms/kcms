@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\App\Composition;
 
 use Kcms\App\Presentation\ApiRouter;
+use Kcms\App\Presentation\ContentRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
@@ -41,6 +42,7 @@ use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
+use Kcms\Core\Http\PublicApi\ContentEntry;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
@@ -405,6 +407,33 @@ final class Kernel implements Entry
         return new Response(200, [['Content-Type', 'text/calendar; charset=utf-8'], ['Cache-Control', 'private']], $feed);
     }
 
+    /**
+     * Handles a request for delivered content below /content/ (ADR 041).
+     */
+    public function handleContent(): void
+    {
+        $this->handle($this->respondToContent(...));
+    }
+
+    /**
+     * The response to a request below /content/: only GET and HEAD, 503
+     * during the update pause and until the setup is finished, then the
+     * principal from the session cookie as for /api/, then the entry of
+     * the path's prefix (ADR 041). GET and HEAD change nothing, so no
+     * Origin check is needed. Anonymous callers reach the entry too; its
+     * facade answers what they may not see. A HEAD response has the
+     * headers of the GET response and no body.
+     *
+     * @param null|list<ContentEntry> $entries the entries to route to; null for those of the features.
+     *                                         The integration tests pass their own.
+     */
+    public function respondToContent(Request $request, ?array $entries = null): Response
+    {
+        $response = ContentRouter::withContentHeaders($this->contentResponse($request, $entries));
+
+        return 'HEAD' === $request->method ? new Response($response->status, $response->headers) : $response;
+    }
+
     public function clock(): Clock
     {
         return $this->clock;
@@ -684,6 +713,8 @@ final class Kernel implements Entry
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
+            // The features that remove their data of a deleted status; none yet.
+            [],
         );
     }
 
@@ -955,6 +986,50 @@ final class Kernel implements Entry
             new SessionAuthenticator(null, $this->security(), $this->log()),
             $this->log()->channel('http'),
         );
+    }
+
+    /**
+     * @param null|list<ContentEntry> $entries
+     */
+    private function contentResponse(Request $request, ?array $entries): Response
+    {
+        if (!in_array($request->method, ['GET', 'HEAD'], true)) {
+            return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        if (null !== $pause->retryAfter) {
+            return Problem::maintenance($pause->retryAfter)->toResponse();
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
+        if (!$installed) {
+            return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
+        }
+        // A prefix registered twice is a bug: the router throws before
+        // anything is delivered.
+        $router = new ContentRouter($entries ?? $this->contentEntries(), $this->log()->channel('http'));
+        $unauthenticated = new SessionAuthenticator($this->access(), $this->security(), $this->log())->authenticate($request);
+        if (null !== $unauthenticated) {
+            return $this->requestFailed($unauthenticated);
+        }
+
+        return $router->route($request);
+    }
+
+    /**
+     * The content entries of the features (ADR 041), each created with its
+     * facade; none yet.
+     *
+     * @return list<ContentEntry>
+     */
+    private function contentEntries(): array
+    {
+        return [];
     }
 
     private static function feedNotFound(): Response

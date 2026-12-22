@@ -60,6 +60,8 @@ export type AppUser = {
   readonly configures: {
     /** The name and the addresses: association.settings.manage. */
     readonly association: boolean;
+    /** The handover period of the semesters: semesters.manage. */
+    readonly semesters: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
   };

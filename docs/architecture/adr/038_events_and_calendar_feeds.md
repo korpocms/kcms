@@ -107,9 +107,8 @@ script; do not adopt option 3.
     again. Semester periods come through an
     extension port, implemented in `App/Workflows` with the facade of
     the Semesters feature, which lends `semesters.view` to everyone who
-    may see events. The dates of a range carry the semester of each
-    month, the one its 15th belongs to as the Semesters feature
-    decides, so the page names the semester of the month in view;
+    may see events. The dates of a range carry the semesters that
+    overlap it, so the page names the semester of the month in view;
     the website's lower bound for visitors who are not logged in will
     use the same port.
 
@@ -331,9 +330,6 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
-  2026-12-22              Carry the semester of   Project stakeholders
-                          each month, decided by
-                          the Semesters feature
   2026-12-22              Remove repeating events Project stakeholders
                           from the API and the
                           app; keep their domain

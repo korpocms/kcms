@@ -238,8 +238,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $member = $this->newMember('Max', 'Muster', $status);
         $position = self::id($this->call('v1/semesters.positions.save', ['id' => null, 'displayName' => 'Probeamt', 'abbreviation' => null, 'isCharge' => false], $this->token));
         $this->created[] = ['semesters_position', $position];
-        // Inserted directly: a semester through the API would collide with
-        // the development data's current semester.
+        // Inserted directly, starting yesterday: it is the current semester
+        // until the next one starts, even after the development data's.
         $semester = 'test-semester-'.bin2hex(random_bytes(8));
         $connection = $this->persistence->connection();
         $connection->executeStatement(
@@ -408,11 +408,28 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             'v1/semesters.assignments.add' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN],
             'v1/semesters.assignments.remove' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN],
             'v1/semesters.members.list' => [],
+            'v1/semesters.settings.get' => [],
+            'v1/semesters.settings.save' => ['handoverDays' => 28],
         ];
 
         foreach ($calls as $operation => $body) {
             self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
         }
+    }
+
+    public function testTheHandoverPeriodIsSavedBetween0And90Days(): void
+    {
+        $saved = self::body($this->call('v1/semesters.settings.get', [], $this->token))['handoverDays'] ?? null;
+        self::assertIsInt($saved);
+
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.save', ['handoverDays' => 14], $this->token)));
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.get', [], $this->token)));
+        $tooLong = $this->call('v1/semesters.settings.save', ['handoverDays' => 91], $this->token);
+        self::assertSame(400, $tooLong->status);
+        self::assertStringContainsString('/handoverDays', $tooLong->body);
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.get', [], $this->token)), 'A refused period changes nothing.');
+
+        self::assertSame(['handoverDays' => $saved], self::body($this->call('v1/semesters.settings.save', ['handoverDays' => $saved], $this->token)));
     }
 
     public function testUnknownSemestersPositionsAndMembersAreRefused(): void
@@ -435,7 +452,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(self::problem(3, 'No member has this ID.'), self::body($this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => self::UNKNOWN], $this->token)));
     }
 
-    public function testInvalidPeriodsAndHeldPositionsAreRefused(): void
+    public function testTakenStartsAndHeldPositionsAreRefused(): void
     {
         $semester = self::id($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90', 'startsOn' => '2289-10-01'], $this->token));
         $this->created[] = ['semesters_semester', $semester];
@@ -445,7 +462,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token)->status);
         $this->created[] = ['semesters_assignment', $semester];
 
-        self::assertSame(self::problem(4, 'Another semester starts on the same day.'), self::body($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'WS 2289/90 II', 'startsOn' => '2289-10-01'], $this->token)));
+        self::assertSame(self::problem(4, 'Another semester starts on this day.'), self::body($this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SS 2290', 'startsOn' => '2289-10-01'], $this->token)));
+        self::assertSame(400, $this->call('v1/semesters.save', ['id' => null, 'displayName' => 'SS 2290', 'startsOn' => '2290-04-01', 'endsOn' => '2290-09-30'], $this->token)->status, 'The end is derived, not sent.');
         self::assertSame(self::problem(5, 'Positions are held in this semester.'), self::body($this->call('v1/semesters.delete', ['id' => $semester], $this->token)));
         self::assertSame(self::problem(5, 'This position is held in a semester.'), self::body($this->call('v1/semesters.positions.delete', ['id' => $position], $this->token)));
     }

@@ -34,6 +34,8 @@ const navigationTrigger: StyleRule = {
   },
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
+    // A finger needs a larger row than a mouse pointer.
+    "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
   },
 };
 
@@ -54,6 +56,13 @@ export const triggers = styleVariants({
 });
 
 export const heading = style({ margin: 0 });
+
+// The glyph before the label does not shrink in a narrow row.
+export const leading = style({
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  flexShrink: 0,
+});
 
 // Pushed to the end of the row; it turns over while the entries show.
 const chevron: StyleRule = {
@@ -82,4 +91,11 @@ export const panels = styleVariants({
     paddingInlineStart: vars.space.element.regular,
   },
   section: { paddingBlockStart: vars.space.stack.regular },
+});
+
+// After a glyph, the entries below start where the label does: their own
+// padding matches the trigger's, so the indent is the glyph and its gap.
+export const panelAfterGlyph = style({
+  paddingBlockStart: vars.space.stack.tight,
+  paddingInlineStart: `calc(${vars.size.icon.s} + ${vars.space.element.compact})`,
 });

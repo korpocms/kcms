@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { OrgNavigationList } from "./org-navigation-list.tsx";
 
 const meta = {
@@ -101,5 +102,41 @@ export const WithGroup: Story = {
     await expect(members).toHaveAttribute("aria-current", "page");
     await userEvent.click(group);
     await expect(group).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+export const WithGlyphs: Story = {
+  args: {
+    items: [
+      {
+        label: "Übersicht",
+        href: "#uebersicht",
+        glyph: glyphs.home,
+        isCurrent: false,
+      },
+      {
+        label: "Veranstaltungen",
+        href: "#veranstaltungen",
+        glyph: glyphs.calendar,
+        isCurrent: false,
+      },
+      {
+        label: "Verwaltung",
+        glyph: glyphs.briefcase,
+        items: [
+          { label: "Mitglieder", href: "#mitglieder", isCurrent: true },
+          { label: "Semester", href: "#semester", isCurrent: false },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [group] = canvas.getAllByRole("button", { name: "Verwaltung" });
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    const [members] = canvas.getAllByRole("link", { name: "Mitglieder" });
+    await expect(members).toHaveAttribute("aria-current", "page");
+    for (const link of canvas.getAllByRole("link", { name: "Übersicht" })) {
+      await expect(link).not.toHaveAttribute("aria-current");
+    }
   },
 };

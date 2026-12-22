@@ -457,7 +457,7 @@ export interface components {
       readonly canSeeInternal: boolean;
       /** @description Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself. */
       readonly canManage: boolean;
-      /** @description The semester of each requested month, by month; months before the first semester are left out. */
+      /** @description The semesters that overlap the requested days, by start; empty when none is known. */
       readonly semesters: readonly components["schemas"]["OccurrenceSemester"][];
       /**
        * Format: date
@@ -470,11 +470,16 @@ export interface components {
        */
       readonly lastDay: string | null;
     };
-    /** @description The semester of a month, the one its 15th belongs to. */
+    /** @description A semester from its first to its last day. */
     readonly OccurrenceSemester: {
-      /** @description The month, in the form YYYY-MM. */
-      readonly month: string;
       readonly displayName: string;
+      /** Format: date */
+      readonly startsOn: string;
+      /**
+       * Format: date
+       * @description The day before the next semester starts, or null for the newest semester, which is open.
+       */
+      readonly endsOn: string | null;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {

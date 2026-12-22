@@ -34,9 +34,10 @@ use Kcms\Features\Semesters\Domain\Internal\RemoveAssignmentFailure as ServiceRe
 use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\SaveSemesterFailure as ServiceSaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SaveSettingsFailure as ServiceSaveSettingsFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
-use Kcms\Features\Semesters\Domain\Internal\SemesterRule;
 use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
+use Kcms\Features\Semesters\Domain\Internal\SettingsFailure as ServiceSettingsFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
@@ -78,36 +79,6 @@ final class SemestersFacade
         return $semesters instanceof ServiceSemestersFailure ? SemestersUnavailable::DatabaseFailed : array_map(self::semesterView(...), $semesters);
     }
 
-    /**
-     * The semester each day, in the form YYYY-MM-DD, belongs to, by day.
-     * Days before the first semester are left out.
-     *
-     * @param list<string> $days
-     *
-     * @return array<string, SemesterView>|SemestersOnFailure
-     */
-    #[\NoDiscard]
-    public function semestersOn(array $days): array|SemestersOnFailure
-    {
-        $denied = $this->security->require(SemestersPermission::View);
-        if (null !== $denied) {
-            return new SemestersOnDenied($denied->principalIsAnonymous);
-        }
-        $semesters = $this->assembly()->semesters()->semesters();
-        if ($semesters instanceof ServiceSemestersFailure) {
-            return SemestersOnUnavailable::DatabaseFailed;
-        }
-        $found = [];
-        foreach ($days as $day) {
-            $semester = SemesterRule::semesterOn($semesters, $day);
-            if (null !== $semester) {
-                $found[$day] = self::semesterView($semester);
-            }
-        }
-
-        return $found;
-    }
-
     #[\NoDiscard]
     public function semester(string $id): SemesterDetails|SemesterFailure
     {
@@ -120,7 +91,8 @@ final class SemestersFacade
     }
 
     /**
-     * Creates a semester when the ID is null, otherwise changes it.
+     * Creates a semester when the ID is null, otherwise changes it. It
+     * lasts until the next semester starts; no two start on the same day.
      */
     #[\NoDiscard]
     public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|SemesterView
@@ -133,7 +105,7 @@ final class SemestersFacade
         if ($semester instanceof ServiceSaveSemesterFailure) {
             return match ($semester) {
                 ServiceSaveSemesterFailure::UnknownSemester => SaveSemesterRefused::UnknownSemester,
-                ServiceSaveSemesterFailure::StartTaken => SaveSemesterRefused::StartTaken,
+                ServiceSaveSemesterFailure::StartDateTaken => SaveSemesterRefused::StartDateTaken,
                 ServiceSaveSemesterFailure::RandomnessFailed => SaveSemesterRefused::RandomnessFailed,
                 ServiceSaveSemesterFailure::DatabaseFailed => SaveSemesterRefused::DatabaseFailed,
             };
@@ -178,10 +150,40 @@ final class SemestersFacade
     }
 
     /**
-     * The positions the member holds in the semester that includes the
-     * day, for building the principal of the member's account (ADR 036).
-     * It runs before the request has a principal, so it checks no
-     * permission.
+     * Every position with its display name, as groups that other features
+     * grant access to (ADR 036). Every logged-in user may read it, because
+     * whoever grants a position access to an object picks it by name,
+     * without semesters.view.
+     *
+     * @return list<PositionView>|PositionGroupsFailure the active ones by
+     *                                                  sort order and display
+     *                                                  name, then the archived
+     *                                                  ones by display name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function positionGroups(): array|PositionGroupsFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(SemestersPermission::View);
+            if (null !== $denied) {
+                return new PositionGroupsDenied($denied->principalIsAnonymous);
+            }
+        }
+        $positions = $this->assembly()->semesters()->positions();
+
+        return $positions instanceof ServicePositionsFailure ? PositionGroupsUnavailable::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    /**
+     * The positions whose permissions the member has on the day, for
+     * building the principal of the member's account (ADR 036). They are
+     * the positions of every semester whose soft boundaries include the
+     * day: from its start minus the handover period until the next start
+     * plus the handover period, so outgoing and incoming office holders
+     * both have them during the handover (PRD 005). It runs before the
+     * request has a principal, so it checks no permission.
      *
      * @param string $day in the form Y-m-d
      *
@@ -194,6 +196,37 @@ final class SemestersFacade
         $positions = $this->assembly()->semesters()->positionsHeldOn($memberRef, $day);
 
         return $positions instanceof ServicePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    #[\NoDiscard]
+    public function settings(): SemestersSettingsView|SettingsFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SettingsDenied($denied->principalIsAnonymous);
+        }
+        $handoverDays = $this->assembly()->semesters()->handoverDays();
+
+        return $handoverDays instanceof ServiceSettingsFailure ? SettingsUnavailable::DatabaseFailed : new SemestersSettingsView($handoverDays);
+    }
+
+    /**
+     * Saves the handover period, between 0 and 90 days (PRD 005).
+     */
+    #[\NoDiscard]
+    public function saveSettings(int $handoverDays): ?SaveSettingsFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveSettingsDenied($denied->principalIsAnonymous);
+        }
+        $saved = $this->assembly()->semesters()->saveHandoverDays($handoverDays);
+
+        return match ($saved) {
+            null => null,
+            ServiceSaveSettingsFailure::HandoverDaysOutOfRange => SaveSettingsRefused::HandoverDaysOutOfRange,
+            ServiceSaveSettingsFailure::DatabaseFailed => SaveSettingsRefused::DatabaseFailed,
+        };
     }
 
     /**
@@ -216,22 +249,21 @@ final class SemestersFacade
             return $visible instanceof IsVisibleFailure ? PositionsOfMemberUnavailable::MembersUnavailable : PositionsOfMemberRefused::UnknownMember;
         }
         $held = $this->assembly()->semesters()->positionsOfMember($memberRef);
-        $semesters = $this->assembly()->semesters()->semesters();
-        if ($held instanceof ServicePositionsOfMemberFailure || $semesters instanceof ServiceSemestersFailure) {
+        if ($held instanceof ServicePositionsOfMemberFailure) {
             return PositionsOfMemberUnavailable::DatabaseFailed;
         }
         $today = $this->clock->now()->setTimezone(InstanceTimeZone::zone())->format('Y-m-d');
-        $current = SemesterRule::semesterOn($semesters, $today)?->id;
 
         return array_map(
             static fn (array $entry): MemberPositionView => new MemberPositionView(
                 $entry[0]->displayName,
                 $entry[0]->startsOn,
+                $entry[0]->endsOn(),
                 $entry[1]->id,
                 $entry[1]->displayName,
                 $entry[1]->isCharge,
                 $entry[2],
-                $entry[0]->id === $current,
+                $entry[0]->includes($today),
             ),
             $held,
         );
@@ -528,7 +560,7 @@ final class SemestersFacade
 
     private static function semesterView(Semester $semester): SemesterView
     {
-        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn);
+        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn());
     }
 
     private static function positionView(Position $position): PositionView

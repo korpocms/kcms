@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Kcms\Features\Semesters\Domain\PublicApi;
+namespace Kcms\Features\Members\Domain\PublicApi;
 
-enum SemestersOnUnavailable implements SemestersOnFailure
+enum StatusGroupsUnavailable implements StatusGroupsFailure
 {
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;

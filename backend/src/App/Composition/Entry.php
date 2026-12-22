@@ -28,6 +28,11 @@ interface Entry
     public function handleFeed(): void;
 
     /**
+     * Handles a request for delivered content below /content/ (ADR 041).
+     */
+    public function handleContent(): void;
+
+    /**
      * Runs due scheduled work for the cron script (ADR 033).
      *
      * @return int the exit code: 0, or 1 if the run failed

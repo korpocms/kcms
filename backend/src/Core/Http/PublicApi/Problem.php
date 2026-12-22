@@ -112,6 +112,30 @@ final readonly class Problem
     }
 
     /**
+     * A body of a type the operation does not take: JSON for every
+     * operation, multipart/form-data for uploads (ADR 032).
+     */
+    public static function unsupportedMediaType(string $accepted): self
+    {
+        return new self(415, 'Unsupported Media Type', sprintf('Send this operation as %s.', $accepted), headers: ['Accept-Post' => $accepted]);
+    }
+
+    /**
+     * A multipart form field that holds no JSON object, such as the data
+     * that goes with an uploaded file.
+     */
+    public static function fromMultipartJsonFailure(MultipartJsonFailure $failure, string $field): self
+    {
+        return match ($failure) {
+            MultipartJsonFailure::TooLarge => self::payloadTooLarge(),
+            MultipartJsonFailure::NotMultipart => self::unsupportedMediaType('multipart/form-data'),
+            MultipartJsonFailure::Missing => self::badRequest(sprintf('The request needs the form field "%s" with a JSON object.', $field)),
+            MultipartJsonFailure::InvalidJson => self::badRequest(sprintf('The form field "%s" is not valid JSON.', $field)),
+            MultipartJsonFailure::NotAnObject => self::badRequest(sprintf('The form field "%s" must be a JSON object.', $field)),
+        };
+    }
+
+    /**
      * A business error with the code the spec defines for it (ADR 032).
      */
     public static function businessError(int $code, string $detail): self

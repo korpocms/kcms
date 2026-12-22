@@ -95,6 +95,56 @@ final class OperationRegistryTest extends TestCase
         yield 'GET of an unknown operation' => ['GET', '/api/unknown', 405];
     }
 
+    #[DataProvider('bodyTypes')]
+    public function testOnlyUploadsTakeMultipartRequests(string $operation, string $contentType, int $status): void
+    {
+        $registry = new OperationRegistry();
+        $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler('members.get'));
+        $registry->register('v1/files.upload', static fn (): OperationHandler => new EchoHandler('files.upload'), upload: true);
+
+        $response = $registry->dispatch(new Request('POST', '/api/'.$operation, ['content-type' => $contentType], '{}'));
+
+        self::assertSame($status, $response->status);
+        self::assertSame(['v1/files.upload'], $registry->uploadOperationIds());
+        if (415 === $status) {
+            self::assertSame('application/problem+json', $response->header('Content-Type'));
+            self::assertSame(str_contains($operation, 'upload') ? 'multipart/form-data' : 'application/json', $response->header('Accept-Post'));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
+    public static function bodyTypes(): iterable
+    {
+        yield 'JSON to an operation' => ['v1/members.get', 'application/json', 200];
+
+        yield 'multipart to an operation' => ['v1/members.get', 'multipart/form-data; boundary=x', 415];
+
+        yield 'multipart in capitals to an operation' => ['v1/members.get', 'Multipart/Form-Data; boundary=x', 415];
+
+        yield 'multipart to an upload' => ['v1/files.upload', 'multipart/form-data; boundary=x', 200];
+
+        yield 'JSON to an upload' => ['v1/files.upload', 'application/json', 415];
+
+        yield 'URL-encoded form to an upload' => ['v1/files.upload', 'application/x-www-form-urlencoded', 415];
+    }
+
+    public function testAMultipartRequestCreatesNoControllerOfAnOperation(): void
+    {
+        $created = false;
+        $registry = new OperationRegistry();
+        $registry->register('v1/members.get', static function () use (&$created): OperationHandler {
+            $created = true;
+
+            return new EchoHandler('members.get');
+        });
+
+        $registry->dispatch(new Request('POST', '/api/v1/members.get', ['content-type' => 'multipart/form-data; boundary=x']));
+
+        self::assertFalse($created);
+    }
+
     #[DataProvider('invalidOperationIds')]
     public function testOperationIdsFollowTheRpcConventions(string $operationId): void
     {

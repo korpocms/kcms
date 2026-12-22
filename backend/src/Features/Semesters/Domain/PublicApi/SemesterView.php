@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\PublicApi;
 
 /**
- * A semester from its first day, in the form YYYY-MM-DD, until the next
- * semester starts.
+ * A semester from its first to its last day, both in the form YYYY-MM-DD.
+ * It lasts until the next semester starts, so its end is derived: null
+ * for the newest semester, which is open.
  */
 final readonly class SemesterView
 {
@@ -14,5 +15,6 @@ final readonly class SemesterView
         public string $id,
         public string $displayName,
         public string $startsOn,
+        public ?string $endsOn,
     ) {}
 }

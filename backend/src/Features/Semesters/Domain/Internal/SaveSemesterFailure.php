@@ -12,7 +12,7 @@ enum SaveSemesterFailure implements Failure
     case UnknownSemester;
 
     /** Another semester starts on the same day. */
-    case StartTaken;
+    case StartDateTaken;
 
     /** The system could not provide random bytes. */
     case RandomnessFailed;

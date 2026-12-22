@@ -24,6 +24,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\DischargeDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DischargeRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionGroupsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberRefused;
@@ -37,13 +38,16 @@ use Kcms\Features\Semesters\Domain\PublicApi\SavePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SavePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
-use Kcms\Features\Semesters\Domain\PublicApi\SemestersOnDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersPermission;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\SettingsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SettingsUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,8 +93,6 @@ final class SemestersFacadeTest extends TestCase
     {
         yield 'semesters' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semesters()) instanceof SemestersDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'semestersOn' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semestersOn(['2026-12-22'])) instanceof SemestersOnDenied ? $denied->principalIsAnonymous : null];
-
         yield 'semester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semester('sem-1')) instanceof SemesterDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSemester(null, 'WS', '2026-10-01')) instanceof SaveSemesterDenied ? $denied->principalIsAnonymous : null];
@@ -98,6 +100,10 @@ final class SemestersFacadeTest extends TestCase
         yield 'deleteSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deleteSemester('sem-1')) instanceof DeleteSemesterDenied ? $denied->principalIsAnonymous : null];
 
         yield 'positions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positions()) instanceof PositionsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'settings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->settings()) instanceof SettingsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveSettings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSettings(28)) instanceof SaveSettingsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior', 'x', true)) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
 
@@ -125,6 +131,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01'));
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
+        self::assertSame(PositionGroupsUnavailable::DatabaseFailed, self::facade([], [])->positionGroups(), 'Every logged-in user reads the position groups.');
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
         self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
         self::assertSame(PositionsOfMemberRefused::UnknownMember, $facade->positionsOfMember('m-hidden'), 'A hidden member is unknown before the database.');
@@ -135,6 +142,9 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(AddAssignmentRefused::DatabaseFailed, $facade->addAssignment('sem-1', 'p-1', 'm-1'));
         self::assertSame(RemoveAssignmentRefused::DatabaseFailed, $facade->removeAssignment('sem-1', 'p-1', 'm-1'));
         self::assertSame(DischargeRefused::DatabaseFailed, $facade->discharge('sem-1', 'p-1', 'm-1', true));
+        self::assertSame(SettingsUnavailable::DatabaseFailed, $facade->settings());
+        self::assertSame(SaveSettingsRefused::DatabaseFailed, $facade->saveSettings(28));
+        self::assertSame(SaveSettingsRefused::HandoverDaysOutOfRange, $facade->saveSettings(91), 'The period is checked before the database.');
     }
 
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheMemberChoices(): void

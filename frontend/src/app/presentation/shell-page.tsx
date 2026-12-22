@@ -6,7 +6,7 @@ import {
   OrgNavigationList,
 } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
 import { TemplateAppShell } from "../../design-system/templates/app-shell/template-app-shell.tsx";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
 
@@ -14,12 +14,14 @@ import { appMessages } from "./messages/app-messages";
  * The frame of every page for signed-in users: the app's name, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
- * content.
+ * content. On a phone the navigation and the account sit in a menu;
+ * menuBadgeLabel names its button while something waits in it.
  */
 export function ShellPage(props: {
   userName: string;
   callName: string;
   photoUrl?: string;
+  menuBadgeLabel?: string;
   navigation: readonly (NavigationListItem | NavigationListGroup)[];
   onProfile: () => void;
   onSettings: () => void;
@@ -27,6 +29,15 @@ export function ShellPage(props: {
   content: ReactNode;
 }): ReactElement {
   const messages = useMessages(appMessages).shell;
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  // The profile and the settings open inside the app, so the menu closes
+  // first; otherwise it would stay open over the new page.
+  const closingMenu =
+    (action: () => void): (() => void) =>
+    () => {
+      setMenuOpen(false);
+      action();
+    };
   return (
     <TemplateAppShell
       brand={<AtomText text={messages.productName} font="label" />}
@@ -48,25 +59,32 @@ export function ShellPage(props: {
               {
                 id: messages.profile,
                 label: messages.profile,
-                onAction: props.onProfile,
+                onAction: closingMenu(props.onProfile),
               },
               {
                 id: messages.settings,
                 label: messages.settings,
-                onAction: props.onSettings,
+                onAction: closingMenu(props.onSettings),
               },
             ],
             [
               {
                 id: messages.signOut,
                 label: messages.signOut,
-                onAction: props.onSignOut,
+                onAction: closingMenu(props.onSignOut),
               },
             ],
           ]}
         />
       }
       content={props.content}
+      menu={{
+        label: messages.menu,
+        closeLabel: messages.closeMenu,
+        badgeLabel: props.menuBadgeLabel,
+        isOpen: isMenuOpen,
+        onOpenChange: setMenuOpen,
+      }}
     />
   );
 }

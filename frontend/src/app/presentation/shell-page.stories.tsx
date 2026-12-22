@@ -1,6 +1,6 @@
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import { OrgEmptyState } from "../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { ShellPage } from "./shell-page";
 
@@ -14,7 +14,20 @@ const meta = preview.meta({
   args: {
     userName: "Anna Schmidt",
     callName: "Anni",
-    navigation: [{ label: "Übersicht", href: "#uebersicht", isCurrent: true }],
+    navigation: [
+      {
+        label: "Übersicht",
+        href: "#uebersicht",
+        glyph: glyphs.home,
+        isCurrent: true,
+      },
+      {
+        label: "Personen",
+        href: "#personen",
+        glyph: glyphs.people,
+        isCurrent: false,
+      },
+    ],
     onProfile: fn(),
     onSettings: fn(),
     onSignOut: fn(),
@@ -52,10 +65,73 @@ export const ManyEntries = meta.story({
     userName: "Maximilian von Hohenstein-Waldburg",
     callName: "Maximilian von Hohenstein-Waldburg",
     navigation: [
-      { label: "Übersicht", href: "#uebersicht", isCurrent: false },
-      { label: "Termine", href: "#termine", isCurrent: true },
-      { label: "Mitglieder", href: "#mitglieder", isCurrent: false },
-      { label: "Seiten", href: "#seiten", isCurrent: false },
+      {
+        label: "Übersicht",
+        href: "#uebersicht",
+        glyph: glyphs.home,
+        isCurrent: false,
+      },
+      {
+        label: "Personen",
+        href: "#personen",
+        glyph: glyphs.people,
+        isCurrent: false,
+      },
+      {
+        label: "Veranstaltungen",
+        href: "#veranstaltungen",
+        glyph: glyphs.calendar,
+        isCurrent: true,
+      },
+      {
+        label: "Verwaltung",
+        glyph: glyphs.briefcase,
+        badge: 3,
+        badgeLabel: "Verwaltung, 3 offene Registrierungen",
+        items: [
+          { label: "Mitglieder", href: "#mitglieder", isCurrent: false },
+          {
+            label: "Registrierungen",
+            href: "#registrierungen",
+            badge: 3,
+            badgeLabel: "Registrierungen, 3 offene Registrierungen",
+            isCurrent: false,
+          },
+        ],
+      },
     ],
+    menuBadgeLabel: "Menü, 3 offene Registrierungen",
+  },
+});
+
+// On a phone the navigation and the account sit in the menu of the top
+// bar. Choosing the profile there closes the menu, because the profile
+// opens inside the app.
+export const PhoneMenu = meta.story({
+  args: { menuBadgeLabel: "Menü, 3 offene Registrierungen" },
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  play: async ({ args, canvas, canvasElement }) => {
+    for (const list of canvas.queryAllByRole("list", { name: "Bereiche" })) {
+      await expect(list).not.toBeVisible();
+    }
+    const [trigger] = canvas.getAllByRole("button", {
+      name: "Menü, 3 offene Registrierungen",
+    });
+    await expect(trigger).toBeVisible();
+    await userEvent.click(trigger);
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = await body.findByRole("dialog", { name: "Menü" });
+    await waitFor(() => expect(menu).toBeVisible());
+    const inMenu = within(menu);
+    await expect(inMenu.getByRole("list", { name: "Bereiche" })).toBeVisible();
+    await userEvent.click(inMenu.getByRole("button", { name: /Anni/ }));
+    const accountMenu = await screen.findByRole("menu");
+    await userEvent.click(
+      within(accountMenu).getByRole("menuitem", { name: "Mein Profil" }),
+    );
+    await expect(args.onProfile).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(body.queryByRole("dialog", { name: "Menü" })).toBeNull(),
+    );
   },
 });

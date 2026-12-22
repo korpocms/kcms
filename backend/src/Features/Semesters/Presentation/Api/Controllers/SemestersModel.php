@@ -24,7 +24,7 @@ final class SemestersModel
 
     public static function semester(SemesterView $semester): Semester
     {
-        return new Semester($semester->id, $semester->displayName, $semester->startsOn);
+        return new Semester($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn);
     }
 
     public static function details(SemesterDetails $details): SemesterDetailsModel
@@ -75,9 +75,9 @@ final class SemestersModel
         return Problem::businessError(SemestersErrorCode::UnknownMember->value, 'No member has this ID.');
     }
 
-    public static function semesterStartTaken(): Problem
+    public static function startDateTaken(): Problem
     {
-        return Problem::businessError(SemestersErrorCode::InvalidPeriod->value, 'Another semester starts on the same day.');
+        return Problem::businessError(SemestersErrorCode::StartDateTaken->value, 'Another semester starts on this day.');
     }
 
     public static function positionsHeldInSemester(): Problem

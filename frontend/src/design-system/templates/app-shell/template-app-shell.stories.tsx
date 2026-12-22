@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
@@ -32,6 +32,12 @@ const meta = {
         titleElement="h1"
       />
     ),
+    menu: {
+      label: "Menü",
+      closeLabel: "Menü schließen",
+      isOpen: false,
+      onOpenChange: fn(),
+    },
   },
 } satisfies Meta<typeof TemplateAppShell>;
 
@@ -52,5 +58,43 @@ export const WithNavigation: Story = {
     })) {
       await expect(heading).toBeVisible();
     }
+  },
+};
+
+// On a phone the top bar replaces the sidebar; its menu holds the
+// navigation and the actions.
+export const PhoneMenuOpen: Story = {
+  args: {
+    menu: {
+      label: "Menü",
+      closeLabel: "Menü schließen",
+      badgeLabel: "Menü, 3 offene Registrierungen",
+      isOpen: true,
+      onOpenChange: fn(),
+    },
+  },
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { overlay: true },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    // Both themes open a menu; the one opened last holds the focus and
+    // hides the other from assistive technology.
+    const menu = (await body.findAllByRole("dialog", { name: "Menü" })).at(-1);
+    if (menu === undefined) {
+      throw new Error("The menu did not open.");
+    }
+    await waitFor(() => expect(menu).toBeVisible());
+    const inMenu = within(menu);
+    await expect(inMenu.getByRole("list", { name: "Bereiche" })).toBeVisible();
+    await expect(
+      inMenu.getByRole("button", { name: "Abmelden" }),
+    ).toBeVisible();
+    await expect(
+      inMenu.getByRole("button", { name: "Menü schließen" }),
+    ).toBeVisible();
+    // Escape closes the menu without leaving the pointer over a control
+    // in the screenshot.
+    await userEvent.keyboard("{Escape}");
+    await expect(args.menu.onOpenChange).toHaveBeenLastCalledWith(false);
   },
 };

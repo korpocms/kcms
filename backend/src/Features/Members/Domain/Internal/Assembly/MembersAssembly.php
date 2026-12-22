@@ -7,7 +7,9 @@ namespace Kcms\Features\Members\Domain\Internal\Assembly;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Members\DataAccess\DirectoryPhotoFiles;
+use Kcms\Features\Members\DataAccess\DoctrineTransaction;
 use Kcms\Features\Members\DataAccess\SqlMemberStore;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Internal\MemberService;
 use Kcms\Features\Members\Domain\Internal\Photos;
 use Psr\Log\LoggerInterface;
@@ -22,18 +24,26 @@ final class MembersAssembly
     private ?Photos $photos = null;
 
     /**
-     * @param string $photoDirectory where the photos of members are stored
+     * @param string                       $photoDirectory          where the photos of members are stored
+     * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status
      */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
         private readonly string $photoDirectory,
+        private readonly array $statusDeletionListeners = [],
     ) {}
 
     public function members(): MemberService
     {
-        return $this->members ??= new MemberService(new SqlMemberStore($this->persistence, $this->logger), $this->clock);
+        return $this->members ??= new MemberService(
+            new SqlMemberStore($this->persistence, $this->logger),
+            $this->clock,
+            new DoctrineTransaction($this->persistence, $this->logger),
+            $this->logger,
+            $this->statusDeletionListeners,
+        );
     }
 
     public function photos(): Photos

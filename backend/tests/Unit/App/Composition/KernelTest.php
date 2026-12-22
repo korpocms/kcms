@@ -6,9 +6,11 @@ namespace Kcms\Tests\Unit\App\Composition;
 
 use Kcms\App\Composition\Kernel;
 use Kcms\App\Composition\OpenKernelFailure;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
@@ -83,6 +85,47 @@ final class KernelTest extends TestCase
         self::assertSame([500, 500], [$api->status, $page->status]);
         self::assertSame(Problem::internalError()->toResponse()->body, $api->body);
         self::assertSame(2, substr_count((string) file_get_contents($this->errorLog), '"message":"Request failed"'));
+    }
+
+    public function testContentAnswersOnlyGetAndHead(): void
+    {
+        $response = $this->kernel()->respondToContent(new Request('POST', '/content/stub/x'), [new StubContentEntry()]);
+
+        self::assertSame(405, $response->status);
+        self::assertSame('GET, HEAD', $response->header('Allow'));
+        self::assertSame('nosniff', $response->header('X-Content-Type-Options'));
+    }
+
+    public function testContentIsUnavailableUntilTheSetupIsFinished(): void
+    {
+        $entry = new StubContentEntry();
+
+        $response = $this->kernel()->respondToContent(new Request('GET', '/content/stub/x'), [$entry]);
+
+        self::assertSame(503, $response->status);
+        self::assertSame([], $entry->rests);
+    }
+
+    public function testContentIsUnavailableDuringTheUpdatePause(): void
+    {
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+        $kernel = $this->kernel();
+        self::assertNull($kernel->configuration()->writeUpdatePause(5));
+        $entry = new StubContentEntry();
+
+        $response = $kernel->respondToContent(new Request('GET', '/content/stub/x'), [$entry]);
+
+        self::assertSame(503, $response->status);
+        self::assertSame('5', $response->header('Retry-After'));
+        self::assertSame([], $entry->rests);
+    }
+
+    private function kernel(): Kernel
+    {
+        $kernel = Kernel::open($this->paths(), documentRoot: $this->data->path);
+        self::assertInstanceOf(Kernel::class, $kernel);
+
+        return $kernel;
     }
 
     private function paths(): InstallationPaths

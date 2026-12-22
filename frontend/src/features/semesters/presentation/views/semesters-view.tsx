@@ -34,7 +34,7 @@ import { semestersMessages } from "../messages/semesters-messages";
  */
 export type ChangeNotice =
   | "none"
-  | "invalid-period"
+  | "start-taken"
   | "own-charge"
   | "refused"
   | "failed";
@@ -85,16 +85,22 @@ export type KnownName =
 export type Choice = { readonly value: string; readonly label: string };
 
 /**
- * A semester of the list, its dates YYYY-MM-DD. It is open until another
- * semester follows; then its last day is the day before that one starts.
+ * The last day of a semester, YYYY-MM-DD, or none while it is the newest
+ * one, which is open until the next semester starts.
+ */
+export type SemesterEnd =
+  | { readonly kind: "open" }
+  | { readonly kind: "day"; readonly day: string };
+
+/**
+ * A semester of the list, its start YYYY-MM-DD. It lasts until the next
+ * semester starts.
  */
 export type SemesterItem = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly end:
-    | { readonly kind: "open" }
-    | { readonly kind: "closed"; readonly lastDay: string };
+  readonly end: SemesterEnd;
   readonly isCurrent: boolean;
 };
 
@@ -108,7 +114,8 @@ export type SemesterListState =
   | { readonly kind: "loaded"; readonly semesters: readonly SemesterItem[] };
 
 /**
- * A new or existing semester as typed.
+ * A new or existing semester as typed. It has only a start; its end is
+ * the start of the next semester.
  */
 export type SemesterForm = {
   readonly displayName: string;
@@ -212,18 +219,19 @@ type Props = {
 export function SemestersView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   const format = useFormat();
-  const period = (semester: SemesterItem): string => {
-    const startsOn = format.date(day(semester.startsOn), "short");
-    switch (semester.end.kind) {
+  const endText = (end: SemesterEnd): string => {
+    switch (end.kind) {
       case "open":
-        return messages.semesters.openPeriodText(startsOn);
-      case "closed":
-        return messages.semesters.periodText(
-          startsOn,
-          format.date(day(semester.end.lastDay), "short"),
-        );
+        return messages.semesters.open;
+      case "day":
+        return format.date(day(end.day), "short");
     }
   };
+  const period = (semester: SemesterItem): string =>
+    messages.semesters.periodText(
+      format.date(day(semester.startsOn), "short"),
+      endText(semester.end),
+    );
   return (
     <TemplateMasterDetail
       navigation={
@@ -570,6 +578,7 @@ function semesterFields(
         value={form.startsOn}
         onChange={props.onStartsOnChange}
         isRequired={true}
+        hint={messages.semesters.startsOnHint}
         error={fieldError(form.startsOnProblem, messages.semesters.dateInvalid)}
       />
     </>
@@ -709,8 +718,8 @@ export function changeNotice(
   switch (notice) {
     case "none":
       return null;
-    case "invalid-period":
-      return <MolNotice tone="danger" text={messages.common.invalidPeriod} />;
+    case "start-taken":
+      return <MolNotice tone="danger" text={messages.common.startTaken} />;
     case "own-charge":
       return <MolNotice tone="danger" text={messages.common.ownCharge} />;
     case "refused":

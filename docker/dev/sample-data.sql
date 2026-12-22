@@ -48,7 +48,9 @@ HAVING SUM(display_name = 'Fuchsmajor') = 0 OR COUNT(*) = 0;
 SET @senior = (SELECT id FROM semesters_position WHERE display_name = 'Senior' ORDER BY sort_order LIMIT 1);
 SET @fuchsmajor = (SELECT id FROM semesters_position WHERE display_name = 'Fuchsmajor' ORDER BY sort_order LIMIT 1);
 
--- A semester that started a month ago, unless one has started already.
+-- A semester that started a month ago, unless one has started by today.
+-- A semester lasts until the next one starts, so the latest start by
+-- today is the current semester.
 INSERT INTO semesters_semester (id, display_name, starts_on)
 SELECT '5a3e0000-0000-4000-8000-000000000021', 'Probesemester', CURDATE() - INTERVAL 1 MONTH FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM semesters_semester WHERE starts_on <= CURDATE());
@@ -402,7 +404,7 @@ SET @scriptor = (SELECT id FROM semesters_position WHERE display_name = 'Scripto
 SET @ahx = (SELECT id FROM semesters_position WHERE display_name = 'Altherrensenior' ORDER BY sort_order LIMIT 1);
 SET @hauswart = (SELECT id FROM semesters_position WHERE display_name = 'Hauswart' ORDER BY sort_order LIMIT 1);
 
--- The semester before the current one, unless one started before it.
+-- The semester before the current one, unless one already precedes it.
 INSERT INTO semesters_semester (id, display_name, starts_on)
 SELECT '5a3e0000-0000-4000-8000-000000000022', 'Vorsemester', s.starts_on - INTERVAL 6 MONTH
 FROM semesters_semester s WHERE s.id = @semester

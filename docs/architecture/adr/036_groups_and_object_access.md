@@ -8,7 +8,8 @@
     [001_application_architecture.md](./001_application_architecture.md);
     [011_plugin_backend_extension_api.md](./011_plugin_backend_extension_api.md);
     [026_source_layout.md](./026_source_layout.md);
-    [027_identity_and_permissions.md](./027_identity_and_permissions.md)
+    [027_identity_and_permissions.md](./027_identity_and_permissions.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
 
 ## Context
 
@@ -99,16 +100,21 @@ Adopt option 3.
 -   The features that define groups compute them for a user through the
     `PermissionSource` port of `Access` (ADR 027), when the principal is
     built for a request. A group therefore applies, for example, only
-    while the office is held in the current semester.
+    while the office is held in the current semester, widened by the
+    handover period around the turn of the semester (PRD 005).
 
 ### Grants live with the object
 
 -   The feature that owns an object stores its grants as rows of the
     object, the group reference, and the feature's own access level,
-    such as `files_folder_grant(folder_id, group_ref, level)`.
+    such as `files_grant(directory_id, group_ref, level)`.
 -   It checks access by comparing the principal's groups with the
-    grants. Who may change grants is an ordinary permission of that
-    feature.
+    grants. Who may change grants is decided by that feature: an
+    ordinary permission, or a rule on the object itself. In the
+    Dateiablage, those who may write a directory's parent change its
+    grants (ADR 040).
+-   For now only positions and statuses are offered for grants; the
+    own-member group below is not grantable until a feature needs it.
 -   The feature defining the group never sees the grants.
 
 ### Finding groups: `GroupDirectory`
@@ -135,6 +141,15 @@ grants implements in its `PublicApi`, and `app` collects:
     display, for example on the page of an office.
 -   `revokeAll(group)` removes every grant to the group. When a feature
     deletes a group, an `app` workflow calls it on every implementation.
+-   Positions are never deleted, only archived (PRD 005), and keep their
+    grants. Statuses can be deleted: the feature that owns members
+    declares the extension port `StatusDeletionListener` and calls it
+    inside the deletion's transaction. Unlike `MemberDeletionListener`
+    below, a failing listener rolls the transaction back and the
+    status is not deleted, so no grant outlives its group. The `app`
+    listener calls `revokeAll` on the deleted status's
+    group, lending the granting feature's manage permission under
+    `members.manage`.
 
 ### Locked groups: `GroupLock`
 
@@ -265,6 +280,24 @@ deleting a group removes the rest through `revokeAll`.
 -   The `app` adapters that implement `GroupDirectory` and call
     `revokeAll` live in `App/Workflows` (ADR 026).
 -   Group reference columns use the length of a user reference.
+-   `GroupDirectory::search(query, limit)` matches names
+    case-insensitively and leaves archived groups out;
+    `describe(refs)` includes archived groups and leaves unknown
+    references out. Each result is a `DirectoryGroup` with reference,
+    name, a display label for the kind (such as "Funktion" or
+    "Status"), and whether it is archived.
+-   `GroupGrants::grantsOf` returns `GrantedObject`s with the owning
+    feature, the object's identifier, a label such as a directory's
+    path, and the feature's own level name.
+-   Each method has its own failure enum (`SearchGroupsFailure`,
+    `DescribeGroupsFailure`, `GrantsOfFailure`, `RevokeAllFailure`),
+    as ARCH-37 requires.
+-   Reading the directory needs only a logged-in caller, not a
+    permission of the features that define the groups: people who
+    edit or read a directory's grants are often writers through
+    grants alone. It exposes only names of positions and statuses,
+    which every logged-in user already sees.
+-   The adapter is `App/Workflows/SemestersMembersGroupDirectory`.
 
 ## Security Considerations
 
@@ -295,6 +328,22 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Record the signatures   Project stakeholders
+                          of `GroupDirectory` and
+                          `GroupGrants`; a failing
+                          status deletion
+                          listener refuses the
+                          deletion
+  2026-12-22              Let a feature guard     Project stakeholders
+                          grants with a rule on
+                          the object, such as
+                          write access on a
+                          directory's parent;
+                          revoke the grants of a
+                          deleted status through
+                          a deletion listener;
+                          offer only positions
+                          and statuses for grants
   2026-12-22              Delete the data of      Project stakeholders
                           other features about a
                           deleted member through

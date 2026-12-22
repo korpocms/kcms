@@ -91,9 +91,15 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
       : Math.min(Math.max(month, bounds.first), bounds.last);
   const shown = shownMonth ?? range.currentMonth;
   const current = yearMonth(shown);
+  // A month belongs to the semester its middle falls in.
+  const middle = `${monthKey(shown)}-15`;
   const semester = loaded
     .flatMap((chunk) => chunk.semesters)
-    .find((entry) => entry.month === monthKey(shown));
+    .find(
+      (entry) =>
+        entry.startsOn <= middle &&
+        (entry.endsOn === null || middle <= entry.endsOn),
+    );
 
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];

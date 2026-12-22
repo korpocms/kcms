@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  type PositionEntry,
-  type SemesterDetails,
-  type SemesterEntry,
-  type SemestersFacade,
-  semesterEndsBefore,
-  semesterOn,
+import type {
+  PositionEntry,
+  SemesterDetails,
+  SemesterEntry,
+  SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
   Choice,
@@ -91,7 +89,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
         ? "failed"
         : semester.data,
     positionList,
-    semesters.data ?? [],
     today,
   );
 
@@ -111,7 +108,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
           : {
               kind: "loaded",
               semesters: shownSemesters(semesters.data, filter, today).map(
-                (entry) => item(entry, semesters.data, today),
+                (entry) => item(entry, today),
               ),
             },
     filter,
@@ -240,38 +237,32 @@ function localToday(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function item(
-  entry: SemesterEntry,
-  semesters: readonly SemesterEntry[],
-  today: string,
-): SemesterItem {
-  const endsBefore = semesterEndsBefore(semesters, entry);
+function item(entry: SemesterEntry, today: string): SemesterItem {
   return {
-    ...entry,
+    id: entry.id,
+    displayName: entry.displayName,
+    startsOn: entry.startsOn,
     end:
-      endsBefore === undefined
+      entry.endsOn === null
         ? { kind: "open" }
-        : { kind: "closed", lastDay: dayBefore(endsBefore) },
-    isCurrent: semesterOn(semesters, today)?.id === entry.id,
+        : { kind: "day", day: entry.endsOn },
+    isCurrent: entry.startsOn <= today && !hasEnded(entry, today),
   };
-}
-
-/** The day before a day, both YYYY-MM-DD. */
-function dayBefore(day: string): string {
-  const date = new Date(`${day}T00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
 }
 
 function hasProblem(form: SemesterForm): boolean {
   return [form.nameProblem, form.startsOnProblem].includes("invalid");
 }
 
+/** Whether the semester ended before today; the newest one never ends. */
+function hasEnded(entry: SemesterEntry, today: string): boolean {
+  return entry.endsOn !== null && entry.endsOn < today;
+}
+
 function detailState(
   selectedId: string | undefined,
   semester: SemesterDetails | "loading" | "failed",
   positions: readonly PositionEntry[],
-  semesters: readonly SemesterEntry[],
   today: string,
 ): SemesterDetailState {
   if (selectedId === undefined) {
@@ -282,7 +273,7 @@ function detailState(
   }
   return {
     kind: "existing",
-    semester: item(semester.semester, semesters, today),
+    semester: item(semester.semester, today),
     assignments: semester.assignments.map((assignment) => {
       const position = positions.find(
         (candidate) => candidate.id === assignment.positionId,
@@ -351,24 +342,21 @@ function shownSemesters(
   filter: SemesterFilter,
   today: string,
 ): SemesterEntry[] {
-  const shown = semesters.filter((entry) =>
-    inPeriod(semesterEndsBefore(semesters, entry), filter, today),
-  );
+  const shown = semesters.filter((entry) => inPeriod(entry, filter, today));
   return filter.order === "oldest" ? shown.reverse() : shown;
 }
 
 function inPeriod(
-  endsBefore: string | undefined,
+  entry: SemesterEntry,
   filter: SemesterFilter,
   today: string,
 ): boolean {
-  const isPast = endsBefore !== undefined && endsBefore <= today;
   switch (filter.period) {
     case "all":
       return true;
     case "upcoming":
-      return !isPast;
+      return !hasEnded(entry, today);
     case "past":
-      return isPast;
+      return hasEnded(entry, today);
   }
 }

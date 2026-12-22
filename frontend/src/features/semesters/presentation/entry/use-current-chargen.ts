@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { semesterOn } from "../../domain/public-api/semesters-facade";
 import {
   positionsQuery,
   semesterQuery,
@@ -8,7 +7,7 @@ import {
 import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
- * The Chargen of the current semester, by the ID of the
+ * The Chargen of the semester that includes today, by the ID of the
  * member who holds them, each in the order of the positions, such as for
  * the people page. Empty while loading, after a failure, outside a
  * semester, or if the caller may not view semesters.
@@ -18,7 +17,11 @@ export function useCurrentChargen(): ReadonlyMap<string, readonly string[]> {
   const today = localDay(new Date());
   const semesters =
     useQuery({ ...semestersQuery(facade), retry: false }).data ?? [];
-  const current = semesterOn(semesters, today);
+  const current = semesters.find(
+    (semester) =>
+      semester.startsOn <= today &&
+      (semester.endsOn === null || today <= semester.endsOn),
+  );
   const details = useQuery({
     ...semesterQuery(facade, current?.id ?? ""),
     enabled: current !== undefined,

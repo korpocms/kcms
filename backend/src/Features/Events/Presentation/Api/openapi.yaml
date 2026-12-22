@@ -671,7 +671,7 @@ components:
           description: Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself.
         semesters:
           type: array
-          description: The semester of each requested month, by month; months before the first semester are left out.
+          description: The semesters that overlap the requested days, by start; empty when none is known.
           items:
             $ref: "#/components/schemas/OccurrenceSemester"
         firstDay:
@@ -697,17 +697,23 @@ components:
       additionalProperties: false
     OccurrenceSemester:
       type: object
-      description: The semester of a month, the one its 15th belongs to.
+      description: A semester from its first to its last day.
       properties:
-        month:
-          type: string
-          pattern: "^[0-9]{4}-[0-9]{2}$"
-          description: The month, in the form YYYY-MM.
         displayName:
           type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day before the next semester starts, or null for the newest semester, which is open.
       required:
-        - month
         - displayName
+        - startsOn
+        - endsOn
       additionalProperties: false
     Occurrence:
       type: object

@@ -10,6 +10,8 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
+use Kcms\Features\Semesters\Domain\Model\ParseHandoverPeriodFailure;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure as StoreAddAssignmentFailure;
@@ -18,19 +20,21 @@ use Kcms\Features\Semesters\Domain\Ports\DeletePositionFailure as StoreDeletePos
 use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure as StoreDeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\HandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
-use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure as StorePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure as StoreRemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure as StoreReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\Ports\SaveHandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure as StoreSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure as StoreSaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure as StoreSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure as StoreSetDischargedFailure;
-use Kcms\Features\Semesters\Domain\Ports\StartTakenFailure;
 
 /**
  * Semesters, positions, and who holds which position (PRD 005).
@@ -78,6 +82,10 @@ final readonly class SemesterService
         return $assignments instanceof StoreAssignmentsFailure ? AssignmentsFailure::DatabaseFailed : $assignments;
     }
 
+    /**
+     * Saves the semester's name and start. It lasts until the next
+     * semester starts, so no two semesters start on the same day.
+     */
     #[\NoDiscard]
     public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|Semester
     {
@@ -90,20 +98,31 @@ final readonly class SemesterService
                 };
             }
         }
-        $taken = $this->store->startTaken($startsOn, $id);
-        if ($taken instanceof StartTakenFailure) {
+        $taken = $this->store->hasSemesterStartingOn($startsOn, $id);
+        if ($taken instanceof HasSemesterStartingOnFailure) {
             return SaveSemesterFailure::DatabaseFailed;
         }
         if ($taken) {
-            return SaveSemesterFailure::StartTaken;
+            return SaveSemesterFailure::StartDateTaken;
         }
         $id ??= Uuid::generate();
         if ($id instanceof GenerateUuidFailure) {
             return SaveSemesterFailure::RandomnessFailed;
         }
-        $semester = new Semester($id, trim($displayName), $startsOn);
+        if ($this->store->saveSemester(new Semester($id, trim($displayName), $startsOn)) instanceof StoreSaveSemesterFailure) {
+            return SaveSemesterFailure::DatabaseFailed;
+        }
 
-        return $this->store->saveSemester($semester) instanceof StoreSaveSemesterFailure ? SaveSemesterFailure::DatabaseFailed : $semester;
+        // Read back for the end, which the next semester's start decides.
+        $saved = $this->semester($id);
+        if ($saved instanceof SemesterFailure) {
+            return match ($saved) {
+                SemesterFailure::UnknownSemester => SaveSemesterFailure::UnknownSemester,
+                SemesterFailure::DatabaseFailed => SaveSemesterFailure::DatabaseFailed,
+            };
+        }
+
+        return $saved;
     }
 
     #[\NoDiscard]
@@ -139,22 +158,51 @@ final readonly class SemesterService
     }
 
     /**
+     * The positions whose permissions the member has on the day. A
+     * position held in a semester grants them within the semester's soft
+     * boundaries: from its start minus the handover period until the next
+     * start plus the handover period. The newest semester has no soft end.
+     *
+     * @param string $day in the form YYYY-MM-DD
+     *
      * @return list<Position>|PositionsHeldOnFailure
      */
     #[\NoDiscard]
     public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        $semesters = $this->store->semesters();
-        if ($semesters instanceof StoreSemestersFailure) {
+        $handover = $this->store->handoverDays();
+        if ($handover instanceof HandoverDaysFailure) {
             return PositionsHeldOnFailure::DatabaseFailed;
         }
-        $semester = SemesterRule::semesterOn($semesters, $day);
-        if (null === $semester) {
-            return [];
-        }
-        $positions = $this->store->positionsHeldIn($memberRef, $semester->id);
+        [$firstDay, $lastDay] = $handover->around($day);
+        $positions = $this->store->positionsHeldBetween($memberRef, $firstDay, $lastDay);
 
-        return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+        return $positions instanceof PositionsHeldBetweenFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+    }
+
+    /**
+     * The handover period in days.
+     */
+    #[\NoDiscard]
+    public function handoverDays(): int|SettingsFailure
+    {
+        $handover = $this->store->handoverDays();
+
+        return $handover instanceof HandoverDaysFailure ? SettingsFailure::DatabaseFailed : $handover->days;
+    }
+
+    /**
+     * Saves the handover period, between 0 and 90 days.
+     */
+    #[\NoDiscard]
+    public function saveHandoverDays(int $days): ?SaveSettingsFailure
+    {
+        $handover = HandoverPeriod::parse($days);
+        if ($handover instanceof ParseHandoverPeriodFailure) {
+            return SaveSettingsFailure::HandoverDaysOutOfRange;
+        }
+
+        return $this->store->saveHandoverDays($handover) instanceof SaveHandoverDaysFailure ? SaveSettingsFailure::DatabaseFailed : null;
     }
 
     /**

@@ -6,5 +6,5 @@ namespace Kcms\Features\Semesters\Domain\PublicApi;
 
 use Kcms\Core\Result\PublicApi\Failure;
 
-/** @phpstan-sealed SemestersOnDenied|SemestersOnUnavailable */
-interface SemestersOnFailure extends Failure {}
+/** @phpstan-sealed SaveSettingsDenied|SaveSettingsRefused */
+interface SaveSettingsFailure extends Failure {}
