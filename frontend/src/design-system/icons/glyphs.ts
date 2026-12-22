@@ -14,6 +14,7 @@ import {
   ImageUp,
   Info,
   Link,
+  List,
   ListFilter,
   Mail,
   Minus,
@@ -47,6 +48,7 @@ const ELEMENTS: ReadonlySet<string> = new Set([
 export const glyphs: {
   readonly cake: IconGlyph;
   readonly calendar: IconGlyph;
+  readonly list: IconGlyph;
   readonly check: IconGlyph;
   readonly alertCircle: IconGlyph;
   readonly plus: IconGlyph;
@@ -72,6 +74,7 @@ export const glyphs: {
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
+  list: glyph("list", List),
   check: glyph("check", Check),
   chevronUp: glyph("chevron-up", ChevronUp),
   chevronUpDown: glyph("chevron-up-down", ChevronsUpDown),
