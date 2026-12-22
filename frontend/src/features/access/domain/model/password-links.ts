@@ -88,3 +88,14 @@ export type LinkUseOutcome =
   | { readonly kind: "signed-in"; readonly session: Session }
   | { readonly kind: "invalid-link" }
   | { readonly kind: "password-rejected" };
+
+/**
+ * How asking for a reset link ended: requested, which says nothing about
+ * whether the address belongs to an account (ADR 030), refused because
+ * links cannot be mailed now, or refused for retryAfterSeconds after too
+ * many requests from this client.
+ */
+export type ResetRequestOutcome =
+  | { readonly kind: "requested" }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number };

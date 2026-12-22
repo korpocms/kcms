@@ -9,6 +9,7 @@ import type {
   LinkDelivery,
   LinkIssueOutcome,
   LinkUseOutcome,
+  ResetRequestOutcome,
 } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 
@@ -31,6 +32,7 @@ export type AccessGateway = {
     delivery: LinkDelivery,
   ): Promise<LinkIssueOutcome>;
   sendInvitation(id: string): Promise<InvitationOutcome>;
+  requestPasswordReset(email: string): Promise<ResetRequestOutcome>;
   inspectPasswordLink(token: string): Promise<LinkCheck>;
   setPasswordWithLink(token: string, password: string): Promise<LinkUseOutcome>;
   groupPermissions(group: string): Promise<GroupPermissions>;

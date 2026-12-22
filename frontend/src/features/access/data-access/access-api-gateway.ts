@@ -16,6 +16,7 @@ import type {
   LinkCheck,
   LinkIssueOutcome,
   LinkUseOutcome,
+  ResetRequestOutcome,
 } from "../domain/model/password-links";
 import type { LoginOutcome, Session } from "../domain/model/session";
 import type { components, operations } from "./access-api-types";
@@ -182,6 +183,29 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         }
         if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
           return { kind: "unknown-account" };
+        }
+        throw error;
+      }
+    },
+
+    async requestPasswordReset(email): Promise<ResetRequestOutcome> {
+      const body: Body<"v1/access.passwordReset.request"> = { email };
+      try {
+        await rpc.call<Record<string, never>>(
+          "v1/access.passwordReset.request",
+          body,
+        );
+        return { kind: "requested" };
+      } catch (error) {
+        if (isProblem(error, MAIL_UNAVAILABLE)) {
+          return { kind: "unavailable" };
+        }
+        if (error instanceof ApiProblem && error.status === TOO_MANY_REQUESTS) {
+          return {
+            kind: "throttled",
+            retryAfterSeconds:
+              error.retryAfterSeconds ?? FALLBACK_RETRY_AFTER_SECONDS,
+          };
         }
         throw error;
       }

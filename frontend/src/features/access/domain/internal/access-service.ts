@@ -9,6 +9,7 @@ import type {
   LinkDelivery,
   LinkIssueOutcome,
   LinkUseOutcome,
+  ResetRequestOutcome,
 } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 import type { AccessGateway } from "../ports/access-gateway";
@@ -60,6 +61,14 @@ export class AccessService {
 
   sendInvitation(id: string): Promise<InvitationOutcome> {
     return this.gateway.sendInvitation(id);
+  }
+
+  /**
+   * Asks for a reset link. Surrounding spaces of the address are dropped,
+   * as for the login.
+   */
+  requestPasswordReset(email: string): Promise<ResetRequestOutcome> {
+    return this.gateway.requestPasswordReset(email.trim());
   }
 
   inspectPasswordLink(token: string): Promise<LinkCheck> {

@@ -42,6 +42,12 @@ export type AccessFacade = {
    * mailed and the user may see links.
    */
   sendInvitation(id: string): Promise<InvitationResult>;
+  /**
+   * Asks for a link that resets the password of the account with this
+   * e-mail address. It needs no session, and the result never tells
+   * whether the account exists.
+   */
+  requestPasswordReset(email: string): Promise<PasswordResetRequestResult>;
   /** The account of a password link, without using the link up. */
   inspectPasswordLink(token: string): Promise<PasswordLinkCheckResult>;
   /** Sets the password with a link and signs in with a new session. */
@@ -194,6 +200,17 @@ export type InvitationResult =
   | { readonly kind: "unknown-account" };
 
 /**
+ * How asking for a reset link ended: requested, which says nothing about
+ * whether the address belongs to an account, refused because links
+ * cannot be mailed now, or refused for retryAfterSeconds after too many
+ * requests (ADR 030). Other failures reject the promise.
+ */
+export type PasswordResetRequestResult =
+  | { readonly kind: "requested" }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "throttled"; readonly retryAfterSeconds: number };
+
+/**
  * Whether a password link can be used, and for which account. Unknown,
  * expired, used, and replaced links are not told apart.
  */
@@ -247,6 +264,9 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
     },
     sendInvitation(id) {
       return assembly.accessService().sendInvitation(id);
+    },
+    requestPasswordReset(email) {
+      return assembly.accessService().requestPasswordReset(email);
     },
     inspectPasswordLink(token) {
       return assembly.accessService().inspectPasswordLink(token);
