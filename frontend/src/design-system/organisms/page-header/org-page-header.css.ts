@@ -44,11 +44,3 @@ export const headingBesideControls = style({
   flexBasis: 0,
   minInlineSize: `min(100%, ${vars.size.content.sidebar})`,
 });
-
-// The description and its highlight share one line of body height.
-export const subtitle = style({
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "baseline",
-  gap: vars.space.stack.tight,
-});

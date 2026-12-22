@@ -11,11 +11,7 @@ import {
   heading,
   headingBesideControls,
   row,
-  subtitle,
 } from "./org-page-header.css.ts";
-
-/** Separates the description from its highlight. */
-const SEPARATOR = "·";
 
 /**
  * An action of a page header: its label and what it does.
@@ -31,13 +27,11 @@ export type PageHeaderAction = {
  * actions at the end of the row. The primary action is the one main
  * action of the page; secondary actions come before it. Labels must be
  * unique among the actions. controls, such as a view switch, sit at the
- * end of the row before the actions. highlight, such as the month in
- * view, follows the description in stronger type.
+ * end of the row before the actions.
  */
 export function OrgPageHeader(props: {
   title: string;
   description?: string;
-  highlight?: string;
   breadcrumbs?: { label: string; items: readonly BreadcrumbsItem[] };
   primaryAction?: PageHeaderAction;
   secondaryActions?: readonly PageHeaderAction[];
@@ -57,39 +51,13 @@ export function OrgPageHeader(props: {
           className={`${heading} ${props.controls === undefined ? "" : headingBesideControls}`}
         >
           <AtomText text={props.title} font="heading" element="h1" />
-          {props.highlight === undefined && props.description !== undefined && (
+          {props.description !== undefined && (
             <AtomText
               text={props.description}
               font="body"
               color="muted"
               element="p"
             />
-          )}
-          {props.highlight !== undefined && (
-            <div className={subtitle}>
-              {props.description !== undefined && (
-                <>
-                  <AtomText
-                    text={props.description}
-                    font="body"
-                    color="muted"
-                    element="span"
-                  />
-                  <AtomText
-                    text={SEPARATOR}
-                    font="body"
-                    color="muted"
-                    element="span"
-                  />
-                </>
-              )}
-              <AtomText
-                text={props.highlight}
-                font="label"
-                color="primary"
-                element="span"
-              />
-            </div>
           )}
         </div>
         {(props.primaryAction !== undefined ||
