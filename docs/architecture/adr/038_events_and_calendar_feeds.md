@@ -15,8 +15,7 @@
 
 ## Context
 
-PRD 007 introduces events: internal or public, optionally repeating,
-cancellable, and shown in the app, on the website, and in calendar apps
+PRD 007 introduces events: internal or public, cancellable, and shown in the app, on the website, and in calendar apps
 that subscribe to a feed. Apple Calendar, Google Calendar,
 and Outlook read iCalendar (RFC 5545) and fetch subscriptions with
 plain `GET` requests, without a session. The API accepts only `POST`
@@ -33,7 +32,7 @@ comma, and subscribes to `webcal://` only over HTTPS.
     the website.
 -   A subscription must never show more than its account may see in the
     app, also after permissions change.
--   Weekly events must keep their local time across daylight saving.
+-   Events must keep their local time across daylight saving.
 -   Runs on shared hosting with Composer packages only (ADR 005).
 -   As little own code for date and iCalendar rules as possible.
 
@@ -118,28 +117,18 @@ script; do not adopt option 3.
 -   **`events_event`:** ID, which is also the iCalendar `UID`; title;
     description; location name; address; dress code; start and end;
     all-day flag; public flag; Verbindlichkeit; slug; cancellation time;
-    repetition (frequency, interval, end date); series ID; sequence;
-    creation and change times. The series ID is the ID of the first
-    part of a series that was split (see Repetitions), and the event's
-    own ID otherwise.
--   **`events_exception`:** one date of a series that departs from it,
-    identified by the event and the day the series gives it, its
-    original day. It is either removed, or kept with any of: its own
-    start and end, title, location name, address, dress code,
-    description, and a cancellation time. A field that is not set
-    follows the series, so a later change of the series still reaches
-    it. Visibility, Verbindlichkeit, and the all-day flag always follow
-    the series. This table replaces `events_skip` and
-    `events_cancelled_date`; a migration moves their rows.
+    repetition (frequency, interval, end date), which no event uses for
+    now (see Repetitions); sequence; creation and change times.
+-   **`events_skip`, `events_cancelled_date`:** the skipped and the
+    cancelled days of a series; empty for now (see Repetitions).
 -   **`events_obligation`:** name, Kürzel, and order. A Verbindlichkeit
     in use cannot be deleted.
 -   **`events_feed_token`:** an account reference, the account's feed
     token, and its creation time; one per account.
 -   **Time zone:** start and end are stored as UTC timestamps, like all
     other times in KCMS. Everything that turns them into dates and times
-    of day, such as display, the month grid, and the expansion of
-    repetitions, uses the instance's time zone. Repetitions expand in
-    that time zone, so a weekly event at 20:00 stays at 20:00 in summer
+    of day, such as display, the month grid, and the feeds, uses the
+    instance's time zone, so an event at 20:00 stays at 20:00 in summer
     and winter. All-day events store dates only: start and end hold
     the first and the last day at midnight, without a zone, and the
     API sends them as midnight of those days in the instance's time
@@ -160,53 +149,35 @@ script; do not adopt option 3.
 
 ### Repetitions
 
+Repeating events have no API and no UI for now: every event is a single
+event, and each further date is an event of its own. Series that
+existed during development were deleted. The domain model and the data
+access of repetitions stay, with the repetition columns of
+`events_event` and the tables `events_skip` and `events_cancelled_date`,
+so repetitions can return without a migration:
+
 -   Daily, weekly, or monthly; every n units; until a date. These map
     one to one to `RRULE`.
 -   Repetitions are expanded per requested date range with
-    `sabre/vobject`, exceptions included. An occurrence is identified by
-    its event and its original day, which stays the same when the date
-    moves. It carries its actual start and end and whether it moved.
+    `sabre/vobject` in the instance's time zone. A skipped date is left
+    out; a cancelled date stays and is marked as cancelled.
+-   In the feeds, a skipped date is an `EXDATE`, and a cancelled date a
+    `VEVENT` with the series' `UID` and its start as `RECURRENCE-ID`.
 
-### Changing dates of a series
-
-Dates of a series are changed the way Apple Calendar, Google Calendar,
-and Outlook change them, and the way iCalendar stores it (RFC 5545,
-`RECURRENCE-ID` and `RANGE=THISANDFUTURE`). Every change to a date of a
-series names one of two scopes:
-
--   **This date only:** writes an exception for the date. Editing sets
-    its own fields, which may move it to another day or time, also
-    outside the series' range. Cancelling sets its cancellation time.
-    Deleting removes it; a removed date can be restored. Resetting a
-    date deletes its exception, so it follows the series again.
--   **This date and all following:** splits the series. The first part
-    ends the day before the date; a new event with a new ID and slug and
-    the same series ID starts on the date with the changed fields and
-    the remaining repetition. Exceptions on and after the date move to
-    the new part when its repetition still gives their original day,
-    otherwise they are dropped. Deleting with this scope only ends the
-    first part. On the first date of a part, this scope changes or
-    deletes the whole part instead of splitting it.
-
-A single event has no scope. A change of a whole part keeps the
-exceptions whose original day the changed repetition still gives and
-drops the others; a date whose own start was set keeps it. Duplicating
-copies one part without its exceptions. The parts of a series are
-listed as one series in the app, and the page of each part
-shows the next dates of all its parts. The details of a series list
-its changed and removed dates.
+Deferred with repetitions: changing dates of a series the way calendar
+apps do, for this date only ("Nur diesen Termin") or for this date and
+all following ("Diesen und alle folgenden"), with an `events_exception`
+table for changed dates and split series held together by a series ID.
+It needs its own decision when repetitions get an API again.
 
 ### Cancellation and changes
 
--   `cancelled_at` marks a cancelled event or part; clearing it takes
-    the cancellation back. A cancelled date of a series is an exception
-    with a cancellation time. Cancelling is an action with a scope like
-    every other change, not a field of the edit form. There is no
-    tentative state.
--   Every change, of a part or of one of its dates, increments the
-    part's `sequence`, which the feeds write as `SEQUENCE` on the series
-    and on each of its exceptions, so calendar apps replace their copy.
+-   `cancelled_at` marks a cancelled event; clearing it takes the
+    cancellation back. There is no tentative state.
+-   Every change increments the event's `sequence`, which the feeds
+    write as `SEQUENCE`, so calendar apps replace their copy.
 
+### Feeds
 ### Feeds
 
 -   `GET /feeds/events.ics` is the public feed. `GET /feeds/<token>.ics`
@@ -229,14 +200,6 @@ its changed and removed dates.
 -   A cancelled event keeps its place with `STATUS:CANCELLED`,
     `TRANSP:TRANSPARENT`, and "Abgesagt: " before its `SUMMARY`; the
     prefix is the only sign Apple Calendar shows.
--   A removed date is an `EXDATE`. A changed or cancelled date is a
-    `VEVENT` with the series' `UID`, its original start as
-    `RECURRENCE-ID`, and its fields, which follow the series where the
-    exception sets none. A cancelled date gets the same marks as a
-    cancelled event.
--   The parts of a split series are separate series in the feed. Calendar
-    apps show them like a series that was split in the app itself;
-    `RELATED-TO` is not written because the common apps ignore it.
 -   Feeds are served over HTTPS, except in local development, and with
     `Cache-Control: private`.
 
@@ -252,8 +215,7 @@ exact time.
 
 -   Until the pages feature exists, the page lives in the app at
     `/app/events`, with an event's page at `/app/events/<slug>`. It
-    loads occurrences, the expanded dates of all visible events, for a
-    date range, and the event page by its slug; an event the viewer may
+    loads the dates of all visible events for a date range, and the event page by its slug; an event the viewer may
     not see answers like a missing one (ADR 039). The list and the month
     grid open on the current month and load further months in both
     directions as the user scrolls, with the same rules as the website
@@ -282,38 +244,37 @@ exact time.
 
 ## Rationale
 
-`sabre/vobject` removes the error-prone part, escaping, time zones, and
-repetition, from both the feeds and the website, which therefore show
-the same occurrences. Resolving the principal on every feed request
-keeps subscriptions in step with permissions. UTC timestamps keep the
-stored data independent of any time zone, and expanding repetitions in
-the instance's time zone keeps them stable across daylight saving. Server-rendered months keep the
+`sabre/vobject` removes the error-prone part, escaping and time zones,
+from both the feeds and the website, which therefore show the same
+dates. Resolving the principal on every feed request keeps
+subscriptions in step with permissions. UTC timestamps keep the stored
+data independent of any time zone, and showing them in the instance's
+time zone keeps them stable across daylight saving. Server-rendered months keep the
 calendar readable without JavaScript, and appending months is enough
 for the number of events a Verbindung has.
 
-Changing dates of a series with the two scopes of the calendar apps
-keeps a model members already know, and it maps one to one to
-iCalendar, so subscribed calendars show exactly what the app shows. The
-earlier rule, skipping a changed date and creating it anew, lost the
-date's link to its series: later changes of the series missed it, and
-restoring the date showed it twice.
+Repeating events were removed from the API and the app during
+development: a series needs rules for changing single dates, and the
+rules that were built, skipping a date and creating it anew, lost the
+date's link to its series. Single events cover the program of a
+Verbindung for now. Keeping the domain model and the schema lets
+repetitions return without a migration.
 
 ## Consequences
 
 ### Positive Consequences
 
 -   One visibility rule for app, website, and feeds.
--   Calendar apps receive correct escaping, time zones, and repetitions.
+-   Calendar apps receive correct escaping and time zones.
 -   The website's calendar works without JavaScript and for search
     engines.
 
 ### Negative Consequences / Trade-offs
 
 -   A new dependency and a new reserved path segment.
--   A split series consists of several events with their own pages;
-    the series ID holds them together only inside KCMS.
--   Exceptions and splits make changes to a series harder to follow;
-    the details of a series list its changed and removed dates.
+-   A regular event, such as a weekly Stammtisch, is entered once per
+    date.
+-   The domain model of repetitions is kept without any caller.
 -   Changes reach subscribed calendars only on their next refresh, which
     Google Calendar may delay by a day.
 
@@ -327,18 +288,11 @@ restoring the date showed it twice.
 -   Add `sabre/vobject` through Composer and declare any PHP extensions
     it requires in `composer.json`.
 -   Read the instance time zone from one place, for now a constant
-    `Europe/Berlin`; a later system setting replaces it. Changing the
-    setting moves the time of day of existing repetitions.
+    `Europe/Berlin`; a later system setting replaces it.
 -   Index `events_event` by start so a month or a feed range is one
     range query; repeating events are selected by their start and end
     date of repetition.
 -   Generate the API from the spec as for other features (ADR 029).
--   One operation per action on a date, each with the event, the
-    original day, and the scope: change, cancel or take back, delete,
-    restore, and reset. They replace `v1/events.skips.set` and
-    `v1/events.cancellations.set`.
--   Build it in steps: exceptions for this date only, then this date
-    and all following, then opening single dates on "Veranstaltungen".
 
 ## Security Considerations
 
@@ -364,8 +318,6 @@ restoring the date showed it twice.
     change it?
 -   [ ] How do Google Calendar and Outlook display cancelled events?
     Test on a staging instance once the feeds exist.
--   [ ] Do Google Calendar and Outlook show moved dates (`RECURRENCE-ID`
-    with another day) correctly? Test with the feeds.
 
 ## References
 
@@ -378,6 +330,14 @@ restoring the date showed it twice.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Remove repeating events Project stakeholders
+                          from the API and the
+                          app; keep their domain
+                          model and schema;
+                          delete existing series;
+                          defer changing dates of
+                          a series for this date
+                          or all following
   2026-12-22              Manage events on        Project stakeholders
                           Veranstaltungen; drop
                           the management page
