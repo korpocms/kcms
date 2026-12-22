@@ -9,6 +9,7 @@ import {
   CircleExclamationPoint,
   Ellipsis,
   Info,
+  ListFilter,
   Minus,
   Plus,
 } from "lucide";
@@ -45,12 +46,14 @@ export const glyphs: {
   readonly chevronUp: IconGlyph;
   readonly chevronUpDown: IconGlyph;
   readonly minus: IconGlyph;
+  readonly filter: IconGlyph;
 } = {
   calendar: glyph("calendar", Calendar),
   check: glyph("check", Check),
   chevronUp: glyph("chevron-up", ChevronUp),
   chevronUpDown: glyph("chevron-up-down", ChevronsUpDown),
   minus: glyph("minus", Minus),
+  filter: glyph("filter", ListFilter),
   alertCircle: glyph("alert-circle", CircleExclamationPoint),
   plus: glyph("plus", Plus),
   info: glyph("info", Info),

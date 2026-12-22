@@ -87,3 +87,14 @@ export const placeholder = style({
 export const placeholderLabel = style({ display: "block", width: "60%" });
 
 export const placeholderDetail = style({ display: "block", width: "35%" });
+
+export const filtered = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.tight,
+});
+
+export const filterBar = style({
+  display: "flex",
+  justifyContent: "flex-end",
+});
