@@ -1,0 +1,4 @@
+RewriteEngine On
+
+# A feature added its own top-level entry instead of a /content/ prefix.
+RewriteRule ^(?:api|app|media)(?:/|$) - [L]
