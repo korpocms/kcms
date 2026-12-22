@@ -24,7 +24,7 @@ export function MolTextField(props: {
   hint?: string;
   error?: string;
   isRequired?: boolean;
-  type?: "text" | "email" | "password" | "date";
+  type?: "text" | "email" | "password" | "date" | "tel";
   autoComplete?:
     | "off"
     | "name"
@@ -32,6 +32,7 @@ export function MolTextField(props: {
     | "family-name"
     | "bday"
     | "email"
+    | "tel"
     | "username"
     | "current-password"
     | "new-password";
