@@ -69,6 +69,7 @@ export const vars = createThemeContract({
     interaction: { compact: null, regular: null },
     content: { narrow: null, regular: null, wide: null, sidebar: null },
     menu: { minWidth: null },
+    avatar: null,
     page: { minHeight: null },
   },
   motion: {
