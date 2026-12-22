@@ -62,9 +62,12 @@ Verbindlichkeit that events use cannot be deleted.
 
 An event can repeat daily, weekly, or monthly, every n days, weeks, or
 months, until a date; a single event needs no repetition settings.
-Single dates of a series can be skipped and restored. A change applies
-to the whole series; to change one date, the date is skipped and a
-single event is created for it.
+Single dates of a series can be skipped and restored, or cancelled
+and restored: a skipped date disappears, a cancelled date stays visible
+as cancelled, like a cancelled event. For example, one Fuchsenstunde
+is cancelled and the others take place. A change applies to the whole
+series; to change one date, the date is skipped and a single event is
+created for it.
 
 ### A cancelled event stays visible
 
@@ -151,8 +154,8 @@ tell from the answer whether something exists.
 
 ## Scope
 
--   Single and repeating events with the fields above, cancellation,
-    duplication, and deletion.
+-   Single and repeating events with the fields above, cancellation of
+    events and of single dates, duplication, and deletion.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
 -   The page "Veranstaltungen" in the app; on the website once the

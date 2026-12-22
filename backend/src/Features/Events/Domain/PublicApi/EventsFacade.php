@@ -30,6 +30,7 @@ use Kcms\Features\Events\Domain\Internal\RenewFeedFailure;
 use Kcms\Features\Events\Domain\Internal\ReorderObligationsFailure as ServiceReorderObligationsFailure;
 use Kcms\Features\Events\Domain\Internal\SaveEventFailure as ServiceSaveEventFailure;
 use Kcms\Features\Events\Domain\Internal\SaveObligationFailure as ServiceSaveObligationFailure;
+use Kcms\Features\Events\Domain\Internal\SetDateCancelledFailure as ServiceSetDateCancelledFailure;
 use Kcms\Features\Events\Domain\Internal\SetSkippedFailure as ServiceSetSkippedFailure;
 use Kcms\Features\Events\Domain\Internal\UpcomingFailure;
 use Kcms\Features\Events\Domain\Model\Event;
@@ -185,7 +186,7 @@ final class EventsFacade
 
     /**
      * A copy of the event with its own ID and slug, neither cancelled nor
-     * skipping dates.
+     * skipping or cancelling dates.
      */
     #[\NoDiscard]
     public function duplicateEvent(string $id): DuplicateEventFailure|EventView
@@ -208,7 +209,8 @@ final class EventsFacade
 
     /**
      * Skips a date of a series, or takes that back. To change one date,
-     * skip it and create a single event.
+     * skip it and create a single event. Skipping a cancelled date takes
+     * back its cancellation.
      *
      * @param string $date the day in the instance's time zone, in the form YYYY-MM-DD
      */
@@ -230,6 +232,33 @@ final class EventsFacade
         }
 
         return $this->views([$event])[0] ?? SetSkippedRefused::DatabaseFailed;
+    }
+
+    /**
+     * Cancels a date of a series, or takes that back. The date stays in
+     * lists and feeds, marked as cancelled. Cancelling a skipped date
+     * takes back its skip.
+     *
+     * @param string $date the day in the instance's time zone, in the form YYYY-MM-DD
+     */
+    #[\NoDiscard]
+    public function setDateCancelled(string $eventId, string $date, bool $cancelled): EventView|SetDateCancelledFailure
+    {
+        $denied = $this->security->require(EventsPermission::Manage);
+        if (null !== $denied) {
+            return new SetDateCancelledDenied($denied->principalIsAnonymous);
+        }
+        $event = $this->assembly()->events()->setDateCancelled($eventId, $date, $cancelled);
+        if ($event instanceof ServiceSetDateCancelledFailure) {
+            return match ($event) {
+                ServiceSetDateCancelledFailure::UnknownEvent => SetDateCancelledRefused::UnknownEvent,
+                ServiceSetDateCancelledFailure::NotRepeating => SetDateCancelledRefused::NotRepeating,
+                ServiceSetDateCancelledFailure::OutsideSeries => SetDateCancelledRefused::OutsideSeries,
+                ServiceSetDateCancelledFailure::DatabaseFailed => SetDateCancelledRefused::DatabaseFailed,
+            };
+        }
+
+        return $this->views([$event])[0] ?? SetDateCancelledRefused::DatabaseFailed;
     }
 
     /**
@@ -395,7 +424,8 @@ final class EventsFacade
     /**
      * The dates that start from the first day to before the last in the
      * instance's time zone, of the events the principal sees, by start.
-     * Skipped dates are left out.
+     * Skipped dates are left out; a cancelled date is cancelled by itself
+     * or with its whole series.
      *
      * @param string $from the first day, in the form YYYY-MM-DD
      * @param string $to   the day after the last day, in the form YYYY-MM-DD, at most 400 days later
@@ -445,7 +475,7 @@ final class EventsFacade
                 $event->allDay ? Calendar::startOfDay($occurrence->endsAt->format('Y-m-d')) : $occurrence->endsAt,
                 $event->allDay,
                 $event->isPublic,
-                null !== $event->cancelledAt,
+                self::isCancelled($event, $date),
                 $internal ? $obligations[$event->obligationId] ?? null : null,
             );
         }
@@ -506,11 +536,13 @@ final class EventsFacade
             $this->seesInternal() ? $view->obligation : null,
             $view->recurrence,
             $view->skippedDates,
+            $view->cancelledDates,
             array_map(
                 static fn (Occurrence $occurrence): DateView => new DateView(
                     Calendar::dayOfOccurrence($occurrence),
                     $event->allDay ? Calendar::startOfDay($occurrence->startsAt->format('Y-m-d')) : $occurrence->startsAt,
                     $event->allDay ? Calendar::startOfDay($occurrence->endsAt->format('Y-m-d')) : $occurrence->endsAt,
+                    self::isCancelled($event, Calendar::dayOfOccurrence($occurrence)),
                 ),
                 $upcoming,
             ),
@@ -632,11 +664,21 @@ final class EventsFacade
                 $event->slug,
                 null === $event->recurrence ? null : new RecurrenceView($event->recurrence->frequency->value, $event->recurrence->interval, $event->recurrence->until),
                 $event->skippedDates,
+                $event->cancelledDates,
                 $event->sequence,
             );
         }
 
         return $views;
+    }
+
+    /**
+     * Whether the date of the event is cancelled, by itself or with its
+     * whole series.
+     */
+    private static function isCancelled(Event $event, string $date): bool
+    {
+        return null !== $event->cancelledAt || in_array($date, $event->cancelledDates, true);
     }
 
     private static function obligationView(Obligation $obligation): ObligationView

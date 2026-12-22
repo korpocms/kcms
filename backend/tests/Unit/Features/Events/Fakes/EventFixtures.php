@@ -13,6 +13,7 @@ final class EventFixtures
      * An event with the times in UTC and everything else plain.
      *
      * @param list<string> $skippedDates
+     * @param list<string> $cancelledDates
      */
     public static function event(
         string $startsAt = '2027-01-16 19:15:00',
@@ -26,6 +27,7 @@ final class EventFixtures
         string $dressCode = '',
         bool $isPublic = true,
         string $id = 'e-1',
+        array $cancelledDates = [],
     ): Event {
         $utc = new \DateTimeZone('UTC');
         $changed = new \DateTimeImmutable('2026-12-01 10:00:00', $utc);
@@ -46,6 +48,7 @@ final class EventFixtures
             null === $cancelledAt ? null : new \DateTimeImmutable($cancelledAt, $utc),
             $recurrence,
             $skippedDates,
+            $cancelledDates,
             3,
             $changed,
             $changed,

@@ -33,7 +33,8 @@ interface EventStore
     public function slugTaken(string $slug): bool|SlugTakenFailure;
 
     /**
-     * Stores the event with its skipped dates, replacing those it had.
+     * Stores the event with its skipped and cancelled dates, replacing
+     * those it had.
      */
     #[\NoDiscard]
     public function saveEvent(Event $event): ?SaveEventFailure;

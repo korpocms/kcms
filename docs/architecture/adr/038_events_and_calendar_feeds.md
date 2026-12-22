@@ -118,6 +118,8 @@ script; do not adopt option 3.
     repetition (frequency, interval, end date); sequence; creation and
     change times.
 -   **`events_skip`:** an event and a date its series skips.
+-   **`events_cancelled_date`:** an event and a date of its series that
+    is cancelled. A date is never both skipped and cancelled.
 -   **`events_obligation`:** name, Kürzel, and order. A Verbindlichkeit
     in use cannot be deleted.
 -   **`events_feed_token`:** an account reference, the account's feed
@@ -150,8 +152,9 @@ script; do not adopt option 3.
 -   Daily, weekly, or monthly; every n units; until a date. Skipped
     dates are `EXDATE`s. These map one to one to `RRULE` and `EXDATE`.
 -   A change applies to the whole series. Changed single occurrences
-    (`RECURRENCE-ID`) are not supported; a changed date is skipped and
-    created as a single event.
+    are not supported; a changed date is skipped and created as a single
+    event. The one exception is a cancelled date: the feeds write it as
+    a cancelled copy of that date with its `RECURRENCE-ID`.
 -   Repetitions are expanded per requested date range with
     `sabre/vobject`. An occurrence is identified by its event and date.
 
@@ -159,6 +162,10 @@ script; do not adopt option 3.
 
 -   `cancelled_at` marks a cancelled event; clearing it takes the
     cancellation back. There is no tentative state.
+-   A single date of a series is cancelled through
+    `v1/events.cancellations.set`. A cancelled date stays in the dates
+    and feeds, marked as cancelled; cancelling a skipped date takes back
+    the skip, and skipping a cancelled date the cancellation.
 -   Every change increments `sequence`, which the feeds write as
     `SEQUENCE`, so calendar apps replace their copy.
 
@@ -250,7 +257,8 @@ for the number of events a Verbindung has.
 ### Negative Consequences / Trade-offs
 
 -   A new dependency and a new reserved path segment.
--   Single occurrences of a series cannot be changed, only skipped.
+-   Single occurrences of a series cannot be changed, only skipped or
+    cancelled.
 -   Changes reach subscribed calendars only on their next refresh, which
     Google Calendar may delay by a day.
 
@@ -307,6 +315,9 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Cancel single dates of  Project stakeholders
+                          a series; write them as
+                          RECURRENCE-ID copies
   2026-12-22              Store the feed token so  Project stakeholders
                           its address is always
                           shown; show only the

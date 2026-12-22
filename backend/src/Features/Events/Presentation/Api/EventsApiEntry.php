@@ -8,6 +8,7 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
+use Kcms\Features\Events\Presentation\Api\Controllers\CancellationsSetController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventPageController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventsDeleteController;
 use Kcms\Features\Events\Presentation\Api\Controllers\EventsDuplicateController;
@@ -38,6 +39,7 @@ final readonly class EventsApiEntry implements ApiRoutes
         $operations->register('v1/events.delete', fn (): OperationHandler => new EventsDeleteController($this->events));
         $operations->register('v1/events.duplicate', fn (): OperationHandler => new EventsDuplicateController($this->events));
         $operations->register('v1/events.skips.set', fn (): OperationHandler => new SkipsSetController($this->events));
+        $operations->register('v1/events.cancellations.set', fn (): OperationHandler => new CancellationsSetController($this->events));
         $operations->register('v1/events.occurrences', fn (): OperationHandler => new OccurrencesController($this->events));
         $operations->register('v1/events.page', fn (): OperationHandler => new EventPageController($this->events));
         $operations->register('v1/events.obligations.list', fn (): OperationHandler => new ObligationsListController($this->events));

@@ -198,6 +198,30 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame(['2189-03-24'], array_column($again, 'date'), 'A restored date takes place again.');
     }
 
+    public function testACancelledDateStaysMarkedAsCancelled(): void
+    {
+        $series = self::id($this->call('v1/events.save', self::event([
+            'startsAt' => '2189-03-17T19:00:00Z',
+            'endsAt' => '2189-03-17T22:00:00Z',
+            'recurrence' => ['frequency' => 'weekly', 'interval' => 1, 'until' => '2189-04-07'],
+        ]), $this->token));
+        $this->created[] = ['events_event', $series];
+
+        $cancelled = self::body($this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-03-24', 'cancelled' => true], $this->token));
+        self::assertSame([['2189-03-24'], false], [$cancelled['cancelledDates'], $cancelled['cancelled']]);
+        $outside = $this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-04-14', 'cancelled' => true], $this->token);
+        self::assertSame([422, 7], [$outside->status, self::body($outside)['code'] ?? null]);
+
+        $dates = array_values(array_filter(self::entries($this->call('v1/events.occurrences', ['from' => '2189-03-17', 'to' => '2189-04-01'], $this->token), 'occurrences'), static fn (array $date): bool => $date['eventId'] === $series));
+        self::assertSame(
+            [['2189-03-17', false], ['2189-03-24', true], ['2189-03-31', false]],
+            array_map(static fn (array $date): array => [$date['date'], $date['cancelled']], $dates),
+        );
+
+        $restored = self::body($this->call('v1/events.cancellations.set', ['eventId' => $series, 'date' => '2189-03-24', 'cancelled' => false], $this->token));
+        self::assertSame([], $restored['cancelledDates']);
+    }
+
     public function testVisitorsSeeOnlyPublicEventsWithoutTheirVerbindlichkeit(): void
     {
         $public = self::body($this->call('v1/events.save', self::event(['title' => 'Offener Abend', 'startsAt' => '2189-06-01T17:00:00Z', 'endsAt' => '2189-06-01T20:00:00Z']), $this->token));
@@ -219,7 +243,7 @@ final class EventsApiTest extends DatabaseTestCase
 
         $page = self::body($this->call('v1/events.page', ['slug' => $public['slug']]));
         self::assertSame([$public['id'], null, 'Europe/Berlin'], [$page['eventId'], $page['obligation'], $page['timeZone']]);
-        self::assertSame([['2189-06-01', '2189-06-01T17:00:00Z', '2189-06-01T20:00:00Z']], array_map(array_values(...), self::entries($this->call('v1/events.page', ['slug' => $public['slug']]), 'nextOccurrences')));
+        self::assertSame([['2189-06-01', '2189-06-01T17:00:00Z', '2189-06-01T20:00:00Z', false]], array_map(array_values(...), self::entries($this->call('v1/events.page', ['slug' => $public['slug']]), 'nextOccurrences')));
         $hidden = $this->call('v1/events.page', ['slug' => $internal['slug']]);
         $missing = $this->call('v1/events.page', ['slug' => '2189-06-02-gibt-es-nicht']);
         self::assertSame([422, 1], [$hidden->status, self::body($hidden)['code'] ?? null]);
@@ -269,6 +293,7 @@ final class EventsApiTest extends DatabaseTestCase
             'v1/events.delete' => ['id' => self::UNKNOWN],
             'v1/events.duplicate' => ['id' => self::UNKNOWN],
             'v1/events.skips.set' => ['eventId' => self::UNKNOWN, 'date' => '2189-01-01', 'skipped' => true],
+            'v1/events.cancellations.set' => ['eventId' => self::UNKNOWN, 'date' => '2189-01-01', 'cancelled' => true],
             'v1/events.obligations.list' => [],
             'v1/events.obligations.save' => ['id' => null, 'displayName' => 'x', 'abbreviation' => 'x'],
             'v1/events.obligations.reorder' => ['ids' => [self::UNKNOWN]],

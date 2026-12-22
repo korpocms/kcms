@@ -42,8 +42,9 @@ final readonly class SqlEventStore implements EventStore
 {
     private const string DATE_TIME = 'Y-m-d H:i:s';
 
-    /** An event with its skipped dates, separated by commas. */
-    private const string EVENT = 'SELECT e.*, (SELECT GROUP_CONCAT(s.skipped_on ORDER BY s.skipped_on) FROM events_skip s WHERE s.event_id = e.id) AS skipped FROM events_event e';
+    /** An event with its skipped and its cancelled dates, each separated by commas. */
+    private const string EVENT = 'SELECT e.*, (SELECT GROUP_CONCAT(s.skipped_on ORDER BY s.skipped_on) FROM events_skip s WHERE s.event_id = e.id) AS skipped,
+        (SELECT GROUP_CONCAT(c.cancelled_on ORDER BY c.cancelled_on) FROM events_cancelled_date c WHERE c.event_id = e.id) AS cancelled_dates FROM events_event e';
 
     public function __construct(
         private Persistence $persistence,
@@ -146,11 +147,18 @@ final readonly class SqlEventStore implements EventStore
                 $event->createdAt->format(self::DATE_TIME), $event->updatedAt->format(self::DATE_TIME),
             ],
         );
-        if (!$saved || !$this->execute('Skipped dates not saved', 'DELETE FROM events_skip WHERE event_id = ?', [$event->id])) {
+        if (!$saved
+            || !$this->execute('Skipped dates not saved', 'DELETE FROM events_skip WHERE event_id = ?', [$event->id])
+            || !$this->execute('Cancelled dates not saved', 'DELETE FROM events_cancelled_date WHERE event_id = ?', [$event->id])) {
             return SaveEventFailure::DatabaseFailed;
         }
         foreach ($event->skippedDates as $date) {
             if (!$this->execute('Skipped date not saved', 'INSERT INTO events_skip (event_id, skipped_on) VALUES (?, ?)', [$event->id, $date])) {
+                return SaveEventFailure::DatabaseFailed;
+            }
+        }
+        foreach ($event->cancelledDates as $date) {
+            if (!$this->execute('Cancelled date not saved', 'INSERT INTO events_cancelled_date (event_id, cancelled_on) VALUES (?, ?)', [$event->id, $date])) {
                 return SaveEventFailure::DatabaseFailed;
             }
         }
@@ -298,6 +306,7 @@ final readonly class SqlEventStore implements EventStore
             return null;
         }
         $skipped = $row['skipped'] ?? null;
+        $cancelledDates = $row['cancelled_dates'] ?? null;
 
         return new Event(
             self::string($row, 'id'),
@@ -315,6 +324,7 @@ final readonly class SqlEventStore implements EventStore
             $cancelledAt,
             null === $frequency ? null : new Recurrence($frequency, (int) self::string($row, 'repeat_interval'), self::string($row, 'repeat_until')),
             is_string($skipped) ? explode(',', $skipped) : [],
+            is_string($cancelledDates) ? explode(',', $cancelledDates) : [],
             (int) self::string($row, 'sequence'),
             $createdAt,
             $updatedAt,

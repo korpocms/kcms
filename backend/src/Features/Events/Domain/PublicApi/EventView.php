@@ -8,12 +8,14 @@ namespace Kcms\Features\Events\Domain\PublicApi;
  * An event, or a whole series (ADR 038). Start and end are UTC times;
  * show them in the time zone, the instance's IANA zone. For an all-day
  * event they are midnight of the first and the last day in that zone.
- * Skipped dates are days in that zone, in the form YYYY-MM-DD.
+ * Skipped and cancelled dates are days in that zone, in the form
+ * YYYY-MM-DD; cancelled only marks the dates of a series one by one.
  */
 final readonly class EventView
 {
     /**
      * @param list<string> $skippedDates
+     * @param list<string> $cancelledDates
      */
     public function __construct(
         public string $id,
@@ -32,6 +34,7 @@ final readonly class EventView
         public string $slug,
         public ?RecurrenceView $recurrence,
         public array $skippedDates,
+        public array $cancelledDates,
         public int $sequence,
     ) {}
 }

@@ -13,6 +13,7 @@ final readonly class EventPage implements \JsonSerializable
 {
     /**
      * @param list<string>                       $skippedDates
+     * @param list<string>                       $cancelledDates
      * @param list<EventPageNextOccurrencesItem> $nextOccurrences
      */
     public function __construct(
@@ -32,6 +33,7 @@ final readonly class EventPage implements \JsonSerializable
         public ?EventPageObligation $obligation,
         public ?EventPageRecurrence $recurrence,
         public array $skippedDates,
+        public array $cancelledDates,
         public array $nextOccurrences,
     ) {}
 
@@ -54,6 +56,7 @@ final readonly class EventPage implements \JsonSerializable
         $data->obligation = $this->obligation;
         $data->recurrence = $this->recurrence;
         $data->skippedDates = $this->skippedDates;
+        $data->cancelledDates = $this->cancelledDates;
         $data->nextOccurrences = $this->nextOccurrences;
 
         return $data;

@@ -13,6 +13,7 @@ final readonly class Event implements \JsonSerializable
 {
     /**
      * @param list<string> $skippedDates
+     * @param list<string> $cancelledDates
      */
     public function __construct(
         public string $id,
@@ -31,6 +32,7 @@ final readonly class Event implements \JsonSerializable
         public string $slug,
         public ?EventRecurrence $recurrence,
         public array $skippedDates,
+        public array $cancelledDates,
         public int $sequence,
     ) {}
 
@@ -53,6 +55,7 @@ final readonly class Event implements \JsonSerializable
         $data->slug = $this->slug;
         $data->recurrence = $this->recurrence;
         $data->skippedDates = $this->skippedDates;
+        $data->cancelledDates = $this->cancelledDates;
         $data->sequence = $this->sequence;
 
         return $data;

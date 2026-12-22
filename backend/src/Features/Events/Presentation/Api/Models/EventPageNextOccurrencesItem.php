@@ -15,6 +15,7 @@ final readonly class EventPageNextOccurrencesItem implements \JsonSerializable
         public string $date,
         public string $startsAt,
         public string $endsAt,
+        public bool $cancelled,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -23,6 +24,7 @@ final readonly class EventPageNextOccurrencesItem implements \JsonSerializable
         $data->date = $this->date;
         $data->startsAt = $this->startsAt;
         $data->endsAt = $this->endsAt;
+        $data->cancelled = $this->cancelled;
 
         return $data;
     }

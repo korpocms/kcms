@@ -13,6 +13,7 @@ final readonly class EventPageView
 {
     /**
      * @param list<string>   $skippedDates
+     * @param list<string>   $cancelledDates
      * @param list<DateView> $nextOccurrences
      */
     public function __construct(
@@ -32,6 +33,7 @@ final readonly class EventPageView
         public ?ObligationView $obligation,
         public ?RecurrenceView $recurrence,
         public array $skippedDates,
+        public array $cancelledDates,
         public array $nextOccurrences,
     ) {}
 }

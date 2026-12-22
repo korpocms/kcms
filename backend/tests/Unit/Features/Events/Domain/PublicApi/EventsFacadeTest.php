@@ -28,6 +28,7 @@ use Kcms\Features\Events\Domain\PublicApi\RenewPersonalFeedDenied;
 use Kcms\Features\Events\Domain\PublicApi\ReorderObligationsDenied;
 use Kcms\Features\Events\Domain\PublicApi\SaveEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\SaveObligationDenied;
+use Kcms\Features\Events\Domain\PublicApi\SetDateCancelledDenied;
 use Kcms\Features\Events\Domain\PublicApi\SetSkippedDenied;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
@@ -93,6 +94,8 @@ final class EventsFacadeTest extends TestCase
         yield 'duplicateEvent' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->duplicateEvent('e-1')) instanceof DuplicateEventDenied ? $denied->principalIsAnonymous : null];
 
         yield 'setSkipped' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->setSkipped('e-1', '2027-01-05', true)) instanceof SetSkippedDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'setDateCancelled' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->setDateCancelled('e-1', '2027-01-05', true)) instanceof SetDateCancelledDenied ? $denied->principalIsAnonymous : null];
 
         yield 'obligations' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->obligations()) instanceof ObligationsDenied ? $denied->principalIsAnonymous : null];
 

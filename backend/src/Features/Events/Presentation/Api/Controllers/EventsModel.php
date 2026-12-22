@@ -54,6 +54,7 @@ final class EventsModel
             $event->slug,
             null === $event->recurrence ? null : new EventRecurrence($event->recurrence->frequency, $event->recurrence->interval, $event->recurrence->until),
             $event->skippedDates,
+            $event->cancelledDates,
             $event->sequence,
         );
     }
@@ -102,7 +103,8 @@ final class EventsModel
             null === $obligation ? null : new EventPageObligation($obligation->id, $obligation->displayName, $obligation->abbreviation),
             null === $recurrence ? null : new EventPageRecurrence($recurrence->frequency, $recurrence->interval, $recurrence->until),
             $page->skippedDates,
-            array_map(static fn (DateView $date): EventPageNextOccurrencesItem => new EventPageNextOccurrencesItem($date->date, self::timestamp($date->startsAt), self::timestamp($date->endsAt)), $page->nextOccurrences),
+            $page->cancelledDates,
+            array_map(static fn (DateView $date): EventPageNextOccurrencesItem => new EventPageNextOccurrencesItem($date->date, self::timestamp($date->startsAt), self::timestamp($date->endsAt), $date->cancelled), $page->nextOccurrences),
         );
     }
 

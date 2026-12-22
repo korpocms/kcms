@@ -112,9 +112,29 @@ export interface paths {
     readonly put?: never;
     /**
      * Skip a date of a series, or take that back.
-     * @description Skipping a date removes that occurrence from the series; to change one date, skip it and create a single event. Increments sequence. Needs events.manage.
+     * @description Skipping a date removes that occurrence from the series; skipping a cancelled date takes back the cancellation. To change one date, skip it and create a single event. Increments sequence. Needs events.manage.
      */
     readonly post: operations["v1/events.skips.set"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/events.cancellations.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Cancel a date of a series, or take that back.
+     * @description A cancelled date stays in lists and feeds and is marked as cancelled; cancelling a skipped date takes back the skip. Increments sequence. Needs events.manage.
+     */
+    readonly post: operations["v1/events.cancellations.set"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -132,7 +152,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the dates of the events.
-     * @description Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
+     * @description Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out, cancelled dates are marked as cancelled. The range spans at most 400 days. Needs events.view.
      */
     readonly post: operations["v1/events.occurrences"];
     readonly delete?: never;
@@ -285,6 +305,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description A date of a series, and whether it is cancelled. */
+    readonly CancellationInput: {
+      readonly eventId: string;
+      /**
+       * Format: date
+       * @description The day of the occurrence in the instance time zone.
+       */
+      readonly date: string;
+      readonly cancelled: boolean;
+    };
     /** @description The days from from to before to, in the instance time zone. */
     readonly DayRange: {
       /** Format: date */
@@ -330,6 +360,8 @@ export interface components {
       } | null;
       /** @description The days of the series that are skipped, in the instance time zone, ascending. */
       readonly skippedDates: readonly string[];
+      /** @description The days of the series that are cancelled, in the instance time zone, ascending. Never skipped as well. */
+      readonly cancelledDates: readonly string[];
       /** @description The iCalendar SEQUENCE; every change increments it. */
       readonly sequence: number;
     };
@@ -409,6 +441,7 @@ export interface components {
         readonly until: string;
       } | null;
       readonly skippedDates: readonly string[];
+      readonly cancelledDates: readonly string[];
       /** @description Up to five dates from today on, in order; empty when none is left. */
       readonly nextOccurrences: readonly {
         /** Format: date */
@@ -417,6 +450,8 @@ export interface components {
         readonly startsAt: string;
         /** Format: date-time */
         readonly endsAt: string;
+        /** @description Whether this date is cancelled, by itself or with the whole series. */
+        readonly cancelled: boolean;
       }[];
     };
     /** @description Names the page of one event. */
@@ -793,6 +828,42 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["SkipInput"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Event"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
+      /** @description EventsErrorCode UnknownEvent: no event has this ID. NotRepeating: the event does not repeat. OutsideSeries: the date is before the first or after the last day of the series. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/events.cancellations.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["CancellationInput"];
       };
     };
     readonly responses: {
