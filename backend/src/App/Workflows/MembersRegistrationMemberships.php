@@ -87,7 +87,7 @@ final readonly class MembersRegistrationMemberships implements Memberships
                 MembersCreateMemberRefused::AccountLinked => CreateMemberRefused::AccountLinked,
                 MembersCreateMemberRefused::RandomnessFailed, MembersCreateMemberRefused::DatabaseFailed => CreateMemberRefused::Failed,
             },
-            default => null,
+            is_string($created) => null,
         };
     }
 

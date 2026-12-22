@@ -43,7 +43,7 @@ final readonly class AccessRegistrationAccountCreator implements AccountCreator
                 CreateUserRefused::EmailTaken => CreateAccountRefused::EmailTaken,
                 CreateUserRefused::RandomnessFailed, CreateUserRefused::DatabaseFailed => CreateAccountRefused::Failed,
             },
-            default => $id,
+            is_string($id) => $id,
         };
     }
 }
