@@ -13,11 +13,7 @@ import type {
   OccurrencesState,
 } from "../views/occurrences-view";
 import type { EventPageState } from "../views/event-page-view";
-import {
-  eventPageQuery,
-  obligationsQuery,
-  occurrencesQuery,
-} from "./event-queries";
+import { eventPageQuery, occurrencesQuery } from "./event-queries";
 import { eventPageItem } from "./use-event-page-view-model";
 import {
   monthKey,
@@ -52,10 +48,6 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   );
   const timeZone = loaded[0]?.timeZone ?? "UTC";
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
-  const obligations = useQuery({
-    ...obligationsQuery(facade),
-    enabled: canSeeInternal,
-  });
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
   const shown = shownMonth ?? range.currentMonth;
@@ -100,9 +92,6 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     months: range.months.map(monthState),
     today: { date: today, now, timeZone },
     canSeeInternal,
-    abbreviations: (obligations.data ?? []).map(
-      (obligation) => obligation.abbreviation,
-    ),
     currentYear: current.year,
     currentMonth: current.month,
     semester:

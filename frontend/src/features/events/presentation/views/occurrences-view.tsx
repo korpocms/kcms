@@ -5,10 +5,6 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import type { ChipToneRole } from "../../../../design-system/atoms/chip/roles/chip-tone-role.ts";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
-import {
-  type LegendEntry,
-  MolLegend,
-} from "../../../../design-system/molecules/legend/mol-legend.tsx";
 import { MolMonthPicker } from "../../../../design-system/molecules/month-picker/mol-month-picker.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import {
@@ -105,8 +101,6 @@ export type OccurrencesState = {
     readonly timeZone: string;
   };
   readonly canSeeInternal: boolean;
-  /** The Kürzel of the Verbindlichkeiten, for the legend. */
-  readonly abbreviations: readonly string[];
   readonly currentYear: number;
   readonly currentMonth: number;
   /** The semester of the month in view. */
@@ -201,11 +195,6 @@ export function OccurrencesView(props: Props): ReactElement {
               </>
             }
           />
-          <MolLegend
-            label={occurrences.legend}
-            entries={legendEntries(props.state.canSeeInternal, messages)}
-            badges={legendBadges(props.state)}
-          />
         </>
       }
       content={
@@ -293,44 +282,6 @@ function section(
       return listSection(month, state, messages);
     case "calendar":
       return calendarSection(month, state, messages);
-  }
-}
-
-function legendEntries(
-  canSeeInternal: boolean,
-  messages: Messages,
-): readonly LegendEntry[] {
-  const words = messages.occurrences;
-  const cancelled: LegendEntry = {
-    label: words.cancelled,
-    tone: "danger",
-    isStruck: true,
-  };
-  const past: LegendEntry = {
-    label: words.past,
-    tone: "neutral",
-    isMuted: true,
-  };
-  const shown: LegendEntry = { label: words.public, tone: "primary" };
-  switch (canSeeInternal) {
-    case false:
-      return [shown, cancelled, past];
-    case true:
-      return [
-        shown,
-        { label: words.internal, tone: "neutral" },
-        cancelled,
-        past,
-      ];
-  }
-}
-
-function legendBadges(state: OccurrencesState): readonly string[] {
-  switch (state.canSeeInternal) {
-    case false:
-      return [];
-    case true:
-      return state.abbreviations;
   }
 }
 
