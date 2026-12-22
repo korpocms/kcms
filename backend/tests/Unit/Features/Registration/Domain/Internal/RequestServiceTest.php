@@ -7,8 +7,15 @@ namespace Kcms\Tests\Unit\Features\Registration\Domain\Internal;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\Invitation;
+use Kcms\Features\Registration\Domain\Extensions\InvitationProblem;
+use Kcms\Features\Registration\Domain\Extensions\Invitations;
+use Kcms\Features\Registration\Domain\Extensions\InvitationStatus;
+use Kcms\Features\Registration\Domain\Extensions\InviteFailure;
 use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
+use Kcms\Features\Registration\Domain\Extensions\MailAvailability;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
+use Kcms\Features\Registration\Domain\Internal\Acceptance;
 use Kcms\Features\Registration\Domain\Internal\ArchiveFailure;
 use Kcms\Features\Registration\Domain\Internal\CreateRefused;
 use Kcms\Features\Registration\Domain\Internal\RequestService;
@@ -37,7 +44,9 @@ final class RequestServiceTest extends TestCase
 
     private bool $refuseMember = false;
 
-    /** @var list<string> the calls on the transaction */
+    private bool $failInvitation = false;
+
+    /** @var list<string> the calls on the transaction and the invitations, in order */
     private array $transaction = [];
 
     private RequestService $service;
@@ -103,7 +112,29 @@ final class RequestServiceTest extends TestCase
                 $this->test->transacted('rollBack');
             }
         };
-        $this->service = new RequestService($this->requests, $transaction, $accounts, $members, new FrozenClock());
+        $invitations = new class($test) implements Invitations {
+            public function __construct(private RequestServiceTest $test) {}
+
+            public function invite(string $accountId): Invitation|InviteFailure
+            {
+                $this->test->transacted('invite '.$accountId);
+
+                return $this->test->failsInvitations()
+                    ? InviteFailure::Failed
+                    : new Invitation(InvitationStatus::Failed, InvitationProblem::NotDelivered, null, null);
+            }
+
+            public function availability(): MailAvailability
+            {
+                return new MailAvailability(null);
+            }
+        };
+        $this->service = new RequestService($this->requests, $transaction, $accounts, $members, $invitations, new FrozenClock());
+    }
+
+    public function failsInvitations(): bool
+    {
+        return $this->failInvitation;
     }
 
     public function record(string $creation): void
@@ -166,11 +197,37 @@ final class RequestServiceTest extends TestCase
         self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
         $id = $this->pending()[0]->id;
 
-        self::assertInstanceOf(RegistrationRequest::class, $this->service->create($id, null));
+        $acceptance = $this->service->create($id, null);
 
+        self::assertInstanceOf(Acceptance::class, $acceptance);
+        self::assertSame('u-new', $acceptance->accountId);
         self::assertSame(['account ben@verein.example Ben Berg', 'member Ben Berg for u-new'], $this->created);
         self::assertSame([$id => 'accepted'], $this->requests->decided);
-        self::assertSame(['begin', 'commit'], $this->transaction);
+    }
+
+    public function testTheAccountIsInvitedOnlyAfterTheAcceptanceIsCommitted(): void
+    {
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
+
+        $acceptance = $this->service->create($id, null);
+
+        self::assertSame(['begin', 'commit', 'invite u-new'], $this->transaction);
+        self::assertInstanceOf(Acceptance::class, $acceptance);
+        self::assertEquals(new Invitation(InvitationStatus::Failed, InvitationProblem::NotDelivered, null, null), $acceptance->invitation, 'A mail that failed is an outcome of the acceptance.');
+    }
+
+    public function testAFailedInvitationLeavesTheRequestAccepted(): void
+    {
+        self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
+        $id = $this->pending()[0]->id;
+        $this->failInvitation = true;
+
+        $acceptance = $this->service->create($id, null);
+
+        self::assertEquals(new Acceptance('u-new', null), $acceptance);
+        self::assertSame(['begin', 'commit', 'invite u-new'], $this->transaction, 'Nothing is rolled back.');
+        self::assertSame([$id => 'accepted'], $this->requests->decided);
     }
 
     public function testCreatingCanLinkAnExistingMember(): void
@@ -178,7 +235,7 @@ final class RequestServiceTest extends TestCase
         self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
         $id = $this->pending()[0]->id;
 
-        self::assertInstanceOf(RegistrationRequest::class, $this->service->create($id, 'm-7'));
+        self::assertInstanceOf(Acceptance::class, $this->service->create($id, 'm-7'));
 
         self::assertSame(['account ben@verein.example Ben Berg', 'member link m-7 to u-new'], $this->created);
     }
@@ -192,7 +249,7 @@ final class RequestServiceTest extends TestCase
         self::assertSame(CreateRefused::AccountLinked, $this->service->create($id, null));
 
         self::assertSame([], $this->requests->decided);
-        self::assertSame(['begin', 'rollBack'], $this->transaction);
+        self::assertSame(['begin', 'rollBack'], $this->transaction, 'A refused acceptance invites nobody.');
     }
 
     public function testArchivingOnlyWorksOnPendingRequests(): void

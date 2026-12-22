@@ -75,9 +75,13 @@ paths:
       description: >-
         Creates an account without a password and either a new member with
         the request's names or a link to an existing member without an
-        account, all or nothing. Needs registration.requests.manage alone:
-        the steps in the Access and Members features are delegated to it
-        (ADR 027).
+        account, all or nothing. Once that is committed, the account is
+        mailed its activation link; a failed mail never undoes the
+        acceptance. Needs registration.requests.manage alone: the steps in
+        the Access and Members features are delegated to it (ADR 027). The
+        invitation carries the link only if it was not mailed and the
+        caller holds access.passwordLinks.issue, which is never delegated
+        (ADR 030).
       requestBody:
         required: true
         content:
@@ -86,11 +90,13 @@ paths:
               $ref: "#/components/schemas/RequestCreation"
       responses:
         "200":
-          description: The pending requests after the decision.
+          description: >-
+            The pending requests after the decision, and what became of the
+            invitation of the new account.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RequestList"
+                $ref: "#/components/schemas/RequestCreated"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -113,8 +119,10 @@ paths:
       summary: List the members an account can be linked to.
       description: >-
         The members without a linked account, for linking a request's
-        account to an existing member instead of creating one. Needs
-        registration.requests.manage; members.view is delegated (ADR 027).
+        account to an existing member instead of creating one, and whether
+        accepting a request mails the invitation now. Needs
+        registration.requests.manage; members.view and access.users.manage
+        are delegated (ADR 027).
       requestBody:
         required: true
         content:
@@ -354,15 +362,95 @@ components:
       additionalProperties: false
     LinkableMemberList:
       type: object
-      description: The members an account can be linked to.
+      description: >-
+        The members an account can be linked to, and whether accepting a
+        request mails the invitation now.
       properties:
         members:
           type: array
           items:
             $ref: "#/components/schemas/LinkableMember"
+        invitationMail:
+          $ref: "#/components/schemas/InvitationMail"
       required:
         - members
+        - invitationMail
       additionalProperties: false
+    InvitationMail:
+      type: object
+      description: >-
+        Whether accepting a request mails the new account its activation
+        link now (ADR 030). reason is mainAddressMissing or
+        mailNotConfigured.
+      properties:
+        available:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/InvitationProblem"
+      required:
+        - available
+      additionalProperties: false
+    RequestCreated:
+      type: object
+      description: >-
+        The pending requests after an account was created from one, and
+        what became of the invitation of the new account.
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestEntry"
+        invitation:
+          $ref: "#/components/schemas/AccountInvitation"
+      required:
+        - requests
+        - invitation
+      additionalProperties: false
+    AccountInvitation:
+      type: object
+      description: >-
+        The invitation of a new account: sent, failed, or unavailable
+        because links cannot be mailed now. The same shape as the
+        invitation of v1/access.users.sendInvitation.
+      properties:
+        status:
+          type: string
+          enum:
+            - sent
+            - failed
+            - unavailable
+        reason:
+          $ref: "#/components/schemas/InvitationProblem"
+        link:
+          type: string
+          description: >-
+            The activation link, only if it was not mailed and the caller
+            holds access.passwordLinks.issue. It is never shown again;
+            without a main address it is a path below the instance's
+            origin.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the link stops working, in UTC; with the status sent and
+            whenever the response carries the link.
+      required:
+        - status
+      additionalProperties: false
+    InvitationProblem:
+      type: string
+      description: >-
+        Why an invitation was not mailed. mainAddressMissing: the instance
+        has no main address, which links in mails need. mailNotConfigured:
+        no mail server is configured. notDelivered: the mail server could
+        not be reached or refused the mail. notIssued: no link could be
+        issued; the log says why. Only the first two make mailing
+        unavailable.
+      enum:
+        - mainAddressMissing
+        - mailNotConfigured
+        - notDelivered
+        - notIssued
     LinkableMember:
       type: object
       description: A member an account can be linked to.

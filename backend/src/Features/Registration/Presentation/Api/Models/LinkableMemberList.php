@@ -16,12 +16,14 @@ final readonly class LinkableMemberList implements \JsonSerializable
      */
     public function __construct(
         public array $members,
+        public InvitationMail $invitationMail,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
         $data->members = $this->members;
+        $data->invitationMail = $this->invitationMail;
 
         return $data;
     }

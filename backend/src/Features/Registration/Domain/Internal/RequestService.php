@@ -12,6 +12,8 @@ use Kcms\Features\Registration\Domain\Extensions\CreateAccountRefused;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberDenied;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
+use Kcms\Features\Registration\Domain\Extensions\Invitations;
+use Kcms\Features\Registration\Domain\Extensions\InviteFailure;
 use Kcms\Features\Registration\Domain\Extensions\LinkMemberDenied;
 use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\LinkMemberRefused;
@@ -32,8 +34,8 @@ use Kcms\Features\Registration\Domain\Ports\Transaction;
 
 /**
  * Registration requests: visitors submit them; whoever manages them
- * creates an account and a member from one, or archives it and may
- * restore it later.
+ * creates an account and a member from one, which is then invited, or
+ * archives it and may restore it later.
  */
 final readonly class RequestService
 {
@@ -49,6 +51,7 @@ final readonly class RequestService
         private Transaction $transaction,
         private AccountCreator $accounts,
         private Memberships $members,
+        private Invitations $invitations,
         private Clock $clock,
     ) {}
 
@@ -113,12 +116,14 @@ final readonly class RequestService
 
     /**
      * Creates the account, then a new member or links an existing one,
-     * and marks the request accepted, all or nothing.
+     * and marks the request accepted, all or nothing. Once that is
+     * committed, the account is invited; an invitation that fails never
+     * undoes the acceptance.
      *
      * @param null|string $memberId the existing member to link, or null for a new member
      */
     #[\NoDiscard]
-    public function create(string $id, ?string $memberId): CreateFailure|RegistrationRequest
+    public function create(string $id, ?string $memberId): Acceptance|CreateFailure
     {
         if ($this->transaction->begin() instanceof BeginTransactionFailure) {
             return CreateRefused::DatabaseFailed;
@@ -126,21 +131,22 @@ final readonly class RequestService
         $committed = false;
 
         try {
-            $request = $this->createInTransaction($id, $memberId);
-            if ($request instanceof CreateFailure) {
-                return $request;
+            $accountId = $this->createInTransaction($id, $memberId);
+            if ($accountId instanceof CreateFailure) {
+                return $accountId;
             }
             if ($this->transaction->commit() instanceof CommitTransactionFailure) {
                 return CreateRefused::DatabaseFailed;
             }
             $committed = true;
-
-            return $request;
         } finally {
             if (!$committed) {
                 $this->transaction->rollBack();
             }
         }
+        $invitation = $this->invitations->invite($accountId);
+
+        return new Acceptance($accountId, $invitation instanceof InviteFailure ? null : $invitation);
     }
 
     #[\NoDiscard]
@@ -176,9 +182,11 @@ final readonly class RequestService
 
     /**
      * The steps of create(), which commits or rolls back what they wrote.
+     *
+     * @return CreateFailure|string the ID of the new account
      */
     #[\NoDiscard]
-    private function createInTransaction(string $id, ?string $memberId): CreateFailure|RegistrationRequest
+    private function createInTransaction(string $id, ?string $memberId): CreateFailure|string
     {
         $request = $this->requests->pendingById($id);
         if ($request instanceof FindPendingRequestFailure) {
@@ -210,7 +218,7 @@ final readonly class RequestService
             }
         }
 
-        return $this->requests->markAccepted($id, $this->clock->now()) instanceof MarkAcceptedFailure ? CreateRefused::DatabaseFailed : $request;
+        return $this->requests->markAccepted($id, $this->clock->now()) instanceof MarkAcceptedFailure ? CreateRefused::DatabaseFailed : $accountId;
     }
 
     #[\NoDiscard]

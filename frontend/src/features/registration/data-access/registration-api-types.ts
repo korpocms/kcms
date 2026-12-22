@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create an account from a request, with a new or an existing member.
-     * @description Creates an account without a password and either a new member with the request's names or a link to an existing member without an account, all or nothing. Needs registration.requests.manage alone: the steps in the Access and Members features are delegated to it (ADR 027).
+     * @description Creates an account without a password and either a new member with the request's names or a link to an existing member without an account, all or nothing. Once that is committed, the account is mailed its activation link; a failed mail never undoes the acceptance. Needs registration.requests.manage alone: the steps in the Access and Members features are delegated to it (ADR 027). The invitation carries the link only if it was not mailed and the caller holds access.passwordLinks.issue, which is never delegated (ADR 030).
      */
     readonly post: operations["v1/registration.requests.create"];
     readonly delete?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the members an account can be linked to.
-     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one. Needs registration.requests.manage; members.view is delegated (ADR 027).
+     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one, and whether accepting a request mails the invitation now. Needs registration.requests.manage; members.view and access.users.manage are delegated (ADR 027).
      */
     readonly post: operations["v1/registration.memberChoices"];
     readonly delete?: never;
@@ -125,14 +125,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The invitation of a new account: sent, failed, or unavailable because links cannot be mailed now. The same shape as the invitation of v1/access.users.sendInvitation. */
+    readonly AccountInvitation: {
+      /** @enum {string} */
+      readonly status: "sent" | "failed" | "unavailable";
+      readonly reason?: components["schemas"]["InvitationProblem"];
+      /** @description The activation link, only if it was not mailed and the caller holds access.passwordLinks.issue. It is never shown again; without a main address it is a path below the instance's origin. */
+      readonly link?: string;
+      /**
+       * Format: date-time
+       * @description When the link stops working, in UTC; with the status sent and whenever the response carries the link.
+       */
+      readonly expiresAt?: string;
+    };
+    /** @description Whether accepting a request mails the new account its activation link now (ADR 030). reason is mainAddressMissing or mailNotConfigured. */
+    readonly InvitationMail: {
+      readonly available: boolean;
+      readonly reason?: components["schemas"]["InvitationProblem"];
+    };
+    /**
+     * @description Why an invitation was not mailed. mainAddressMissing: the instance has no main address, which links in mails need. mailNotConfigured: no mail server is configured. notDelivered: the mail server could not be reached or refused the mail. notIssued: no link could be issued; the log says why. Only the first two make mailing unavailable.
+     * @enum {string}
+     */
+    readonly InvitationProblem:
+      | "mainAddressMissing"
+      | "mailNotConfigured"
+      | "notDelivered"
+      | "notIssued";
     /** @description A member an account can be linked to. */
     readonly LinkableMember: {
       readonly id: string;
       readonly name: string;
     };
-    /** @description The members an account can be linked to. */
+    /** @description The members an account can be linked to, and whether accepting a request mails the invitation now. */
     readonly LinkableMemberList: {
       readonly members: readonly components["schemas"]["LinkableMember"][];
+      readonly invitationMail: components["schemas"]["InvitationMail"];
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -153,6 +181,11 @@ export interface components {
         /** @description Why the field is invalid, for people. */
         readonly detail: string;
       }[];
+    };
+    /** @description The pending requests after an account was created from one, and what became of the invitation of the new account. */
+    readonly RequestCreated: {
+      readonly requests: readonly components["schemas"]["RequestEntry"][];
+      readonly invitation: components["schemas"]["AccountInvitation"];
     };
     /** @description The registration request to create an account from, and the existing member to link it to, or null for a new member. */
     readonly RequestCreation: {
@@ -317,13 +350,13 @@ export interface operations {
       };
     };
     readonly responses: {
-      /** @description The pending requests after the decision. */
+      /** @description The pending requests after the decision, and what became of the invitation of the new account. */
       readonly 200: {
         headers: {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["RequestList"];
+          readonly "application/json": components["schemas"]["RequestCreated"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

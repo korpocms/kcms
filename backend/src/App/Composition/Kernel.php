@@ -11,6 +11,7 @@ use Kcms\App\Workflows\AccessAccountDirectory;
 use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
@@ -672,7 +673,8 @@ final class Kernel implements Entry
     /**
      * The Registration facade, or null while no database is configured.
      * It creates accounts and members through the Access and Members
-     * facades, which check their own permissions.
+     * facades, which check their own permissions, and invites the new
+     * accounts through Access.
      */
     public function registration(): ?RegistrationFacade
     {
@@ -687,6 +689,7 @@ final class Kernel implements Entry
             $this->log()->channel('registration'),
             new AccessRegistrationAccountCreator($access, $this->security()),
             new MembersRegistrationMemberships($members, $this->security()),
+            new AccessRegistrationInvitations($access, $this->security(), $this->log()->channel('registration')),
         );
     }
 

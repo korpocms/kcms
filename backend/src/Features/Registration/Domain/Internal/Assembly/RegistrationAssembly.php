@@ -10,6 +10,7 @@ use Kcms\Features\Registration\DataAccess\DoctrineRequestRepository;
 use Kcms\Features\Registration\DataAccess\DoctrineTransaction;
 use Kcms\Features\Registration\DataAccess\DoctrineWork;
 use Kcms\Features\Registration\Domain\Extensions\AccountCreator;
+use Kcms\Features\Registration\Domain\Extensions\Invitations;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\Internal\RequestService;
 use Psr\Log\LoggerInterface;
@@ -25,6 +26,7 @@ final readonly class RegistrationAssembly
         private LoggerInterface $logger,
         private AccountCreator $accounts,
         private Memberships $members,
+        private Invitations $invitations,
     ) {}
 
     public function requests(): RequestService
@@ -34,6 +36,7 @@ final readonly class RegistrationAssembly
             new DoctrineTransaction($this->persistence, $this->logger),
             $this->accounts,
             $this->members,
+            $this->invitations,
             $this->clock,
         );
     }

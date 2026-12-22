@@ -14,10 +14,12 @@ use Kcms\Features\Registration\Domain\PublicApi\CreateFailure;
 use Kcms\Features\Registration\Domain\PublicApi\CreateRefused;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Presentation\Api\Models\HydrateRequestCreationFailure;
+use Kcms\Features\Registration\Presentation\Api\Models\RequestCreated;
 use Kcms\Features\Registration\Presentation\Api\Models\RequestCreationHydrator;
 
 /**
- * v1/registration.requests.create: creates an account and a member from a request.
+ * v1/registration.requests.create: creates an account and a member from
+ * a request, then invites the account.
  */
 final readonly class RequestsCreateController implements OperationHandler
 {
@@ -34,11 +36,11 @@ final readonly class RequestsCreateController implements OperationHandler
             return Problem::fromViolations($decision->violations)->toResponse();
         }
 
-        $refused = $this->registration->create($decision->id, $decision->memberId);
-        if ($refused instanceof CreateFailure) {
+        $invitation = $this->registration->create($decision->id, $decision->memberId);
+        if ($invitation instanceof CreateFailure) {
             $problem = match (true) {
-                $refused instanceof CreateDenied => Problem::permissionDenied($refused->principalIsAnonymous),
-                $refused instanceof CreateRefused => match ($refused) {
+                $invitation instanceof CreateDenied => Problem::permissionDenied($invitation->principalIsAnonymous),
+                $invitation instanceof CreateRefused => match ($invitation) {
                     CreateRefused::UnknownRequest => RequestsModel::unknownRequest(),
                     CreateRefused::EmailTaken => RequestsModel::emailTaken(),
                     CreateRefused::MemberHasAccount => RequestsModel::memberHasAccount(),
@@ -56,6 +58,6 @@ final readonly class RequestsCreateController implements OperationHandler
         }
         $list = RequestsModel::list($this->registration);
 
-        return $list instanceof Problem ? $list->toResponse() : Response::model($list);
+        return $list instanceof Problem ? $list->toResponse() : Response::model(new RequestCreated($list->requests, RequestsModel::invitation($invitation)));
     }
 }
