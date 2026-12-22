@@ -18,7 +18,7 @@ import { useSemesterLookup, useSemesterPage } from "./use-home-timeline";
  * and Ämter beside its status changes and new Leib relations. A missing
  * semester and one the user may not see show "Seite nicht gefunden".
  */
-export function SemesterRoute(): ReactElement {
+export function SemesterRoute(): ReactElement | null {
   const { semesterId } = useParams({ from: "/shell/semesters/$semesterId" });
   const navigate = useNavigate();
   const lookup = useSemesterLookup(semesterId);
@@ -33,7 +33,7 @@ export function SemesterRoute(): ReactElement {
         />
       );
     case "loading":
-      return <></>;
+      return null;
     case "found":
       return (
         <SemesterPage
