@@ -5,6 +5,7 @@ import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   body,
@@ -111,7 +112,18 @@ export function OrgLifeline(props: {
                   />
                 ) : (
                   <div className={meta}>
-                    <AtomLink label={item.date} href={item.dateHref} />
+                    <AtomLink
+                      label={item.date}
+                      href={item.dateHref}
+                      appearance="quiet"
+                      trailing={
+                        <AtomIcon
+                          glyph={glyphs.chevronRight}
+                          size="s"
+                          color="inherit"
+                        />
+                      }
+                    />
                     <AtomText
                       text={` · ${item.source}`}
                       font="body-small"

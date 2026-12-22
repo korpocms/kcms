@@ -77,6 +77,16 @@ const roleStyles: Record<LinkRole, StyleRule> = {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
     },
   },
+  quiet: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: vars.space.stack.tight,
+    color: "inherit",
+    textDecoration: "none",
+    selectors: {
+      "&[data-hovered]": { textDecoration: "underline" },
+    },
+  },
   card: {
     color: vars.color.onSurface,
     fontSize: vars.font.size.label,

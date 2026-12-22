@@ -146,10 +146,11 @@ export const body = style({
   paddingBlockEnd: vars.space.element.spacious,
 });
 
-// The date link takes the small type of the line it sits in.
+// The quiet date link takes the small muted type of the line it sits in.
 export const meta = style({
   fontSize: vars.font.size.bodySmall,
   lineHeight: vars.font.lineHeight.bodySmall,
+  color: vars.color.onSurfaceMuted,
 });
 
 export const titleRow = style({
