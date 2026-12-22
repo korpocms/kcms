@@ -147,7 +147,7 @@ final class BierfamilieFacadeTest extends TestCase
             public function __construct(private array|MembersFailure $members) {}
 
             #[\NoDiscard]
-            public function members(): array|MembersFailure
+            public function members(bool $onlyChoosable = false): array|MembersFailure
             {
                 return $this->members;
             }

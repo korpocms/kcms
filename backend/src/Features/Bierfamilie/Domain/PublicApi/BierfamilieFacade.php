@@ -85,18 +85,18 @@ final class BierfamilieFacade
         if (true !== $visible) {
             return $visible instanceof IsVisibleFailure ? SetLeibburschRefused::MembersUnavailable : SetLeibburschRefused::UnknownMember;
         }
-        $members = $this->members->members();
-        if ($members instanceof MembersFailure) {
+        $choosable = $this->members->members(onlyChoosable: true);
+        if ($choosable instanceof MembersFailure) {
             return match (true) {
-                $members instanceof MembersDenied => new SetLeibburschDenied($members->principalIsAnonymous),
-                $members instanceof MembersUnavailable => SetLeibburschRefused::MembersUnavailable,
+                $choosable instanceof MembersDenied => new SetLeibburschDenied($choosable->principalIsAnonymous),
+                $choosable instanceof MembersUnavailable => SetLeibburschRefused::MembersUnavailable,
             };
         }
         $refused = $this->assembly()->families()->link(
             $memberRef,
             $leibburschRef,
             $since,
-            array_map(static fn (DirectoryMember $member): string => $member->id, $members),
+            array_map(static fn (DirectoryMember $member): string => $member->id, $choosable),
         );
         if (null !== $refused) {
             return match ($refused) {
@@ -105,6 +105,13 @@ final class BierfamilieFacade
                 LinkFailure::LeibfuxAsLeibbursch => SetLeibburschRefused::LeibfuxAsLeibbursch,
                 LinkFailure::MissingSince => SetLeibburschRefused::MissingSince,
                 LinkFailure::DatabaseFailed => SetLeibburschRefused::DatabaseFailed,
+            };
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new SetLeibburschDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => SetLeibburschRefused::MembersUnavailable,
             };
         }
         $view = $this->view($memberRef, $members);
@@ -126,7 +133,7 @@ final class BierfamilieFacade
         if (null !== $denied) {
             return new ChoicesDenied($denied->principalIsAnonymous);
         }
-        $members = $this->members->members();
+        $members = $this->members->members(onlyChoosable: true);
         if ($members instanceof MembersFailure) {
             return match (true) {
                 $members instanceof MembersDenied => new ChoicesDenied($members->principalIsAnonymous),

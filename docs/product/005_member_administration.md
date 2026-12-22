@@ -303,6 +303,8 @@ directly. A Leibbursch is a member in KCMS, never the member themself
 nor one of their Leibfüchse, however far down.
 Setting a new Leibbursch replaces the old one; no history of earlier
 Leibbursch relations is kept.
+A recorded Leibbursch or Leibfux stays named after leaving or dying;
+only those who may see former members can choose one as Leibbursch.
 The Bierfamilie adds "Leibfux von …" and "Leibbursch von …" to the
 Werdegang. Its permissions, granted by administrators, are viewing and
 changing the own and everyone's Bierfamilie.

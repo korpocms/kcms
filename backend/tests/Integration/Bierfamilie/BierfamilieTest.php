@@ -173,7 +173,7 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertInstanceOf(ChoicesDenied::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null)->choices());
     }
 
-    public function testFormerMembersNeedTheRightToViewMembers(): void
+    public function testOnlyTheRightToViewMembersOffersFormerMembers(): void
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
@@ -189,7 +189,7 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertNotContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
         self::assertSame(SetLeibburschRefused::UnknownMember, $member->setLeibbursch($this->own, $this->other, '2024-05-01'));
         self::assertInstanceOf(BierfamilieView::class, $family);
-        self::assertSame([], $family->leibfuechse, 'The former Leibfux is left out.');
+        self::assertSame([$this->other], array_map(static fn (RelativeView $leibfux): string => $leibfux->memberId, $family->leibfuechse), 'A recorded former Leibfux stays named.');
         $choices = $verwaltung->choices();
         self::assertIsArray($choices);
         self::assertContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
