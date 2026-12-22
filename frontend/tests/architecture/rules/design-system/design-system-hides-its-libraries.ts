@@ -4,6 +4,7 @@ import type {
   Violation,
 } from "../../infrastructure/architecture-rule";
 import {
+  designSystemDirectory,
   designSystemFiles,
   exportedComponents,
   exportedLayers,
@@ -18,6 +19,11 @@ import {
 import { lineOf, moduleReferences } from "../../infrastructure/source-files";
 
 const REACT_ARIA_COMPONENTS = "react-aria-components";
+
+/**
+ * The packages of Lucide, such as lucide, lucide-react, and @lucide/lab.
+ */
+const LUCIDE = /^(?:@lucide\/|lucide(?:-[a-z]+)?(?:\/|$))/;
 
 /**
  * The React Aria containers that connect several atoms (ADR 034). They are
@@ -66,8 +72,8 @@ const REACT_ARIA_IMPORTS: ReadonlyMap<
 ]);
 
 /**
- * ARCH-22: React Aria and vanilla-extract are implementation details of
- * the design system. Imports are checked per layer; the props of exported
+ * ARCH-22: React Aria, vanilla-extract, and Lucide are implementation
+ * details of the design system. Imports are checked per layer; the props of exported
  * components are checked with the type checker, following unions,
  * intersections, type arguments, function signatures, and the properties
  * of first-party types, but not the internals of installed libraries.
@@ -76,10 +82,10 @@ const rule: ArchitectureRule = {
   name: "DesignSystemHidesItsLibraries",
   matrixId: "ARCH-22",
   message: {
-    rule: "In frontend/src/design-system, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxField, CheckboxGroup, SwitchField, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider and react-aria/PortalProvider; Radix (radix-ui, @radix-ui/*) is imported only in atoms; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. The props of exported components reference no type declared in React Aria, Radix, or vanilla-extract.",
-    why: "Atoms wrap React Aria so that every visual part takes its look from tokens. A molecule that uses a React Aria part directly gets an unstyled widget that bypasses the atoms. Plugins depend on the props of the design system as a contract: a React Aria or vanilla-extract type in them would tie every plugin to that library's version and make it impossible to replace.",
+    rule: "In frontend/src/design-system, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxField, CheckboxGroup, SwitchField, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider and react-aria/PortalProvider; Radix (radix-ui, @radix-ui/*) is imported only in atoms; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. Lucide (lucide, lucide-*, @lucide/*) is imported only in icons/glyphs.ts. The props of exported components reference no type declared in React Aria, Radix, or vanilla-extract.",
+    why: "Atoms wrap React Aria so that every visual part takes its look from tokens. A molecule that uses a React Aria part directly gets an unstyled widget that bypasses the atoms. Plugins depend on the props of the design system as a contract: a React Aria or vanilla-extract type in them would tie every plugin to that library's version and make it impossible to replace. Lucide drawings become glyphs in one file so that every icon comes from the design system's set and Lucide can be swapped there alone.",
     howToFix:
-      "Wrap the React Aria part in an atom and render the atom. Move vanilla-extract calls into the component's *.css.ts. In props, declare our own types, such as a role or a callback with plain parameters, and adapt them to React Aria inside the atom.",
+      "Wrap the React Aria part in an atom and render the atom. Move vanilla-extract calls into the component's *.css.ts. Add a Lucide drawing to the glyphs in icons/glyphs.ts and draw it with AtomIcon or glyphSvgProps. In props, declare our own types, such as a role or a callback with plain parameters, and adapt them to React Aria inside the atom.",
     bad: `// design-system/molecules/search/mol-search.tsx
 import { Button, SearchField } from "react-aria-components";
 export function MolSearch(props: { onSubmit: SearchFieldProps["onSubmit"] }): ReactElement {`,
@@ -89,16 +95,29 @@ export function MolSearch(props: { onSubmit: (query: string) => void }): ReactEl
   },
   check(context) {
     const violations: Violation[] = [];
+    const glyphs = `${designSystemDirectory(context)}/icons/glyphs.ts`;
     for (const { file, layer, syntax } of packageFiles(context)) {
       if (layer === null) {
         continue;
       }
       for (const reference of moduleReferences(syntax)) {
         const specifier = reference.specifier;
-        if (specifier === null || !isHiddenLibrary(specifier)) {
+        if (specifier === null) {
           continue;
         }
         const line = `line ${lineOf(reference.node)}`;
+        if (LUCIDE.test(specifier)) {
+          if (file !== glyphs) {
+            violations.push({
+              file,
+              detail: `${line}: imports ${specifier} outside icons/glyphs.ts`,
+            });
+          }
+          continue;
+        }
+        if (!isHiddenLibrary(specifier)) {
+          continue;
+        }
         if (specifier.startsWith("@vanilla-extract/")) {
           if (!file.endsWith(".css.ts")) {
             violations.push({

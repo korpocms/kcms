@@ -255,7 +255,8 @@ The design system is an atomic design system in
     themes, the global reset, and the contrast pairs. Internal.
 -   **`icons/`:** the glyphs, as data: `IconGlyph` and the set in
     `glyphs.ts`. The drawings come from the `lucide` package (ISC
-    licence), which stays hidden behind them. `glyph-svg.ts` holds the
+    licence), which stays hidden behind them: only `glyphs.ts` imports
+    it. `glyph-svg.ts` holds the
     one drawing of a glyph: `AtomIcon` uses it, and so do atoms that
     show a glyph, since atoms may not render `AtomIcon`.
 -   **`atoms/`:** the smallest components, named `Atom*`, such as
@@ -459,7 +460,8 @@ feature-agnostic. Its TypeScript architecture rules are:
     props, index signatures, or DOM attribute types.
 -   `DesignSystemHidesItsLibraries`: React Aria imports follow the
     container list above, vanilla-extract is imported only in
-    `*.css.ts` files, and props use no type of either library.
+    `*.css.ts` files, Lucide only in `icons/glyphs.ts`, and props use
+    no type of React Aria or vanilla-extract.
 
 ARCH-24 makes views and `app/presentation` compose only the design
 system, ARCH-25 takes their text from message catalogues, and ARCH-26
@@ -644,6 +646,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Import Lucide only in   Project stakeholders
+                          icons/glyphs.ts
   2026-12-22              Add TemplateProfile for Project stakeholders
                           the profile page
   2026-12-22              Add TemplateEmbedded    Project stakeholders
