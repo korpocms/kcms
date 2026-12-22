@@ -221,6 +221,7 @@ final class SystemApiTest extends DatabaseTestCase
             'passwordSet' => false,
             'senderAddress' => '',
             'headers' => [],
+            'batchSize' => 50,
         ], self::body($response));
     }
 
@@ -239,7 +240,7 @@ final class SystemApiTest extends DatabaseTestCase
         self::assertSame('s3cret', $stored->values['password'] ?? null);
         self::assertSame(['configured' => true, 'host' => 'smtp.verein.example', 'port' => 587, 'encryption' => 'starttls', 'username' => 'kcms@verein.example', 'passwordSet' => true, 'senderAddress' => 'kcms@verein.example', 'headers' => [
             ['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms'],
-        ]], self::body($this->call('v1/system.mail.get', token: $token)));
+        ], 'batchSize' => 50], self::body($this->call('v1/system.mail.get', token: $token)));
 
         $cleared = $this->call('v1/system.mail.save', self::mailSettings(['password' => '']), $token);
 
@@ -343,6 +344,7 @@ final class SystemApiTest extends DatabaseTestCase
             'username' => 'kcms@verein.example',
             'senderAddress' => 'kcms@verein.example',
             'headers' => [['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']],
+            'batchSize' => 50,
             ...$changes,
         ];
     }

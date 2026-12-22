@@ -139,8 +139,9 @@ final readonly class SystemFacade
     /**
      * Stores the mail settings. The headers replace the stored ones.
      *
-     * @param null|string                              $password the new SMTP password; null keeps the stored one, "" removes it
-     * @param list<array{name: string, value: string}> $headers  the headers added to every mail
+     * @param null|string                              $password  the new SMTP password; null keeps the stored one, "" removes it
+     * @param list<array{name: string, value: string}> $headers   the headers added to every mail
+     * @param int                                      $batchSize the most recipients of one message to many recipients
      */
     #[\NoDiscard]
     public function saveMailSettings(
@@ -152,6 +153,7 @@ final readonly class SystemFacade
         ?string $password,
         string $senderAddress,
         array $headers,
+        int $batchSize,
     ): MailSettingsView|SaveMailSettingsFailure {
         $denied = $this->security->require(SystemPermission::ManageMail);
         if (null !== $denied) {
@@ -169,6 +171,7 @@ final readonly class SystemFacade
             $password ?? '',
             $senderAddress,
             $headers,
+            $batchSize,
         );
         if ($settings instanceof ParseMailSettingsFailure) {
             return self::rejected($settings);
@@ -226,7 +229,7 @@ final readonly class SystemFacade
     private static function mailView(?MailSettings $settings): MailSettingsView
     {
         if (null === $settings) {
-            return new MailSettingsView(false, '', self::DEFAULT_MAIL_PORT, MailEncryptionMode::StartTls, '', false, '', []);
+            return new MailSettingsView(false, '', self::DEFAULT_MAIL_PORT, MailEncryptionMode::StartTls, '', false, '', [], MailSettings::DEFAULT_BATCH_SIZE);
         }
 
         return new MailSettingsView(
@@ -242,6 +245,7 @@ final readonly class SystemFacade
             $settings->hasPassword(),
             $settings->senderAddress,
             array_map(static fn (MailHeader $header): MailHeaderEntry => new MailHeaderEntry($header->name, $header->value), $settings->headers),
+            $settings->batchSize,
         );
     }
 
@@ -255,6 +259,7 @@ final readonly class SystemFacade
                 MailSettingsInvalid::UsernameInvalid => MailSettingsProblem::UsernameInvalid,
                 MailSettingsInvalid::PasswordInvalid => MailSettingsProblem::PasswordInvalid,
                 MailSettingsInvalid::SenderAddressInvalid => MailSettingsProblem::SenderAddressInvalid,
+                MailSettingsInvalid::BatchSizeInvalid => MailSettingsProblem::BatchSizeInvalid,
             }),
             $failure instanceof MailHeaderRefused => new MailSettingsRejected(match ($failure->problem) {
                 MailHeaderProblem::NameInvalid => MailSettingsProblem::HeaderNameInvalid,

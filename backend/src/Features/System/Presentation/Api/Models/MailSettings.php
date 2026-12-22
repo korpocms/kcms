@@ -23,6 +23,7 @@ final readonly class MailSettings implements \JsonSerializable
         public bool $passwordSet,
         public string $senderAddress,
         public array $headers,
+        public int $batchSize,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -36,6 +37,7 @@ final readonly class MailSettings implements \JsonSerializable
         $data->passwordSet = $this->passwordSet;
         $data->senderAddress = $this->senderAddress;
         $data->headers = $this->headers;
+        $data->batchSize = $this->batchSize;
 
         return $data;
     }
