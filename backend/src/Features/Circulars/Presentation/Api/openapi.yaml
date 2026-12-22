@@ -1,0 +1,256 @@
+# Operations and business error codes of the Circulars feature: the
+# page "Rundbrief" (PRD 009, ADR 031).
+paths:
+  /v1/circulars.compose:
+    post:
+      operationId: v1/circulars.compose
+      summary: Get what writing a circular needs.
+      description: >-
+        The member statuses in their order, each with the number of its current members, how the mail will appear, whether mail sending is set up, and the limits of the attachments. Needs circulars.send; members.view and access.users.view are delegated (ADR 027).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: What writing a circular needs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CircularComposition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CircularsForbiddenOrNotPermitted"
+  /v1/circulars.send:
+    post:
+      operationId: v1/circulars.send
+      summary: Send a circular.
+      description: >-
+        An upload (ADR 032): sent as multipart/form-data with this object as JSON in the part "meta" and up to 10 attachments in the parts "file0" to "file9". Sends the circular in BCC batches to the current members of the chosen statuses, or, to send the rest after a failed batch, to the chosen members; exactly one list is not empty. Sending stops at the first batch the mail server refuses; the result names who did not get it. Needs circulars.send; members.view and access.users.view are delegated (ADR 027).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CircularInput"
+      responses:
+        "200":
+          description: Who the circular reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CircularSendResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CircularsForbiddenOrNotPermitted"
+        "413":
+          description: The attachments are larger than the host accepts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "415":
+          description: The request is not multipart/form-data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "422":
+          description: >-
+            CircularsErrorCode DraftInvalid: the subject or the message is empty, the subject is longer than 200 characters, or both statuses and members were given. MailNotConfigured: mail sending is not set up. NoRecipients: none of the chosen members has an address. TooManyFiles: more than 10 attachments. FilesTooLarge: the attachments are larger together than allowed. FileRefused: an attachment is an executable or a script. SenderAddressMissing: the writer has no address replies could go to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    CircularsForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    CircularsErrorCode:
+      type: integer
+      description: The business error codes of the Circulars feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+      x-enum-varnames:
+        - DraftInvalid
+        - MailNotConfigured
+        - NoRecipients
+        - TooManyFiles
+        - FilesTooLarge
+        - FileRefused
+        - SenderAddressMissing
+    CircularComposition:
+      type: object
+      description: What writing a circular needs.
+      properties:
+        statuses:
+          type: array
+          description: The member statuses in their order.
+          items:
+            $ref: "#/components/schemas/CircularStatusOption"
+        authorName:
+          type: string
+          description: The writer's name, as the mail shows it before "via" and the association's name.
+        replyAddress:
+          type:
+            - string
+            - "null"
+          description: Where replies go, or null while the writer has no usable address.
+        mailConfigured:
+          type: boolean
+          description: Whether mail sending is set up.
+        maxFiles:
+          type: integer
+          description: The most attachments.
+        maxTotalBytes:
+          type: integer
+          description: The most bytes of all attachments together.
+      required:
+        - statuses
+        - authorName
+        - replyAddress
+        - mailConfigured
+        - maxFiles
+        - maxTotalBytes
+      additionalProperties: false
+    CircularStatusOption:
+      type: object
+      description: A member status recipients can be chosen by.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        memberCount:
+          type: integer
+          description: The current members with this status, with an address or not.
+      required:
+        - id
+        - name
+        - memberCount
+      additionalProperties: false
+    CircularInput:
+      type: object
+      description: >-
+        A circular as written, sent as JSON in the part "meta". Exactly
+        one of statusIds and memberIds is not empty.
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 100000
+          description: The message as plain text.
+        statusIds:
+          type: array
+          description: The statuses whose current members get the circular.
+          items:
+            type: string
+        memberIds:
+          type: array
+          description: The members who get the circular, to send the rest after a failed batch.
+          items:
+            type: string
+      required:
+        - subject
+        - body
+        - statusIds
+        - memberIds
+      additionalProperties: false
+    CircularSendResult:
+      type: object
+      description: Who a circular reached.
+      properties:
+        reachedCount:
+          type: integer
+          description: The members whose address the mail server accepted.
+        skipped:
+          type: array
+          description: The chosen members without an address.
+          items:
+            $ref: "#/components/schemas/CircularMember"
+        notReached:
+          type: array
+          description: The members who did not get it because a batch failed; empty when every batch was sent.
+          items:
+            $ref: "#/components/schemas/CircularMember"
+        failure:
+          type:
+            - object
+            - "null"
+          description: Why the mail server did not take a batch, or null when every batch was sent.
+          properties:
+            step:
+              type: string
+              enum:
+                - connect
+                - authenticate
+                - sender
+                - recipient
+                - message
+                - other
+              description: The step of delivering that failed.
+            smtpCode:
+              type:
+                - integer
+                - "null"
+              description: The mail server's reply code, such as 452, or null if it sent none.
+          required:
+            - step
+            - smtpCode
+          additionalProperties: false
+      required:
+        - reachedCount
+        - skipped
+        - notReached
+        - failure
+      additionalProperties: false
+    CircularMember:
+      type: object
+      description: A member named in the result, never with an address.
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+      required:
+        - memberId
+        - name
+      additionalProperties: false

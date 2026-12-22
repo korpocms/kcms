@@ -19,6 +19,8 @@ use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersBirthdaysDirectory;
+use Kcms\App\Workflows\MembersCircularAudience;
+use Kcms\App\Workflows\MembersCircularSender;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
@@ -47,6 +49,7 @@ use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Http\PublicApi\UploadLimit;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\OpenLogFailure;
@@ -78,6 +81,9 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
 use Kcms\Features\Birthdays\Domain\PublicApi\BirthdaysFacade;
 use Kcms\Features\Birthdays\Presentation\Api\BirthdaysApiEntry;
+use Kcms\Features\Circulars\Domain\PublicApi\CircularsFacade;
+use Kcms\Features\Circulars\Domain\PublicApi\CircularsPermission;
+use Kcms\Features\Circulars\Presentation\Api\CircularsApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
@@ -157,6 +163,8 @@ final class Kernel implements Entry
     private ?PackagesFacade $packages = null;
 
     private ?MembersFacade $members = null;
+
+    private ?CircularsFacade $circulars = null;
 
     private ?KartellverbandFacade $kartellverband = null;
 
@@ -740,6 +748,26 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Circulars facade, or null while no database is configured. It
+     * reads members and the writer through the Members and Access
+     * facades and sends through the mailer.
+     */
+    public function circulars(): ?CircularsFacade
+    {
+        $access = $this->access();
+        $members = $this->members();
+
+        return null === $access || null === $members ? null : $this->circulars ??= new CircularsFacade(
+            $this->security(),
+            new MembersCircularAudience($members, $access, $this->security()),
+            new MembersCircularSender($members, $access),
+            $this->mailer(),
+            $this->log()->channel('circulars'),
+            UploadLimit::current(),
+        );
+    }
+
+    /**
      * The Semesters facade, or null while no database is configured. It
      * gets its member names from the Members feature.
      */
@@ -899,7 +927,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1109,6 +1137,10 @@ final class Kernel implements Entry
         $events = $installed ? $this->events() : null;
         if (null !== $events) {
             $entries[] = new EventsApiEntry($events);
+        }
+        $circulars = $installed ? $this->circulars() : null;
+        if (null !== $circulars) {
+            $entries[] = new CircularsApiEntry($circulars);
         }
 
         return $entries;
