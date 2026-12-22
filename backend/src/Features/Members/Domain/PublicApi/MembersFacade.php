@@ -27,6 +27,7 @@ use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
+use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
@@ -278,6 +279,41 @@ final class MembersFacade
         foreach ($changes as [$memberId, $change]) {
             if (isset($names[$memberId], $statusNames[$change->statusId])) {
                 $entries[] = new MemberStatusChange($memberId, $names[$memberId], $statusNames[$change->statusId], $change->since);
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The day of birth of every member who has one, for every logged-in
+     * user, who can read it on the profile too. Those who left or died by
+     * today are left out.
+     *
+     * @return BirthDatesFailure|list<MemberBirthDate> ordered by last and first name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new BirthDatesDenied($denied->principalIsAnonymous);
+            }
+        }
+        $members = $this->assembly()->members();
+        $current = $members->membersWithCurrentStatus();
+        $dates = $members->birthDates();
+        if ($current instanceof MembersWithCurrentStatusFailure || $dates instanceof ServiceBirthDatesFailure) {
+            return BirthDatesUnavailable::DatabaseFailed;
+        }
+        $entries = [];
+        foreach ($current as [$member]) {
+            if (isset($dates[$member->id]) && !$members->isFormer($member)) {
+                $entries[] = new MemberBirthDate($member->id, self::name($member), $dates[$member->id]);
             }
         }
 

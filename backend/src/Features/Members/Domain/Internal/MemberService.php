@@ -11,6 +11,7 @@ use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -121,6 +122,17 @@ final readonly class MemberService
         $changes = $this->store->statusChangesBetween($from, $to);
 
         return $changes instanceof StoreStatusChangesBetweenFailure ? StatusChangesBetweenFailure::DatabaseFailed : $changes;
+    }
+
+    /**
+     * @return array<string, string>|BirthDatesFailure the day of birth, YYYY-MM-DD, by member ID
+     */
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure
+    {
+        $dates = $this->store->birthDates();
+
+        return $dates instanceof StoreBirthDatesFailure ? BirthDatesFailure::DatabaseFailed : $dates;
     }
 
     /**

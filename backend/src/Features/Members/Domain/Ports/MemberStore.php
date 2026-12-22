@@ -65,6 +65,15 @@ interface MemberStore
     public function statusChangesBetween(string $from, string $to): array|StatusChangesBetweenFailure;
 
     /**
+     * The day of birth, YYYY-MM-DD, of every member who has one, by
+     * member ID.
+     *
+     * @return array<string, string>|BirthDatesFailure
+     */
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure;
+
+    /**
      * Records the change, replacing a change of the member on the same day.
      */
     #[\NoDiscard]
