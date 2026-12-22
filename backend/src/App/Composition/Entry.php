@@ -23,6 +23,11 @@ interface Entry
     public function handlePublicPage(): void;
 
     /**
+     * Handles a request for a calendar feed below /feeds/ (ADR 038).
+     */
+    public function handleFeed(): void;
+
+    /**
      * Runs due scheduled work for the cron script (ADR 033).
      *
      * @return int the exit code: 0, or 1 if the run failed

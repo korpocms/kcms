@@ -25,6 +25,11 @@ final readonly class FailedBoot implements Entry
         self::answer();
     }
 
+    public function handleFeed(): void
+    {
+        self::answer();
+    }
+
     public function runCron(): int
     {
         return 1;

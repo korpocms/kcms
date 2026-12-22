@@ -1,0 +1,5 @@
+RewriteEngine On
+
+# Resolve feed paths such as /feeds/events.ics through this directory's front controller (ADR 038).
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
