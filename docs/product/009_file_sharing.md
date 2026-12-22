@@ -99,13 +99,14 @@ already starts.
 ### Everyone who can read a directory sees its access
 
 The "Ordnerinfo" button opens a side panel titled with the directory's
-name and described as "Ordner in <Elternordner>":
+name and described as "Ordner in <Elternordner>", or "Ablage" for a
+top-level directory:
 
 - **Zugriff:** the positions and statuses with "Lesen" or "Schreiben",
   and "Bearbeiten" for those who may change them.
-- **Details:** what the directory holds, such as "6 Dateien, 2 Ordner ·
-  717 KB", when it was last changed and by whom, and when it was
-  created and by whom.
+- **Details:** what the directory holds directly, as far as the member
+  may see it, such as "6 Dateien, 2 Ordner · 717 KB", when it was last
+  changed and by whom, and when it was created and by whom.
 - "Schließen" closes the panel.
 
 Archived positions keep their grants and are listed as archived; the
@@ -125,7 +126,8 @@ per row. The list can be sorted by each column. Above the table,
   "Verschieben …", and "Endgültig löschen …".
 - **Directories**, for writers: "Öffnen", "Ordnerinfo",
   "Umbenennen …", "Verschieben …", and "Endgültig löschen …".
-- **Readers** get only opening and downloading.
+- **Readers** get only opening and downloading, and "Ordnerinfo" for
+  directories.
 
 Selecting rows shows "N ausgewählt", "Verschieben …",
 "Endgültig löschen …", and "Auswahl aufheben".

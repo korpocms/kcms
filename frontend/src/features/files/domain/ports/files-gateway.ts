@@ -2,8 +2,12 @@ import type {
   ConflictChoice,
   ContentDisposition,
   CreateOutcome,
+  DirectoryInfo,
   Entry,
+  GrantChange,
+  GroupOption,
   Listing,
+  SetGrantsOutcome,
   UploadOutcome,
 } from "../model/files";
 
@@ -29,4 +33,16 @@ export type FilesGateway = {
   ): Promise<UploadOutcome>;
   /** The address of a file's content, opened in the browser or saved. */
   contentUrl(entry: Entry, disposition: ContentDisposition): string;
+  /**
+   * The grants of a directory and what it holds; null when the directory
+   * is missing or the caller may not read it.
+   */
+  directoryInfo(directoryId: string): Promise<DirectoryInfo | null>;
+  /** Replaces every grant of the directory. */
+  setGrants(
+    directoryId: string,
+    grants: readonly GrantChange[],
+  ): Promise<SetGrantsOutcome>;
+  /** The positions and statuses whose name contains the query. */
+  searchGroups(query: string): Promise<readonly GroupOption[]>;
 };

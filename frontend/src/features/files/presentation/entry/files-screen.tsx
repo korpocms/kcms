@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useDirectoryInfoViewModel } from "../view-models/use-directory-info-view-model";
 import {
   type FilesNavigation,
   useFilesViewModel,
@@ -37,5 +38,10 @@ function Directory(props: {
     props.canCreateRoot,
     props.navigation,
   );
-  return viewModel === "missing" ? props.missing : <FilesView {...viewModel} />;
+  const info = useDirectoryInfoViewModel(useFilesFacade());
+  return viewModel === "missing" ? (
+    props.missing
+  ) : (
+    <FilesView {...viewModel} {...info} />
+  );
 }

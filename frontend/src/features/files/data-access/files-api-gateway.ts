@@ -2,16 +2,24 @@ import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
   CreateOutcome,
+  DirectoryInfo,
   Entry,
+  GroupOption,
   Listing,
   RefusalReason,
+  SetGrantsOutcome,
   UploadOutcome,
 } from "../domain/model/files";
 import type { FilesGateway } from "../domain/ports/files-gateway";
 import type { components, operations } from "./files-api-types";
 
 /** The operations that take JSON; an upload takes multipart/form-data. */
-type JsonOperation = "v1/files.list" | "v1/files.directory.create";
+type JsonOperation =
+  | "v1/files.list"
+  | "v1/files.directory.create"
+  | "v1/files.directory.info"
+  | "v1/files.grants.set"
+  | "v1/files.groups.search";
 type Body<Operation extends JsonOperation> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
@@ -26,6 +34,7 @@ const INVALID_NAME = 2;
 const NAME_TAKEN = 3;
 const INSUFFICIENT_SPACE = 4;
 const MAINTENANCE_IN_PROGRESS = 5;
+const UNKNOWN_GROUP = 6;
 
 /** The address below which the files' content is delivered. */
 const CONTENT_PATH = "/content/files";
@@ -77,6 +86,59 @@ export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
       } catch (error) {
         return refusal(error);
       }
+    },
+    async directoryInfo(directoryId): Promise<DirectoryInfo | null> {
+      const body: Body<"v1/files.directory.info"> = { directoryId };
+      try {
+        return await rpc.call<Schemas["FilesDirectoryInfo"]>(
+          "v1/files.directory.info",
+          body,
+        );
+      } catch (error) {
+        if (
+          error instanceof ApiProblem &&
+          error.status === UNPROCESSABLE &&
+          error.code === UNKNOWN_DIRECTORY
+        ) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async setGrants(directoryId, grants): Promise<SetGrantsOutcome> {
+      const body: Body<"v1/files.grants.set"> = { directoryId, grants };
+      try {
+        const result = await rpc.call<Schemas["FilesGrants"]>(
+          "v1/files.grants.set",
+          body,
+        );
+        return { kind: "saved", grants: result.grants };
+      } catch (error) {
+        if (!(error instanceof ApiProblem)) {
+          throw error;
+        }
+        if (error.status === SERVICE_UNAVAILABLE) {
+          return { kind: "refused", reason: "maintenance" };
+        }
+        if (error.status === UNPROCESSABLE && error.code === UNKNOWN_GROUP) {
+          return { kind: "refused", reason: "unknownGroup" };
+        }
+        if (
+          error.status === UNPROCESSABLE &&
+          error.code === UNKNOWN_DIRECTORY
+        ) {
+          return { kind: "refused", reason: "gone" };
+        }
+        throw error;
+      }
+    },
+    async searchGroups(query): Promise<readonly GroupOption[]> {
+      const body: Body<"v1/files.groups.search"> = { query };
+      const result = await rpc.call<Schemas["FilesGroupsSearchResult"]>(
+        "v1/files.groups.search",
+        body,
+      );
+      return result.groups;
     },
     contentUrl(entry: Entry, disposition): string {
       const address = `${CONTENT_PATH}/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.name)}`;

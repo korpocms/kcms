@@ -67,9 +67,11 @@ const directory: FilesState = {
   home: "/app/dateiablage",
   page: {
     kind: "directory",
+    id: "d-2026",
     name: "2026",
     href: "/app/dateiablage/d-2026",
     path: [{ name: "Bierwart", href: "/app/dateiablage/r-1" }],
+    parent: "Bierwart",
     access: "write",
     uploadLimit: 64 * 1024 * 1024,
     list: "loaded",
@@ -100,6 +102,8 @@ const meta = preview.meta({
     onOpenDirectory: fn(),
     onViewFile: fn(),
     onDownloadFile: fn(),
+    info: { kind: "closed" },
+    onShowInfo: fn(),
     onUpload: fn(),
     onReplaceFile: fn(),
     onConflictDecision: fn(),
@@ -162,6 +166,29 @@ export const OpenDirectory = meta.story({
   },
 });
 
+export const ShowInfo = meta.story({
+  play: async ({ args, canvas }) => {
+    const [info] = canvas.getAllByRole("button", { name: "Ordnerinfo" });
+    await userEvent.click(info);
+    await expect(args.onShowInfo).toHaveBeenCalledWith({
+      id: "d-2026",
+      name: "2026",
+      parent: "Bierwart",
+    });
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Leergut",
+    });
+    await userEvent.click(actions);
+    const [item] = canvas.getAllByRole("menuitem", { name: "Ordnerinfo" });
+    await userEvent.click(item);
+    await expect(args.onShowInfo).toHaveBeenCalledWith({
+      id: "d-2",
+      name: "Leergut",
+      parent: "2026",
+    });
+  },
+});
+
 export const DownloadOnly = meta.story({
   play: async ({ canvas }) => {
     const [actions] = canvas.getAllByRole("button", {
@@ -200,6 +227,9 @@ export const ReadOnly = meta.story({
     state: { ...directory, page: { ...directoryPage, access: "read" } },
   },
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Ordnerinfo" })[0],
+    ).toBeEnabled();
     const [actions] = canvas.getAllByRole("button", {
       name: "Aktionen für Bestandsliste_Keller.xlsx",
     });

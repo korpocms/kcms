@@ -34,6 +34,11 @@ import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/o
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { filesMessages } from "../messages/files-messages";
+import { BYTES_PER_MEGABYTE, fileSize, round } from "./file-size";
+import {
+  DirectoryInfoPanel,
+  type DirectoryInfoProps,
+} from "./directory-info-panel";
 
 /**
  * A directory or a file of the list. updatedAt is a UTC timestamp; a file
@@ -123,7 +128,7 @@ export type NameProblem =
 
 /**
  * What the Dateiablage shows: the Ablagen the user may read, at the top,
- * or a directory with its path, whether the user may write in it, the
+ * or a directory with its ID, path, and parent's name (null for an Ablage), whether the user may write in it, the
  * largest file the host accepts, and the uploads into it. home is the
  * address of the top, href that of the directory; list says whether there
  * are rows.
@@ -141,9 +146,11 @@ export type FilesState = {
       }
     | {
         readonly kind: "directory";
+        readonly id: string;
         readonly name: string;
         readonly href: string;
         readonly path: readonly FileCrumbItem[];
+        readonly parent: string | null;
         readonly access: "write" | "read";
         readonly uploadLimit: number;
         readonly list: "empty" | "loaded";
@@ -175,6 +182,23 @@ export type FilesState = {
   readonly busy: ButtonState;
 };
 
+/**
+ * The directory whose side panel "Ordnerinfo" opens: its name, and the
+ * name of its parent, or null for an Ablage.
+ */
+export type DirectoryInfoTarget = {
+  readonly id: string;
+  readonly name: string;
+  readonly parent: string | null;
+};
+
+/**
+ * The side panel "Ordnerinfo", closed or open on a directory.
+ */
+export type InfoPanel =
+  | { readonly kind: "closed" }
+  | { readonly kind: "open"; readonly panel: DirectoryInfoProps };
+
 type Messages = (typeof filesMessages)["de-DE"];
 
 type Props = {
@@ -183,6 +207,8 @@ type Props = {
   onOpenDirectory: (id: string) => void;
   onViewFile: (id: string) => void;
   onDownloadFile: (id: string) => void;
+  info: InfoPanel;
+  onShowInfo: (target: DirectoryInfoTarget) => void;
   onUpload: (files: readonly File[]) => void;
   onReplaceFile: (id: string) => void;
   onConflictDecision: (decision: ConflictDecision) => void;
@@ -192,8 +218,6 @@ type Props = {
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
-
-const BYTES_PER_MEGABYTE = 1024 * 1024;
 
 /** The keys of a row's cells, one per column. */
 const CELLS = {
@@ -251,6 +275,7 @@ export function FilesView(props: Props): ReactElement {
             <>
               {table(
                 messages.title,
+                null,
                 page.list,
                 page.rows,
                 rootsEmpty(page.create, props, messages),
@@ -260,6 +285,7 @@ export function FilesView(props: Props): ReactElement {
                 format,
               )}
               {dialog(props, messages)}
+              {infoPanel(props.info)}
             </>
           }
         />
@@ -275,6 +301,17 @@ export function FilesView(props: Props): ReactElement {
                 label: messages.path,
                 items: crumbs(props.state.home, page, messages),
               }}
+              secondaryActions={[
+                {
+                  label: messages.info,
+                  onPress: () =>
+                    props.onShowInfo({
+                      id: page.id,
+                      name: page.name,
+                      parent: page.parent,
+                    }),
+                },
+              ]}
             />
           }
           content={
@@ -300,6 +337,7 @@ export function FilesView(props: Props): ReactElement {
               >
                 {table(
                   messages.contents(page.name),
+                  page.name,
                   page.list,
                   page.rows,
                   directoryEmpty(page.access, messages),
@@ -311,6 +349,7 @@ export function FilesView(props: Props): ReactElement {
               </MolUploadArea>
               {dialog(props, messages)}
               {conflictDialog(props, messages)}
+              {infoPanel(props.info)}
             </>
           }
         />
@@ -336,6 +375,7 @@ function columns(messages: Messages): readonly TableColumn[] {
 
 function table(
   label: string,
+  parent: string | null,
   list: "empty" | "loaded",
   rows: readonly FileRowItem[],
   empty: ReactNode,
@@ -348,7 +388,9 @@ function table(
     <OrgDataTable
       label={label}
       columns={columns(messages)}
-      rows={rows.map((row) => tableRow(row, access, props, messages, format))}
+      rows={rows.map((row) =>
+        tableRow(row, parent, access, props, messages, format),
+      )}
       state={list}
       loadingLabel={messages.loading}
       empty={empty}
@@ -378,6 +420,7 @@ function sortColumn(column: string): FilesSort["column"] {
 
 function tableRow(
   row: FileRowItem,
+  parent: string | null,
   access: "write" | "read",
   props: Props,
   messages: Messages,
@@ -414,7 +457,7 @@ function tableRow(
         key={CELLS.actions}
         label={messages.rowActions(row.name)}
         groups={[
-          menuActions(row, props, messages),
+          menuActions(row, parent, props, messages),
           writeActions(row, access, props, messages),
         ]}
       />,
@@ -442,6 +485,7 @@ function kindLabel(row: FileRowItem, messages: Messages): string {
 
 function menuActions(
   row: FileRowItem,
+  parent: string | null,
   props: Props,
   messages: Messages,
 ): readonly MenuAction[] {
@@ -457,6 +501,12 @@ function menuActions(
           id: "open",
           label: messages.open,
           onAction: () => props.onOpenDirectory(row.id),
+        },
+        {
+          id: "info",
+          label: messages.info,
+          onAction: () =>
+            props.onShowInfo({ id: row.id, name: row.name, parent }),
         },
       ];
     case "file":
@@ -543,41 +593,6 @@ function size(row: FileRowItem, messages: Messages, format: Format): string {
     case "file":
       return fileSize(row.size, messages, format);
   }
-}
-
-function fileSize(bytes: number, messages: Messages, format: Format): string {
-  const unit = [
-    { below: 1024, divisor: 1, text: messages.size.bytes, decimals: 0 },
-    {
-      below: BYTES_PER_MEGABYTE,
-      divisor: 1024,
-      text: messages.size.kilobytes,
-      decimals: 0,
-    },
-    {
-      below: BYTES_PER_MEGABYTE * 1024,
-      divisor: BYTES_PER_MEGABYTE,
-      text: messages.size.megabytes,
-      decimals: 1,
-    },
-    {
-      below: Number.POSITIVE_INFINITY,
-      divisor: BYTES_PER_MEGABYTE * 1024,
-      text: messages.size.gigabytes,
-      decimals: 1,
-    },
-  ].filter((candidate) => bytes < candidate.below);
-  return unit
-    .slice(0, 1)
-    .map(({ divisor, text, decimals }) =>
-      text(format.number(round(bytes / divisor, decimals))),
-    )
-    .join("");
-}
-
-function round(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
 }
 
 function megabytes(bytes: number, format: Format): string {
@@ -711,6 +726,15 @@ function uploadProblem(
       return messages.upload.cancelled;
     case "failed":
       return messages.upload.failed;
+  }
+}
+
+function infoPanel(info: InfoPanel): ReactNode {
+  switch (info.kind) {
+    case "closed":
+      return null;
+    case "open":
+      return <DirectoryInfoPanel {...info.panel} />;
   }
 }
 

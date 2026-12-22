@@ -392,12 +392,14 @@ function page(
   }
   return {
     kind: "directory",
+    id: data.directory.id,
     name: data.directory.name,
     href: navigation.href(data.directory.id),
     path: data.directory.path.map((crumb) => ({
       name: crumb.name,
       href: navigation.href(crumb.id),
     })),
+    parent: data.directory.path.at(-1)?.name ?? null,
     access: data.directory.canWrite ? "write" : "read",
     uploadLimit: data.uploadLimit,
     list,

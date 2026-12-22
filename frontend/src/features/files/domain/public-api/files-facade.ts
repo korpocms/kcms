@@ -5,9 +5,15 @@ import type {
   ContentDisposition,
   CreateOutcome,
   Crumb,
+  DirectoryInfo,
   Entry,
+  Grant,
+  GrantChange,
+  GrantLevel,
+  GroupOption,
   Listing,
   RefusalReason,
+  SetGrantsOutcome,
   UploadOutcome,
 } from "../model/files";
 
@@ -34,6 +40,24 @@ export type FileCreateOutcome = CreateOutcome;
 
 /** Whether a file is opened in the browser or saved. */
 export type FileContentDisposition = ContentDisposition;
+
+/** What a grant allows on its directory: write includes read. */
+export type FileGrantLevel = GrantLevel;
+
+/** A group's access to a directory. */
+export type FileGrant = Grant;
+
+/** One grant to set. */
+export type FileGrantChange = GrantChange;
+
+/** The grants of a directory and what it holds. */
+export type FileDirectoryInfo = DirectoryInfo;
+
+/** A group that can be granted. */
+export type FileGroupOption = GroupOption;
+
+/** How setting grants ended. */
+export type FileSetGrantsOutcome = SetGrantsOutcome;
 
 /**
  * The media types a browser shows itself, which the content delivery
@@ -74,6 +98,18 @@ export type FilesFacade = {
   isViewable(entry: FileEntry): boolean;
   /** The address of a file's content, opened in the browser or saved. */
   contentUrl(entry: FileEntry, disposition: FileContentDisposition): string;
+  /**
+   * The grants of a directory and what it holds; null when the directory
+   * is missing or the caller may not read it.
+   */
+  directoryInfo(directoryId: string): Promise<FileDirectoryInfo | null>;
+  /** Replaces every grant of the directory. */
+  setGrants(
+    directoryId: string,
+    grants: readonly FileGrantChange[],
+  ): Promise<FileSetGrantsOutcome>;
+  /** The positions and statuses whose name contains the query. */
+  searchGroups(query: string): Promise<readonly FileGroupOption[]>;
 };
 
 /**
@@ -92,5 +128,9 @@ export function createFilesFacade(rpc: RpcClient): FilesFacade {
       entry.kind === "file" && VIEWABLE.has(entry.mediaType ?? ""),
     contentUrl: (entry, disposition) =>
       gateway().contentUrl(entry, disposition),
+    directoryInfo: (directoryId) => gateway().directoryInfo(directoryId),
+    setGrants: (directoryId, grants) =>
+      gateway().setGrants(directoryId, grants),
+    searchGroups: (query) => gateway().searchGroups(query.trim()),
   };
 }
