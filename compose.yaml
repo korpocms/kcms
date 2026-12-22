@@ -33,6 +33,10 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
       # The integration tests create a database user with only data rights.
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-root-password}
+      # Without config/mail.php the development release sends mail here,
+      # without authentication or encryption (ADR 031).
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
     volumes:
       - ./backend:/var/www/html/backend
       - ./public:/var/www/html/public
@@ -44,6 +48,16 @@ services:
     depends_on:
       database:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Catches every mail of the development environment (ADR 031): its web
+  # UI is http://localhost:8025/, its SMTP port 1025 stays inside the
+  # compose network.
+  mailpit:
+    image: axllent/mailpit:v1.28.0
+    ports:
+      - "8025:8025"
 
   web:
     build:

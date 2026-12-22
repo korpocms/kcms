@@ -30,10 +30,11 @@ The Docker Compose setup is for local development only; production runs on ordin
 5. To exercise the built app, run `docker compose exec frontend npm run build`, then start Apache without the Vite proxy using `docker compose -f compose.yaml -f compose.built.yaml up --build`.
 6. The API and database connection check is available at [http://localhost:5173/api/health](http://localhost:5173/api/health).
 7. Storybook, the design system's component workshop, is served at [http://localhost:6006/](http://localhost:6006/).
+8. Mailpit catches every mail the development environment sends, such as test mails; read them at [http://localhost:8025/](http://localhost:8025/). Without `config/mail.php`, the development release sends to Mailpit through `MAIL_HOST` and `MAIL_PORT` ([ADR 031](docs/architecture/adr/031_mail.md)).
 
 By default the database is MariaDB 10.11. To use MySQL instead, set `DB_ENGINE=mysql` and `DB_IMAGE=mysql:8.0` in `.env`, then run `docker compose up --build`. The two engines use separate named database volumes. `docker compose down -v` removes the selected engine's database and the persistent installation storage, so use it only when you want to delete that local data.
 
-Only the web server is published to the host, on port 5173. PHP and the database communicate over Docker's private network; use `docker compose exec database` for database CLI access.
+Only the web server (port 5173), Storybook (6006), and the Mailpit web UI (8025) are published to the host. PHP, the database, and Mailpit's SMTP port communicate over Docker's private network; use `docker compose exec database` for database CLI access.
 
 After the setup, `docker/dev/sample-data.sql` adds four sample members with linked accounts: a Fux, a Bursch, the Senior, and the Fuchsmajor of the current semester. The file lists their logins. It also adds 30 members without accounts in every kind of status, including statuses that do not count as member, such as the Damenflor. It reuses statuses, positions, and the current semester by name, and running it again changes nothing. With MariaDB, load it with `docker compose exec -T database sh -c 'mariadb -ukcms -p"$MYSQL_PASSWORD" kcms' < docker/dev/sample-data.sql`; with MySQL, use `mysql` instead of `mariadb`.
 
