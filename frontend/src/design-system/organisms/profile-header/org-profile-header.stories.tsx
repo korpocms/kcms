@@ -16,9 +16,9 @@ const meta = {
       { label: "E-Mail schreiben", href: "mailto:moritz@example.org" },
       { label: "Anrufen", href: "tel:+491512345678" },
     ],
-    actions: [{ label: "Kontakt speichern", onPress: fn() }],
     pictureAction: { label: "Foto ändern", onPress: fn() },
     backAction: { label: "Zurück zu Personen", onPress: fn() },
+    shareAction: { label: "Teilen", onPress: fn() },
   },
 } satisfies Meta<typeof OrgProfileHeader>;
 
@@ -33,10 +33,10 @@ export const Complete: Story = {
     ).toBeVisible();
     await userEvent.click(
       canvas.getAllByRole("button", {
-        name: "Kontakt speichern",
+        name: "Teilen",
       })[0] as HTMLElement,
     );
-    await expect(args.actions[0]?.onPress).toHaveBeenCalledTimes(1);
+    await expect(args.shareAction?.onPress).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -45,8 +45,8 @@ export const Minimal: Story = {
     nickname: undefined,
     badges: [],
     links: [],
-    actions: [],
     pictureAction: undefined,
     backAction: undefined,
+    shareAction: undefined,
   },
 };

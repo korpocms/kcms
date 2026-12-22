@@ -12,15 +12,17 @@ import {
   frame,
   identity,
   picture,
+  share,
+  top,
 } from "./org-profile-header.css.ts";
 
 /**
  * The top of a page about one person: a large picture, or the initials
  * without one, the name as the page's only first-level heading, an
  * optional nickname, badges such as offices, links that leave the page,
- * such as writing an e-mail, and buttons such as saving the contact.
- * pictureAction, such as changing the photo, sits below the picture;
- * backAction, such as returning to a list, above the card.
+ * such as writing an e-mail. pictureAction, such as changing the photo,
+ * sits below the picture. Above the card, backAction, such as returning
+ * to a list, sits at the start and shareAction at the end.
  */
 export function OrgProfileHeader(props: {
   name: string;
@@ -28,19 +30,30 @@ export function OrgProfileHeader(props: {
   pictureUrl?: string;
   badges: readonly { readonly label: string; readonly tone: BadgeToneRole }[];
   links: readonly { readonly label: string; readonly href: string }[];
-  actions: readonly { readonly label: string; readonly onPress: () => void }[];
   pictureAction?: { label: string; onPress: () => void };
   backAction?: { label: string; onPress: () => void };
+  shareAction?: { label: string; onPress: () => void };
 }): ReactElement {
   return (
     <div className={frame}>
-      {props.backAction !== undefined && (
-        <AtomButton
-          label={props.backAction.label}
-          appearance="secondary"
-          onPress={props.backAction.onPress}
-        />
-      )}
+      <div className={top}>
+        {props.backAction !== undefined && (
+          <AtomButton
+            label={props.backAction.label}
+            appearance="secondary"
+            onPress={props.backAction.onPress}
+          />
+        )}
+        {props.shareAction !== undefined && (
+          <div className={share}>
+            <AtomButton
+              label={props.shareAction.label}
+              appearance="secondary"
+              onPress={props.shareAction.onPress}
+            />
+          </div>
+        )}
+      </div>
       <div className={card}>
         <div className={picture}>
           <AtomAvatar
@@ -78,7 +91,7 @@ export function OrgProfileHeader(props: {
             </div>
           )}
         </div>
-        {props.links.length + props.actions.length > 0 && (
+        {props.links.length > 0 && (
           <div className={actions}>
             {props.links.map((link) => (
               <AtomLink
@@ -86,14 +99,6 @@ export function OrgProfileHeader(props: {
                 label={link.label}
                 href={link.href}
                 appearance="button"
-              />
-            ))}
-            {props.actions.map((action) => (
-              <AtomButton
-                key={action.label}
-                label={action.label}
-                appearance="secondary"
-                onPress={action.onPress}
               />
             ))}
           </div>

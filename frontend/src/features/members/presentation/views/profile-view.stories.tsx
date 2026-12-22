@@ -130,7 +130,8 @@ const meta = preview.meta({
       />
     ),
     onBack: fn(),
-    onSaveContact: fn(),
+    onShare: fn(),
+    linkCopied: { kind: "none" },
     onEdit: fn(),
     onDialogClose: fn(),
     onDialogSubmit: fn(),
@@ -159,10 +160,10 @@ export const Loaded = meta.story({
     await expect(canvas.getAllByText("Consenior")[0]).toBeVisible();
     await userEvent.click(
       canvas.getAllByRole("button", {
-        name: "Kontakt speichern",
+        name: "Teilen",
       })[0] as HTMLElement,
     );
-    await expect(args.onSaveContact).toHaveBeenCalledTimes(1);
+    await expect(args.onShare).toHaveBeenCalledTimes(1);
     await userEvent.click(
       canvas.getAllByRole("button", {
         name: "Zurück zu Personen",

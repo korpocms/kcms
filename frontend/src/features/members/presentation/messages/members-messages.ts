@@ -44,7 +44,8 @@ export const membersMessages = defineCatalog({
       writeEmail: "E-Mail schreiben",
       callMobile: "Handy anrufen",
       callPhone: "Anrufen",
-      saveContact: "Kontakt speichern",
+      share: "Teilen",
+      linkCopied: "Link kopiert.",
       changePhoto: "Foto ändern",
       photoTitle: "Foto ändern",
       photoHint:

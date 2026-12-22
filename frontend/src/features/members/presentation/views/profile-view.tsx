@@ -7,6 +7,8 @@ import { AtomFileButton } from "../../../../design-system/atoms/file-button/atom
 import { AtomMarkdown } from "../../../../design-system/atoms/markdown/atom-markdown.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
@@ -220,7 +222,11 @@ type Props = {
   sections: ReactNode;
   /** Goes back to the people of the association. */
   onBack: () => void;
-  onSaveContact: () => void;
+  /** Shares the page, or copies its link where the browser cannot share. */
+  onShare: () => void;
+  linkCopied:
+    | { readonly kind: "none" }
+    | { readonly kind: "shown"; readonly key: number };
   onEdit: (dialog: Exclude<ProfileDialog["kind"], "none">) => void;
   onDialogClose: () => void;
   onDialogSubmit: () => void;
@@ -402,6 +408,9 @@ export function ProfileView(props: Props): ReactElement {
               />
               {props.sections}
               {dialog(state, props, messages.profile)}
+              <AtomToast
+                state={linkCopiedToast(props.linkCopied, messages.profile)}
+              />
             </>
           }
         />
@@ -432,13 +441,29 @@ function header(
         ...link(state.mobile, messages.callMobile, TEL),
         ...link(state.phone, messages.callPhone, TEL),
       ]}
-      actions={[{ label: messages.saveContact, onPress: props.onSaveContact }]}
       pictureAction={photoAction(state.canEdit, messages, () =>
         props.onEdit("photo"),
       )}
       backAction={{ label: messages.back, onPress: props.onBack }}
+      shareAction={{ label: messages.share, onPress: props.onShare }}
     />
   );
+}
+
+function linkCopiedToast(
+  linkCopied: Props["linkCopied"],
+  messages: ProfileMessages,
+): ToastState {
+  switch (linkCopied.kind) {
+    case "none":
+      return { status: "none" };
+    case "shown":
+      return {
+        status: "shown",
+        key: String(linkCopied.key),
+        message: messages.linkCopied,
+      };
+  }
 }
 
 function photoAction(
