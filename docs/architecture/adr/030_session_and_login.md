@@ -285,11 +285,11 @@ Proposed overnight, pending review:
     installed later. The last active administrator can be neither
     blocked nor lose the flag; the rule is enforced in
     `Access/Domain/Internal` and applies once user administration
-    exists. Nobody grants or revokes their own flag, so no
-    administrator locks themself out by mistake; the user list says
-    per account whether the caller may change it
-    (`canChangeAdministrator`), and the API refuses the change with
-    `OwnAdministration`.
+    exists. Nobody grants or revokes their own flag or blocks their
+    own account, so no administrator locks themself out by mistake;
+    the user list says per account whether the caller may change
+    either (`canAdminister`), and the API refuses the change with
+    `OwnAccount`.
 -   **Blocked accounts:** `access_user.blocked_at` records when an
     account was blocked; NULL means it is not.
 -   **Expiring tables:** `access_session` and `access_login_attempt`
@@ -351,6 +351,7 @@ Proposed overnight, pending review:
   ----------------------- ----------------------- -----------------------
   2026-12-22              Forbid changing one's   Project stakeholders
                           own administrator flag
+                          or block
   2026-12-22              Return to the requested Project stakeholders
                           address after the login
   2026-12-22              Replace the Visitor and Project stakeholders

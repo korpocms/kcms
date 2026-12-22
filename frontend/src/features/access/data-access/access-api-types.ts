@@ -112,7 +112,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Block or unblock an account.
-     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
+     * @description A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer. Nobody changes their own.
      */
     readonly post: operations["v1/access.users.setBlocked"];
     readonly delete?: never;
@@ -248,8 +248,8 @@ export interface components {
       readonly groups: readonly components["schemas"]["UserGroup"][];
       /** @description The names of every permission it holds, ordered by name. Those of a blocked account are what it would hold unblocked. */
       readonly permissions: readonly string[];
-      /** @description Whether the caller may grant or revoke its administration. False without access.users.administer and for the caller's own account. */
-      readonly canChangeAdministrator: boolean;
+      /** @description Whether the caller may change its administration and block. False without access.users.administer and for the caller's own account. */
+      readonly canAdminister: boolean;
     };
     /** @description A group an account belongs to. */
     readonly UserGroup: {
@@ -466,7 +466,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAdministration: it is the caller's own account. */
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -502,7 +502,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. */
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

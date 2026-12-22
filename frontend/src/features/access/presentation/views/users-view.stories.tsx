@@ -7,7 +7,7 @@ const anna: UserEntry = {
   displayName: "Anna",
   email: "anna@verein.example",
   administrator: true,
-  canChangeAdministrator: true,
+  canAdminister: true,
   blocked: false,
   groups: [
     { name: "Anna Muster", kind: "Mitglied" },
@@ -23,7 +23,7 @@ const ben: UserEntry = {
   displayName: "Ben",
   email: "ben@verein.example",
   administrator: false,
-  canChangeAdministrator: true,
+  canAdminister: true,
   blocked: true,
   groups: [],
   permissions: [],
@@ -136,16 +136,18 @@ export const OwnAccount = meta.story({
       ...loaded,
       selected: {
         kind: "user",
-        user: { ...anna, canChangeAdministrator: false },
+        user: { ...anna, canAdminister: false },
       },
     },
   },
   play: async ({ canvas }) => {
     const [revoke] = canvas.getAllByRole("button", { name: "Entziehen" });
     await expect(revoke).toHaveAttribute("aria-disabled", "true");
+    const [block] = canvas.getAllByRole("button", { name: "Sperren" });
+    await expect(block).toHaveAttribute("aria-disabled", "true");
     await userEvent.hover(revoke);
     await expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Die eigenen Administratorrechte kann nur ein anderer Administrator ändern.",
+      "Dein eigenes Konto kann nur ein anderer Administrator sperren oder ihm die Administratorrechte entziehen.",
     );
   },
 });

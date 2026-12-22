@@ -169,7 +169,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
     public function testAdministratorsManageAccountsButKeepTheLastAdministrator(): void
     {
         $users = self::entries($this->call('v1/access.users.list', [], $this->token), 'users');
-        self::assertSame([[self::EMAIL, true, false, false]], array_map(static fn (array $user): array => [$user['email'], $user['administrator'], $user['blocked'], $user['canChangeAdministrator']], $users));
+        self::assertSame([[self::EMAIL, true, false, false]], array_map(static fn (array $user): array => [$user['email'], $user['administrator'], $user['blocked'], $user['canAdminister']], $users));
 
         $id = $users[0]['id'];
         self::assertSame(422, $this->call('v1/access.users.setBlocked', ['id' => $id, 'blocked' => true], $this->token)->status);

@@ -80,8 +80,8 @@ export type AccessAccount = {
   }[];
   /** The names of every permission it holds, ordered by name. */
   readonly permissions: readonly string[];
-  /** Whether the caller may grant or revoke its administration: never their own. */
-  readonly canChangeAdministrator: boolean;
+  /** Whether the caller may change its administration and block: never their own. */
+  readonly canAdminister: boolean;
 };
 
 /**

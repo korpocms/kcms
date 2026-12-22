@@ -16,5 +16,5 @@ enum AccessErrorCode: int
     case LastAdministrator = 3;
     case UnknownPermission = 4;
     case GroupLocked = 5;
-    case OwnAdministration = 6;
+    case OwnAccount = 6;
 }

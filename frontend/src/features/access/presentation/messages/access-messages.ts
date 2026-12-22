@@ -88,8 +88,8 @@ export const accessMessages = defineCatalog({
         `${name} ist kein Administrator mehr.`,
       blockedDone: (name: string): string => `${name} ist gesperrt.`,
       unblockedDone: (name: string): string => `${name} ist entsperrt.`,
-      ownAdministration:
-        "Die eigenen Administratorrechte kann nur ein anderer Administrator ändern.",
+      ownAccount:
+        "Dein eigenes Konto kann nur ein anderer Administrator sperren oder ihm die Administratorrechte entziehen.",
       lastAdministrator:
         "Das geht nicht: Es muss immer ein aktiver Administrator bleiben.",
       refused: "Das ging nicht: Den Benutzer gibt es nicht mehr.",

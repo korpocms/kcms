@@ -15,7 +15,7 @@ enum AccountProblem
     case PasswordTooLong;
     case UsersExist;
     case LastAdministrator;
-    case OwnAdministration;
+    case OwnAccount;
     case UnknownUser;
     case EmailTaken;
 }

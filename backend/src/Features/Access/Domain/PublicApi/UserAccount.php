@@ -10,9 +10,9 @@ namespace Kcms\Features\Access\Domain\PublicApi;
 final readonly class UserAccount
 {
     /**
-     * @param list<UserGroup> $groups                 ordered by display name
-     * @param list<string>    $permissionNames        every permission the account holds, ordered by name
-     * @param bool            $canChangeAdministrator whether the caller may grant or revoke its administration: never their own
+     * @param list<UserGroup> $groups          ordered by display name
+     * @param list<string>    $permissionNames every permission the account holds, ordered by name
+     * @param bool            $canAdminister   whether the caller may change its administration and block: never their own
      */
     public function __construct(
         public string $id,
@@ -23,6 +23,6 @@ final readonly class UserAccount
         public bool $hasPassword,
         public array $groups,
         public array $permissionNames,
-        public bool $canChangeAdministrator,
+        public bool $canAdminister,
     ) {}
 }

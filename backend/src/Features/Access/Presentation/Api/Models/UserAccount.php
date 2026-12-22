@@ -24,7 +24,7 @@ final readonly class UserAccount implements \JsonSerializable
         public bool $hasPassword,
         public array $groups,
         public array $permissions,
-        public bool $canChangeAdministrator,
+        public bool $canAdminister,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -38,7 +38,7 @@ final readonly class UserAccount implements \JsonSerializable
         $data->hasPassword = $this->hasPassword;
         $data->groups = $this->groups;
         $data->permissions = $this->permissions;
-        $data->canChangeAdministrator = $this->canChangeAdministrator;
+        $data->canAdminister = $this->canAdminister;
 
         return $data;
     }

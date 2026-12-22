@@ -179,7 +179,7 @@ paths:
           $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
         "422":
           description: >-
-            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAdministration: it is the caller's own account.
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account.
           content:
             application/problem+json:
               schema:
@@ -189,7 +189,7 @@ paths:
       operationId: v1/access.users.setBlocked
       summary: Block or unblock an account.
       description: >-
-        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer.
+        A blocked account cannot log in, and its sessions grant nothing. Needs access.users.administer. Nobody changes their own.
       requestBody:
         required: true
         content:
@@ -211,7 +211,7 @@ paths:
           $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
         "422":
           description: >-
-            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator.
+            AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account.
           content:
             application/problem+json:
               schema:
@@ -332,7 +332,7 @@ components:
         - LastAdministrator
         - UnknownPermission
         - GroupLocked
-        - OwnAdministration
+        - OwnAccount
     Session:
       type: object
       description: The caller of the request.
@@ -403,10 +403,10 @@ components:
             of a blocked account are what it would hold unblocked.
           items:
             type: string
-        canChangeAdministrator:
+        canAdminister:
           type: boolean
           description: >-
-            Whether the caller may grant or revoke its administration.
+            Whether the caller may change its administration and block.
             False without access.users.administer and for the caller's
             own account.
       required:
@@ -418,7 +418,7 @@ components:
         - hasPassword
         - groups
         - permissions
-        - canChangeAdministrator
+        - canAdminister
       additionalProperties: false
     UserGroup:
       type: object

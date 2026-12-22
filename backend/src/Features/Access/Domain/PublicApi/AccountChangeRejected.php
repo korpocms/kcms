@@ -14,7 +14,7 @@ final class AccountChangeRejected extends \RuntimeException
         parent::__construct(match ($problem) {
             AccountChangeProblem::UnknownUser => 'No user has this ID.',
             AccountChangeProblem::LastAdministrator => 'The last active administrator can be neither blocked nor lose administration.',
-            AccountChangeProblem::OwnAdministration => 'Nobody changes their own administration.',
+            AccountChangeProblem::OwnAccount => 'Nobody changes the administration or block of their own account.',
         }, 0, $previous);
     }
 }

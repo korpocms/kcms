@@ -62,8 +62,8 @@ final class AccountServiceTest extends TestCase
         $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
 
         self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, false)));
-        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true)));
-        self::assertSame(AccountProblem::UnknownUser, $this->changeProblem(fn () => $this->accounts->setBlocked('nobody', true)));
+        self::assertSame(AccountProblem::LastAdministrator, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true, false)));
+        self::assertSame(AccountProblem::UnknownUser, $this->changeProblem(fn () => $this->accounts->setBlocked('nobody', true, false)));
     }
 
     public function testAdministrationAndBlocksChangeWhileAnotherAdministratorRemains(): void
@@ -72,7 +72,7 @@ final class AccountServiceTest extends TestCase
         $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, null, new \DateTimeImmutable()));
 
         $this->accounts->setAdministrator('u-ben', true, false);
-        $this->accounts->setBlocked($anna->id, true);
+        $this->accounts->setBlocked($anna->id, true, false);
         $this->accounts->setAdministrator($anna->id, false, false);
 
         self::assertNotNull($this->users->users['u-ben']->adminAt);
@@ -80,13 +80,15 @@ final class AccountServiceTest extends TestCase
         self::assertNull($this->users->users[$anna->id]->adminAt);
     }
 
-    public function testNobodyChangesTheirOwnAdministration(): void
+    public function testNobodyChangesTheirOwnAccount(): void
     {
         $anna = $this->accounts->createFirstAdministrator('anna@verein.example', 'Anna', 'correct horse battery staple');
         $this->users->add(new User('u-ben', 'ben@verein.example', 'Ben', null, null, new \DateTimeImmutable(), new \DateTimeImmutable()));
 
-        self::assertSame(AccountProblem::OwnAdministration, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, true)));
+        self::assertSame(AccountProblem::OwnAccount, $this->changeProblem(fn () => $this->accounts->setAdministrator($anna->id, false, true)));
+        self::assertSame(AccountProblem::OwnAccount, $this->changeProblem(fn () => $this->accounts->setBlocked($anna->id, true, true)));
         self::assertNotNull($this->users->users[$anna->id]->adminAt);
+        self::assertNull($this->users->users[$anna->id]->blockedAt);
     }
 
     /**

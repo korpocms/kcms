@@ -84,7 +84,7 @@ final readonly class AccountService
     {
         $user = $this->user($userId);
         if ($own) {
-            throw new AccountRejected(AccountProblem::OwnAdministration);
+            throw new AccountRejected(AccountProblem::OwnAccount);
         }
         if ($administrator === (null !== $user->adminAt)) {
             return;
@@ -97,13 +97,18 @@ final readonly class AccountService
 
     /**
      * Blocks or unblocks the account. A blocked account is anonymous from
-     * its next request on (ADR 030).
+     * its next request on (ADR 030). Nobody changes their own.
      *
-     * @throws AccountRejected if the user does not exist or is the last active administrator
+     * @param bool $own whether the account is the caller's
+     *
+     * @throws AccountRejected if the user does not exist, is the caller, or is the last active administrator
      */
-    public function setBlocked(string $userId, bool $blocked): void
+    public function setBlocked(string $userId, bool $blocked, bool $own): void
     {
         $user = $this->user($userId);
+        if ($own) {
+            throw new AccountRejected(AccountProblem::OwnAccount);
+        }
         if ($blocked === (null !== $user->blockedAt)) {
             return;
         }

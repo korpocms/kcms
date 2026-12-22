@@ -139,7 +139,7 @@ final class AccessFacade
             $user = $this->assembly()->accounts()->createFirstAdministrator($email, $displayName, $password);
         } catch (AccountRejected $rejected) {
             throw new AdministratorRejected(match ($rejected->problem) {
-                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::OwnAdministration, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
+                AccountProblem::UsersExist, AccountProblem::LastAdministrator, AccountProblem::OwnAccount, AccountProblem::UnknownUser, AccountProblem::EmailTaken => AdministratorProblem::UsersExist,
                 AccountProblem::InvalidEmail => AdministratorProblem::InvalidEmail,
                 AccountProblem::InvalidDisplayName => AdministratorProblem::InvalidDisplayName,
                 AccountProblem::PasswordTooShort => AdministratorProblem::PasswordTooShort,
@@ -237,14 +237,16 @@ final class AccessFacade
     }
 
     /**
-     * Blocks or unblocks the account. A blocked user is anonymous.
+     * Blocks or unblocks the account. A blocked user is anonymous. Nobody
+     * blocks their own account, so no administrator locks themself out.
      *
-     * @throws AccountChangeRejected if the user does not exist or is the last active administrator
+     * @throws AccountChangeRejected if the user does not exist, is the caller, or is the last active administrator
      */
     public function setBlocked(string $userId, bool $blocked): void
     {
         $this->security->require(AccessPermission::AdministerUsers);
-        $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked));
+        $own = $userId === $this->security->principal()->user?->value;
+        $this->changeAccount(fn () => $this->assembly()->accounts()->setBlocked($userId, $blocked, $own));
         $this->logger->info($blocked ? 'User blocked' : 'User unblocked', ['user' => $userId]);
     }
 
@@ -300,7 +302,7 @@ final class AccessFacade
         } catch (AccountRejected $rejected) {
             throw new AccountChangeRejected(match ($rejected->problem) {
                 AccountProblem::UnknownUser => AccountChangeProblem::UnknownUser,
-                AccountProblem::OwnAdministration => AccountChangeProblem::OwnAdministration,
+                AccountProblem::OwnAccount => AccountChangeProblem::OwnAccount,
                 default => AccountChangeProblem::LastAdministrator,
             }, $rejected);
         }

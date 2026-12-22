@@ -44,8 +44,8 @@ export type UserEntry = {
   readonly displayName: string;
   readonly email: string;
   readonly administrator: boolean;
-  /** Whether the administration can be granted or revoked: never one's own. */
-  readonly canChangeAdministrator: boolean;
+  /** Whether its administration and block can be changed: never one's own. */
+  readonly canAdminister: boolean;
   readonly blocked: boolean;
   /** Ordered by name. */
   readonly groups: readonly {
@@ -287,7 +287,7 @@ function dangerZone(
             action: {
               label: messages.changes[change].action,
               onPress: () => props.onRequest(change),
-              ...availability(props, user, change, messages),
+              ...availability(props, user, messages),
             },
           }))}
         />
@@ -295,33 +295,17 @@ function dangerZone(
   }
 }
 
-/** Whether the change can be started, and why not: one's own administration never. */
+/** Whether a change can be started, and why not: never on one's own account. */
 function availability(
   props: Props,
   user: UserEntry,
-  change: UserChange,
   messages: Messages,
 ): Pick<DangerZoneRow["action"], "state" | "disabledReason"> {
-  switch (change) {
-    case "administrator-granted":
-    case "administrator-revoked":
-      return administration(props, user, messages);
-    case "blocked":
-    case "unblocked":
-      return { state: actionState(props.state.busy) };
-  }
-}
-
-function administration(
-  props: Props,
-  user: UserEntry,
-  messages: Messages,
-): Pick<DangerZoneRow["action"], "state" | "disabledReason"> {
-  switch (user.canChangeAdministrator) {
+  switch (user.canAdminister) {
     case true:
       return { state: actionState(props.state.busy) };
     case false:
-      return { state: "disabled", disabledReason: messages.ownAdministration };
+      return { state: "disabled", disabledReason: messages.ownAccount };
   }
 }
 
