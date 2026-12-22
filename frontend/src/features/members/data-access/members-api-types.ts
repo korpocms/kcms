@@ -492,6 +492,9 @@ export interface components {
       readonly joinedOn: components["schemas"]["OptionalDate"];
       readonly leftAt: components["schemas"]["OptionalDate"];
       readonly diedAt: components["schemas"]["OptionalDate"];
+      readonly nickname: components["schemas"]["OptionalText"];
+      /** @description Whether a photo is stored; v1/members.photo.get delivers it. */
+      readonly hasPhoto: boolean;
     };
     /** @description A member with its status changes, oldest first. */
     readonly Member: {

@@ -19,6 +19,8 @@ final readonly class DirectoryPerson implements \JsonSerializable
         public ?string $joinedOn,
         public ?string $leftAt,
         public ?string $diedAt,
+        public ?string $nickname,
+        public bool $hasPhoto,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -31,6 +33,8 @@ final readonly class DirectoryPerson implements \JsonSerializable
         $data->joinedOn = $this->joinedOn;
         $data->leftAt = $this->leftAt;
         $data->diedAt = $this->diedAt;
+        $data->nickname = $this->nickname;
+        $data->hasPhoto = $this->hasPhoto;
 
         return $data;
     }

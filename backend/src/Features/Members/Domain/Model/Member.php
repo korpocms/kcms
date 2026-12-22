@@ -21,6 +21,10 @@ final readonly class Member
         public ?string $diedAt = null,
         /** The day of the first status change, YYYY-MM-DD, if any; set only when read. */
         public ?string $joinedOn = null,
+        /** The Spitzname, if any. */
+        public ?string $nickname = null,
+        /** Whether a photo is stored for the member. */
+        public bool $hasPhoto = false,
     ) {}
 
     /**

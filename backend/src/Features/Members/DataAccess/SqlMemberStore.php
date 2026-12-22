@@ -55,7 +55,7 @@ final readonly class SqlMemberStore implements MemberStore
         ) AS status_id
         FROM members_member m';
 
-    private const string COLUMNS = 'm.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at, (
+    private const string COLUMNS = 'm.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at, m.nickname, m.photo_type, (
             SELECT MIN(j.since) FROM members_member_status j WHERE j.member_id = m.id
         ) AS joined_on';
 
@@ -377,6 +377,8 @@ final readonly class SqlMemberStore implements MemberStore
             self::optional($row, 'left_at'),
             self::optional($row, 'died_at'),
             self::optional($row, 'joined_on'),
+            self::optional($row, 'nickname'),
+            null !== self::optional($row, 'photo_type'),
         );
     }
 

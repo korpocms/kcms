@@ -1076,6 +1076,11 @@ components:
           $ref: "#/components/schemas/OptionalDate"
         diedAt:
           $ref: "#/components/schemas/OptionalDate"
+        nickname:
+          $ref: "#/components/schemas/OptionalText"
+        hasPhoto:
+          type: boolean
+          description: Whether a photo is stored; v1/members.photo.get delivers it.
       required:
         - id
         - firstName
@@ -1084,6 +1089,8 @@ components:
         - joinedOn
         - leftAt
         - diedAt
+        - nickname
+        - hasPhoto
       additionalProperties: false
     MemberDates:
       type: object

@@ -20,5 +20,7 @@ final readonly class DirectoryPerson
         public ?string $joinedOn,
         public ?string $leftAt,
         public ?string $diedAt,
+        public ?string $nickname = null,
+        public bool $hasPhoto = false,
     ) {}
 }

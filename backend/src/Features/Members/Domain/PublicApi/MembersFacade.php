@@ -224,7 +224,7 @@ final class MembersFacade
         $people = [];
         foreach ($current as [$member, $statusId]) {
             if ($includesFormer || !$members->isFormer($member)) {
-                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt);
+                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt, $member->nickname, $member->hasPhoto);
             }
         }
 

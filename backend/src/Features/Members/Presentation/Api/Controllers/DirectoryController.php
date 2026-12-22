@@ -51,7 +51,7 @@ final readonly class DirectoryController implements OperationHandler
 
         return Response::model(new Models\Directory(
             array_map(
-                static fn (DirectoryPerson $person): Models\DirectoryPerson => new Models\DirectoryPerson($person->id, $person->firstName, $person->lastName, $person->statusId, $person->joinedOn, $person->leftAt, $person->diedAt),
+                static fn (DirectoryPerson $person): Models\DirectoryPerson => new Models\DirectoryPerson($person->id, $person->firstName, $person->lastName, $person->statusId, $person->joinedOn, $person->leftAt, $person->diedAt, $person->nickname, $person->hasPhoto),
                 $directory->people,
             ),
             array_map(MembersModel::status(...), $directory->statuses),
