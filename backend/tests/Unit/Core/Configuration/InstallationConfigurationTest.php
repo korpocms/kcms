@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Core\Configuration;
 
 use Kcms\Core\Configuration\PublicApi\AllowedPrivateHostsFailure;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\DatabaseFailure;
 use Kcms\Core\Configuration\PublicApi\DatabaseLookup;
@@ -16,6 +17,7 @@ use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
 use Kcms\Core\Configuration\PublicApi\WriteDatabaseFailure;
+use Kcms\Core\Configuration\PublicApi\WriteInstanceOriginsFailure;
 use Kcms\Core\Configuration\PublicApi\WriteUpdatePauseFailure;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -174,6 +176,36 @@ final class InstallationConfigurationTest extends TestCase
         self::assertSame(LogRetentionDaysFailure::FileMalformed, $configuration->logRetentionDays());
         self::assertSame(CacheDirectoryFailure::FileMalformed, $configuration->cacheDirectory());
         self::assertSame(UpdatePauseFailure::FileMalformed, $configuration->updatePause());
+    }
+
+    public function testWritingTheOriginsKeepsTheOtherInstanceSettings(): void
+    {
+        $store = new ConfigurationStore($this->directory.'/data/config');
+        self::assertNull($store->write('instance', ['origins' => ['https://old.example'], 'debug' => true, 'logRetentionDays' => 30]));
+        $configuration = $this->configuration('1.0.0');
+        self::assertSame(['https://old.example'], $configuration->instanceOrigins());
+
+        self::assertNull($configuration->writeInstanceOrigins(['https://verein.example', 'http://localhost:5173']));
+
+        self::assertSame(['https://verein.example', 'http://localhost:5173'], $configuration->instanceOrigins());
+        self::assertEquals(new ConfigurationLookup(['origins' => ['https://verein.example', 'http://localhost:5173'], 'debug' => true, 'logRetentionDays' => 30]), $store->read('instance'));
+        self::assertSame(['https://verein.example', 'http://localhost:5173'], $this->configuration('1.0.0')->instanceOrigins());
+    }
+
+    public function testWritingTheOriginsCreatesTheInstanceFile(): void
+    {
+        self::assertNull($this->configuration('1.0.0')->writeInstanceOrigins([]));
+
+        self::assertEquals(new ConfigurationLookup(['origins' => []]), new ConfigurationStore($this->directory.'/data/config')->read('instance'));
+    }
+
+    public function testAMalformedInstanceFileIsNotOverwritten(): void
+    {
+        mkdir($this->directory.'/data/config', 0o777, true);
+        file_put_contents($this->directory.'/data/config/instance.php', '<?php return [FOO];');
+
+        self::assertSame(WriteInstanceOriginsFailure::FileMalformed, $this->configuration('1.0.0')->writeInstanceOrigins(['https://verein.example']));
+        self::assertSame('<?php return [FOO];', file_get_contents($this->directory.'/data/config/instance.php'));
     }
 
     public function testTheCacheDirectoryBelongsToTheCodeGeneration(): void
