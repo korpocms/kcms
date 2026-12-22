@@ -22,7 +22,7 @@ const rows: readonly LogRow[] = [
     level: "error",
     channel: "mail",
     message: "Mail not delivered",
-    actor: { kind: "user", id: "3f1c2a9e-0000-4000-8000-000000000001" },
+    actor: { kind: "user", name: "Anna Alt" },
   },
   {
     id: "198",
@@ -30,7 +30,7 @@ const rows: readonly LogRow[] = [
     level: "warning",
     channel: "access",
     message: "Permission denied",
-    actor: { kind: "user", id: "3f1c2a9e-0000-4000-8000-000000000002" },
+    actor: { kind: "deleted" },
   },
   {
     id: "190",
@@ -102,9 +102,8 @@ export const Loaded = meta.story({
     await expect(canvas.getAllByText("Kritisch")[0]).toBeVisible();
     await expect(canvas.getAllByText("Warnung")[0]).toBeVisible();
     await expect(canvas.getAllByText("System")[0]).toBeVisible();
-    await expect(
-      canvas.getAllByText("3f1c2a9e-0000-4000-8000-000000000001")[0],
-    ).toBeVisible();
+    await expect(canvas.getAllByText("Anna Alt")[0]).toBeVisible();
+    await expect(canvas.getAllByText("Gelöschter Benutzer")[0]).toBeVisible();
     await expect(canvas.getAllByText("4 Einträge geladen")[0]).toBeVisible();
     const [more] = canvas.getAllByRole("button", { name: "Ältere laden" });
     await userEvent.click(more as HTMLElement);

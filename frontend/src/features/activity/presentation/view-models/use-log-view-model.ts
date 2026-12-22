@@ -148,9 +148,18 @@ function row(entry: ActivityLogEntry): LogRow {
     level: entry.level,
     channel: entry.channel,
     message: entry.message,
-    actor:
-      entry.actor === null
-        ? { kind: "system" }
-        : { kind: "user", id: entry.actor.id },
+    actor: actor(entry.actor),
   };
+}
+
+/**
+ * Who caused an entry. A user without a name was deleted.
+ */
+function actor(who: ActivityLogEntry["actor"]): LogRow["actor"] {
+  if (who === null) {
+    return { kind: "system" };
+  }
+  return who.name === null
+    ? { kind: "deleted" }
+    : { kind: "user", name: who.name };
 }

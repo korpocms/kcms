@@ -38,10 +38,11 @@ export type LogRow = {
   readonly level: LogRowLevel;
   readonly channel: string;
   readonly message: string;
-  /** Who caused the entry: a user, by ID, or the system. */
+  /** Who caused the entry: a user by name, a deleted user, or the system. */
   readonly actor:
     | { readonly kind: "system" }
-    | { readonly kind: "user"; readonly id: string };
+    | { readonly kind: "user"; readonly name: string }
+    | { readonly kind: "deleted" };
 };
 
 /**
@@ -280,7 +281,9 @@ function actor(who: LogRow["actor"], messages: Messages): string {
     case "system":
       return messages.system;
     case "user":
-      return who.id;
+      return who.name;
+    case "deleted":
+      return messages.deletedUser;
   }
 }
 

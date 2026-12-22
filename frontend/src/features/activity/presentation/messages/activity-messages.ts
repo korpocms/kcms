@@ -16,6 +16,7 @@ export const activityMessages = defineCatalog({
       message: "Meldung",
       actor: "Auslöser",
       system: "System",
+      deletedUser: "Gelöschter Benutzer",
       minLevel: "Stufe ab",
       allChannels: "Alle Kanäle",
       from: "Von",
