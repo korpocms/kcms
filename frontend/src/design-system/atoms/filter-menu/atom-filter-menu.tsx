@@ -38,27 +38,26 @@ export type FilterMenuSection = {
 };
 
 /**
- * An icon button that opens the filters of a list: one choice per
- * section, the chosen option checked, and a last action that resets
- * every section to its first option. The button is tinted while any
- * section is not on its first option. The label names the menu for
- * assistive technology.
+ * A button with a filter icon and the label that opens the filters of a
+ * list: one choice per section, the chosen option checked, and a last
+ * action that resets every section to its first option. While sections
+ * are not on their first option, the button is tinted and its label ends
+ * with how many, such as "Filter (2)".
  */
 export function AtomFilterMenu(props: {
   label: string;
   sections: readonly FilterMenuSection[];
   reset: { label: string; onReset: () => void };
 }): ReactElement {
-  const isFiltered = props.sections.some(
+  const changed = props.sections.filter(
     (section) => section.options[0]?.id !== section.selectedId,
-  );
+  ).length;
+  const isFiltered = changed > 0;
   return (
     <MenuTrigger>
-      <Button
-        className={`${triggers.icon} ${isFiltered ? active : ""}`}
-        aria-label={props.label}
-      >
+      <Button className={`${triggers.button} ${isFiltered ? active : ""}`}>
         <svg className={icon} {...glyphSvgProps(glyphs.filter)} />
+        {isFiltered ? `${props.label} (${changed})` : props.label}
       </Button>
       <Popover className={popover} placement="bottom end">
         <Menu className={menu} aria-label={props.label}>

@@ -155,10 +155,12 @@ The app has a management area with a master-detail view each for
 members, semesters, and positions. Members show their status history;
 semesters show who holds which position.
 
-A filter icon above each list opens a menu that narrows or sorts the
-list. Each section of the menu has one choice, and its first option is
-the default; the icon is tinted while a choice differs from it, and
-"Filter zurücksetzen" goes back to the defaults. The filters are kept
+A "Filter" button with a filter icon above each list opens a menu that
+narrows or sorts the list. KCMS is also used by older members, so the
+button always shows its text, never the icon alone. Each section of the
+menu has one choice, and its first option is the default; while choices
+differ from it, the button is tinted and says how many, such as
+"Filter (2)", and "Filter zurücksetzen" goes back to the defaults. The filters are kept
 only while the page is open. The lists offer:
 
 - Mitglieder: by status, including "Ohne Status", and sorted by name or

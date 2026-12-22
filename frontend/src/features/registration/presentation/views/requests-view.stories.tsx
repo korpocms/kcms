@@ -72,7 +72,7 @@ const meta = preview.meta({
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
-    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
       await screen.findByRole("menuitemradio", { name: "Archiviert" }),

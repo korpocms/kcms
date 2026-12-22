@@ -86,7 +86,7 @@ export const NothingSelected = meta.story({
     await expect(anna).toHaveTextContent("anna@verein.example");
     await expect(within(anna).getAllByText("Administrator")).toHaveLength(1);
     await expect(canvas.getAllByText("Noch ohne Passwort")).toHaveLength(2);
-    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
       await screen.findByRole("menuitemradio", { name: "Gesperrt" }),

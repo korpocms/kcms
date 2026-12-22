@@ -63,7 +63,7 @@ export const NothingSelected = meta.story({
     const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
-    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter as HTMLElement);
     await userEvent.click(
       await screen.findByRole("menuitemradio", {

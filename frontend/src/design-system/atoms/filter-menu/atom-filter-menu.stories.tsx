@@ -9,7 +9,7 @@ const meta = {
   title: "Atoms/FilterMenu",
   component: AtomFilterMenu,
   args: {
-    label: "Filtern",
+    label: "Filter",
     sections: [
       {
         id: "shown",
@@ -31,7 +31,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Filtern" }));
+    await userEvent.click(
+      canvas.getAllByRole("button", { name: /^Filter/ })[0] as HTMLElement,
+    );
     await expect(
       await screen.findByRole("menuitemradio", { name: "Offen" }),
     ).toHaveAttribute("aria-checked", "true");
@@ -60,7 +62,9 @@ export const Filtered: Story = {
     ],
   },
   play: async ({ args, canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Filtern" }));
+    await userEvent.click(
+      canvas.getAllByRole("button", { name: /^Filter/ })[0] as HTMLElement,
+    );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Filter zurücksetzen" }),
     );

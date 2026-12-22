@@ -37,7 +37,7 @@ export const accessMessages = defineCatalog({
       blocked: "Gesperrt",
       noPassword: "Noch ohne Passwort",
       active: "Aktiv",
-      filter: "Filtern",
+      filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       standing: "Stand",
       allStandings: "Alle",

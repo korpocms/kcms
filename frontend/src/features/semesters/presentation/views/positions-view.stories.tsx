@@ -146,7 +146,7 @@ export const Archived = meta.story({
     });
     await userEvent.click(restore);
     await expect(args.onArchive).toHaveBeenCalledTimes(1);
-    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
     await userEvent.click(filter);
     await userEvent.click(
       await screen.findByRole("menuitemradio", { name: "Ohne archivierte" }),
