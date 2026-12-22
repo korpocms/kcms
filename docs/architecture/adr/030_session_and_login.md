@@ -344,6 +344,28 @@ Proposed overnight, pending review:
     only to someone who holds the permission. Every issued link is
     logged with the issuer, the account, the kind, and the delivery,
     never with the token or the address.
+-   **Mailing links:** link mails go through core Mail (ADR 031) as plain
+    text from Latte templates of the Access feature, with times in the
+    instance time zone (ADR 038). Mailing needs a mail server and the
+    main address; this is checked before a link is issued, so without
+    them no link is issued and an older one stays valid. The reasons are
+    typed: main address missing, mail not configured, and, after the
+    link was issued, not delivered. If the mail of a link issued with
+    `access.passwordLinks.issue` fails, the response carries the link
+    instead. A shown reset link is announced to the account holder by a
+    notice mail without a link; its failure is only logged. The user
+    list tells whether links can be mailed now.
+-   **Invitations:** `access.users.sendInvitation` mails an account
+    without a password, that is not blocked, a new 7-day activation
+    link and needs only `access.users.manage`. The outcome is sent,
+    failed, or unavailable with its reason. It carries the link only if
+    the link was not mailed and the caller really holds
+    `access.passwordLinks.issue`, for an administrator's account also
+    `access.users.administer`; a delegation never lends either, so the
+    registration workflow never sees a link. When links cannot be
+    mailed, a link is issued only for such a caller; otherwise nothing
+    changes. Each invitation is logged with the account and its status,
+    never the token.
 -   **Not yet:** the leaked-password blocklist and configurable
     timeouts follow in later changes.
 -   **Safari:** it rejects `Secure` cookies on `http://localhost`, so
@@ -398,6 +420,12 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Mail password links     Project stakeholders
+                          and invitations; check
+                          mail and main address
+                          before issuing; link
+                          visibility of
+                          invitations
   2026-12-22              Edit the origins in     Project stakeholders
                           Konfiguration ›
                           Allgemein; refuse a

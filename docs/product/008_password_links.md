@@ -44,9 +44,11 @@ addresses under which KCMS is reached, such as an old domain. Once
 addresses are entered, KCMS accepts changes only through them, so a list
 without the address the administrator is using is refused. While the
 main address is empty, links cannot be mailed: invitations and
-"Passwort vergessen" report that mail is unavailable, while a link shown
-in the account administration still works, because the browser that
-shows it completes the address.
+"Passwort vergessen" report that mail is unavailable because the
+Hauptadresse is missing, while a link shown in the account
+administration still works, because the browser that shows it completes
+the address. Nothing is issued while a link cannot be mailed, so an
+older link stays valid.
 
 The page checks the link without using it up and shows "Passwort
 festlegen für <Name> (<E-Mail-Adresse>)". Its heading is "Willkommen –
@@ -90,14 +92,29 @@ everyone else reads "Ein Administrator kann einen Link ausstellen."
 
 The accounts page shows "Einladung offen" for accounts without a
 password. Those who manage accounts can send "Einladung erneut senden"
-for such an account.
+for such an account unless it is blocked; a dialog asks first, as the
+new link cancels the older one. Afterwards it shows the outcome:
+
+- **Gesendet:** the invitation is on its way, with the date until which
+  the link is valid.
+- **Nicht gesendet:** why, in plain words: the Hauptadresse is missing,
+  e-mail is not set up, or the mail server could not be reached or
+  refused the mail. Whoever holds "Passwort-Links ausstellen" (for an
+  administrator's account: an administrator) sees the link in a field
+  with "Kopieren" to pass it on; everyone else reads "Ein Administrator
+  kann einen Link ausstellen." While links cannot be mailed at all, a
+  link is created only for those who may see it; for anyone else
+  nothing changes.
 
 "Passwort-Link erstellen" is shown to those who hold
 "Passwort-Links ausstellen" (`access.passwordLinks.issue`), which
 includes managing accounts. It opens a dialog with two choices:
 
 - **Per E-Mail senden**, the default. It is not available while e-mail
-  is not set up, and the dialog says so.
+  is not set up or the Hauptadresse is missing, and the dialog says
+  which. Afterwards the dialog confirms the mail with the date until
+  which the link is valid. If the mail fails, the link is shown instead,
+  with the reason, to pass it on.
 - **Link anzeigen** shows the link once in a field with "Kopieren" and
   "Gültig bis <Datum>, nur einmal verwendbar", to pass it on in person.
 
@@ -137,15 +154,27 @@ All mails are plain text, address the member with "du", greet them with
 their display name, and give times in the instance's time zone, by
 default Europe/Berlin.
 
-- **Activation**, "Dein Konto bei <Verbindung>": the account was
-  created; the link sets the password; valid until a date and time,
-  once; afterwards log in with this e-mail address; an expired link is
-  replaced through "Passwort vergessen".
-- **Reset**, "Passwort zurücksetzen": the link, its validity, and to
-  ignore the mail if the member did not ask for it, as the password
-  stays unchanged.
-- **Notice**, "Ein Link für dein Konto wurde erstellt": as above,
-  without a link.
+- **Activation**, "Dein Konto bei <Verbindung>" ("KCMS" while the
+  association has no name): "Hallo <Name>, dein Konto wurde angelegt.
+  Lege über diesen Link dein Passwort fest:", the link, "Der Link gilt
+  bis zum <Datum> um <Uhrzeit> Uhr und lässt sich nur einmal verwenden.
+  Danach meldest du dich mit dieser E-Mail-Adresse an: <E-Mail>", and
+  that an expired link is replaced at
+  `<Hauptadresse>/app/password/forgot`.
+- **Reset**, "Passwort zurücksetzen": "Hallo <Name>, lege über diesen
+  Link ein neues Passwort fest:", the link, its validity as above, and
+  "Falls du das nicht angefordert hast, ignoriere diese Mail. Dein
+  Passwort bleibt unverändert."
+- **Notice**, "Ein Link für dein Konto wurde erstellt": "<Name des
+  Ausstellers> hat am <Datum> um <Uhrzeit> Uhr einen Link zum
+  Zurücksetzen deines Passworts erstellt. Dein bisheriges Passwort gilt
+  weiter, bis der Link verwendet wird. Falls du das nicht erwartet hast,
+  wende dich an einen Administrator der Verbindung." It contains no
+  link.
+
+Each mail ends with the association's name and why the member receives
+it, such as "Du erhältst diese E-Mail, weil für dich ein Konto angelegt
+wurde."
 
 ## Alternative Solutions Considered
 
