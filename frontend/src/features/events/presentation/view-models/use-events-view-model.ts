@@ -29,11 +29,6 @@ type Dialog = "none" | "create" | "edit" | "delete" | "skip";
 /** Where the website shows the page of an event (PRD 007). */
 const EVENT_PAGES = "/veranstaltungen/";
 
-// ponytail: the API names the instance time zone only per event; a new
-// event in an empty list assumes the default of ADR 038 until the API
-// sends the zone without an event.
-const DEFAULT_TIME_ZONE = "Europe/Berlin";
-
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
 
@@ -75,7 +70,8 @@ export function useEventsViewModel(facade: EventsFacade) {
   const obligations = useQuery(obligationsQuery(facade));
   const entries = events.data ?? [];
   const selected = entries.find((entry) => entry.id === selectedId);
-  const timeZone = entries[0]?.timeZone ?? DEFAULT_TIME_ZONE;
+  // UTC only applies before the semesters load, when nothing can be created yet.
+  const timeZone = semesters.data?.timeZone ?? "UTC";
   const obligationOptions: readonly Choice[] = (obligations.data ?? []).map(
     (obligation) => ({
       value: obligation.id,

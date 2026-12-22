@@ -80,6 +80,8 @@ export type EventSemesters = {
     readonly displayName: string;
   }[];
   readonly currentSemesterId: string | null;
+  /** The instance's IANA time zone, in which new events are entered. */
+  readonly timeZone: string;
 };
 
 /**
