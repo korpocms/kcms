@@ -1,6 +1,7 @@
 import { AtomButton } from "../../design-system/atoms/button/atom-button.tsx";
 import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
 import {
+  type NavigationListGroup,
   type NavigationListItem,
   OrgNavigationList,
 } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
@@ -15,7 +16,7 @@ import { appMessages } from "./messages/app-messages";
  */
 export function ShellPage(props: {
   userName: string;
-  navigation: readonly NavigationListItem[];
+  navigation: readonly (NavigationListItem | NavigationListGroup)[];
   onSignOut: () => void;
   content: ReactNode;
 }): ReactElement {

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { AtomCount } from "../../atoms/count/atom-count.tsx";
+import { AtomDisclosure } from "../../atoms/disclosure/atom-disclosure.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { item, list } from "./org-navigation-list.css.ts";
 
@@ -18,35 +19,73 @@ export type NavigationListItem = {
 };
 
 /**
+ * An entry that shows or hides the entries of an area, such as its
+ * pages. It starts open while one of them is the page shown now. badge
+ * and badgeLabel work as on an entry.
+ */
+export type NavigationListGroup = {
+  readonly label: string;
+  readonly items: readonly NavigationListItem[];
+  readonly badge?: number;
+  readonly badgeLabel?: string;
+};
+
+/**
  * The links to the areas of an app: one below the other in a sidebar,
  * in a row that wraps when wider. The list is named by its label for
  * assistive technology; the entry of the page shown now is marked as
- * current.
+ * current. A group opens its entries below itself.
  */
 export function OrgNavigationList(props: {
   label: string;
-  items: readonly NavigationListItem[];
+  items: readonly (NavigationListItem | NavigationListGroup)[];
 }): ReactElement {
   return (
     <ul className={list} aria-label={props.label}>
       {props.items.map((entry) => (
-        <li key={entry.href} className={item}>
-          <AtomLink
-            label={entry.label}
-            href={entry.href}
-            appearance="navigation"
-            isCurrent={entry.isCurrent}
-            accessibleLabel={showsBadge(entry) ? entry.badgeLabel : undefined}
-            trailing={
-              showsBadge(entry) && <AtomCount count={entry.badge ?? 0} />
-            }
-          />
+        <li key={entry.label} className={item}>
+          {"items" in entry ? group(entry) : link(entry)}
         </li>
       ))}
     </ul>
   );
 }
 
-function showsBadge(entry: NavigationListItem): boolean {
+function group(entry: NavigationListGroup): ReactElement {
+  return (
+    <AtomDisclosure
+      label={entry.label}
+      defaultExpanded={entry.items.some((child) => child.isCurrent)}
+      accessibleLabel={showsBadge(entry) ? entry.badgeLabel : undefined}
+      trailing={showsBadge(entry) && <AtomCount count={entry.badge ?? 0} />}
+    >
+      <ul className={list} aria-label={entry.label}>
+        {entry.items.map((child) => (
+          <li key={child.href} className={item}>
+            {link(child)}
+          </li>
+        ))}
+      </ul>
+    </AtomDisclosure>
+  );
+}
+
+function link(entry: NavigationListItem): ReactElement {
+  return (
+    <AtomLink
+      label={entry.label}
+      href={entry.href}
+      appearance="navigation"
+      isCurrent={entry.isCurrent}
+      accessibleLabel={showsBadge(entry) ? entry.badgeLabel : undefined}
+      trailing={showsBadge(entry) && <AtomCount count={entry.badge ?? 0} />}
+    />
+  );
+}
+
+function showsBadge(entry: {
+  readonly badge?: number;
+  readonly badgeLabel?: string;
+}): boolean {
   return entry.badge !== undefined && entry.badge > 0;
 }

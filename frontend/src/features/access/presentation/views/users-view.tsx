@@ -97,7 +97,6 @@ type Messages = (typeof accessMessages)["de-DE"]["users"];
 
 type Props = {
   state: UsersState;
-  navigation: ReactNode;
   /** Whether the danger zone with blocking and administration shows. */
   administers: boolean;
   onSelect: (id: string) => void;
@@ -117,13 +116,10 @@ export function UsersView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader
-            title={messages.title}
-            description={messages.description}
-          />
-        </>
+        <OrgPageHeader
+          title={messages.title}
+          description={messages.description}
+        />
       }
       master={userList(props, messages)}
       detail={

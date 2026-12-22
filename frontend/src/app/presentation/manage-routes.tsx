@@ -1,70 +1,18 @@
-import {
-  getRouteApi,
-  useMatchRoute,
-  useNavigate,
-  useParams,
-} from "@tanstack/react-router";
+import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
-import { useMessages } from "../../core/i18n/public-api/catalog";
-import { OrgNavigationList } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
 } from "../../features/access/presentation/entry/group-permissions-section";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
-import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
-import { appMessages } from "./messages/app-messages";
-import { withBadge } from "./navigation";
 
 const shell = getRouteApi("/shell");
-
-type ManagePath =
-  | "/manage/members"
-  | "/manage/statuses"
-  | "/manage/semesters"
-  | "/manage/positions"
-  | "/manage/users"
-  | "/manage/registrations";
-
-/**
- * The navigation between the management pages, which each page shows
- * above its list. The links load the page anew until design system links
- * can use the router.
- */
-function ManageNavigation(): ReactElement {
-  const messages = useMessages(appMessages).manage;
-  const matchRoute = useMatchRoute();
-  const { user } = shell.useRouteContext();
-  const openRegistrations = useOpenRequestCount(user.managesRegistrations);
-  const entry = (label: string, path: ManagePath) => ({
-    label,
-    href: `/app${path}`,
-    isCurrent: matchRoute({ to: path }) !== false,
-  });
-  return (
-    <OrgNavigationList
-      label={messages.navigationLabel}
-      items={[
-        entry(messages.members, "/manage/members"),
-        entry(messages.statuses, "/manage/statuses"),
-        entry(messages.semesters, "/manage/semesters"),
-        entry(messages.positions, "/manage/positions"),
-        entry(messages.users, "/manage/users"),
-        withBadge(
-          entry(messages.registrations, "/manage/registrations"),
-          openRegistrations,
-          messages.registrationsOpen,
-        ),
-      ]}
-    />
-  );
-}
 
 /**
  * The members at /app/manage/members, and the data record of one member
@@ -75,7 +23,6 @@ export function ManageMembersRoute(): ReactElement {
   const navigate = useNavigate();
   return (
     <MembersScreen
-      navigation={<ManageNavigation />}
       selectedId={memberId}
       onSelect={(id) => {
         void navigate({
@@ -139,7 +86,6 @@ function useCopyPermissions():
 export function ManageStatusesRoute(): ReactElement {
   return (
     <StatusesScreen
-      navigation={<ManageNavigation />}
       permissionsSection={usePermissionsSection()}
       copyPermissions={useCopyPermissions()}
     />
@@ -148,14 +94,13 @@ export function ManageStatusesRoute(): ReactElement {
 
 /** The semesters at /app/manage/semesters. */
 export function ManageSemestersRoute(): ReactElement {
-  return <SemestersScreen navigation={<ManageNavigation />} />;
+  return <SemestersScreen />;
 }
 
 /** The positions at /app/manage/positions. */
 export function ManagePositionsRoute(): ReactElement {
   return (
     <PositionsScreen
-      navigation={<ManageNavigation />}
       permissionsSection={usePermissionsSection()}
       copyPermissions={useCopyPermissions()}
     />
@@ -165,15 +110,10 @@ export function ManagePositionsRoute(): ReactElement {
 /** The accounts at /app/manage/users. */
 export function ManageUsersRoute(): ReactElement {
   const { user } = shell.useRouteContext();
-  return (
-    <UsersScreen
-      navigation={<ManageNavigation />}
-      administers={user.administersUsers}
-    />
-  );
+  return <UsersScreen administers={user.administersUsers} />;
 }
 
 /** The registration requests at /app/manage/registrations. */
 export function ManageRegistrationsRoute(): ReactElement {
-  return <RequestsScreen navigation={<ManageNavigation />} />;
+  return <RequestsScreen />;
 }

@@ -1,4 +1,7 @@
-import type { NavigationListItem } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
+import type {
+  NavigationListGroup,
+  NavigationListItem,
+} from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
 
 /**
  * The paths of the app's own pages that the navigation leads to, relative
@@ -8,7 +11,12 @@ export type NavigationPath =
   | "/"
   | "/profile"
   | "/people"
-  | "/manage"
+  | "/manage/members"
+  | "/manage/statuses"
+  | "/manage/semesters"
+  | "/manage/positions"
+  | "/manage/users"
+  | "/manage/registrations"
   | "/settings";
 
 /**
@@ -22,11 +30,13 @@ export function profileHref(memberId: string): string {
  * The entry with a count of open items, named for assistive technology by
  * badgeLabel. The count is left out while it is unknown.
  */
-export function withBadge(
-  item: NavigationListItem,
+export function withBadge<
+  Entry extends NavigationListItem | NavigationListGroup,
+>(
+  item: Entry,
   count: number | undefined,
   badgeLabel: (count: number) => string,
-): NavigationListItem {
+): Entry {
   return count === undefined
     ? item
     : { ...item, badge: count, badgeLabel: badgeLabel(count) };
@@ -36,9 +46,10 @@ export function withBadge(
  * The entries of the app's navigation: the app's own, then those of
  * plugins, which the backend filtered by permission (ADR 012). isCurrent
  * tells whether an app path, or with includingSubpages a page below it,
- * is the page shown now. openRegistrations is the count of open
- * registration requests the management entry shows. The links load the
- * page anew until design system links can use the router.
+ * is the page shown now. The management pages sit in a group that opens
+ * below its entry. openRegistrations is the count of open registration
+ * requests the management entry and the registrations show. The links
+ * load the page anew until design system links can use the router.
  */
 export function appNavigation(
   labels: {
@@ -49,6 +60,15 @@ export function appNavigation(
     readonly manageOpen: (count: number) => string;
     readonly settings: string;
   },
+  manageLabels: {
+    readonly members: string;
+    readonly statuses: string;
+    readonly semesters: string;
+    readonly positions: string;
+    readonly users: string;
+    readonly registrations: string;
+    readonly registrationsOpen: (count: number) => string;
+  },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   plugins: {
     readonly entries: readonly {
@@ -58,7 +78,12 @@ export function appNavigation(
     readonly currentPath: string;
   },
   openRegistrations: number | undefined,
-): readonly NavigationListItem[] {
+): readonly (NavigationListItem | NavigationListGroup)[] {
+  const page = (label: string, path: NavigationPath): NavigationListItem => ({
+    label,
+    href: `/app${path}`,
+    isCurrent: isCurrent(path, true),
+  });
   return [
     { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
     {
@@ -74,8 +99,18 @@ export function appNavigation(
     withBadge(
       {
         label: labels.manage,
-        href: "/app/manage/members",
-        isCurrent: isCurrent("/manage", true),
+        items: [
+          page(manageLabels.members, "/manage/members"),
+          page(manageLabels.statuses, "/manage/statuses"),
+          page(manageLabels.semesters, "/manage/semesters"),
+          page(manageLabels.positions, "/manage/positions"),
+          page(manageLabels.users, "/manage/users"),
+          withBadge(
+            page(manageLabels.registrations, "/manage/registrations"),
+            openRegistrations,
+            manageLabels.registrationsOpen,
+          ),
+        ],
       },
       openRegistrations,
       labels.manageOpen,

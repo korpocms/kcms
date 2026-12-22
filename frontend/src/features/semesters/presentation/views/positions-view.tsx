@@ -117,7 +117,6 @@ type Messages = (typeof semestersMessages)["de-DE"];
 
 type Props = {
   state: PositionsState;
-  navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
   /** Opens the duplicate with the name the copy gets at first. */
@@ -146,18 +145,15 @@ export function PositionsView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader
-            title={messages.positions.title}
-            description={messages.positions.description}
-            primaryAction={{
-              label: messages.positions.create,
-              onPress: props.onCreate,
-            }}
-            secondaryActions={duplicateAction(props, messages)}
-          />
-        </>
+        <OrgPageHeader
+          title={messages.positions.title}
+          description={messages.positions.description}
+          primaryAction={{
+            label: messages.positions.create,
+            onPress: props.onCreate,
+          }}
+          secondaryActions={duplicateAction(props, messages)}
+        />
       }
       master={positionList(props, messages)}
       detail={

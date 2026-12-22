@@ -188,7 +188,6 @@ type Messages = (typeof semestersMessages)["de-DE"];
 
 type Props = {
   state: SemestersState;
-  navigation: ReactNode;
   onSelect: (id: string) => void;
   onFilterChange: (filter: SemesterFilter) => void;
   onCreate: () => void;
@@ -221,17 +220,14 @@ export function SemestersView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader
-            title={messages.semesters.title}
-            description={messages.semesters.description}
-            primaryAction={{
-              label: messages.semesters.create,
-              onPress: props.onCreate,
-            }}
-          />
-        </>
+        <OrgPageHeader
+          title={messages.semesters.title}
+          description={messages.semesters.description}
+          primaryAction={{
+            label: messages.semesters.create,
+            onPress: props.onCreate,
+          }}
+        />
       }
       master={semesterList(props, messages, period)}
       detail={

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, userEvent } from "storybook/test";
 import { OrgNavigationList } from "./org-navigation-list.tsx";
 
 const meta = {
@@ -68,5 +68,38 @@ export const WithBadge: Story = {
     for (const link of canvas.getAllByRole("link", { name: "Termine" })) {
       await expect(link).not.toHaveAttribute("aria-label");
     }
+  },
+};
+
+export const WithGroup: Story = {
+  args: {
+    items: [
+      { label: "Übersicht", href: "#uebersicht", isCurrent: false },
+      {
+        label: "Verwaltung",
+        badge: 3,
+        badgeLabel: "Verwaltung, 3 offen",
+        items: [
+          { label: "Mitglieder", href: "#mitglieder", isCurrent: true },
+          {
+            label: "Registrierungen",
+            href: "#registrierungen",
+            isCurrent: false,
+            badge: 3,
+            badgeLabel: "Registrierungen, 3 offen",
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [group] = canvas.getAllByRole("button", {
+      name: "Verwaltung, 3 offen",
+    });
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    const [members] = canvas.getAllByRole("link", { name: "Mitglieder" });
+    await expect(members).toHaveAttribute("aria-current", "page");
+    await userEvent.click(group);
+    await expect(group).toHaveAttribute("aria-expanded", "false");
   },
 };

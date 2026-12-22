@@ -125,7 +125,6 @@ type Messages = (typeof registrationMessages)["de-DE"]["requests"];
 
 type Props = {
   state: RequestsState;
-  navigation: ReactNode;
   onSelect: (id: string) => void;
   onFilterChange: (filter: RequestsFilter) => void;
   onReviewOpenChange: (isOpen: boolean) => void;
@@ -149,10 +148,7 @@ export function RequestsView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader title={messages.title} description={messages.lead} />
-        </>
+        <OrgPageHeader title={messages.title} description={messages.lead} />
       }
       master={requestList(props, messages, format)}
       detail={

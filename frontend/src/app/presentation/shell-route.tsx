@@ -20,7 +20,7 @@ const shell = getRouteApi("/shell");
 export function ShellRoute(): ReactElement {
   const { user, plugins, signOut } = shell.useRouteContext();
   const currentPath = useLocation({ select: (location) => location.pathname });
-  const messages = useMessages(appMessages).navigation;
+  const messages = useMessages(appMessages);
   const matchRoute = useMatchRoute();
   const openRegistrations = useOpenRequestCount(user.managesRegistrations);
   const isCurrent = (path: NavigationPath, fuzzy: boolean): boolean =>
@@ -32,7 +32,8 @@ export function ShellRoute(): ReactElement {
     <ShellPage
       userName={user.displayName}
       navigation={appNavigation(
-        messages,
+        messages.navigation,
+        messages.manage,
         isCurrent,
         {
           entries: plugins.navigation,

@@ -102,7 +102,6 @@ type Messages = (typeof membersMessages)["de-DE"];
 
 type Props = {
   state: StatusesState;
-  navigation: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
   /** Opens the duplicate with the name the copy gets at first. */
@@ -130,18 +129,15 @@ export function StatusesView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader
-            title={messages.statuses.title}
-            description={messages.statuses.description}
-            primaryAction={{
-              label: messages.statuses.create,
-              onPress: props.onCreate,
-            }}
-            secondaryActions={duplicateAction(props, messages)}
-          />
-        </>
+        <OrgPageHeader
+          title={messages.statuses.title}
+          description={messages.statuses.description}
+          primaryAction={{
+            label: messages.statuses.create,
+            onPress: props.onCreate,
+          }}
+          secondaryActions={duplicateAction(props, messages)}
+        />
       }
       master={statusList(props, messages)}
       detail={

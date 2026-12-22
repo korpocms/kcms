@@ -15,14 +15,13 @@ export type StatusGroup = {
 };
 
 /**
- * The administration of membership statuses. navigation is the management navigation
- * the app shows above it. With permissionsSection, the chosen status shows
+ * The administration of membership statuses. With permissionsSection,
+ * the chosen status shows
  * the permissions it grants below its data. With copyPermissions, a
  * duplicate gets the permissions of the group it copies; both are group
  * references.
  */
 export function StatusesScreen(props: {
-  navigation: ReactNode;
   permissionsSection?: (group: StatusGroup) => ReactNode;
   copyPermissions?: (fromGroup: string, toGroup: string) => Promise<void>;
 }): ReactElement {
@@ -38,7 +37,6 @@ export function StatusesScreen(props: {
   return (
     <StatusesView
       {...viewModel}
-      navigation={props.navigation}
       permissionsSection={(description) =>
         section !== undefined &&
         detail.kind === "existing" &&

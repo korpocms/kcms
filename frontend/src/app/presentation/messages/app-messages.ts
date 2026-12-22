@@ -33,7 +33,6 @@ export const appMessages = defineCatalog({
       },
     },
     manage: {
-      navigationLabel: "Verwaltung",
       members: "Mitglieder",
       statuses: "Status",
       semesters: "Semester",

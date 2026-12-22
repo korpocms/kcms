@@ -1,0 +1,33 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent } from "storybook/test";
+import { AtomDisclosure } from "./atom-disclosure.tsx";
+
+const meta = {
+  title: "Atoms/Disclosure",
+  component: AtomDisclosure,
+  args: {
+    label: "Verwaltung",
+    children: "Mitglieder, Status, Semester",
+  },
+} satisfies Meta<typeof AtomDisclosure>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Collapsed: Story = {
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Verwaltung" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+export const Expanded: Story = {
+  args: { defaultExpanded: true },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Verwaltung" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  },
+};

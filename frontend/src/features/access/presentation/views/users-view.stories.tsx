@@ -69,7 +69,6 @@ const meta = preview.meta({
   },
   args: {
     state: loaded,
-    navigation: null,
     administers: true,
     onSelect: fn(),
     onFilterChange: fn(),

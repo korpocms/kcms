@@ -262,7 +262,6 @@ type Messages = (typeof membersMessages)["de-DE"];
 
 type Props = {
   state: MembersState;
-  navigation: ReactNode;
   onSelect: (id: string) => void;
   onFilterChange: (filter: MemberFilter) => void;
   onCreate: () => void;
@@ -298,17 +297,14 @@ export function MembersView(props: Props): ReactElement {
   return (
     <TemplateMasterDetail
       navigation={
-        <>
-          {props.navigation}
-          <OrgPageHeader
-            title={messages.members.list}
-            description={messages.members.description}
-            primaryAction={{
-              label: messages.members.create,
-              onPress: props.onCreate,
-            }}
-          />
-        </>
+        <OrgPageHeader
+          title={messages.members.list}
+          description={messages.members.description}
+          primaryAction={{
+            label: messages.members.create,
+            onPress: props.onCreate,
+          }}
+        />
       }
       master={memberList(props, messages)}
       detail={
