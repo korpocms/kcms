@@ -143,7 +143,7 @@ export const body = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
-  paddingBlockEnd: vars.space.element.relaxed,
+  paddingBlockEnd: vars.space.element.spacious,
 });
 
 // The date link takes the small type of the line it sits in.
