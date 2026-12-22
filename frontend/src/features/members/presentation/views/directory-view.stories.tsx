@@ -1,4 +1,4 @@
-import { expect, fn } from "storybook/test";
+import { expect, fn, screen, userEvent } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type DirectoryFilter,
@@ -10,9 +10,16 @@ import {
 
 const DEFAULT: DirectoryFilter = {
   scope: "members",
+  status: { kind: "all" },
   grouping: "status",
   sort: "lastName",
 };
+
+const STATUSES = [
+  { id: "fux", name: "Fux", count: 1 },
+  { id: "bursch", name: "Bursch", count: 1 },
+  { id: "ah", name: "Alter Herr", count: 1 },
+];
 
 const SCOPES = [
   { scope: "members", count: 4 },
@@ -67,6 +74,7 @@ const byStatusState: DirectoryState = {
   list: {
     kind: "loaded",
     scopes: SCOPES,
+    statuses: STATUSES,
     groups: [
       byStatus("Fux", [person("2", "Jonas Klein", "Fux", "2026")]),
       byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
@@ -110,10 +118,16 @@ export const MembersByStatus = meta.story({
 export const EveryoneUngroupedByEntry = meta.story({
   args: {
     state: {
-      filter: { scope: "all", grouping: "none", sort: "joined" },
+      filter: {
+        scope: "all",
+        status: { kind: "all" },
+        grouping: "none",
+        sort: "joined",
+      },
       list: {
         kind: "loaded",
         scopes: SCOPES,
+        statuses: STATUSES,
         groups: [
           {
             id: "all",
@@ -159,5 +173,30 @@ export const LoadFailed = meta.story({
     await expect(
       canvas.getAllByText("Die Personen konnten nicht geladen werden.")[0],
     ).toBeVisible();
+  },
+});
+
+/** Only one status shows; the filter counts it as a change. */
+export const OneStatus = meta.story({
+  args: {
+    state: {
+      filter: { ...DEFAULT, status: { kind: "one", id: "bursch" } },
+      list: {
+        kind: "loaded",
+        scopes: SCOPES,
+        statuses: STATUSES,
+        groups: [
+          byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
+        ],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
+    await userEvent.click(filter);
+    await expect(
+      await screen.findByRole("menuitemradio", { name: "Bursch (1)" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await userEvent.keyboard("{Escape}");
   },
 });

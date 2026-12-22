@@ -204,6 +204,8 @@ export const membersMessages = defineCatalog({
       scopeAll: "Alle",
       scopeOption: (label: string, count: number): string =>
         `${label} (${count})`,
+      statusSection: "Status",
+      allStatuses: "Alle",
       group: "Gruppieren",
       byStatus: "Nach Status",
       ungrouped: "Nicht gruppieren",

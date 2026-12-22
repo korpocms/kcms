@@ -26,6 +26,10 @@ export type DirectoryScope = "members" | "left" | "died" | "all";
  */
 export type DirectoryFilter = {
   readonly scope: DirectoryScope;
+  /** One status only, or every person whatever their status. */
+  readonly status:
+    | { readonly kind: "all" }
+    | { readonly kind: "one"; readonly id: string };
   readonly grouping: "status" | "none";
   readonly sort: "lastName" | "firstName" | "joined";
 };
@@ -97,6 +101,12 @@ export type DirectoryState = {
         readonly kind: "loaded";
         readonly scopes: readonly {
           readonly scope: DirectoryScope;
+          readonly count: number;
+        }[];
+        /** The statuses the filter offers, with how many of the scope have each. */
+        readonly statuses: readonly {
+          readonly id: string;
+          readonly name: string;
           readonly count: number;
         }[];
         readonly groups: readonly DirectoryGroup[];
@@ -380,16 +390,20 @@ function controls(props: Props, messages: Messages): ReactNode {
     case "failed":
       return undefined;
     case "loaded":
-      return <AtomFilterMenu {...filterMenu(props, list.scopes, messages)} />;
+      return <AtomFilterMenu {...filterMenu(props, list, messages)} />;
   }
 }
 
+// The ID of the option that shows everyone, which no status can have.
+const ALL_STATUSES = "all";
+
 function filterMenu(
   props: Props,
-  scopes: Extract<DirectoryState["list"], { kind: "loaded" }>["scopes"],
+  list: Extract<DirectoryState["list"], { kind: "loaded" }>,
   messages: Messages,
 ): ComponentProps<typeof AtomFilterMenu> {
   const filter = props.state.filter;
+  const scopes = list.scopes;
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {
     label: messages.filter,
@@ -407,6 +421,28 @@ function filterMenu(
           onSelect: () =>
             props.onFilterChange({ ...filter, scope: entry.scope }),
         })),
+      },
+      {
+        id: "status",
+        title: messages.statusSection,
+        selectedId: selectedStatus(filter.status),
+        options: [
+          {
+            id: ALL_STATUSES,
+            label: messages.allStatuses,
+            onSelect: () =>
+              props.onFilterChange({ ...filter, status: { kind: "all" } }),
+          },
+          ...list.statuses.map((status) => ({
+            id: status.id,
+            label: messages.scopeOption(status.name, status.count),
+            onSelect: () =>
+              props.onFilterChange({
+                ...filter,
+                status: { kind: "one", id: status.id },
+              }),
+          })),
+        ],
       },
       {
         id: "grouping",
@@ -440,6 +476,15 @@ function filterMenu(
     ],
     reset: { label: messages.reset, onReset: props.onFilterReset },
   };
+}
+
+function selectedStatus(status: DirectoryFilter["status"]): string {
+  switch (status.kind) {
+    case "all":
+      return ALL_STATUSES;
+    case "one":
+      return status.id;
+  }
 }
 
 function sortLabel(sort: DirectoryFilter["sort"], messages: Messages): string {
