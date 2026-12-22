@@ -21,8 +21,8 @@ marked as proposed. Do not work around them; propose an ADR change instead.
   need Node.js, a long-running process, or server configuration beyond
   `.htaccess` ([ADR 005](docs/architecture/adr/005_shared_hosting_deployment_architecture.md)).
 - **Route ownership:** `/app/` is the React app, `/api/` is the PHP API,
-  `/media/` delivers files, and every other path is a public page rendered
-  by PHP. Plugins never own public
+  `/media/` delivers files, `/feeds/` delivers calendar feeds, and every
+  other path is a public page rendered by PHP. Plugins never own public
   routes ([ADR 021](docs/architecture/adr/021_public_page_rendering_and_seo.md)).
 - **No loopback requests:** server-side code never sends HTTP requests to its
   own instance; use in-process APIs ([ADR 024](docs/architecture/adr/024_no_loopback_requests.md)).

@@ -81,3 +81,5 @@ and link to its replacement.
 -   [035_logging.md](./035_logging.md) --- Logging
 -   [036_groups_and_object_access.md](./036_groups_and_object_access.md)
     --- Groups and Access to Objects
+-   [037_events_and_calendar_feeds.md](./037_events_and_calendar_feeds.md)
+    --- Events and Calendar Feeds

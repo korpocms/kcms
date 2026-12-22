@@ -154,13 +154,16 @@ additional blocks:
 
 A block that needs data from another feature receives it through an
 extension port of the pages feature, implemented by an adapter in
-`App/Workflows` with that feature's facade (ADR 026). The calendar block
-for the current semester's events is the first case: the pages feature
-defines an event source port with its own types, and `App/Workflows`
-implements it with the events feature's facade. Events can be marked as
-internal; the event source port provides only public events, so the
-calendar block on public pages never shows internal events, regardless
-of who is viewing.
+`App/Workflows` with that feature's facade (ADR 026). The event
+calendar block is the first case: the pages feature defines an event
+source port with its own types, and `App/Workflows` implements it with
+the events feature's facade (ADR 037). The port receives the viewer's
+principal, and the events feature decides what it may see: public
+events for everyone, internal events as well for principals with
+`events.view`. Search engines and visitors who are not logged in
+therefore see only public events. The block also answers the addresses
+of single events below its page (ADR 021); an event the viewer may not
+see answers like a missing one.
 
 ## Rationale
 
@@ -248,6 +251,11 @@ exceptions or stack traces to public visitors.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Show internal events to Project stakeholders
+                          members with
+                          events.view; answer
+                          event addresses below
+                          the calendar page
   2026-12-20              Deliver plugin block    Project stakeholders
                           assets as static files;
                           postpone the block

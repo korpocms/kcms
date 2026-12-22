@@ -161,6 +161,15 @@ Adopt option 3.
 -   The SPA asks the API for the current session when it loads and shows
     the login when there is none. The login, application, password, and
     application review screens belong to the `Access` feature's frontend.
+-   **Return after the login:** the login accepts `next`, the address to
+    return to, such as `/app/login?next=/veranstaltungen/2027-01-16-kneipe`.
+    The public site's not-found answer links there (ADR 021), and the SPA
+    sends a logged-out visitor of any `/app/` address there with that
+    address. `next` is accepted only as a local path that starts with a
+    single `/`, not `//` or `/\`, and contains no scheme or host;
+    anything else is ignored and the login leads to the start page. The
+    check runs where the redirect happens, so a crafted link cannot send
+    a user to another host after the login.
 -   On logout the frontend also clears plugin browser storage (ADR 012).
 
 ### Cross-site request forgery
@@ -342,6 +351,8 @@ Proposed overnight, pending review:
   ----------------------- ----------------------- -----------------------
   2026-12-22              Forbid changing one's   Project stakeholders
                           own administrator flag
+  2026-12-22              Return to the requested Project stakeholders
+                          address after the login
   2026-12-22              Replace the Visitor and Project stakeholders
                           Administrator roles
                           with always-granted

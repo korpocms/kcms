@@ -9,7 +9,9 @@
     [004_api_and_backend_for_frontend.md](./004_api_and_backend_for_frontend.md);
     [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
     [022_page_content_and_revision_lifecycle.md](./022_page_content_and_revision_lifecycle.md);
-    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md)
+    [023_block_type_and_plugin_extension_contract.md](./023_block_type_and_plugin_extension_contract.md);
+    [030_session_and_login.md](./030_session_and_login.md);
+    [037_events_and_calendar_feeds.md](./037_events_and_calendar_feeds.md)
 
 ## Context
 
@@ -74,9 +76,10 @@ the PHP block renderers to produce the initial HTML response.
 Use PHP to render public pages into complete HTML responses. The React
 application is the authenticated user application and is served under
 `/app/`. The PHP application API is served under `/api/`. Files are
-delivered under `/media/` (ADR 019). Other paths are resolved as public
-URLs by the CMS page router; `app`, `api`, and `media` cannot be used as
-the first segment of a page path. Web-server rewrite
+delivered under `/media/` (ADR 019), calendar feeds under `/feeds/`
+(ADR 037). Other paths are resolved as public URLs by the CMS page
+router; `app`, `api`, `media`, and `feeds` cannot be used as the first
+segment of a page path. Web-server rewrite
 rules must preserve these boundaries and must not send public paths to
 the React application fallback.
 
@@ -149,32 +152,61 @@ separate public output implementations.
 -   A later HTML cache must remain disposable and be invalidated when
     rendered dependencies change.
 
-### Restricted pages
+### Path language
 
-A request for a restricted page by a visitor without access answers
-with status `403`, rendered in the public site's design:
+-   **Paths the system defines** are English, in lower case, with
+    hyphens between words: the reserved segments, every path below
+    `/app/`, `/api/`, `/media/`, and `/feeds/`, and every query
+    parameter, such as `next`, `from`, or `view`.
+-   **Paths that come from content** are in the language of the
+    instance: page paths that admins choose, such as `/veranstaltungen`,
+    and slugs generated from titles, such as
+    `2027-01-16-weihnachtskneipe`. They are written in ASCII: `ä`, `ö`,
+    and `ü` become `ae`, `oe`, and `ue`, `ß` becomes `ss`, and other
+    characters become hyphens.
 
--   **Not signed in:** a generic message that the page is for members,
-    with a button to `/app/login?next=<path>`.
--   **Signed in without access:** a generic message that the user has
-    no access, without a login button.
+### Addresses below a page
 
-Neither response reveals the page's title or content; only that
-something exists at the address the visitor already has. Both are sent
-with `Cache-Control: private, no-store` and `noindex`. The login accepts
-`next` only as a local path that starts with a single `/`, so it cannot
-redirect to another host. A `404` was rejected because members who open
-a link while signed out would take it for a broken link; a redirect to
-the login was rejected because it leaves the public site without
-explanation.
+A block may answer addresses below the page it is placed on, such as
+the event calendar block on `/veranstaltungen` answering
+`/veranstaltungen/2027-01-16-weihnachtskneipe` with the event's page.
+The page router first looks for a page with the full path; if there is
+none, it asks the blocks of the nearest page above whether they answer
+the rest. Only blocks of the pages feature do this; plugin blocks never
+answer addresses, so plugins still cannot claim public URLs. The sub-page
+uses the template and the access rules of its page, and the block
+supplies its title, content, and metadata.
+
+### Missing and restricted content
+
+A missing address and content the visitor may not see answer the same
+way, whether it is a page, an event, a person, or anything else a block
+resolves. The answer is status `404` in the public site's design:
+
+-   **Not logged in:** "Seite nicht gefunden" with the note that the
+    page may be visible only to members, and a button to
+    `/app/login?next=<path>` that returns to the same address after the
+    login (ADR 030).
+-   **Logged in:** a plain "Seite nicht gefunden".
+
+The answer never reveals whether something exists at the address. It is
+sent with `Cache-Control: private, no-store` and `noindex`. Features
+resolving content only say that nothing is visible to the viewer; the
+page router renders the answer. A `403` was rejected because it tells
+anyone that something exists at an address, such as an internal event
+or a person; the note on the `404` covers members who follow a link
+while logged out. A redirect to the login was rejected because it
+leaves the public site without explanation.
 
 ## Implementation Notes
 
 -   Serve the React application at `/app/`, reserve `/api/` for the
-    PHP API and `/media/` for file delivery, each with its own front
-    controller. Route remaining requests through the public page resolver.
+    PHP API, `/media/` for file delivery, and `/feeds/` for calendar
+    feeds, each with its own front controller. Route remaining requests
+    through the public page resolver.
 -   Return correct HTTP status codes for published, unpublished,
-    restricted, redirected, and missing pages.
+    redirected, and missing pages; restricted content answers like
+    missing content.
 -   Use canonical public URLs in page metadata and sitemap entries.
 -   Update `robots.txt` to identify the generated sitemap.
 -   Filter sitemap entries by publication state, access policy, and
@@ -198,8 +230,9 @@ content.
     first development release shows only a placeholder homepage
     (ADR 001).
 -   [x] What page-level HTTP behavior should be used for restricted
-    pages for users who are not signed in? A `403` page in the public
-    design with a sign-in button (see Restricted pages).
+    pages for users who are not signed in? A `404` page in the public
+    design with a hint and a login button (see Missing and restricted
+    content).
 
 ## References
 
@@ -215,6 +248,10 @@ content.
 
   Date        Change              Author
   ----------  ------------------  -------------------
+  2026-12-22  404 for restricted  Project stakeholders
+  2026-12-22  Block subpaths      Project stakeholders
+  2026-12-22  Reserve /feeds/     Project stakeholders
+  2026-12-22  Set path language   Project stakeholders
   2026-12-21  Restrict with 403   Project stakeholders
   2026-12-20  Postpone SEO fields Project stakeholders
   2026-12-20  Reserve /media/     Project stakeholders
