@@ -91,6 +91,8 @@ export const appMessages = defineCatalog({
       aemter: "Ämter",
       noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
       noAemter: "Für dieses Semester sind keine Ämter eingetragen.",
+      previous: (name: string): string => `‹ ${name}`,
+      next: (name: string): string => `${name} ›`,
     },
     failed: {
       title: "Das hat nicht geklappt",

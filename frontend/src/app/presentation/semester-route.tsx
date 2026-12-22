@@ -13,7 +13,11 @@ import type { SemesterOffices } from "../../features/semesters/presentation/entr
 import { appMessages } from "./messages/app-messages";
 import { profileHref } from "./navigation";
 import { ProblemPage } from "./problem-page";
-import { useSemesterLookup, useSemesterPage } from "./use-home-timeline";
+import {
+  type SemesterNeighbour,
+  useSemesterLookup,
+  useSemesterPage,
+} from "./use-home-timeline";
 
 /**
  * The page of one semester at /app/semesters/<id>: its days, who held
@@ -42,6 +46,13 @@ export function SemesterRoute(): ReactElement | null {
         <SemesterPage
           semester={lookup.semester}
           nextStartsOn={lookup.nextStartsOn}
+          neighbours={lookup.neighbours}
+          onOpenSemester={(id) => {
+            void navigate({
+              to: "/semesters/$semesterId",
+              params: { semesterId: id },
+            });
+          }}
           sections={(from, to) => (
             <>
               <SemesterStatusSection
@@ -64,11 +75,14 @@ export function SemesterRoute(): ReactElement | null {
 
 /**
  * A semester's page. sections renders what other features add, for the
- * days from from to before to, each YYYY-MM-DD.
+ * days from from to before to, each YYYY-MM-DD. The header leads to the
+ * older and the newer semester.
  */
 function SemesterPage(props: {
   semester: SemesterOffices;
   nextStartsOn: string | undefined;
+  neighbours: readonly SemesterNeighbour[];
+  onOpenSemester: (semesterId: string) => void;
   sections: (from: string, to: string) => ReactNode;
 }): ReactElement {
   const messages = useMessages(appMessages).semester;
@@ -76,7 +90,14 @@ function SemesterPage(props: {
   return (
     <TemplateProfile
       header={
-        <OrgPageHeader title={page.title} description={page.description} />
+        <OrgPageHeader
+          title={page.title}
+          description={page.description}
+          secondaryActions={props.neighbours.map((neighbour) => ({
+            label: neighbour.label,
+            onPress: () => props.onOpenSemester(neighbour.semesterId),
+          }))}
+        />
       }
       sections={
         <>

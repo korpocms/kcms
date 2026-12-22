@@ -257,7 +257,9 @@ export function useSemesterLookup(semesterId: string):
       readonly kind: "found";
       readonly semester: SemesterOffices;
       readonly nextStartsOn: string | undefined;
+      readonly neighbours: readonly SemesterNeighbour[];
     } {
+  const messages = useMessages(appMessages).semester;
   const offices = useSemesterOffices(semesterId);
   const semesters = useSemesters();
   if (offices === "missing") {
@@ -266,12 +268,38 @@ export function useSemesterLookup(semesterId: string):
   if (offices === undefined || semesters === undefined) {
     return { kind: "loading" };
   }
+  // Newest first, so the older semester follows this one in the list.
+  const index = semesters.findIndex((entry) => entry.id === semesterId);
+  const older = semesters[index + 1];
+  const newer = index > 0 ? semesters[index - 1] : undefined;
   return {
     kind: "found",
     semester: offices,
     nextStartsOn: semesterEndsBefore(semesters, offices),
+    neighbours: [
+      ...(older === undefined
+        ? []
+        : [
+            {
+              semesterId: older.id,
+              label: messages.previous(older.displayName),
+            },
+          ]),
+      ...(newer === undefined
+        ? []
+        : [{ semesterId: newer.id, label: messages.next(newer.displayName) }]),
+    ],
   };
 }
+
+/**
+ * A semester next to the one shown, with the label of the button that
+ * opens its page.
+ */
+export type SemesterNeighbour = {
+  readonly semesterId: string;
+  readonly label: string;
+};
 
 /**
  * The page of a semester: its name, its days, and its Chargen and Ämter
