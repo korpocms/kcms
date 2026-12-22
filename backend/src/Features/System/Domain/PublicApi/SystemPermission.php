@@ -15,6 +15,7 @@ enum SystemPermission: string implements Permission
 {
     case RunJobs = 'system.jobs.run';
     case ReadInfo = 'system.info.read';
+    case ManageMail = 'system.mail.manage';
 
     public function permissionName(): string
     {
@@ -45,6 +46,7 @@ enum SystemPermission: string implements Permission
         return match ($this) {
             self::RunJobs => 'Geplante Aufgaben ausführen',
             self::ReadInfo => 'Systeminformationen lesen',
+            self::ManageMail => 'E-Mail-Versand einrichten',
         };
     }
 
@@ -56,6 +58,7 @@ enum SystemPermission: string implements Permission
         return match ($this) {
             self::RunJobs => 'Fällige Aufgaben über den Cron-Aufruf ausführen.',
             self::ReadInfo => 'Version, Umgebung und Zustand der Installation lesen.',
+            self::ManageMail => 'Mailserver, Absenderadresse und zusätzliche Kopfzeilen festlegen und eine Testmail senden.',
         };
     }
 

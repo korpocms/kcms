@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Integration\System;
 
 use Kcms\App\Composition\Kernel;
+use Kcms\Core\Configuration\PublicApi\ConfigurationLookup;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Request;
@@ -39,6 +40,8 @@ final class SystemApiTest extends DatabaseTestCase
     /** @var list<array<string, mixed>> */
     private array $jobStates = [];
 
+    private int $lastSendLogId = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,6 +50,8 @@ final class SystemApiTest extends DatabaseTestCase
         $connection = $this->persistence->connection();
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');
         $connection->executeStatement('DELETE FROM core_scheduler_job');
+        $lastSendLogId = $connection->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
+        $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->data = new TemporaryDirectory();
         self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
         self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
@@ -62,6 +67,7 @@ final class SystemApiTest extends DatabaseTestCase
             // alive until the process ends, so close it per test.
             $kernel->persistence()?->connection()->close();
         }
+        $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
         $connection->executeStatement('DELETE FROM core_scheduler_job');
         foreach ($this->jobStates as $row) {
             $connection->insert('core_scheduler_job', $row);
@@ -175,6 +181,9 @@ final class SystemApiTest extends DatabaseTestCase
             'v1/system.jobs.run' => [],
             'v1/system.jobs.run with jobs' => ['jobs' => ['packages.update-check']],
             'v1/system.info.get' => [],
+            'v1/system.mail.get' => [],
+            'v1/system.mail.save' => self::mailSettings(),
+            'v1/system.mail.test' => [],
         ];
         foreach ($calls as $name => $body) {
             self::assertSame($unauthorized, self::body($this->call(explode(' ', $name)[0], $body)), $name);
@@ -187,6 +196,92 @@ final class SystemApiTest extends DatabaseTestCase
         foreach ($calls as $name => $body) {
             self::assertSame($forbidden, self::body($this->call(explode(' ', $name)[0], $body, $token)), $name);
         }
+    }
+
+    public function testTheMailSettingsNeedThePermission(): void
+    {
+        $token = $this->login();
+        $this->persistence->connection()->executeStatement('UPDATE access_user SET admin_at = NULL');
+
+        self::assertSame(403, $this->call('v1/system.mail.save', self::mailSettings(), $token)->status);
+        self::assertEquals(new ConfigurationLookup(null), new ConfigurationStore($this->data->path.'/config')->read('mail'));
+    }
+
+    public function testWithoutAMailServerTheDefaultsAreShown(): void
+    {
+        $response = $this->call('v1/system.mail.get', token: $this->login());
+
+        self::assertSame(200, $response->status);
+        self::assertSame([
+            'configured' => false,
+            'host' => '',
+            'port' => 587,
+            'encryption' => 'starttls',
+            'username' => '',
+            'passwordSet' => false,
+            'senderAddress' => '',
+            'headers' => [],
+        ], self::body($response));
+    }
+
+    public function testThePasswordIsWriteOnly(): void
+    {
+        $token = $this->login();
+
+        $saved = $this->call('v1/system.mail.save', self::mailSettings(['password' => 's3cret']), $token);
+        $kept = $this->call('v1/system.mail.save', self::mailSettings(), $token);
+
+        self::assertSame(200, $saved->status);
+        self::assertStringNotContainsString('s3cret', $saved->body.$kept->body);
+        self::assertSame([true, true], [self::body($saved)['passwordSet'], self::body($kept)['passwordSet']]);
+        $stored = new ConfigurationStore($this->data->path.'/config')->read('mail');
+        self::assertInstanceOf(ConfigurationLookup::class, $stored);
+        self::assertSame('s3cret', $stored->values['password'] ?? null);
+        self::assertSame(['configured' => true, 'host' => 'smtp.verein.example', 'port' => 587, 'encryption' => 'starttls', 'username' => 'kcms@verein.example', 'passwordSet' => true, 'senderAddress' => 'kcms@verein.example', 'headers' => [
+            ['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms'],
+        ]], self::body($this->call('v1/system.mail.get', token: $token)));
+
+        $cleared = $this->call('v1/system.mail.save', self::mailSettings(['password' => '']), $token);
+
+        self::assertFalse(self::body($cleared)['passwordSet']);
+    }
+
+    public function testARefusedValueIsReportedAtItsField(): void
+    {
+        $token = $this->login();
+
+        $header = $this->call('v1/system.mail.save', self::mailSettings(['headers' => [
+            ['name' => 'X-Kcms', 'value' => '1'],
+            ['name' => 'Reply-To', 'value' => 'evil@example.org'],
+        ]]), $token);
+        $username = $this->call('v1/system.mail.save', self::mailSettings(['username' => "kcms\nBcc: x"]), $token);
+
+        self::assertSame(400, $header->status);
+        self::assertSame([['pointer' => '/headers/1/name', 'detail' => 'The mail module sets this header itself.']], self::body($header)['errors']);
+        self::assertSame([['pointer' => '/username', 'detail' => 'The user name must not contain control characters.']], self::body($username)['errors']);
+        self::assertEquals(new ConfigurationLookup(null), new ConfigurationStore($this->data->path.'/config')->read('mail'));
+    }
+
+    public function testWithoutAMailServerTheTestMailIsUnavailable(): void
+    {
+        $response = $this->call('v1/system.mail.test', token: $this->login());
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'No mail server is configured.', 'code' => 2], self::body($response));
+    }
+
+    public function testAFailedTestMailNamesTheStepAndIsRecorded(): void
+    {
+        $token = $this->login();
+        // Nothing listens on the discard port of the container itself.
+        self::assertSame(200, $this->call('v1/system.mail.save', self::mailSettings(['host' => '127.0.0.1', 'port' => 9, 'encryption' => 'none', 'username' => '']), $token)->status);
+
+        $response = $this->call('v1/system.mail.test', token: $token);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The mail server could not be reached, or the encrypted connection failed.', 'code' => 3], self::body($response));
+        self::assertSame(
+            [['feature' => 'mail', 'recipients' => '["'.self::EMAIL.'"]', 'outcome' => 'failed', 'error' => 'Connect']],
+            $this->persistence->connection()->fetchAllAssociative('SELECT feature, recipients, outcome, error FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]),
+        );
     }
 
     public function testDuringTheUpdatePauseOnlyTheTickIsAnswered(): void
@@ -234,9 +329,31 @@ final class SystemApiTest extends DatabaseTestCase
         return $response;
     }
 
+    /**
+     * @param array<string, mixed> $changes
+     *
+     * @return array<string, mixed>
+     */
+    private static function mailSettings(array $changes = []): array
+    {
+        return [
+            'host' => 'smtp.verein.example',
+            'port' => 587,
+            'encryption' => 'starttls',
+            'username' => 'kcms@verein.example',
+            'senderAddress' => 'kcms@verein.example',
+            'headers' => [['name' => 'BIMI-Selector', 'value' => 'v=BIMI1; s=kcms']],
+            ...$changes,
+        ];
+    }
+
     private function kernel(): Kernel
     {
-        $kernel = Kernel::open($this->paths(), array_filter(getenv(), is_string(...)));
+        // Without MAIL_HOST, so the development fallback to Mailpit does
+        // not configure mail behind the tests' back.
+        $environment = array_filter(getenv(), is_string(...));
+        unset($environment['MAIL_HOST'], $environment['MAIL_PORT']);
+        $kernel = Kernel::open($this->paths(), $environment);
         self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;

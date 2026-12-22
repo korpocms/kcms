@@ -12,4 +12,6 @@ namespace Kcms\Features\System\Presentation\Api\Models;
 enum SystemErrorCode: int
 {
     case UnknownJob = 1;
+    case MailUnavailable = 2;
+    case MailFailed = 3;
 }
