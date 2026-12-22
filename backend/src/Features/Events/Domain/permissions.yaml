@@ -1,0 +1,12 @@
+# The permissions of the Events feature (ADR 027, ADR 038). npm run
+# api:generate turns this catalog into the PHP enum EventsPermission and
+# the TypeScript constants of the frontend feature (ADR 029).
+View:
+  name: events.view
+  label: Veranstaltungen ansehen
+  description: Interne Veranstaltungen sehen und abonnieren; öffentliche sieht jeder.
+Manage:
+  name: events.manage
+  label: Veranstaltungen verwalten
+  description: Veranstaltungen und Verbindlichkeiten anlegen, ändern, absagen und löschen.
+  implies: [View]

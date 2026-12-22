@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Events\Domain\Ports;
+
+use Kcms\Core\Result\PublicApi\Failure;
+
+enum FindFeedTokenFailure implements Failure
+{
+    case NotFound;
+
+    /** The database could not be used; the error is logged. */
+    case DatabaseFailed;
+}

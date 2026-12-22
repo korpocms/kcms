@@ -15,6 +15,7 @@ use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
+use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Configuration\PublicApi\CacheDirectoryFailure;
@@ -54,7 +55,13 @@ use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
+use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
+use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
+use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
+use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
+use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
@@ -124,6 +131,8 @@ final class Kernel implements Entry
     private ?SemestersFacade $semesters = null;
 
     private ?RegistrationFacade $registration = null;
+
+    private ?EventsFacade $events = null;
 
     /**
      * @param array<string, string> $environment
@@ -288,6 +297,67 @@ final class Kernel implements Entry
         }
 
         return new PublicPlaceholderPage()->render();
+    }
+
+    /**
+     * Handles a request for a calendar feed below /feeds/ (ADR 038).
+     */
+    public function handleFeed(): void
+    {
+        $this->handle($this->respondToFeed(...));
+    }
+
+    /**
+     * The response to a request for a calendar feed: /feeds/events.ics with
+     * the public events, or /feeds/<token>.ics with the events the token's
+     * account may see. Calendar apps send no session, so the principal is
+     * resolved here on every request, from the token through the Events
+     * facade to the account and through the Access facade to its
+     * principal (ADR 038). An unknown token answers 404, like an unknown
+     * path. The token is never logged.
+     */
+    public function respondToFeed(Request $request): Response
+    {
+        if (!in_array($request->method, ['GET', 'HEAD'], true)) {
+            return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        if (null !== $pause->retryAfter) {
+            return Problem::maintenance($pause->retryAfter)->toResponse();
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
+        $events = $installed ? $this->events() : null;
+        $access = $installed ? $this->access() : null;
+        if (null === $events || null === $access || 1 !== preg_match('~^/feeds/([A-Za-z0-9_-]+)\.ics$~D', $request->path, $match)) {
+            return self::feedNotFound();
+        }
+        if ('events' !== $match[1]) {
+            $account = $events->feedAccount($match[1]);
+            if (FeedAccountFailure::UnknownToken === $account) {
+                return self::feedNotFound();
+            }
+            if ($account instanceof FeedAccountFailure) {
+                return $this->requestFailed($account);
+            }
+            $principal = $access->accountPrincipal($account);
+            if ($principal instanceof AccountPrincipalFailure) {
+                return $this->requestFailed($principal);
+            }
+            $this->security()->authenticate($principal);
+            $this->log->setActor($principal->user?->value);
+        }
+        $feed = $events->feed();
+        if ($feed instanceof FeedFailure) {
+            return $this->requestFailed($feed);
+        }
+
+        return new Response(200, [['Content-Type', 'text/calendar; charset=utf-8'], ['Cache-Control', 'private']], $feed);
     }
 
     public function clock(): Clock
@@ -488,6 +558,24 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Events facade, or null while no database is configured. It
+     * gets the semesters for its filter from the Semesters feature.
+     */
+    public function events(): ?EventsFacade
+    {
+        $persistence = $this->persistence();
+        $semesters = $this->semesters();
+
+        return null === $persistence || null === $semesters ? null : $this->events ??= new EventsFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('events'),
+            new SemestersSemesterCalendar($semesters, $this->security()),
+        );
+    }
+
+    /**
      * The Packages facade, or null while no database is configured.
      */
     public function packages(): ?PackagesFacade
@@ -601,7 +689,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -666,6 +754,11 @@ final class Kernel implements Entry
         );
     }
 
+    private static function feedNotFound(): Response
+    {
+        return new Response(404, [['Content-Type', 'text/plain; charset=utf-8']], "Not found.\n");
+    }
+
     /**
      * Writes an invalid configuration to the PHP error log: there is no
      * log of the request yet.
@@ -720,6 +813,10 @@ final class Kernel implements Entry
         $registration = $installed ? $this->registration() : null;
         if (null !== $registration) {
             $entries[] = new RegistrationApiEntry($registration);
+        }
+        $events = $installed ? $this->events() : null;
+        if (null !== $events) {
+            $entries[] = new EventsApiEntry($events);
         }
 
         return $entries;

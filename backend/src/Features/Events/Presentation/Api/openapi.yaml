@@ -1,0 +1,841 @@
+# Operations and business error codes of the Events feature: events,
+# their Verbindlichkeiten, and the calendar feeds (PRD 007, ADR 038).
+paths:
+  /v1/events.list:
+    post:
+      operationId: v1/events.list
+      summary: List events.
+      description: >-
+        Events that overlap the semester, or every event when semesterId is null, ordered by start. A search over title, location name, address, description, and dress code covers every semester and ignores semesterId. A repeating event counts while its repetition lasts. Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventsListRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownSemester: no semester has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.get:
+    post:
+      operationId: v1/events.get
+      summary: Get an event.
+      description: >-
+        Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.save:
+    post:
+      operationId: v1/events.save
+      summary: Create or change an event.
+      description: >-
+        Creates an event when id is null, otherwise changes the whole event, or the whole series of a repeating one. The slug is generated from the start day and the title when the event is created and never changes. Every change increments sequence. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID. TitleMissing: the title is blank. EndsBeforeStart: the event ends before it starts, or a timed event ends when it starts. UnknownObligation: no Verbindlichkeit has this ID. InvalidRecurrence: the repetition ends before the event starts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.delete:
+    post:
+      operationId: v1/events.delete
+      summary: Delete an event.
+      description: >-
+        Deletes an event, or a whole series, with its skipped dates. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.duplicate:
+    post:
+      operationId: v1/events.duplicate
+      summary: Duplicate an event.
+      description: >-
+        Creates a copy with a new ID and slug, neither cancelled nor skipping dates. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.skips.set:
+    post:
+      operationId: v1/events.skips.set
+      summary: Skip a date of a series, or take that back.
+      description: >-
+        Skipping a date removes that occurrence from the series; to change one date, skip it and create a single event. Increments sequence. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID. NotRepeating: the event does not repeat. OutsideSeries: the date is before the first or after the last day of the series.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.semesters.list:
+    post:
+      operationId: v1/events.semesters.list
+      summary: List the semesters for the filter.
+      description: >-
+        Every semester, newest first, the one that includes today in the instance time zone, and that time zone. Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSemesterList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+  /v1/events.obligations.list:
+    post:
+      operationId: v1/events.obligations.list
+      summary: List the Verbindlichkeiten.
+      description: >-
+        Every Verbindlichkeit by sort order and name. Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObligationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+  /v1/events.obligations.save:
+    post:
+      operationId: v1/events.obligations.save
+      summary: Create or change a Verbindlichkeit.
+      description: >-
+        Creates a Verbindlichkeit at the end of the order when id is null, otherwise changes it. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObligationInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Obligation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownObligation: no Verbindlichkeit has this ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.obligations.reorder:
+    post:
+      operationId: v1/events.obligations.reorder
+      summary: Order the Verbindlichkeiten.
+      description: >-
+        Puts the Verbindlichkeiten in the order of the IDs. IDs that do not exist are ignored; Verbindlichkeiten left out keep their place after the listed ones. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObligationOrder"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObligationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+  /v1/events.obligations.delete:
+    post:
+      operationId: v1/events.obligations.delete
+      summary: Delete a Verbindlichkeit.
+      description: >-
+        Deletes a Verbindlichkeit that no event uses. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObligationReference"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsDone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownObligation: no Verbindlichkeit has this ID. ObligationInUse: events use it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.feed.get:
+    post:
+      operationId: v1/events.feed.get
+      summary: Get the calendar feeds.
+      description: >-
+        The public feed and the caller's personal feed (ADR 038). The personal feed URL contains a secret that is stored only as a hash, so it is returned only when this call creates it, on the caller's first use; afterwards personalFeedUrl is null and a new URL needs v1/events.feed.renew. Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedLinks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+  /v1/events.feed.renew:
+    post:
+      operationId: v1/events.feed.renew
+      summary: Renew the personal calendar feed.
+      description: >-
+        Replaces the caller's personal feed URL at once; the old one stops working. Needs events.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedLinks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    EventsForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission events.view or events.manage, as the operation says.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    EventsErrorCode:
+      type: integer
+      description: The business error codes of the Events feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+      x-enum-varnames:
+        - UnknownEvent
+        - TitleMissing
+        - EndsBeforeStart
+        - UnknownObligation
+        - InvalidRecurrence
+        - NotRepeating
+        - OutsideSeries
+        - ObligationInUse
+        - UnknownSemester
+    EventsDone:
+      type: object
+      description: The operation succeeded.
+      additionalProperties: false
+    EventsListRequest:
+      type: object
+      description: Which events to list.
+      properties:
+        semesterId:
+          type:
+            - string
+            - "null"
+          description: The semester whose events to list, or null for every event.
+          maxLength: 36
+        search:
+          type:
+            - string
+            - "null"
+          description: Words that each must occur in the title, location name, address, description, or dress code, ignoring case; null or blank for no search.
+          maxLength: 200
+      required:
+        - semesterId
+        - search
+      additionalProperties: false
+    EventReference:
+      type: object
+      description: Names one event.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    EventInput:
+      type: object
+      description: >-
+        A new or changed event. Times are UTC timestamps; the server reads
+        them in the instance time zone. For an all-day event only the days
+        of startsAt and endsAt in the instance time zone count, and endsAt
+        names the last day.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The event to change, or null for a new event.
+          maxLength: 36
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        locationName:
+          type: string
+          description: Such as Kneipsaal.
+          maxLength: 200
+        address:
+          type: string
+          description: Empty for the house of the Verbindung.
+          maxLength: 300
+        dressCode:
+          type: string
+          description: Empty for none.
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        isPublic:
+          type: boolean
+          description: Whether everyone sees the event, rather than only accounts with events.view.
+        obligationId:
+          type: string
+          description: The Verbindlichkeit.
+          minLength: 1
+          maxLength: 36
+        cancelled:
+          type: boolean
+          description: Whether the event is cancelled. A cancelled event stays in lists and feeds.
+        recurrence:
+          type:
+            - object
+            - "null"
+          description: How the event repeats, or null for a single event.
+          properties:
+            frequency:
+              type: string
+              enum:
+                - daily
+                - weekly
+                - monthly
+            interval:
+              type: integer
+              description: Every how many days, weeks, or months.
+              minimum: 1
+              maximum: 99
+            until:
+              type: string
+              format: date
+              description: The last day of the series in the instance time zone.
+          required:
+            - frequency
+            - interval
+            - until
+          additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - locationName
+        - address
+        - dressCode
+        - startsAt
+        - endsAt
+        - allDay
+        - isPublic
+        - obligationId
+        - cancelled
+        - recurrence
+      additionalProperties: false
+    SkipInput:
+      type: object
+      description: A date of a series, and whether the series skips it.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        date:
+          type: string
+          format: date
+          description: The day of the occurrence in the instance time zone.
+        skipped:
+          type: boolean
+      required:
+        - eventId
+        - date
+        - skipped
+      additionalProperties: false
+    EventList:
+      type: object
+      description: The events.
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/Event"
+      required:
+        - events
+      additionalProperties: false
+    Event:
+      type: object
+      description: >-
+        An event, or a whole series. Times are UTC timestamps; show and
+        edit them in timeZone, never in the browser's time zone. For an
+        all-day event startsAt and endsAt are midnight of the first and
+        the last day in timeZone.
+      properties:
+        id:
+          type: string
+          description: Also the iCalendar UID.
+        title:
+          type: string
+        description:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+          description: Empty for the house of the Verbindung.
+        dressCode:
+          type: string
+          description: Empty for none.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin; the same for every event.
+        allDay:
+          type: boolean
+        isPublic:
+          type: boolean
+        obligation:
+          type: object
+          description: The Verbindlichkeit.
+          properties:
+            id:
+              type: string
+            displayName:
+              type: string
+            abbreviation:
+              type: string
+          required:
+            - id
+            - displayName
+            - abbreviation
+          additionalProperties: false
+        cancelled:
+          type: boolean
+        slug:
+          type: string
+          description: The last segment of the event's page address, such as 2027-01-16-weihnachtskneipe.
+        recurrence:
+          type:
+            - object
+            - "null"
+          description: How the event repeats, or null for a single event.
+          properties:
+            frequency:
+              type: string
+              enum:
+                - daily
+                - weekly
+                - monthly
+            interval:
+              type: integer
+            until:
+              type: string
+              format: date
+          required:
+            - frequency
+            - interval
+            - until
+          additionalProperties: false
+        skippedDates:
+          type: array
+          description: The days of the series that are skipped, in the instance time zone, ascending.
+          items:
+            type: string
+            format: date
+        sequence:
+          type: integer
+          description: The iCalendar SEQUENCE; every change increments it.
+      required:
+        - id
+        - title
+        - description
+        - locationName
+        - address
+        - dressCode
+        - startsAt
+        - endsAt
+        - timeZone
+        - allDay
+        - isPublic
+        - obligation
+        - cancelled
+        - slug
+        - recurrence
+        - skippedDates
+        - sequence
+      additionalProperties: false
+    EventSemesterList:
+      type: object
+      description: The semesters to filter events by.
+      properties:
+        semesters:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              displayName:
+                type: string
+              startsOn:
+                type: string
+                format: date
+              endsOn:
+                type: string
+                format: date
+            required:
+              - id
+              - displayName
+              - startsOn
+              - endsOn
+            additionalProperties: false
+        currentSemesterId:
+          type:
+            - string
+            - "null"
+          description: The semester that includes today, or null.
+        timeZone:
+          type: string
+          description: The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited; the same as every event's timeZone.
+      required:
+        - semesters
+        - currentSemesterId
+        - timeZone
+      additionalProperties: false
+    ObligationReference:
+      type: object
+      description: Names one Verbindlichkeit.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    ObligationInput:
+      type: object
+      description: A new or changed Verbindlichkeit.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          description: The Verbindlichkeit to change, or null for a new one.
+          maxLength: 36
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        abbreviation:
+          type: string
+          description: The Kürzel, such as ho.
+          minLength: 1
+          maxLength: 20
+      required:
+        - id
+        - displayName
+        - abbreviation
+      additionalProperties: false
+    ObligationOrder:
+      type: object
+      description: The Verbindlichkeiten in their new order.
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - ids
+      additionalProperties: false
+    ObligationList:
+      type: object
+      description: The Verbindlichkeiten.
+      properties:
+        obligations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Obligation"
+      required:
+        - obligations
+      additionalProperties: false
+    Obligation:
+      type: object
+      description: How binding an event is, such as hochoffiziell.
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        abbreviation:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - id
+        - displayName
+        - abbreviation
+        - sortOrder
+      additionalProperties: false
+    FeedLinks:
+      type: object
+      description: The calendar feeds to subscribe to (ADR 038).
+      properties:
+        publicFeedUrl:
+          type: string
+          description: The feed of the public events.
+        personalFeedUrl:
+          type:
+            - string
+            - "null"
+          description: >-
+            The caller's personal feed with every event the account may see,
+            only when this call created it; null otherwise. Show it only to
+            the caller.
+        personalFeedSince:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the caller's current personal feed URL was created, or null if there is none.
+      required:
+        - publicFeedUrl
+        - personalFeedUrl
+        - personalFeedSince
+      additionalProperties: false
