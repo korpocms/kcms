@@ -9,7 +9,8 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 /**
  * The API operations of the installation, by operation ID (ADR 032):
  * "v<n>/<feature>.<operation>". An operation is requested as
- * POST /api/<operation ID>.
+ * POST /api/<operation ID>. Its body is JSON; only an operation registered
+ * as an upload takes multipart/form-data instead, and only that.
  */
 final class OperationRegistry
 {
@@ -20,13 +21,19 @@ final class OperationRegistry
     /** @var array<string, \Closure(): OperationHandler> */
     private array $factories = [];
 
+    /** @var array<string, true> */
+    private array $uploads = [];
+
     /**
      * Registers an operation. The factory runs only when the operation is
      * requested, so a request builds only the controller it needs.
      *
      * @param \Closure(): OperationHandler $factory
+     * @param bool                         $upload  whether the operation receives a file: it is then sent as
+     *                                              multipart/form-data and reads its data with Request::multipartJson()
+     *                                              and Request::uploadedFile(); every other operation refuses that type
      */
-    public function register(string $operationId, \Closure $factory): void
+    public function register(string $operationId, \Closure $factory, bool $upload = false): void
     {
         if (1 !== preg_match(self::OPERATION_ID, $operationId)) {
             throw new Unrecoverable(sprintf('Operation IDs have the form "v<n>/<feature>.<operation>", but "%s" does not.', $operationId));
@@ -35,6 +42,9 @@ final class OperationRegistry
             throw new Unrecoverable(sprintf('Each operation is registered once, but "%s" is registered twice.', $operationId));
         }
         $this->factories[$operationId] = $factory;
+        if ($upload) {
+            $this->uploads[$operationId] = true;
+        }
     }
 
     public function registerRoutes(ApiRoutes $routes): void
@@ -51,8 +61,18 @@ final class OperationRegistry
     }
 
     /**
+     * @return list<string>
+     */
+    public function uploadOperationIds(): array
+    {
+        return array_keys($this->uploads);
+    }
+
+    /**
      * Dispatches an API request: 405 for any method but POST, 404 for an
-     * operation or version that does not exist.
+     * operation or version that does not exist, 415 for a multipart
+     * request to an operation that is no upload and for any other request
+     * to an upload.
      */
     public function dispatch(Request $request): Response
     {
@@ -63,6 +83,10 @@ final class OperationRegistry
         $factory = null === $operationId ? null : ($this->factories[$operationId] ?? null);
         if (null === $factory) {
             return Problem::notFound()->toResponse();
+        }
+        $upload = isset($this->uploads[$operationId]);
+        if ($request->isMultipart() !== $upload) {
+            return Problem::unsupportedMediaType($upload ? 'multipart/form-data' : 'application/json')->toResponse();
         }
 
         return $factory()->handle($request);
