@@ -63,6 +63,7 @@ const marker = style({
 export const markers = styleVariants({
   primary: [marker, { borderColor: vars.color.primary }],
   success: [marker, { borderColor: vars.color.success }],
+  danger: [marker, { borderColor: vars.color.danger }],
   neutral: [marker, { borderColor: vars.color.outlineSubtle }],
 });
 

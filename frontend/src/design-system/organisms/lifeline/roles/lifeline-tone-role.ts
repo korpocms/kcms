@@ -1,5 +1,5 @@
 /**
  * The colour of an entry's marker: primary for milestones, success for
- * offices, neutral for everything else.
+ * offices, danger (red) for events, neutral for everything else.
  */
-export type LifelineToneRole = "primary" | "success" | "neutral";
+export type LifelineToneRole = "primary" | "success" | "danger" | "neutral";

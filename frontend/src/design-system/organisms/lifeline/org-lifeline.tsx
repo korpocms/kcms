@@ -123,12 +123,16 @@ function NowRow(props: { label: string }): ReactElement {
   );
 }
 
-function iconColor(tone: LifelineToneRole): "primary" | "success" | "muted" {
+function iconColor(
+  tone: LifelineToneRole,
+): "primary" | "success" | "danger" | "muted" {
   switch (tone) {
     case "primary":
       return "primary";
     case "success":
       return "success";
+    case "danger":
+      return "danger";
     case "neutral":
       return "muted";
   }

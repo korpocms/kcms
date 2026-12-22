@@ -92,7 +92,7 @@ export function useHomeTimeline(): {
         ? messages.cancelled
         : occurrence.locationName || undefined,
       glyph: glyphs.calendar,
-      tone: "success" as const,
+      tone: "danger" as const,
     })),
     ...statusChanges.map((change) => ({
       id: `status-${change.memberId}-${change.since}`,
