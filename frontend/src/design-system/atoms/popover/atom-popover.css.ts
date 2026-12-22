@@ -78,3 +78,18 @@ export const dialog = style({
   overflowY: "auto",
   outline: "none",
 });
+
+// The labels share one cell, so the cell is as wide as the widest.
+export const labelSlot = style({
+  display: "grid",
+  justifyItems: "start",
+});
+
+export const labelStack = style({
+  gridArea: "1 / 1",
+});
+
+export const labelReserve = style({
+  gridArea: "1 / 1",
+  visibility: "hidden",
+});

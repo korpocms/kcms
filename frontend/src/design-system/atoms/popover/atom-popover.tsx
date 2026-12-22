@@ -3,17 +3,29 @@ import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import { glyphs } from "../../icons/glyphs.ts";
-import { chevron, dialog, icon, popover, trigger } from "./atom-popover.css.ts";
+import {
+  chevron,
+  dialog,
+  icon,
+  labelReserve,
+  labelSlot,
+  labelStack,
+  popover,
+  trigger,
+} from "./atom-popover.css.ts";
 
 /**
  * A primary button with a glyph and a chevron that opens a panel below
  * it, such as a form to decide on the shown record. The label names the
  * button and the panel. The caller controls whether it is open: Escape
  * and a press outside call onOpenChange with false, and focus returns to
- * the button when it closes.
+ * the button when it closes. With labelChoices, every label the button
+ * may show, it keeps the width of the widest, so it does not jump while
+ * the label changes.
  */
 export function AtomPopover(props: {
   label: string;
+  labelChoices?: readonly string[];
   glyph: IconGlyph;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -23,7 +35,14 @@ export function AtomPopover(props: {
     <DialogTrigger isOpen={props.isOpen} onOpenChange={props.onOpenChange}>
       <Button className={trigger}>
         <svg className={icon} {...glyphSvgProps(props.glyph)} />
-        {props.label}
+        <span className={labelSlot}>
+          <span className={labelStack}>{props.label}</span>
+          {props.labelChoices?.map((choice) => (
+            <span key={choice} className={labelReserve} aria-hidden="true">
+              {choice}
+            </span>
+          ))}
+        </span>
         <svg className={chevron} {...glyphSvgProps(glyphs.chevronDown)} />
       </Button>
       <Popover className={popover} placement="bottom end">

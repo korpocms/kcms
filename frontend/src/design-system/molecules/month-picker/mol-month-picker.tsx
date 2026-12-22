@@ -9,10 +9,12 @@ import { months, panel, years } from "./mol-month-picker.css.ts";
  * A button that opens a panel to jump to a month: the year with buttons
  * to the year before and after, and its twelve months, monthNames from
  * January. The month of year and month, from 1, is marked; choosing one
- * calls onSelect and closes the panel.
+ * calls onSelect and closes the panel. labelChoices are passed to the
+ * button, so it keeps one width while its label changes.
  */
 export function MolMonthPicker(props: {
   label: string;
+  labelChoices?: readonly string[];
   year: number;
   month: number;
   monthNames: readonly string[];
@@ -25,6 +27,7 @@ export function MolMonthPicker(props: {
   return (
     <AtomPopover
       label={props.label}
+      labelChoices={props.labelChoices}
       glyph={glyphs.calendar}
       isOpen={isOpen}
       onOpenChange={(open) => {

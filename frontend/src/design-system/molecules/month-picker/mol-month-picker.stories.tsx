@@ -51,3 +51,15 @@ export const Open: Story = {
     await screen.findByRole("dialog", { name: "Monat wählen" });
   },
 };
+
+/** The button keeps the width of its widest label while the label changes. */
+export const WithSteadyWidth: Story = {
+  args: {
+    label: "Mai 2026",
+    labelChoices: ["Mai 2026", "September 2026", "Dezember 2026"],
+  },
+  play: async ({ canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: "Mai 2026" });
+    await expect(button).toBeVisible();
+  },
+};
