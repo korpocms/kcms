@@ -63,6 +63,21 @@ export const Changed: Story = {
   },
 };
 
+// The button shows a value; the panel is named for what it changes.
+export const WithPanelLabel: Story = {
+  args: {
+    appearance: "secondary",
+    label: "Letzte 7 Tage",
+    panelLabel: "Zeitraum",
+    isOpen: true,
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const panels = await body.findAllByRole("dialog", { name: "Zeitraum" });
+    await expect(panels.length).toBeGreaterThan(0);
+  },
+};
+
 // Room for two columns; on a phone the panel spans the screen.
 export const Wide: Story = {
   args: {

@@ -9,6 +9,7 @@ import {
   ChevronUp,
   ChevronsUpDown,
   CircleExclamationPoint,
+  Clock,
   Ellipsis,
   Download,
   House,
@@ -81,6 +82,7 @@ export const glyphs: {
   readonly sliders: IconGlyph;
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
+  readonly clock: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -112,6 +114,7 @@ export const glyphs: {
   sliders: glyph("sliders", SlidersHorizontal),
   menu: glyph("menu", Menu),
   close: glyph("close", X),
+  clock: glyph("clock", Clock),
 };
 
 /**

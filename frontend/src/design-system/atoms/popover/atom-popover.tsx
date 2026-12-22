@@ -20,7 +20,8 @@ import type { PopoverWidthRole } from "./roles/popover-width-role.ts";
 /**
  * A primary button with a glyph and a chevron that opens a panel below
  * it, such as a form to decide on the shown record. The label names the
- * button and the panel. The caller controls whether it is open: Escape
+ * button and the panel; with panelLabel, the panel is named apart, such
+ * as when the button shows a value, not what it is for. The caller controls whether it is open: Escape
  * and a press outside call onOpenChange with false, and focus returns to
  * the button when it closes. With labelChoices, every label the button
  * may show, it keeps the width of the widest, so it does not jump while
@@ -30,6 +31,7 @@ import type { PopoverWidthRole } from "./roles/popover-width-role.ts";
  */
 export function AtomPopover(props: {
   label: string;
+  panelLabel?: string;
   labelChoices?: readonly string[];
   appearance?: PopoverAppearanceRole;
   width?: PopoverWidthRole;
@@ -58,7 +60,7 @@ export function AtomPopover(props: {
         className={popoverWidths[props.width ?? "narrow"]}
         placement="bottom end"
       >
-        <Dialog className={dialog} aria-label={props.label}>
+        <Dialog className={dialog} aria-label={props.panelLabel ?? props.label}>
           {props.children}
         </Dialog>
       </Popover>
