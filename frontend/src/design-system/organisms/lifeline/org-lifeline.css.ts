@@ -66,6 +66,35 @@ export const markers = styleVariants({
   neutral: [marker, { borderColor: vars.color.outlineSubtle }],
 });
 
+// Today: a filled dot on the line and a rule across, like the now line of
+// a calendar, so upcoming entries stand apart from past ones.
+export const nowRail = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
+  inlineSize: vars.size.interaction.regular,
+});
+
+export const nowDot = style({
+  inlineSize: vars.size.icon.s,
+  blockSize: vars.size.icon.s,
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.color.primary,
+});
+
+export const nowBody = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.stack.regular,
+  paddingBlockEnd: vars.space.element.relaxed,
+  "::after": {
+    content: "''",
+    flex: 1,
+    borderBlockStart: `${vars.border.width.strong} solid ${vars.color.primary}`,
+  },
+});
+
 export const body = style({
   display: "flex",
   flexDirection: "column",

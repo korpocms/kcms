@@ -129,3 +129,12 @@ export const Empty: Story = {
     await expect(canvas.getAllByText("Noch keine Einträge.")[0]).toBeVisible();
   },
 };
+
+export const WithToday: Story = {
+  args: { now: { label: "Heute · 22. Dezember 2026", position: 2 } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Heute · 22. Dezember 2026")[0],
+    ).toBeVisible();
+  },
+};

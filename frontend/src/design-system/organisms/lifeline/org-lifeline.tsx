@@ -12,6 +12,9 @@ import {
   line,
   list,
   markers,
+  nowBody,
+  nowDot,
+  nowRail,
   rail,
   section,
   titleRow,
@@ -40,14 +43,18 @@ export type LifelineEntry = {
  * A titled card with steps along one vertical line, in the order given,
  * such as the path of a member through the association. With filter, a
  * filter menu at the end of the title row chooses which steps show.
- * emptyText shows while there are none.
+ * With now, a marked row for today sits before the entry at its position,
+ * such as between upcoming and past steps. emptyText shows while there
+ * are no entries.
  */
 export function OrgLifeline(props: {
   title: string;
   entries: readonly LifelineEntry[];
   emptyText: string;
   filter?: ComponentProps<typeof AtomFilterMenu>;
+  now?: { readonly label: string; readonly position: number };
 }): ReactElement {
+  const now = props.now;
   return (
     <section className={section}>
       <div className={header}>
@@ -58,7 +65,8 @@ export function OrgLifeline(props: {
         <AtomText text={props.emptyText} font="body" color="muted" />
       ) : (
         <ol className={list}>
-          {props.entries.map((item) => (
+          {props.entries.map((item, index) => [
+            index === now?.position && <NowRow key="now" label={now.label} />,
             <li key={item.id} className={entry}>
               <div className={rail}>
                 <div className={markers[item.tone]}>
@@ -90,11 +98,28 @@ export function OrgLifeline(props: {
                   <AtomText text={item.detail} font="body" color="muted" />
                 )}
               </div>
-            </li>
-          ))}
+            </li>,
+          ])}
+          {now?.position === props.entries.length && (
+            <NowRow label={now.label} />
+          )}
         </ol>
       )}
     </section>
+  );
+}
+
+function NowRow(props: { label: string }): ReactElement {
+  return (
+    <li className={entry}>
+      <div className={nowRail}>
+        <div className={nowDot} />
+        <div className={line} />
+      </div>
+      <div className={nowBody}>
+        <AtomText text={props.label} font="label" color="primary" />
+      </div>
+    </li>
   );
 }
 
