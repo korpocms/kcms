@@ -83,3 +83,5 @@ and link to its replacement.
     --- Groups and Access to Objects
 -   [037_events_and_calendar_feeds.md](./037_events_and_calendar_feeds.md)
     --- Events and Calendar Feeds
+-   [038_hidden_records_answer_as_missing.md](./038_hidden_records_answer_as_missing.md)
+    --- Hidden Records Answer as Missing

@@ -10,7 +10,8 @@
     [019_persistent_installation_storage.md](./019_persistent_installation_storage.md);
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [029_spec_first_api.md](./029_spec_first_api.md);
-    [030_session_and_login.md](./030_session_and_login.md)
+    [030_session_and_login.md](./030_session_and_login.md);
+    [038_hidden_records_answer_as_missing.md](./038_hidden_records_answer_as_missing.md)
 
 ## Context
 
@@ -104,7 +105,7 @@ HTTP status codes describe technical outcomes:
 | --- | --- |
 | `400` | The body is not valid JSON or does not match the request schema. |
 | `401` | The operation needs a session and there is none. |
-| `403` | The principal lacks the permission (ADR 027) or the `Origin` check fails (ADR 030). |
+| `403` | The principal lacks the permission for the operation (ADR 027) or the `Origin` check fails (ADR 030). A record the caller may not see answers like a missing one instead (ADR 038). |
 | `404` | The operation or its version does not exist. |
 | `405` | The method is not `POST`. |
 | `413` | The body is too large. |
@@ -224,6 +225,9 @@ rendered by PHP without the API.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Answer hidden records   Project stakeholders
+                          like missing ones (ADR
+                          038)
   2026-12-21              Generate error codes    Project stakeholders
                           into the API models;
                           the domain keeps its
