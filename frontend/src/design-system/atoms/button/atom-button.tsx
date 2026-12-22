@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import { Button } from "react-aria-components";
-import { base, roles, spinner } from "./atom-button.css.ts";
+import { base, glyphOnly, icon, roles, spinner } from "./atom-button.css.ts";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
+import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import type { ButtonRole } from "./roles/button-role.ts";
 import type { ButtonState } from "./state/button-state.ts";
 
@@ -12,6 +14,8 @@ import type { ButtonState } from "./state/button-state.ts";
  * With autoFocus, it takes the focus when it appears, such as Cancel in a
  * confirm dialog. With isFocusableWhenDisabled, a disabled button keeps
  * hover and focus, such as for a tooltip that says why it is disabled.
+ * With glyph, it shows only the glyph, and the label names it for
+ * assistive technology.
  */
 export function AtomButton(props: {
   label: string;
@@ -21,31 +25,42 @@ export function AtomButton(props: {
   type?: "button" | "submit";
   autoFocus?: boolean;
   isFocusableWhenDisabled?: boolean;
+  glyph?: IconGlyph;
 }): ReactElement {
   const state = props.state ?? "enabled";
+  const className = `${base} ${roles[props.appearance ?? "primary"]} ${props.glyph === undefined ? "" : glyphOnly}`;
+  const content =
+    props.glyph === undefined ? (
+      props.label
+    ) : (
+      <svg className={icon} {...glyphSvgProps(props.glyph)} />
+    );
+  const name = props.glyph === undefined ? undefined : props.label;
   if (state === "disabled" && props.isFocusableWhenDisabled === true) {
     // A natively disabled button gets neither hover nor focus.
     return (
       <Button
-        className={`${base} ${roles[props.appearance ?? "primary"]}`}
+        className={className}
         type="button"
         aria-disabled="true"
+        aria-label={name}
       >
-        {props.label}
+        {content}
       </Button>
     );
   }
   return (
     <Button
-      className={`${base} ${roles[props.appearance ?? "primary"]}`}
+      className={className}
       type={props.type ?? "button"}
+      aria-label={name}
       isDisabled={state === "disabled"}
       isPending={state === "pending"}
       onPress={props.onPress}
       autoFocus={props.autoFocus}
     >
       {state === "pending" && <span className={spinner} aria-hidden="true" />}
-      {props.label}
+      {content}
     </Button>
   );
 }
