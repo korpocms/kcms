@@ -48,3 +48,19 @@ export const Editable: Story = {
     await expect(args.action?.onPress).toHaveBeenCalledTimes(1);
   },
 };
+
+export const LinkInNewTab: Story = {
+  args: {
+    links: [
+      {
+        label: "In neuem Tab öffnen",
+        href: "#seite",
+        opensInNewTab: true,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link", { name: "In neuem Tab öffnen" });
+    await expect(link).toHaveAttribute("target", "_blank");
+  },
+};

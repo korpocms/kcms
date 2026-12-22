@@ -26,6 +26,8 @@ export type DataSectionRow = {
 export type DataSectionLink = {
   readonly label: string;
   readonly href: string;
+  /** Opens the page in a new tab, such as a preview of what is edited. */
+  readonly opensInNewTab?: boolean;
 };
 
 /**
@@ -70,7 +72,11 @@ export function OrgDataSection(props: {
         <ul className={linkList}>
           {links.map((link) => (
             <li key={link.href}>
-              <AtomLink label={link.label} href={link.href} />
+              <AtomLink
+                label={link.label}
+                href={link.href}
+                opensInNewTab={link.opensInNewTab}
+              />
             </li>
           ))}
         </ul>
