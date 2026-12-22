@@ -36,6 +36,18 @@ in a referrer; the page removes it from the address bar as soon as it
 opens. The main address is the first origin the installation is
 configured with, never the address a request happened to use.
 
+Administrators set the main address by hand in Konfiguration ›
+Allgemein, in the field "Hauptadresse": the address members use to open
+KCMS, such as `https://verbindung.example`. It needs https unless KCMS
+runs on the administrator's own machine. "Weitere Adressen" lists other
+addresses under which KCMS is reached, such as an old domain. Once
+addresses are entered, KCMS accepts changes only through them, so a list
+without the address the administrator is using is refused. While the
+main address is empty, links cannot be mailed: invitations and
+"Passwort vergessen" report that mail is unavailable, while a link shown
+in the account administration still works, because the browser that
+shows it completes the address.
+
 The page checks the link without using it up and shows "Passwort
 festlegen für <Name> (<E-Mail-Adresse>)". Its heading is "Willkommen –
 lege dein Passwort fest" for an account without a password and "Neues
@@ -156,6 +168,9 @@ default Europe/Berlin.
   "Einladung erneut senden", "Passwort vergessen", and the password page.
 - Deferred:
   - the association's name as a required step of the setup wizard
+    ("Name der Verbindung im Setup-Assistenten")
+  - recording the main address automatically during setup
+    ("Hauptadresse automatisch beim Setup erfassen")
   - "Passwort ändern" for a logged-in member
   - a page with the log of sent mails
   - notifications to handlers about new registration requests

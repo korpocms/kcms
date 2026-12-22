@@ -203,6 +203,15 @@ Proposed overnight, pending review:
     (ADR 025). While no
     generation is recorded, the release ID is the generation. The update
     pause of ADR 018 is the file `tmp/update-pause.php`.
+-   **Origins:** the `origins` of `config/instance.php` are the
+    addresses under which members reach the instance, such as
+    `https://verbindung.example`; the first is the main address, which
+    links in mails use (ADR 030). Administrators edit them in
+    Konfiguration › Allgemein ("Hauptadresse" and "Weitere Adressen"),
+    which writes the list through `InstallationConfiguration` and keeps
+    the file's other entries. No installation step writes them yet;
+    while the list is empty, the instance accepts the origin each
+    request is sent to, and link mails cannot be sent.
 -   **Reading:** the application never includes a configuration file.
     Core `Configuration` parses the returned array literal instead, as
     ARCH-10 allows includes only for plugin discovery, so a tampered
@@ -253,6 +262,9 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Edit the origins in     Project stakeholders
+                          Konfiguration ›
+                          Allgemein
   2026-12-21              Add the setup state     Project stakeholders
                           file (proposed
                           overnight, pending

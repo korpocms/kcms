@@ -181,6 +181,18 @@ Adopt option 3.
 -   In addition, the backend rejects every request whose method is not
     `GET`, `HEAD`, or `OPTIONS` if its `Origin` header is missing or not
     one of the instance's origins.
+-   The instance's origins are the `origins` of `config/instance.php`
+    (ADR 019), compared with lower-case scheme and host and without the
+    default port. While none are stored, the origin the request was sent
+    to (scheme and Host header) is the only one accepted. Administrators
+    edit them in Konfiguration › Allgemein, which needs
+    `association.settings.manage`. Each is an http or https origin
+    without a path, the first ("Hauptadresse") needs https unless its
+    host is `localhost`, `127.0.0.1`, or `[::1]`, none repeats, and there
+    are at most 10. Because a stored list makes the check strict, saving
+    a list that leaves out the origin of the saving request is refused:
+    it would lock the administrator out. Saving an empty list returns to
+    accepting the request's own origin.
 -   `GET` requests never change state.
 
 ### Brute force
@@ -321,6 +333,8 @@ Proposed overnight, pending review:
     bar at once and posts it to the API. While no origin is configured,
     the API returns the path alone, which the browser that shows the
     link completes with its own origin; such a link cannot be mailed.
+    Link mails therefore need the Hauptadresse in Konfiguration ›
+    Allgemein.
 -   **Issuing links:** issuing a link for an account needs
     `access.passwordLinks.issue`, which implies `access.users.manage`
     and can be granted to groups. A link for an administrator's account
@@ -384,6 +398,11 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Edit the origins in     Project stakeholders
+                          Konfiguration ›
+                          Allgemein; refuse a
+                          list without the saving
+                          request's origin
   2026-12-22              Define password links:  Project stakeholders
                           one live link per
                           account, lifetimes,
