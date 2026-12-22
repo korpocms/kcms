@@ -22,6 +22,17 @@ export const sidebar = style({
   maxBlockSize: vars.size.page.minHeight,
   overflowY: "auto",
   padding: vars.space.screen.compact,
+  // Beside the content the sidebar stays in view, so the navigation is
+  // reachable on pages that load endlessly upward. 30rem is twice the
+  // sidebar width, where the content stops wrapping under it.
+  "@media": {
+    "(min-width: 30rem)": {
+      position: "sticky",
+      insetBlockStart: 0,
+      alignSelf: "flex-start",
+      blockSize: vars.size.page.minHeight,
+    },
+  },
 });
 
 export const brand = style({
