@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { OrgPageHeader } from "./org-page-header.tsx";
 
 const meta = {
@@ -52,4 +53,18 @@ export const TitleOnly: Story = {
 export const Narrow: Story = {
   args: Full.args,
   parameters: { screenshot: { widths: [390, 1280] } },
+};
+
+/** Controls such as a view switch sit at the end of the row. */
+export const WithControls: Story = {
+  args: {
+    title: "Veranstaltungen",
+    description: "WS 2026/27",
+    controls: <AtomButton label="Heute" appearance="secondary" />,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Heute" })[0],
+    ).toBeVisible();
+  },
 };
