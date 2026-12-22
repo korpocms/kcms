@@ -6,6 +6,7 @@ namespace Kcms\Core\Mail\PublicApi;
 
 use Kcms\Core\Mail\Internal\PhpMailerTransport;
 use Kcms\Core\Mail\Internal\SendSmtpFailure;
+use Kcms\Core\Mail\Internal\SmtpBulkMessage;
 use Kcms\Core\Mail\Internal\SmtpMessage;
 use Kcms\Core\Mail\Internal\SmtpSecurity;
 use Kcms\Core\Mail\Internal\SmtpServer;
@@ -24,17 +25,7 @@ final readonly class SmtpTransport implements Transport
     public function deliver(MailSettings $settings, OutgoingMail $mail): ?DeliverMailFailure
     {
         $failure = new PhpMailerTransport($this->logger)->send(
-            new SmtpServer(
-                $settings->host,
-                $settings->port,
-                match ($settings->encryption) {
-                    MailEncryption::None => SmtpSecurity::Plain,
-                    MailEncryption::StartTls => SmtpSecurity::StartTls,
-                    MailEncryption::Tls => SmtpSecurity::Tls,
-                },
-                $settings->username,
-                $settings->password,
-            ),
+            self::server($settings),
             new SmtpMessage(
                 $mail->senderAddress,
                 $mail->senderName ?? '',
@@ -42,11 +33,62 @@ final readonly class SmtpTransport implements Transport
                 $mail->recipient->name ?? '',
                 $mail->subject,
                 $mail->body,
-                array_map(static fn (MailHeader $header): array => [$header->name, $header->value], $mail->headers),
+                self::headers($mail->headers),
             ),
         );
 
         return $failure instanceof SendSmtpFailure ? new DeliverMailFailure(self::step($failure->step), $failure->smtpCode) : null;
+    }
+
+    /**
+     * @param int<1, max> $batchSize
+     */
+    #[\NoDiscard]
+    public function deliverBulk(MailSettings $settings, OutgoingBulkMail $mail, int $batchSize): BulkDelivery
+    {
+        $recipients = array_map(static fn (Recipient $recipient): array => [$recipient->address, $recipient->name ?? ''], $mail->recipients);
+        $delivery = new PhpMailerTransport($this->logger)->sendBulk(
+            self::server($settings),
+            new SmtpBulkMessage(
+                $mail->senderAddress,
+                $mail->senderName ?? '',
+                $mail->replyTo->address,
+                $mail->replyTo->name ?? '',
+                array_chunk($recipients, $batchSize),
+                $mail->subject,
+                $mail->body,
+                array_map(static fn (MailAttachment $attachment): array => [$attachment->name, $attachment->mediaType, $attachment->content], $mail->attachments),
+                self::headers($mail->headers),
+            ),
+        );
+        $failure = $delivery->failure;
+
+        return new BulkDelivery($delivery->batchesDelivered, null === $failure ? null : new DeliverMailFailure(self::step($failure->step), $failure->smtpCode));
+    }
+
+    private static function server(MailSettings $settings): SmtpServer
+    {
+        return new SmtpServer(
+            $settings->host,
+            $settings->port,
+            match ($settings->encryption) {
+                MailEncryption::None => SmtpSecurity::Plain,
+                MailEncryption::StartTls => SmtpSecurity::StartTls,
+                MailEncryption::Tls => SmtpSecurity::Tls,
+            },
+            $settings->username,
+            $settings->password,
+        );
+    }
+
+    /**
+     * @param list<MailHeader> $headers
+     *
+     * @return list<array{string, string}>
+     */
+    private static function headers(array $headers): array
+    {
+        return array_map(static fn (MailHeader $header): array => [$header->name, $header->value], $headers);
     }
 
     private static function step(SmtpStep $step): DeliveryStep

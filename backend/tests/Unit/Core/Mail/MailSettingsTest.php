@@ -49,6 +49,18 @@ final class MailSettingsTest extends TestCase
         yield 'sender without a domain' => [['smtp.verein.example', 587, '', '', 'kcms'], MailSettingsInvalid::SenderAddressInvalid];
     }
 
+    public function testTheBatchSizeLiesBetweenOneAndFiveHundred(): void
+    {
+        $parse = static fn (int $batchSize): mixed => MailSettings::parse('smtp.verein.example', 587, MailEncryption::StartTls, '', '', 'kcms@verein.example', [], $batchSize);
+
+        self::assertSame(MailSettingsInvalid::BatchSizeInvalid, $parse(0));
+        self::assertSame(MailSettingsInvalid::BatchSizeInvalid, $parse(501));
+        self::assertSame(1, MailFixtures::settings(batchSize: 1)->batchSize);
+        self::assertSame(500, MailFixtures::settings(batchSize: 500)->batchSize);
+        self::assertSame(50, MailFixtures::settings()->batchSize);
+        self::assertSame(120, MailFixtures::settings(batchSize: 120)->withPasswordOf(null)->batchSize);
+    }
+
     public function testThePasswordOfOtherSettingsCanBeKept(): void
     {
         $kept = MailFixtures::settings('', host: 'smtp2.verein.example')->withPasswordOf(MailFixtures::settings('s3cret'));
