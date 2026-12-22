@@ -25,6 +25,7 @@ use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
@@ -71,10 +72,11 @@ final class MembersFacade
     private ?MembersAssembly $assembly = null;
 
     /**
-     * @param list<MemberFieldProvider>    $fieldProviders    the fields other features keep about members
-     * @param null|AccountDirectory        $accounts          the accounts members can be linked to; none without it
-     * @param null|string                  $photoDirectory    where the photos of members are stored; without it photos are unavailable
-     * @param list<MemberDeletionListener> $deletionListeners the features that delete their data of a deleted member
+     * @param list<MemberFieldProvider>    $fieldProviders          the fields other features keep about members
+     * @param null|AccountDirectory        $accounts                the accounts members can be linked to; none without it
+     * @param null|string                  $photoDirectory          where the photos of members are stored; without it photos are unavailable
+     * @param list<MemberDeletionListener> $deletionListeners       the features that delete their data of a deleted member
+     * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status, in its transaction
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -85,6 +87,7 @@ final class MembersFacade
         private readonly ?AccountDirectory $accounts = null,
         private readonly ?string $photoDirectory = null,
         private readonly array $deletionListeners = [],
+        private readonly array $statusDeletionListeners = [],
     ) {}
 
     /**
@@ -1019,6 +1022,11 @@ final class MembersFacade
         return $statuses instanceof ServiceStatusesFailure ? ReorderStatusesUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
     }
 
+    /**
+     * Deletes a status no member has ever had. The status deletion
+     * listeners remove what other features keep about it in the same
+     * transaction; if one fails, the status is kept.
+     */
     #[\NoDiscard]
     public function deleteStatus(string $id): ?DeleteStatusFailure
     {
@@ -1032,6 +1040,7 @@ final class MembersFacade
             null => null,
             ServiceDeleteStatusFailure::UnknownStatus => DeleteStatusRefused::UnknownStatus,
             ServiceDeleteStatusFailure::StatusInUse => DeleteStatusRefused::StatusInUse,
+            ServiceDeleteStatusFailure::ListenerFailed => DeleteStatusRefused::ListenerFailed,
             ServiceDeleteStatusFailure::DatabaseFailed => DeleteStatusRefused::DatabaseFailed,
         };
     }
@@ -1119,6 +1128,6 @@ final class MembersFacade
 
     private function assembly(): MembersAssembly
     {
-        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '');
+        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '', $this->statusDeletionListeners);
     }
 }

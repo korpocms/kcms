@@ -41,7 +41,7 @@ final readonly class StatusesDeleteController implements OperationHandler
                 $refused instanceof DeleteStatusRefused => match ($refused) {
                     DeleteStatusRefused::UnknownStatus => MembersModel::unknownStatus(),
                     DeleteStatusRefused::StatusInUse => MembersModel::statusInUse(),
-                    DeleteStatusRefused::DatabaseFailed => Problem::internalError(),
+                    DeleteStatusRefused::ListenerFailed, DeleteStatusRefused::DatabaseFailed => Problem::internalError(),
                 },
             };
 

@@ -682,6 +682,8 @@ final class Kernel implements Entry
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
+            // The features that remove their data of a deleted status; none yet.
+            [],
         );
     }
 

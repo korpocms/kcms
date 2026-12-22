@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletedFailure;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
@@ -13,6 +15,8 @@ use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
+use Kcms\Features\Members\Domain\Ports\BeginTransactionFailure;
+use Kcms\Features\Members\Domain\Ports\CommitTransactionFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -34,16 +38,24 @@ use Kcms\Features\Members\Domain\Ports\SaveStatusFailure as StoreSaveStatusFailu
 use Kcms\Features\Members\Domain\Ports\StatusChangesBetweenFailure as StoreStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure as StoreStatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
+use Kcms\Features\Members\Domain\Ports\Transaction;
 use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure as StoreUpdateStatusChangeFailure;
+use Psr\Log\LoggerInterface;
 
 /**
  * Members, their status history, and the statuses (PRD 005).
  */
 final readonly class MemberService
 {
+    /**
+     * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status
+     */
     public function __construct(
         private MemberStore $store,
         private Clock $clock,
+        private Transaction $transaction,
+        private LoggerInterface $logger,
+        private array $statusDeletionListeners = [],
     ) {}
 
     /**
@@ -438,7 +450,49 @@ final readonly class MemberService
             return DeleteStatusFailure::StatusInUse;
         }
 
-        return $this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure ? DeleteStatusFailure::DatabaseFailed : null;
+        if ($this->transaction->begin() instanceof BeginTransactionFailure) {
+            return DeleteStatusFailure::DatabaseFailed;
+        }
+        $committed = false;
+
+        try {
+            $failure = $this->deleteStatusInTransaction($id);
+            if (null !== $failure) {
+                return $failure;
+            }
+            if ($this->transaction->commit() instanceof CommitTransactionFailure) {
+                return DeleteStatusFailure::DatabaseFailed;
+            }
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $this->transaction->rollBack();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Deletes the status row, then tells the listeners, which write in the
+     * same transaction. The first failing listener stops the deletion.
+     */
+    #[\NoDiscard]
+    private function deleteStatusInTransaction(string $id): ?DeleteStatusFailure
+    {
+        if ($this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure) {
+            return DeleteStatusFailure::DatabaseFailed;
+        }
+        foreach ($this->statusDeletionListeners as $listener) {
+            $failure = $listener->statusDeleted($id);
+            if ($failure instanceof StatusDeletedFailure) {
+                $this->logger->error('Data of a status not removed, so the status is kept', ['failure' => $failure, 'status' => $id]);
+
+                return DeleteStatusFailure::ListenerFailed;
+            }
+        }
+
+        return null;
     }
 
     #[\NoDiscard]
