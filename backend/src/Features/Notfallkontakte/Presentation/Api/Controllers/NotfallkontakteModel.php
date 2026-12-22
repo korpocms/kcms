@@ -49,6 +49,11 @@ final class NotfallkontakteModel
         return Problem::businessError(NotfallkontakteErrorCode::UnknownMember->value, 'No member has this ID.');
     }
 
+    public static function tooManyContacts(): Problem
+    {
+        return Problem::businessError(NotfallkontakteErrorCode::TooManyContacts->value, 'A member has at most 20 emergency contacts.');
+    }
+
     public static function nameMissing(): Problem
     {
         return Problem::businessError(NotfallkontakteErrorCode::NameMissing->value, 'Every emergency contact needs a name.');

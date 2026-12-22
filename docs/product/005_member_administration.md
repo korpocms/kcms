@@ -289,7 +289,7 @@ changing the own and everyone's Bierfamilie.
 
 ### Notfallkontakte are a feature of their own
 
-Each member can record any number of emergency contacts with name,
+Each member can record up to 20 emergency contacts with name,
 phone, e-mail, and a comment. They have their own table and their own
 permissions: the person always sees and edits their own; others need
 "Notfallkontakte ansehen" or "Notfallkontakte bearbeiten".

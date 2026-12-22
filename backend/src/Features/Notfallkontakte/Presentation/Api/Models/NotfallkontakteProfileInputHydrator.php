@@ -88,6 +88,10 @@ final class NotfallkontakteProfileInputHydrator
                         $contactsValue[] = $element1;
                     }
                 }
+                if (count($input['contacts']) > 20) {
+                    $violations[] = new RequestViolation($pointer.'/contacts', 'must contain at most 20 items');
+                    $valid = false;
+                }
             } else {
                 $violations[] = new RequestViolation($pointer.'/contacts', 'must be an array');
                 $valid = false;

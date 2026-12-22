@@ -194,7 +194,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["NotfallkontakteForbiddenOrNotPermitted"];
-      /** @description NotfallkontakteErrorCode NameMissing: a contact has no name. TooLong: a name is longer than 200 characters, a phone number than 50, an e-mail address than 254, or a comment than 500. EmailMalformed: an e-mail address is not one. UnknownContact: an ID is not one of the member's contacts, or is given twice. */
+      /** @description NotfallkontakteErrorCode NameMissing: a contact has no name. TooLong: a name is longer than 200 characters, a phone number than 50, an e-mail address than 254, or a comment than 500. EmailMalformed: an e-mail address is not one. UnknownContact: an ID is not one of the member's contacts, or is given twice. UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). TooManyContacts: more than 20 contacts. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

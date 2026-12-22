@@ -131,6 +131,7 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
         self::assertSame(SaveContactsRefused::NameMissing, $facade->saveContacts($this->own, [new ContactInput(null, ' ', null, null, null)]));
         self::assertSame(SaveContactsRefused::TooLong, $facade->saveContacts($this->own, [new ContactInput(null, 'Anna', str_repeat('1', 51), null, null)]));
         self::assertSame(SaveContactsRefused::EmailMalformed, $facade->saveContacts($this->own, [new ContactInput(null, 'Anna', null, 'keine-adresse', null)]));
+        self::assertSame(SaveContactsRefused::TooManyContacts, $facade->saveContacts($this->own, array_fill(0, 21, new ContactInput(null, 'Anna', null, null, null))));
         self::assertSame(SaveContactsRefused::UnknownContact, $facade->saveContacts($this->own, [new ContactInput($other->contacts[0]->id, 'Geklaut', null, null, null)]), 'The ID of another member\'s contact is refused.');
 
         $after = $facade->profile($this->own);
@@ -144,6 +145,7 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
         $viewer = $this->facade([...self::alwaysGranted(), 'notfallkontakte.view']);
 
         self::assertSame(ProfileRefused::UnknownMember, $viewer->profile('no-such-member'));
+        self::assertSame(SaveContactsRefused::UnknownMember, $this->facade(['notfallkontakte.manage', 'notfallkontakte.view'])->saveContacts('no-such-member', [new ContactInput(null, 'Anna', null, null, null)]));
         self::assertSame(ProfileRefused::UnknownMember, $viewer->profile($this->other), 'Who left needs members.view.');
         self::assertInstanceOf(ContactsProfileView::class, $this->facade([...self::alwaysGranted(), 'notfallkontakte.view', 'members.view'])->profile($this->other));
     }

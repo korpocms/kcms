@@ -11,13 +11,15 @@ use Kcms\Features\Notfallkontakte\Domain\Ports\ContactStore;
 use Kcms\Features\Notfallkontakte\Domain\Ports\ReplaceContactsFailure;
 
 /**
- * The emergency contacts of members. A contact has a name of at most 200
- * characters, and optionally a phone number of at most 50, an e-mail
- * address of at most 254, and a comment of at most 500. Values are
- * trimmed; an empty optional value is none.
+ * The emergency contacts of members, at most MAX_CONTACTS each. A contact
+ * has a name of at most 200 characters, and optionally a phone number of
+ * at most 50, an e-mail address of at most 254, and a comment of at most
+ * 500. Values are trimmed; an empty optional value is none.
  */
 final readonly class Contacts
 {
+    public const int MAX_CONTACTS = 20;
+
     private const int MAX_NAME = 200;
 
     private const int MAX_PHONE = 50;
@@ -48,6 +50,9 @@ final readonly class Contacts
     #[\NoDiscard]
     public function replace(string $memberRef, array $drafts): ?ReplaceFailure
     {
+        if (count($drafts) > self::MAX_CONTACTS) {
+            return ReplaceFailure::TooManyContacts;
+        }
         $current = $this->store->ofMember($memberRef);
         if ($current instanceof ContactsOfMemberFailure) {
             return ReplaceFailure::DatabaseFailed;

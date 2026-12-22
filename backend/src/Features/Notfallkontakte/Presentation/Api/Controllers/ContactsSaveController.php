@@ -45,11 +45,13 @@ final readonly class ContactsSaveController implements OperationHandler
             $problem = match (true) {
                 $profile instanceof SaveContactsDenied => Problem::permissionDenied($profile->principalIsAnonymous),
                 $profile instanceof SaveContactsRefused => match ($profile) {
+                    SaveContactsRefused::UnknownMember => NotfallkontakteModel::unknownMember(),
+                    SaveContactsRefused::TooManyContacts => NotfallkontakteModel::tooManyContacts(),
                     SaveContactsRefused::NameMissing => NotfallkontakteModel::nameMissing(),
                     SaveContactsRefused::TooLong => NotfallkontakteModel::tooLong(),
                     SaveContactsRefused::EmailMalformed => NotfallkontakteModel::emailMalformed(),
                     SaveContactsRefused::UnknownContact => NotfallkontakteModel::unknownContact(),
-                    SaveContactsRefused::RandomnessFailed, SaveContactsRefused::DatabaseFailed => Problem::internalError(),
+                    SaveContactsRefused::RandomnessFailed, SaveContactsRefused::DatabaseFailed, SaveContactsRefused::MembersUnavailable => Problem::internalError(),
                 },
             };
 

@@ -16,4 +16,5 @@ enum NotfallkontakteErrorCode: int
     case EmailMalformed = 3;
     case UnknownContact = 4;
     case UnknownMember = 5;
+    case TooManyContacts = 6;
 }

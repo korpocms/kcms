@@ -6,6 +6,12 @@ namespace Kcms\Features\Notfallkontakte\Domain\PublicApi;
 
 enum SaveContactsRefused implements SaveContactsFailure
 {
+    /** No member has this ID, or the caller may not see the member (ADR 039). */
+    case UnknownMember;
+
+    /** More than 20 contacts. */
+    case TooManyContacts;
+
     /** A contact has no name. */
     case NameMissing;
 
@@ -26,4 +32,7 @@ enum SaveContactsRefused implements SaveContactsFailure
 
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
+
+    /** The feature that owns members could not read them. */
+    case MembersUnavailable;
 }

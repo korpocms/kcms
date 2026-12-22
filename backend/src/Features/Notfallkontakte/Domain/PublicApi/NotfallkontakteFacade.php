@@ -58,7 +58,8 @@ final class NotfallkontakteFacade
     }
 
     /**
-     * Replaces all of the member's contacts with these, in this order.
+     * Replaces all of the member's contacts with at most 20 others, in
+     * their order.
      * Contacts with an ID keep it; the member's contacts left out are
      * removed.
      *
@@ -72,12 +73,17 @@ final class NotfallkontakteFacade
         if (null !== $denied) {
             return new SaveContactsDenied($denied->principalIsAnonymous);
         }
+        $visible = $this->members->isVisible($memberRef);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? SaveContactsRefused::MembersUnavailable : SaveContactsRefused::UnknownMember;
+        }
         $refused = $this->assembly()->contacts()->replace($memberRef, array_map(
             static fn (ContactInput $input): ContactDraft => new ContactDraft($input->id, $input->name, $input->phone, $input->email, $input->comment),
             $contacts,
         ));
         if (null !== $refused) {
             return match ($refused) {
+                ReplaceFailure::TooManyContacts => SaveContactsRefused::TooManyContacts,
                 ReplaceFailure::NameMissing => SaveContactsRefused::NameMissing,
                 ReplaceFailure::TooLong => SaveContactsRefused::TooLong,
                 ReplaceFailure::EmailMalformed => SaveContactsRefused::EmailMalformed,

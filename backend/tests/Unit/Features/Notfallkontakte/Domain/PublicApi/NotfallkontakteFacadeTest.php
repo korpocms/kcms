@@ -75,6 +75,7 @@ final class NotfallkontakteFacadeTest extends TestCase
 
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
         self::assertSame(SaveContactsRefused::DatabaseFailed, $facade->saveContacts('m-1', [new ContactInput(null, 'Anna', null, null, null)]));
+        self::assertSame(SaveContactsRefused::TooManyContacts, $facade->saveContacts('m-1', array_fill(0, 21, new ContactInput(null, 'Anna', null, null, null))), 'The count is checked before the database.');
     }
 
     public function testAHiddenMemberIsUnknown(): void
@@ -83,6 +84,8 @@ final class NotfallkontakteFacadeTest extends TestCase
 
         self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
         self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-broken'));
+        self::assertSame(SaveContactsRefused::UnknownMember, $facade->saveContacts('m-hidden', []));
+        self::assertSame(SaveContactsRefused::MembersUnavailable, $facade->saveContacts('m-broken', []));
     }
 
     public function testTheOwnPermissionCoversOnlyTheOwnMember(): void

@@ -8,6 +8,9 @@ use Kcms\Core\Result\PublicApi\Failure;
 
 enum ReplaceFailure implements Failure
 {
+    /** More than the limit of contacts. */
+    case TooManyContacts;
+
     /** A contact has no name. */
     case NameMissing;
 

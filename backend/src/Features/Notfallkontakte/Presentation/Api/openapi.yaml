@@ -60,7 +60,7 @@ paths:
           $ref: "#/components/responses/NotfallkontakteForbiddenOrNotPermitted"
         "422":
           description: >-
-            NotfallkontakteErrorCode NameMissing: a contact has no name. TooLong: a name is longer than 200 characters, a phone number than 50, an e-mail address than 254, or a comment than 500. EmailMalformed: an e-mail address is not one. UnknownContact: an ID is not one of the member's contacts, or is given twice.
+            NotfallkontakteErrorCode NameMissing: a contact has no name. TooLong: a name is longer than 200 characters, a phone number than 50, an e-mail address than 254, or a comment than 500. EmailMalformed: an e-mail address is not one. UnknownContact: an ID is not one of the member's contacts, or is given twice. UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). TooManyContacts: more than 20 contacts.
           content:
             application/problem+json:
               schema:
@@ -97,12 +97,14 @@ components:
         - 3
         - 4
         - 5
+        - 6
       x-enum-varnames:
         - NameMissing
         - TooLong
         - EmailMalformed
         - UnknownContact
         - UnknownMember
+        - TooManyContacts
     NotfallkontakteProfileReference:
       type: object
       description: Names the member whose emergency contacts to load.
@@ -124,6 +126,7 @@ components:
           maxLength: 36
         contacts:
           type: array
+          maxItems: 20
           items:
             type: object
             description: One contact. The server trims the values; an empty optional value is none.
