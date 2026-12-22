@@ -61,3 +61,44 @@ export const Disabled: Story = {
     }
   },
 };
+
+export const Multiple: Story = {
+  args: {
+    label: "Dateien auswählen",
+    accept: "any",
+    isMultiple: true,
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByLabelText("Dateien auswählen");
+    await expect(field).toHaveAttribute("multiple");
+    await userEvent.upload(field as HTMLElement, [
+      new File(["a"], "programm.pdf", { type: "application/pdf" }),
+      new File(["b"], "plakat.png", { type: "image/png" }),
+    ]);
+    await expect(args.onSelect).toHaveBeenCalledWith([
+      expect.objectContaining({ name: "programm.pdf" }),
+      expect.objectContaining({ name: "plakat.png" }),
+    ]);
+  },
+};
+
+export const Inline: Story = {
+  args: { label: "auswählen", appearance: "inline", isMultiple: true },
+};
+
+export const SecondaryDisabled: Story = {
+  args: { label: "Foto hochladen", state: "disabled" },
+  play: async ({ canvas }) => {
+    const [field] = canvas.getAllByLabelText("Foto hochladen");
+    await expect(field).toBeDisabled();
+  },
+};
+
+export const InlineDisabled: Story = {
+  args: {
+    label: "auswählen",
+    appearance: "inline",
+    isMultiple: true,
+    state: "disabled",
+  },
+};

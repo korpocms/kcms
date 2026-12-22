@@ -10,8 +10,8 @@ const meta = {
     pickLabel: "auswählen",
     dropText: "Loslassen zum Anhängen",
     limit: "höchstens 10 Dateien, zusammen 10 MB",
-    accept: "application/pdf,image/*",
-    onFiles: fn(),
+    accept: "any",
+    onAdd: fn(),
   },
 } satisfies Meta<typeof MolDropZone>;
 
@@ -35,12 +35,12 @@ export const Idle: Story = {
   play: async ({ args, canvas }) => {
     const [field] = canvas.getAllByLabelText("auswählen");
     await userEvent.upload(field as HTMLElement, [programme]);
-    await expect(args.onFiles).toHaveBeenCalledWith([programme]);
+    await expect(args.onAdd).toHaveBeenCalledWith([programme]);
   },
 };
 
 export const WithoutLimit: Story = {
-  args: { limit: undefined },
+  args: { limit: undefined, accept: "images" },
 };
 
 export const DragOver: Story = {
@@ -62,7 +62,7 @@ export const Dropped: Story = {
     drag("dragenter", zone, [programme]);
     drag("dragover", zone, [programme]);
     drag("drop", zone, [programme]);
-    await expect(args.onFiles).toHaveBeenCalledTimes(1);
+    await expect(args.onAdd).toHaveBeenCalledTimes(1);
     await expect(
       canvas.queryByText("Loslassen zum Anhängen"),
     ).not.toBeInTheDocument();
@@ -77,7 +77,7 @@ export const Disabled: Story = {
     const [text] = canvas.getAllByText("Dateien hierher ziehen oder");
     drag("dragenter", text as Element, [programme]);
     drag("drop", text as Element, [programme]);
-    await expect(args.onFiles).not.toHaveBeenCalled();
+    await expect(args.onAdd).not.toHaveBeenCalled();
     await expect(
       canvas.queryByText("Loslassen zum Anhängen"),
     ).not.toBeInTheDocument();

@@ -1,17 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
-import { MolFileChip } from "./mol-file-chip.tsx";
+import { MolAttachmentChip } from "./mol-attachment-chip.tsx";
 
 const meta = {
-  title: "Molecules/FileChip",
-  component: MolFileChip,
+  title: "Molecules/AttachmentChip",
+  component: MolAttachmentChip,
   args: {
     name: "Programm.pdf",
     size: "240 KB",
     removeLabel: "Programm.pdf entfernen",
     onRemove: fn(),
   },
-} satisfies Meta<typeof MolFileChip>;
+} satisfies Meta<typeof MolAttachmentChip>;
 
 export default meta;
 

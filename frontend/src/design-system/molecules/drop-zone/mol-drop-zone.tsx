@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useRef, useState } from "react";
-import { AtomFileButton } from "../../atoms/file-button/atom-file-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.tsx";
+import type { UploadAcceptRole } from "../../atoms/upload-button/roles/upload-accept-role.ts";
 import {
   content,
   disabled,
@@ -15,7 +16,7 @@ import {
  * that opens the file picker for several files: "text pickLabel · limit",
  * such as "Drag files here or choose · at most 10 files". While files are
  * dragged over it, the whole area is highlighted and shows dropText, such
- * as "Release to add". Dropped and picked files both go to onFiles; accept
+ * as "Release to add". Dropped and picked files both go to onAdd; accept
  * restricts only the picker, so the caller checks dropped files. A
  * disabled drop zone takes no files. Only the picker button is focusable.
  */
@@ -24,15 +25,15 @@ export function MolDropZone(props: {
   pickLabel: string;
   dropText: string;
   limit?: string;
-  accept?: string;
+  accept?: UploadAcceptRole;
   isDisabled?: boolean;
-  onFiles: (files: readonly File[]) => void;
+  onAdd: (files: readonly File[]) => void;
 }): ReactElement {
   const isDisabled = props.isDisabled === true;
   const [isDragOver, setDragOver] = useState(false);
   const zoneRef = useRef<HTMLDivElement>(null);
-  const onFiles = useRef(props.onFiles);
-  onFiles.current = props.onFiles;
+  const onAdd = useRef(props.onAdd);
+  onAdd.current = props.onAdd;
 
   // Native listeners: the zone is no control, so it takes no event props.
   useEffect(() => {
@@ -73,7 +74,7 @@ export function MolDropZone(props: {
       setDragOver(false);
       const files = [...event.dataTransfer.files];
       if (files.length > 0) {
-        onFiles.current(files);
+        onAdd.current(files);
       }
     };
     element.addEventListener("dragenter", enter);
@@ -96,13 +97,13 @@ export function MolDropZone(props: {
     >
       <div className={content} aria-hidden={isDragOver ? true : undefined}>
         <AtomText text={props.text} font="body-small" color="muted" />{" "}
-        <AtomFileButton
+        <AtomUploadButton
           label={props.pickLabel}
           appearance="inline"
           accept={props.accept}
-          isDisabled={isDisabled}
-          multiple={true}
-          onSelectFiles={props.onFiles}
+          state={isDisabled ? "disabled" : "enabled"}
+          isMultiple={true}
+          onSelect={props.onAdd}
         />
         {props.limit !== undefined && (
           <div className={limit}>

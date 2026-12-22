@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
-import { chip, name, size } from "./mol-file-chip.css.ts";
+import { chip, name, size } from "./mol-attachment-chip.css.ts";
 
 /**
  * A chosen file in a compact frame: its name, its size in muted text, and
@@ -11,7 +11,7 @@ import { chip, name, size } from "./mol-file-chip.css.ts";
  * such as "Remove programme.pdf". Without onRemove, the file cannot be
  * removed, such as while it is being sent.
  */
-export function MolFileChip(props: {
+export function MolAttachmentChip(props: {
   name: string;
   size: string;
   removeLabel: string;

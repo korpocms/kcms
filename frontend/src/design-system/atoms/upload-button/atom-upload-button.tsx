@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { button, disabled, input, roles } from "./atom-upload-button.css.ts";
+import { base, disabled, input, roles } from "./atom-upload-button.css.ts";
 import type { UploadAcceptRole } from "./roles/upload-accept-role.ts";
 import type { UploadButtonRole } from "./roles/upload-button-role.ts";
 import type { UploadButtonState } from "./state/upload-button-state.ts";
@@ -12,8 +12,8 @@ const ACCEPT: Record<UploadAcceptRole, string | undefined> = {
 /**
  * A button that opens the browser's picker and reports the chosen files:
  * one image by default, such as a photo, or with isMultiple several of
- * the kinds accept offers. It is labelled like any button. Disabled, it
- * opens nothing.
+ * the kinds accept offers. It is labelled like any button and looks like
+ * one, or inline like a link in running text. Disabled, it opens nothing.
  */
 export function AtomUploadButton(props: {
   label: string;
@@ -26,7 +26,7 @@ export function AtomUploadButton(props: {
   const isDisabled = props.state === "disabled";
   return (
     <label
-      className={`${button} ${roles[props.appearance ?? "secondary"]} ${isDisabled ? disabled : ""}`}
+      className={`${base} ${roles[props.appearance ?? "secondary"]} ${isDisabled ? disabled : ""}`}
     >
       <input
         className={input}
