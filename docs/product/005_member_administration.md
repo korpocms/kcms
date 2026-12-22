@@ -221,21 +221,77 @@ profile after the login.
 
 ### Members see their profile with sections of other features
 
-Every member has a profile page: the member's name and current status,
-followed by sections. The name is a section of its own, and other
-features add further sections. The member edits their own sections;
-others with the right permission see them read-only, and those who
-manage the data edit them for everyone. A logged-in member reaches
-their own profile through "My profile".
+Every member has a profile page. A logged-in member reaches their own
+profile through "Mein Profil", others through "Personen".
 
-Each section the person may change shows "Bearbeiten", which opens a
-popup with its fields. Saving changes only that section. Each section
-has its own popup, so sections can differ from each other and from the
-data entry in the management area.
+At the top, a header shows the member's photo, or the initials without
+one, the name, the Spitzname, the status, and every Charge or Amt held in
+the current semester as badges. Buttons write an e-mail, call, and save
+the contact: "Kontakt speichern" offers a vCard 3.0 file with name,
+Spitzname, birthday, e-mail, phone numbers, addresses, and photo, which
+iOS, Android, macOS, and Windows import. "Zurück zu Personen" leads back
+to the grid.
 
-The first section is the Kartellverband section: a member can enter
-their optional KV number and then sees a link to their page in the KV's
-internal area. The link is mocked until the real address is known.
+Below follow the member's own sections:
+
+- **Vita:** free text in Markdown. The page renders headings, lists,
+  numbered lists, quotes, bold, italic, and links to http, https, and
+  mailto addresses; HTML stays text. Studium and Beruf go here for now.
+  A visual editor follows later.
+- **Persönliches:** Spitzname, birth date, and birthplace.
+- **Kontakt:** the member's own e-mail, mobile, and landline numbers,
+  independent of the login.
+- **Adressen:** up to four, each with a free description such as
+  Heimatanschrift, Semesteranschrift, Postadresse, or Zweitwohnsitz. Each
+  address is stored in the parts that geocoders such as Photon,
+  OpenCage, Mapbox, and Google return: supplement, street, house number,
+  postcode, city, region, ISO country code, and coordinates, which stay
+  empty until a geocoder fills them.
+- **Werdegang:** the member's path as a timeline with icons, oldest
+  first: the statuses, the Chargen and Ämter, and steps that other
+  features contribute, such as getting a Leibfux. Each step names its
+  source. A filter hides or shows each source; by default all show.
+
+Then the sections of other features follow, always in full width: the
+Bierfamilie, the Kartellverband, and the Notfallkontakte. Each checks
+its own permissions; a section the caller may not see is left out
+(ADR 039).
+
+Every section the caller may change shows "Bearbeiten", which opens a
+side panel with its fields; all editing in KCMS uses side panels. The
+person and the Verwaltung open the same panel. Saving changes only that
+section. Changing the own profile data and photo needs "Eigenes Profil
+bearbeiten" (members.own.manage), anyone else's "Mitglieder bearbeiten";
+administrators decide which statuses and positions hold them. Names and
+status stay with the Verwaltung.
+
+The photo is shrunk in the browser to at most 800 pixels on its longest
+side before upload; the server accepts JPEG, PNG, and WebP up to 700 KB,
+checked by the file's content, and stores it in persistent storage
+(ADR 019). Whoever may see the profile sees the photo.
+
+The Kartellverband section lets a member enter their optional KV number
+and shows a link to their page in the KV's internal area. The link is
+mocked until the real address is known.
+
+### The Bierfamilie records Leibbursch and Leibfüchse
+
+The Bierfamilie is a feature of its own. A member has at most one
+Leibbursch, with the day the relation began, and any number of
+Leibfüchse. Only the Leibbursch is recorded: a member's Leibfüchse are
+the members who have recorded them as Leibbursch. The person may set
+their own Leibbursch, the Verwaltung anyone's; nobody sets Leibfüchse
+directly. A Leibbursch is a member in KCMS, never the member themself.
+The Bierfamilie adds "Leibfux von …" and "Leibbursch von …" to the
+Werdegang. Its permissions, granted by administrators, are viewing and
+changing the own and everyone's Bierfamilie.
+
+### Notfallkontakte are a feature of their own
+
+Each member can record any number of emergency contacts with name,
+phone, e-mail, and a comment. They have their own table and their own
+permissions: the person always sees and edits their own; others need
+"Notfallkontakte ansehen" or "Notfallkontakte bearbeiten".
 
 ### The management area edits a member as a data record
 
