@@ -32,6 +32,19 @@ final readonly class EventService
     ) {}
 
     /**
+     * Every event, ordered by start.
+     *
+     * @return AllEventsFailure|list<Event>
+     */
+    #[\NoDiscard]
+    public function allEvents(): AllEventsFailure|array
+    {
+        $events = $this->store->events(null, null, []);
+
+        return $events instanceof StoreEventsFailure ? AllEventsFailure::DatabaseFailed : $events;
+    }
+
+    /**
      * The events whose first day in the instance's time zone lies from the
      * first day to before the last, or those a search finds among all.
      *

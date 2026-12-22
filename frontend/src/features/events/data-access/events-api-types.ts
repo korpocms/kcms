@@ -517,6 +517,16 @@ export interface components {
       readonly canSeeInternal: boolean;
       /** @description The semesters that overlap the requested days, by start; empty when none is known. */
       readonly semesters: readonly components["schemas"]["OccurrenceSemester"][];
+      /**
+       * Format: date
+       * @description The first day of all events the caller sees, so the page ends there; null without any.
+       */
+      readonly firstDay: string | null;
+      /**
+       * Format: date
+       * @description The last day of all events the caller sees, repetitions included; null without any.
+       */
+      readonly lastDay: string | null;
     };
     /** @description A semester from its first to its last day. */
     readonly OccurrenceSemester: {

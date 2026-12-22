@@ -135,6 +135,10 @@ export type OccurrenceList = {
     /** YYYY-MM-DD */
     readonly endsOn: string;
   }[];
+  /** The first day of all events the caller sees, null without any. */
+  readonly firstDay: string | null;
+  /** The last day of all events the caller sees, null without any. */
+  readonly lastDay: string | null;
 };
 
 /**

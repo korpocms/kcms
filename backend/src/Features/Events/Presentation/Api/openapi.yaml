@@ -166,7 +166,7 @@ paths:
       operationId: v1/events.skips.set
       summary: Skip a date of a series, or take that back.
       description: >-
-        Skipping a date removes that occurrence from the series; to change one date, skip it and create a single event. Increments sequence. Needs events.manage.
+        Skipping a date removes that occurrence from the series; skipping a cancelled date takes back the cancellation. To change one date, skip it and create a single event. Increments sequence. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -193,12 +193,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/events.cancellations.set:
+    post:
+      operationId: v1/events.cancellations.set
+      summary: Cancel a date of a series, or take that back.
+      description: >-
+        A cancelled date stays in lists and feeds and is marked as cancelled; cancelling a skipped date takes back the skip. Increments sequence. Needs events.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancellationInput"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            EventsErrorCode UnknownEvent: no event has this ID. NotRepeating: the event does not repeat. OutsideSeries: the date is before the first or after the last day of the series.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/events.occurrences:
     post:
       operationId: v1/events.occurrences
       summary: List the dates of the events.
       description: >-
-        Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
+        Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out, cancelled dates are marked as cancelled. The range spans at most 400 days. Needs events.view.
       requestBody:
         required: true
         content:
@@ -645,6 +677,25 @@ components:
         - date
         - skipped
       additionalProperties: false
+    CancellationInput:
+      type: object
+      description: A date of a series, and whether it is cancelled.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        date:
+          type: string
+          format: date
+          description: The day of the occurrence in the instance time zone.
+        cancelled:
+          type: boolean
+      required:
+        - eventId
+        - date
+        - cancelled
+      additionalProperties: false
     EventList:
       type: object
       description: The events.
@@ -744,6 +795,12 @@ components:
           items:
             type: string
             format: date
+        cancelledDates:
+          type: array
+          description: The days of the series that are cancelled, in the instance time zone, ascending. Never skipped as well.
+          items:
+            type: string
+            format: date
         sequence:
           type: integer
           description: The iCalendar SEQUENCE; every change increments it.
@@ -764,6 +821,7 @@ components:
         - slug
         - recurrence
         - skippedDates
+        - cancelledDates
         - sequence
       additionalProperties: false
     OccurrenceList:
@@ -785,11 +843,25 @@ components:
           description: The semesters that overlap the requested days, by start; empty when none is known.
           items:
             $ref: "#/components/schemas/OccurrenceSemester"
+        firstDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The first day of all events the caller sees, so the page ends there; null without any.
+        lastDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The last day of all events the caller sees, repetitions included; null without any.
       required:
         - occurrences
         - timeZone
         - canSeeInternal
         - semesters
+        - firstDay
+        - lastDay
       additionalProperties: false
     OccurrenceSemester:
       type: object
@@ -961,6 +1033,11 @@ components:
           items:
             type: string
             format: date
+        cancelledDates:
+          type: array
+          items:
+            type: string
+            format: date
         nextOccurrences:
           type: array
           description: Up to five dates from today on, in order; empty when none is left.
@@ -976,10 +1053,14 @@ components:
               endsAt:
                 type: string
                 format: date-time
+              cancelled:
+                type: boolean
+                description: Whether this date is cancelled, by itself or with the whole series.
             required:
               - date
               - startsAt
               - endsAt
+              - cancelled
             additionalProperties: false
       required:
         - eventId
@@ -998,6 +1079,7 @@ components:
         - obligation
         - recurrence
         - skippedDates
+        - cancelledDates
         - nextOccurrences
       additionalProperties: false
     ObligationReference:

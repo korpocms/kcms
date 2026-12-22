@@ -12,6 +12,7 @@ use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Events\Domain\Extensions\CalendarSemester;
 use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
 use Kcms\Features\Events\Domain\Extensions\SemestersFailure;
+use Kcms\Features\Events\Domain\Internal\AllEventsFailure;
 use Kcms\Features\Events\Domain\Internal\Assembly\EventsAssembly;
 use Kcms\Features\Events\Domain\Internal\Calendar;
 use Kcms\Features\Events\Domain\Internal\DeleteEventFailure as ServiceDeleteEventFailure;
@@ -449,7 +450,12 @@ final class EventsFacade
             );
         }
 
-        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal, $this->semestersBetween($from, $to));
+        $span = $this->eventSpan();
+        if (null === $span) {
+            return OccurrencesRefused::DatabaseFailed;
+        }
+
+        return new OccurrenceSelection($views, InstanceTimeZone::NAME, $internal, $this->semestersBetween($from, $to), $span[0], $span[1]);
     }
 
     /**
@@ -509,6 +515,28 @@ final class EventsFacade
                 $upcoming,
             ),
         );
+    }
+
+    /**
+     * The first and the last day of the events the principal sees, both
+     * null without any, or null if the events could not be read.
+     *
+     * @return null|array{?string, ?string}
+     */
+    private function eventSpan(): ?array
+    {
+        // ponytail: reads every event per request; a MIN/MAX query in the
+        // store once a Verbindung has thousands of events.
+        $events = $this->assembly()->events()->allEvents();
+        if ($events instanceof AllEventsFailure) {
+            return null;
+        }
+        $seen = array_values(array_filter($events, $this->sees(...)));
+        if ([] === $seen) {
+            return [null, null];
+        }
+
+        return [min(array_map(Calendar::firstDay(...), $seen)), max(array_map(Calendar::lastDay(...), $seen))];
     }
 
     /**

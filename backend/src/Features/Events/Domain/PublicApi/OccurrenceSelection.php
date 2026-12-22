@@ -14,11 +14,15 @@ final readonly class OccurrenceSelection
     /**
      * @param list<OccurrenceView>     $occurrences
      * @param list<OccurrenceSemester> $semesters   by start
+     * @param null|string              $firstDay    the first day of all events the caller sees, YYYY-MM-DD
+     * @param null|string              $lastDay     the last day of all events the caller sees, YYYY-MM-DD
      */
     public function __construct(
         public array $occurrences,
         public string $timeZone,
         public bool $canSeeInternal,
         public array $semesters,
+        public ?string $firstDay,
+        public ?string $lastDay,
     ) {}
 }

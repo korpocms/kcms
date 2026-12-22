@@ -136,6 +136,19 @@ final class Calendar
     }
 
     /**
+     * The last day of the event in the instance's time zone: the end of
+     * its repetitions, or else its own last day.
+     */
+    public static function lastDay(Event $event): string
+    {
+        if (null !== $event->recurrence) {
+            return $event->recurrence->until;
+        }
+
+        return $event->allDay ? $event->endsAt->format('Y-m-d') : self::dayOf($event->endsAt);
+    }
+
+    /**
      * The same time of day the given number of days later, in the time's
      * own zone.
      */
