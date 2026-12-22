@@ -1,5 +1,11 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { themeIndependentValues } from "../../tokens/theme-values.ts";
+
+// Media queries accept neither CSS variables nor calc() in vanilla-extract,
+// so the width at which the content stops wrapping is computed here.
+const sidebarWidth = themeIndependentValues.size.content.sidebar;
+const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
 
 // The sidebar and the content share a row while the content keeps at
 // least half of the width; below that the content wraps under the
@@ -23,10 +29,10 @@ export const sidebar = style({
   overflowY: "auto",
   padding: vars.space.screen.compact,
   // Beside the content the sidebar stays in view, so the navigation is
-  // reachable on pages that load endlessly upward. 30rem is twice the
-  // sidebar width, where the content stops wrapping under it.
+  // reachable on pages that load endlessly upward. From twice the sidebar
+  // width on, the content no longer wraps under it.
   "@media": {
-    "(min-width: 30rem)": {
+    [`(min-width: ${twiceTheSidebar})`]: {
       position: "sticky",
       insetBlockStart: 0,
       alignSelf: "flex-start",
