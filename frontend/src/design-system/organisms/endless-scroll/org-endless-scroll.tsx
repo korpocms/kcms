@@ -1,0 +1,136 @@
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { scroller, sentinel } from "./org-endless-scroll.css.ts";
+
+/**
+ * A section of an endless scroll, such as a month, with a key that is
+ * unique and stable while it is shown.
+ */
+export type EndlessScrollSection = {
+  readonly key: string;
+  readonly content: ReactNode;
+};
+
+/** How far before the start or end the next sections are asked for. */
+const AHEAD = "800px 0px";
+
+/**
+ * Sections that continue as the page scrolls in both directions. Near
+ * the start it calls onReachStart, near the end onReachEnd, so the
+ * caller adds sections; without a callback that side ends. Sections
+ * added or grown above the view keep what is in view in its place. Each
+ * new count of scrollTo scrolls the section with its key to the top.
+ */
+export function OrgEndlessScroll(props: {
+  sections: readonly EndlessScrollSection[];
+  onReachStart?: () => void;
+  onReachEnd?: () => void;
+  scrollTo?: { key: string; count: number };
+}): ReactElement {
+  const container = useRef<HTMLDivElement>(null);
+  const start = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  // The section at the top of the view and where it was.
+  const anchor = useRef<{ key: string; top: number } | null>(null);
+  const callbacks = useRef(props);
+  callbacks.current = props;
+
+  // Runs after every render, before paint, so nothing visibly jumps.
+  useLayoutEffect(() => {
+    const last = anchor.current;
+    const element = sectionsOf(container.current).find(
+      (candidate) => candidate.dataset.section === last?.key,
+    );
+    if (last !== null && element !== undefined) {
+      window.scrollBy(0, element.getBoundingClientRect().top - last.top);
+    }
+    anchor.current = anchorOf(container.current);
+  });
+
+  useEffect(() => {
+    const remember = (): void => {
+      anchor.current = anchorOf(container.current);
+    };
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, []);
+
+  const scrollKey = props.scrollTo?.key;
+  const scrollCount = props.scrollTo?.count;
+  useEffect(() => {
+    if (scrollCount === undefined) {
+      return;
+    }
+    const element = sectionsOf(container.current).find(
+      (candidate) => candidate.dataset.section === scrollKey,
+    );
+    element?.scrollIntoView({ block: "start" });
+    anchor.current = anchorOf(container.current);
+  }, [scrollKey, scrollCount]);
+
+  // Observes anew after every change, so a sentinel that stays in view
+  // asks for more until the view is filled.
+  const firstKey = props.sections[0]?.key;
+  const lastKey = props.sections.at(-1)?.key;
+  useEffect(() => {
+    if (firstKey === undefined || lastKey === undefined) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const item of entries) {
+          if (!item.isIntersecting) {
+            continue;
+          }
+          if (item.target === start.current) {
+            callbacks.current.onReachStart?.();
+          } else {
+            callbacks.current.onReachEnd?.();
+          }
+        }
+      },
+      { rootMargin: AHEAD },
+    );
+    for (const element of [start.current, end.current]) {
+      if (element !== null) {
+        observer.observe(element);
+      }
+    }
+    return () => observer.disconnect();
+  }, [firstKey, lastKey]);
+
+  return (
+    <div ref={container} className={scroller}>
+      <div ref={start} className={sentinel} />
+      {props.sections.map((section) => (
+        <div key={section.key} data-section={section.key}>
+          {section.content}
+        </div>
+      ))}
+      <div ref={end} className={sentinel} />
+    </div>
+  );
+}
+
+function sectionsOf(container: HTMLElement | null): HTMLElement[] {
+  return Array.from(
+    container?.querySelectorAll<HTMLElement>("[data-section]") ?? [],
+  );
+}
+
+/** The first section that reaches into the view, and where it starts. */
+function anchorOf(
+  container: HTMLElement | null,
+): { key: string; top: number } | null {
+  const top = sectionsOf(container).find(
+    (element) => element.getBoundingClientRect().bottom > 0,
+  );
+  return top === undefined
+    ? null
+    : { key: top.dataset.section ?? "", top: top.getBoundingClientRect().top };
+}
