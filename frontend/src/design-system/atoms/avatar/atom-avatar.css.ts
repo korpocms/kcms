@@ -18,6 +18,12 @@ export const avatar = style({
 });
 
 export const sizes = styleVariants({
+  s: {
+    inlineSize: vars.size.interaction.compact,
+    blockSize: vars.size.interaction.compact,
+    fontSize: vars.font.size.label,
+    lineHeight: vars.font.lineHeight.label,
+  },
   m: { inlineSize: vars.size.avatar, blockSize: vars.size.avatar },
   l: {
     inlineSize: vars.size.avatarLarge,

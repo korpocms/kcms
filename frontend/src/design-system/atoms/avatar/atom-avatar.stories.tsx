@@ -38,3 +38,7 @@ export const Large: Story = {
 export const Medium: Story = {
   args: { size: "m" },
 };
+
+export const Small: Story = {
+  args: { size: "s" },
+};
