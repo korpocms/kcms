@@ -1,11 +1,34 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
+  type LogDetailItem,
   type LogFilterBar,
   type LogRow,
   LogView,
   type LogState,
 } from "./log-view";
+
+const CORRELATION = "9f3c2a714b8e4d2aa6f01c5e7b2d9a40";
+
+const CONTEXT = JSON.stringify(
+  { route: "/members", method: "GET", status: 403 },
+  null,
+  2,
+);
+
+const PARAMS = JSON.stringify({ to: "anna@example.org", attempt: 3 }, null, 2);
+
+const EXPIRES = new Date("2027-03-22T09:12:00+01:00");
+
+/** The details every entry has: correlation, expiry, and context. */
+const baseDetail = (
+  ...middle: readonly LogDetailItem[]
+): readonly LogDetailItem[] => [
+  { kind: "correlation", id: CORRELATION },
+  ...middle,
+  { kind: "expiresAt", time: EXPIRES },
+  { kind: "context", context: CONTEXT },
+];
 
 const rows: readonly LogRow[] = [
   {
@@ -15,6 +38,7 @@ const rows: readonly LogRow[] = [
     channel: "kernel",
     message: "Request failed",
     actor: { kind: "system" },
+    detail: baseDetail(),
   },
   {
     id: "203",
@@ -22,7 +46,15 @@ const rows: readonly LogRow[] = [
     level: "error",
     channel: "mail",
     message: "Mail not delivered",
-    actor: { kind: "user", name: "Anna Alt" },
+    actor: { kind: "user", name: "Anna Alt", shortId: "3f1c…0001" },
+    detail: baseDetail(
+      {
+        kind: "actor",
+        actor: { kind: "user", name: "Anna Alt", shortId: "3f1c…0001" },
+      },
+      { kind: "event", event: "mail.failed" },
+      { kind: "params", params: PARAMS },
+    ),
   },
   {
     id: "198",
@@ -30,7 +62,11 @@ const rows: readonly LogRow[] = [
     level: "warning",
     channel: "access",
     message: "Permission denied",
-    actor: { kind: "deleted" },
+    actor: { kind: "deleted", shortId: "b41e…9a07" },
+    detail: baseDetail({
+      kind: "actor",
+      actor: { kind: "deleted", shortId: "b41e…9a07" },
+    }),
   },
   {
     id: "190",
@@ -39,8 +75,25 @@ const rows: readonly LogRow[] = [
     channel: "packages",
     message: "Update check found no update",
     actor: { kind: "system" },
+    detail: baseDetail(),
   },
 ];
+
+/** The rows as they come when the names of the users could not be read. */
+const unnamedRows: readonly LogRow[] = rows.map((row) => {
+  if (row.actor.kind === "system") {
+    return row;
+  }
+  const actor = { kind: "unnamed", shortId: row.actor.shortId } as const;
+  return {
+    ...row,
+    actor,
+    detail: row.detail.map(
+      (item): LogDetailItem =>
+        item.kind === "actor" ? { kind: "actor", actor } : item,
+    ),
+  };
+});
 
 /** The default filter: warnings and worse of the last seven days. */
 const defaultFilter: LogFilterBar = {
@@ -65,9 +118,10 @@ const allSet: LogFilterBar = {
 const loaded = (
   more: "none" | "available" | "loading" | "failed",
   filter: LogFilterBar = defaultFilter,
+  expanded: readonly string[] = [],
 ): LogState => ({
   filter,
-  list: { kind: "loaded", rows, more },
+  list: { kind: "loaded", rows, more, expanded, notice: "none" },
 });
 
 const meta = preview.meta({
@@ -88,6 +142,8 @@ const meta = preview.meta({
     onToChange: fn(),
     onCorrelationChange: fn(),
     onReset: fn(),
+    onExpandedChange: fn(),
+    onShowRequest: fn(),
   },
 });
 
@@ -302,5 +358,88 @@ export const FilterChannelsLoading = meta.story({
         ),
       ).toEqual(["Alle Kanäle"]);
     }
+  },
+});
+
+/**
+ * An expanded activity entry: its correlation ID with the button that
+ * shows the whole request, its user with the short ID, event,
+ * parameters, expiry, and context with its copy button.
+ */
+export const ExpandedActivity = meta.story({
+  args: { state: loaded("none", defaultFilter, ["203"]) },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText(CORRELATION)[0]).toBeVisible();
+    await expect(canvas.getAllByText("3f1c…0001")[0]).toBeVisible();
+    await expect(canvas.getAllByText("mail.failed")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByRole("figure", { name: "Parameter" }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("figure", { name: "Kontext" }),
+    ).toHaveLength(2);
+    await expect(canvas.getAllByText("22. März 2027")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByRole("button", { name: "JSON kopieren" }),
+    ).toHaveLength(2);
+    const [show] = canvas.getAllByRole("button", {
+      name: "Ganze Anfrage zeigen",
+    });
+    await userEvent.click(show as HTMLElement);
+    await expect(args.onShowRequest).toHaveBeenCalledWith(CORRELATION);
+  },
+});
+
+/**
+ * An expanded entry of a deleted user: no name, the short ID, and no
+ * event or parameters.
+ */
+export const ExpandedDeletedUser = meta.story({
+  args: { state: loaded("none", defaultFilter, ["198"]) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("b41e…9a07")[0]).toBeVisible();
+    await expect(canvas.queryAllByText("Ereignis")).toHaveLength(0);
+    await expect(
+      canvas.queryAllByRole("figure", { name: "Parameter" }),
+    ).toHaveLength(0);
+  },
+});
+
+/** An expanded entry of the system has no Auslöser among its details. */
+export const ExpandedSystem = meta.story({
+  args: { state: loaded("none", defaultFilter, ["204"]) },
+  play: async ({ canvas }) => {
+    // Only the column heading, once per theme.
+    await expect(canvas.getAllByText("Auslöser")).toHaveLength(2);
+    await expect(canvas.getAllByText(CORRELATION)[0]).toBeVisible();
+  },
+});
+
+/**
+ * The names of the users could not be read: a notice says so, and users
+ * appear with their short ID instead of as deleted.
+ */
+export const NamesUnavailable = meta.story({
+  args: {
+    state: {
+      filter: defaultFilter,
+      list: {
+        kind: "loaded",
+        rows: unnamedRows,
+        more: "none",
+        expanded: ["203"],
+        notice: "namesUnavailable",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Namen konnten nicht geladen werden; Benutzer werden mit ihrer ID gezeigt.",
+      )[0],
+    ).toBeVisible();
+    await expect(canvas.queryAllByText("Gelöschter Benutzer")).toHaveLength(0);
+    await expect(canvas.queryAllByText("Anna Alt")).toHaveLength(0);
+    await expect(canvas.getAllByText("b41e…9a07")[0]).toBeVisible();
   },
 });

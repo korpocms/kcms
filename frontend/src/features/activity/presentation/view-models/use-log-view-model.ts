@@ -5,10 +5,12 @@ import type {
   ActivityLogEntry,
 } from "../../domain/public-api/activity-facade";
 import type {
+  LogDetailItem,
   LogFilterBar,
   LogMore,
   LogRow,
   LogState,
+  LogUserActor,
 } from "../views/log-view";
 import {
   isCorrelation,
@@ -23,8 +25,9 @@ import { logChannelsQuery, logPagesQuery } from "./log-queries";
 /**
  * The state and actions of the technical log: its filter, which the
  * address of the page holds, its entries page by page, newest first,
- * loading older pages, and loading them all anew. A changed filter
- * starts again from the newest entry.
+ * loading older pages, loading them all anew, and the details of the
+ * expanded entries. A changed filter starts again from the newest entry
+ * with every entry collapsed.
  */
 export function useLogViewModel(
   facade: ActivityFacade,
@@ -38,6 +41,7 @@ export function useLogViewModel(
   const pages = useInfiniteQuery(logPagesQuery(facade, values));
   const channels = useQuery(logChannelsQuery(facade));
   const correlation = useCorrelationDraft(values.correlation);
+  const expansion = useExpansion(JSON.stringify(values));
 
   const change = (changed: Partial<LogFilterValues>): void => {
     onSearchChange(logSearchOf({ ...values, ...changed }, today));
@@ -50,7 +54,10 @@ export function useLogViewModel(
       : pages.hasNextPage
         ? "available"
         : "none";
-  const rows = pages.data?.pages.flatMap((page) => page.entries.map(row)) ?? [];
+  const loadedPages = pages.data?.pages ?? [];
+  const rows = loadedPages.flatMap((page) =>
+    page.entries.map((entry) => row(entry, page.namesUnavailable)),
+  );
   const filter: LogFilterBar = {
     minLevel: values.minLevel,
     channel: values.channel,
@@ -68,7 +75,15 @@ export function useLogViewModel(
         ? { kind: "failed", retry: pages.isRefetching ? "pending" : "enabled" }
         : rows.length === 0
           ? { kind: "empty" }
-          : { kind: "loaded", rows, more },
+          : {
+              kind: "loaded",
+              rows,
+              more,
+              expanded: expansion.ids,
+              notice: loadedPages.some((page) => page.namesUnavailable)
+                ? "namesUnavailable"
+                : "none",
+            },
   };
   const refresh = () => {
     void pages.refetch();
@@ -104,6 +119,27 @@ export function useLogViewModel(
       correlation.edit("");
       onSearchChange({});
     },
+    onExpandedChange: expansion.set,
+    onShowRequest: (id: string) => {
+      // Every entry of the request: all levels, every day it may lie on,
+      // every channel.
+      onSearchChange({ correlation: id, minLevel: "debug", from: "" });
+    },
+  };
+}
+
+/**
+ * The IDs of the expanded rows for the filter with the given key. Rows
+ * of another filter are collapsed, so a changed filter collapses all.
+ */
+function useExpansion(filterKey: string) {
+  const [expansion, setExpansion] = useState<{
+    readonly filterKey: string;
+    readonly ids: readonly string[];
+  }>({ filterKey, ids: [] });
+  return {
+    ids: expansion.filterKey === filterKey ? expansion.ids : [],
+    set: (ids: readonly string[]) => setExpansion({ filterKey, ids }),
   };
 }
 
@@ -141,25 +177,60 @@ function channelChoices(
     : [chosen, ...stored];
 }
 
-function row(entry: ActivityLogEntry): LogRow {
+function row(entry: ActivityLogEntry, namesUnavailable: boolean): LogRow {
+  const who =
+    entry.actor === null ? null : userActor(entry.actor, namesUnavailable);
   return {
     id: String(entry.id),
     time: entry.time,
     level: entry.level,
     channel: entry.channel,
     message: entry.message,
-    actor: actor(entry.actor),
+    actor: who ?? { kind: "system" },
+    detail: detail(entry, who),
   };
 }
 
 /**
- * Who caused an entry. A user without a name was deleted.
+ * The details of an entry in their order. The actor is left out for the
+ * system, event and parameters for an entry that is not an activity.
  */
-function actor(who: ActivityLogEntry["actor"]): LogRow["actor"] {
-  if (who === null) {
-    return { kind: "system" };
+function detail(
+  entry: ActivityLogEntry,
+  who: LogUserActor | null,
+): readonly LogDetailItem[] {
+  return [
+    { kind: "correlation", id: entry.correlation },
+    ...(who === null ? [] : [{ kind: "actor", actor: who } as const]),
+    ...(entry.event === null
+      ? []
+      : [{ kind: "event", event: entry.event } as const]),
+    ...(entry.event === null || entry.params === null
+      ? []
+      : [{ kind: "params", params: entry.params } as const]),
+    { kind: "expiresAt", time: entry.expiresAt },
+    { kind: "context", context: entry.context },
+  ];
+}
+
+/**
+ * The user who caused an entry. Without a name the user was deleted,
+ * unless the names of the page could not be read.
+ */
+function userActor(
+  who: NonNullable<ActivityLogEntry["actor"]>,
+  namesUnavailable: boolean,
+): LogUserActor {
+  const shortId = shortIdOf(who.id);
+  if (who.name !== null) {
+    return { kind: "user", name: who.name, shortId };
   }
-  return who.name === null
-    ? { kind: "deleted" }
-    : { kind: "user", name: who.name };
+  return namesUnavailable
+    ? { kind: "unnamed", shortId }
+    : { kind: "deleted", shortId };
+}
+
+/** An ID shortened to its first and last four characters, such as b41e…9a07. */
+function shortIdOf(id: string): string {
+  return id.length <= 9 ? id : `${id.slice(0, 4)}…${id.slice(-4)}`;
 }

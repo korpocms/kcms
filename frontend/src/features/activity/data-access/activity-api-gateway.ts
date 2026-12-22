@@ -31,6 +31,7 @@ export function createActivityApiGateway(rpc: RpcClient): ActivityGateway {
           expiresAt: new Date(entry.expiresAt),
         })),
         next: page.next,
+        namesUnavailable: page.namesUnavailable,
       };
     },
     async channels(): Promise<readonly string[]> {

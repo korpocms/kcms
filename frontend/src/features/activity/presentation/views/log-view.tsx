@@ -1,16 +1,22 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolCopyButton } from "../../../../design-system/molecules/copy-button/mol-copy-button.tsx";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
+import {
+  type DescriptionListRow,
+  OrgDescriptionList,
+} from "../../../../design-system/organisms/description-list/org-description-list.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -30,6 +36,28 @@ export type LogRowLevel =
   | "debug";
 
 /**
+ * The user who caused an entry: by name, deleted, or without a name
+ * because the names could not be read. shortId is the start and end of
+ * the user ID, such as b41e…9a07.
+ */
+export type LogUserActor =
+  | { readonly kind: "user"; readonly name: string; readonly shortId: string }
+  | { readonly kind: "deleted"; readonly shortId: string }
+  | { readonly kind: "unnamed"; readonly shortId: string };
+
+/**
+ * One detail of an expanded entry. Context and parameters are JSON
+ * text.
+ */
+export type LogDetailItem =
+  | { readonly kind: "correlation"; readonly id: string }
+  | { readonly kind: "actor"; readonly actor: LogUserActor }
+  | { readonly kind: "event"; readonly event: string }
+  | { readonly kind: "params"; readonly params: string }
+  | { readonly kind: "expiresAt"; readonly time: Date }
+  | { readonly kind: "context"; readonly context: string };
+
+/**
  * An entry as a row of the log.
  */
 export type LogRow = {
@@ -38,11 +66,10 @@ export type LogRow = {
   readonly level: LogRowLevel;
   readonly channel: string;
   readonly message: string;
-  /** Who caused the entry: a user by name, a deleted user, or the system. */
-  readonly actor:
-    | { readonly kind: "system" }
-    | { readonly kind: "user"; readonly name: string }
-    | { readonly kind: "deleted" };
+  /** Who caused the entry: a user or the system. */
+  readonly actor: { readonly kind: "system" } | LogUserActor;
+  /** The details shown while the row is expanded, in their order. */
+  readonly detail: readonly LogDetailItem[];
 };
 
 /**
@@ -82,6 +109,10 @@ export type LogState = {
         readonly kind: "loaded";
         readonly rows: readonly LogRow[];
         readonly more: LogMore;
+        /** The IDs of the expanded rows. */
+        readonly expanded: readonly string[];
+        /** A notice above the entries: none, or that names are missing. */
+        readonly notice: "none" | "namesUnavailable";
       };
 };
 
@@ -101,6 +132,9 @@ type Props = {
   onToChange: (day: string) => void;
   onCorrelationChange: (text: string) => void;
   onReset: () => void;
+  onExpandedChange: (expanded: readonly string[]) => void;
+  /** Shows every entry with the correlation ID of the given request. */
+  onShowRequest: (correlation: string) => void;
 };
 
 const COLUMN_IDS = ["time", "level", "channel", "message", "actor"] as const;
@@ -251,32 +285,57 @@ function content(
       );
     case "loaded":
       return (
-        <OrgDataTable
-          label={messages.table}
-          loadingLabel={messages.loading}
-          columns={columns}
-          state="loaded"
-          rows={list.rows.map((row) => ({
-            id: row.id,
-            cells: [
-              format.dateTime(row.time, "short"),
-              <AtomBadge
-                key={row.id}
-                label={messages.levels[row.level]}
-                tone={TONES[row.level]}
-              />,
-              row.channel,
-              row.message,
-              actor(row.actor, messages),
-            ],
-          }))}
-          empty={empty}
-        />
+        <>
+          {notice(list.notice, messages)}
+          <OrgDataTable
+            label={messages.table}
+            loadingLabel={messages.loading}
+            columns={columns}
+            state="loaded"
+            rows={list.rows.map((row) => ({
+              id: row.id,
+              cells: [
+                format.dateTime(row.time, "short"),
+                <AtomBadge
+                  key={row.id}
+                  label={messages.levels[row.level]}
+                  tone={TONES[row.level]}
+                />,
+                row.channel,
+                row.message,
+                actor(row.actor, messages),
+              ],
+              detail: (
+                <OrgDescriptionList
+                  rows={row.detail.map((item) =>
+                    detailRow(item, props, messages, format),
+                  )}
+                />
+              ),
+            }))}
+            expanded={list.expanded}
+            onExpandedChange={props.onExpandedChange}
+            detailLabel={messages.details}
+            empty={empty}
+          />
+        </>
       );
   }
 }
 
-function actor(who: LogRow["actor"], messages: Messages): string {
+function notice(
+  which: "none" | "namesUnavailable",
+  messages: Messages,
+): ReactElement | undefined {
+  switch (which) {
+    case "none":
+      return undefined;
+    case "namesUnavailable":
+      return <MolNotice tone="info" text={messages.namesUnavailable} />;
+  }
+}
+
+function actor(who: LogRow["actor"], messages: Messages): ReactNode {
   switch (who.kind) {
     case "system":
       return messages.system;
@@ -284,6 +343,94 @@ function actor(who: LogRow["actor"], messages: Messages): string {
       return who.name;
     case "deleted":
       return messages.deletedUser;
+    case "unnamed":
+      return <AtomText text={who.shortId} font="code" />;
+  }
+}
+
+/**
+ * A detail of an expanded entry as a term of its description list.
+ */
+function detailRow(
+  item: LogDetailItem,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): DescriptionListRow {
+  const labels = messages.detail;
+  switch (item.kind) {
+    case "correlation":
+      return {
+        label: labels.correlation,
+        value: (
+          <>
+            <AtomText text={item.id} font="code" />
+            <AtomButton
+              label={labels.showRequest}
+              appearance="quiet"
+              onPress={() => props.onShowRequest(item.id)}
+            />
+          </>
+        ),
+      };
+    case "actor":
+      return { label: labels.actor, value: userActor(item.actor, messages) };
+    case "event":
+      return {
+        label: labels.event,
+        value: <AtomText text={item.event} font="code" />,
+      };
+    case "params":
+      return {
+        label: labels.params,
+        value: <AtomCodeBlock code={item.params} label={labels.params} />,
+      };
+    case "expiresAt":
+      return {
+        label: labels.expiresAt,
+        value: <AtomText text={format.date(item.time, "long")} font="body" />,
+      };
+    case "context":
+      return {
+        label: labels.context,
+        value: (
+          <>
+            <AtomCodeBlock code={item.context} label={labels.context} />
+            <MolCopyButton
+              text={item.context}
+              copyLabel={labels.copyJson}
+              copiedLabel={labels.copied}
+              failedLabel={labels.copyFailed}
+            />
+          </>
+        ),
+      };
+  }
+}
+
+/**
+ * The user of an entry's details: the name, or that the user was
+ * deleted, with the short ID; only the short ID without a name.
+ */
+function userActor(who: LogUserActor, messages: Messages): ReactElement {
+  const id = <AtomText text={who.shortId} font="code" />;
+  switch (who.kind) {
+    case "user":
+      return (
+        <>
+          <AtomText text={who.name} font="body" />
+          {id}
+        </>
+      );
+    case "deleted":
+      return (
+        <>
+          <AtomText text={messages.deletedUser} font="body" />
+          {id}
+        </>
+      );
+    case "unnamed":
+      return id;
   }
 }
 

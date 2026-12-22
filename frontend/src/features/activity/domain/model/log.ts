@@ -54,7 +54,10 @@ export type LogRecord = {
  */
 export type LogActorRecord = {
   readonly id: string;
-  /** The display name, or null if the user was deleted. */
+  /**
+   * The display name, or null if the user was deleted or the names of
+   * the page could not be read.
+   */
   readonly name: string | null;
 };
 
@@ -65,4 +68,6 @@ export type LogPageRecord = {
   readonly entries: readonly LogRecord[];
   /** Where the next, older page starts, or null if there is none. */
   readonly next: number | null;
+  /** Whether the names of the users could not be read, so no actor has one. */
+  readonly namesUnavailable: boolean;
 };

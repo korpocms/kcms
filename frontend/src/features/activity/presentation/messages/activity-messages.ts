@@ -41,6 +41,21 @@ export const activityMessages = defineCatalog({
       retry: "Erneut versuchen",
       loadMore: "Ältere laden",
       loadMoreFailed: "Ältere Einträge konnten nicht geladen werden.",
+      namesUnavailable:
+        "Namen konnten nicht geladen werden; Benutzer werden mit ihrer ID gezeigt.",
+      details: "Details",
+      detail: {
+        correlation: "Korrelation",
+        showRequest: "Ganze Anfrage zeigen",
+        actor: "Auslöser",
+        event: "Ereignis",
+        params: "Parameter",
+        expiresAt: "Läuft ab",
+        context: "Kontext",
+        copyJson: "JSON kopieren",
+        copied: "Kopiert",
+        copyFailed: "Kopieren nicht möglich",
+      },
       loaded: (count: number, shown: string): string =>
         `${shown} ${count === 1 ? "Eintrag" : "Einträge"} geladen`,
     },
