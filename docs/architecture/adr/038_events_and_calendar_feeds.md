@@ -115,11 +115,19 @@ script; do not adopt option 3.
 -   **`events_event`:** ID, which is also the iCalendar `UID`; title;
     description; location name; address; dress code; start and end;
     all-day flag; public flag; Verbindlichkeit; slug; cancellation time;
-    repetition (frequency, interval, end date); sequence; creation and
-    change times.
--   **`events_skip`:** an event and a date its series skips.
--   **`events_cancelled_date`:** an event and a date of its series that
-    is cancelled. A date is never both skipped and cancelled.
+    repetition (frequency, interval, end date); series ID; sequence;
+    creation and change times. The series ID is the ID of the first
+    part of a series that was split (see Repetitions), and the event's
+    own ID otherwise.
+-   **`events_exception`:** one date of a series that departs from it,
+    identified by the event and the day the series gives it, its
+    original day. It is either removed, or kept with any of: its own
+    start and end, title, location name, address, dress code,
+    description, and a cancellation time. A field that is not set
+    follows the series, so a later change of the series still reaches
+    it. Visibility, Verbindlichkeit, and the all-day flag always follow
+    the series. This table replaces `events_skip` and
+    `events_cancelled_date`; a migration moves their rows.
 -   **`events_obligation`:** name, Kürzel, and order. A Verbindlichkeit
     in use cannot be deleted.
 -   **`events_feed_token`:** an account reference, the account's feed
@@ -149,25 +157,51 @@ script; do not adopt option 3.
 
 ### Repetitions
 
--   Daily, weekly, or monthly; every n units; until a date. Skipped
-    dates are `EXDATE`s. These map one to one to `RRULE` and `EXDATE`.
--   A change applies to the whole series. Changed single occurrences
-    are not supported; a changed date is skipped and created as a single
-    event. The one exception is a cancelled date: the feeds write it as
-    a cancelled copy of that date with its `RECURRENCE-ID`.
+-   Daily, weekly, or monthly; every n units; until a date. These map
+    one to one to `RRULE`.
 -   Repetitions are expanded per requested date range with
-    `sabre/vobject`. An occurrence is identified by its event and date.
+    `sabre/vobject`, exceptions included. An occurrence is identified by
+    its event and its original day, which stays the same when the date
+    moves. It carries its actual start and end and whether it moved.
+
+### Changing dates of a series
+
+Dates of a series are changed the way Apple Calendar, Google Calendar,
+and Outlook change them, and the way iCalendar stores it (RFC 5545,
+`RECURRENCE-ID` and `RANGE=THISANDFUTURE`). Every change to a date of a
+series names one of two scopes:
+
+-   **This date only:** writes an exception for the date. Editing sets
+    its own fields, which may move it to another day or time, also
+    outside the series' range. Cancelling sets its cancellation time.
+    Deleting removes it; a removed date can be restored. Resetting a
+    date deletes its exception, so it follows the series again.
+-   **This date and all following:** splits the series. The first part
+    ends the day before the date; a new event with a new ID and slug and
+    the same series ID starts on the date with the changed fields and
+    the remaining repetition. Exceptions on and after the date move to
+    the new part when its repetition still gives their original day,
+    otherwise they are dropped. Deleting with this scope only ends the
+    first part. On the first date of a part, this scope changes or
+    deletes the whole part instead of splitting it.
+
+A single event has no scope. A change of a whole part keeps the
+exceptions whose original day the changed repetition still gives and
+drops the others; a date whose own start was set keeps it. Duplicating
+copies one part without its exceptions. The parts of a series are
+listed as one series in the management, and the page of each part
+shows the next dates of all its parts.
 
 ### Cancellation and changes
 
--   `cancelled_at` marks a cancelled event; clearing it takes the
-    cancellation back. There is no tentative state.
--   A single date of a series is cancelled through
-    `v1/events.cancellations.set`. A cancelled date stays in the dates
-    and feeds, marked as cancelled; cancelling a skipped date takes back
-    the skip, and skipping a cancelled date the cancellation.
--   Every change increments `sequence`, which the feeds write as
-    `SEQUENCE`, so calendar apps replace their copy.
+-   `cancelled_at` marks a cancelled event or part; clearing it takes
+    the cancellation back. A cancelled date of a series is an exception
+    with a cancellation time. Cancelling is an action with a scope like
+    every other change, not a field of the edit form. There is no
+    tentative state.
+-   Every change, of a part or of one of its dates, increments the
+    part's `sequence`, which the feeds write as `SEQUENCE` on the series
+    and on each of its exceptions, so calendar apps replace their copy.
 
 ### Feeds
 
@@ -191,6 +225,14 @@ script; do not adopt option 3.
 -   A cancelled event keeps its place with `STATUS:CANCELLED`,
     `TRANSP:TRANSPARENT`, and "Abgesagt: " before its `SUMMARY`; the
     prefix is the only sign Apple Calendar shows.
+-   A removed date is an `EXDATE`. A changed or cancelled date is a
+    `VEVENT` with the series' `UID`, its original start as
+    `RECURRENCE-ID`, and its fields, which follow the series where the
+    exception sets none. A cancelled date gets the same marks as a
+    cancelled event.
+-   The parts of a split series are separate series in the feed. Calendar
+    apps show them like a series that was split in the app itself;
+    `RELATED-TO` is not written because the common apps ignore it.
 -   Feeds are served over HTTPS, except in local development, and with
     `Cache-Control: private`.
 
@@ -245,6 +287,13 @@ the instance's time zone keeps them stable across daylight saving. Server-render
 calendar readable without JavaScript, and appending months is enough
 for the number of events a Verbindung has.
 
+Changing dates of a series with the two scopes of the calendar apps
+keeps a model members already know, and it maps one to one to
+iCalendar, so subscribed calendars show exactly what the app shows. The
+earlier rule, skipping a changed date and creating it anew, lost the
+date's link to its series: later changes of the series missed it, and
+restoring the date showed it twice.
+
 ## Consequences
 
 ### Positive Consequences
@@ -257,8 +306,10 @@ for the number of events a Verbindung has.
 ### Negative Consequences / Trade-offs
 
 -   A new dependency and a new reserved path segment.
--   Single occurrences of a series cannot be changed, only skipped or
-    cancelled.
+-   A split series consists of several events with their own pages;
+    the series ID holds them together only inside KCMS.
+-   Exceptions and splits make changes to a series harder to follow;
+    the management lists a series' changed and removed dates.
 -   Changes reach subscribed calendars only on their next refresh, which
     Google Calendar may delay by a day.
 
@@ -278,6 +329,12 @@ for the number of events a Verbindung has.
     range query; repeating events are selected by their start and end
     date of repetition.
 -   Generate the API from the spec as for other features (ADR 029).
+-   One operation per action on a date, each with the event, the
+    original day, and the scope: change, cancel or take back, delete,
+    restore, and reset. They replace `v1/events.skips.set` and
+    `v1/events.cancellations.set`.
+-   Build it in steps: exceptions for this date only, then this date
+    and all following, then opening single dates in the management.
 
 ## Security Considerations
 
@@ -303,6 +360,8 @@ for the number of events a Verbindung has.
     change it?
 -   [ ] How do Google Calendar and Outlook display cancelled events?
     Test on a staging instance once the feeds exist.
+-   [ ] Do Google Calendar and Outlook show moved dates (`RECURRENCE-ID`
+    with another day) correctly? Test with the feeds.
 
 ## References
 
@@ -315,6 +374,14 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Change a date of a      Project stakeholders
+                          series for this date
+                          only or for this and
+                          all following, as
+                          calendar apps do;
+                          exceptions replace
+                          skipped and cancelled
+                          dates
   2026-12-22              Cancel single dates of  Project stakeholders
                           a series; write them as
                           RECURRENCE-ID copies

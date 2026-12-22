@@ -62,23 +62,42 @@ Verbindlichkeit that events use cannot be deleted.
 
 An event can repeat daily, weekly, or monthly, every n days, weeks, or
 months, until a date; a single event needs no repetition settings.
-Single dates of a series can be removed ("entfernen") and restored, or
-cancelled ("absagen") and restored: a removed date disappears
-everywhere, also from subscribed calendars; a cancelled date stays
-visible as cancelled, like a cancelled event. For example, one
-Fuchsenstunde is cancelled and the others take place. A change applies
-to the whole series; to change one date, the date is removed and a
-single event is created for it.
+
+### A date of a series changes like in a calendar app
+
+Each date of a series can be changed, cancelled, or deleted on its own,
+the way Apple Calendar does it. Whoever changes a date of a series
+chooses "Nur diesen Termin" or "Diesen und alle folgenden":
+
+-   **Nur diesen Termin:** only this date changes, for example one
+    Fuchsenstunde moves from Wednesday to Thursday, gets another room,
+    or is cancelled. It stays part of the series: a later change of the
+    series, such as a new dress code, still reaches it, except for what
+    was changed for this date alone. A deleted date disappears
+    everywhere, also from subscribed calendars, and can be restored. A
+    changed date can be reset to the series.
+-   **Diesen und alle folgenden:** this date and all later ones change,
+    for example the Fuchsenstunde moves to Thursday from January on.
+    Earlier dates stay as they were. Deleting this date and all
+    following ends the series before it.
+
+On the first date of a series, "Diesen und alle folgenden" changes or
+deletes the whole series. A single event asks nothing.
+
+Wherever dates are shown, a moved date appears on its new day and time
+and notes that it was moved. Subscribed calendars show the same changes
+as the app, as if they had been made in the calendar app itself.
 
 ### A cancelled event stays visible
 
-An event can be marked as cancelled while it is edited, and the
-cancellation can be taken back. A cancelled event stays in lists,
-calendars, and subscriptions and is recognizable as cancelled
-everywhere. Subscribed calendars show "Abgesagt: " before its title,
-because Apple Calendar shows a cancelled event like any other. To
-remove an event completely, it is deleted. There is no tentative
-state; an uncertain date is written into the title or description.
+An event, or a date of a series, can be cancelled, and the
+cancellation can be taken back. Cancelling is an action of its own, not
+a field of the edit form. A cancelled event stays in lists, calendars,
+and subscriptions and is recognizable as cancelled everywhere.
+Subscribed calendars show "Abgesagt: " before its title, because Apple
+Calendar shows a cancelled event like any other. To remove an event
+completely, it is deleted. There is no tentative state; an uncertain
+date is written into the title or description.
 
 ### Times appear the way a Verbindung writes them
 
@@ -96,7 +115,10 @@ and continuing into the past and the future as the user scrolls,
 without sections per semester. A search covers title, location,
 address, description, and dress code of all events. The details of an
 event can be opened on every screen size, and from there its page.
-Events can be created, changed, duplicated, and deleted.
+Events can be created, changed, cancelled, duplicated, and deleted. The
+details of a series list its next dates, each of which can be opened
+and changed on its own, and its changed and deleted dates; a deleted
+date can be restored from there.
 
 ### "Veranstaltungen" shows the program as a calendar or a list
 
@@ -152,11 +174,17 @@ tell from the answer whether something exists.
     events for this to matter.
 -   **A "403" for restricted pages:** it reveals that something exists
     at the address; the 404 with its hint explains the same to members.
+-   **Changes only for whole series:** a changed date was removed from
+    the series and created again as a single event. Dropped: the new
+    event lost its link to the series, so later changes of the series
+    missed it, and the separate "ausfallen lassen" and "absagen" read
+    the same in German.
 
 ## Scope
 
--   Single and repeating events with the fields above, cancellation of
-    events and of single dates, duplication, and deletion.
+-   Single and repeating events with the fields above, cancellation,
+    duplication, and deletion; dates of a series changed, cancelled, or
+    deleted for this date only or for this and all following.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
 -   The page "Veranstaltungen" in the app; on the website once the
