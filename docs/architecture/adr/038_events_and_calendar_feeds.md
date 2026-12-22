@@ -119,7 +119,10 @@ script; do not adopt option 3.
     of day, such as display, the month grid, and the expansion of
     repetitions, uses the instance's time zone. Repetitions expand in
     that time zone, so a weekly event at 20:00 stays at 20:00 in summer
-    and winter. All-day events store dates only.
+    and winter. All-day events store dates only: start and end hold
+    the first and the last day at midnight, without a zone, and the
+    API sends them as midnight of those days in the instance's time
+    zone.
 -   **Instance time zone:** one system setting. Until it exists, the
     code assumes `Europe/Berlin` in a single place that the setting
     replaces later. Events do not store a time zone.
@@ -164,6 +167,10 @@ script; do not adopt option 3.
     deleted account yields an anonymous principal.
 -   An unknown token answers `404`. Renewing the token replaces the old
     one at once.
+-   Because only the hash is stored, the personal feed address is shown
+    once: when the account first asks for its feeds, which creates the
+    token, and after each renewal. Afterwards the app shows when the
+    address was created and offers to renew it.
 -   A feed contains events from one year back onward, with their exact
     times, `TZID` and the matching `VTIMEZONE`, location name and
     address as `LOCATION`, and the dress code in the description.
@@ -279,6 +286,10 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Show the personal feed  Project stakeholders
+                          address only when it is
+                          created; store all-day
+                          events as dates
   2026-12-22              Send the instance time  Project stakeholders
                           zone with every event;
                           show times in it
