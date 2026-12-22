@@ -18,6 +18,11 @@ frontend/test-results/
 # Agent working files
 .agents/
 
+# Claude Code: share settings and hooks; keep local files out
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+
 # Bundled OpenAPI spec and per-feature specs, written by npm run api:generate
 /tools/openapi/dist/
 
