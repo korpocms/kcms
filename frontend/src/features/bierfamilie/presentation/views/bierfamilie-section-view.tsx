@@ -130,31 +130,31 @@ function section(props: Props, messages: Messages, format: Format): ReactNode {
       return null;
     case "loaded":
       return (
-        <>
-          <OrgDataSection
-            title={messages.section.title}
-            rows={[]}
-            action={action(state.isEditable, props, messages)}
-          />
-          <OrgPersonGrid
-            label={messages.section.title}
-            emptyText={messages.section.empty}
-            groups={[
-              {
-                id: LEIBBURSCH_GROUP,
-                title: messages.section.leibbursch,
-                people: leibbursch(state.leibbursch, props, messages, format),
-              },
-              {
-                id: LEIBFUECHSE_GROUP,
-                title: messages.section.leibfuechse,
-                people: state.leibfuechse.map((relative) =>
-                  person(relative, props.profileHref, messages, format),
-                ),
-              },
-            ]}
-          />
-        </>
+        <OrgDataSection
+          title={messages.section.title}
+          rows={[]}
+          action={action(state.isEditable, props, messages)}
+          content={
+            <OrgPersonGrid
+              label={messages.section.title}
+              emptyText={messages.section.empty}
+              groups={[
+                {
+                  id: LEIBBURSCH_GROUP,
+                  title: messages.section.leibbursch,
+                  people: leibbursch(state.leibbursch, props, messages, format),
+                },
+                {
+                  id: LEIBFUECHSE_GROUP,
+                  title: messages.section.leibfuechse,
+                  people: state.leibfuechse.map((relative) =>
+                    person(relative, props.profileHref, messages, format),
+                  ),
+                },
+              ]}
+            />
+          }
+        />
       );
   }
 }
