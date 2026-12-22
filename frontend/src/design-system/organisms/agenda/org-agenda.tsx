@@ -14,6 +14,7 @@ import {
   marker,
   markerLine,
   mutedEntry,
+  openableEntry,
   titleLine,
 } from "./org-agenda.css.ts";
 
@@ -73,7 +74,7 @@ export function OrgAgenda(props: {
         <Fragment key={item.id}>
           {markerRow(index)}
           <li
-            className={`${entry} ${item.isMuted === true ? mutedEntry : ""}`}
+            className={`${entry} ${item.isMuted === true ? mutedEntry : ""} ${item.onOpen === undefined ? "" : openableEntry}`}
             onClickCapture={openInPlace(item.onOpen)}
           >
             <div className={date}>

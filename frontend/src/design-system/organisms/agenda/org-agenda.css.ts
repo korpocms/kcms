@@ -26,6 +26,19 @@ export const entry = style({
 // Past entries stay readable; the tint only sets them back.
 export const mutedEntry = style({ backgroundColor: vars.color.surfaceMuted });
 
+// An entry that opens in place answers to the pointer as a whole, like
+// one large button around its link.
+export const openableEntry = style({
+  cursor: "pointer",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&:hover": { backgroundColor: vars.color.surfaceHover },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
 export const date = style({
   display: "flex",
   flexDirection: "column",
