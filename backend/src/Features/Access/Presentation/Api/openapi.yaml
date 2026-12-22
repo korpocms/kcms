@@ -364,6 +364,62 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.passwordReset.request:
+    post:
+      operationId: v1/access.passwordReset.request
+      summary: Ask for a link that resets the password.
+      description: >-
+        Mails a reset link, valid for 1 hour, to the active account with
+        this e-mail address and cancels every older link of the account;
+        an account without a password gets one as well. It needs no
+        session. The answer is the same whether or not such an account
+        exists: unknown and blocked accounts get no mail, and an address
+        gets at most 3 reset mails per hour, further requests send
+        nothing. Repeated requests per client address are delayed like
+        failed logins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "200":
+          description: >-
+            The request was taken; a link is on its way if the address
+            belongs to an active account.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode MailUnavailable: no mail server is configured
+            or the instance has no main address, so no reset link can be
+            mailed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "429":
+          description: >-
+            Too many reset requests from this client address. The
+            Retry-After header gives the seconds to wait.
+          headers:
+            Retry-After:
+              description: The seconds until the next request is accepted.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/access.passwordLink.inspect:
     post:
       operationId: v1/access.passwordLink.inspect
@@ -857,6 +913,16 @@ components:
       enum:
         - activation
         - reset
+    PasswordResetRequest:
+      type: object
+      description: The e-mail address of the account whose password is to be reset.
+      properties:
+        email:
+          type: string
+          maxLength: 254
+      required:
+        - email
+      additionalProperties: false
     PasswordLinkToken:
       type: object
       description: The token of a password link, the fragment of its address.

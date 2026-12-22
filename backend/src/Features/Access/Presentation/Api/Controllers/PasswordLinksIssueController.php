@@ -15,7 +15,6 @@ use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkFailure;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkRefused;
 use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
-use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
 use Kcms\Features\Access\Presentation\Api\Models\HydratePasswordLinkRequestFailure;
 use Kcms\Features\Access\Presentation\Api\Models\IssuedPasswordLink;
 use Kcms\Features\Access\Presentation\Api\Models\PasswordLinkRequestHydrator;
@@ -45,8 +44,8 @@ final readonly class PasswordLinksIssueController implements OperationHandler
                 $link instanceof IssuePasswordLinkDenied => Problem::permissionDenied($link->principalIsAnonymous),
                 $link instanceof IssuePasswordLinkRefused => match ($link) {
                     IssuePasswordLinkRefused::UnknownUser => UsersModel::unknownUser(),
-                    IssuePasswordLinkRefused::MainAddressMissing => Problem::businessError(AccessErrorCode::MailUnavailable->value, 'The instance has no main address, which links in mails need.'),
-                    IssuePasswordLinkRefused::MailNotConfigured => Problem::businessError(AccessErrorCode::MailUnavailable->value, 'No mail server is configured.'),
+                    IssuePasswordLinkRefused::MainAddressMissing => PasswordLinkModel::mainAddressMissing(),
+                    IssuePasswordLinkRefused::MailNotConfigured => PasswordLinkModel::mailNotConfigured(),
                     IssuePasswordLinkRefused::RandomnessFailed,
                     IssuePasswordLinkRefused::ConfigurationFailed,
                     IssuePasswordLinkRefused::DatabaseFailed => Problem::internalError(),

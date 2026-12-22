@@ -30,8 +30,9 @@ use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
- * Login, session, logout, and password links through the kernel against
- * the database (ADR 027, ADR 030). Every response is checked against the bundled spec.
+ * Login, session, logout, password links, and reset requests through the
+ * kernel against the database (ADR 027, ADR 030). Every response is
+ * checked against the bundled spec.
  *
  * @internal
  *
@@ -458,6 +459,75 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(401, $this->call('v1/access.users.sendInvitation', ['userId' => $benId])->status);
     }
 
+    public function testAForgottenPasswordIsResetWithTheMailedLink(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+        $email = self::uniqueAddress();
+        $this->createUser($email, 'Ben');
+
+        $requested = $this->call('v1/access.passwordReset.request', ['email' => strtoupper($email)]);
+
+        self::assertSame(200, $requested->status);
+        self::assertSame('{}', $requested->body);
+        self::assertSame([['access', 'Passwort zurücksetzen', json_encode([$email]), 'sent']], $this->sendLog());
+        self::assertSame(1, preg_match('/https:\/\/kcms\.test\/app\/password#([A-Za-z0-9_-]{43})/', self::mailpitText($email), $match));
+        self::assertSame(['kind' => 'reset', 'displayName' => 'Ben', 'email' => $email], self::body($this->call('v1/access.passwordLink.inspect', ['token' => $match[1]])));
+        $this->usePasswordLink($match[1], 'the new passphrase');
+        $this->loginAs($email, 'the new passphrase');
+    }
+
+    public function testUnknownAddressesGetTheSameAnswerWithoutAMail(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+
+        $known = $this->call('v1/access.passwordReset.request', ['email' => self::EMAIL]);
+        $unknown = $this->call('v1/access.passwordReset.request', ['email' => 'nobody@verein.example']);
+
+        self::assertSame([200, '{}'], [$known->status, $known->body]);
+        self::assertSame([$known->status, $known->body], [$unknown->status, $unknown->body]);
+        self::assertSame([['access', 'Passwort zurücksetzen', json_encode([self::EMAIL]), 'sent']], $this->sendLog());
+    }
+
+    public function testAnAddressGetsAtMostThreeResetMailsAnHour(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+
+        for ($i = 0; $i < 4; ++$i) {
+            self::assertSame(200, $this->call('v1/access.passwordReset.request', ['email' => self::EMAIL])->status);
+        }
+
+        self::assertCount(3, $this->sendLog(), 'The fourth request is answered alike and sends nothing.');
+    }
+
+    public function testRepeatedResetRequestsFromOneClientAreThrottled(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+        for ($i = 0; $i < 6; ++$i) {
+            self::assertSame(200, $this->call('v1/access.passwordReset.request', ['email' => "user{$i}@verein.example"])->status);
+        }
+
+        $throttled = $this->call('v1/access.passwordReset.request', ['email' => self::EMAIL]);
+
+        self::assertSame(429, $throttled->status);
+        self::assertContains($throttled->header('Retry-After'), ['1', '2']);
+        self::assertSame([], $this->sendLog());
+    }
+
+    public function testWithoutMailNoResetCanBeRequested(): void
+    {
+        $withoutServer = $this->call('v1/access.passwordReset.request', ['email' => self::EMAIL]);
+        $this->configureMail(self::mailpit());
+        $withoutMainAddress = $this->call('v1/access.passwordReset.request', ['email' => 'nobody@verein.example']);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'No mail server is configured.', 'code' => 9], self::body($withoutServer));
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The instance has no main address, which links in mails need.', 'code' => 9], self::body($withoutMainAddress));
+        self::assertSame([], $this->sendLog());
+    }
+
     private function login(): string
     {
         return self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
@@ -537,6 +607,36 @@ final class AccessApiTest extends DatabaseTestCase
         $host = getenv('MAIL_HOST');
 
         return is_string($host) && '' !== $host ? $host : 'mailpit';
+    }
+
+    /**
+     * A recipient no other test or run has used, so its mail is the only
+     * one Mailpit has for it.
+     */
+    private static function uniqueAddress(): string
+    {
+        return 'reset-'.bin2hex(random_bytes(6)).'@verein.example';
+    }
+
+    /**
+     * The text of the one mail Mailpit received for the recipient,
+     * through its HTTP API.
+     */
+    private static function mailpitText(string $recipient): string
+    {
+        $api = 'http://'.self::mailpit().':8025/api/v1/';
+        $search = json_decode((string) file_get_contents($api.'search?query='.rawurlencode('to:"'.$recipient.'"')), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($search);
+        self::assertSame(1, $search['messages_count'] ?? null);
+        self::assertIsArray($search['messages']);
+        self::assertIsArray($search['messages'][0]);
+        $id = $search['messages'][0]['ID'] ?? null;
+        self::assertIsString($id);
+        $message = json_decode((string) file_get_contents($api.'message/'.rawurlencode($id)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($message);
+        self::assertIsString($message['Text']);
+
+        return $message['Text'];
     }
 
     private function configureMail(string $host, int $port = 1025): void

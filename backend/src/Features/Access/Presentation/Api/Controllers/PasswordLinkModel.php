@@ -44,6 +44,22 @@ final class PasswordLinkModel
         return $time->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
     }
 
+    /**
+     * A link was to be mailed, but the instance has no main address.
+     */
+    public static function mainAddressMissing(): Problem
+    {
+        return Problem::businessError(AccessErrorCode::MailUnavailable->value, 'The instance has no main address, which links in mails need.');
+    }
+
+    /**
+     * A link was to be mailed, but no mail server is configured.
+     */
+    public static function mailNotConfigured(): Problem
+    {
+        return Problem::businessError(AccessErrorCode::MailUnavailable->value, 'No mail server is configured.');
+    }
+
     public static function invalid(): Problem
     {
         return Problem::businessError(AccessErrorCode::InvalidLink->value, 'The link has expired or was used already.');

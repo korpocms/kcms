@@ -201,6 +201,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/access.passwordReset.request": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Ask for a link that resets the password.
+     * @description Mails a reset link, valid for 1 hour, to the active account with this e-mail address and cancels every older link of the account; an account without a password gets one as well. It needs no session. The answer is the same whether or not such an account exists: unknown and blocked accounts get no mail, and an address gets at most 3 reset mails per hour, further requests send nothing. Repeated requests per client address are delayed like failed logins.
+     */
+    readonly post: operations["v1/access.passwordReset.request"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/access.passwordLink.inspect": {
     readonly parameters: {
       readonly query?: never;
@@ -363,6 +383,10 @@ export interface components {
     readonly PasswordLinkUse: {
       readonly token: string;
       readonly password: string;
+    };
+    /** @description The e-mail address of the account whose password is to be reset. */
+    readonly PasswordResetRequest: {
+      readonly email: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -801,6 +825,52 @@ export interface operations {
       /** @description AccessErrorCode UnknownUser: no account has this ID. MailUnavailable: the link was to be mailed, but no mail server is configured or the instance has no main address, so no link was issued and an older one stays valid. */
       readonly 422: {
         headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.passwordReset.request": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PasswordResetRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The request was taken; a link is on its way if the address belongs to an active account. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": Record<string, never>;
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 403: components["responses"]["Forbidden"];
+      /** @description AccessErrorCode MailUnavailable: no mail server is configured or the instance has no main address, so no reset link can be mailed. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Too many reset requests from this client address. The Retry-After header gives the seconds to wait. */
+      readonly 429: {
+        headers: {
+          /** @description The seconds until the next request is accepted. */
+          readonly "Retry-After"?: number;
           readonly [name: string]: unknown;
         };
         content: {
