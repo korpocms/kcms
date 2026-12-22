@@ -5,13 +5,15 @@ import { useSemestersFacade } from "./semesters-facade-context";
 
 /**
  * The group a position stands for, as a section of its permissions gets
- * it: its reference semesters.position:<id>, its name, and who gets the
- * permissions in addition to their others.
+ * it: its reference semesters.position:<id>, its name, who gets the
+ * permissions in addition to their others, and whether they are locked
+ * because the position is archived.
  */
 export type PositionGroup = {
   readonly group: string;
   readonly name: string;
   readonly description: string;
+  readonly isLocked: boolean;
 };
 
 /**
@@ -47,6 +49,7 @@ export function PositionsScreen(props: {
               group: positionGroup(selectedId),
               name: detail.displayName,
               description,
+              isLocked: detail.isArchived,
             })
           : null
       }

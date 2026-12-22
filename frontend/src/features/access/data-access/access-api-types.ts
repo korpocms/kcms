@@ -563,7 +563,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownPermission: a name is not in the catalog of permissions a group can be granted. */
+      /** @description AccessErrorCode UnknownPermission: a name is not in the catalog of permissions a group can be granted. GroupLocked: the group's permissions can no longer be changed, such as those of an archived position. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

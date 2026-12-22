@@ -15,11 +15,14 @@ import type {
  * The group whose permissions are shown: its reference, such as
  * semesters.position:<id>, its name for display, and the host's
  * description of who gets the permissions in addition to their others.
+ * A locked group, such as an archived position, shows its permissions
+ * without offering to change them; the server refuses that too.
  */
 export type GroupPermissionsTarget = {
   readonly group: string;
   readonly name: string;
   readonly description: string;
+  readonly isLocked?: boolean;
 };
 
 type Notice = "none" | "unknown-permission" | "failed";
@@ -104,6 +107,7 @@ export function useGroupPermissionsViewModel(
         ? { kind: "failed" }
         : { kind: "loaded", labels: granted(permissions.data) },
     description: target.description,
+    editing: target.isLocked === true ? "locked" : "allowed",
     panel:
       openGroup !== group
         ? { kind: "closed" }

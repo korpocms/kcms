@@ -11,6 +11,7 @@ use Kcms\Core\Security\PublicApi\Permission;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Access\Domain\Extensions\GroupLock;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
@@ -37,6 +38,7 @@ final class AccessFacade
      * @param list<Permission>       $permissions              every registered permission: those of all features and plugins
      * @param list<Permission>       $alwaysGrantedPermissions those of them that every principal holds
      * @param list<PermissionSource> $permissionSources        the features that grant users further permissions and groups
+     * @param list<GroupLock>        $groupLocks               the features that keep the permissions of some groups unchanged
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -46,6 +48,7 @@ final class AccessFacade
         private readonly array $permissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources = [],
+        private readonly array $groupLocks = [],
     ) {}
 
     /**
@@ -259,10 +262,16 @@ final class AccessFacade
      * @param list<string> $permissionNames
      *
      * @throws GroupPermissionsRejected if the reference is malformed or a name is not in the catalog
+     * @throws GroupPermissionsLocked   if a feature keeps the group's permissions unchanged
      */
     public function setGroupPermissions(string $groupReference, array $permissionNames): GroupPermissions
     {
         $this->security->require(AccessPermission::ManageGroupPermissions);
+        foreach ($this->groupLocks as $lock) {
+            if ($lock->isLocked($groupReference)) {
+                throw new GroupPermissionsLocked("The permissions of {$groupReference} can no longer be changed.");
+            }
+        }
 
         try {
             $this->assembly()->groupPermissions()->replace($groupReference, $permissionNames);

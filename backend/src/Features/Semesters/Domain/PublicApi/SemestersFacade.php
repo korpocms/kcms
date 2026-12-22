@@ -104,6 +104,18 @@ final class SemestersFacade
     }
 
     /**
+     * Whether the position is archived, so its permissions stay as they
+     * are (PRD 005). Access asks it before it changes a group's
+     * permissions, under that feature's own permission check, so it
+     * checks none. An unknown position is not archived.
+     */
+    #[Unprotected]
+    public function isPositionArchived(string $id): bool
+    {
+        return $this->assembly()->semesters()->isArchived($id);
+    }
+
+    /**
      * Creates a position at the end of the order when the ID is null,
      * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none. An
      * archived position is not changed.

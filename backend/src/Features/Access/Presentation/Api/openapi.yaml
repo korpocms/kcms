@@ -273,7 +273,9 @@ paths:
         "422":
           description: >-
             AccessErrorCode UnknownPermission: a name is not in the catalog
-            of permissions a group can be granted.
+            of permissions a group can be granted. GroupLocked: the group's
+            permissions can no longer be changed, such as those of an
+            archived position.
           content:
             application/problem+json:
               schema:
@@ -322,11 +324,13 @@ components:
         - 2
         - 3
         - 4
+        - 5
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
         - LastAdministrator
         - UnknownPermission
+        - GroupLocked
     Session:
       type: object
       description: The caller of the request.

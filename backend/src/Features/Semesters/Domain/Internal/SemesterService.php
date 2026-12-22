@@ -126,6 +126,11 @@ final readonly class SemesterService
         $this->store->reorderPositions($ids);
     }
 
+    public function isArchived(string $positionId): bool
+    {
+        return $this->store->position($positionId)->isArchived ?? false;
+    }
+
     /**
      * Archives the position or brings it back; a position brought back
      * goes to the end of the order.

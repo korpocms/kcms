@@ -136,6 +136,17 @@ grants implements in its `PublicApi`, and `app` collects:
 -   `revokeAll(group)` removes every grant to the group. When a feature
     deletes a group, an `app` workflow calls it on every implementation.
 
+### Locked groups: `GroupLock`
+
+`Access` defines the `GroupLock` extension, which `app` implements with
+the facade of a feature whose groups can be locked, such as
+`ArchivedPositionLock` for archived positions (PRD 005). Before `Access`
+replaces the permissions a group grants, it asks every lock and refuses
+the change of a locked group with its own business error. The permissions
+the group already grants stay in effect. The defining feature answers
+without checking the caller's permissions, because `Access` has checked
+its own.
+
 ### The own member as a group
 
 A feature that keeps data about a member often lets the member edit it
@@ -279,6 +290,10 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Add `GroupLock`, which  Project stakeholders
+                          keeps the permissions
+                          of archived positions
+                          unchanged
   2026-12-22              Drop the page-wide      Project stakeholders
                           editing state; each
                           section shows its own

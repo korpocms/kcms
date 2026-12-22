@@ -12,6 +12,7 @@ use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
+use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersMemberDirectory;
@@ -304,6 +305,7 @@ final class Kernel
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],
+                [new ArchivedPositionLock($semesters)],
             );
             $this->accessResolved = true;
         }

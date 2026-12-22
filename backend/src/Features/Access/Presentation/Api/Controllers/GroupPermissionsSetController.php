@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsLocked;
 use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsRejected;
 use Kcms\Features\Access\Presentation\Api\Models\AccessErrorCode;
 use Kcms\Features\Access\Presentation\Api\Models\GroupPermissionsChangeHydrator;
@@ -29,6 +30,8 @@ final readonly class GroupPermissionsSetController implements OperationHandler
             $permissions = $this->access->setGroupPermissions($change->group, $change->permissions);
         } catch (GroupPermissionsRejected $rejected) {
             throw new HttpProblem(Problem::businessError(AccessErrorCode::UnknownPermission->value, $rejected->getMessage()), $rejected);
+        } catch (GroupPermissionsLocked $locked) {
+            throw new HttpProblem(Problem::businessError(AccessErrorCode::GroupLocked->value, $locked->getMessage()), $locked);
         }
 
         return Response::model(GroupPermissionsModel::of($permissions));

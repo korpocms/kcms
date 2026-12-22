@@ -71,6 +71,7 @@ const section: GroupPermissionsState = {
     labels: ["Mitglieder ansehen", "Registrierungen bearbeiten"],
   },
   description,
+  editing: "allowed",
   panel: { kind: "closed" },
   toast: { kind: "none" },
 };
@@ -102,6 +103,17 @@ export const Section = meta.story({
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit as HTMLElement);
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const Locked = meta.story({
+  args: { state: { ...section, editing: "locked" } },
+  play: async ({ canvas }) => {
+    const [list] = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
+    await expect(list).toHaveTextContent("Mitglieder ansehen");
+    await expect(
+      canvas.queryAllByRole("button", { name: "Bearbeiten" }),
+    ).toHaveLength(0);
   },
 });
 
