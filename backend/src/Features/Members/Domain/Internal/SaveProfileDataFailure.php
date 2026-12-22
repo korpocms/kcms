@@ -13,6 +13,9 @@ enum SaveProfileDataFailure implements Failure
     /** The e-mail address is malformed. */
     case InvalidEmail;
 
+    /** A mobile or phone number holds other characters than digits, spaces, + ( ) / . -, or not 5 to 15 digits. */
+    case InvalidPhone;
+
     /** The birth date is no real day, or lies in the future. */
     case InvalidBirthDate;
 

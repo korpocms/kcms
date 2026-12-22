@@ -514,6 +514,7 @@ final class MembersFacade
             return match ($refused) {
                 ServiceSaveProfileDataFailure::UnknownMember => SaveProfileRefused::UnknownMember,
                 ServiceSaveProfileDataFailure::InvalidEmail => SaveProfileRefused::InvalidEmail,
+                ServiceSaveProfileDataFailure::InvalidPhone => SaveProfileRefused::InvalidPhone,
                 ServiceSaveProfileDataFailure::InvalidBirthDate => SaveProfileRefused::InvalidBirthDate,
                 ServiceSaveProfileDataFailure::TooManyAddresses => SaveProfileRefused::TooManyAddresses,
                 ServiceSaveProfileDataFailure::InvalidAddress => SaveProfileRefused::InvalidAddress,

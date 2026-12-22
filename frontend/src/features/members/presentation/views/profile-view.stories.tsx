@@ -221,9 +221,11 @@ export const ContactPanel = meta.story({
       dialog: {
         kind: "contact",
         email: "kein-mail",
-        mobile: "",
+        mobile: "anrufen",
         phone: "",
         emailProblem: "invalid",
+        mobileProblem: "invalid",
+        phoneProblem: "none",
       },
       notice: { kind: "refused", reason: "invalid-email" },
     },

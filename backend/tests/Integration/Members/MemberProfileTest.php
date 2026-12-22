@@ -225,6 +225,9 @@ final class MemberProfileTest extends DatabaseTestCase
         $address = new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'DE', null, null);
 
         self::assertSame(SaveProfileRefused::InvalidEmail, $members->saveProfile($this->other, null, null, null, null, 'kein-mail', null, null, []));
+        self::assertSame(SaveProfileRefused::InvalidPhone, $members->saveProfile($this->other, null, null, null, null, null, 'anrufen', null, []));
+        self::assertSame(SaveProfileRefused::InvalidPhone, $members->saveProfile($this->other, null, null, null, null, null, null, '123', []));
+        self::assertInstanceOf(MemberProfile::class, $members->saveProfile($this->other, null, null, null, null, 'jörg@mueller.de', '+49 (171) 123-4567', '0221/12 34 56', []));
         self::assertSame(SaveProfileRefused::InvalidBirthDate, $members->saveProfile($this->other, null, '2003-02-30', null, null, null, null, null, []));
         self::assertSame(SaveProfileRefused::TooManyAddresses, $members->saveProfile($this->other, null, null, null, null, null, null, null, [$address, $address, $address, $address, $address]));
         self::assertSame(SaveProfileRefused::InvalidAddress, $members->saveProfile($this->other, null, null, null, null, null, null, null, [new AddressView('Heim', null, 'Weg', '1', '12345', 'Ort', null, 'Deutschland', null, null)]));

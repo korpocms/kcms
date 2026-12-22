@@ -387,8 +387,11 @@ final readonly class MemberService
             return SaveProfileDataFailure::TooManyAddresses;
         }
         $email = self::text($data->email);
-        if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) {
             return SaveProfileDataFailure::InvalidEmail;
+        }
+        if (!self::isPhone(self::text($data->mobile)) || !self::isPhone(self::text($data->phone))) {
+            return SaveProfileDataFailure::InvalidPhone;
         }
         $birthDate = self::text($data->birthDate);
         if (null !== $birthDate) {
@@ -420,6 +423,17 @@ final readonly class MemberService
             || mb_strlen($clean->mobile ?? '') > 50 || mb_strlen($clean->phone ?? '') > 50;
 
         return $tooLong ? SaveProfileDataFailure::TooLong : $clean;
+    }
+
+    /** Whether the number is empty or plausible: E.164 allows at most 15 digits. */
+    private static function isPhone(?string $number): bool
+    {
+        if (null === $number) {
+            return true;
+        }
+        $digits = strlen(preg_replace('/\D/', '', $number) ?? '');
+
+        return 1 === preg_match('~^\+?[0-9 ()/.-]+$~D', $number) && $digits >= 5 && $digits <= 15;
     }
 
     #[\NoDiscard]

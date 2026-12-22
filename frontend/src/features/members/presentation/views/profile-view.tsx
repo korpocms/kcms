@@ -46,6 +46,7 @@ export type ProfileFieldProblem = "none" | "missing" | "invalid";
 export type ProfileRefusal =
   | "unknown-member"
   | "invalid-email"
+  | "invalid-phone"
   | "invalid-birth-date"
   | "too-many-addresses"
   | "invalid-address"
@@ -136,6 +137,8 @@ export type ProfileDialog =
       readonly mobile: string;
       readonly phone: string;
       readonly emailProblem: ProfileFieldProblem;
+      readonly mobileProblem: ProfileFieldProblem;
+      readonly phoneProblem: ProfileFieldProblem;
     }
   | { readonly kind: "vita"; readonly vita: string }
   | {
@@ -508,7 +511,11 @@ function dialog(
                 autoComplete="email"
                 value={current.email}
                 onChange={(value) => props.onContactChange("email", value)}
-                error={problem(current.emailProblem, messages)}
+                error={contactError(
+                  current.emailProblem,
+                  messages.refused["invalid-email"],
+                  messages,
+                )}
               />
               <MolTextField
                 label={messages.mobile}
@@ -516,6 +523,11 @@ function dialog(
                 autoComplete="tel"
                 value={current.mobile}
                 onChange={(value) => props.onContactChange("mobile", value)}
+                error={contactError(
+                  current.mobileProblem,
+                  messages.refused["invalid-phone"],
+                  messages,
+                )}
               />
               <MolTextField
                 label={messages.phone}
@@ -523,6 +535,11 @@ function dialog(
                 autoComplete="tel"
                 value={current.phone}
                 onChange={(value) => props.onContactChange("phone", value)}
+                error={contactError(
+                  current.phoneProblem,
+                  messages.refused["invalid-phone"],
+                  messages,
+                )}
               />
             </>
           }
@@ -784,6 +801,20 @@ function problem(
       return messages.fieldMissing;
     case "invalid":
       return messages.fieldInvalid;
+  }
+}
+
+function contactError(
+  value: ProfileFieldProblem,
+  text: string,
+  messages: ProfileMessages,
+): string | undefined {
+  switch (value) {
+    case "invalid":
+      return text;
+    case "none":
+    case "missing":
+      return problem(value, messages);
   }
 }
 

@@ -938,7 +938,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

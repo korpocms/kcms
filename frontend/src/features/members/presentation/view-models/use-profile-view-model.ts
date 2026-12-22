@@ -25,7 +25,8 @@ import { downloadVcard, vcardOf } from "./vcard";
 const MAX_ADDRESSES = 4;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+const PHONE = /^\+?[0-9 ()/.-]+$/;
 const COUNTRY = /^[A-Za-z]{2}$/;
 
 type AddressDraft = Omit<
@@ -213,7 +214,13 @@ export function useProfileViewModel(
         }
         case "contact": {
           setDraft({ ...draft, checked: true });
-          if (emailProblem(draft.email) !== "none") {
+          if (
+            [
+              emailProblem(draft.email),
+              phoneProblem(draft.mobile),
+              phoneProblem(draft.phone),
+            ].some((problem) => problem !== "none")
+          ) {
             return;
           }
           return saveProfile(found, {
@@ -487,6 +494,8 @@ function dialogOf(draft: Draft, hasPhoto: boolean): ProfileDialog {
         mobile: draft.mobile,
         phone: draft.phone,
         emailProblem: draft.checked ? emailProblem(draft.email) : "none",
+        mobileProblem: draft.checked ? phoneProblem(draft.mobile) : "none",
+        phoneProblem: draft.checked ? phoneProblem(draft.phone) : "none",
       };
     case "addresses":
       return {
@@ -532,6 +541,15 @@ function birthDateProblem(value: string): ProfileFieldProblem {
 
 function emailProblem(value: string): ProfileFieldProblem {
   return value.trim() === "" || EMAIL.test(value.trim()) ? "none" : "invalid";
+}
+
+/** Mirrors the server: + ( ) / . - and spaces around 5 to 15 digits (E.164). */
+function phoneProblem(value: string): ProfileFieldProblem {
+  const number = value.trim();
+  const digits = number.replace(/\D/g, "").length;
+  return number === "" || (PHONE.test(number) && digits >= 5 && digits <= 15)
+    ? "none"
+    : "invalid";
 }
 
 function inputOf(profile: MemberProfileView): Input {

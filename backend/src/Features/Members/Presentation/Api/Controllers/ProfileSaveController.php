@@ -52,6 +52,7 @@ final readonly class ProfileSaveController implements OperationHandler
                 $profile instanceof SaveProfileRefused => match ($profile) {
                     SaveProfileRefused::UnknownMember => MembersModel::unknownMember(),
                     SaveProfileRefused::InvalidEmail => MembersModel::profileRejected(MembersErrorCode::InvalidEmail),
+                    SaveProfileRefused::InvalidPhone => MembersModel::profileRejected(MembersErrorCode::InvalidPhone),
                     SaveProfileRefused::InvalidBirthDate => MembersModel::profileRejected(MembersErrorCode::InvalidBirthDate),
                     SaveProfileRefused::TooManyAddresses => MembersModel::profileRejected(MembersErrorCode::TooManyAddresses),
                     SaveProfileRefused::InvalidAddress => MembersModel::profileRejected(MembersErrorCode::InvalidAddress),

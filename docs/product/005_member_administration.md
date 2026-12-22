@@ -240,7 +240,9 @@ Below follow the member's own sections:
   A visual editor follows later.
 - **Persönliches:** Spitzname, birth date, and birthplace.
 - **Kontakt:** the member's own e-mail, mobile, and landline numbers,
-  independent of the login.
+  independent of the login. The panel refuses a malformed e-mail address
+  and phone numbers with other characters than digits, spaces, and
+  + ( ) / . -, or with fewer than 5 or more than 15 digits.
 - **Adressen:** up to four, each with a free description such as
   Heimatanschrift, Semesteranschrift, Postadresse, or Zweitwohnsitz. Each
   address is stored in the parts that geocoders such as Photon,

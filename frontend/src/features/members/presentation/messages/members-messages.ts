@@ -99,7 +99,10 @@ export const membersMessages = defineCatalog({
       fieldInvalid: "Die Eingabe hat nicht die erwartete Form.",
       refused: {
         "unknown-member": "Das Mitglied gibt es nicht mehr.",
-        "invalid-email": "Die E-Mail-Adresse hat nicht die erwartete Form.",
+        "invalid-email":
+          "Bitte gib eine E-Mail-Adresse wie name@beispiel.de ein.",
+        "invalid-phone":
+          "Bitte gib eine Telefonnummer mit 5 bis 15 Ziffern ein, etwa +49 171 1234567.",
         "invalid-birth-date":
           "Das Geburtsdatum ist kein gültiger Tag oder liegt in der Zukunft.",
         "too-many-addresses": "Höchstens vier Adressen.",

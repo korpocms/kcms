@@ -176,7 +176,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long.
+            MembersErrorCode UnknownMember: no member has this ID. InvalidEmail: the e-mail address is malformed. InvalidPhone: a mobile or phone number is malformed. InvalidBirthDate: the birth date is no real day or lies in the future. TooManyAddresses: more than four addresses. InvalidAddress: an address lacks its label, street, postcode, or city, has no ISO country code, or impossible coordinates. TooLong: a value is too long.
           content:
             application/problem+json:
               schema:
@@ -728,6 +728,7 @@ components:
         - 16
         - 17
         - 18
+        - 19
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -747,6 +748,7 @@ components:
         - NoPhoto
         - UnsupportedImage
         - PhotoTooLarge
+        - InvalidPhone
     MembersDone:
       type: object
       description: The operation succeeded.

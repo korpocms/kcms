@@ -112,6 +112,7 @@ export type SaveMemberProfileOutcome =
       readonly reason:
         | "unknown-member"
         | "invalid-email"
+        | "invalid-phone"
         | "invalid-birth-date"
         | "too-many-addresses"
         | "invalid-address"

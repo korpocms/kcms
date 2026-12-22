@@ -30,6 +30,7 @@ const PROFILE_REFUSALS: Readonly<
 > = {
   1: "unknown-member",
   11: "invalid-email",
+  19: "invalid-phone",
   12: "invalid-birth-date",
   13: "too-many-addresses",
   14: "invalid-address",

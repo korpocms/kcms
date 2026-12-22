@@ -29,4 +29,5 @@ enum MembersErrorCode: int
     case NoPhoto = 16;
     case UnsupportedImage = 17;
     case PhotoTooLarge = 18;
+    case InvalidPhone = 19;
 }
