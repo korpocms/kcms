@@ -22,6 +22,52 @@ export type NavigationPath =
   | "/configuration/general";
 
 /**
+ * The permissions of the signed-in user that decide which pages the
+ * navigation leads to; see AppUser in the router.
+ */
+export type NavigationUser = {
+  readonly managesMembers: boolean;
+  readonly editsMembers: boolean;
+  readonly managesSemesters: boolean;
+  readonly managesEvents: boolean;
+  readonly managesRegistrations: boolean;
+  readonly managesGroupPermissions: boolean;
+  readonly managesUsers: boolean;
+  readonly administersUsers: boolean;
+  readonly configures: Readonly<Record<string, boolean>>;
+};
+
+/**
+ * Whether the user may use a page, so the navigation leads there. The API
+ * enforces the permissions; this only spares links to pages they cannot use.
+ */
+export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
+  switch (path) {
+    case "/":
+    case "/people":
+    case "/events":
+      return true;
+    case "/manage/members":
+      return user.managesMembers || user.editsMembers;
+    case "/manage/semesters":
+      return user.managesSemesters;
+    case "/manage/events":
+    case "/configuration/obligations":
+      return user.managesEvents;
+    case "/manage/registrations":
+      return user.managesRegistrations;
+    case "/configuration/statuses":
+      return user.managesMembers || user.managesGroupPermissions;
+    case "/configuration/positions":
+      return user.managesSemesters || user.managesGroupPermissions;
+    case "/configuration/users":
+      return user.managesUsers || user.administersUsers;
+    case "/configuration/general":
+      return Object.values(user.configures).includes(true);
+  }
+}
+
+/**
  * The address of a member's profile page.
  */
 export function profileHref(memberId: string): string {
@@ -50,9 +96,8 @@ export function withBadge<
  * The management holds what changes every semester, the configuration
  * what is set up once; each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. managesEvents adds the
- * events and their Verbindlichkeiten. The general configuration shows
- * only for users who may change at least one of its sections. The links
+ * management entry and the registrations show. shows tells whether the
+ * user may use a page; a group without such a page is left out. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -80,14 +125,27 @@ export function appNavigation(
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
-  managesEvents: boolean,
-  showsGeneralConfiguration: boolean,
+  shows: (path: NavigationPath) => boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
-  const page = (label: string, path: NavigationPath): NavigationListItem => ({
-    label,
-    href: `/app${path}`,
-    isCurrent: isCurrent(path, true),
-  });
+  const page = (label: string, path: NavigationPath): NavigationListItem[] =>
+    shows(path)
+      ? [{ label, href: `/app${path}`, isCurrent: isCurrent(path, true) }]
+      : [];
+  const manageItems = [
+    ...page(manageLabels.members, "/manage/members"),
+    ...page(manageLabels.semesters, "/manage/semesters"),
+    ...page(manageLabels.events, "/manage/events"),
+    ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
+      withBadge(item, openRegistrations, manageLabels.registrationsOpen),
+    ),
+  ];
+  const configureItems = [
+    ...page(configureLabels.statuses, "/configuration/statuses"),
+    ...page(configureLabels.positions, "/configuration/positions"),
+    ...page(configureLabels.obligations, "/configuration/obligations"),
+    ...page(configureLabels.users, "/configuration/users"),
+    ...page(configureLabels.general, "/configuration/general"),
+  ];
   return [
     { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
     {
@@ -100,38 +158,17 @@ export function appNavigation(
       href: "/app/events",
       isCurrent: isCurrent("/events", true),
     },
-    withBadge(
-      {
-        label: labels.manage,
-        items: [
-          page(manageLabels.members, "/manage/members"),
-          page(manageLabels.semesters, "/manage/semesters"),
-          ...(managesEvents
-            ? [page(manageLabels.events, "/manage/events")]
-            : []),
+    ...(manageItems.length === 0
+      ? []
+      : [
           withBadge(
-            page(manageLabels.registrations, "/manage/registrations"),
+            { label: labels.manage, items: manageItems },
             openRegistrations,
-            manageLabels.registrationsOpen,
+            labels.manageOpen,
           ),
-        ],
-      },
-      openRegistrations,
-      labels.manageOpen,
-    ),
-    {
-      label: labels.configure,
-      items: [
-        page(configureLabels.statuses, "/configuration/statuses"),
-        page(configureLabels.positions, "/configuration/positions"),
-        ...(managesEvents
-          ? [page(configureLabels.obligations, "/configuration/obligations")]
-          : []),
-        page(configureLabels.users, "/configuration/users"),
-        ...(showsGeneralConfiguration
-          ? [page(configureLabels.general, "/configuration/general")]
-          : []),
-      ],
-    },
+        ]),
+    ...(configureItems.length === 0
+      ? []
+      : [{ label: labels.configure, items: configureItems }]),
   ];
 }

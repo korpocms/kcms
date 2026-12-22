@@ -24,6 +24,8 @@ import { createKartellverbandFacade } from "../../features/kartellverband/domain
 import { KartellverbandFacadeProvider } from "../../features/kartellverband/presentation/entry/kartellverband-facade-context";
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
+import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
+import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
@@ -74,6 +76,20 @@ export function composeApp(): ReactElement {
         ? null
         : {
             displayName: session.user.displayName,
+            managesMembers: session.permissions.includes(
+              MembersPermission.Manage,
+            ),
+            editsMembers: [
+              MembersPermission.Create,
+              MembersPermission.ManageStatusChanges,
+            ].some((permission) => session.permissions.includes(permission)),
+            managesSemesters: [
+              SemestersPermission.Manage,
+              SemestersPermission.Discharge,
+            ].some((permission) => session.permissions.includes(permission)),
+            managesUsers: session.permissions.includes(
+              AccessPermission.ManageUsers,
+            ),
             managesRegistrations: session.permissions.includes(
               RegistrationPermission.Manage,
             ),

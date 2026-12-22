@@ -37,6 +37,14 @@ import { ShellRoute } from "./shell-route";
  */
 export type AppUser = {
   readonly displayName: string;
+  /** Whether they may change members and their statuses. */
+  readonly managesMembers: boolean;
+  /** Whether they may create members or record status changes. */
+  readonly editsMembers: boolean;
+  /** Whether they may change semesters and Funktionen or discharge Chargen. */
+  readonly managesSemesters: boolean;
+  /** Whether they may open the user administration. */
+  readonly managesUsers: boolean;
   /** Whether they may see the registration requests, so their count is loaded. */
   readonly managesRegistrations: boolean;
   /** Whether they may change the permissions of statuses and positions. */
