@@ -17,10 +17,12 @@ Not yet agreed.
 ## Proposed Solution
 
 Authorized members manage events in the management area. Each event is
-internal, for members only, or public. Members see all events on the
-website and subscribe to them in Apple Calendar, Google Calendar, or
-Outlook; guests see and subscribe to the public ones. Changes and
-cancellations reach subscribed calendars on their next refresh.
+internal or public. Logged-in users see the events on the page
+"Veranstaltungen" of the app, internal ones only with the right
+permission, and subscribe to them in Apple Calendar, Google Calendar,
+or Outlook. The same page later appears on the website for guests,
+with the public events only. Changes and cancellations reach
+subscribed calendars on their next refresh.
 
 Mockup: the "KCMS calendar mockup" canvas, pages Termine and
 Veranstaltungen (Website).
@@ -33,17 +35,19 @@ An event has a title, a start and an end, or a day for all-day events,
 a location name such as "Kneipsaal", an address, a description, an
 optional dress code, a Verbindlichkeit, and a visibility. Title, start,
 and end are required. An empty address means the house of the
-Verbindung. Each event gets a page on the website whose address is
-generated from its date and title, such as
-`/veranstaltungen/2027-01-16-weihnachtskneipe`; it is not entered by
-hand.
+Verbindung. Each event gets a page whose address is generated from its
+date and title, such as `/app/events/2027-01-16-weihnachtskneipe`, and
+later `/events/2027-01-16-weihnachtskneipe` on the website; it is not
+entered by hand.
 
 ### Internal events are for members only
 
-The visibility is either internal or public. Internal events are shown
-only to accounts with the permission to view events, which a new
-installation grants to the statuses that count as members. Public
-events are shown to everyone. There are no further audiences per event.
+The visibility is either internal or public. Everyone may see public
+events. Internal events need the permission to see internal events,
+which managing events includes. No account has it by default; a later
+site setting will grant default permissions to logged-in users who
+have not left or died. There are no further audiences per event, and
+the Verbindlichkeit is shown only to those who see internal events.
 
 ### Verbindlichkeiten are a list the Verbindung names
 
@@ -82,30 +86,36 @@ descriptions, and subscribed calendars receive the exact times.
 
 ### Events are managed under Verwaltung › Termine
 
-The management area lists events in a master-detail view with a
-semester filter and a search across title, location, address,
-description, and dress code; the search covers all semesters.
-Verbindlichkeiten follow right below Termine in the management
-navigation. Duplicating and deleting are in the event's action menu.
+The management area lists events in a master-detail view, one list
+with month headings that opens at the current month and continues into
+the past and the future as the user scrolls. A search covers title,
+location, address, description, and dress code of all events. The
+detail links to the event's page in a new tab. Verbindlichkeiten follow
+right below Termine in the management navigation. Duplicating and
+deleting are in the event's action menu; skipped dates of a series can
+be restored.
 
-### The website shows a list and a calendar
+### "Veranstaltungen" shows a list and a calendar
 
-The page with the event calendar shows public events to everyone and
-internal events as well to members with the view permission. A switch
+The page "Veranstaltungen" in the app's main navigation shows public
+events to every logged-in user and internal events as well to those who
+may see them. Later the same page appears on the website, where
+visitors who are not logged in see the public events. A switch
 toggles between a list and a month calendar; both open on the current
 month and continue as the visitor scrolls, into the future and into the
 past. A month picker and "Heute" jump directly. Past events stay in
 view, muted; the list marks today with a line. Members see each event's
 Verbindlichkeit; a legend explains public, internal, cancelled, and
-past. Visitors who are not logged in cannot go back before the start of
-the current semester.
+past. On the website, visitors who are not logged in will not be able
+to go back before the start of the current semester.
 
 ### Calendars subscribe through a link
 
-The website offers "Kalender abonnieren". Visitors who are not logged
-in get the public feed. Members get a personal link that shows exactly
-the events their account may see in the app, checked on every refresh;
-they can renew the link if it leaks. Feeds are only served over HTTPS.
+"Kalender abonnieren" in Einstellungen offers the public feed and a
+personal link that shows exactly the events the account may see in the
+app, checked on every refresh. The personal link is shown once when it
+is created; renewing it replaces it, for example after a leak. Feeds
+are only served over HTTPS.
 
 ### Restricted addresses look like missing ones
 
@@ -128,6 +138,8 @@ from the answer whether something exists.
     apps need the exact time.
 -   **Audiences per event, such as only Aktivitas:** dropped; internal
     means members.
+-   **Sections by semester in the management:** dropped; one list by
+    month with a search is enough.
 -   **Removing months that scrolled far away:** a Verbindung has too few
     events for this to matter.
 -   **A "403" for restricted pages:** it reveals that something exists
@@ -139,7 +151,8 @@ from the answer whether something exists.
     duplication, and deletion.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
--   The website's list and calendar, once the pages feature exists.
+-   The page "Veranstaltungen" in the app; on the website once the
+    pages feature exists.
 -   Not included: registrations and regrets, attendance, reminders,
     attachments, images, and colors per Verbindlichkeit.
 
