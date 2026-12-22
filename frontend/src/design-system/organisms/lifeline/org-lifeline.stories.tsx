@@ -138,3 +138,51 @@ export const WithToday: Story = {
     ).toBeVisible();
   },
 };
+
+export const Plain: Story = {
+  args: {
+    appearance: "plain",
+    filter: undefined,
+    entries: [
+      {
+        id: "event",
+        date: "17.12.2026",
+        title: "Weihnachtskneipe",
+        source: "Veranstaltungen",
+        glyph: glyphs.calendar,
+        tone: "danger",
+        isFilled: true,
+      },
+      {
+        id: "status",
+        date: "22.10.2026",
+        title: "Noah Zimmermann wird Fux",
+        source: "Status",
+        glyph: glyphs.shieldCheck,
+        tone: "primary",
+        isFilled: true,
+      },
+      {
+        id: "birthday",
+        date: "14.06.2026",
+        title: "Klaus Becker wird 65",
+        source: "Geburtstage",
+        glyph: glyphs.cake,
+        tone: "success",
+        isFilled: true,
+      },
+      {
+        id: "leib",
+        date: "05.11.2026",
+        title: "Felix Neumann wird Leibfux von Moritz Fischer",
+        source: "Bierfamilie",
+        glyph: glyphs.link,
+        tone: "neutral",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Weihnachtskneipe")[0]).toBeVisible();
+    await expect(canvas.queryByText("Werdegang")).toBeNull();
+  },
+};

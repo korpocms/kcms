@@ -41,6 +41,7 @@ export const vars = createThemeContract({
     disabled: null,
     onDisabled: null,
     success: null,
+    onSuccess: null,
     successContainer: null,
     onSuccessContainer: null,
     warning: null,

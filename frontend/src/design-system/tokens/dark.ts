@@ -40,6 +40,7 @@ export const dark: ThemeValues = {
     disabled: neutral[850],
     onDisabled: neutral[500],
     success: green[400],
+    onSuccess: green[950],
     successContainer: green[950],
     onSuccessContainer: green[200],
     warning: amber[400],

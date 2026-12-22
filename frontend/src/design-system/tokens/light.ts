@@ -40,6 +40,7 @@ export const light: ThemeValues = {
     disabled: neutral[100],
     onDisabled: neutral[450],
     success: green[700],
+    onSuccess: neutral[0],
     successContainer: green[50],
     onSuccessContainer: green[800],
     warning: amber[700],

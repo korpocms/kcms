@@ -58,6 +58,7 @@ export type ThemeValues = {
     /** The text and icons of a disabled control. */
     readonly onDisabled: string;
     readonly success: string;
+    readonly onSuccess: string;
     readonly successContainer: string;
     readonly onSuccessContainer: string;
     readonly warning: string;

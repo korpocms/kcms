@@ -67,6 +67,49 @@ export const markers = styleVariants({
   neutral: [marker, { borderColor: vars.color.outlineSubtle }],
 });
 
+// The icon inherits the colour, which contrasts with the fill.
+export const filledMarkers = styleVariants({
+  primary: [
+    marker,
+    {
+      borderColor: vars.color.primary,
+      backgroundColor: vars.color.primary,
+      color: vars.color.onPrimary,
+    },
+  ],
+  success: [
+    marker,
+    {
+      borderColor: vars.color.success,
+      backgroundColor: vars.color.success,
+      color: vars.color.onSuccess,
+    },
+  ],
+  danger: [
+    marker,
+    {
+      borderColor: vars.color.danger,
+      backgroundColor: vars.color.danger,
+      color: vars.color.onDanger,
+    },
+  ],
+  neutral: [
+    marker,
+    {
+      borderColor: vars.color.outlineSubtle,
+      backgroundColor: vars.color.outlineSubtle,
+      color: vars.color.onSurface,
+    },
+  ],
+});
+
+// Without the card, such as when the page itself frames the steps.
+export const plain = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+});
+
 // Today: a filled dot on the line and a rule across, like the now line of
 // a calendar, so upcoming entries stand apart from past ones.
 export const nowRail = style({
