@@ -3,6 +3,9 @@ import {
   type ReactElement,
   type ReactNode,
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
 } from "react";
 import {
   Dialog,
@@ -57,9 +60,7 @@ export function AtomModal(props: {
           </p>
         )}
       </div>
-      {props.children !== undefined && (
-        <div className={body}>{props.children}</div>
-      )}
+      {props.children !== undefined && <ModalBody>{props.children}</ModalBody>}
       <div className={footer}>{props.footer}</div>
     </>
   );
@@ -99,5 +100,37 @@ export function AtomModal(props: {
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+/**
+ * The body of a modal. While its content scrolls, it takes focus, so the
+ * keyboard can scroll it even when it holds no control, such as a record
+ * that is only read.
+ */
+function ModalBody(props: { children: ReactNode }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const measure = () =>
+      setScrolls(element.scrollHeight > element.clientHeight);
+    measure();
+    // ponytail: watches the body and its first-level children; content
+    // added later only counts once something resizes.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const child of element.children) {
+      observer.observe(child);
+    }
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={body} tabIndex={scrolls ? 0 : undefined}>
+      {props.children}
+    </div>
   );
 }

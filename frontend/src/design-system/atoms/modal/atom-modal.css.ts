@@ -136,12 +136,24 @@ export const description = style({
   color: vars.color.onSurfaceMuted,
 });
 
+// Several sections in one body, such as a record in a side panel, keep
+// the same distance as on a page.
 export const body = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
   flex: 1,
   minHeight: 0,
   overflowY: "auto",
   paddingInline: vars.space.element.spacious,
   paddingBlock: vars.space.stack.regular,
+  outline: "none",
+  selectors: {
+    "&:focus-visible": {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+      outlineOffset: `calc(${vars.focus.width} * -1)`,
+    },
+  },
 });
 
 export const footer = style({
