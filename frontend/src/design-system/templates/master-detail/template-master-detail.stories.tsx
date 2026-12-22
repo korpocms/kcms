@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
 import { OrgItemList } from "../../organisms/item-list/org-item-list.tsx";
@@ -70,5 +70,24 @@ export const WithMasterToolbar: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Suche und Filter")).toHaveLength(2);
+  },
+};
+
+/** On narrow screens the details open in a side panel instead of below. */
+export const WithNarrowPanel: Story = {
+  args: {
+    masterToolbar: <AtomText text="Suche und Filter" font="label" />,
+    narrowPanel: {
+      isOpen: true,
+      title: "Max Muster",
+      closeLabel: "Schließen",
+      onClose: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    for (const section of page.getAllByText("Stammdaten")) {
+      await expect(section).toBeVisible();
+    }
   },
 };
