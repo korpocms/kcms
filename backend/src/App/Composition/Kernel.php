@@ -18,6 +18,7 @@ use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
+use Kcms\App\Workflows\FilesStatusDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
@@ -739,8 +740,8 @@ final class Kernel implements Entry
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
-            // The features that remove their data of a deleted status; none yet.
-            [],
+            // Lazy: building Files needs this facade for its person names and groups.
+            [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
         );
     }
 
@@ -1025,19 +1026,20 @@ final class Kernel implements Entry
      */
     private function jobs(): array
     {
-        return $this->packages()?->jobs() ?? [];
+        return [...$this->packages()?->jobs() ?? [], ...$this->files()?->jobs() ?? []];
     }
 
     /**
      * The expiring tables of the core modules and features, whose expired
      * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
-     * send log (ADR 031), sessions and login throttling records (ADR 030).
+     * send log (ADR 031), sessions and login throttling records (ADR 030),
+     * and the activity log of the Dateiablage (ADR 040).
      *
      * @return list<ExpiringTable>
      */
     private function expiringTables(): array
     {
-        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables()];
+        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables(), ...FilesFacade::expiringTables()];
     }
 
     /**
@@ -1059,6 +1061,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
             fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Files facade, created on first use: building it needs the
+     * Members facade, which needs it.
+     */
+    private function lazyFiles(): FilesFacade
+    {
+        return new \ReflectionClass(FilesFacade::class)->newLazyProxy(
+            fn (): FilesFacade => $this->files() ?? throw new Unrecoverable('the Files facade exists whenever the Members facade does: both need only the database'),
         );
     }
 
