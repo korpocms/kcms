@@ -179,6 +179,13 @@ installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
 configuration.
 
+The navigation shows only the pages a user may work with. Someone who
+cannot change members does not see Mitglieder, and someone who cannot
+manage accounts does not see Benutzer. When none of the pages of
+"Verwaltung" or "Konfiguration" is left, the whole entry is hidden. Hiding
+an entry is a convenience, not protection: the server still checks every
+permission.
+
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
 button always shows its text, never the icon alone. Each section of the
