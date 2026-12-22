@@ -84,7 +84,9 @@ export const rows = style([
   },
 ]);
 
+// Like a card, the whole row opens the person's page.
 export const row = style({
+  position: "relative",
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.regular,
@@ -92,6 +94,13 @@ export const row = style({
   border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.surface,
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    "&:hover": { backgroundColor: vars.color.surfaceHover },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
 });
 
 export const rowText = style({
@@ -112,6 +121,7 @@ export const plainList = style({
 });
 
 export const listRow = style({
+  position: "relative",
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.regular,

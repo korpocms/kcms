@@ -25,7 +25,7 @@ import {
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page, an optional nickname, an optional muted
+ * linking to the person's page from anywhere on the card or row, an optional nickname, an optional muted
  * detail below, highlights such as a Charge or a coming birthday, and an
  * optional
  * badge, such as a date the person left.
@@ -135,7 +135,7 @@ function Group(props: {
               size="s"
             />
             <div className={rowText}>
-              <Details person={person} linkRole="inline" />
+              <Details person={person} />
             </div>
           </li>
         ) : (
@@ -148,7 +148,7 @@ function Group(props: {
               />
             </div>
             <div className={cardText}>
-              <Details person={person} linkRole="card" />
+              <Details person={person} />
             </div>
           </li>
         ),
@@ -170,18 +170,11 @@ function Group(props: {
   );
 }
 
-function Details(props: {
-  person: PersonGridPerson;
-  linkRole: "card" | "inline";
-}): ReactElement {
+function Details(props: { person: PersonGridPerson }): ReactElement {
   const person = props.person;
   return (
     <>
-      <AtomLink
-        label={person.name}
-        href={person.href}
-        appearance={props.linkRole}
-      />
+      <AtomLink label={person.name} href={person.href} appearance="card" />
       {person.nickname !== undefined && (
         <AtomText text={person.nickname} font="body" color="muted" />
       )}
