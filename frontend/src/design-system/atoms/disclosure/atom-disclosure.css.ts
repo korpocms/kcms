@@ -1,8 +1,8 @@
-import { style } from "@vanilla-extract/css";
+import { type StyleRule, style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
 // Looks like a navigation link, so the entry sits among the others.
-export const trigger = style({
+const navigationTrigger: StyleRule = {
   display: "flex",
   alignItems: "center",
   gap: vars.space.element.compact,
@@ -35,10 +35,28 @@ export const trigger = style({
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
+};
+
+// Reads as a heading; the chevron right after the label says it folds.
+const sectionTrigger: StyleRule = {
+  ...navigationTrigger,
+  width: "auto",
+  marginInlineStart: `calc(-1 * ${vars.space.element.regular})`,
+  color: vars.color.onSurface,
+  fontSize: vars.font.size.title,
+  fontWeight: vars.font.weight.title,
+  lineHeight: vars.font.lineHeight.title,
+};
+
+export const triggers = styleVariants({
+  navigation: navigationTrigger,
+  section: sectionTrigger,
 });
 
+export const heading = style({ margin: 0 });
+
 // Pushed to the end of the row; it turns over while the entries show.
-export const chevron = style({
+const chevron: StyleRule = {
   width: vars.size.icon.s,
   height: vars.size.icon.s,
   marginInlineStart: "auto",
@@ -50,10 +68,18 @@ export const chevron = style({
   "@media": {
     "(prefers-reduced-motion: reduce)": { transition: "none" },
   },
+};
+
+export const chevrons = styleVariants({
+  navigation: chevron,
+  section: { ...chevron, marginInlineStart: 0 },
 });
 
-// The entries below are indented, so they read as part of the area.
-export const panel = style({
-  paddingBlockStart: vars.space.stack.tight,
-  paddingInlineStart: vars.space.element.regular,
+export const panels = styleVariants({
+  // The entries below are indented, so they read as part of the area.
+  navigation: {
+    paddingBlockStart: vars.space.stack.tight,
+    paddingInlineStart: vars.space.element.regular,
+  },
+  section: { paddingBlockStart: vars.space.stack.regular },
 });

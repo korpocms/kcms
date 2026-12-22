@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import { AtomDisclosure } from "../../atoms/disclosure/atom-disclosure.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
@@ -120,51 +121,52 @@ function Group(props: {
   layout: PersonGridLayout;
 }): ReactElement {
   const title = props.group.title;
-  return (
-    <div className={group}>
-      {title !== undefined && (
-        <AtomText
-          text={`${title} (${props.group.people.length})`}
-          font="title"
-          element="h2"
-        />
-      )}
-      <ul
-        className={listClasses[props.layout]}
-        aria-label={title ?? props.label}
-      >
-        {props.group.people.map((person) =>
-          props.layout !== "card" ? (
-            <li
-              key={person.id}
-              className={props.layout === "row" ? row : listRow}
-            >
+  const list = (
+    <ul className={listClasses[props.layout]} aria-label={title ?? props.label}>
+      {props.group.people.map((person) =>
+        props.layout !== "card" ? (
+          <li
+            key={person.id}
+            className={props.layout === "row" ? row : listRow}
+          >
+            <AtomAvatar
+              name={person.name}
+              pictureUrl={person.pictureUrl}
+              size="s"
+            />
+            <div className={rowText}>
+              <Details person={person} linkRole="inline" />
+            </div>
+          </li>
+        ) : (
+          <li key={person.id} className={card}>
+            <div className={picture}>
               <AtomAvatar
                 name={person.name}
                 pictureUrl={person.pictureUrl}
-                size="s"
+                size="fill"
               />
-              <div className={rowText}>
-                <Details person={person} linkRole="inline" />
-              </div>
-            </li>
-          ) : (
-            <li key={person.id} className={card}>
-              <div className={picture}>
-                <AtomAvatar
-                  name={person.name}
-                  pictureUrl={person.pictureUrl}
-                  size="fill"
-                />
-              </div>
-              <div className={cardText}>
-                <Details person={person} linkRole="card" />
-              </div>
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
+            </div>
+            <div className={cardText}>
+              <Details person={person} linkRole="card" />
+            </div>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+  // A titled group folds away under its heading, such as to skip a long
+  // status while scrolling.
+  return title === undefined ? (
+    <div className={group}>{list}</div>
+  ) : (
+    <AtomDisclosure
+      appearance="section"
+      label={`${title} (${props.group.people.length})`}
+      defaultExpanded
+    >
+      {list}
+    </AtomDisclosure>
   );
 }
 
