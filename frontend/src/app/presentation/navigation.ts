@@ -89,6 +89,16 @@ export function withBadge<
     : { ...item, badge: count, badgeLabel: badgeLabel(count) };
 }
 
+/** The menu button's name while requests are open; undefined otherwise. */
+export function menuBadgeLabel(
+  openRegistrations: number | undefined,
+  label: (count: number) => string,
+): string | undefined {
+  return openRegistrations === undefined || openRegistrations === 0
+    ? undefined
+    : label(openRegistrations);
+}
+
 /**
  * The entries of the app's navigation. isCurrent tells whether an app
  * path, or with includingSubpages a page below it, is the page shown now.
