@@ -14,10 +14,10 @@ export const registrationMessages = defineCatalog({
       firstName: "Vorname",
       lastName: "Nachname",
       birthday: "Geburtstag",
-      birthdayHint: "Hilft, deine Registrierung einem Mitglied zuzuordnen.",
       honeypot: "Website",
       submit: "Registrierung senden",
       missing: "Bitte fülle dieses Feld aus.",
+      invalidEmail: "Bitte gib eine gültige E-Mail-Adresse ein.",
       invalid:
         "Bitte prüfe deine Angaben: Die E-Mail-Adresse, ein Name oder der Geburtstag stimmt nicht.",
       failed:
