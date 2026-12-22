@@ -1,19 +1,25 @@
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useBierfamilieWerdegang } from "../../features/bierfamilie/presentation/entry/use-bierfamilie-werdegang";
 import { useMemberPositions } from "../../features/semesters/presentation/entry/use-member-positions";
+import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { profileMessages } from "./messages/profile-messages";
 
 /**
  * What Semesters and Bierfamilie add to a member's profile: the offices
  * of the current semester as badges, and every office and Leib relation
- * as steps of the Werdegang. Nothing while the member is not known or a
+ * as steps of the Werdegang, and the semester of a day. Nothing while the member is not known or a
  * feature's data is not available to the caller.
  */
 export function useProfileExtras(memberId: string | undefined) {
   const messages = useMessages(profileMessages);
   const positions = useMemberPositions(memberId) ?? [];
   const leib = useBierfamilieWerdegang(memberId) ?? [];
+  const semesters = useSemesters() ?? [];
   return {
+    semesterOf: (day: string) =>
+      semesters.find(
+        (semester) => semester.startsOn <= day && day <= semester.endsOn,
+      )?.displayName ?? null,
     badges: positions
       .filter((position) => position.isCurrent)
       .map((position) =>

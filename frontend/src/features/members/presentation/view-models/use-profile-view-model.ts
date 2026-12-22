@@ -437,7 +437,7 @@ function lifelineOf(
     order: 0,
     entry: {
       id: `status-${entry.since}`,
-      date: { kind: "day" as const, day: entry.since },
+      date: dateOf(entry.since, extras.semesterOf),
       title: entry.statusName,
       detail: { kind: "empty" as const },
       source: { kind: "status" as const },
@@ -452,7 +452,7 @@ function lifelineOf(
       id: extra.id,
       date:
         extra.dateLabel === null
-          ? { kind: "day" as const, day: extra.day }
+          ? dateOf(extra.day, extras.semesterOf)
           : { kind: "label" as const, text: extra.dateLabel },
       title: extra.title,
       detail: textOf(extra.detail),
@@ -464,6 +464,16 @@ function lifelineOf(
   return [...statuses, ...others]
     .sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order)
     .map((item) => item.entry);
+}
+
+function dateOf(
+  day: string,
+  semesterOf: ProfileExtras["semesterOf"],
+): ProfileLifelineEntry["date"] {
+  const semester = semesterOf(day);
+  return semester === null
+    ? { kind: "day", day }
+    : { kind: "label", text: semester };
 }
 
 function categoryOf(source: ProfileLifelineEntry["source"]): string {
