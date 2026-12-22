@@ -63,6 +63,7 @@ export const eventsMessages = defineCatalog({
     },
     events: {
       title: "Termine",
+      closeDetail: "Schließen",
       description:
         "Das Semesterprogramm: Kneipen, Convente, Stammtische und alles andere.",
       create: "Neuer Termin",

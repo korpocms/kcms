@@ -172,6 +172,7 @@ export function useEventsViewModel(facade: EventsFacade) {
       setSelectedId(id);
       change.clearNotice();
     },
+    onDeselect: () => setSelectedId(undefined),
     onReachStart: range.extendStart,
     onReachEnd: range.extendEnd,
     onSearchChange: setSearch,

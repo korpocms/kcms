@@ -259,6 +259,7 @@ const NEW_REPETITION: RepetitionForm = {
 type Props = {
   state: EventsState;
   onSelect: (id: string) => void;
+  onDeselect: () => void;
   onReachStart: () => void;
   onReachEnd: () => void;
   onSearchChange: (search: string) => void;
@@ -306,12 +307,40 @@ export function EventsView(props: Props): ReactElement {
         <>
           {pageNotice(props.state, messages)}
           {detail(props, messages)}
+        </>
+      }
+      narrowPanel={narrowPanel(props, messages)}
+      overlays={
+        <>
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
       }
     />
   );
+}
+
+/** On narrow screens the chosen event opens in a side panel. */
+function narrowPanel(
+  props: Props,
+  messages: Messages,
+): {
+  isOpen: boolean;
+  title: string;
+  closeLabel: string;
+  onClose: () => void;
+} {
+  const panel = {
+    closeLabel: messages.events.closeDetail,
+    onClose: props.onDeselect,
+  };
+  const chosen = props.state.detail;
+  switch (chosen.kind) {
+    case "none":
+      return { ...panel, isOpen: false, title: messages.events.title };
+    case "existing":
+      return { ...panel, isOpen: true, title: chosen.event.title };
+  }
 }
 
 function eventList(props: Props, messages: Messages): ReactNode {

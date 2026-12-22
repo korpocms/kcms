@@ -132,6 +132,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
+    onDeselect: fn(),
     onReachStart: fn(),
     onReachEnd: fn(),
     onSearchChange: fn(),
