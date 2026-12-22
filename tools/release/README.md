@@ -218,20 +218,24 @@ installed from the release zip, to be offered the next alpha (ADR 017).
 
 #### Updating Past the Old Check
 
-Releases from 0.1.0-alpha.13 up to the release before the syntax-only
-check cannot update while OPcache is on: their check compiles the new
-release with OPcache, which collides with the files the running release
-already loaded, and without OPcache it only parses them. Until the
-instance runs a newer release, update it once by hand:
+Releases from 0.1.0-alpha.13 to 0.1.0-alpha.17 cannot update while
+OPcache is on: their check compiles the new release with OPcache, which
+collides with the files the running release already loaded. Many hosts,
+Hetzner among them, do not let an instance turn OPcache off, so give the
+running release the syntax-only check of 0.1.0-alpha.18 instead and let
+the updater do the rest:
 
-1. Turn OPcache off for the instance, in the hosting panel or with
-   `opcache.enable=0` in a `.user.ini` in the web root where the host
-   reads one.
-2. Run `packages.update-check`, then `packages.update-run` through
+1. Take `backend/src/Features/Packages/DataAccess/FilesystemPackageWorkspace.php`
+   from the `kcms-core` zip of 0.1.0-alpha.18 or later. Up to its
+   syntax-only check, it is the same file as in the affected releases.
+2. Replace the file at the same path in `kcms/releases/<running version>/`
+   on the server. Keep the old file off the server, since every PHP file
+   in that directory is checked.
+3. Run `packages.update-check`, then `packages.update-run` through
    `v1/system.jobs.run`, and repeat `packages.update-run` while it
    reports more work, until `v1/system.info.get` reports the new
    version. The snapshot, migrations, activation, smoke test, and
-   rollback of the updater still apply.
-3. Turn OPcache back on.
+   rollback of the updater still apply, and the updater removes the old
+   release directory with the replaced file.
 
 Remove this part once no installation runs an affected release.
