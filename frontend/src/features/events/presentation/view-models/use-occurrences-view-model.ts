@@ -95,7 +95,11 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   const middle = `${monthKey(shown)}-15`;
   const semester = loaded
     .flatMap((chunk) => chunk.semesters)
-    .find((entry) => entry.startsOn <= middle && middle <= entry.endsOn);
+    .find(
+      (entry) =>
+        entry.startsOn <= middle &&
+        (entry.endsOn === null || middle <= entry.endsOn),
+    );
 
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];

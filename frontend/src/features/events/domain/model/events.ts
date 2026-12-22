@@ -120,8 +120,8 @@ export type OccurrenceList = {
     readonly displayName: string;
     /** YYYY-MM-DD */
     readonly startsOn: string;
-    /** YYYY-MM-DD */
-    readonly endsOn: string;
+    /** YYYY-MM-DD, null for the newest semester, which is open. */
+    readonly endsOn: string | null;
   }[];
   /** The first day of all events the caller sees, null without any. */
   readonly firstDay: string | null;

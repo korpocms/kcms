@@ -18,7 +18,9 @@ export function useProfileExtras(memberId: string | undefined) {
   return {
     semesterOf: (day: string) =>
       semesters.find(
-        (semester) => semester.startsOn <= day && day <= semester.endsOn,
+        (semester) =>
+          semester.startsOn <= day &&
+          (semester.endsOn === null || day <= semester.endsOn),
       )?.displayName ?? null,
     badges: positions
       .filter((position) => position.isCurrent)

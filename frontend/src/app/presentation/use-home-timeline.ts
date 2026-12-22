@@ -33,7 +33,8 @@ export type SemesterPeriod = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  /** Null for the newest semester, which is open. */
+  readonly endsOn: string | null;
 };
 
 /**
@@ -94,7 +95,8 @@ export function useHomeTimeline(): {
             },
           ]
         : shown.map((semester, index) => {
-            const end = addDays(semester.endsOn, 1);
+            const end =
+              semester.endsOn === null ? horizon : addDays(semester.endsOn, 1);
             return {
               kind: "semester",
               key: semester.id,
@@ -247,7 +249,10 @@ export function useSemesterCard(semester: SemesterPeriod): {
     rows: [
       {
         label: messages.period,
-        value: `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
+        value:
+          semester.endsOn === null
+            ? `ab ${day(semester.startsOn)}`
+            : `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
       },
       ...chargen.map((charge) => ({
         label: charge.name,

@@ -584,7 +584,7 @@ final class EventsFacade
         if ($semesters instanceof SemestersFailure) {
             return [];
         }
-        $overlapping = array_values(array_filter($semesters, static fn (CalendarSemester $semester): bool => $semester->startsOn < $to && $semester->endsOn >= $from));
+        $overlapping = array_values(array_filter($semesters, static fn (CalendarSemester $semester): bool => $semester->startsOn < $to && (null === $semester->endsOn || $semester->endsOn >= $from)));
         usort($overlapping, static fn (CalendarSemester $a, CalendarSemester $b): int => $a->startsOn <=> $b->startsOn);
 
         return array_map(static fn (CalendarSemester $semester): OccurrenceSemester => new OccurrenceSemester($semester->displayName, $semester->startsOn, $semester->endsOn), $overlapping);

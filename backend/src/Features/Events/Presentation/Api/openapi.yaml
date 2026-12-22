@@ -705,8 +705,11 @@ components:
           type: string
           format: date
         endsOn:
-          type: string
+          type:
+            - string
+            - "null"
           format: date
+          description: The day before the next semester starts, or null for the newest semester, which is open.
       required:
         - displayName
         - startsOn

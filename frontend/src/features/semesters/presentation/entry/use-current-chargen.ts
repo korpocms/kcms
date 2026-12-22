@@ -18,7 +18,9 @@ export function useCurrentChargen(): ReadonlyMap<string, readonly string[]> {
   const semesters =
     useQuery({ ...semestersQuery(facade), retry: false }).data ?? [];
   const current = semesters.find(
-    (semester) => semester.startsOn <= today && today <= semester.endsOn,
+    (semester) =>
+      semester.startsOn <= today &&
+      (semester.endsOn === null || today <= semester.endsOn),
   );
   const details = useQuery({
     ...semesterQuery(facade, current?.id ?? ""),

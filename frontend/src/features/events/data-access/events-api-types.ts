@@ -475,8 +475,11 @@ export interface components {
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
+      /**
+       * Format: date
+       * @description The day before the next semester starts, or null for the newest semester, which is open.
+       */
+      readonly endsOn: string | null;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {

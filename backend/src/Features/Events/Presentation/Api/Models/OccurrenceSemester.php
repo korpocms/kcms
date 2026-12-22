@@ -14,7 +14,7 @@ final readonly class OccurrenceSemester implements \JsonSerializable
     public function __construct(
         public string $displayName,
         public string $startsOn,
-        public string $endsOn,
+        public ?string $endsOn,
     ) {}
 
     public function jsonSerialize(): \stdClass
