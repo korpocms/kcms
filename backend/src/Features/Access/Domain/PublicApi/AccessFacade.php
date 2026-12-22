@@ -35,6 +35,9 @@ use Kcms\Features\Access\Domain\Internal\LoginRefused;
 use Kcms\Features\Access\Domain\Internal\MailLinkFailure;
 use Kcms\Features\Access\Domain\Internal\PrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\ReplaceGroupPermissionsRefused;
+use Kcms\Features\Access\Domain\Internal\RequestResetFailure;
+use Kcms\Features\Access\Domain\Internal\RequestResetRefused;
+use Kcms\Features\Access\Domain\Internal\ResetDelayed;
 use Kcms\Features\Access\Domain\Internal\ResolvePrincipalFailure as ResolveRequestPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure as ChangeAdministratorFailure;
 use Kcms\Features\Access\Domain\Internal\SetBlockedFailure as ChangeBlockFailure;
@@ -54,9 +57,10 @@ use Psr\Log\LoggerInterface;
  *
  * Password links and invitations are mailed through core Mail (ADR 031).
  *
- * Login, logout, and the current session need no permission: they make
- * sense without a session and are protected by throttling. Checking and
- * using a password link need none either: the random token is the proof.
+ * Login, logout, the current session, and asking for a reset link need
+ * no permission: they make sense without a session and are protected by
+ * throttling. Checking and using a password link need none either: the
+ * random token is the proof.
  * The first administrator can be created only while no user exists.
  */
 final class AccessFacade
@@ -216,6 +220,37 @@ final class AccessFacade
         }
 
         return $this->session($user, $principal);
+    }
+
+    /**
+     * Mails a reset link, valid for 1 hour, to the active account with
+     * this e-mail address; it replaces every older link of the account.
+     * The answer is the same whether or not such an account exists:
+     * unknown and blocked accounts get no mail, an address gets at most
+     * 3 reset mails per hour, and a link that cannot be issued or mailed
+     * is only logged. Only failures that do not depend on the address
+     * are returned: mail is unavailable, the client address asks too
+     * often, or the database fails before the account is looked up.
+     *
+     * @param null|string $clientAddress the connecting address (REMOTE_ADDR), for throttling
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function requestPasswordReset(string $email, ?string $clientAddress): ?RequestPasswordResetFailure
+    {
+        $failure = $this->assembly()->passwordResets()->requestReset($email, $clientAddress);
+        if (!$failure instanceof RequestResetFailure) {
+            return null;
+        }
+
+        return match (true) {
+            $failure instanceof ResetDelayed => new PasswordResetThrottled($failure->retryAfterSeconds),
+            $failure instanceof RequestResetRefused => match ($failure) {
+                RequestResetRefused::MainAddressMissing => PasswordResetUnavailable::MainAddressMissing,
+                RequestResetRefused::MailNotConfigured => PasswordResetUnavailable::MailNotConfigured,
+                RequestResetRefused::DatabaseFailed => PasswordResetUnavailable::DatabaseFailed,
+            },
+        };
     }
 
     /**

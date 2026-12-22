@@ -30,8 +30,10 @@ use Kcms\Features\Access\Domain\Internal\LoginThrottle;
 use Kcms\Features\Access\Domain\Internal\PasswordHasher;
 use Kcms\Features\Access\Domain\Internal\PasswordLinkService;
 use Kcms\Features\Access\Domain\Internal\PasswordPolicy;
+use Kcms\Features\Access\Domain\Internal\PasswordResetService;
 use Kcms\Features\Access\Domain\Internal\PrincipalFactory;
 use Kcms\Features\Access\Domain\Internal\PrincipalResolver;
+use Kcms\Features\Access\Domain\Internal\ResetThrottle;
 use Kcms\Features\Access\Domain\Internal\SessionLifetime;
 use Kcms\Features\Access\Domain\Internal\SessionService;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
@@ -137,6 +139,20 @@ final class AccessAssembly
             $this->hasher(),
             new ConfiguredLinkAddress($this->configuration, $this->logger),
             $this->clock,
+        );
+    }
+
+    public function passwordResets(): PasswordResetService
+    {
+        return new PasswordResetService(
+            $this->users(),
+            new DoctrineLoginAttemptRepository($this->doctrine()),
+            new LoginThrottle(),
+            new ResetThrottle(),
+            $this->passwordLinks(),
+            $this->linkMailing(),
+            $this->clock,
+            $this->logger,
         );
     }
 
