@@ -11,11 +11,8 @@ enum SaveSemesterFailure implements Failure
     /** No semester has this ID. */
     case UnknownSemester;
 
-    /** The semester ends before it starts. */
-    case EndsBeforeStart;
-
-    /** The semester overlaps another semester. */
-    case OverlapsAnotherSemester;
+    /** Another semester starts on the same day. */
+    case StartDateTaken;
 
     /** The system could not provide random bytes. */
     case RandomnessFailed;

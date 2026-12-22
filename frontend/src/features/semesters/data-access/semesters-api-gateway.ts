@@ -17,8 +17,8 @@ type Body<Operation extends keyof operations> =
 type Schemas = components["schemas"];
 
 const UNPROCESSABLE = 422;
-/** SemestersErrorCode InvalidPeriod of the Semesters API spec. */
-const INVALID_PERIOD = 4;
+/** SemestersErrorCode StartDateTaken of the Semesters API spec. */
+const START_DATE_TAKEN = 4;
 /** SemestersErrorCode OwnCharge of the Semesters API spec. */
 const OWN_CHARGE = 7;
 
@@ -30,8 +30,8 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
   const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
       switch (error.code) {
-        case INVALID_PERIOD:
-          return "invalid-period";
+        case START_DATE_TAKEN:
+          return "start-taken";
         case OWN_CHARGE:
           return "own-charge";
         default:

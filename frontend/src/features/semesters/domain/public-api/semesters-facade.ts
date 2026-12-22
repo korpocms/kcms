@@ -2,13 +2,14 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
 
 /**
- * A semester from its first to its last day, both YYYY-MM-DD.
+ * A semester from its first to its last day, both YYYY-MM-DD. It lasts
+ * until the next semester starts; the newest one is open and has no end.
  */
 export type SemesterEntry = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  readonly endsOn: string | null;
 };
 
 /**
@@ -47,7 +48,8 @@ export type PositionEntry = {
 export type MemberPositionEntry = {
   readonly semesterName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  /** Null while the semester is the newest, which is open. */
+  readonly endsOn: string | null;
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
@@ -67,7 +69,7 @@ export type MemberChoiceEntry = {
  */
 export type SemestersChangeOutcome =
   | "done"
-  | "invalid-period"
+  | "start-taken"
   | "own-charge"
   | "refused";
 
@@ -85,12 +87,14 @@ export type SemestersSaveOutcome =
 export type SemestersFacade = {
   semesters(): Promise<readonly SemesterEntry[]>;
   semester(id: string): Promise<SemesterDetails>;
-  /** Creates a semester when id is null, otherwise changes it. */
+  /**
+   * Creates a semester when id is null, otherwise changes it. It lasts
+   * until the next semester starts; no two start on the same day.
+   */
   saveSemester(
     id: string | null,
     displayName: string,
     startsOn: string,
-    endsOn: string,
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
   positions(): Promise<readonly PositionEntry[]>;
@@ -143,12 +147,11 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
   return {
     semesters: () => gateway().semesters(),
     semester: (id) => gateway().semester(id),
-    saveSemester: (id, displayName, startsOn, endsOn) =>
+    saveSemester: (id, displayName, startsOn) =>
       gateway().saveSemester({
         id,
         displayName: displayName.trim(),
         startsOn,
-        endsOn,
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
     positions: () => gateway().positions(),

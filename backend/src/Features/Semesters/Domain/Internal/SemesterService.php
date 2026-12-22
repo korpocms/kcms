@@ -19,10 +19,10 @@ use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure as StoreDeleteSem
 use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
-use Kcms\Features\Semesters\Domain\Ports\OverlapsFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsFailure as StorePositionsFailure;
-use Kcms\Features\Semesters\Domain\Ports\PositionsHeldOnFailure as StorePositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure as StoreRemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure as StoreReorderPositionsFailure;
@@ -78,8 +78,12 @@ final readonly class SemesterService
         return $assignments instanceof StoreAssignmentsFailure ? AssignmentsFailure::DatabaseFailed : $assignments;
     }
 
+    /**
+     * Saves the semester's name and start. It lasts until the next
+     * semester starts, so no two semesters start on the same day.
+     */
     #[\NoDiscard]
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|Semester
+    public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|Semester
     {
         if (null !== $id) {
             $existing = $this->semester($id);
@@ -90,23 +94,31 @@ final readonly class SemesterService
                 };
             }
         }
-        if ($endsOn < $startsOn) {
-            return SaveSemesterFailure::EndsBeforeStart;
-        }
-        $overlaps = $this->store->overlaps($startsOn, $endsOn, $id);
-        if ($overlaps instanceof OverlapsFailure) {
+        $taken = $this->store->hasSemesterStartingOn($startsOn, $id);
+        if ($taken instanceof HasSemesterStartingOnFailure) {
             return SaveSemesterFailure::DatabaseFailed;
         }
-        if ($overlaps) {
-            return SaveSemesterFailure::OverlapsAnotherSemester;
+        if ($taken) {
+            return SaveSemesterFailure::StartDateTaken;
         }
         $id ??= Uuid::generate();
         if ($id instanceof GenerateUuidFailure) {
             return SaveSemesterFailure::RandomnessFailed;
         }
-        $semester = new Semester($id, trim($displayName), $startsOn, $endsOn);
+        if ($this->store->saveSemester(new Semester($id, trim($displayName), $startsOn)) instanceof StoreSaveSemesterFailure) {
+            return SaveSemesterFailure::DatabaseFailed;
+        }
 
-        return $this->store->saveSemester($semester) instanceof StoreSaveSemesterFailure ? SaveSemesterFailure::DatabaseFailed : $semester;
+        // Read back for the end, which the next semester's start decides.
+        $saved = $this->semester($id);
+        if ($saved instanceof SemesterFailure) {
+            return match ($saved) {
+                SemesterFailure::UnknownSemester => SaveSemesterFailure::UnknownSemester,
+                SemesterFailure::DatabaseFailed => SaveSemesterFailure::DatabaseFailed,
+            };
+        }
+
+        return $saved;
     }
 
     #[\NoDiscard]
@@ -142,14 +154,20 @@ final readonly class SemesterService
     }
 
     /**
+     * The positions the member holds on the day: those of the semester
+     * that started last by the day. The boundaries are hard; the store
+     * takes a range of days, so a handover can widen it around the day.
+     *
+     * @param string $day in the form YYYY-MM-DD
+     *
      * @return list<Position>|PositionsHeldOnFailure
      */
     #[\NoDiscard]
     public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        $positions = $this->store->positionsHeldOn($memberRef, $day);
+        $positions = $this->store->positionsHeldBetween($memberRef, $day, $day);
 
-        return $positions instanceof StorePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+        return $positions instanceof PositionsHeldBetweenFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
     }
 
     /**

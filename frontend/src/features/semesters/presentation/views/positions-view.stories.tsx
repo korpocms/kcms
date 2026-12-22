@@ -240,7 +240,7 @@ export const Rename = meta.story({
     state: {
       ...existing,
       busy: "pending",
-      notice: "invalid-period",
+      notice: "start-taken",
       dialog: { kind: "rename", form },
     },
   },

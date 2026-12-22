@@ -42,8 +42,8 @@ final class MemberPositionsTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->member = $member->id;
         $connection = $this->persistence->connection();
-        $connection->executeStatement("INSERT INTO semesters_semester (id, display_name, starts_on, ends_on) VALUES
-            ('mp-test-ws', 'WS 2188/89', '2188-10-01', '2189-03-31'), ('mp-test-ss', 'SS 2189', '2189-04-01', '2189-09-30')");
+        $connection->executeStatement("INSERT INTO semesters_semester (id, display_name, starts_on) VALUES
+            ('mp-test-ws', 'WS 2188/89', '2188-10-01'), ('mp-test-ss', 'SS 2189', '2189-04-01')");
         $connection->executeStatement("INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES
             ('mp-test-senior', 'Senior', 0, 'x', 1), ('mp-test-kassenwart', 'Kassenwart', 1, NULL, 0)");
         $connection->executeStatement("INSERT INTO semesters_assignment (semester_id, position_id, member_ref, is_discharged) VALUES
@@ -60,6 +60,10 @@ final class MemberPositionsTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    /**
+     * The winter semester ends the day before the summer semester starts;
+     * the summer semester is the newest, so it is open.
+     */
     public function testEveryLoggedInUserReadsThePositionsByTheSemesterStart(): void
     {
         $security = new Security(new NullLogger());
@@ -70,7 +74,7 @@ final class MemberPositionsTest extends DatabaseTestCase
         self::assertIsList($positions);
         self::assertEquals([
             new MemberPositionView('WS 2188/89', '2188-10-01', '2189-03-31', 'mp-test-senior', 'Senior', true, true, false),
-            new MemberPositionView('SS 2189', '2189-04-01', '2189-09-30', 'mp-test-kassenwart', 'Kassenwart', false, false, true),
+            new MemberPositionView('SS 2189', '2189-04-01', null, 'mp-test-kassenwart', 'Kassenwart', false, false, true),
         ], $positions);
     }
 

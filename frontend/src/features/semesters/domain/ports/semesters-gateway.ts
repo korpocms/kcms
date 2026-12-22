@@ -19,7 +19,6 @@ export type SemestersGateway = {
     readonly id: string | null;
     readonly displayName: string;
     readonly startsOn: string;
-    readonly endsOn: string;
   }): Promise<ChangeOutcome>;
   deleteSemester(id: string): Promise<ChangeOutcome>;
   positions(): Promise<readonly Position[]>;

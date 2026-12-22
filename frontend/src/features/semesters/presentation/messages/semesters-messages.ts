@@ -15,8 +15,7 @@ export const semestersMessages = defineCatalog({
       removed: "Entfernt.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
-      invalidPeriod:
-        "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
+      startTaken: "An diesem Tag beginnt schon ein anderes Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       close: "Schließen",
       ownCharge: "Die eigene Charge kann nur jemand anderes dechargieren.",
@@ -39,7 +38,7 @@ export const semestersMessages = defineCatalog({
     semesters: {
       title: "Semester",
       description:
-        "Semester mit Beginn und Ende, und wer darin welche Funktion innehat.",
+        "Semester mit ihrem Beginn, und wer darin welche Funktion innehat. Ein Semester dauert bis zum Beginn des nächsten.",
       list: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
@@ -52,10 +51,12 @@ export const semestersMessages = defineCatalog({
       currentShort: "Aktuell",
       period: "Zeitraum",
       startsOn: "Beginn",
-      endsOn: "Ende",
+      startsOnHint:
+        "Das Semester dauert bis zum Beginn des nächsten; das vorige endet am Tag davor.",
       dateInvalid: "Bitte gib ein vollständiges Datum an.",
       periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
+      open: "offen",
       delete: "Semester löschen",
       deleteHint:
         "Lässt sich nur löschen, solange darin keine Funktion besetzt ist.",

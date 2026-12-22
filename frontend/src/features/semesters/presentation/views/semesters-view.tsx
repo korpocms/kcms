@@ -34,7 +34,7 @@ import { semestersMessages } from "../messages/semesters-messages";
  */
 export type ChangeNotice =
   | "none"
-  | "invalid-period"
+  | "start-taken"
   | "own-charge"
   | "refused"
   | "failed";
@@ -85,13 +85,22 @@ export type KnownName =
 export type Choice = { readonly value: string; readonly label: string };
 
 /**
- * A semester of the list, its dates YYYY-MM-DD.
+ * The last day of a semester, YYYY-MM-DD, or none while it is the newest
+ * one, which is open until the next semester starts.
+ */
+export type SemesterEnd =
+  | { readonly kind: "open" }
+  | { readonly kind: "day"; readonly day: string };
+
+/**
+ * A semester of the list, its start YYYY-MM-DD. It lasts until the next
+ * semester starts.
  */
 export type SemesterItem = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  readonly end: SemesterEnd;
   readonly isCurrent: boolean;
 };
 
@@ -105,15 +114,14 @@ export type SemesterListState =
   | { readonly kind: "loaded"; readonly semesters: readonly SemesterItem[] };
 
 /**
- * A new or existing semester as typed.
+ * A new or existing semester as typed. It has only a start; its end is
+ * the start of the next semester.
  */
 export type SemesterForm = {
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
   readonly nameProblem: FieldProblem;
   readonly startsOnProblem: FieldProblem;
-  readonly endsOnProblem: FieldProblem;
 };
 
 /**
@@ -198,7 +206,6 @@ type Props = {
   onDischarge: (assignmentId: string, isDischarged: boolean) => void;
   onDisplayNameChange: (value: string) => void;
   onStartsOnChange: (value: string) => void;
-  onEndsOnChange: (value: string) => void;
   onPositionChange: (positionId: string) => void;
   onMemberChange: (memberId: string) => void;
   onDialogSubmit: () => void;
@@ -212,10 +219,18 @@ type Props = {
 export function SemestersView(props: Props): ReactElement {
   const messages = useMessages(semestersMessages);
   const format = useFormat();
+  const endText = (end: SemesterEnd): string => {
+    switch (end.kind) {
+      case "open":
+        return messages.semesters.open;
+      case "day":
+        return format.date(day(end.day), "short");
+    }
+  };
   const period = (semester: SemesterItem): string =>
     messages.semesters.periodText(
       format.date(day(semester.startsOn), "short"),
-      format.date(day(semester.endsOn), "short"),
+      endText(semester.end),
     );
   return (
     <TemplateMasterDetail
@@ -563,14 +578,8 @@ function semesterFields(
         value={form.startsOn}
         onChange={props.onStartsOnChange}
         isRequired={true}
+        hint={messages.semesters.startsOnHint}
         error={fieldError(form.startsOnProblem, messages.semesters.dateInvalid)}
-      />
-      <MolDateField
-        label={messages.semesters.endsOn}
-        value={form.endsOn}
-        onChange={props.onEndsOnChange}
-        isRequired={true}
-        error={fieldError(form.endsOnProblem, messages.semesters.dateInvalid)}
       />
     </>
   );
@@ -709,8 +718,8 @@ export function changeNotice(
   switch (notice) {
     case "none":
       return null;
-    case "invalid-period":
-      return <MolNotice tone="danger" text={messages.common.invalidPeriod} />;
+    case "start-taken":
+      return <MolNotice tone="danger" text={messages.common.startTaken} />;
     case "own-charge":
       return <MolNotice tone="danger" text={messages.common.ownCharge} />;
     case "refused":

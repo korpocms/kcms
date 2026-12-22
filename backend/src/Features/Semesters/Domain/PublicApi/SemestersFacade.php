@@ -89,21 +89,21 @@ final class SemestersFacade
     }
 
     /**
-     * Creates a semester when the ID is null, otherwise changes it.
+     * Creates a semester when the ID is null, otherwise changes it. It
+     * lasts until the next semester starts; no two start on the same day.
      */
     #[\NoDiscard]
-    public function saveSemester(?string $id, string $displayName, string $startsOn, string $endsOn): SaveSemesterFailure|SemesterView
+    public function saveSemester(?string $id, string $displayName, string $startsOn): SaveSemesterFailure|SemesterView
     {
         $denied = $this->security->require(SemestersPermission::Manage);
         if (null !== $denied) {
             return new SaveSemesterDenied($denied->principalIsAnonymous);
         }
-        $semester = $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn, $endsOn);
+        $semester = $this->assembly()->semesters()->saveSemester($id, $displayName, $startsOn);
         if ($semester instanceof ServiceSaveSemesterFailure) {
             return match ($semester) {
                 ServiceSaveSemesterFailure::UnknownSemester => SaveSemesterRefused::UnknownSemester,
-                ServiceSaveSemesterFailure::EndsBeforeStart => SaveSemesterRefused::EndsBeforeStart,
-                ServiceSaveSemesterFailure::OverlapsAnotherSemester => SaveSemesterRefused::OverlapsAnotherSemester,
+                ServiceSaveSemesterFailure::StartDateTaken => SaveSemesterRefused::StartDateTaken,
                 ServiceSaveSemesterFailure::RandomnessFailed => SaveSemesterRefused::RandomnessFailed,
                 ServiceSaveSemesterFailure::DatabaseFailed => SaveSemesterRefused::DatabaseFailed,
             };
@@ -149,7 +149,8 @@ final class SemestersFacade
 
     /**
      * The positions the member holds in the semester that includes the
-     * day, for building the principal of the member's account (ADR 036).
+     * day: the one that started last by the day, until the next one
+     * starts. For building the principal of the member's account (ADR 036).
      * It runs before the request has a principal, so it checks no
      * permission.
      *
@@ -195,12 +196,12 @@ final class SemestersFacade
             static fn (array $entry): MemberPositionView => new MemberPositionView(
                 $entry[0]->displayName,
                 $entry[0]->startsOn,
-                $entry[0]->endsOn,
+                $entry[0]->endsOn(),
                 $entry[1]->id,
                 $entry[1]->displayName,
                 $entry[1]->isCharge,
                 $entry[2],
-                $entry[0]->startsOn <= $today && $today <= $entry[0]->endsOn,
+                $entry[0]->includes($today),
             ),
             $held,
         );
@@ -497,7 +498,7 @@ final class SemestersFacade
 
     private static function semesterView(Semester $semester): SemesterView
     {
-        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn);
+        return new SemesterView($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn());
     }
 
     private static function positionView(Position $position): PositionView

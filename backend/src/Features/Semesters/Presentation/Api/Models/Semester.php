@@ -15,7 +15,7 @@ final readonly class Semester implements \JsonSerializable
         public string $id,
         public string $displayName,
         public string $startsOn,
-        public string $endsOn,
+        public ?string $endsOn,
     ) {}
 
     public function jsonSerialize(): \stdClass

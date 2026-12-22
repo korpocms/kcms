@@ -65,7 +65,7 @@ paths:
       operationId: v1/semesters.save
       summary: Create or change a semester.
       description: >-
-        Creates a semester when id is null, otherwise changes it. Semesters must not overlap. Needs semesters.manage.
+        Creates a semester when id is null, otherwise changes it. A semester has only a start date and lasts until the next semester starts, so no two semesters start on the same day. Needs semesters.manage.
       requestBody:
         required: true
         content:
@@ -87,7 +87,7 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: it ends before it starts or overlaps another semester.
+            SemestersErrorCode UnknownSemester: no semester has this ID. StartDateTaken: another semester starts on the same day.
           content:
             application/problem+json:
               schema:
@@ -473,7 +473,7 @@ components:
         - UnknownSemester
         - UnknownPosition
         - UnknownMember
-        - InvalidPeriod
+        - StartDateTaken
         - InUse
         - NotACharge
         - OwnCharge
@@ -511,14 +511,10 @@ components:
         startsOn:
           type: string
           format: date
-        endsOn:
-          type: string
-          format: date
       required:
         - id
         - displayName
         - startsOn
-        - endsOn
       additionalProperties: false
     SemesterList:
       type: object
@@ -533,7 +529,7 @@ components:
       additionalProperties: false
     Semester:
       type: object
-      description: A semester.
+      description: A semester. It lasts from its start until the next semester starts.
       properties:
         id:
           type: string
@@ -543,8 +539,11 @@ components:
           type: string
           format: date
         endsOn:
-          type: string
+          type:
+            - string
+            - "null"
           format: date
+          description: Derived, not saved. The day before the next semester starts, or null for the newest semester, which is open.
       required:
         - id
         - displayName
@@ -741,8 +740,11 @@ components:
                 type: string
                 format: date
               endsOn:
-                type: string
+                type:
+                  - string
+                  - "null"
                 format: date
+                description: The day before the next semester starts, or null for the newest semester, which is open.
               positionId:
                 type: string
               positionName:

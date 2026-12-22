@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a semester.
-     * @description Creates a semester when id is null, otherwise changes it. Semesters must not overlap. Needs semesters.manage.
+     * @description Creates a semester when id is null, otherwise changes it. A semester has only a start date and lasts until the next semester starts, so no two semesters start on the same day. Needs semesters.manage.
      */
     readonly post: operations["v1/semesters.save"];
     readonly delete?: never;
@@ -322,8 +322,11 @@ export interface components {
         readonly semesterName: string;
         /** Format: date */
         readonly startsOn: string;
-        /** Format: date */
-        readonly endsOn: string;
+        /**
+         * Format: date
+         * @description The day before the next semester starts, or null for the newest semester, which is open.
+         */
+        readonly endsOn: string | null;
         readonly positionId: string;
         readonly positionName: string;
         readonly isCharge: boolean;
@@ -388,14 +391,17 @@ export interface components {
         readonly detail: string;
       }[];
     };
-    /** @description A semester. */
+    /** @description A semester. It lasts from its start until the next semester starts. */
     readonly Semester: {
       readonly id: string;
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
+      /**
+       * Format: date
+       * @description Derived, not saved. The day before the next semester starts, or null for the newest semester, which is open.
+       */
+      readonly endsOn: string | null;
     };
     /** @description A semester with who holds which position. */
     readonly SemesterDetails: {
@@ -409,8 +415,6 @@ export interface components {
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
     };
     /** @description The semesters. */
     readonly SemesterList: {
@@ -547,7 +551,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
-      /** @description SemestersErrorCode UnknownSemester: no semester has this ID. InvalidPeriod: it ends before it starts or overlaps another semester. */
+      /** @description SemestersErrorCode UnknownSemester: no semester has this ID. StartDateTaken: another semester starts on the same day. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

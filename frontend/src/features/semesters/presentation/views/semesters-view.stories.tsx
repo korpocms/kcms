@@ -10,7 +10,7 @@ const current: SemesterItem = {
   id: "sem-1",
   displayName: "WS 2026/27",
   startsOn: "2026-10-01",
-  endsOn: "2027-03-31",
+  end: { kind: "open" },
   isCurrent: true,
 };
 
@@ -23,7 +23,7 @@ const loaded: SemestersState = {
         id: "sem-2",
         displayName: "SS 2026",
         startsOn: "2026-04-01",
-        endsOn: "2026-09-30",
+        end: { kind: "day", day: "2026-09-30" },
         isCurrent: false,
       },
     ],
@@ -72,10 +72,8 @@ const existing: SemestersState = {
 const form = {
   displayName: "WS 2026/27",
   startsOn: "2026-10-01",
-  endsOn: "2027-03-31",
   nameProblem: "none",
   startsOnProblem: "none",
-  endsOnProblem: "none",
 } as const;
 
 const meta = preview.meta({
@@ -97,7 +95,6 @@ const meta = preview.meta({
     onDischarge: fn(),
     onDisplayNameChange: fn(),
     onStartsOnChange: fn(),
-    onEndsOnChange: fn(),
     onPositionChange: fn(),
     onMemberChange: fn(),
     onDialogSubmit: fn(),
@@ -107,6 +104,8 @@ const meta = preview.meta({
 
 export const NothingSelected = meta.story({
   play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText(/bis offen$/)[0]).toBeVisible();
+    await expect(canvas.getAllByText(/bis 30\.09\.26$/)[0]).toBeVisible();
     const [semester] = canvas.getAllByRole("button", { name: /WS 2026\/27/ });
     await userEvent.click(semester);
     await expect(args.onSelect).toHaveBeenCalledWith("sem-1");
@@ -145,7 +144,7 @@ export const Create = meta.story({
   args: {
     state: {
       ...loaded,
-      notice: "invalid-period",
+      notice: "start-taken",
       dialog: {
         kind: "create",
         form: {
@@ -154,7 +153,6 @@ export const Create = meta.story({
           startsOn: "",
           nameProblem: "invalid",
           startsOnProblem: "invalid",
-          endsOnProblem: "invalid",
         },
       },
     },
@@ -166,6 +164,14 @@ export const Create = meta.story({
     })) {
       await expect(day).toHaveAttribute("aria-invalid", "true");
     }
+    await expect(
+      dialog.queryAllByRole("spinbutton", { name: /Ende/ }),
+    ).toHaveLength(0);
+    await expect(
+      dialog.getAllByText(
+        "An diesem Tag beginnt schon ein anderes Semester.",
+      )[0],
+    ).toBeVisible();
   },
 });
 

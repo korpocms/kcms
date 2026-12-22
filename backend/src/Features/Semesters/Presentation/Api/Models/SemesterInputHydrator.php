@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class SemesterInputHydrator
 {
-    private const array PROPERTIES = ['id', 'displayName', 'startsOn', 'endsOn'];
+    private const array PROPERTIES = ['id', 'displayName', 'startsOn'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -108,23 +108,6 @@ final class SemesterInputHydrator
             $valid = false;
         }
 
-        $endsOnValue = null;
-        if (array_key_exists('endsOn', $input)) {
-            if (is_string($input['endsOn'])) {
-                $endsOnValue = $input['endsOn'];
-                if (1 !== preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $endsOnValue, $match2) || !checkdate((int) $match2[2], (int) $match2[3], (int) $match2[1])) {
-                    $violations[] = new RequestViolation($pointer.'/endsOn', 'must be a date in the form YYYY-MM-DD');
-                    $valid = false;
-                }
-            } else {
-                $violations[] = new RequestViolation($pointer.'/endsOn', 'must be a string');
-                $valid = false;
-            }
-        } else {
-            $violations[] = new RequestViolation($pointer.'/endsOn', 'is required');
-            $valid = false;
-        }
-
         if (!$valid) {
             return null;
         }
@@ -133,7 +116,6 @@ final class SemesterInputHydrator
             id: $idValue,
             displayName: $displayNameValue,
             startsOn: $startsOnValue,
-            endsOn: $endsOnValue,
         );
     }
 }

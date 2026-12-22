@@ -90,7 +90,7 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'semester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semester('sem-1')) instanceof SemesterDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'saveSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSemester(null, 'WS', '2026-10-01', '2027-03-31')) instanceof SaveSemesterDenied ? $denied->principalIsAnonymous : null];
+        yield 'saveSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSemester(null, 'WS', '2026-10-01')) instanceof SaveSemesterDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deleteSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deleteSemester('sem-1')) instanceof DeleteSemesterDenied ? $denied->principalIsAnonymous : null];
 
@@ -119,7 +119,7 @@ final class SemestersFacadeTest extends TestCase
 
         self::assertSame(SemestersUnavailable::DatabaseFailed, $facade->semesters());
         self::assertSame(SemesterRefused::DatabaseFailed, $facade->semester('sem-1'));
-        self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01', '2027-03-31'));
+        self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01'));
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
