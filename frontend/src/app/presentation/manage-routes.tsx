@@ -12,6 +12,7 @@ import {
   type GroupPermissionsTarget,
 } from "../../features/access/presentation/entry/group-permissions-section";
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
+import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
 import { EventsScreen } from "../../features/events/presentation/entry/events-screen";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
@@ -153,6 +154,7 @@ export function ManageRegistrationsRoute(): ReactElement {
 export function ManageConfigurationRoute(): ReactElement {
   const messages = useMessages(appMessages).configuration;
   const { user } = shell.useRouteContext();
+  const general = useGeneralSettingsSection();
   const mail = useMailSettingsSection();
   return (
     <TemplateSettings
@@ -162,7 +164,10 @@ export function ManageConfigurationRoute(): ReactElement {
           description={messages.description}
         />
       }
-      sections={[...permitted(user.configures.mail, mail)]}
+      sections={[
+        ...permitted(user.configures.association, general),
+        ...permitted(user.configures.mail, mail),
+      ]}
     />
   );
 }

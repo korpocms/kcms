@@ -49,6 +49,8 @@ export type AppUser = {
    * configuration page shows when they may change at least one.
    */
   readonly configures: {
+    /** The name and the addresses: association.settings.manage. */
+    readonly association: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
   };
