@@ -50,6 +50,13 @@ export const blank = style([
   { backgroundColor: vars.color.surfaceMuted },
 ]);
 
+// Today stands out from the whole month: a tinted cell inside a frame
+// in the primary colour, drawn inside so the grid lines stay put.
+export const todayCell = style({
+  backgroundColor: vars.color.selected,
+  boxShadow: `inset 0 0 0 ${vars.border.width.strong} ${vars.color.primary}`,
+});
+
 export const today = style({
   alignSelf: "flex-start",
   paddingInline: vars.space.element.compact,

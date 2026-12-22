@@ -10,6 +10,7 @@ import {
   dayList,
   grid,
   today,
+  todayCell,
   weekday,
   weekdays,
 } from "./org-month-grid.css.ts";
@@ -75,7 +76,7 @@ export function OrgMonthGrid(props: {
           return (
             <li
               key={date}
-              className={cell}
+              className={`${cell} ${isToday ? todayCell : ""}`}
               aria-current={isToday ? "date" : undefined}
             >
               <div className={isToday ? today : undefined}>
