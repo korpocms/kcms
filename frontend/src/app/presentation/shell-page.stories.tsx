@@ -40,13 +40,10 @@ export const SignedIn = meta.story({
     await userEvent.click(account);
     const menu = await screen.findByRole("menu");
     await userEvent.click(
-      within(menu).getByRole("menuitem", { name: "Mein Profil" }),
+      within(menu).getByRole("menuitem", { name: "Abmelden" }),
     );
-    await expect(args.onProfile).toHaveBeenCalledTimes(1);
-    const [signOut] = canvas.getAllByRole("button", { name: "Abmelden" });
-    await userEvent.click(signOut);
     await expect(args.onSignOut).toHaveBeenCalledTimes(1);
-    signOut.blur();
+    account.blur();
   },
 });
 

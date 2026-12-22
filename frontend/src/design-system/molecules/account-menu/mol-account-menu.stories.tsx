@@ -15,6 +15,7 @@ const meta = {
         { id: "profile", label: "Mein Profil", onAction: fn() },
         { id: "settings", label: "Einstellungen", onAction: fn() },
       ],
+      [{ id: "sign-out", label: "Abmelden", onAction: fn() }],
     ],
   },
 } satisfies Meta<typeof MolAccountMenu>;
