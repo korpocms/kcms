@@ -3,7 +3,8 @@
  * Charge or a new Leibfux. day is YYYY-MM-DD and orders the steps;
  * dateLabel, such as a semester, replaces the day in the display.
  * category names the source, such as Chargen or Bierfamilie; the filter
- * offers one choice per category.
+ * offers one choice per category. isDischarged marks a Charge the member
+ * was discharged from.
  */
 export type ProfileExtraEntry = {
   readonly id: string;
@@ -14,6 +15,7 @@ export type ProfileExtraEntry = {
   readonly category: string;
   readonly kind: "charge" | "office" | "leib";
   readonly isCurrent: boolean;
+  readonly isDischarged: boolean;
 };
 
 /**

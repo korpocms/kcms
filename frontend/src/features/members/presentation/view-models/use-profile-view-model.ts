@@ -444,6 +444,7 @@ function lifelineOf(
       source: { kind: "status" as const },
       glyph: index === 0 ? ("first-status" as const) : ("status" as const),
       isCurrent: entry === effective.at(-1),
+      isDischarged: false,
     },
   }));
   const others = extras.werdegang.map((extra) => ({
@@ -459,6 +460,7 @@ function lifelineOf(
       source: { kind: "named" as const, text: extra.category },
       glyph: extra.kind,
       isCurrent: extra.isCurrent,
+      isDischarged: extra.isDischarged,
     },
   }));
   return [...statuses, ...others]

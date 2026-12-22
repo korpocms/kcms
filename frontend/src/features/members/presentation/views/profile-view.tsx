@@ -68,6 +68,7 @@ export type ProfileLifelineEntry = {
     | { readonly kind: "named"; readonly text: string };
   readonly glyph: "first-status" | "status" | "charge" | "office" | "leib";
   readonly isCurrent: boolean;
+  readonly isDischarged: boolean;
   /** The page of the semester the step falls in, such as its Chargen. */
   readonly href?: string;
 };
@@ -907,6 +908,7 @@ function lifelineEntry(
     glyph: glyphOf(entry.glyph),
     tone: toneOf(entry.glyph),
     currentLabel: current(entry.isCurrent, messages.profile),
+    noteLabel: discharged(entry.isDischarged, messages.profile),
   };
 }
 
@@ -938,6 +940,18 @@ function current(
   switch (isCurrent) {
     case true:
       return messages.current;
+    case false:
+      return undefined;
+  }
+}
+
+function discharged(
+  isDischarged: boolean,
+  messages: ProfileMessages,
+): string | undefined {
+  switch (isDischarged) {
+    case true:
+      return messages.discharged;
     case false:
       return undefined;
   }

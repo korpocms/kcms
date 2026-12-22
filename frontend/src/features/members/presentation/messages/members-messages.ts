@@ -117,6 +117,7 @@ export const membersMessages = defineCatalog({
       werdegang: "Werdegang",
       werdegangEmpty: "Noch keine Einträge.",
       current: "aktuell",
+      discharged: "dechargiert",
       sourceStatus: "Status",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",

@@ -42,6 +42,7 @@ export function useProfileExtras(memberId: string | undefined) {
         category: position.isCharge ? messages.charges : messages.offices,
         kind: position.isCharge ? ("charge" as const) : ("office" as const),
         isCurrent: position.isCurrent,
+        isDischarged: position.isDischarged,
       })),
       ...leib.map((entry) => ({
         id: entry.id,
@@ -52,6 +53,7 @@ export function useProfileExtras(memberId: string | undefined) {
         category: messages.bierfamilie,
         kind: entry.kind,
         isCurrent: false,
+        isDischarged: false,
       })),
     ],
   };

@@ -43,6 +43,7 @@ const moritz: LoadedProfile = {
       source: { kind: "status" },
       glyph: "first-status",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "b1",
@@ -52,6 +53,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Bierfamilie" },
       glyph: "leib",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "s2",
@@ -61,6 +63,7 @@ const moritz: LoadedProfile = {
       source: { kind: "status" },
       glyph: "status",
       isCurrent: true,
+      isDischarged: false,
     },
     {
       id: "p1",
@@ -70,6 +73,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Ämter" },
       glyph: "office",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "p2",
@@ -79,6 +83,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Chargen" },
       glyph: "charge",
       isCurrent: true,
+      isDischarged: false,
     },
   ],
   filter: [

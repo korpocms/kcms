@@ -325,6 +325,8 @@ export interface components {
         readonly positionId: string;
         readonly positionName: string;
         readonly isCharge: boolean;
+        /** @description Whether the member was discharged from the position. */
+        readonly isDischarged: boolean;
         /** @description Whether the semester is the latest that has started. */
         readonly isCurrent: boolean;
       }[];

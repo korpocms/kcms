@@ -738,6 +738,9 @@ components:
                 type: string
               isCharge:
                 type: boolean
+              isDischarged:
+                type: boolean
+                description: Whether the member was discharged from the position.
               isCurrent:
                 type: boolean
                 description: Whether the semester is the latest that has started.
@@ -747,6 +750,7 @@ components:
               - positionId
               - positionName
               - isCharge
+              - isDischarged
               - isCurrent
             additionalProperties: false
       required:

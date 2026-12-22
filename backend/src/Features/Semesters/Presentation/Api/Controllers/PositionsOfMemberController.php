@@ -60,6 +60,7 @@ final readonly class PositionsOfMemberController implements OperationHandler
                 $position->positionId,
                 $position->positionName,
                 $position->isCharge,
+                $position->isDischarged,
                 $position->isCurrent,
             ),
             $positions,
