@@ -27,6 +27,8 @@ import { profileHref } from "./navigation";
 
 const shell = getRouteApi("/shell");
 
+const manageLog = getRouteApi("/shell/manage/log");
+
 /**
  * The members at /app/manage/members, and the data record of one member
  * at /app/manage/members/<id>.
@@ -147,9 +149,21 @@ export function ManageRegistrationsRoute(): ReactElement {
   return <RequestsScreen />;
 }
 
-/** The technical log at /app/manage/log. */
+/**
+ * The technical log at /app/manage/log, with its filter in the address.
+ * Each change of the filter is a new history entry.
+ */
 export function ManageLogRoute(): ReactElement {
-  return <LogScreen />;
+  const search = manageLog.useSearch();
+  const navigate = useNavigate();
+  return (
+    <LogScreen
+      search={search}
+      onSearchChange={(changed) => {
+        void navigate({ to: "/manage/log", search: changed });
+      }}
+    />
+  );
 }
 
 /**

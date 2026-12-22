@@ -33,5 +33,13 @@ export function createActivityApiGateway(rpc: RpcClient): ActivityGateway {
         next: page.next,
       };
     },
+    async channels(): Promise<readonly string[]> {
+      const body: Body<"v1/activity.log.channels"> = {};
+      const result = await rpc.call<components["schemas"]["LogChannels"]>(
+        "v1/activity.log.channels",
+        body,
+      );
+      return result.channels;
+    },
   };
 }

@@ -4,9 +4,12 @@ import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
@@ -48,10 +51,28 @@ export type LogRow = {
 export type LogMore = "none" | "available" | "loading" | "failed";
 
 /**
+ * The filter above the log. Empty text means no restriction; days have
+ * the form YYYY-MM-DD. The correlation ID is the text as typed, with an
+ * error while it is not 32 characters of 0–9 and a–f.
+ */
+export type LogFilterBar = {
+  /** The least severe level shown. */
+  readonly minLevel: LogRowLevel;
+  readonly channel: string;
+  /** The channels to choose from, apart from all of them. */
+  readonly channels: readonly string[];
+  readonly from: string;
+  readonly to: string;
+  readonly correlation: string;
+  readonly correlationError: "none" | "malformed";
+};
+
+/**
  * What the log shows. The retry and refresh buttons are pending while
  * the entries are loaded anew.
  */
 export type LogState = {
+  readonly filter: LogFilterBar;
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed"; readonly retry: "enabled" | "pending" }
@@ -72,13 +93,36 @@ type Props = {
   onRefresh: () => void;
   onRetry: () => void;
   onLoadMore: () => void;
+  /** Gets the value of the chosen option: one of the levels. */
+  onMinLevelChange: (level: string) => void;
+  onChannelChange: (channel: string) => void;
+  onFromChange: (day: string) => void;
+  onToChange: (day: string) => void;
+  onCorrelationChange: (text: string) => void;
+  onReset: () => void;
 };
 
 const COLUMN_IDS = ["time", "level", "channel", "message", "actor"] as const;
 
+/** The value of the channel option that shows every channel. */
+const ALL_CHANNELS = "";
+
+/** The levels of the level filter, from the least to the most severe. */
+const LEVELS: readonly LogRowLevel[] = [
+  "debug",
+  "info",
+  "notice",
+  "warning",
+  "error",
+  "critical",
+  "alert",
+  "emergency",
+];
+
 /**
- * The technical log of ADR 035: its entries newest first as a table,
- * with older entries loaded page by page.
+ * The technical log of ADR 035: a filter bar, and the entries it
+ * matches newest first as a table, with older entries loaded page by
+ * page.
  */
 export function LogView(props: Props): ReactElement {
   const messages = useMessages(activityMessages).log;
@@ -94,10 +138,74 @@ export function LogView(props: Props): ReactElement {
           ]}
         />
       }
+      toolbar={filterBar(props, messages)}
       content={content(props, messages, format)}
       footer={footer(props, messages, format)}
     />
   );
+}
+
+function filterBar(props: Props, messages: Messages): ReactElement {
+  const filter = props.state.filter;
+  return (
+    <>
+      <AtomSelect
+        label={messages.minLevel}
+        value={filter.minLevel}
+        options={LEVELS.map((level) => ({
+          value: level,
+          label: messages.levels[level],
+        }))}
+        onChange={props.onMinLevelChange}
+      />
+      <AtomSelect
+        label={messages.channel}
+        value={filter.channel}
+        options={[
+          { value: ALL_CHANNELS, label: messages.allChannels },
+          ...filter.channels.map((channel) => ({
+            value: channel,
+            label: channel,
+          })),
+        ]}
+        onChange={props.onChannelChange}
+      />
+      <MolDateField
+        label={messages.from}
+        value={filter.from}
+        onChange={props.onFromChange}
+      />
+      <MolDateField
+        label={messages.to}
+        value={filter.to}
+        onChange={props.onToChange}
+      />
+      <MolTextField
+        label={messages.correlation}
+        value={filter.correlation}
+        error={correlationError(filter.correlationError, messages)}
+        autoComplete="off"
+        onChange={props.onCorrelationChange}
+      />
+      <AtomButton
+        label={messages.reset}
+        appearance="secondary"
+        onPress={props.onReset}
+      />
+    </>
+  );
+}
+
+function correlationError(
+  error: LogFilterBar["correlationError"],
+  messages: Messages,
+): string | undefined {
+  switch (error) {
+    case "none":
+      return undefined;
+    case "malformed":
+      return messages.correlationMalformed;
+  }
 }
 
 function content(
@@ -112,6 +220,7 @@ function content(
       glyph={glyphs.list}
       title={messages.empty}
       message={messages.emptyMessage}
+      action={{ label: messages.reset, onPress: props.onReset }}
     />
   );
   switch (list.kind) {

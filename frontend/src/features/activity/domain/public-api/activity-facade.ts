@@ -41,6 +41,11 @@ export type ActivityFacade = {
     filter: ActivityLogFilter,
     before: number | null,
   ): Promise<ActivityLogPage>;
+  /**
+   * The channels of the stored entries, each once, sorted: the choices
+   * of the channel filter. Needs activity.log.read.
+   */
+  channels(): Promise<readonly string[]>;
 };
 
 /**
@@ -50,5 +55,6 @@ export function createActivityFacade(rpc: RpcClient): ActivityFacade {
   const assembly = createActivityAssembly(rpc);
   return {
     log: (filter, before) => assembly.gateway().log(filter, before),
+    channels: () => assembly.gateway().channels(),
   };
 }

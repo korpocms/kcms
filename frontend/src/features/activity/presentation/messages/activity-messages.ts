@@ -16,6 +16,13 @@ export const activityMessages = defineCatalog({
       message: "Meldung",
       actor: "Auslöser",
       system: "System",
+      minLevel: "Stufe ab",
+      allChannels: "Alle Kanäle",
+      from: "Von",
+      to: "Bis",
+      correlation: "Korrelations-ID",
+      correlationMalformed: "32 Zeichen aus 0–9 und a–f",
+      reset: "Zurücksetzen",
       levels: {
         emergency: "Notfall",
         alert: "Alarm",
@@ -28,8 +35,7 @@ export const activityMessages = defineCatalog({
       },
       loading: "Wird geladen …",
       empty: "Keine Einträge für diesen Filter.",
-      emptyMessage:
-        "Angezeigt werden Warnungen und schwerere Einträge der letzten 7 Tage.",
+      emptyMessage: "Ändere den Filter oder setze ihn zurück.",
       loadFailed: "Das Protokoll konnte nicht geladen werden.",
       retry: "Erneut versuchen",
       loadMore: "Ältere laden",

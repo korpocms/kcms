@@ -6,4 +6,5 @@ import type { LogFilter, LogPageRecord } from "../model/log";
  */
 export type ActivityGateway = {
   log(filter: LogFilter, before: number | null): Promise<LogPageRecord>;
+  channels(): Promise<readonly string[]>;
 };

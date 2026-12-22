@@ -5,6 +5,7 @@ import {
   notFound,
   redirect,
 } from "@tanstack/react-router";
+import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
 import { DirectoryRoute } from "./directory-route";
@@ -288,11 +289,14 @@ const manageRegistrationsRoute = createRoute({
 
 /**
  * The technical log (ADR 035). The API checks activity.log.read; the
- * navigation only hides the entry from users without it.
+ * navigation only hides the entry from users without it. The filter is
+ * in the address, so a reload keeps it, going back restores the previous
+ * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
  */
 const manageLogRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/log",
+  validateSearch: validateLogSearch,
   component: ManageLogRoute,
 });
 
