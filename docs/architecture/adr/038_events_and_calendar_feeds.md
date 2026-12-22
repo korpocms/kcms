@@ -90,17 +90,22 @@ script; do not adopt option 3.
 -   `Features/Events` in the backend and `features/events` in the
     frontend hold events, Verbindlichkeiten, feeds, and their
     management, in the three layers of ADR 001.
--   Permissions: `events.view` to see internal events, `events.manage`
-    to change events and Verbindlichkeiten, implying `events.view`.
-    Installation grants `events.view` to the statuses that count as
-    members. Public events need no permission.
+-   Permissions: `events.view` to see public events, always granted
+    (ADR 030); `events.internal.view` to see internal events, implying
+    `events.view`; `events.manage` to change events and
+    Verbindlichkeiten, implying `events.internal.view`. Installation
+    grants nothing; a later site setting will grant default permissions
+    to logged-in users who have not left or died.
 -   The feature decides visibility from the principal it receives; the
     API, the feeds, and the event source of the pages feature (ADR 023)
     all use the same rule.
--   Semester periods come through an extension port of the feature,
-    implemented in `App/Workflows` with the facade of the Semesters
-    feature. They serve the management filter and the website's lower
-    bound for visitors who are not logged in.
+-   The Verbindlichkeit of an event is member information: responses
+    contain it only for principals with `events.internal.view`.
+-   The management lists events by a date range and searches all
+    events; it has no semester filter. The website's lower bound for
+    visitors who are not logged in will take the semester periods
+    through an extension port, implemented in `App/Workflows` with the
+    facade of the Semesters feature, once the website page is built.
 
 ### Data
 
@@ -188,6 +193,19 @@ once in PHP for the website and once in TypeScript for the app, both
 tested against the same table of cases. Feeds and stored data use the
 exact time.
 
+### The page "Veranstaltungen"
+
+-   Until the pages feature exists, the page lives in the app at
+    `/app/events`, with an event's page at `/app/events/<slug>`. It
+    loads occurrences, the expanded dates of all visible events, for a
+    date range, and the event page by its slug; an event the viewer may
+    not see answers like a missing one (ADR 039). The list and the month
+    grid open on the current month and load further months in both
+    directions as the user scrolls, with the same rules as the website
+    below.
+-   On the website the same page will live at `/events` and
+    `/events/<slug>`; the app's links then move there.
+
 ### The website's list and calendar
 
 -   The event calendar block of the pages feature renders a list and a
@@ -268,8 +286,8 @@ for the number of events a Verbindung has.
 
 ## Open Questions
 
--   [ ] How does installation grant `events.view` to the member
-    statuses: through the default groups of ADR 036 or a migration?
+-   [ ] Where does the site setting with default permissions for
+    logged-in users live?
 -   [ ] Where does the instance time zone setting live, and who may
     change it?
 -   [ ] How do Google Calendar and Outlook display cancelled events?
@@ -286,6 +304,13 @@ for the number of events a Verbindung has.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Always grant            Project stakeholders
+                          events.view; add
+                          events.internal.view;
+                          grant nothing by
+                          default; drop the
+                          semester filter; add
+                          the app page
   2026-12-22              Show the personal feed  Project stakeholders
                           address only when it is
                           created; store all-day

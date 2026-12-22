@@ -162,7 +162,7 @@ Adopt option 3.
     the login when there is none. The login, application, password, and
     application review screens belong to the `Access` feature's frontend.
 -   **Return after the login:** the login accepts `next`, the address to
-    return to, such as `/app/login?next=/veranstaltungen/2027-01-16-kneipe`.
+    return to, such as `/app/login?next=/events/2027-01-16-kneipe`.
     The public site's not-found answer links there (ADR 021), and the SPA
     sends a logged-out visitor of any `/app/` address there with that
     address. `next` is accepted only as a local path that starts with a

@@ -159,7 +159,7 @@ separate public output implementations.
     `/app/`, `/api/`, `/media/`, and `/feeds/`, and every query
     parameter, such as `next`, `from`, or `view`.
 -   **Paths that come from content** are in the language of the
-    instance: page paths that admins choose, such as `/veranstaltungen`,
+    instance: page paths that admins choose, such as `/ueber-uns`,
     and slugs generated from titles, such as
     `2027-01-16-weihnachtskneipe`. They are written in ASCII: `ä`, `ö`,
     and `ü` become `ae`, `oe`, and `ue`, `ß` becomes `ss`, and other
@@ -168,8 +168,8 @@ separate public output implementations.
 ### Addresses below a page
 
 A block may answer addresses below the page it is placed on, such as
-the event calendar block on `/veranstaltungen` answering
-`/veranstaltungen/2027-01-16-weihnachtskneipe` with the event's page.
+the event calendar block on `/events` answering
+`/events/2027-01-16-weihnachtskneipe` with the event's page.
 The page router first looks for a page with the full path; if there is
 none, it asks the blocks of the nearest page above whether they answer
 the rest. Only blocks of the pages feature do this; plugin blocks never
