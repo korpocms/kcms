@@ -38,3 +38,4 @@ technical choices and their consequences.
 - [004 — Backup and Restore](004_backup_and_restore.md)
 - [005 — Member Administration](005_member_administration.md)
 - [006 — Registration Requests](006_registration_requests.md)
+- [007 — Events](007_events.md)
