@@ -196,7 +196,7 @@ export const eventsMessages = defineCatalog({
     feeds: {
       personal: "Persönlicher Kalender",
       personalHint:
-        "Alle Termine, die du sehen darfst, auch die internen. Gib den Link nicht weiter.",
+        "Alle Termine, die du in der App sehen darfst. Gib den Link nicht weiter.",
       personalHidden: (since: string): string =>
         `Dein persönlicher Link besteht seit ${since}. Er wird nur einmal angezeigt; erneuere ihn, um einen neuen zu sehen.`,
       public: "Öffentlicher Kalender",
