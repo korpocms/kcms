@@ -81,3 +81,20 @@ export type ChangeOutcome = "done" | "start-taken" | "own-charge" | "refused";
 export type SaveOutcome =
   | { readonly outcome: "done"; readonly id: string }
   | { readonly outcome: Exclude<ChangeOutcome, "done"> };
+
+/**
+ * The settings of the semesters.
+ */
+export type SemestersSettings = {
+  /**
+   * The days around the turn of the semester in which outgoing and
+   * incoming office holders both keep the permissions of their position.
+   */
+  readonly handoverDays: number;
+};
+
+/**
+ * How saving the settings ended: saved, or the backend refused the
+ * handover period.
+ */
+export type SettingsSaveOutcome = "saved" | "rejected";

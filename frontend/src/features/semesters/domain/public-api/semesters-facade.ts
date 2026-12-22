@@ -1,5 +1,17 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
+import {
+  handoverDaysOf,
+  MAX_HANDOVER_DAYS,
+  MIN_HANDOVER_DAYS,
+} from "../internal/handover-rules";
+import type {
+  SemestersSettings,
+  SettingsSaveOutcome,
+} from "../model/semesters";
+
+export type { SemestersSettings, SettingsSaveOutcome };
+export { handoverDaysOf, MAX_HANDOVER_DAYS, MIN_HANDOVER_DAYS };
 
 /**
  * A semester from its first to its last day, both YYYY-MM-DD. It lasts
@@ -136,6 +148,10 @@ export type SemestersFacade = {
     isDischarged: boolean,
   ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
+  /** The handover period; needs semesters.manage. */
+  settings(): Promise<SemestersSettings>;
+  /** Saves the handover period, 0 to 90 days; needs semesters.manage. */
+  saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };
 
 /**
@@ -174,5 +190,7 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
     discharge: (semesterId, positionId, memberId, isDischarged) =>
       gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
     members: () => gateway().members(),
+    settings: () => gateway().settings(),
+    saveSettings: (settings) => gateway().saveSettings(settings),
   };
 }

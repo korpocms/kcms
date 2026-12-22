@@ -134,7 +134,23 @@ export const semestersMessages = defineCatalog({
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       permissionsDescription:
-        "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen.",
+        "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen. Während der Übergabezeit rund um den Semesterwechsel haben sie die bisherigen und die neuen Funktionsträger.",
+    },
+    settings: {
+      title: "Semester",
+      description:
+        "Wie lange die Rechte einer Funktion beim Semesterwechsel übergeben werden.",
+      loading: "Die Einstellungen der Semester werden geladen …",
+      loadFailed:
+        "Die Einstellungen der Semester konnten nicht geladen werden.",
+      handoverDays: "Übergabezeit in Tagen",
+      handoverHint:
+        "So viele Tage vor und nach dem Semesterwechsel haben die bisherigen und die neuen Funktionsträger beide die Rechte ihrer Funktion, etwa damit der alte Kassenwart die Bücher abschließen kann. 28 Tage sind 4 Wochen; 0 übergibt genau am ersten Tag des Semesters.",
+      handoverInvalid: "Gib eine ganze Zahl von 0 bis 90 an.",
+      rejected: "Bitte prüfe die markierten Angaben.",
+      saveFailed: "Das Speichern hat nicht geklappt. Bitte versuche es erneut.",
+      save: "Speichern",
+      saved: "Die Übergabezeit ist gespeichert.",
     },
   },
 });

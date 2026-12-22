@@ -5,7 +5,9 @@ import type {
   Position,
   SaveOutcome,
   Semester,
+  SemestersSettings,
   SemesterWithAssignments,
+  SettingsSaveOutcome,
 } from "../model/semesters";
 
 /**
@@ -52,4 +54,6 @@ export type SemestersGateway = {
     readonly isDischarged: boolean;
   }): Promise<ChangeOutcome>;
   members(): Promise<readonly MemberChoice[]>;
+  settings(): Promise<SemestersSettings>;
+  saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };

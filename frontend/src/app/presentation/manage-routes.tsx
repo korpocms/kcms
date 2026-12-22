@@ -17,6 +17,7 @@ import { ObligationsScreen } from "../../features/events/presentation/entry/obli
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
+import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
 import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
@@ -149,6 +150,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
   const messages = useMessages(appMessages).configuration;
   const { user } = shell.useRouteContext();
   const general = useGeneralSettingsSection();
+  const semesters = useSemesterSettingsSection();
   const mail = useMailSettingsSection();
   return (
     <TemplateSettings
@@ -160,6 +162,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
       }
       sections={[
         ...permitted(user.configures.association, general),
+        ...permitted(user.configures.semesters, semesters),
         ...permitted(user.configures.mail, mail),
       ]}
     />

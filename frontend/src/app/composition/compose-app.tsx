@@ -32,6 +32,7 @@ import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/pr
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
+import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { SystemPermission } from "../../features/system/domain/public-api/system-permission";
 import { createSystemFacade } from "../../features/system/domain/public-api/system-facade";
@@ -105,6 +106,9 @@ export function composeApp(): ReactElement {
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
+              ),
+              semesters: session.permissions.includes(
+                SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
             },
