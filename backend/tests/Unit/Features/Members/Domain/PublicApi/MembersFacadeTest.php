@@ -17,6 +17,7 @@ use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeRefused;
 use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied;
 use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused;
+use Kcms\Features\Members\Domain\PublicApi\CurrentMembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\DeleteMemberDenied;
 use Kcms\Features\Members\Domain\PublicApi\DeleteMemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\DeleteStatusDenied;
@@ -113,6 +114,8 @@ final class MembersFacadeTest extends TestCase
         yield 'saveMemberFields' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveMemberFields('m-1', 'kartellverband', [])) instanceof SaveMemberFieldsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'members' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->members()) instanceof MembersDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'currentMembers' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->currentMembers()) instanceof CurrentMembersDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveDates' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveDates('m-1', '2026-01-01', null)) instanceof SaveDatesDenied ? $denied->principalIsAnonymous : null];
 

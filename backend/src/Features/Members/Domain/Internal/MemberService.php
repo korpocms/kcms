@@ -17,6 +17,7 @@ use Kcms\Features\Members\Domain\Ports\BeginTransactionFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\CommitTransactionFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
+use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -67,6 +68,20 @@ final readonly class MemberService
         $members = $this->store->membersWithStatusOn($this->today());
 
         return $members instanceof MembersWithStatusOnFailure ? MembersWithCurrentStatusFailure::DatabaseFailed : $members;
+    }
+
+    /**
+     * The members who count as members today, each with its status today
+     * and its profile contact address, each null without one.
+     *
+     * @return CurrentMembersFailure|list<array{Member, ?string, ?string}>
+     */
+    #[\NoDiscard]
+    public function currentMembers(): array|CurrentMembersFailure
+    {
+        $members = $this->store->currentMembersOn($this->today());
+
+        return $members instanceof CurrentMembersOnFailure ? CurrentMembersFailure::DatabaseFailed : $members;
     }
 
     /**
