@@ -13,7 +13,13 @@ const meta = {
         id: "aktive",
         title: "Aktive",
         people: [
-          { id: "1", name: "Anna Berg", href: "#anna", detail: "Aktive" },
+          {
+            id: "1",
+            name: "Anna Berg",
+            nickname: "„Bergziege“",
+            href: "#anna",
+            detail: "Aktive",
+          },
           { id: "2", name: "Jonas Klein", href: "#jonas", detail: "Aktive" },
         ],
       },

@@ -13,13 +13,14 @@ import { card, cards, filterBar, grid, group } from "./org-person-grid.css.ts";
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page, an optional muted detail below, and an
+ * linking to the person's page, an optional nickname, an optional muted detail below, and an
  * optional badge, such as a date the person left.
  */
 export type PersonGridPerson = {
   readonly id: string;
   readonly name: string;
   readonly href: string;
+  readonly nickname?: string;
   readonly detail?: string;
   readonly pictureUrl?: string;
   readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
@@ -98,6 +99,9 @@ function Group(props: { group: PersonGridGroup; label: string }): ReactElement {
           <li key={person.id} className={card}>
             <AtomAvatar name={person.name} pictureUrl={person.pictureUrl} />
             <AtomLink label={person.name} href={person.href} />
+            {person.nickname !== undefined && (
+              <AtomText text={person.nickname} font="body" color="muted" />
+            )}
             {person.detail !== undefined && (
               <AtomText text={person.detail} font="body-small" color="muted" />
             )}
