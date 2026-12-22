@@ -106,6 +106,32 @@ final readonly class Request
     }
 
     /**
+     * Whether the request was sent to the developer's own machine:
+     * localhost, 127.0.0.1, [::1], or a name ending in .localhost.
+     */
+    public function isLocalHost(): bool
+    {
+        $host = strtolower(preg_replace('/:\d+$/', '', $this->header('host') ?? '') ?? '');
+
+        return in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || str_ends_with($host, '.localhost');
+    }
+
+    /**
+     * The origin to hand out in links that must only be used over HTTPS:
+     * the own origin with https, except for plain HTTP on the developer's
+     * own machine.
+     */
+    public function secureOrigin(): ?string
+    {
+        $host = $this->header('host');
+        if (null === $host || '' === $host) {
+            return null;
+        }
+
+        return ('http' === $this->scheme && $this->isLocalHost() ? 'http' : 'https').'://'.$host;
+    }
+
+    /**
      * The body as a JSON object (ADR 032).
      *
      * @return array<string, mixed>|JsonObjectFailure

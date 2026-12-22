@@ -47,6 +47,6 @@ final readonly class FeedGetController implements OperationHandler
             return $problem->toResponse();
         }
 
-        return Response::model(EventsModel::feedLinks($request->ownOrigin() ?? '', $result));
+        return Response::model(EventsModel::feedLinks($request->secureOrigin() ?? '', $result));
     }
 }

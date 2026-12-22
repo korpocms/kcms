@@ -250,6 +250,8 @@ final class EventsApiTest extends DatabaseTestCase
         self::assertSame(404, $this->feed($personalPath)->status, 'The renewed token replaces the old one at once.');
         self::assertSame(404, $this->feed('/feeds/'.str_repeat('A', 43).'.ics')->status);
         self::assertSame(405, $this->feed('/feeds/events.ics', 'POST')->status);
+        self::assertSame(403, $this->kernel()->respondToFeed(new Request('GET', '/feeds/events.ics', ['host' => 'kcms.test'], scheme: 'http'))->status, 'Feeds are only served over HTTPS.');
+        self::assertSame(200, $this->kernel()->respondToFeed(new Request('GET', '/feeds/events.ics', ['host' => 'localhost:5173'], scheme: 'http'))->status, 'Local development may use plain HTTP.');
     }
 
     public function testEveryManagementOperationNeedsASession(): void

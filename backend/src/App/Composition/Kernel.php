@@ -338,12 +338,18 @@ final class Kernel implements Entry
      * resolved here on every request, from the token through the Events
      * facade to the account and through the Access facade to its
      * principal (ADR 038). An unknown token answers 404, like an unknown
-     * path. The token is never logged.
+     * path; plain HTTP answers 403 except on the developer's own machine.
+     * The token is never logged.
      */
     public function respondToFeed(Request $request): Response
     {
         if (!in_array($request->method, ['GET', 'HEAD'], true)) {
             return Problem::methodNotAllowed(['GET', 'HEAD'])->toResponse();
+        }
+        // A personal feed address carries its token, so it never travels
+        // unencrypted outside local development (PRD 007).
+        if ('https' !== $request->scheme && !$request->isLocalHost()) {
+            return Problem::forbidden('Calendar feeds are only served over HTTPS.')->toResponse();
         }
         $pause = $this->configuration->updatePause();
         if ($pause instanceof UpdatePauseFailure) {
