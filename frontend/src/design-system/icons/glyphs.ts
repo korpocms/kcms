@@ -13,6 +13,7 @@ import {
   ListFilter,
   Minus,
   Plus,
+  Search,
 } from "lucide";
 import type { IconGlyph, IconNode } from "./icon-glyph.ts";
 
@@ -49,6 +50,7 @@ export const glyphs: {
   readonly chevronUpDown: IconGlyph;
   readonly minus: IconGlyph;
   readonly filter: IconGlyph;
+  readonly search: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -64,6 +66,7 @@ export const glyphs: {
   chevronLeft: glyph("chevron-left", ChevronLeft),
   chevronRight: glyph("chevron-right", ChevronRight),
   chevronDown: glyph("chevron-down", ChevronDown),
+  search: glyph("search", Search),
 };
 
 /**
