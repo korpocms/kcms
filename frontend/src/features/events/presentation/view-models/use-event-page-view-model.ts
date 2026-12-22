@@ -42,6 +42,7 @@ function item(page: EventPageEntry): EventPageItem {
       page.recurrence === null
         ? { kind: "none" }
         : { kind: "repeats", ...page.recurrence },
-    nextDates: page.nextOccurrences,
+    // A single event's next date is the one it already names.
+    nextDates: page.recurrence === null ? [] : page.nextOccurrences,
   };
 }
