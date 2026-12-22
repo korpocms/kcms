@@ -264,26 +264,31 @@ final class MembersFacade
     }
 
     /**
-     * The ID and display name of every member, for other features.
+     * The ID and display name of every member, for other features; those
+     * who left or died by today only with includeFormer.
      *
      * @return list<MemberName>|MemberNamesFailure
      */
     #[\NoDiscard]
-    public function memberNames(): array|MemberNamesFailure
+    public function memberNames(bool $includeFormer = true): array|MemberNamesFailure
     {
         $denied = $this->security->require(MembersPermission::View);
         if (null !== $denied) {
             return new MemberNamesDenied($denied->principalIsAnonymous);
         }
-        $members = $this->assembly()->members()->membersWithCurrentStatus();
+        $service = $this->assembly()->members();
+        $members = $service->membersWithCurrentStatus();
         if ($members instanceof MembersWithCurrentStatusFailure) {
             return MemberNamesUnavailable::DatabaseFailed;
         }
+        $names = [];
+        foreach ($members as [$member]) {
+            if ($includeFormer || !$service->isFormer($member)) {
+                $names[] = new MemberName($member->id, self::name($member), null !== $member->userRef);
+            }
+        }
 
-        return array_map(
-            static fn (array $entry): MemberName => new MemberName($entry[0]->id, self::name($entry[0]), null !== $entry[0]->userRef),
-            $members,
-        );
+        return $names;
     }
 
     /**

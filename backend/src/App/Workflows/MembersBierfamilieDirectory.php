@@ -24,7 +24,9 @@ use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
  * sees a Bierfamilie, even only the own one, sees the names of the
  * Leibbursch and the Leibfüchse, so bierfamilie.own.view, which every
  * Bierfamilie permission includes, lends members.view for reading the
- * names.
+ * names. Those who left or died are named only to callers who hold
+ * members.view themselves (PRD 005), so they are neither shown nor
+ * offered as Leibbursch to the others.
  */
 final readonly class MembersBierfamilieDirectory implements MemberDirectory
 {
@@ -36,7 +38,9 @@ final readonly class MembersBierfamilieDirectory implements MemberDirectory
     #[\NoDiscard]
     public function members(): array|MembersFailure
     {
-        $names = $this->security->delegate(BierfamiliePermission::OwnView, [MembersPermission::View], fn (): array|MemberNamesFailure => $this->members->memberNames());
+        // Checked before lending, so the caller's own permission decides.
+        $includeFormer = $this->security->principal()->holds(MembersPermission::View);
+        $names = $this->security->delegate(BierfamiliePermission::OwnView, [MembersPermission::View], fn (): array|MemberNamesFailure => $this->members->memberNames($includeFormer));
         if ($names instanceof DelegateFailure || $names instanceof MemberNamesFailure) {
             return match (true) {
                 $names instanceof DelegateFailure => new MembersDenied($names->principalIsAnonymous),

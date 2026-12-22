@@ -133,6 +133,31 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertInstanceOf(ChoicesDenied::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null)->choices());
     }
 
+    public function testFormerMembersNeedTheRightToViewMembers(): void
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        self::assertInstanceOf(MemberDetails::class, new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveDates($this->other, '2020-01-01', null));
+        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view', 'members.view'], null);
+        self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->other, $this->leibbursch, '2019-11-11'));
+        $member = $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], $this->own);
+
+        $choices = $member->choices();
+        $family = $member->profile($this->leibbursch);
+
+        self::assertIsArray($choices);
+        self::assertNotContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
+        self::assertSame(SetLeibburschRefused::UnknownMember, $member->setLeibbursch($this->own, $this->other, '2024-05-01'));
+        self::assertInstanceOf(BierfamilieView::class, $family);
+        self::assertSame([], $family->leibfuechse, 'The former Leibfux is left out.');
+        $choices = $verwaltung->choices();
+        self::assertIsArray($choices);
+        self::assertContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
+        $family = $verwaltung->profile($this->leibbursch);
+        self::assertInstanceOf(BierfamilieView::class, $family);
+        self::assertSame([$this->other], array_map(static fn (RelativeView $leibfux): string => $leibfux->memberId, $family->leibfuechse));
+    }
+
     /**
      * A facade for a caller with the permissions, whose account is linked
      * to the member, if one is given.
