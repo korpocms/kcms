@@ -7,6 +7,8 @@ namespace Kcms\Features\Notfallkontakte\Domain\PublicApi;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Notfallkontakte\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Notfallkontakte\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Notfallkontakte\Domain\Internal\Assembly\NotfallkontakteAssembly;
 use Kcms\Features\Notfallkontakte\Domain\Internal\ContactsOfFailure;
 use Kcms\Features\Notfallkontakte\Domain\Internal\ForgetFailure;
@@ -21,7 +23,8 @@ use Psr\Log\LoggerInterface;
  * that owns them. Reading needs notfallkontakte.view, changing
  * notfallkontakte.manage; for the caller's own member,
  * notfallkontakte.own.view and notfallkontakte.own.manage suffice, which
- * every principal holds.
+ * every principal holds. A member the caller may not see answers as
+ * unknown (ADR 039).
  */
 final class NotfallkontakteFacade
 {
@@ -31,6 +34,7 @@ final class NotfallkontakteFacade
         private readonly Persistence $persistence,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
+        private readonly MemberDirectory $members,
     ) {}
 
     /**
@@ -44,6 +48,10 @@ final class NotfallkontakteFacade
         $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnView, NotfallkontaktePermission::View));
         if (null !== $denied) {
             return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberRef);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? ProfileUnavailable::MembersUnavailable : ProfileRefused::UnknownMember;
         }
 
         return $this->view($principal, $memberRef) ?? ProfileUnavailable::DatabaseFailed;

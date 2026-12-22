@@ -15,6 +15,7 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieView;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\LeibburschChoice;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\RelativeView;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\SetLeibburschDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\SetLeibburschRefused;
@@ -122,6 +123,18 @@ final class BierfamilieTest extends DatabaseTestCase
         $family = $bierfamilie->profile($this->own);
         self::assertInstanceOf(BierfamilieView::class, $family);
         self::assertNull($family->leibbursch);
+    }
+
+    public function testAMemberTheCallerMayNotSeeIsUnknown(): void
+    {
+        $viewer = $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null);
+
+        self::assertSame(ProfileRefused::UnknownMember, $viewer->profile('no-such-member'));
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        self::assertInstanceOf(MemberDetails::class, new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveDates($this->other, null, '2020-01-01'));
+        self::assertSame(ProfileRefused::UnknownMember, $viewer->profile($this->other), 'Who died needs members.view.');
+        self::assertInstanceOf(BierfamilieView::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view', 'members.view'], null)->profile($this->other));
     }
 
     public function testTheChoicesNeedTheRightToChangeALeibbursch(): void

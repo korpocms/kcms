@@ -7,6 +7,7 @@ namespace Kcms\App\Workflows;
 use Kcms\Core\Security\PublicApi\DelegateFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Bierfamilie\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Bierfamilie\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersDenied;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersFailure;
@@ -18,6 +19,8 @@ use Kcms\Features\Members\Domain\PublicApi\MemberNamesFailure;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Features\Members\Domain\PublicApi\ProfileFailure;
+use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
 
 /**
  * The members of the Members feature for the Bierfamilie feature. Whoever
@@ -26,7 +29,9 @@ use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
  * Bierfamilie permission includes, lends members.view for reading the
  * names. Those who left or died are named only to callers who hold
  * members.view themselves (PRD 005), so they are neither shown nor
- * offered as Leibbursch to the others.
+ * offered as Leibbursch to the others. Whether one member is visible
+ * follows the caller's access to the member's profile; nothing is lent
+ * for it.
  */
 final readonly class MembersBierfamilieDirectory implements MemberDirectory
 {
@@ -53,5 +58,18 @@ final readonly class MembersBierfamilieDirectory implements MemberDirectory
             static fn (MemberName $member): DirectoryMember => new DirectoryMember($member->id, $member->name),
             $names,
         );
+    }
+
+    #[\NoDiscard]
+    public function isVisible(string $memberRef): bool|IsVisibleFailure
+    {
+        // The profile frame decides who sees whom; it checks no permission of its own.
+        $profile = $this->members->profile($memberRef);
+
+        return match (true) {
+            !$profile instanceof ProfileFailure => true,
+            ProfileRefused::DatabaseFailed === $profile => IsVisibleFailure::Failed,
+            default => false,
+        };
     }
 }

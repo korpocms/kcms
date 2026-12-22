@@ -8,6 +8,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Semesters\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
@@ -25,6 +26,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\RemoveAssignmentDenied;
@@ -122,6 +124,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
         self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
+        self::assertSame(PositionsOfMemberRefused::UnknownMember, $facade->positionsOfMember('m-hidden'), 'A hidden member is unknown before the database.');
         self::assertSame(SavePositionRefused::DatabaseFailed, $facade->savePosition(null, 'Senior', 'x', true));
         self::assertSame(SavePositionRefused::AbbreviationMissing, $facade->savePosition(null, 'Senior', ' ', true), 'The Kürzel is checked before the database.');
         self::assertSame(ReorderPositionsUnavailable::DatabaseFailed, $facade->reorderPositions(['p-1']));
@@ -140,6 +143,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertInstanceOf(MemberChoicesDenied::class, $choices);
         self::assertTrue($choices->principalIsAnonymous);
         self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $unavailable->memberChoices());
+        self::assertSame(PositionsOfMemberUnavailable::MembersUnavailable, $unavailable->positionsOfMember('m-1'));
     }
 
     /**
@@ -165,6 +169,12 @@ final class SemestersFacadeTest extends TestCase
             public function members(): array|MembersFailure
             {
                 return $this->members;
+            }
+
+            #[\NoDiscard]
+            public function isVisible(string $memberRef): bool|IsVisibleFailure
+            {
+                return $this->members instanceof MembersFailure ? IsVisibleFailure::Failed : 'm-hidden' !== $memberRef;
             }
         });
     }

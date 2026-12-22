@@ -172,7 +172,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the positions a member held.
-     * @description Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it.
+     * @description Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it for the members whose profile they may see.
      */
     readonly post: operations["v1/semesters.positions.ofMember"];
     readonly delete?: never;
@@ -755,6 +755,15 @@ export interface operations {
       };
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
+      /** @description SemestersErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
   readonly "v1/semesters.assignments.add": {

@@ -11,6 +11,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Semesters\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
@@ -167,7 +168,8 @@ final class SemestersFacade
 
     /**
      * Every position the member held, for the member's profile. Every
-     * logged-in user may read it.
+     * logged-in user may read it for the members they may see; others
+     * answer as unknown (ADR 039).
      *
      * @return list<MemberPositionView>|PositionsOfMemberFailure ordered by the semester's start
      */
@@ -178,6 +180,10 @@ final class SemestersFacade
         if ($this->security->principal()->isAnonymous()) {
             // Answers 401, so the app asks the visitor to log in.
             return new PositionsOfMemberDenied(true);
+        }
+        $visible = $this->members->isVisible($memberRef);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? PositionsOfMemberUnavailable::MembersUnavailable : PositionsOfMemberRefused::UnknownMember;
         }
         $held = $this->assembly()->semesters()->positionsOfMember($memberRef);
         if ($held instanceof ServicePositionsOfMemberFailure) {

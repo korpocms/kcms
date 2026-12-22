@@ -12,6 +12,7 @@ use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberPositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberFailure;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Models\HydratePositionsOfMemberRequestFailure;
@@ -41,8 +42,11 @@ final readonly class PositionsOfMemberController implements OperationHandler
         if ($positions instanceof PositionsOfMemberFailure) {
             $problem = match (true) {
                 $positions instanceof PositionsOfMemberDenied => Problem::permissionDenied($positions->principalIsAnonymous),
+                $positions instanceof PositionsOfMemberRefused => match ($positions) {
+                    PositionsOfMemberRefused::UnknownMember => SemestersModel::unknownMember(),
+                },
                 $positions instanceof PositionsOfMemberUnavailable => match ($positions) {
-                    PositionsOfMemberUnavailable::DatabaseFailed => Problem::internalError(),
+                    PositionsOfMemberUnavailable::DatabaseFailed, PositionsOfMemberUnavailable::MembersUnavailable => Problem::internalError(),
                 },
             };
 

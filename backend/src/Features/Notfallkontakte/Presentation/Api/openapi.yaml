@@ -26,6 +26,13 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotfallkontakteForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            NotfallkontakteErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/notfallkontakte.contacts.save:
     post:
       operationId: v1/notfallkontakte.contacts.save
@@ -89,11 +96,13 @@ components:
         - 2
         - 3
         - 4
+        - 5
       x-enum-varnames:
         - NameMissing
         - TooLong
         - EmailMalformed
         - UnknownContact
+        - UnknownMember
     NotfallkontakteProfileReference:
       type: object
       description: Names the member whose emergency contacts to load.

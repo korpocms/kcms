@@ -26,6 +26,13 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            BierfamilieErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/bierfamilie.leibbursch.set:
     post:
       operationId: v1/bierfamilie.leibbursch.set

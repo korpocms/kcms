@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Notfallkontakte;
 
+use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
+use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\MigrationSet;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Members\Domain\PublicApi\MemberDetails;
+use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactInput;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactsProfileView;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactView;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\SaveContactsDenied;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\SaveContactsRefused;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
@@ -31,20 +36,28 @@ use Psr\Log\NullLogger;
  */
 final class NotfallkontakteProfileTest extends DatabaseTestCase
 {
-    private const string OWN = '0f0f0f0f-0000-4000-8000-000000000001';
+    private string $own = '';
 
-    private const string OTHER = '0f0f0f0f-0000-4000-8000-000000000002';
+    private string $other = '';
 
     protected function setUp(): void
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
-        $this->removeContacts();
+        $members = $this->members();
+        $own = $members->saveMember(null, 'Olga', 'Eigen');
+        $other = $members->saveMember(null, 'Otto', 'Anders');
+        self::assertInstanceOf(MemberDetails::class, $own);
+        self::assertInstanceOf(MemberDetails::class, $other);
+        $this->own = $own->id;
+        $this->other = $other->id;
     }
 
     protected function tearDown(): void
     {
-        $this->removeContacts();
+        $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM notfallkontakte_contact WHERE member_ref IN (?, ?)', [$this->own, $this->other]);
+        $connection->executeStatement('DELETE FROM members_member WHERE id IN (?, ?)', [$this->own, $this->other]);
         parent::tearDown();
     }
 
@@ -52,12 +65,12 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
     {
         $own = $this->facade(self::alwaysGranted());
 
-        $saved = $own->saveContacts(self::OWN, [new ContactInput(null, ' Anna Muster ', '0151 1234', 'anna@example.org', 'Mutter')]);
+        $saved = $own->saveContacts($this->own, [new ContactInput(null, ' Anna Muster ', '0151 1234', 'anna@example.org', 'Mutter')]);
 
         self::assertInstanceOf(ContactsProfileView::class, $saved);
         self::assertTrue($saved->canEdit);
         self::assertSame([['Anna Muster', '0151 1234', 'anna@example.org', 'Mutter']], self::rows($saved));
-        $read = $own->profile(self::OWN);
+        $read = $own->profile($this->own);
         self::assertInstanceOf(ContactsProfileView::class, $read);
         self::assertSame(self::rows($saved), self::rows($read));
     }
@@ -65,17 +78,17 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
     public function testOthersNeedTheFeaturePermissions(): void
     {
         $own = $this->facade(self::alwaysGranted());
-        self::assertInstanceOf(ProfileDenied::class, $own->profile(self::OTHER));
-        self::assertInstanceOf(SaveContactsDenied::class, $own->saveContacts(self::OTHER, []));
+        self::assertInstanceOf(ProfileDenied::class, $own->profile($this->other));
+        self::assertInstanceOf(SaveContactsDenied::class, $own->saveContacts($this->other, []));
 
         $viewer = $this->facade([...self::alwaysGranted(), 'notfallkontakte.view']);
-        $viewed = $viewer->profile(self::OTHER);
+        $viewed = $viewer->profile($this->other);
         self::assertInstanceOf(ContactsProfileView::class, $viewed);
         self::assertFalse($viewed->canEdit);
-        self::assertInstanceOf(SaveContactsDenied::class, $viewer->saveContacts(self::OTHER, []));
+        self::assertInstanceOf(SaveContactsDenied::class, $viewer->saveContacts($this->other, []));
 
         $manager = $this->facade(['notfallkontakte.manage', 'notfallkontakte.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view']);
-        $managed = $manager->saveContacts(self::OTHER, [new ContactInput(null, 'Bernd', null, null, null)]);
+        $managed = $manager->saveContacts($this->other, [new ContactInput(null, 'Bernd', null, null, null)]);
         self::assertInstanceOf(ContactsProfileView::class, $managed);
         self::assertTrue($managed->canEdit);
     }
@@ -83,7 +96,7 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
     public function testSavingReplacesTheListInTheGivenOrder(): void
     {
         $facade = $this->facade(self::alwaysGranted());
-        $first = $facade->saveContacts(self::OWN, [
+        $first = $facade->saveContacts($this->own, [
             new ContactInput(null, 'Anna', null, null, null),
             new ContactInput(null, 'Bernd', null, null, null),
             new ContactInput(null, 'Clara', null, null, null),
@@ -91,7 +104,7 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
         self::assertInstanceOf(ContactsProfileView::class, $first);
         [$anna, , $clara] = $first->contacts;
 
-        $second = $facade->saveContacts(self::OWN, [
+        $second = $facade->saveContacts($this->own, [
             new ContactInput($clara->id, 'Clara', '030 1', null, null),
             new ContactInput(null, 'Dora', null, null, null),
             new ContactInput($anna->id, 'Anna', null, null, null),
@@ -102,7 +115,7 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
         self::assertSame($clara->id, $second->contacts[0]->id);
         self::assertSame($anna->id, $second->contacts[2]->id);
         self::assertSame('030 1', $second->contacts[0]->phone);
-        $empty = $facade->saveContacts(self::OWN, []);
+        $empty = $facade->saveContacts($this->own, []);
         self::assertInstanceOf(ContactsProfileView::class, $empty);
         self::assertSame([], $empty->contacts);
     }
@@ -110,19 +123,29 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
     public function testRefusedContactsLeaveTheListAsItWas(): void
     {
         $facade = $this->facade(self::alwaysGranted());
-        $saved = $facade->saveContacts(self::OWN, [new ContactInput(null, 'Anna', null, null, null)]);
+        $saved = $facade->saveContacts($this->own, [new ContactInput(null, 'Anna', null, null, null)]);
         self::assertInstanceOf(ContactsProfileView::class, $saved);
-        $other = $this->facade(['notfallkontakte.manage', 'notfallkontakte.view'])->saveContacts(self::OTHER, [new ContactInput(null, 'Fremd', null, null, null)]);
+        $other = $this->facade(['notfallkontakte.manage', 'notfallkontakte.view'])->saveContacts($this->other, [new ContactInput(null, 'Fremd', null, null, null)]);
         self::assertInstanceOf(ContactsProfileView::class, $other);
 
-        self::assertSame(SaveContactsRefused::NameMissing, $facade->saveContacts(self::OWN, [new ContactInput(null, ' ', null, null, null)]));
-        self::assertSame(SaveContactsRefused::TooLong, $facade->saveContacts(self::OWN, [new ContactInput(null, 'Anna', str_repeat('1', 51), null, null)]));
-        self::assertSame(SaveContactsRefused::EmailMalformed, $facade->saveContacts(self::OWN, [new ContactInput(null, 'Anna', null, 'keine-adresse', null)]));
-        self::assertSame(SaveContactsRefused::UnknownContact, $facade->saveContacts(self::OWN, [new ContactInput($other->contacts[0]->id, 'Geklaut', null, null, null)]), 'The ID of another member\'s contact is refused.');
+        self::assertSame(SaveContactsRefused::NameMissing, $facade->saveContacts($this->own, [new ContactInput(null, ' ', null, null, null)]));
+        self::assertSame(SaveContactsRefused::TooLong, $facade->saveContacts($this->own, [new ContactInput(null, 'Anna', str_repeat('1', 51), null, null)]));
+        self::assertSame(SaveContactsRefused::EmailMalformed, $facade->saveContacts($this->own, [new ContactInput(null, 'Anna', null, 'keine-adresse', null)]));
+        self::assertSame(SaveContactsRefused::UnknownContact, $facade->saveContacts($this->own, [new ContactInput($other->contacts[0]->id, 'Geklaut', null, null, null)]), 'The ID of another member\'s contact is refused.');
 
-        $after = $facade->profile(self::OWN);
+        $after = $facade->profile($this->own);
         self::assertInstanceOf(ContactsProfileView::class, $after);
         self::assertSame(self::rows($saved), self::rows($after));
+    }
+
+    public function testAMemberTheCallerMayNotSeeIsUnknown(): void
+    {
+        self::assertInstanceOf(MemberDetails::class, $this->members()->saveDates($this->other, '2020-01-01', null));
+        $viewer = $this->facade([...self::alwaysGranted(), 'notfallkontakte.view']);
+
+        self::assertSame(ProfileRefused::UnknownMember, $viewer->profile('no-such-member'));
+        self::assertSame(ProfileRefused::UnknownMember, $viewer->profile($this->other), 'Who left needs members.view.');
+        self::assertInstanceOf(ContactsProfileView::class, $this->facade([...self::alwaysGranted(), 'notfallkontakte.view', 'members.view'])->profile($this->other));
     }
 
     /**
@@ -149,13 +172,16 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
     private function facade(array $permissions): NotfallkontakteFacade
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions, ['members.member:'.self::OWN]));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions, ['members.member:'.$this->own]));
 
-        return new NotfallkontakteFacade($this->persistence, $security, new NullLogger());
+        return new NotfallkontakteFacade($this->persistence, $security, new NullLogger(), new MembersNotfallkontakteDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())));
     }
 
-    private function removeContacts(): void
+    private function members(): MembersFacade
     {
-        $this->persistence->connection()->executeStatement('DELETE FROM notfallkontakte_contact WHERE member_ref IN (?, ?)', [self::OWN, self::OTHER]);
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+
+        return new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
     }
 }

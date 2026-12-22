@@ -158,6 +158,15 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["NotfallkontakteForbiddenOrNotPermitted"];
+      /** @description NotfallkontakteErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039). */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
     };
   };
   readonly "v1/notfallkontakte.contacts.save": {

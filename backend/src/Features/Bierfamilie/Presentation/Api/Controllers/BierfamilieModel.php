@@ -35,7 +35,7 @@ final class BierfamilieModel
 
     public static function unknownMember(): Problem
     {
-        return Problem::businessError(BierfamilieErrorCode::UnknownMember->value, 'The Leibbursch is not a member.');
+        return Problem::businessError(BierfamilieErrorCode::UnknownMember->value, 'No member has this ID.');
     }
 
     public static function selfAsLeibbursch(): Problem

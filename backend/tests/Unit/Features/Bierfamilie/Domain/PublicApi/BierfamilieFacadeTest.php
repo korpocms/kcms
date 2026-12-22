@@ -9,6 +9,7 @@ use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Bierfamilie\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Bierfamilie\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersUnavailable;
@@ -17,6 +18,7 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ForgetMemberDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\SetLeibburschDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\SetLeibburschRefused;
@@ -83,6 +85,13 @@ final class BierfamilieFacadeTest extends TestCase
         self::assertSame(SetLeibburschRefused::UnknownMember, $facade->setLeibbursch('m-1', 'm-9', '2024-05-01'));
     }
 
+    public function testAHiddenMemberIsUnknown(): void
+    {
+        $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-2', 'Kurt')]);
+
+        self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
+    }
+
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheFacade(): void
     {
         $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], MembersUnavailable::Failed);
@@ -135,6 +144,12 @@ final class BierfamilieFacadeTest extends TestCase
             public function members(): array|MembersFailure
             {
                 return $this->members;
+            }
+
+            #[\NoDiscard]
+            public function isVisible(string $memberRef): bool|IsVisibleFailure
+            {
+                return $this->members instanceof MembersFailure ? IsVisibleFailure::Failed : 'm-hidden' !== $memberRef;
             }
         };
     }

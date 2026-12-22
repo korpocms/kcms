@@ -251,7 +251,7 @@ paths:
       operationId: v1/semesters.positions.ofMember
       summary: List the positions a member held.
       description: >-
-        Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it.
+        Every position the member held in any semester, ordered by the semester's start. isCurrent marks the semester that includes today. Every logged-in user may read it for the members whose profile they may see.
       requestBody:
         required: true
         content:
@@ -277,6 +277,13 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: >-
+            SemestersErrorCode UnknownMember: no member has this ID, or the caller may not see the member (ADR 039).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/semesters.assignments.add:
     post:
       operationId: v1/semesters.assignments.add

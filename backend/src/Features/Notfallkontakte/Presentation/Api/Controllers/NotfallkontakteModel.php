@@ -9,6 +9,7 @@ use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactsProfileView;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactView;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileFailure;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Notfallkontakte\Presentation\Api\Models\EmergencyContact;
 use Kcms\Features\Notfallkontakte\Presentation\Api\Models\NotfallkontakteErrorCode;
@@ -34,10 +35,18 @@ final class NotfallkontakteModel
     {
         return match (true) {
             $failure instanceof ProfileDenied => Problem::permissionDenied($failure->principalIsAnonymous),
+            $failure instanceof ProfileRefused => match ($failure) {
+                ProfileRefused::UnknownMember => self::unknownMember(),
+            },
             $failure instanceof ProfileUnavailable => match ($failure) {
-                ProfileUnavailable::DatabaseFailed => Problem::internalError(),
+                ProfileUnavailable::DatabaseFailed, ProfileUnavailable::MembersUnavailable => Problem::internalError(),
             },
         };
+    }
+
+    public static function unknownMember(): Problem
+    {
+        return Problem::businessError(NotfallkontakteErrorCode::UnknownMember->value, 'No member has this ID.');
     }
 
     public static function nameMissing(): Problem

@@ -9,7 +9,10 @@ use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesFailure;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
+use Kcms\Features\Members\Domain\PublicApi\ProfileFailure;
+use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Semesters\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Semesters\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
@@ -18,7 +21,8 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 /**
  * The members of the Members feature for the Semesters feature. Reading
  * them needs members.view, so the caller of a Semesters operation that
- * shows members needs that permission too.
+ * shows members needs that permission too. Whether one member is visible
+ * follows the caller's access to the member's profile.
  */
 final readonly class MembersMemberDirectory implements MemberDirectory
 {
@@ -39,5 +43,18 @@ final readonly class MembersMemberDirectory implements MemberDirectory
             static fn (MemberName $member): DirectoryMember => new DirectoryMember($member->id, $member->name),
             $names,
         );
+    }
+
+    #[\NoDiscard]
+    public function isVisible(string $memberRef): bool|IsVisibleFailure
+    {
+        // The profile frame decides who sees whom; it checks no permission of its own.
+        $profile = $this->members->profile($memberRef);
+
+        return match (true) {
+            !$profile instanceof ProfileFailure => true,
+            ProfileRefused::DatabaseFailed === $profile => IsVisibleFailure::Failed,
+            default => false,
+        };
     }
 }

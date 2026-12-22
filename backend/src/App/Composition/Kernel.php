@@ -17,6 +17,7 @@ use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersMemberDirectory;
+use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
 use Kcms\Core\Clock\PublicApi\Clock;
@@ -603,12 +604,19 @@ final class Kernel implements Entry
 
     /**
      * The Notfallkontakte facade, or null while no database is configured.
+     * It asks the Members feature whether a member exists.
      */
     public function notfallkontakte(): ?NotfallkontakteFacade
     {
         $persistence = $this->persistence();
+        $members = $this->members();
 
-        return null === $persistence ? null : $this->notfallkontakte ??= new NotfallkontakteFacade($persistence, $this->security(), $this->log()->channel('notfallkontakte'));
+        return null === $persistence || null === $members ? null : $this->notfallkontakte ??= new NotfallkontakteFacade(
+            $persistence,
+            $this->security(),
+            $this->log()->channel('notfallkontakte'),
+            new MembersNotfallkontakteDirectory($members),
+        );
     }
 
     /**
@@ -628,9 +636,9 @@ final class Kernel implements Entry
             new AccessAccountDirectory($this->lazyAccess()),
             $this->paths->storageDirectory().'/members/photos',
             [
-                // Lazy: building Bierfamilie needs this facade for its member directory.
+                // Lazy: building Bierfamilie and Notfallkontakte needs this facade for their member directories.
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
-                new NotfallkontakteMemberDeletion($this->notfallkontakte ??= new NotfallkontakteFacade($persistence, $this->security(), $this->log()->channel('notfallkontakte')), $this->security()),
+                new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
         );
     }
@@ -868,6 +876,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
             fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Notfallkontakte facade, created on first use: building it needs
+     * the Members facade, which needs it.
+     */
+    private function lazyNotfallkontakte(): NotfallkontakteFacade
+    {
+        return new \ReflectionClass(NotfallkontakteFacade::class)->newLazyProxy(
+            fn (): NotfallkontakteFacade => $this->notfallkontakte() ?? throw new Unrecoverable('the Notfallkontakte facade exists whenever the Members facade does: both need only the database'),
         );
     }
 

@@ -6,6 +6,7 @@ namespace Kcms\Tests\Integration\Members;
 
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
+use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
 use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
@@ -57,7 +58,7 @@ final class MemberDeletionTest extends DatabaseTestCase
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), [], null, null, [
             new BierfamilieMemberDeletion(new BierfamilieFacade($this->persistence, $security, new NullLogger(), new MembersBierfamilieDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security)), $security),
-            new NotfallkontakteMemberDeletion(new NotfallkontakteFacade($this->persistence, $security, new NullLogger()), $security),
+            new NotfallkontakteMemberDeletion(new NotfallkontakteFacade($this->persistence, $security, new NullLogger(), new MembersNotfallkontakteDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()))), $security),
         ]);
         [$deleted, $leibbursch, $leibfux, $kept] = array_map(function (string $name) use ($members): string {
             $member = $members->saveMember(null, $name, 'Test');

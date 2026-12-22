@@ -8,11 +8,14 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
+use Kcms\Features\Notfallkontakte\Domain\Extensions\IsVisibleFailure;
+use Kcms\Features\Notfallkontakte\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ContactInput;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ForgetMemberDenied;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileDenied;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\ProfileUnavailable;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\SaveContactsDenied;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\SaveContactsRefused;
@@ -74,11 +77,19 @@ final class NotfallkontakteFacadeTest extends TestCase
         self::assertSame(SaveContactsRefused::DatabaseFailed, $facade->saveContacts('m-1', [new ContactInput(null, 'Anna', null, null, null)]));
     }
 
+    public function testAHiddenMemberIsUnknown(): void
+    {
+        $facade = self::facade([NotfallkontaktePermission::View->value, NotfallkontaktePermission::Manage->value]);
+
+        self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
+        self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-broken'));
+    }
+
     public function testTheOwnPermissionCoversOnlyTheOwnMember(): void
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['notfallkontakte.own.manage', 'notfallkontakte.own.view'], ['members.member:m-1']));
-        $facade = new NotfallkontakteFacade(self::persistence(), $security, new NullLogger());
+        $facade = new NotfallkontakteFacade(self::persistence(), $security, new NullLogger(), self::directory());
 
         self::assertInstanceOf(SaveContactsDenied::class, $facade->saveContacts('m-2', []));
         self::assertInstanceOf(ProfileDenied::class, $facade->profile('m-2'));
@@ -98,7 +109,21 @@ final class NotfallkontakteFacadeTest extends TestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
 
-        return new NotfallkontakteFacade(self::persistence(), $security, new NullLogger());
+        return new NotfallkontakteFacade(self::persistence(), $security, new NullLogger(), self::directory());
+    }
+
+    /**
+     * A member directory that hides m-hidden and fails for m-broken.
+     */
+    private static function directory(): MemberDirectory
+    {
+        return new readonly class implements MemberDirectory {
+            #[\NoDiscard]
+            public function isVisible(string $memberRef): bool|IsVisibleFailure
+            {
+                return 'm-broken' === $memberRef ? IsVisibleFailure::Failed : 'm-hidden' !== $memberRef;
+            }
+        };
     }
 
     private static function persistence(): Persistence

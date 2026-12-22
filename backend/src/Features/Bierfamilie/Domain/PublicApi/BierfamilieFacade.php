@@ -7,6 +7,7 @@ namespace Kcms\Features\Bierfamilie\Domain\PublicApi;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Bierfamilie\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Bierfamilie\Domain\Extensions\IsVisibleFailure;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MemberDirectory;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersDenied;
 use Kcms\Features\Bierfamilie\Domain\Extensions\MembersFailure;
@@ -40,7 +41,8 @@ final class BierfamilieFacade
 
     /**
      * The member's Bierfamilie section on the profile page, with whether
-     * the caller may change the Leibbursch.
+     * the caller may change the Leibbursch. A member the caller may not
+     * see answers as unknown (ADR 039).
      */
     #[\NoDiscard]
     public function profile(string $memberRef): BierfamilieView|ProfileFailure
@@ -48,6 +50,10 @@ final class BierfamilieFacade
         $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnView, BierfamiliePermission::View));
         if (null !== $denied) {
             return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $visible = $this->members->isVisible($memberRef);
+        if (true !== $visible) {
+            return $visible instanceof IsVisibleFailure ? ProfileUnavailable::MembersUnavailable : ProfileRefused::UnknownMember;
         }
         $members = $this->members->members();
         if ($members instanceof MembersFailure) {
