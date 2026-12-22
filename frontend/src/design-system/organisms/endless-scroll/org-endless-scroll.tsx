@@ -1,6 +1,7 @@
 import {
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -26,12 +27,15 @@ const AHEAD = "800px 0px";
  * added or grown above the view keep what is in view in its place. Each
  * new count of scrollTo scrolls the section with its key to the top,
  * and keeps it there while sections load, until the user scrolls.
+ * onSectionInView receives the key of the section a quarter down the
+ * view whenever another one gets there.
  */
 export function OrgEndlessScroll(props: {
   sections: readonly EndlessScrollSection[];
   onReachStart?: () => void;
   onReachEnd?: () => void;
   scrollTo?: { key: string; count: number };
+  onSectionInView?: (key: string) => void;
 }): ReactElement {
   const container = useRef<HTMLDivElement>(null);
   const start = useRef<HTMLDivElement>(null);
@@ -43,6 +47,8 @@ export function OrgEndlessScroll(props: {
   const target = useRef<string | null>(null);
   const callbacks = useRef(props);
   callbacks.current = props;
+  const reported = useRef<string | null>(null);
+  const tracker = useRef({ anchor, container, reported, callbacks });
 
   // Runs after every render, before paint, so nothing visibly jumps.
   useLayoutEffect(() => {
@@ -51,7 +57,7 @@ export function OrgEndlessScroll(props: {
     );
     if (wanted !== undefined) {
       wanted.scrollIntoView({ block: "start" });
-      anchor.current = anchorOf(container.current);
+      keepAnchor(tracker.current);
       return;
     }
     const last = anchor.current;
@@ -61,12 +67,12 @@ export function OrgEndlessScroll(props: {
     if (last !== null && element !== undefined) {
       window.scrollBy(0, element.getBoundingClientRect().top - last.top);
     }
-    anchor.current = anchorOf(container.current);
+    keepAnchor(tracker.current);
   });
 
   useEffect(() => {
     const remember = (): void => {
-      anchor.current = anchorOf(container.current);
+      keepAnchor(tracker.current);
     };
     const release = (): void => {
       target.current = null;
@@ -95,7 +101,7 @@ export function OrgEndlessScroll(props: {
       (candidate) => candidate.dataset.section === scrollKey,
     );
     element?.scrollIntoView({ block: "start" });
-    anchor.current = anchorOf(container.current);
+    keepAnchor(tracker.current);
   }, [scrollKey, scrollCount]);
 
   // Observes anew after every change, so a sentinel that stays in view
@@ -140,6 +146,28 @@ export function OrgEndlessScroll(props: {
       <div ref={end} className={sentinel} />
     </div>
   );
+}
+
+/**
+ * Remembers the section at the top of the view, and reports the one in
+ * view when another one got there.
+ */
+function keepAnchor(tracker: {
+  anchor: RefObject<{ key: string; top: number } | null>;
+  container: RefObject<HTMLDivElement | null>;
+  reported: RefObject<string | null>;
+  callbacks: RefObject<{ onSectionInView?: (key: string) => void }>;
+}): void {
+  tracker.anchor.current = anchorOf(tracker.container.current);
+  // A quarter down the screen, below toolbars that stay at the top.
+  const key = sectionsOf(tracker.container.current).find(
+    (element) =>
+      element.getBoundingClientRect().bottom > window.innerHeight / 4,
+  )?.dataset.section;
+  if (key !== undefined && key !== tracker.reported.current) {
+    tracker.reported.current = key;
+    tracker.callbacks.current.onSectionInView?.(key);
+  }
 }
 
 function sectionsOf(container: HTMLElement | null): HTMLElement[] {
