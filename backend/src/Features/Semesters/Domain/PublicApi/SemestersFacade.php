@@ -148,6 +148,33 @@ final class SemestersFacade
     }
 
     /**
+     * Every position with its display name, as groups that other features
+     * grant access to (ADR 036). Every logged-in user may read it, because
+     * whoever grants a position access to an object picks it by name,
+     * without semesters.view.
+     *
+     * @return list<PositionView>|PositionGroupsFailure the active ones by
+     *                                                  sort order and display
+     *                                                  name, then the archived
+     *                                                  ones by display name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function positionGroups(): array|PositionGroupsFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(SemestersPermission::View);
+            if (null !== $denied) {
+                return new PositionGroupsDenied($denied->principalIsAnonymous);
+            }
+        }
+        $positions = $this->assembly()->semesters()->positions();
+
+        return $positions instanceof ServicePositionsFailure ? PositionGroupsUnavailable::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    /**
      * The positions the member holds in the semester that includes the
      * day: the one that started last by the day, until the next one
      * starts. For building the principal of the member's account (ADR 036).

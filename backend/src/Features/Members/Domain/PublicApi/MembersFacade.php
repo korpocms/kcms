@@ -952,6 +952,28 @@ final class MembersFacade
     }
 
     /**
+     * The statuses as groups that other features grant access to
+     * (ADR 036). Every logged-in user may read them, as in the directory.
+     *
+     * @return list<StatusView>|StatusGroupsFailure ordered by sort order and display name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function statusGroups(): array|StatusGroupsFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new StatusGroupsDenied($denied->principalIsAnonymous);
+            }
+        }
+        $statuses = $this->assembly()->members()->statuses();
+
+        return $statuses instanceof ServiceStatusesFailure ? StatusGroupsUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
+    }
+
+    /**
      * Creates a status at the end of the order when the ID is null,
      * otherwise changes it.
      */

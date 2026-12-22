@@ -24,6 +24,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\DischargeDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DischargeRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\MemberChoicesUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\PositionGroupsUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsHeldOnFailure;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionsOfMemberRefused;
@@ -122,6 +123,7 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01'));
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
+        self::assertSame(PositionGroupsUnavailable::DatabaseFailed, self::facade([], [])->positionGroups(), 'Every logged-in user reads the position groups.');
         self::assertSame(PositionsHeldOnFailure::DatabaseFailed, $facade->positionsHeldOn('m-1', '2026-12-22'));
         self::assertSame(PositionsOfMemberUnavailable::DatabaseFailed, $facade->positionsOfMember('m-1'));
         self::assertSame(PositionsOfMemberRefused::UnknownMember, $facade->positionsOfMember('m-hidden'), 'A hidden member is unknown before the database.');
