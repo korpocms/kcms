@@ -216,6 +216,8 @@ function sourceName(source: string, messages: Messages): string {
     case "semesters":
     case "registration":
     case "kartellverband":
+    case "bierfamilie":
+    case "notfallkontakte":
     case "access":
       return messages.sources[source];
   }

@@ -105,6 +105,8 @@ export const accessMessages = defineCatalog({
         semesters: "Semester",
         registration: "Registrierung",
         kartellverband: "Kartellverband",
+        bierfamilie: "Bierfamilie",
+        notfallkontakte: "Notfallkontakte",
         access: "Konten",
       },
       loading: "Wird geladen …",
