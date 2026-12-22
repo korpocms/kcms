@@ -16,6 +16,7 @@ import type {
   GeneralForm,
   GeneralSettingsState,
 } from "../views/general-settings-view";
+import { associationNameKey } from "./association-name-query";
 
 const QUERY_KEY = ["association", "settings"] as const;
 
@@ -73,6 +74,8 @@ export function useGeneralSettingsViewModel(facade: AssociationFacade) {
       switch (outcome.kind) {
         case "saved":
           queryClient.setQueryData(QUERY_KEY, outcome.settings);
+          // The menu shows the new name at once.
+          queryClient.setQueryData(associationNameKey, outcome.settings.name);
           setDraft(null);
           setChecked(false);
           setRefused(NOTHING_REFUSED);

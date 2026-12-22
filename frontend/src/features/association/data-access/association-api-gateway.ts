@@ -25,6 +25,14 @@ export function createAssociationApiGateway(
   rpc: RpcClient,
 ): AssociationGateway {
   return {
+    async name(): Promise<string | null> {
+      const body: Body<"v1/association.name.get"> = {};
+      const answer = await rpc.call<Schemas["AssociationName"]>(
+        "v1/association.name.get",
+        body,
+      );
+      return answer.name;
+    },
     settings(): Promise<AssociationSettings> {
       const body: Body<"v1/association.settings.get"> = {};
       return rpc.call<Schemas["AssociationSettings"]>(

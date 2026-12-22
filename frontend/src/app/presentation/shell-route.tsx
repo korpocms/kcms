@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
+import { useAssociationName } from "../../features/association/presentation/entry/association-name";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { appMessages } from "./messages/app-messages";
@@ -21,7 +22,8 @@ const shell = getRouteApi("/shell");
 
 /**
  * The app shell around the pages of signed-in users, with the user the
- * route checked before it loaded and their member, once it loaded.
+ * route checked before it loaded, their member, once it loaded, and the
+ * name of the association, once it loaded and while one is set.
  */
 export function ShellRoute(): ReactElement {
   const { user, signOut } = shell.useRouteContext();
@@ -29,6 +31,7 @@ export function ShellRoute(): ReactElement {
   const matchRoute = useMatchRoute();
   const navigate = useNavigate();
   const ownMember = useOwnMember(user.displayName);
+  const brandName = useAssociationName(messages.shell.productName);
   const openRegistrations = useOpenRequestCount(user.managesRegistrations);
   const isCurrent = (path: NavigationPath, fuzzy: boolean): boolean =>
     matchRoute({ to: path, fuzzy }) !== false;
@@ -37,6 +40,7 @@ export function ShellRoute(): ReactElement {
   };
   return (
     <ShellPage
+      brandName={brandName}
       userName={ownMember.name}
       callName={ownMember.callName}
       photoUrl={ownMember.photoUrl}

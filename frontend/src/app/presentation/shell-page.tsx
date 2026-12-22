@@ -11,13 +11,15 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
 
 /**
- * The frame of every page for signed-in users: the app's name, the
+ * The frame of every page for signed-in users: brandName, the name of
+ * the association or the app's own, cut off with an ellipsis when long, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
  * content. On a phone the navigation and the account sit in a menu;
  * menuBadgeLabel names its button while something waits in it.
  */
 export function ShellPage(props: {
+  brandName: string;
   userName: string;
   callName: string;
   photoUrl?: string;
@@ -40,7 +42,7 @@ export function ShellPage(props: {
     };
   return (
     <TemplateAppShell
-      brand={<AtomText text={messages.productName} font="label" />}
+      brand={<AtomText text={props.brandName} font="label" isTruncated />}
       navigation={
         <OrgNavigationList
           label={messages.navigationLabel}

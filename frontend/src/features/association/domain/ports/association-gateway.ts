@@ -9,6 +9,8 @@ import type {
  * page, which the data access layer implements.
  */
 export type AssociationGateway = {
+  /** The public name of the association, or null while none is set. */
+  name(): Promise<string | null>;
   settings(): Promise<AssociationSettings>;
   saveSettings(
     draft: AssociationSettingsDraft,

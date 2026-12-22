@@ -36,10 +36,12 @@ export {
  * The Association feature for the rest of the frontend: the name of the
  * association and the addresses of the installation. A plain object;
  * app/composition creates it and passes it to the feature's sections
- * through AssociationFacadeProvider. Reading and saving the settings
- * need association.settings.manage.
+ * through AssociationFacadeProvider. The name is public; reading and
+ * saving the settings need association.settings.manage.
  */
 export type AssociationFacade = {
+  /** The name of the association, or null while none is set. */
+  name(): Promise<string | null>;
   settings(): Promise<AssociationSettings>;
   /** Saves the name and the addresses, the main address first. */
   saveSettings(
@@ -55,6 +57,7 @@ export type AssociationFacade = {
 export function createAssociationFacade(rpc: RpcClient): AssociationFacade {
   const assembly = createAssociationAssembly(rpc);
   return {
+    name: () => assembly.gateway().name(),
     settings: () => assembly.gateway().settings(),
     saveSettings: (draft) =>
       assembly.gateway().saveSettings({
