@@ -50,6 +50,32 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
+  // The page ends at the months of the first and the last event, but
+  // always holds the current month; unknown until the first dates load.
+  const span = loaded[0];
+  const bounds =
+    span === undefined
+      ? undefined
+      : {
+          first: Math.min(
+            span.firstDay === null
+              ? range.currentMonth
+              : monthOfDay(span.firstDay),
+            range.currentMonth,
+          ),
+          last: Math.max(
+            span.lastDay === null
+              ? range.currentMonth
+              : monthOfDay(span.lastDay),
+            range.currentMonth,
+          ),
+        };
+  const withinEvents = (month: number): boolean =>
+    bounds === undefined || (month >= bounds.first && month <= bounds.last);
+  const clamp = (month: number): number =>
+    bounds === undefined
+      ? month
+      : Math.min(Math.max(month, bounds.first), bounds.last);
   const shown = shownMonth ?? range.currentMonth;
   const current = yearMonth(shown);
   // A month belongs to the semester its middle falls in.
@@ -89,7 +115,7 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
 
   const state: OccurrencesState = {
     view,
-    months: range.months.map(monthState),
+    months: range.months.filter(withinEvents).map(monthState),
     today: { date: today, now, timeZone },
     canSeeInternal,
     currentYear: current.year,
@@ -115,10 +141,18 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     state,
     onViewChange: (next: string) =>
       setView(next === "calendar" ? "calendar" : "list"),
-    onReachStart: range.extendStart,
-    onReachEnd: range.extendEnd,
+    onReachStart: () => {
+      if (bounds === undefined || (range.months[0] ?? 0) > bounds.first) {
+        range.extendStart();
+      }
+    },
+    onReachEnd: () => {
+      if (bounds === undefined || (range.months.at(-1) ?? 0) < bounds.last) {
+        range.extendEnd();
+      }
+    },
     onPickMonth: (year: number, month: number) =>
-      range.jumpTo(year * 12 + month - 1),
+      range.jumpTo(clamp(year * 12 + month - 1)),
     onToday: () => range.jumpTo(range.currentMonth),
     onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
     onClosePanel: () => setOpenSlug(undefined),
