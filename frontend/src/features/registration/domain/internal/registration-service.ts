@@ -2,6 +2,7 @@ import type {
   CreationOutcome,
   DecisionOutcome,
   MemberChoices,
+  NewMemberStatus,
   RequestRecord,
   RequestDraft,
   SubmitOutcome,
@@ -33,8 +34,12 @@ export class RegistrationService {
     return this.gateway.memberChoices();
   }
 
-  create(id: string, memberId: string | null): Promise<CreationOutcome> {
-    return this.gateway.create(id, memberId);
+  create(
+    id: string,
+    memberId: string | null,
+    status?: NewMemberStatus,
+  ): Promise<CreationOutcome> {
+    return this.gateway.create(id, memberId, status);
   }
 
   archive(id: string): Promise<DecisionOutcome> {

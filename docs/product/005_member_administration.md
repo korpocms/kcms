@@ -56,6 +56,14 @@ advance. The date a member first reached a status, such as becoming
 Bursch, follows from the history; the first change is the day the
 member joined.
 
+Every member has a status. Creating a member asks for the first status
+and the day it takes effect, and the only status change of a member
+cannot be removed, only corrected. Members created before this rule
+without any status change got the first status in the configured order
+from the day they were recorded, or a new status "Unbekannt" if none
+existed. "Ohne Status" still shows members whose first status lies in
+the future.
+
 ### Leaving and death are days, not statuses
 
 Leaving and death are not statuses. Those who manage members record the

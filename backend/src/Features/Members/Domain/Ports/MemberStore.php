@@ -37,6 +37,12 @@ interface MemberStore
     #[\NoDiscard]
     public function saveMember(Member $member, \DateTimeImmutable $createdAt): ?SaveMemberFailure;
 
+    /**
+     * Saves a new member with its first status change, both or neither.
+     */
+    #[\NoDiscard]
+    public function createMember(Member $member, \DateTimeImmutable $createdAt, StatusChange $first): ?CreateMemberFailure;
+
     #[\NoDiscard]
     public function linkUser(string $memberId, ?string $userRef): ?LinkUserFailure;
 

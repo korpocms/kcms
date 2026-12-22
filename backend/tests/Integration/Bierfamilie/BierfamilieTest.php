@@ -52,9 +52,9 @@ final class BierfamilieTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
-        $own = $members->saveMember(null, 'Fritz', 'Fux');
-        $leibbursch = $members->saveMember(null, 'Bernd', 'Bursch');
-        $other = $members->saveMember(null, 'Otto', 'Anders');
+        $own = $members->saveMember(null, 'Fritz', 'Fux', $this->testStatus(), '2000-01-01');
+        $leibbursch = $members->saveMember(null, 'Bernd', 'Bursch', $this->testStatus(), '2000-01-01');
+        $other = $members->saveMember(null, 'Otto', 'Anders', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $own);
         self::assertInstanceOf(MemberDetails::class, $leibbursch);
         self::assertInstanceOf(MemberDetails::class, $other);

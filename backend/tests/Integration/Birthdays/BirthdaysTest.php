@@ -38,7 +38,7 @@ final class BirthdaysTest extends DatabaseTestCase
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $members = $this->members(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
         foreach ([['Otto', '1946-06-01'], ['Max', '1980-06-01'], ['Gerd', '1945-06-01']] as [$name, $birthDate]) {
-            $member = $members->saveMember(null, $name, 'Geburtstag');
+            $member = $members->saveMember(null, $name, 'Geburtstag', $this->testStatus(), '2000-01-01');
             self::assertInstanceOf(MemberDetails::class, $member);
             $this->ids[] = $member->id;
             $this->persistence->connection()->executeStatement('UPDATE members_member SET birth_date = ? WHERE id = ?', [$birthDate, $member->id]);

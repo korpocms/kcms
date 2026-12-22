@@ -121,17 +121,22 @@ final readonly class RequestService
      * undoes the acceptance.
      *
      * @param null|string $memberId the existing member to link, or null for a new member
+     * @param null|string $statusId the first status of a new member; ignored when linking
+     * @param null|string $since    the day that status takes effect, YYYY-MM-DD
      */
     #[\NoDiscard]
-    public function create(string $id, ?string $memberId): Acceptance|CreateFailure
+    public function create(string $id, ?string $memberId, ?string $statusId = null, ?string $since = null): Acceptance|CreateFailure
     {
+        if (null === $memberId && (null === $statusId || null === $since)) {
+            return CreateRefused::StatusRequired;
+        }
         if ($this->transaction->begin() instanceof BeginTransactionFailure) {
             return CreateRefused::DatabaseFailed;
         }
         $committed = false;
 
         try {
-            $accountId = $this->createInTransaction($id, $memberId);
+            $accountId = $this->createInTransaction($id, $memberId, $statusId ?? '', $since ?? '');
             if ($accountId instanceof CreateFailure) {
                 return $accountId;
             }
@@ -186,7 +191,7 @@ final readonly class RequestService
      * @return CreateFailure|string the ID of the new account
      */
     #[\NoDiscard]
-    private function createInTransaction(string $id, ?string $memberId): CreateFailure|string
+    private function createInTransaction(string $id, ?string $memberId, string $statusId, string $since): CreateFailure|string
     {
         $request = $this->requests->pendingById($id);
         if ($request instanceof FindPendingRequestFailure) {
@@ -207,7 +212,7 @@ final readonly class RequestService
             };
         }
         if (null === $memberId) {
-            $created = $this->members->createMember($request->firstName, $request->lastName, $accountId);
+            $created = $this->members->createMember($request->firstName, $request->lastName, $statusId, $since, $accountId);
             if (null !== $created) {
                 return self::fromCreateMember($created);
             }
@@ -229,6 +234,7 @@ final readonly class RequestService
             $failure instanceof CreateMemberRefused => match ($failure) {
                 CreateMemberRefused::UnknownMember => CreateRefused::UnknownMember,
                 CreateMemberRefused::AccountLinked => CreateRefused::AccountLinked,
+                CreateMemberRefused::UnknownStatus => CreateRefused::UnknownStatus,
                 CreateMemberRefused::Failed => CreateRefused::MembersUnavailable,
             },
         };

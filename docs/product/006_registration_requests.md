@@ -46,7 +46,9 @@ birthday, and when the request was sent.
 review panel of a pull request on GitHub. It offers "Neues Mitglied
 anlegen", the default, "Mit Mitglied verknüpfen" with a choice of an
 existing member without an account, for people who are already in the
-member list, and "Archivieren". Confirming either of the first two
+member list, and "Archivieren". A new member also needs its first
+status and the day it takes effect, chosen in the panel. Confirming
+either of the first two
 creates an account without a password, named "first name last name". The account is linked to that
 member. Everything happens or nothing does: if a step is refused,
 nothing is kept and the request stays pending. If an account has the

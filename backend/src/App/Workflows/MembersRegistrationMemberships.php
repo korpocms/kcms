@@ -22,6 +22,10 @@ use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
+use Kcms\Features\Members\Domain\PublicApi\StatusesDenied as MembersStatusesDenied;
+use Kcms\Features\Members\Domain\PublicApi\StatusesFailure as MembersStatusesFailure;
+use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable as MembersStatusesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\StatusView;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberDenied;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\CreateMemberRefused;
@@ -33,6 +37,10 @@ use Kcms\Features\Registration\Domain\Extensions\MembersDenied;
 use Kcms\Features\Registration\Domain\Extensions\MembersFailure;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Registration\Domain\Extensions\StatusChoice;
+use Kcms\Features\Registration\Domain\Extensions\StatusesDenied;
+use Kcms\Features\Registration\Domain\Extensions\StatusesFailure;
+use Kcms\Features\Registration\Domain\Extensions\StatusesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 
 /**
@@ -71,12 +79,29 @@ final readonly class MembersRegistrationMemberships implements Memberships
     }
 
     #[\NoDiscard]
-    public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
+    public function statuses(): array|StatusesFailure
+    {
+        $statuses = $this->security->delegate(RegistrationPermission::Manage, [MembersPermission::View], fn (): array|MembersStatusesFailure => $this->members->statuses());
+        if ($statuses instanceof DelegateFailure) {
+            return new StatusesDenied($statuses->principalIsAnonymous);
+        }
+        if ($statuses instanceof MembersStatusesFailure) {
+            return match (true) {
+                $statuses instanceof MembersStatusesDenied => new StatusesDenied($statuses->principalIsAnonymous),
+                $statuses instanceof MembersStatusesUnavailable => StatusesUnavailable::Failed,
+            };
+        }
+
+        return array_map(static fn (StatusView $status): StatusChoice => new StatusChoice($status->id, $status->displayName), $statuses);
+    }
+
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since, string $accountId): ?CreateMemberFailure
     {
         $created = $this->security->delegate(
             RegistrationPermission::Manage,
             [MembersPermission::Create],
-            fn (): MembersCreateMemberFailure|string => $this->members->createMember($firstName, $lastName, $accountId),
+            fn (): MembersCreateMemberFailure|string => $this->members->createMember($firstName, $lastName, $statusId, $since, $accountId),
         );
 
         return match (true) {
@@ -85,6 +110,7 @@ final readonly class MembersRegistrationMemberships implements Memberships
             $created instanceof MembersCreateMemberRefused => match ($created) {
                 MembersCreateMemberRefused::UnknownMember => CreateMemberRefused::UnknownMember,
                 MembersCreateMemberRefused::AccountLinked => CreateMemberRefused::AccountLinked,
+                MembersCreateMemberRefused::UnknownStatus => CreateMemberRefused::UnknownStatus,
                 MembersCreateMemberRefused::RandomnessFailed, MembersCreateMemberRefused::DatabaseFailed => CreateMemberRefused::Failed,
             },
             is_string($created) => null,

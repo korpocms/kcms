@@ -115,6 +115,16 @@ final class MembersModel
         return Problem::businessError(MembersErrorCode::UnknownStatus->value, 'No status has this ID.');
     }
 
+    public static function statusRequired(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::StatusRequired->value, 'A new member needs a status.');
+    }
+
+    public static function lastStatusChange(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::LastStatusChange->value, 'A member keeps at least one status change.');
+    }
+
     public static function statusInUse(): Problem
     {
         return Problem::businessError(MembersErrorCode::StatusInUse->value, 'A status change uses this status.');

@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create an account from a request, with a new or an existing member.
-     * @description Creates an account without a password and either a new member with the request's names or a link to an existing member without an account, all or nothing. Once that is committed, the account is mailed its activation link; a failed mail never undoes the acceptance. Needs registration.requests.manage alone: the steps in the Access and Members features are delegated to it (ADR 027). The invitation carries the link only if it was not mailed and the caller holds access.passwordLinks.issue, which is never delegated (ADR 030).
+     * @description Creates an account without a password and either a new member with the request's names and the given first status, or a link to an existing member without an account, all or nothing. Once that is committed, the account is mailed its activation link; a failed mail never undoes the acceptance. Needs registration.requests.manage alone: the steps in the Access and Members features are delegated to it (ADR 027). The invitation carries the link only if it was not mailed and the caller holds access.passwordLinks.issue, which is never delegated (ADR 030).
      */
     readonly post: operations["v1/registration.requests.create"];
     readonly delete?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the members an account can be linked to.
-     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one, and whether accepting a request mails the invitation now. Needs registration.requests.manage; members.view and access.users.manage are delegated (ADR 027).
+     * @description The members without a linked account, for linking a request's account to an existing member instead of creating one, the statuses a new member can start with, and whether accepting a request mails the invitation now. Needs registration.requests.manage; members.view and access.users.manage are delegated (ADR 027).
      */
     readonly post: operations["v1/registration.memberChoices"];
     readonly delete?: never;
@@ -157,10 +157,17 @@ export interface components {
       readonly id: string;
       readonly name: string;
     };
-    /** @description The members an account can be linked to, and whether accepting a request mails the invitation now. */
+    /** @description The members an account can be linked to, the statuses a new member can start with, and whether accepting a request mails the invitation now. */
     readonly LinkableMemberList: {
       readonly members: readonly components["schemas"]["LinkableMember"][];
+      readonly statuses: readonly components["schemas"]["StatusOption"][];
       readonly invitationMail: components["schemas"]["InvitationMail"];
+    };
+    /** @description The status a new member has from a date on. */
+    readonly NewMemberStatus: {
+      readonly statusId: string;
+      /** Format: date */
+      readonly since: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -187,10 +194,11 @@ export interface components {
       readonly requests: readonly components["schemas"]["RequestEntry"][];
       readonly invitation: components["schemas"]["AccountInvitation"];
     };
-    /** @description The registration request to create an account from, and the existing member to link it to, or null for a new member. */
+    /** @description The registration request to create an account from, and the existing member to link it to, or null for a new member. A new member needs status; a link ignores it. */
     readonly RequestCreation: {
       readonly id: string;
       readonly memberId: string | null;
+      readonly status?: components["schemas"]["NewMemberStatus"];
     };
     /** @description The registration request to decide on. */
     readonly RequestDecision: {
@@ -225,6 +233,11 @@ export interface components {
     /** @description Registration requests. */
     readonly RequestList: {
       readonly requests: readonly components["schemas"]["RequestEntry"][];
+    };
+    /** @description A status a new member can start with. */
+    readonly StatusOption: {
+      readonly id: string;
+      readonly name: string;
     };
   };
   responses: {
@@ -362,7 +375,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["RegistrationForbiddenOrNotPermitted"];
-      /** @description RegistrationErrorCode UnknownRequest: no pending request has this ID. EmailTaken: an account has its e-mail address already. CreationRefused: the account or the member was refused. MemberHasAccount: the chosen member has an account already. */
+      /** @description RegistrationErrorCode UnknownRequest: no pending request has this ID. EmailTaken: an account has its e-mail address already. CreationRefused: the account or the member was refused. MemberHasAccount: the chosen member has an account already. StatusRequired: memberId is null and status is missing. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

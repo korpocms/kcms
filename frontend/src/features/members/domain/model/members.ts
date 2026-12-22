@@ -153,6 +153,14 @@ export type MemberStatusChange = {
 };
 
 /**
+ * The status a new member has from a date on, in the form YYYY-MM-DD.
+ */
+export type FirstStatus = {
+  readonly statusId: string;
+  readonly since: string;
+};
+
+/**
  * A member has a status from a date on, in the form YYYY-MM-DD.
  */
 export type StatusChange = {

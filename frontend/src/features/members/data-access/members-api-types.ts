@@ -192,7 +192,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a member.
-     * @description Creates a member when id is null, otherwise changes the names of the member. Needs members.manage.
+     * @description Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.manage.
      */
     readonly post: operations["v1/members.save"];
     readonly delete?: never;
@@ -272,7 +272,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Remove a status change.
-     * @description Removes one status change of the member, to correct the history. Needs members.statusChanges.manage, which by default only administrators hold.
+     * @description Removes one status change of the member, to correct the history. The only one stays. Needs members.statusChanges.manage, which by default only administrators hold.
      */
     readonly post: operations["v1/members.statusChanges.remove"];
     readonly delete?: never;
@@ -518,6 +518,12 @@ export interface components {
       /** @description The day of the next birthday if it falls within the next seven days, today included; null otherwise and for those who left or died. */
       readonly nextBirthday: components["schemas"]["OptionalDate"];
     };
+    /** @description The status a new member has from a date on. */
+    readonly FirstStatus: {
+      readonly statusId: string;
+      /** Format: date */
+      readonly since: string;
+    };
     /** @description A member with its status changes, oldest first. */
     readonly Member: {
       readonly id: string;
@@ -582,6 +588,7 @@ export interface components {
       readonly id: string | null;
       readonly firstName: string;
       readonly lastName: string;
+      readonly status?: components["schemas"]["FirstStatus"];
     };
     /** @description The members. */
     readonly MemberList: {
@@ -1121,7 +1128,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. StatusRequired: id is null and status is missing. UnknownStatus: no status has this ID. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -1265,7 +1272,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. LastStatusChange: it is the only status change of the member. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

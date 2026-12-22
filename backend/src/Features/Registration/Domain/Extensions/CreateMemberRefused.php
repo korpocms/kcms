@@ -12,6 +12,9 @@ enum CreateMemberRefused implements CreateMemberFailure
     /** The account is linked to another member. */
     case AccountLinked;
 
+    /** No status has this ID. */
+    case UnknownStatus;
+
     /** The feature that owns members failed. */
     case Failed;
 }

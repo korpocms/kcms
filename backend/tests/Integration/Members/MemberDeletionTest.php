@@ -61,7 +61,7 @@ final class MemberDeletionTest extends DatabaseTestCase
             new NotfallkontakteMemberDeletion(new NotfallkontakteFacade($this->persistence, $security, new NullLogger(), new MembersNotfallkontakteDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()))), $security),
         ]);
         [$deleted, $leibbursch, $leibfux, $kept] = array_map(function (string $name) use ($members): string {
-            $member = $members->saveMember(null, $name, 'Test');
+            $member = $members->saveMember(null, $name, 'Test', $this->testStatus(), '2000-01-01');
             self::assertInstanceOf(MemberDetails::class, $member);
             $this->ids[] = $member->id;
 
@@ -100,7 +100,7 @@ final class MemberDeletionTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), photoDirectory: $directory);
-        $member = $members->saveMember(null, 'Paula', 'Test');
+        $member = $members->saveMember(null, 'Paula', 'Test', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->ids[] = $member->id;
         // A PNG of one pixel.

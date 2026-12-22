@@ -12,6 +12,7 @@ use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -229,21 +230,40 @@ final readonly class MemberService
         return $member->isFormerOn($this->today());
     }
 
+    /**
+     * Creates a member with their first status, both or neither.
+     */
     #[\NoDiscard]
-    public function saveMember(?string $id, string $firstName, string $lastName): Member|SaveMemberFailure
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since): CreateMemberFailure|Member
     {
-        if (null !== $id) {
-            $existing = $this->member($id);
-            if ($existing instanceof MemberFailure) {
-                return match ($existing) {
-                    MemberFailure::UnknownMember => SaveMemberFailure::UnknownMember,
-                    MemberFailure::DatabaseFailed => SaveMemberFailure::DatabaseFailed,
-                };
-            }
+        $status = $this->store->findStatus($statusId);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => CreateMemberFailure::UnknownStatus,
+                FindStatusFailure::DatabaseFailed => CreateMemberFailure::DatabaseFailed,
+            };
         }
-        $id ??= Uuid::generate();
-        if ($id instanceof GenerateUuidFailure) {
-            return SaveMemberFailure::RandomnessFailed;
+        $id = Uuid::generate();
+        $changeId = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure || $changeId instanceof GenerateUuidFailure) {
+            return CreateMemberFailure::RandomnessFailed;
+        }
+        $member = new Member($id, trim($firstName), trim($lastName));
+
+        return $this->store->createMember($member, $this->clock->now(), new StatusChange($changeId, $statusId, $since)) instanceof StoreCreateMemberFailure
+            ? CreateMemberFailure::DatabaseFailed
+            : $member;
+    }
+
+    #[\NoDiscard]
+    public function renameMember(string $id, string $firstName, string $lastName): Member|SaveMemberFailure
+    {
+        $existing = $this->member($id);
+        if ($existing instanceof MemberFailure) {
+            return match ($existing) {
+                MemberFailure::UnknownMember => SaveMemberFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => SaveMemberFailure::DatabaseFailed,
+            };
         }
         $member = new Member($id, trim($firstName), trim($lastName));
 
@@ -338,6 +358,14 @@ final readonly class MemberService
                 MemberFailure::UnknownMember => RemoveStatusChangeFailure::UnknownMember,
                 MemberFailure::DatabaseFailed => RemoveStatusChangeFailure::DatabaseFailed,
             };
+        }
+
+        $changes = $this->store->statusChanges($memberId);
+        if ($changes instanceof StoreStatusChangesFailure) {
+            return RemoveStatusChangeFailure::DatabaseFailed;
+        }
+        if ([$changeId] === array_map(static fn (StatusChange $change): string => $change->id, $changes)) {
+            return RemoveStatusChangeFailure::LastStatusChange;
         }
 
         return $this->store->removeStatusChange($memberId, $changeId) instanceof StoreRemoveStatusChangeFailure ? RemoveStatusChangeFailure::DatabaseFailed : null;

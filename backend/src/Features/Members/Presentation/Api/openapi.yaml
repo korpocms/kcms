@@ -282,7 +282,7 @@ paths:
       operationId: v1/members.save
       summary: Create or change a member.
       description: >-
-        Creates a member when id is null, otherwise changes the names of the member. Needs members.manage.
+        Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.manage.
       requestBody:
         required: true
         content:
@@ -304,7 +304,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID.
+            MembersErrorCode UnknownMember: no member has this ID. StatusRequired: id is null and status is missing. UnknownStatus: no status has this ID.
           content:
             application/problem+json:
               schema:
@@ -415,7 +415,7 @@ paths:
       operationId: v1/members.statusChanges.remove
       summary: Remove a status change.
       description: >-
-        Removes one status change of the member, to correct the history.
+        Removes one status change of the member, to correct the history. The only one stays.
         Needs members.statusChanges.manage, which by default only
         administrators hold.
       requestBody:
@@ -439,7 +439,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID.
+            MembersErrorCode UnknownMember: no member has this ID. LastStatusChange: it is the only status change of the member.
           content:
             application/problem+json:
               schema:
@@ -795,6 +795,8 @@ components:
         - 17
         - 18
         - 19
+        - 20
+        - 21
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -815,6 +817,8 @@ components:
         - UnsupportedImage
         - PhotoTooLarge
         - InvalidPhone
+        - StatusRequired
+        - LastStatusChange
     MembersDone:
       type: object
       description: The operation succeeded.
@@ -1060,10 +1064,27 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        status:
+          $ref: "#/components/schemas/FirstStatus"
       required:
         - id
         - firstName
         - lastName
+      additionalProperties: false
+    FirstStatus:
+      type: object
+      description: The status a new member has from a date on.
+      properties:
+        statusId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        since:
+          type: string
+          format: date
+      required:
+        - statusId
+        - since
       additionalProperties: false
     MemberList:
       type: object

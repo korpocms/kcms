@@ -43,6 +43,8 @@ type Decision = {
 
 const MEMBER_CHOICES_QUERY_KEY = ["registration", "member-choices"] as const;
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * The state and actions of the request administration: the open or the
  * archived requests, creating or archiving the chosen open one, and
@@ -56,6 +58,10 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const [decision, setDecision] = useState<RequestDecision>("create");
   // null until someone is chosen; the first member is then preselected.
   const [memberChoice, setMemberChoice] = useState<string | null>(null);
+  // null until a status is chosen; the first one is then preselected.
+  const [statusChoice, setStatusChoice] = useState<string | null>(null);
+  const [since, setSince] = useState("");
+  const [sinceChecked, setSinceChecked] = useState(false);
   const [filter, setFilter] = useState<RequestsFilter>(DEFAULT_FILTER);
   const shown = filter.shown;
   const [confirmArchive, setConfirmArchive] =
@@ -95,6 +101,7 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       setConfirmArchive("closed");
       setDecision("create");
       setMemberChoice(null);
+      resetStatus();
       void queryClient.invalidateQueries({ queryKey: REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({
         queryKey: ARCHIVED_REQUESTS_QUERY_KEY,
@@ -147,6 +154,9 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     kind: "available",
   };
   const memberId = memberChoice ?? members[0]?.id ?? "";
+  const statuses = choices?.statuses ?? [];
+  const statusId = statusChoice ?? statuses[0]?.id ?? "";
+  const sinceInvalid = !DATE.test(since);
 
   const state: RequestsState = {
     filter,
@@ -166,6 +176,10 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     decision,
     memberChoice: memberId,
     members,
+    statusChoice: statusId,
+    statuses,
+    since,
+    sinceProblem: sinceChecked && sinceInvalid ? "invalid" : "none",
     invitationMail,
     invitation,
     notice,
@@ -183,7 +197,20 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     }
   };
   const create = (memberId: string | null) =>
-    run("created", async (id) => created(await facade.create(id, memberId)));
+    run("created", async (id) =>
+      created(
+        await facade.create(
+          id,
+          memberId,
+          memberId === null ? { statusId, since } : undefined,
+        ),
+      ),
+    );
+  function resetStatus() {
+    setStatusChoice(null);
+    setSince("");
+    setSinceChecked(false);
+  }
   const decided = (
     kind: "archived" | "restored",
     action: (id: string) => Promise<RegistrationDecisionResult>,
@@ -197,6 +224,7 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       setReview("closed");
       setDecision("create");
       setMemberChoice(null);
+      resetStatus();
       setNotice("none");
     },
     onFilterChange: (value: RequestsFilter) => {
@@ -214,14 +242,22 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
     onDecisionChange: (value: string) =>
       setDecision(value === "link" || value === "archive" ? value : "create"),
     onMemberChange: setMemberChoice,
+    onStatusChange: setStatusChoice,
+    onSinceChange: setSince,
     onDecide: () => {
-      setReview("closed");
       switch (decision) {
         case "create":
+          setSinceChecked(true);
+          if (sinceInvalid || statusId === "") {
+            return;
+          }
+          setReview("closed");
           return create(null);
         case "link":
+          setReview("closed");
           return create(memberId);
         case "archive":
+          setReview("closed");
           return setConfirmArchive("open");
       }
     },

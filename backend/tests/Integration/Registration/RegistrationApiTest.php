@@ -112,14 +112,17 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(['ben@verein.example', 'Ben', self::LAST_NAME, '2004-05-06'], [$requests[0]['email'], $requests[0]['firstName'], $requests[0]['lastName'], $requests[0]['birthday']]);
         self::assertIsString($requests[0]['id']);
 
-        $created = self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token));
+        self::assertSame(self::problem(6, 'A new member needs a status.'), self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null], $token)));
+        $status = $this->testStatus();
+        self::assertContains(['id' => $status, 'name' => 'Teststatus'], self::listOf(self::body($this->call('v1/registration.memberChoices', [], $token))['statuses'] ?? null));
+        $created = self::body($this->call('v1/registration.requests.create', ['id' => $requests[0]['id'], 'memberId' => null, 'status' => ['statusId' => $status, 'since' => '2026-12-01']], $token));
         self::assertSame([], $created['requests']);
         self::assertIsArray($created['invitation']);
         self::assertSame(['unavailable', 'mailNotConfigured'], [$created['invitation']['status'], $created['invitation']['reason']]);
         $accounts = $this->persistence->connection()->fetchAllAssociative('SELECT id, display_name, password_hash FROM access_user WHERE email = ?', ['ben@verein.example']);
         self::assertCount(1, $accounts);
         self::assertSame(['Ben '.self::LAST_NAME, null], [$accounts[0]['display_name'], $accounts[0]['password_hash']]);
-        self::assertSame([['user_ref' => $accounts[0]['id']]], $this->persistence->connection()->fetchAllAssociative('SELECT user_ref FROM members_member WHERE first_name = ? AND last_name = ?', ['Ben', self::LAST_NAME]));
+        self::assertSame([['user_ref' => $accounts[0]['id'], 'status_id' => $status, 'since' => '2026-12-01']], $this->persistence->connection()->fetchAllAssociative('SELECT m.user_ref, s.status_id, s.since FROM members_member m JOIN members_member_status s ON s.member_id = m.id WHERE m.first_name = ? AND m.last_name = ?', ['Ben', self::LAST_NAME]));
         self::assertSame(422, $this->call('v1/registration.requests.archive', ['id' => $requests[0]['id']], $token)->status);
         self::assertSame(['requests' => []], self::body($this->call('v1/registration.requests.list', ['archived' => true], $token)), 'A created request is not archived.');
     }
@@ -197,7 +200,12 @@ final class RegistrationApiTest extends DatabaseTestCase
                 return [];
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): CreateMemberRefused
+            public function statuses(): array
+            {
+                return [];
+            }
+
+            public function createMember(string $firstName, string $lastName, string $statusId, string $since, string $accountId): CreateMemberRefused
             {
                 return CreateMemberRefused::AccountLinked;
             }
@@ -212,7 +220,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         $requests = $registration->requests();
         self::assertIsList($requests);
 
-        self::assertSame(CreateRefused::AccountLinked, $registration->create($requests[0]->id, null));
+        self::assertSame(CreateRefused::AccountLinked, $registration->create($requests[0]->id, null, 's-1', '2026-01-01'));
 
         self::assertSame([], $this->persistence->connection()->fetchAllAssociative('SELECT id FROM access_user WHERE email = ?', ['ben@verein.example']));
         $pending = $registration->requests();
@@ -238,7 +246,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(403, $this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => self::LAST_NAME], $fuchs)->status);
 
         $this->accept($fuchs, 'neu@verein.example', 'Nora');
-        $existing = self::body($this->call('v1/members.save', ['id' => null, 'firstName' => 'Erik', 'lastName' => self::LAST_NAME], $admin))['id'];
+        $existing = self::body($this->call('v1/members.save', ['id' => null, 'firstName' => 'Erik', 'lastName' => self::LAST_NAME, 'status' => $this->firstStatus()], $admin))['id'];
         self::assertIsString($existing);
         $this->call('v1/registration.submit', ['email' => 'erik@verein.example', 'firstName' => 'Erik', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
         $choices = self::body($this->call('v1/registration.memberChoices', [], $fuchs));
@@ -277,12 +285,12 @@ final class RegistrationApiTest extends DatabaseTestCase
         $unknownRequest = self::problem(2, 'No pending registration request has this ID.');
 
         self::assertSame(self::problem(1, 'The e-mail address, a name, or the birthday is invalid.'), self::body($this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2999-01-01', 'website' => ''])));
-        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.create', ['id' => self::UNKNOWN, 'memberId' => null], $token)));
+        self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.create', ['id' => self::UNKNOWN, 'memberId' => null, 'status' => $this->firstStatus()], $token)));
         self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.archive', ['id' => self::UNKNOWN], $token)));
         self::assertSame($unknownRequest, self::body($this->call('v1/registration.requests.restore', ['id' => self::UNKNOWN], $token)));
 
         $this->call('v1/registration.submit', ['email' => strtoupper(self::EMAIL), 'firstName' => 'Anna', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
-        self::assertSame(self::problem(3, 'An account with this e-mail address exists already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)));
+        self::assertSame(self::problem(3, 'An account with this e-mail address exists already.'), self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null, 'status' => $this->firstStatus()], $token)));
         self::assertSame(200, $this->call('v1/registration.requests.archive', ['id' => $this->pendingId($token)], $token)->status);
 
         $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
@@ -323,7 +331,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(['available' => true], self::body($this->call('v1/registration.memberChoices', [], $admin))['invitationMail']);
         $this->call('v1/registration.submit', ['email' => $email, 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
 
-        $invitation = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null], $admin))['invitation'];
+        $invitation = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null, 'status' => $this->firstStatus()], $admin))['invitation'];
 
         self::assertIsArray($invitation);
         self::assertSame(['status', 'expiresAt'], array_keys($invitation), 'A mailed link is never in the response.');
@@ -353,7 +361,7 @@ final class RegistrationApiTest extends DatabaseTestCase
         self::assertSame(['available' => false, 'reason' => 'mailNotConfigured'], self::body($this->call('v1/registration.memberChoices', [], $admin))['invitationMail']);
         $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
 
-        $created = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null], $admin));
+        $created = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($admin), 'memberId' => null, 'status' => $this->firstStatus()], $admin));
 
         self::assertSame([], $created['requests']);
         self::assertIsArray($created['invitation']);
@@ -372,9 +380,9 @@ final class RegistrationApiTest extends DatabaseTestCase
         $issuer = $this->handler($admin, ['access.passwordLinks.issue'], 'ida@verein.example', 'Ida');
 
         $this->call('v1/registration.submit', ['email' => 'ben@verein.example', 'firstName' => 'Ben', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
-        $withheld = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($fuchs), 'memberId' => null], $fuchs))['invitation'];
+        $withheld = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($fuchs), 'memberId' => null, 'status' => $this->firstStatus()], $fuchs))['invitation'];
         $this->call('v1/registration.submit', ['email' => 'cara@verein.example', 'firstName' => 'Cara', 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
-        $shown = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($issuer), 'memberId' => null], $issuer))['invitation'];
+        $shown = self::body($this->call('v1/registration.requests.create', ['id' => $this->pendingId($issuer), 'memberId' => null, 'status' => $this->firstStatus()], $issuer))['invitation'];
 
         self::assertSame(['status' => 'failed', 'reason' => 'notDelivered'], $withheld, 'Delegation never lends access.passwordLinks.issue.');
         self::assertIsArray($shown);
@@ -392,12 +400,20 @@ final class RegistrationApiTest extends DatabaseTestCase
     private function accept(string $token, string $email, string $firstName): string
     {
         $this->call('v1/registration.submit', ['email' => $email, 'firstName' => $firstName, 'lastName' => self::LAST_NAME, 'birthday' => '2004-05-06', 'website' => '']);
-        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null], $token)->status);
+        self::assertSame(200, $this->call('v1/registration.requests.create', ['id' => $this->pendingId($token), 'memberId' => null, 'status' => $this->firstStatus()], $token)->status);
         $member = $this->persistence->connection()->fetchAllAssociative('SELECT m.id FROM members_member m JOIN access_user a ON a.id = m.user_ref WHERE a.email = ?', [$email]);
         self::assertCount(1, $member);
         self::assertIsString($member[0]['id']);
 
         return $member[0]['id'];
+    }
+
+    /**
+     * @return array{statusId: string, since: string} the first status of a new member
+     */
+    private function firstStatus(): array
+    {
+        return ['statusId' => $this->testStatus(), 'since' => '2026-12-01'];
     }
 
     private function pendingId(string $token): string

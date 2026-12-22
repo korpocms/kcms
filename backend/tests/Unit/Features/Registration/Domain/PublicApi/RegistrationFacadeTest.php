@@ -17,6 +17,7 @@ use Kcms\Features\Registration\Domain\Extensions\LinkMemberFailure;
 use Kcms\Features\Registration\Domain\Extensions\MailAvailability;
 use Kcms\Features\Registration\Domain\Extensions\Memberships;
 use Kcms\Features\Registration\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Registration\Domain\Extensions\StatusesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\ArchiveDenied;
 use Kcms\Features\Registration\Domain\PublicApi\ArchiveRefused;
 use Kcms\Features\Registration\Domain\PublicApi\CreateDenied;
@@ -26,6 +27,8 @@ use Kcms\Features\Registration\Domain\PublicApi\InvitationMailFailure;
 use Kcms\Features\Registration\Domain\PublicApi\InvitationProblem as PublicInvitationProblem;
 use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesDenied;
 use Kcms\Features\Registration\Domain\PublicApi\MemberChoicesUnavailable;
+use Kcms\Features\Registration\Domain\PublicApi\StatusChoicesDenied;
+use Kcms\Features\Registration\Domain\PublicApi\StatusChoicesUnavailable;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 use Kcms\Features\Registration\Domain\PublicApi\RequestsDenied;
@@ -82,9 +85,11 @@ final class RegistrationFacadeTest extends TestCase
 
         yield 'requests' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->requests()) instanceof RequestsDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'create' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->create('r-1', null)) instanceof CreateDenied ? $denied->principalIsAnonymous : null];
+        yield 'create' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->create('r-1', null, 's-1', '2026-01-01')) instanceof CreateDenied ? $denied->principalIsAnonymous : null];
 
         yield 'invitationMail' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->invitationMail()) instanceof InvitationMailFailure ? $denied->principalIsAnonymous : null];
+
+        yield 'statusChoices' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->statusChoices()) instanceof StatusChoicesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'memberChoices' => [static fn (RegistrationFacade $facade): ?bool => ($denied = $facade->memberChoices()) instanceof MemberChoicesDenied ? $denied->principalIsAnonymous : null];
 
@@ -101,10 +106,11 @@ final class RegistrationFacadeTest extends TestCase
         self::assertSame(SubmitRefused::InvalidData, $facade->submit('not-an-address', 'Ben', 'Berg', '2004-05-06', ''));
         self::assertSame(RequestsUnavailable::DatabaseFailed, $facade->requests());
         self::assertSame(RequestsUnavailable::DatabaseFailed, $facade->requests(true));
-        self::assertSame(CreateRefused::DatabaseFailed, $facade->create('r-1', null));
+        self::assertSame(CreateRefused::DatabaseFailed, $facade->create('r-1', null, 's-1', '2026-01-01'));
         self::assertSame(ArchiveRefused::DatabaseFailed, $facade->archive('r-1'));
         self::assertSame(RestoreRefused::DatabaseFailed, $facade->restore('r-1'));
         self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $facade->memberChoices());
+        self::assertSame(StatusChoicesUnavailable::MembersUnavailable, $facade->statusChoices());
     }
 
     public function testTheInvitationMailSaysWhyItIsUnavailable(): void
@@ -131,7 +137,12 @@ final class RegistrationFacadeTest extends TestCase
                 return MembersUnavailable::Failed;
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
+            public function statuses(): StatusesUnavailable
+            {
+                return StatusesUnavailable::Failed;
+            }
+
+            public function createMember(string $firstName, string $lastName, string $statusId, string $since, string $accountId): ?CreateMemberFailure
             {
                 return null;
             }

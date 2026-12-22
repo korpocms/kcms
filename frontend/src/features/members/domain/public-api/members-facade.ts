@@ -183,6 +183,14 @@ export type MemberAccountChoice = {
 };
 
 /**
+ * The status a new member has from a date on, in the form YYYY-MM-DD.
+ */
+export type FirstStatus = {
+  readonly statusId: string;
+  readonly since: string;
+};
+
+/**
  * A membership status.
  */
 export type MembershipStatus = {
@@ -253,11 +261,15 @@ export type MembersFacade = {
     leftAt: string | null,
     diedAt: string | null,
   ): Promise<MembersChangeOutcome>;
-  /** Creates a member when id is null, otherwise renames it. */
+  /**
+   * Creates a member with its first status when id is null, otherwise
+   * renames it and ignores the status.
+   */
   saveMember(
     id: string | null,
     firstName: string,
     lastName: string,
+    status?: FirstStatus,
   ): Promise<MembersChangeOutcome>;
   deleteMember(id: string): Promise<MembersChangeOutcome>;
   addStatusChange(
@@ -327,8 +339,8 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     statusChanges: (from, to) => gateway().statusChanges(from, to),
     saveDates: (memberId, leftAt, diedAt) =>
       gateway().saveDates(memberId, leftAt, diedAt),
-    saveMember: (id, firstName, lastName) =>
-      gateway().saveMember(id, firstName.trim(), lastName.trim()),
+    saveMember: (id, firstName, lastName, status) =>
+      gateway().saveMember(id, firstName.trim(), lastName.trim(), status),
     deleteMember: (id) => gateway().deleteMember(id),
     addStatusChange: (memberId, statusId, since) =>
       gateway().addStatusChange(memberId, statusId, since),

@@ -15,6 +15,7 @@ final readonly class MemberInput implements \JsonSerializable
         public ?string $id,
         public string $firstName,
         public string $lastName,
+        public ?FirstStatus $status = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -23,6 +24,9 @@ final readonly class MemberInput implements \JsonSerializable
         $data->id = $this->id;
         $data->firstName = $this->firstName;
         $data->lastName = $this->lastName;
+        if (null !== $this->status) {
+            $data->status = $this->status;
+        }
 
         return $data;
     }

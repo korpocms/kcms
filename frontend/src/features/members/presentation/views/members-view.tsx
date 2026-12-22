@@ -169,25 +169,38 @@ export type MemberNameForm = {
 };
 
 /**
- * The popup that is open: none, the names of a new or of the chosen
- * member, a new status change, or the fields of one feature.
+ * A status and the day it takes effect, as typed.
+ */
+export type MemberStatusForm = {
+  readonly statusOptions: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
+  readonly statusId: string;
+  readonly since: string;
+  readonly sinceProblem: FieldProblem;
+};
+
+/**
+ * The popup that is open: none, the names and first status of a new
+ * member, the names of the chosen member, a status change, or the fields
+ * of one feature.
  */
 export type MemberDialogState =
   | { readonly kind: "none" }
-  | { readonly kind: "create"; readonly form: MemberNameForm }
-  | { readonly kind: "rename"; readonly form: MemberNameForm }
   | {
+      readonly kind: "create";
+      readonly form: MemberNameForm;
+      readonly status: MemberStatusForm;
+    }
+  | { readonly kind: "rename"; readonly form: MemberNameForm }
+  | ({
       readonly kind: "status";
       /** Whether it records a new change or corrects a recorded one. */
       readonly mode: "new" | "correct";
-      readonly statusOptions: readonly {
-        readonly value: string;
-        readonly label: string;
-      }[];
-      readonly statusId: string;
-      readonly since: string;
-      readonly sinceProblem: FieldProblem;
-    }
+      /** False for the only change: a member keeps at least one. */
+      readonly canRemove: boolean;
+    } & MemberStatusForm)
   | {
       readonly kind: "fields";
       readonly title: string;
@@ -462,6 +475,7 @@ function detail(props: Props, messages: Messages): ReactNode {
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
     case "existing": {
       const canManage = state.detail.canManageStatusChanges;
+      const history = state.detail.history;
       return (
         <>
           <MolTitleMessage
@@ -518,14 +532,12 @@ function detail(props: Props, messages: Messages): ReactNode {
                         onAction: () => props.onEditStatusChange(change.id),
                       },
                     ],
-                    [
-                      {
-                        id: messages.common.remove,
-                        label: messages.common.remove,
-                        onAction: () => props.onRemoveStatusChange(change.id),
-                        appearance: "danger",
-                      },
-                    ],
+                    // A member keeps at least one status change.
+                    ...removeGroups(
+                      history.length > 1,
+                      () => props.onRemoveStatusChange(change.id),
+                      messages,
+                    ),
                   ],
                 }),
               };
@@ -627,7 +639,12 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...common}
           title={messages.members.newTitle}
-          fields={nameFields(state.dialog.form, props, messages)}
+          fields={
+            <>
+              {nameFields(state.dialog.form, props, messages)}
+              {statusFields(state.dialog.status, props, messages)}
+            </>
+          }
         />
       );
     case "rename":
@@ -643,24 +660,11 @@ function dialog(props: Props, messages: Messages): ReactNode {
         <OrgEditDialog
           {...common}
           title={statusTitle(state.dialog.mode, messages)}
-          deleteAction={statusDeleteAction(state.dialog.mode, props, messages)}
-          fields={
-            <>
-              <AtomSelect
-                label={messages.members.status}
-                value={state.dialog.statusId}
-                options={state.dialog.statusOptions}
-                onChange={props.onStatusChange}
-              />
-              <MolTextField
-                label={messages.members.sinceLabel}
-                value={state.dialog.since}
-                onChange={props.onSinceChange}
-                isRequired={true}
-                error={fieldError(state.dialog.sinceProblem, messages)}
-              />
-            </>
-          }
+          deleteAction={allowed(
+            state.dialog.canRemove,
+            statusDeleteAction(state.dialog.mode, props, messages),
+          )}
+          fields={statusFields(state.dialog, props, messages)}
         />
       );
     case "fields":
@@ -938,6 +942,57 @@ function allowed<Action>(
     case false:
       return undefined;
   }
+}
+
+function removeGroups(
+  isRemovable: boolean,
+  onRemove: () => void,
+  messages: Messages,
+): readonly (readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly onAction: () => void;
+  readonly appearance: "danger";
+}[])[] {
+  switch (isRemovable) {
+    case true:
+      return [
+        [
+          {
+            id: messages.common.remove,
+            label: messages.common.remove,
+            onAction: onRemove,
+            appearance: "danger",
+          },
+        ],
+      ];
+    case false:
+      return [];
+  }
+}
+
+function statusFields(
+  form: MemberStatusForm,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <>
+      <AtomSelect
+        label={messages.members.status}
+        value={form.statusId}
+        options={form.statusOptions}
+        onChange={props.onStatusChange}
+      />
+      <MolTextField
+        label={messages.members.sinceLabel}
+        value={form.since}
+        onChange={props.onSinceChange}
+        isRequired={true}
+        error={fieldError(form.sinceProblem, messages)}
+      />
+    </>
+  );
 }
 
 function statusDeleteAction(

@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class MemberInputHydrator
 {
-    private const array PROPERTIES = ['id', 'firstName', 'lastName'];
+    private const array PROPERTIES = ['id', 'firstName', 'lastName', 'status'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -112,6 +112,14 @@ final class MemberInputHydrator
             $valid = false;
         }
 
+        $statusValue = null;
+        if (array_key_exists('status', $input)) {
+            $statusValue = FirstStatusHydrator::hydrateAt($input['status'], $pointer.'/status', $violations);
+            if (null === $statusValue) {
+                $valid = false;
+            }
+        }
+
         if (!$valid) {
             return null;
         }
@@ -120,6 +128,7 @@ final class MemberInputHydrator
             id: $idValue,
             firstName: $firstNameValue,
             lastName: $lastNameValue,
+            status: $statusValue,
         );
     }
 }

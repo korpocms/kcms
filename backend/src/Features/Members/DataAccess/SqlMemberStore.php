@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\DataAccess;
 
+use Doctrine\DBAL\Exception as DbalException;
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -15,6 +16,7 @@ use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -115,6 +117,41 @@ final readonly class SqlMemberStore implements MemberStore
         );
 
         return $saved ? null : SaveMemberFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function createMember(Member $member, \DateTimeImmutable $createdAt, StatusChange $first): ?CreateMemberFailure
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error('Member not created', ['exception' => $e]);
+
+            return CreateMemberFailure::DatabaseFailed;
+        }
+        $created = $this->saveMember($member, $createdAt) ?? $this->addStatusChange($member->id, $first);
+
+        try {
+            if (null === $created) {
+                $connection->commit();
+
+                return null;
+            }
+            $connection->rollBack();
+        } catch (DbalException $e) {
+            $this->logger->error('Member not created', ['exception' => $e]);
+            if ($connection->isTransactionActive()) {
+                try {
+                    $connection->rollBack();
+                } catch (DbalException) {
+                    // The first error is the one to log.
+                }
+            }
+        }
+
+        return CreateMemberFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]

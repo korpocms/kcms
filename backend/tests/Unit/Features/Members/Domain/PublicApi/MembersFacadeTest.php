@@ -127,7 +127,7 @@ final class MembersFacadeTest extends TestCase
 
         yield 'member' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->member('m-1')) instanceof MemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'createMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->createMember('Max', 'Muster')) instanceof CreateMemberDenied ? $denied->principalIsAnonymous : null];
+        yield 'createMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->createMember('Max', 'Muster', 's-1', '2026-01-01')) instanceof CreateMemberDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveMember(null, 'Max', 'Muster')) instanceof SaveMemberDenied ? $denied->principalIsAnonymous : null];
 
@@ -170,7 +170,7 @@ final class MembersFacadeTest extends TestCase
         self::assertSame(MemberFieldsRefused::DatabaseFailed, $facade->memberFields('m-1'));
         self::assertSame(SaveMemberFieldsRefused::DatabaseFailed, $facade->saveMemberFields('m-1', 'kartellverband', []));
         self::assertSame(AccountMemberFailure::DatabaseFailed, $facade->accountMember('u-1'));
-        self::assertSame(CreateMemberRefused::DatabaseFailed, $facade->createMember('Max', 'Muster'));
+        self::assertSame(CreateMemberRefused::DatabaseFailed, $facade->createMember('Max', 'Muster', 's-1', '2026-01-01'));
         self::assertSame(SaveMemberRefused::DatabaseFailed, $facade->saveMember('m-1', 'Max', 'Muster'));
         self::assertSame(DeleteMemberRefused::DatabaseFailed, $facade->deleteMember('m-1'));
         self::assertSame(AddStatusChangeRefused::DatabaseFailed, $facade->addStatusChange('m-1', 's-1', '2026-01-01'));

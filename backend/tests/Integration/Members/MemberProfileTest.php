@@ -59,17 +59,15 @@ final class MemberProfileTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage', 'members.statusChanges.manage']));
         $members = $this->members($security);
-        $own = $members->saveMember(null, 'Karl', 'Profil');
-        $other = $members->saveMember(null, 'Kurt', 'Profil');
         $status = $members->saveStatus(null, 'Profilstatus');
+        self::assertInstanceOf(StatusView::class, $status);
+        $this->status = $status->id;
+        $own = $members->saveMember(null, 'Karl', 'Profil', $this->status, '2020-01-01');
+        $other = $members->saveMember(null, 'Kurt', 'Profil', $this->status, '2020-01-02');
         self::assertInstanceOf(MemberDetails::class, $own);
         self::assertInstanceOf(MemberDetails::class, $other);
-        self::assertInstanceOf(StatusView::class, $status);
         $this->own = $own->id;
         $this->other = $other->id;
-        $this->status = $status->id;
-        self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($this->own, $this->status, '2020-01-01'));
-        self::assertInstanceOf(MemberDetails::class, $members->addStatusChange($this->other, $this->status, '2020-01-02'));
     }
 
     protected function tearDown(): void

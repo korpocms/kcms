@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class RequestCreationHydrator
 {
-    private const array PROPERTIES = ['id', 'memberId'];
+    private const array PROPERTIES = ['id', 'memberId', 'status'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -95,6 +95,14 @@ final class RequestCreationHydrator
             $valid = false;
         }
 
+        $statusValue = null;
+        if (array_key_exists('status', $input)) {
+            $statusValue = NewMemberStatusHydrator::hydrateAt($input['status'], $pointer.'/status', $violations);
+            if (null === $statusValue) {
+                $valid = false;
+            }
+        }
+
         if (!$valid) {
             return null;
         }
@@ -102,6 +110,7 @@ final class RequestCreationHydrator
         return new RequestCreation(
             id: $idValue,
             memberId: $memberIdValue,
+            status: $statusValue,
         );
     }
 }

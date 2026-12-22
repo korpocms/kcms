@@ -29,7 +29,11 @@ abstract class DatabaseTestCase extends TestCase
      */
     private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_login_attempt', 'access_group_permission', 'registration_request'];
 
+    private const string TEST_STATUS = 'test-status-of-new-members';
+
     protected Persistence $persistence;
+
+    private bool $usesTestStatus = false;
 
     /** @var array<string, list<array<string, mixed>>> */
     private array $accessRows = [];
@@ -56,6 +60,9 @@ abstract class DatabaseTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->usesTestStatus) {
+            $this->persistence->connection()->executeStatement('DELETE FROM members_status WHERE id = ?', [self::TEST_STATUS]);
+        }
         $this->persistence->connection()->close();
     }
 
@@ -73,6 +80,18 @@ abstract class DatabaseTestCase extends TestCase
     protected function migrateCore(): void
     {
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+    }
+
+    /**
+     * A status for the members the test creates, as every member needs
+     * one. It is removed after the test, so delete those members first.
+     */
+    protected function testStatus(): string
+    {
+        $this->persistence->connection()->executeStatement('INSERT IGNORE INTO members_status (id, display_name, sort_order) VALUES (?, ?, 0)', [self::TEST_STATUS, 'Teststatus']);
+        $this->usesTestStatus = true;
+
+        return self::TEST_STATUS;
     }
 
     protected function tableExists(string $table): bool

@@ -28,6 +28,7 @@ use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
+use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
@@ -729,22 +730,24 @@ final class MembersFacade
      * members.create. The account, if given, is linked to the new member;
      * it must be one the caller has just created, as it is not looked up.
      *
+     * @param string $since the day the first status takes effect, YYYY-MM-DD
+     *
      * @return CreateMemberFailure|string the ID of the new member
      */
     #[\NoDiscard]
-    public function createMember(string $firstName, string $lastName, ?string $accountId = null): CreateMemberFailure|string
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since, ?string $accountId = null): CreateMemberFailure|string
     {
         $denied = $this->security->require(MembersPermission::Create);
         if (null !== $denied) {
             return new CreateMemberDenied($denied->principalIsAnonymous);
         }
         $members = $this->assembly()->members();
-        $member = $members->saveMember(null, $firstName, $lastName);
-        if ($member instanceof ServiceSaveMemberFailure) {
+        $member = $members->createMember($firstName, $lastName, $statusId, $since);
+        if ($member instanceof ServiceCreateMemberFailure) {
             return match ($member) {
-                ServiceSaveMemberFailure::UnknownMember => CreateMemberRefused::UnknownMember,
-                ServiceSaveMemberFailure::RandomnessFailed => CreateMemberRefused::RandomnessFailed,
-                ServiceSaveMemberFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
+                ServiceCreateMemberFailure::UnknownStatus => CreateMemberRefused::UnknownStatus,
+                ServiceCreateMemberFailure::RandomnessFailed => CreateMemberRefused::RandomnessFailed,
+                ServiceCreateMemberFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
             };
         }
         if (null !== $accountId) {
@@ -762,22 +765,37 @@ final class MembersFacade
     }
 
     /**
-     * Creates a member when the ID is null, otherwise renames it.
+     * Creates a member when the ID is null, otherwise renames it. A new
+     * member needs its first status and the day it takes effect
+     * (YYYY-MM-DD); a rename ignores them.
      */
     #[\NoDiscard]
-    public function saveMember(?string $id, string $firstName, string $lastName): MemberDetails|SaveMemberFailure
+    public function saveMember(?string $id, string $firstName, string $lastName, ?string $statusId = null, ?string $since = null): MemberDetails|SaveMemberFailure
     {
         $denied = $this->security->require(MembersPermission::Manage);
         if (null !== $denied) {
             return new SaveMemberDenied($denied->principalIsAnonymous);
         }
-        $member = $this->assembly()->members()->saveMember($id, $firstName, $lastName);
-        if ($member instanceof ServiceSaveMemberFailure) {
-            return match ($member) {
-                ServiceSaveMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
-                ServiceSaveMemberFailure::RandomnessFailed => SaveMemberRefused::RandomnessFailed,
-                ServiceSaveMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
-            };
+        $members = $this->assembly()->members();
+        if (null !== $id) {
+            $member = $members->renameMember($id, $firstName, $lastName);
+            if ($member instanceof ServiceSaveMemberFailure) {
+                return match ($member) {
+                    ServiceSaveMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
+                    ServiceSaveMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+                };
+            }
+        } elseif (null === $statusId || null === $since) {
+            return SaveMemberRefused::StatusRequired;
+        } else {
+            $member = $members->createMember($firstName, $lastName, $statusId, $since);
+            if ($member instanceof ServiceCreateMemberFailure) {
+                return match ($member) {
+                    ServiceCreateMemberFailure::UnknownStatus => SaveMemberRefused::UnknownStatus,
+                    ServiceCreateMemberFailure::RandomnessFailed => SaveMemberRefused::RandomnessFailed,
+                    ServiceCreateMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+                };
+            }
         }
         $details = $this->details($member->id);
         if ($details instanceof ServiceMemberFailure) {
@@ -903,6 +921,7 @@ final class MembersFacade
         if (null !== $refused) {
             return match ($refused) {
                 ServiceRemoveStatusChangeFailure::UnknownMember => RemoveStatusChangeRefused::UnknownMember,
+                ServiceRemoveStatusChangeFailure::LastStatusChange => RemoveStatusChangeRefused::LastStatusChange,
                 ServiceRemoveStatusChangeFailure::DatabaseFailed => RemoveStatusChangeRefused::DatabaseFailed,
             };
         }

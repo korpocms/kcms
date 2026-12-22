@@ -73,7 +73,12 @@ final class RequestServiceTest extends TestCase
                 return [];
             }
 
-            public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure
+            public function statuses(): array
+            {
+                return [];
+            }
+
+            public function createMember(string $firstName, string $lastName, string $statusId, string $since, string $accountId): ?CreateMemberFailure
             {
                 if ($this->test->refusesMembers()) {
                     return CreateMemberRefused::AccountLinked;
@@ -197,7 +202,7 @@ final class RequestServiceTest extends TestCase
         self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
         $id = $this->pending()[0]->id;
 
-        $acceptance = $this->service->create($id, null);
+        $acceptance = $this->service->create($id, null, 's-1', '2026-01-01');
 
         self::assertInstanceOf(Acceptance::class, $acceptance);
         self::assertSame('u-new', $acceptance->accountId);
@@ -210,7 +215,7 @@ final class RequestServiceTest extends TestCase
         self::assertNull($this->service->submit('ben@verein.example', 'Ben', 'Berg', '2004-05-06', ''));
         $id = $this->pending()[0]->id;
 
-        $acceptance = $this->service->create($id, null);
+        $acceptance = $this->service->create($id, null, 's-1', '2026-01-01');
 
         self::assertSame(['begin', 'commit', 'invite u-new'], $this->transaction);
         self::assertInstanceOf(Acceptance::class, $acceptance);
@@ -223,7 +228,7 @@ final class RequestServiceTest extends TestCase
         $id = $this->pending()[0]->id;
         $this->failInvitation = true;
 
-        $acceptance = $this->service->create($id, null);
+        $acceptance = $this->service->create($id, null, 's-1', '2026-01-01');
 
         self::assertEquals(new Acceptance('u-new', null), $acceptance);
         self::assertSame(['begin', 'commit', 'invite u-new'], $this->transaction, 'Nothing is rolled back.');
@@ -246,7 +251,7 @@ final class RequestServiceTest extends TestCase
         $id = $this->pending()[0]->id;
         $this->refuseMember = true;
 
-        self::assertSame(CreateRefused::AccountLinked, $this->service->create($id, null));
+        self::assertSame(CreateRefused::AccountLinked, $this->service->create($id, null, 's-1', '2026-01-01'));
 
         self::assertSame([], $this->requests->decided);
         self::assertSame(['begin', 'rollBack'], $this->transaction, 'A refused acceptance invites nobody.');
@@ -277,7 +282,7 @@ final class RequestServiceTest extends TestCase
 
     public function testAnUnknownRequestIsNotCreated(): void
     {
-        self::assertSame(CreateRefused::UnknownRequest, $this->service->create('r-unknown', null));
+        self::assertSame(CreateRefused::UnknownRequest, $this->service->create('r-unknown', null, 's-1', '2026-01-01'));
 
         self::assertSame([], $this->created);
         self::assertSame(['begin', 'rollBack'], $this->transaction);

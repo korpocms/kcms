@@ -16,6 +16,7 @@ import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCopyField } from "../../../../design-system/molecules/copy-field/mol-copy-field.tsx";
 import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
@@ -145,7 +146,8 @@ export type InvitationDialog =
  * What the request administration shows. review is open while the
  * decision panel is. memberChoice is the ID of the member a linked
  * account gets, or empty without members; members is empty when the
- * caller may not see them. invitationMail warns before an account is
+ * caller may not see them. statusChoice and since are the first status
+ * of a new member and the day it takes effect. invitationMail warns before an account is
  * created whose invitation cannot be mailed; invitation shows what
  * became of an invitation that was not mailed. confirmArchive is open
  * while archiving waits for confirmation.
@@ -163,6 +165,10 @@ export type RequestsState = {
   readonly decision: RequestDecision;
   readonly memberChoice: string;
   readonly members: readonly MemberChoice[];
+  readonly statusChoice: string;
+  readonly statuses: readonly MemberChoice[];
+  readonly since: string;
+  readonly sinceProblem: "none" | "invalid";
   readonly invitationMail: InvitationMailState;
   readonly invitation: InvitationDialog;
   readonly notice:
@@ -186,6 +192,8 @@ type Props = {
   onReviewOpenChange: (isOpen: boolean) => void;
   onDecisionChange: (decision: string) => void;
   onMemberChange: (memberId: string) => void;
+  onStatusChange: (statusId: string) => void;
+  onSinceChange: (since: string) => void;
   onDecide: () => void;
   onArchiveConfirm: () => void;
   onArchiveCancel: () => void;
@@ -430,9 +438,29 @@ function decision(
 
 function memberSelect(props: Props, messages: Messages): ReactNode {
   switch (props.state.decision) {
-    case "create":
     case "archive":
       return null;
+    case "create":
+      return (
+        <>
+          <AtomSelect
+            label={messages.status}
+            value={props.state.statusChoice}
+            options={props.state.statuses.map((status) => ({
+              value: status.id,
+              label: status.name,
+            }))}
+            onChange={props.onStatusChange}
+          />
+          <MolTextField
+            label={messages.sinceLabel}
+            value={props.state.since}
+            onChange={props.onSinceChange}
+            isRequired={true}
+            error={sinceError(props.state.sinceProblem, messages)}
+          />
+        </>
+      );
     case "link":
       return (
         <AtomSelect
@@ -445,6 +473,18 @@ function memberSelect(props: Props, messages: Messages): ReactNode {
           onChange={props.onMemberChange}
         />
       );
+  }
+}
+
+function sinceError(
+  problem: RequestsState["sinceProblem"],
+  messages: Messages,
+): string | undefined {
+  switch (problem) {
+    case "none":
+      return undefined;
+    case "invalid":
+      return messages.sinceInvalid;
   }
 }
 
