@@ -93,6 +93,7 @@ export function useHomeTimeline(): {
         : occurrence.locationName || undefined,
       glyph: glyphs.calendar,
       tone: "danger" as const,
+      isFilled: true,
     })),
     ...statusChanges.map((change) => ({
       id: `status-${change.memberId}-${change.since}`,
@@ -102,6 +103,7 @@ export function useHomeTimeline(): {
       href: `/app/profile/${change.memberId}`,
       glyph: glyphs.shieldCheck,
       tone: "primary" as const,
+      isFilled: true,
     })),
     ...leibLinks.map((link) => ({
       id: `leib-${link.leibfuxId}`,
@@ -120,6 +122,7 @@ export function useHomeTimeline(): {
       href: `/app/profile/${birthday.memberId}`,
       glyph: glyphs.cake,
       tone: "success" as const,
+      isFilled: true,
     })),
   ];
 
