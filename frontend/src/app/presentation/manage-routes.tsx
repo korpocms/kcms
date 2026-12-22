@@ -7,6 +7,7 @@ import {
   type TemplateSettingsSection,
 } from "../../design-system/templates/settings/template-settings.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
+import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
@@ -144,6 +145,11 @@ export function ManageUsersRoute(): ReactElement {
 /** The registration requests at /app/manage/registrations. */
 export function ManageRegistrationsRoute(): ReactElement {
   return <RequestsScreen />;
+}
+
+/** The technical log at /app/manage/log. */
+export function ManageLogRoute(): ReactElement {
+  return <LogScreen />;
 }
 
 /**

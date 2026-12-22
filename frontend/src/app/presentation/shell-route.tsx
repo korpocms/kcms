@@ -42,6 +42,7 @@ export function ShellRoute(): ReactElement {
         isCurrent,
         openRegistrations,
         user.managesEvents,
+        user.readsTechnicalLog,
         Object.values(user.configures).includes(true),
       )}
       onProfile={() => {

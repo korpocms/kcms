@@ -16,6 +16,7 @@ import { LoginRoute } from "./login-route";
 import {
   ManageEventsRoute,
   ConfigurationGeneralRoute,
+  ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -45,6 +46,8 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may read the technical log: activity.log.read. */
+  readonly readsTechnicalLog: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -236,8 +239,9 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, and registration requests (PRD 005, 006,
- * 007). Its start page is the member list.
+ * their Funktionsträger, events, registration requests, and the
+ * technical log (PRD 005, 006, 007, ADR 035). Its start page is the
+ * member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -280,6 +284,16 @@ const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
   component: ManageRegistrationsRoute,
+});
+
+/**
+ * The technical log (ADR 035). The API checks activity.log.read; the
+ * navigation only hides the entry from users without it.
+ */
+const manageLogRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/log",
+  component: ManageLogRoute,
 });
 
 /**
@@ -355,6 +369,7 @@ const routeTree = rootRoute.addChildren([
       manageSemestersRoute,
       manageEventsRoute,
       manageRegistrationsRoute,
+      manageLogRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,

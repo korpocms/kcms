@@ -5,6 +5,9 @@ import { localPreference } from "../../core/storage/public-api/local-preference"
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
+import { createActivityFacade } from "../../features/activity/domain/public-api/activity-facade";
+import { ActivityPermission } from "../../features/activity/domain/public-api/activity-permission";
+import { ActivityFacadeProvider } from "../../features/activity/presentation/entry/activity-facade-context";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
 import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
@@ -53,6 +56,7 @@ export function composeApp(): ReactElement {
   const eventsFacade = createEventsFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
+  const activityFacade = createActivityFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -82,6 +86,9 @@ export function composeApp(): ReactElement {
             ),
             managesEvents: session.permissions.includes(
               EventsPermission.Manage,
+            ),
+            readsTechnicalLog: session.permissions.includes(
+              ActivityPermission.ReadLog,
             ),
             configures: {
               association: session.permissions.includes(
@@ -118,11 +125,13 @@ export function composeApp(): ReactElement {
                     >
                       <SystemFacadeProvider facade={systemFacade}>
                         <AssociationFacadeProvider facade={associationFacade}>
-                          <App
-                            router={router}
-                            queryClient={queryClient}
-                            colorScheme={colorScheme}
-                          />
+                          <ActivityFacadeProvider facade={activityFacade}>
+                            <App
+                              router={router}
+                              queryClient={queryClient}
+                              colorScheme={colorScheme}
+                            />
+                          </ActivityFacadeProvider>
                         </AssociationFacadeProvider>
                       </SystemFacadeProvider>
                     </NotfallkontakteFacadeProvider>

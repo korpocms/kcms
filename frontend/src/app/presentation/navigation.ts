@@ -15,6 +15,7 @@ export type NavigationPath =
   | "/manage/semesters"
   | "/manage/events"
   | "/manage/registrations"
+  | "/manage/log"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
@@ -51,7 +52,8 @@ export function withBadge<
  * what is set up once; each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
  * management entry and the registrations show. managesEvents adds the
- * events and their Verbindlichkeiten. The general configuration shows
+ * events and their Verbindlichkeiten. readsTechnicalLog adds the
+ * technical log to the management. The general configuration shows
  * only for users who may change at least one of its sections. The links
  * load the page anew until design system links can use the router.
  */
@@ -70,6 +72,7 @@ export function appNavigation(
     readonly events: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
+    readonly log: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -81,6 +84,7 @@ export function appNavigation(
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
   managesEvents: boolean,
+  readsTechnicalLog: boolean,
   showsGeneralConfiguration: boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
   const page = (label: string, path: NavigationPath): NavigationListItem => ({
@@ -114,6 +118,7 @@ export function appNavigation(
             openRegistrations,
             manageLabels.registrationsOpen,
           ),
+          ...(readsTechnicalLog ? [page(manageLabels.log, "/manage/log")] : []),
         ],
       },
       openRegistrations,
