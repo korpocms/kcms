@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { createFileClient } from "../../core/network/public-api/file-client";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
@@ -49,6 +50,7 @@ import { createAppRouter } from "../presentation/router";
  */
 export function composeApp(): ReactElement {
   const rpc = createRpcClient();
+  const files = createFileClient();
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
@@ -61,7 +63,7 @@ export function composeApp(): ReactElement {
   const eventsFacade = createEventsFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
-  const activityFacade = createActivityFacade(rpc);
+  const activityFacade = createActivityFacade(rpc, files);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
   ActivityFacade,
@@ -6,6 +6,7 @@ import type {
 } from "../../domain/public-api/activity-facade";
 import type {
   LogDetailItem,
+  LogExportState,
   LogFilterBar,
   LogMore,
   LogRow,
@@ -13,21 +14,25 @@ import type {
   LogUserActor,
 } from "../views/log-view";
 import {
+  activityLogFilter,
+  dayOf,
   isCorrelation,
   LOG_LEVELS,
   type LogFilterValues,
   type LogSearch,
   logFilterValues,
   logSearchOf,
+  startOfDay,
 } from "./log-filter";
 import { logChannelsQuery, logPagesQuery } from "./log-queries";
+import { saveFile } from "./save-file";
 
 /**
  * The state and actions of the technical log: its filter, which the
  * address of the page holds, its entries page by page, newest first,
  * loading older pages, loading them all anew, and the details of the
- * expanded entries. A changed filter starts again from the newest entry
- * with every entry collapsed.
+ * expanded entries, and its export as a file. A changed filter starts
+ * again from the newest entry with every entry collapsed.
  */
 export function useLogViewModel(
   facade: ActivityFacade,
@@ -42,6 +47,14 @@ export function useLogViewModel(
   const channels = useQuery(logChannelsQuery(facade));
   const correlation = useCorrelationDraft(values.correlation);
   const expansion = useExpansion(JSON.stringify(values));
+  const [exportOpen, setExportOpen] = useState(false);
+  const exporter = useMutation({
+    mutationFn: () => facade.export(activityLogFilter(values)),
+    onSuccess: (file) => {
+      saveFile(file.blob, file.fileName);
+      setExportOpen(false);
+    },
+  });
 
   const change = (changed: Partial<LogFilterValues>): void => {
     onSearchChange(logSearchOf({ ...values, ...changed }, today));
@@ -67,8 +80,32 @@ export function useLogViewModel(
     correlation: correlation.text,
     correlationError: correlation.valid ? "none" : "malformed",
   };
+  const exportState: LogExportState = {
+    menu: exportOpen
+      ? {
+          kind: "open",
+          download: exporter.isPending ? "pending" : "enabled",
+          failed: exporter.isError,
+        }
+      : { kind: "closed" },
+    summary: {
+      minLevel: values.minLevel,
+      channel:
+        values.channel === ""
+          ? { kind: "all" }
+          : { kind: "one", name: values.channel },
+      range: range(values),
+    },
+    result:
+      exporter.data === undefined || exportOpen
+        ? { kind: "none" }
+        : exporter.data.cutOffAt === null
+          ? { kind: "complete", entries: exporter.data.entries }
+          : { kind: "cutOff", until: exporter.data.cutOffAt },
+  };
   const state: LogState = {
     filter,
+    export: exportState,
     list: pages.isPending
       ? { kind: "loading" }
       : pages.isError && !pages.isFetchNextPageError
@@ -120,12 +157,47 @@ export function useLogViewModel(
       onSearchChange({});
     },
     onExpandedChange: expansion.set,
+    onExportOpen: () => {
+      exporter.reset();
+      setExportOpen(true);
+    },
+    onExportClose: () => {
+      if (!exporter.isPending) {
+        setExportOpen(false);
+      }
+    },
+    onExportDownload: () => {
+      if (!exporter.isPending) {
+        exporter.mutate();
+      }
+    },
+    onExportNarrow: () => {
+      // The day of the oldest exported entry becomes the last day, so
+      // the next export reaches the older entries.
+      const until = exporter.data?.cutOffAt;
+      if (until !== null && until !== undefined) {
+        exporter.reset();
+        change({ to: dayOf(until) });
+      }
+    },
     onShowRequest: (id: string) => {
       // Every entry of the request: all levels, every day it may lie on,
       // every channel.
       onSearchChange({ correlation: id, minLevel: "debug", from: "" });
     },
   };
+}
+
+/**
+ * The days of a filter as the export menu names them.
+ */
+function range(values: LogFilterValues): LogExportState["summary"]["range"] {
+  const from = startOfDay(values.from, 0);
+  const to = startOfDay(values.to, 0);
+  if (from === null) {
+    return to === null ? { kind: "all" } : { kind: "until", to };
+  }
+  return to === null ? { kind: "since", from } : { kind: "between", from, to };
 }
 
 /**

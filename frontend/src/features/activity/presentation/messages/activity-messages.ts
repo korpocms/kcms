@@ -58,6 +58,30 @@ export const activityMessages = defineCatalog({
       },
       loaded: (count: number, shown: string): string =>
         `${shown} ${count === 1 ? "Eintrag" : "Einträge"} geladen`,
+      export: {
+        open: "Exportieren",
+        title: "Protokoll exportieren",
+        minLevel: "Stufe",
+        fromLevel: (level: string): string => `ab ${level}`,
+        channel: "Kanal",
+        range: "Zeitraum",
+        allDays: "Alle Tage",
+        since: (from: string): string => `ab ${from}`,
+        until: (to: string): string => `bis ${to}`,
+        between: (from: string, to: string): string => `${from} – ${to}`,
+        format: "Format",
+        formatValue:
+          "JSON Lines · ein Eintrag pro Zeile · höchstens 10.000 Einträge oder 20 MB",
+        privacy: "Benutzer stehen nur als ID in der Datei, ohne Namen.",
+        cancel: "Abbrechen",
+        download: "Herunterladen",
+        failed: "Export fehlgeschlagen",
+        complete: (count: number, shown: string): string =>
+          `Export vollständig: ${shown} ${count === 1 ? "Eintrag" : "Einträge"} heruntergeladen.`,
+        cutOff: (until: string): string =>
+          `Export gekürzt: Die Datei enthält die neuesten Einträge bis ${until}. Grenzen Sie Zeitraum, Stufe oder Kanal ein, um ältere Einträge zu exportieren.`,
+        narrow: (day: string): string => `Zeitraum bis ${day} setzen`,
+      },
     },
   },
 });

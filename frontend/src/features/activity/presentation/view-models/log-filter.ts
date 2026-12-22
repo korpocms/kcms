@@ -143,7 +143,7 @@ function defaultFrom(today: Date): string {
 }
 
 /** The local day of a time as YYYY-MM-DD. */
-function dayOf(time: Date): string {
+export function dayOf(time: Date): string {
   const month = String(time.getMonth() + 1).padStart(2, "0");
   const day = String(time.getDate()).padStart(2, "0");
   return `${time.getFullYear()}-${month}-${day}`;
@@ -153,7 +153,7 @@ function dayOf(time: Date): string {
  * Local midnight at the start of a day plus some days, or null for an
  * empty or invalid day.
  */
-function startOfDay(day: string, plusDays: number): Date | null {
+export function startOfDay(day: string, plusDays: number): Date | null {
   const match = DAY.exec(day);
   if (match === null || !isDay(day)) {
     return null;

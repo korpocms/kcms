@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, fn, userEvent, waitFor } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import type {
   ActivityFacade,
@@ -28,6 +28,13 @@ const entry: ActivityLogEntry = {
 const facade: ActivityFacade = {
   log: async () => ({ entries: [entry], next: null, namesUnavailable: false }),
   channels: async () => ["mail"],
+  // A cut export whose oldest entry is from 18 December.
+  export: fn(async () => ({
+    blob: new Blob([""], { type: "application/x-ndjson" }),
+    fileName: "kcms-log-20261215-20261222.jsonl",
+    entries: 0,
+    cutOffAt: new Date(2026, 11, 18, 14, 5),
+  })),
 };
 
 const queryClient = new QueryClient({
@@ -73,6 +80,40 @@ export const ShowWholeRequest = meta.story({
         minLevel: "debug",
         from: "",
       }),
+    );
+  },
+});
+
+/**
+ * Herunterladen in the export menu exports the filter of the page; the
+ * cut file offers to end the range on the day of its oldest entry,
+ * which changes the filter.
+ */
+export const ExportCutOff = meta.story({
+  play: async ({ args, canvas }) => {
+    const [open] = await canvas.findAllByRole("button", {
+      name: "Exportieren",
+    });
+    await userEvent.click(open as HTMLElement);
+    const [dialog] = await screen.findAllByRole("dialog", {
+      name: "Protokoll exportieren",
+    });
+    await userEvent.click(
+      within(dialog as HTMLElement).getByRole("button", {
+        name: "Herunterladen",
+      }),
+    );
+    await waitFor(() =>
+      expect(facade.export).toHaveBeenCalledWith(
+        expect.objectContaining({ minLevel: "warning", channel: null }),
+      ),
+    );
+    const [narrow] = await canvas.findAllByRole("button", {
+      name: "Zeitraum bis 18. Dezember 2026 setzen",
+    });
+    await userEvent.click(narrow as HTMLElement);
+    await waitFor(() =>
+      expect(args.onSearchChange).toHaveBeenCalledWith({ to: "2026-12-18" }),
     );
   },
 });

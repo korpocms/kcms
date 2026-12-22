@@ -71,3 +71,19 @@ export type LogPageRecord = {
   /** Whether the names of the users could not be read, so no actor has one. */
   readonly namesUnavailable: boolean;
 };
+
+/**
+ * An export of the technical log as a JSON Lines file (ADR 035).
+ */
+export type LogExportRecord = {
+  readonly blob: Blob;
+  /** The name the server gave the file, such as kcms-log-20261215-20261221.jsonl. */
+  readonly fileName: string;
+  /** How many entries the file holds, one per line. */
+  readonly entries: number;
+  /**
+   * The time of the oldest entry in the file if a limit left out older
+   * entries that match the filter, otherwise null.
+   */
+  readonly cutOffAt: Date | null;
+};

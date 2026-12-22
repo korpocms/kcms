@@ -2,6 +2,7 @@ import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type LogDetailItem,
+  type LogExportState,
   type LogFilterBar,
   type LogRow,
   LogView,
@@ -115,12 +116,24 @@ const allSet: LogFilterBar = {
   correlation: "0123456789abcdef0123456789abcdef",
 };
 
+/** The export menu closed, before any download. */
+const idleExport: LogExportState = {
+  menu: { kind: "closed" },
+  summary: {
+    minLevel: "warning",
+    channel: { kind: "all" },
+    range: { kind: "since", from: new Date(2026, 11, 15) },
+  },
+  result: { kind: "none" },
+};
+
 const loaded = (
   more: "none" | "available" | "loading" | "failed",
   filter: LogFilterBar = defaultFilter,
   expanded: readonly string[] = [],
 ): LogState => ({
   filter,
+  export: idleExport,
   list: { kind: "loaded", rows, more, expanded, notice: "none" },
 });
 
@@ -144,6 +157,10 @@ const meta = preview.meta({
     onReset: fn(),
     onExpandedChange: fn(),
     onShowRequest: fn(),
+    onExportOpen: fn(),
+    onExportClose: fn(),
+    onExportDownload: fn(),
+    onExportNarrow: fn(),
   },
 });
 
@@ -204,7 +221,13 @@ export const OlderFailed = meta.story({
 });
 
 export const Loading = meta.story({
-  args: { state: { filter: defaultFilter, list: { kind: "loading" } } },
+  args: {
+    state: {
+      filter: defaultFilter,
+      export: idleExport,
+      list: { kind: "loading" },
+    },
+  },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Wird geladen …")[0]).toBeInTheDocument();
     await expect(
@@ -214,7 +237,9 @@ export const Loading = meta.story({
 });
 
 export const Empty = meta.story({
-  args: { state: { filter: allSet, list: { kind: "empty" } } },
+  args: {
+    state: { filter: allSet, export: idleExport, list: { kind: "empty" } },
+  },
   play: async ({ args, canvas }) => {
     for (const heading of canvas.getAllByRole("heading", {
       name: "Keine Einträge für diesen Filter.",
@@ -233,6 +258,7 @@ export const Failed = meta.story({
   args: {
     state: {
       filter: defaultFilter,
+      export: idleExport,
       list: { kind: "failed", retry: "enabled" },
     },
   },
@@ -345,6 +371,7 @@ export const FilterChannelsLoading = meta.story({
   args: {
     state: {
       filter: { ...defaultFilter, channels: [] },
+      export: idleExport,
       list: { kind: "loading" },
     },
   },
@@ -423,6 +450,7 @@ export const NamesUnavailable = meta.story({
   args: {
     state: {
       filter: defaultFilter,
+      export: idleExport,
       list: {
         kind: "loaded",
         rows: unnamedRows,
@@ -441,5 +469,140 @@ export const NamesUnavailable = meta.story({
     await expect(canvas.queryAllByText("Gelöschter Benutzer")).toHaveLength(0);
     await expect(canvas.queryAllByText("Anna Alt")).toHaveLength(0);
     await expect(canvas.getAllByText("b41e…9a07")[0]).toBeVisible();
+  },
+});
+
+/** The export menu of a filter with every value set. */
+const openExport = (
+  download: "enabled" | "pending",
+  failed: boolean,
+): LogState => ({
+  ...loaded("none", allSet),
+  export: {
+    menu: { kind: "open", download, failed },
+    summary: {
+      minLevel: "error",
+      channel: { kind: "one", name: "mail" },
+      range: {
+        kind: "between",
+        from: new Date(2026, 11, 1),
+        to: new Date(2026, 11, 21),
+      },
+    },
+    result: { kind: "none" },
+  },
+});
+
+/**
+ * The export menu names the filter, the format, and that users appear
+ * by ID only; Herunterladen starts the download, Abbrechen closes it.
+ */
+export const ExportMenu = meta.story({
+  args: { state: openExport("enabled", false) },
+  play: async ({ args }) => {
+    const [dialog] = await screen.findAllByRole("dialog", {
+      name: "Protokoll exportieren",
+    });
+    const menu = within(dialog as HTMLElement);
+    await expect(menu.getByText("ab Fehler")).toBeVisible();
+    await expect(menu.getByText("mail")).toBeVisible();
+    await expect(
+      menu.getByText("1. Dezember 2026 – 21. Dezember 2026"),
+    ).toBeVisible();
+    await expect(
+      menu.getByText(
+        "JSON Lines · ein Eintrag pro Zeile · höchstens 10.000 Einträge oder 20 MB",
+      ),
+    ).toBeVisible();
+    await expect(
+      menu.getByText("Benutzer stehen nur als ID in der Datei, ohne Namen."),
+    ).toBeVisible();
+    await userEvent.click(menu.getByRole("button", { name: "Herunterladen" }));
+    await expect(args.onExportDownload).toHaveBeenCalledTimes(1);
+    await userEvent.click(menu.getByRole("button", { name: "Abbrechen" }));
+    await expect(args.onExportClose).toHaveBeenCalled();
+  },
+});
+
+/** The header offers the export next to the refresh. */
+export const ExportAction = meta.story({
+  play: async ({ args, canvas }) => {
+    const [open] = canvas.getAllByRole("button", { name: "Exportieren" });
+    await userEvent.click(open as HTMLElement);
+    await expect(args.onExportOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** A failed download keeps the menu open with a notice. */
+export const ExportFailed = meta.story({
+  args: { state: openExport("enabled", true) },
+  play: async ({ args }) => {
+    const [dialog] = await screen.findAllByRole("dialog", {
+      name: "Protokoll exportieren",
+    });
+    const menu = within(dialog as HTMLElement);
+    await expect(menu.getByText("Export fehlgeschlagen")).toBeVisible();
+    await userEvent.click(menu.getByRole("button", { name: "Herunterladen" }));
+    await expect(args.onExportDownload).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** While the file downloads, its button is pending. */
+export const ExportDownloading = meta.story({
+  args: { state: openExport("pending", false) },
+  play: async () => {
+    const [dialog] = await screen.findAllByRole("dialog", {
+      name: "Protokoll exportieren",
+    });
+    await expect(
+      within(dialog as HTMLElement).getByRole("button", {
+        name: "Herunterladen",
+      }),
+    ).toHaveAttribute("aria-disabled", "true");
+  },
+});
+
+/** A complete export names how many entries the file holds. */
+export const ExportComplete = meta.story({
+  args: {
+    state: {
+      ...loaded("none"),
+      export: { ...idleExport, result: { kind: "complete", entries: 1234 } },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Export vollständig: 1.234 Einträge heruntergeladen.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+/**
+ * A cut export names the time of its oldest entry and offers to end the
+ * range on that day.
+ */
+export const ExportCutOff = meta.story({
+  args: {
+    state: {
+      ...loaded("none"),
+      export: {
+        ...idleExport,
+        result: { kind: "cutOff", until: new Date(2026, 11, 18, 14, 5) },
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        /^Export gekürzt: Die Datei enthält die neuesten Einträge bis 18\. Dezember 2026 um 14:05\./,
+      )[0],
+    ).toBeVisible();
+    const [narrow] = canvas.getAllByRole("button", {
+      name: "Zeitraum bis 18. Dezember 2026 setzen",
+    });
+    await userEvent.click(narrow as HTMLElement);
+    await expect(args.onExportNarrow).toHaveBeenCalledTimes(1);
   },
 });

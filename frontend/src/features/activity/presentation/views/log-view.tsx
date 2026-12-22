@@ -17,6 +17,7 @@ import {
   type DescriptionListRow,
   OrgDescriptionList,
 } from "../../../../design-system/organisms/description-list/org-description-list.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -96,11 +97,45 @@ export type LogFilterBar = {
 };
 
 /**
+ * The export of the entries the filter matches. The menu names the
+ * filter: its level, its channel or all, and its days, each optional;
+ * while the file downloads, its button is pending, and a failed download
+ * keeps the menu open with a notice. After a download, the page tells
+ * whether the file is complete or a limit cut it at the time of its
+ * oldest entry.
+ */
+export type LogExportState = {
+  readonly menu:
+    | { readonly kind: "closed" }
+    | {
+        readonly kind: "open";
+        readonly download: "enabled" | "pending";
+        readonly failed: boolean;
+      };
+  readonly summary: {
+    readonly minLevel: LogRowLevel;
+    readonly channel:
+      | { readonly kind: "all" }
+      | { readonly kind: "one"; readonly name: string };
+    readonly range:
+      | { readonly kind: "all" }
+      | { readonly kind: "since"; readonly from: Date }
+      | { readonly kind: "until"; readonly to: Date }
+      | { readonly kind: "between"; readonly from: Date; readonly to: Date };
+  };
+  readonly result:
+    | { readonly kind: "none" }
+    | { readonly kind: "complete"; readonly entries: number }
+    | { readonly kind: "cutOff"; readonly until: Date };
+};
+
+/**
  * What the log shows. The retry and refresh buttons are pending while
  * the entries are loaded anew.
  */
 export type LogState = {
   readonly filter: LogFilterBar;
+  readonly export: LogExportState;
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed"; readonly retry: "enabled" | "pending" }
@@ -135,6 +170,11 @@ type Props = {
   onExpandedChange: (expanded: readonly string[]) => void;
   /** Shows every entry with the correlation ID of the given request. */
   onShowRequest: (correlation: string) => void;
+  onExportOpen: () => void;
+  onExportClose: () => void;
+  onExportDownload: () => void;
+  /** Sets the last day of the filter to the day a cut export ends at. */
+  onExportNarrow: () => void;
 };
 
 const COLUMN_IDS = ["time", "level", "channel", "message", "actor"] as const;
@@ -168,13 +208,23 @@ export function LogView(props: Props): ReactElement {
         <OrgPageHeader
           title={messages.title}
           description={messages.description}
+          primaryAction={{
+            label: messages.export.open,
+            onPress: props.onExportOpen,
+          }}
           secondaryActions={[
             { label: messages.refresh, onPress: props.onRefresh },
           ]}
         />
       }
       toolbar={filterBar(props, messages)}
-      content={content(props, messages, format)}
+      content={
+        <>
+          {exportResult(props, messages, format)}
+          {exportMenu(props, messages, format)}
+          {content(props, messages, format)}
+        </>
+      }
       footer={footer(props, messages, format)}
     />
   );
@@ -229,6 +279,148 @@ function filterBar(props: Props, messages: Messages): ReactElement {
       />
     </>
   );
+}
+
+/**
+ * The notice after a download: the file is complete, or a limit cut it,
+ * with the action that narrows the range to reach older entries.
+ */
+function exportResult(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement | undefined {
+  const result = props.state.export.result;
+  switch (result.kind) {
+    case "none":
+      return undefined;
+    case "complete":
+      return (
+        <MolNotice
+          tone="info"
+          text={messages.export.complete(
+            result.entries,
+            format.number(result.entries),
+          )}
+        />
+      );
+    case "cutOff":
+      return (
+        <>
+          <MolNotice
+            tone="info"
+            text={messages.export.cutOff(format.dateTime(result.until, "long"))}
+          />
+          <AtomButton
+            label={messages.export.narrow(format.date(result.until, "long"))}
+            appearance="secondary"
+            onPress={props.onExportNarrow}
+          />
+        </>
+      );
+  }
+}
+
+/**
+ * The menu that names the filter and the format of the file before the
+ * download.
+ */
+function exportMenu(
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement {
+  const menu = props.state.export.menu;
+  const summary = props.state.export.summary;
+  const texts = messages.export;
+  const dialog = (
+    download: "enabled" | "pending",
+    failed: boolean,
+    isOpen: boolean,
+  ): ReactElement => (
+    <OrgEditDialog
+      isOpen={isOpen}
+      title={texts.title}
+      notice={exportFailure(failed, texts.failed)}
+      fields={
+        <>
+          <OrgDescriptionList
+            rows={[
+              {
+                label: texts.minLevel,
+                value: texts.fromLevel(messages.levels[summary.minLevel]),
+              },
+              {
+                label: texts.channel,
+                value: channelSummary(summary.channel, messages),
+              },
+              {
+                label: texts.range,
+                value: rangeSummary(summary.range, texts, format),
+              },
+              { label: texts.format, value: texts.formatValue },
+            ]}
+          />
+          <AtomText text={texts.privacy} font="body" element="p" />
+        </>
+      }
+      submitLabel={texts.download}
+      cancelLabel={texts.cancel}
+      submitState={download}
+      onSubmit={props.onExportDownload}
+      onClose={props.onExportClose}
+    />
+  );
+  switch (menu.kind) {
+    case "closed":
+      return dialog("enabled", false, false);
+    case "open":
+      return dialog(menu.download, menu.failed, true);
+  }
+}
+
+function exportFailure(
+  failed: boolean,
+  text: string,
+): ReactElement | undefined {
+  switch (failed) {
+    case false:
+      return undefined;
+    case true:
+      return <MolNotice tone="danger" text={text} />;
+  }
+}
+
+function channelSummary(
+  channel: LogExportState["summary"]["channel"],
+  messages: Messages,
+): string {
+  switch (channel.kind) {
+    case "all":
+      return messages.allChannels;
+    case "one":
+      return channel.name;
+  }
+}
+
+function rangeSummary(
+  range: LogExportState["summary"]["range"],
+  texts: Messages["export"],
+  format: Format,
+): string {
+  switch (range.kind) {
+    case "all":
+      return texts.allDays;
+    case "since":
+      return texts.since(format.date(range.from, "long"));
+    case "until":
+      return texts.until(format.date(range.to, "long"));
+    case "between":
+      return texts.between(
+        format.date(range.from, "long"),
+        format.date(range.to, "long"),
+      );
+  }
 }
 
 function correlationError(
