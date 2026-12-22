@@ -149,7 +149,21 @@ final class Log
                 return;
             }
 
-            $failure = $this->sink->write($entries);
+            $written = false;
+
+            try {
+                $failure = $this->sink->write($entries);
+                $written = true;
+            } finally {
+                if (!$written) {
+                    // A bug unwinds through the sink: keep the entries,
+                    // above all the one that records the crash.
+                    $this->fallbackSink->write([
+                        ...$entries,
+                        $this->entry('logging', LogLevel::ERROR, 'Log sink crashed', []),
+                    ]);
+                }
+            }
             if (null !== $failure) {
                 $this->fallbackSink->write([
                     ...$entries,

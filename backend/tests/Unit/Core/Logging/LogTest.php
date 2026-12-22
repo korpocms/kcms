@@ -210,6 +210,24 @@ final class LogTest extends TestCase
         self::assertSame(['failure' => ['type' => WriteLogFailure::class, 'case' => 'StoreUnreachable']], $failure->context);
     }
 
+    public function testEntriesGoToTheFallbackWhenTheSinkCrashes(): void
+    {
+        $this->sink->crash = true;
+        $log = $this->log();
+        $log->channel('http')->info('API request handled');
+
+        try {
+            $log->flush();
+            self::fail('The log must not catch a bug.');
+        } catch (Unrecoverable) {
+        }
+
+        self::assertCount(1, $this->fallback->batches);
+        [$entry, $crash] = $this->fallback->batches[0];
+        self::assertSame('API request handled', $entry->message);
+        self::assertSame(['error', 'logging', 'Log sink crashed'], [$crash->level, $crash->channel, $crash->message]);
+    }
+
     public function testEntriesGoToTheFallbackWithoutASink(): void
     {
         $log = new Log(new FixedClock(), null, $this->fallback, 'c0ffee');
@@ -308,6 +326,8 @@ final class MemorySink implements LogSink
 
     public bool $fail = false;
 
+    public bool $crash = false;
+
     public function batchCount(): int
     {
         return count($this->batches);
@@ -315,6 +335,9 @@ final class MemorySink implements LogSink
 
     public function write(array $entries): ?WriteLogFailure
     {
+        if ($this->crash) {
+            throw new Unrecoverable('the test sink has a bug');
+        }
         if ($this->fail) {
             return WriteLogFailure::StoreUnreachable;
         }
