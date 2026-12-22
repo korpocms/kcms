@@ -14,6 +14,7 @@ use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
+use Kcms\Features\Semesters\Domain\PublicApi\SemestersSettingsView;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterView;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
@@ -23,8 +24,10 @@ use Psr\Log\NullLogger;
  * A semester has only a start date and lasts until the next semester
  * starts (PRD 005), against the database: the end is derived, the
  * positions held on a day are those of the semester that started last by
- * that day, and no two semesters start on the same day. The test uses
- * semesters in 2178 and 2179 and removes them.
+ * that day, and no two semesters start on the same day. Without a
+ * handover period, the positions held on a day follow these hard
+ * boundaries. The test uses semesters in 2178 and 2179 and removes them,
+ * and puts the handover period back.
  *
  * @internal
  *
@@ -34,10 +37,16 @@ final class SemesterBoundariesTest extends DatabaseTestCase
 {
     private const string MEMBER = 'bt-test-member';
 
+    private int $savedHandoverDays = 28;
+
     protected function setUp(): void
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $settings = $this->semesters()->settings();
+        self::assertInstanceOf(SemestersSettingsView::class, $settings);
+        $this->savedHandoverDays = $settings->handoverDays;
+        self::assertNull($this->semesters()->saveSettings(0));
         $connection = $this->persistence->connection();
         $connection->executeStatement("INSERT INTO semesters_semester (id, display_name, starts_on) VALUES
             ('bt-test-ws', 'WS 2178/79', '2178-10-01'), ('bt-test-ss', 'SS 2179', '2179-04-01')");
@@ -53,6 +62,7 @@ final class SemesterBoundariesTest extends DatabaseTestCase
         $connection->executeStatement('DELETE FROM semesters_assignment WHERE member_ref = ?', [self::MEMBER]);
         $connection->executeStatement("DELETE FROM semesters_position WHERE id IN ('bt-test-senior', 'bt-test-kassenwart')");
         $connection->executeStatement("DELETE FROM semesters_semester WHERE starts_on BETWEEN '2178-01-01' AND '2179-12-31'");
+        $connection->executeStatement('UPDATE semesters_settings SET handover_days = ? WHERE id = 1', [$this->savedHandoverDays]);
         parent::tearDown();
     }
 

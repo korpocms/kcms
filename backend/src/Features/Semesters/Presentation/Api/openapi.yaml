@@ -433,6 +433,68 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.settings.get:
+    post:
+      operationId: v1/semesters.settings.get
+      summary: Read the settings of the semesters.
+      description: >-
+        The handover period: the days around the turn of the semester in
+        which outgoing and incoming office holders both keep the
+        permissions of their position (PRD 005). Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemestersSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.settings.save:
+    post:
+      operationId: v1/semesters.settings.save
+      summary: Save the settings of the semesters.
+      description: >-
+        Replaces the handover period, between 0 and 90 days. A position
+        held in a semester grants its permissions from the semester's
+        start minus the period until the next semester's start plus the
+        period; 0 keeps them within the semester. Needs semesters.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemestersSettings"
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemestersSettings"
+        "400":
+          description: >-
+            The body does not match the schema, or the handover period is
+            shorter than 0 or longer than 90 days (/handoverDays).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -800,4 +862,19 @@ components:
             maxLength: 36
       required:
         - ids
+      additionalProperties: false
+    SemestersSettings:
+      type: object
+      description: The settings of the semesters.
+      properties:
+        handoverDays:
+          type: integer
+          minimum: 0
+          maximum: 90
+          description: >-
+            The handover period in days: around the turn of the semester,
+            outgoing and incoming office holders both keep the permissions
+            of their position this long.
+      required:
+        - handoverDays
       additionalProperties: false

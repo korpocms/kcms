@@ -281,6 +281,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/semesters.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Read the settings of the semesters.
+     * @description The handover period: the days around the turn of the semester in which outgoing and incoming office holders both keep the permissions of their position (PRD 005). Needs semesters.manage.
+     */
+    readonly post: operations["v1/semesters.settings.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/semesters.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save the settings of the semesters.
+     * @description Replaces the handover period, between 0 and 90 days. A position held in a semester grants its permissions from the semester's start minus the period until the next semester's start plus the period; 0 keeps them within the semester. Needs semesters.manage.
+     */
+    readonly post: operations["v1/semesters.settings.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -426,6 +466,11 @@ export interface components {
     };
     /** @description The operation succeeded. */
     readonly SemestersDone: Record<string, never>;
+    /** @description The settings of the semesters. */
+    readonly SemestersSettings: {
+      /** @description The handover period in days: around the turn of the semester, outgoing and incoming office holders both keep the permissions of their position this long. */
+      readonly handoverDays: number;
+    };
   };
   responses: {
     /** @description The body is not a JSON object matching the request schema. */
@@ -928,6 +973,68 @@ export interface operations {
         };
       };
       readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/semesters.settings.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The settings. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SemestersSettings"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/semesters.settings.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["SemestersSettings"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved settings. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SemestersSettings"];
+        };
+      };
+      /** @description The body does not match the schema, or the handover period is shorter than 0 or longer than 90 days (/handoverDays). */
+      readonly 400: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
     };

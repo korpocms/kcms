@@ -9,6 +9,8 @@ use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
+use Kcms\Features\Semesters\Domain\Model\ParseHandoverPeriodFailure;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure;
@@ -17,6 +19,7 @@ use Kcms\Features\Semesters\Domain\Ports\DeletePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\HandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
@@ -25,6 +28,7 @@ use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\Ports\SaveHandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure;
@@ -284,6 +288,33 @@ final readonly class SqlSemesterStore implements SemesterStore
         );
 
         return $removed ? null : RemoveAssignmentFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function handoverDays(): HandoverDaysFailure|HandoverPeriod
+    {
+        $rows = $this->fetchAll('Handover period not read', 'SELECT handover_days FROM semesters_settings WHERE id = 1');
+        if (null === $rows) {
+            return HandoverDaysFailure::DatabaseFailed;
+        }
+        $handover = HandoverPeriod::parse([] === $rows ? HandoverPeriod::DEFAULT_DAYS : (int) self::string($rows[0], 'handover_days'));
+        if ($handover instanceof ParseHandoverPeriodFailure) {
+            throw new Unrecoverable('the stored handover period lies between 0 and 90 days: the table checks it');
+        }
+
+        return $handover;
+    }
+
+    #[\NoDiscard]
+    public function saveHandoverDays(HandoverPeriod $handover): ?SaveHandoverDaysFailure
+    {
+        $saved = $this->execute(
+            'Handover period not saved',
+            'INSERT INTO semesters_settings (id, handover_days) VALUES (1, ?) ON DUPLICATE KEY UPDATE handover_days = VALUES(handover_days)',
+            [$handover->days],
+        );
+
+        return $saved ? null : SaveHandoverDaysFailure::DatabaseFailed;
     }
 
     /**

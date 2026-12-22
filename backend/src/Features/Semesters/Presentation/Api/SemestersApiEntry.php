@@ -22,6 +22,8 @@ use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersDeleteControll
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersGetController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersSaveController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\SettingsGetController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\SettingsSaveController;
 
 /**
  * The API operations of the Semesters feature (Presentation/Api/openapi.yaml).
@@ -45,6 +47,8 @@ final readonly class SemestersApiEntry implements ApiRoutes
         $operations->register('v1/semesters.assignments.add', fn (): OperationHandler => new AssignmentsAddController($this->semesters));
         $operations->register('v1/semesters.assignments.remove', fn (): OperationHandler => new AssignmentsRemoveController($this->semesters));
         $operations->register('v1/semesters.assignments.discharge', fn (): OperationHandler => new AssignmentsDischargeController($this->semesters));
+        $operations->register('v1/semesters.settings.get', fn (): OperationHandler => new SettingsGetController($this->semesters));
+        $operations->register('v1/semesters.settings.save', fn (): OperationHandler => new SettingsSaveController($this->semesters));
         $operations->register('v1/semesters.members.list', fn (): OperationHandler => new MembersListController($this->semesters));
     }
 }

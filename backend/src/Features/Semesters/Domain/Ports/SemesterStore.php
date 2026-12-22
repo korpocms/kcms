@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Ports;
 
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 
@@ -106,4 +107,13 @@ interface SemesterStore
      */
     #[\NoDiscard]
     public function setDischarged(string $semesterId, Assignment $assignment): ?SetDischargedFailure;
+
+    /**
+     * The handover period in days; the default until one is saved.
+     */
+    #[\NoDiscard]
+    public function handoverDays(): HandoverDaysFailure|HandoverPeriod;
+
+    #[\NoDiscard]
+    public function saveHandoverDays(HandoverPeriod $handover): ?SaveHandoverDaysFailure;
 }

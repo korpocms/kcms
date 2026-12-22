@@ -38,12 +38,16 @@ use Kcms\Features\Semesters\Domain\PublicApi\SavePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SavePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersPermission;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\SettingsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SettingsUnavailable;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -97,6 +101,10 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'positions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->positions()) instanceof PositionsDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'settings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->settings()) instanceof SettingsDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveSettings' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSettings(28)) instanceof SaveSettingsDenied ? $denied->principalIsAnonymous : null];
+
         yield 'savePosition' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->savePosition(null, 'Senior', 'x', true)) instanceof SavePositionDenied ? $denied->principalIsAnonymous : null];
 
         yield 'reorderPositions' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->reorderPositions(['p-1'])) instanceof ReorderPositionsDenied ? $denied->principalIsAnonymous : null];
@@ -134,6 +142,9 @@ final class SemestersFacadeTest extends TestCase
         self::assertSame(AddAssignmentRefused::DatabaseFailed, $facade->addAssignment('sem-1', 'p-1', 'm-1'));
         self::assertSame(RemoveAssignmentRefused::DatabaseFailed, $facade->removeAssignment('sem-1', 'p-1', 'm-1'));
         self::assertSame(DischargeRefused::DatabaseFailed, $facade->discharge('sem-1', 'p-1', 'm-1', true));
+        self::assertSame(SettingsUnavailable::DatabaseFailed, $facade->settings());
+        self::assertSame(SaveSettingsRefused::DatabaseFailed, $facade->saveSettings(28));
+        self::assertSame(SaveSettingsRefused::HandoverDaysOutOfRange, $facade->saveSettings(91), 'The period is checked before the database.');
     }
 
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheMemberChoices(): void

@@ -389,11 +389,28 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
             'v1/semesters.assignments.add' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN],
             'v1/semesters.assignments.remove' => ['semesterId' => self::UNKNOWN, 'positionId' => self::UNKNOWN, 'memberId' => self::UNKNOWN],
             'v1/semesters.members.list' => [],
+            'v1/semesters.settings.get' => [],
+            'v1/semesters.settings.save' => ['handoverDays' => 28],
         ];
 
         foreach ($calls as $operation => $body) {
             self::assertSame($unauthorized, self::body($this->call($operation, $body)), $operation);
         }
+    }
+
+    public function testTheHandoverPeriodIsSavedBetween0And90Days(): void
+    {
+        $saved = self::body($this->call('v1/semesters.settings.get', [], $this->token))['handoverDays'] ?? null;
+        self::assertIsInt($saved);
+
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.save', ['handoverDays' => 14], $this->token)));
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.get', [], $this->token)));
+        $tooLong = $this->call('v1/semesters.settings.save', ['handoverDays' => 91], $this->token);
+        self::assertSame(400, $tooLong->status);
+        self::assertStringContainsString('/handoverDays', $tooLong->body);
+        self::assertSame(['handoverDays' => 14], self::body($this->call('v1/semesters.settings.get', [], $this->token)), 'A refused period changes nothing.');
+
+        self::assertSame(['handoverDays' => $saved], self::body($this->call('v1/semesters.settings.save', ['handoverDays' => $saved], $this->token)));
     }
 
     public function testUnknownSemestersPositionsAndMembersAreRefused(): void

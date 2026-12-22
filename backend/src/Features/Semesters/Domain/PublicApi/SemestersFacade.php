@@ -34,8 +34,10 @@ use Kcms\Features\Semesters\Domain\Internal\RemoveAssignmentFailure as ServiceRe
 use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\SaveSemesterFailure as ServiceSaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\Internal\SaveSettingsFailure as ServiceSaveSettingsFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
+use Kcms\Features\Semesters\Domain\Internal\SettingsFailure as ServiceSettingsFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
@@ -175,11 +177,13 @@ final class SemestersFacade
     }
 
     /**
-     * The positions the member holds in the semester that includes the
-     * day: the one that started last by the day, until the next one
-     * starts. For building the principal of the member's account (ADR 036).
-     * It runs before the request has a principal, so it checks no
-     * permission.
+     * The positions whose permissions the member has on the day, for
+     * building the principal of the member's account (ADR 036). They are
+     * the positions of every semester whose soft boundaries include the
+     * day: from its start minus the handover period until the next start
+     * plus the handover period, so outgoing and incoming office holders
+     * both have them during the handover (PRD 005). It runs before the
+     * request has a principal, so it checks no permission.
      *
      * @param string $day in the form Y-m-d
      *
@@ -192,6 +196,37 @@ final class SemestersFacade
         $positions = $this->assembly()->semesters()->positionsHeldOn($memberRef, $day);
 
         return $positions instanceof ServicePositionsHeldOnFailure ? PositionsHeldOnFailure::DatabaseFailed : array_map(self::positionView(...), $positions);
+    }
+
+    #[\NoDiscard]
+    public function settings(): SemestersSettingsView|SettingsFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SettingsDenied($denied->principalIsAnonymous);
+        }
+        $handoverDays = $this->assembly()->semesters()->handoverDays();
+
+        return $handoverDays instanceof ServiceSettingsFailure ? SettingsUnavailable::DatabaseFailed : new SemestersSettingsView($handoverDays);
+    }
+
+    /**
+     * Saves the handover period, between 0 and 90 days (PRD 005).
+     */
+    #[\NoDiscard]
+    public function saveSettings(int $handoverDays): ?SaveSettingsFailure
+    {
+        $denied = $this->security->require(SemestersPermission::Manage);
+        if (null !== $denied) {
+            return new SaveSettingsDenied($denied->principalIsAnonymous);
+        }
+        $saved = $this->assembly()->semesters()->saveHandoverDays($handoverDays);
+
+        return match ($saved) {
+            null => null,
+            ServiceSaveSettingsFailure::HandoverDaysOutOfRange => SaveSettingsRefused::HandoverDaysOutOfRange,
+            ServiceSaveSettingsFailure::DatabaseFailed => SaveSettingsRefused::DatabaseFailed,
+        };
     }
 
     /**

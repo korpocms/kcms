@@ -10,6 +10,8 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersDenied;
 use Kcms\Features\Semesters\Domain\Extensions\MembersFailure;
 use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
+use Kcms\Features\Semesters\Domain\Model\ParseHandoverPeriodFailure;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
 use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure as StoreAddAssignmentFailure;
@@ -18,6 +20,7 @@ use Kcms\Features\Semesters\Domain\Ports\DeletePositionFailure as StoreDeletePos
 use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure as StoreDeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\HandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasAssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Ports\HasSemesterStartingOnFailure;
 use Kcms\Features\Semesters\Domain\Ports\NextPositionSortOrderFailure;
@@ -26,6 +29,7 @@ use Kcms\Features\Semesters\Domain\Ports\PositionsHeldBetweenFailure;
 use Kcms\Features\Semesters\Domain\Ports\PositionsOfMemberFailure as StorePositionsOfMemberFailure;
 use Kcms\Features\Semesters\Domain\Ports\RemoveAssignmentFailure as StoreRemoveAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure as StoreReorderPositionsFailure;
+use Kcms\Features\Semesters\Domain\Ports\SaveHandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure as StoreSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure as StoreSaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure as StoreSemestersFailure;
@@ -154,9 +158,10 @@ final readonly class SemesterService
     }
 
     /**
-     * The positions the member holds on the day: those of the semester
-     * that started last by the day. The boundaries are hard; the store
-     * takes a range of days, so a handover can widen it around the day.
+     * The positions whose permissions the member has on the day. A
+     * position held in a semester grants them within the semester's soft
+     * boundaries: from its start minus the handover period until the next
+     * start plus the handover period. The newest semester has no soft end.
      *
      * @param string $day in the form YYYY-MM-DD
      *
@@ -165,9 +170,39 @@ final readonly class SemesterService
     #[\NoDiscard]
     public function positionsHeldOn(string $memberRef, string $day): array|PositionsHeldOnFailure
     {
-        $positions = $this->store->positionsHeldBetween($memberRef, $day, $day);
+        $handover = $this->store->handoverDays();
+        if ($handover instanceof HandoverDaysFailure) {
+            return PositionsHeldOnFailure::DatabaseFailed;
+        }
+        [$firstDay, $lastDay] = $handover->around($day);
+        $positions = $this->store->positionsHeldBetween($memberRef, $firstDay, $lastDay);
 
         return $positions instanceof PositionsHeldBetweenFailure ? PositionsHeldOnFailure::DatabaseFailed : $positions;
+    }
+
+    /**
+     * The handover period in days.
+     */
+    #[\NoDiscard]
+    public function handoverDays(): int|SettingsFailure
+    {
+        $handover = $this->store->handoverDays();
+
+        return $handover instanceof HandoverDaysFailure ? SettingsFailure::DatabaseFailed : $handover->days;
+    }
+
+    /**
+     * Saves the handover period, between 0 and 90 days.
+     */
+    #[\NoDiscard]
+    public function saveHandoverDays(int $days): ?SaveSettingsFailure
+    {
+        $handover = HandoverPeriod::parse($days);
+        if ($handover instanceof ParseHandoverPeriodFailure) {
+            return SaveSettingsFailure::HandoverDaysOutOfRange;
+        }
+
+        return $this->store->saveHandoverDays($handover) instanceof SaveHandoverDaysFailure ? SaveSettingsFailure::DatabaseFailed : null;
     }
 
     /**
