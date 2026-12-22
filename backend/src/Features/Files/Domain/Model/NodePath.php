@@ -27,6 +27,15 @@ final readonly class NodePath
     }
 
     /**
+     * The path of names from the root down, such as "/Bierwart/2026", for
+     * the activity log and for lists of what a group may use.
+     */
+    public function label(): string
+    {
+        return '/'.implode('/', array_map(static fn (Node $node): string => $node->name->value(), $this->nodes));
+    }
+
+    /**
      * The directories whose grants decide access to the node: every one
      * from the root down to the node's directory, the node itself
      * included if it is a directory.

@@ -12,15 +12,16 @@ namespace Kcms\Features\Files\Domain\Model;
 final readonly class ActivityEntry
 {
     /**
-     * @param string                    $userRef   the account that acted
-     * @param string                    $path      such as "/Vorstand/Protokolle/Convent.pdf"
-     * @param array<string, int|string> $detail    what else the action records, stored as JSON
-     * @param \DateTimeImmutable        $expiresAt when the retention removes the entry
+     * @param null|string                                     $userRef   the account that acted; null if none did
+     * @param string                                          $path      such as "/Vorstand/Protokolle/Convent.pdf"
+     * @param array<string, array<string, string>|int|string> $detail    what else the action records, stored as JSON,
+     *                                                                   such as the grants before and after a change
+     * @param \DateTimeImmutable                              $expiresAt when the retention removes the entry
      */
     public function __construct(
         public string $id,
         public \DateTimeImmutable $occurredAt,
-        public string $userRef,
+        public ?string $userRef,
         public ActivityAction $action,
         public string $path,
         public array $detail,

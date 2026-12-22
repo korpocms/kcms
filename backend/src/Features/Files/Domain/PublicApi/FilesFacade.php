@@ -6,6 +6,13 @@ namespace Kcms\Features\Files\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\DirectoryGroup;
+use Kcms\Core\Security\PublicApi\GrantedObject;
+use Kcms\Core\Security\PublicApi\GrantsOfFailure;
+use Kcms\Core\Security\PublicApi\GroupDirectory;
+use Kcms\Core\Security\PublicApi\GroupGrants;
+use Kcms\Core\Security\PublicApi\RevokeAllFailure;
+use Kcms\Core\Security\PublicApi\SearchGroupsFailure as CoreSearchGroupsFailure;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Files\Domain\Extensions\MaintenanceLock;
@@ -14,12 +21,18 @@ use Kcms\Features\Files\Domain\Extensions\PersonNames;
 use Kcms\Features\Files\Domain\Internal\Assembly\FilesAssembly;
 use Kcms\Features\Files\Domain\Internal\CreateDirectoryNameTaken as ServiceCreateDirectoryNameTaken;
 use Kcms\Features\Files\Domain\Internal\CreateDirectoryRefused as ServiceCreateDirectoryRefused;
+use Kcms\Features\Files\Domain\Internal\DescribedGrant;
+use Kcms\Features\Files\Domain\Internal\DirectoryInfoFailure as ServiceDirectoryInfoFailure;
 use Kcms\Features\Files\Domain\Internal\DownloadFailure as ServiceDownloadFailure;
+use Kcms\Features\Files\Domain\Internal\GrantedDirectory;
+use Kcms\Features\Files\Domain\Internal\GrantsOfFailure as ServiceGrantsOfFailure;
 use Kcms\Features\Files\Domain\Internal\ListFailure as ServiceListFailure;
 use Kcms\Features\Files\Domain\Internal\MediaTypes;
+use Kcms\Features\Files\Domain\Internal\SetGrantsFailure as ServiceSetGrantsFailure;
 use Kcms\Features\Files\Domain\Internal\UploadNameTaken as ServiceUploadNameTaken;
 use Kcms\Features\Files\Domain\Internal\UploadRefused as ServiceUploadRefused;
 use Kcms\Features\Files\Domain\Model\ConflictChoice;
+use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
 use Psr\Log\LoggerInterface;
 
@@ -33,11 +46,17 @@ use Psr\Log\LoggerInterface;
  * creates roots. A node the principal may not read answers like a
  * missing one (ADR 039); an anonymous principal is denied, so the app
  * asks for a login.
+ *
+ * As GroupGrants of ADR 036 it lists and revokes the grants of a group
+ * for files.manage, such as when a status is deleted.
  */
-final class FilesFacade
+final class FilesFacade implements GroupGrants
 {
     /** The name of an account the names port does not know. */
     private const string UNKNOWN_PERSON = 'Unbekannt';
+
+    /** The most groups a search returns, enough for a picker. */
+    private const int GROUP_SEARCH_LIMIT = 20;
 
     private ?FilesAssembly $assembly = null;
 
@@ -52,6 +71,7 @@ final class FilesFacade
         private readonly string $storageDirectory,
         private readonly PersonNames $personNames,
         private readonly MaintenanceLock $maintenanceLock,
+        private readonly GroupDirectory $groups,
     ) {}
 
     /**
@@ -197,6 +217,147 @@ final class FilesFacade
     }
 
     /**
+     * The grants of the directory, whether the principal may change them,
+     * and what it holds directly, as far as the principal may see it.
+     * Stale grants are listed only to those who may change them.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function directoryInfo(string $directoryId): DirectoryInfoFailure|DirectoryInfoView
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            return new DirectoryInfoDenied(true);
+        }
+        $info = $this->assembly()->grants()->info($directoryId, $principal, $this->isManager());
+        if ($info instanceof ServiceDirectoryInfoFailure) {
+            return match ($info) {
+                ServiceDirectoryInfoFailure::UnknownDirectory => DirectoryInfoRefused::UnknownDirectory,
+                ServiceDirectoryInfoFailure::GroupsFailed => DirectoryInfoRefused::Unavailable,
+                ServiceDirectoryInfoFailure::DatabaseFailed => DirectoryInfoRefused::DatabaseFailed,
+            };
+        }
+        $directory = $info->directory->node();
+        $names = $this->personNames->namesOf(array_values(array_unique([$directory->createdBy, $directory->updatedBy])));
+        if ($names instanceof NamesOfFailure) {
+            $this->logger->error('Names of the people who changed a directory not read', ['failure' => $names]);
+
+            return DirectoryInfoRefused::Unavailable;
+        }
+
+        return new DirectoryInfoView(
+            self::grantViews($info->grants),
+            $info->canEditGrants,
+            $info->files,
+            $info->directories,
+            $info->size,
+            $directory->createdAt,
+            $names[$directory->createdBy] ?? self::UNKNOWN_PERSON,
+            $directory->updatedAt,
+            $names[$directory->updatedBy] ?? self::UNKNOWN_PERSON,
+        );
+    }
+
+    /**
+     * Replaces every grant of the directory and records the change in the
+     * activity log. It needs write access to the directory's parent, or
+     * files.manage for a root. Only positions and statuses can be granted.
+     *
+     * @param list<GrantChange> $grants a later grant to the same group wins
+     *
+     * @return list<GrantView>|SetGrantsFailure the new grants
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function setGrants(string $directoryId, array $grants): array|SetGrantsFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            return new SetGrantsDenied(true);
+        }
+        $levels = [];
+        foreach ($grants as $grant) {
+            $levels[$grant->groupRef] = match ($grant->level) {
+                GrantLevel::Read => Level::Read,
+                GrantLevel::Write => Level::Write,
+            };
+        }
+        $set = $this->assembly()->grants()->setGrants($directoryId, $levels, $principal, $this->isManager(), $principal->user?->value);
+        if ($set instanceof ServiceSetGrantsFailure) {
+            return match ($set) {
+                ServiceSetGrantsFailure::UnknownDirectory => SetGrantsRefused::UnknownDirectory,
+                ServiceSetGrantsFailure::NotPermitted => $this->setGrantsDenied(),
+                ServiceSetGrantsFailure::UnknownGroup => SetGrantsRefused::UnknownGroup,
+                ServiceSetGrantsFailure::GroupsFailed => SetGrantsRefused::Unavailable,
+                ServiceSetGrantsFailure::RandomnessFailed => SetGrantsRefused::RandomnessFailed,
+                ServiceSetGrantsFailure::DatabaseFailed => SetGrantsRefused::DatabaseFailed,
+            };
+        }
+
+        return self::grantViews($set);
+    }
+
+    /**
+     * The positions and statuses whose name contains the query, for the
+     * grant editor; archived positions are left out.
+     *
+     * @return list<GroupOptionView>|SearchGroupsFailure ordered by name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function searchGroups(string $query): array|SearchGroupsFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            return new SearchGroupsDenied(true);
+        }
+        $groups = $this->groups->search($query, self::GROUP_SEARCH_LIMIT);
+        if ($groups instanceof CoreSearchGroupsFailure) {
+            return match ($groups) {
+                CoreSearchGroupsFailure::Denied => new SearchGroupsDenied(false),
+                CoreSearchGroupsFailure::Failed => SearchGroupsRefused::Unavailable,
+            };
+        }
+
+        return array_map(static fn (DirectoryGroup $group): GroupOptionView => new GroupOptionView($group->ref, $group->name, $group->kind), $groups);
+    }
+
+    /**
+     * The directories that grant the group access, labelled with their
+     * paths. Needs files.manage, since it shows directories regardless of
+     * the principal's own access.
+     */
+    #[\NoDiscard]
+    public function grantsOf(string $groupRef): array|GrantsOfFailure
+    {
+        if (null !== $this->security->require(FilesPermission::Manage)) {
+            return GrantsOfFailure::Denied;
+        }
+        $directories = $this->assembly()->grants()->grantsOf($groupRef);
+        if ($directories instanceof ServiceGrantsOfFailure) {
+            return GrantsOfFailure::Failed;
+        }
+
+        return array_map(static fn (GrantedDirectory $directory): GrantedObject => new GrantedObject('files', $directory->id, $directory->path, $directory->level->value), $directories);
+    }
+
+    /**
+     * Removes every grant to the group, when the group is deleted, and
+     * records each removal in the activity log. Needs files.manage, which
+     * the deleting workflow lends (ADR 027). It writes through the shared
+     * connection: inside the transaction of the deletion it joins that one
+     * and commits nothing itself.
+     */
+    #[\NoDiscard]
+    public function revokeAll(string $groupRef): ?RevokeAllFailure
+    {
+        if (null !== $this->security->require(FilesPermission::Manage)) {
+            return RevokeAllFailure::Denied;
+        }
+
+        return null === $this->assembly()->grants()->revokeAll($groupRef, $this->security->principal()->user?->value) ? null : RevokeAllFailure::Failed;
+    }
+
+    /**
      * Whether the principal manages the Dateiablage: it then passes every
      * access check (ADR 040). Administrators hold every permission.
      */
@@ -223,6 +384,39 @@ final class FilesFacade
         $denied = $this->security->require(FilesPermission::Manage);
 
         return new UploadDenied(null !== $denied && $denied->principalIsAnonymous);
+    }
+
+    #[\NoDiscard]
+    private function setGrantsDenied(): SetGrantsDenied
+    {
+        $denied = $this->security->require(FilesPermission::Manage);
+
+        return new SetGrantsDenied(null !== $denied && $denied->principalIsAnonymous);
+    }
+
+    /**
+     * @param list<DescribedGrant> $grants
+     *
+     * @return list<GrantView>
+     */
+    private static function grantViews(array $grants): array
+    {
+        return array_map(
+            static fn (DescribedGrant $grant): GrantView => new GrantView(
+                new GrantedGroupView(
+                    $grant->grant->groupRef,
+                    $grant->group->name ?? '',
+                    $grant->group->kind ?? '',
+                    $grant->group->archived ?? false,
+                    null === $grant->group,
+                ),
+                match ($grant->grant->level) {
+                    Level::Read => GrantLevel::Read,
+                    Level::Write => GrantLevel::Write,
+                },
+            ),
+            $grants,
+        );
     }
 
     /**
@@ -259,6 +453,6 @@ final class FilesFacade
 
     private function assembly(): FilesAssembly
     {
-        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory, $this->maintenanceLock);
+        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory, $this->maintenanceLock, $this->groups);
     }
 }

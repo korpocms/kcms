@@ -154,6 +154,10 @@ Adopt option 4 in a new feature `Files` with the UI name
 -   Everyone who can read a directory sees its grants. Grants whose
     group is unknown to `GroupDirectory` are stale and shown only to
     those who may change them.
+-   Setting grants replaces the whole set. A group the directory does
+    not grant yet must be known to `GroupDirectory`; a stale grant may
+    stay until someone removes it, so an editor can save without
+    removing it first. A set that does not change is not logged.
 
 This refines ADR 036, where "who may change grants is an ordinary
 permission of that feature": in `Files` the grants of a directory are
@@ -342,6 +346,17 @@ to missing files.
 -   Extension ports, implemented in `App/Workflows`: `PersonNames` for
     the names of `created_by` and `updated_by`, and `MaintenanceLock`.
     `GroupDirectory` comes from core `Security`.
+-   The side panel's counts cover what is directly in the directory and
+    visible to the caller, like its list: files, readable
+    subdirectories, and the total size of those files. A whole subtree
+    would count what the caller may not see.
+-   `setGrants` and `revokeAll` write the grants and their activity
+    entries in one transaction. Inside an open transaction, such as
+    that of deleting a status, DBAL nests it as a savepoint, so the
+    outer transaction decides what is committed.
+-   `grantsOf` and `revokeAll` of `GroupGrants` need `files.manage`:
+    they show and change directories regardless of the caller's own
+    access.
 -   `files_activity` is declared as an expiring table; the orphan sweep
     is a scheduled job of the feature.
 -   The ETag of a file is derived from its ID, `updated_at`, and size,
@@ -394,5 +409,11 @@ to missing files.
   2026-12-22              Record how an upload    Project stakeholders
                           replaces a file and
                           logs it
+
+  2026-12-22              Record what the side    Project stakeholders
+                          panel counts, how
+                          grants are replaced and
+                          revoked, and who may
+                          list and revoke them
 
   -----------------------------------------------------------------------

@@ -29,6 +29,7 @@ use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -844,16 +845,18 @@ final class Kernel implements Entry
     /**
      * The Files facade, the Dateiablage, or null while no database is
      * configured. It keeps the bytes of its files in persistent storage
-     * (ADR 040) and gets the names of the people who changed them from
-     * the Members and Access features.
+     * (ADR 040), gets the names of the people who changed them from
+     * the Members and Access features, and the groups it grants from the
+     * Semesters and Members features.
      */
     public function files(): ?FilesFacade
     {
         $persistence = $this->persistence();
         $members = $this->members();
         $access = $this->access();
+        $semesters = $this->semesters();
 
-        return null === $persistence || null === $members || null === $access ? null : $this->files ??= new FilesFacade(
+        return null === $persistence || null === $members || null === $access || null === $semesters ? null : $this->files ??= new FilesFacade(
             $persistence,
             $this->clock(),
             $this->security(),
@@ -861,6 +864,7 @@ final class Kernel implements Entry
             $this->paths->storageDirectory().'/core/files',
             new FilesPersonNames($members, $access, $this->log()->channel('files')),
             new FilesMaintenanceLock(),
+            new SemestersMembersGroupDirectory($semesters, $members),
         );
     }
 

@@ -19,10 +19,13 @@ use Kcms\Features\Files\Domain\Model\NodePath;
 use Kcms\Features\Files\Domain\Ports\ActivityRetentionFailure;
 use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
 use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
+use Kcms\Features\Files\Domain\Ports\GrantedDirectoriesFailure;
 use Kcms\Features\Files\Domain\Ports\GrantsOfFailure;
 use Kcms\Features\Files\Domain\Ports\InsertNodeFailure;
 use Kcms\Features\Files\Domain\Ports\NodeStore;
 use Kcms\Features\Files\Domain\Ports\PathFailure;
+use Kcms\Features\Files\Domain\Ports\ReplaceGrantsFailure;
+use Kcms\Features\Files\Domain\Ports\RevokeGroupFailure;
 use Kcms\Features\Files\Domain\Ports\UpdateNodeFailure;
 use Psr\Log\LoggerInterface;
 
@@ -289,9 +292,66 @@ final readonly class SqlNodeStore implements NodeStore
     }
 
     #[\NoDiscard]
+    public function replaceGrants(string $directoryId, array $grants, ActivityEntry $activity): ?ReplaceGrantsFailure
+    {
+        $replaced = $this->transactionally('Grants not replaced', function () use ($directoryId, $grants, $activity): bool {
+            if (!$this->execute('Grants not deleted', 'DELETE FROM files_grant WHERE directory_id = ?', [$directoryId])) {
+                return false;
+            }
+            foreach ($grants as $grant) {
+                if (!$this->execute('Grant not inserted', 'INSERT INTO files_grant (directory_id, group_ref, level) VALUES (?, ?, ?)', [$directoryId, $grant->groupRef, $grant->level->value])) {
+                    return false;
+                }
+            }
+
+            return $this->recordActivity($activity);
+        });
+
+        return $replaced ? null : ReplaceGrantsFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function grantedDirectories(string $groupRef): array|GrantedDirectoriesFailure
+    {
+        $rows = $this->fetchAll('Grants of a group not read', 'SELECT directory_id, level FROM files_grant WHERE group_ref = ?', [$groupRef]);
+        if (null === $rows) {
+            return GrantedDirectoriesFailure::DatabaseFailed;
+        }
+        $directories = [];
+        foreach ($rows as $row) {
+            $level = $this->levelOf($row);
+            if (null === $level) {
+                return GrantedDirectoriesFailure::DatabaseFailed;
+            }
+            $directories[self::string($row, 'directory_id')] = $level;
+        }
+
+        return $directories;
+    }
+
+    #[\NoDiscard]
+    public function revokeGroup(string $groupRef, array $activities): ?RevokeGroupFailure
+    {
+        $revoked = $this->transactionally('Grants of a group not revoked', function () use ($groupRef, $activities): bool {
+            if (!$this->execute('Grants of a group not deleted', 'DELETE FROM files_grant WHERE group_ref = ?', [$groupRef])) {
+                return false;
+            }
+            foreach ($activities as $activity) {
+                if (!$this->recordActivity($activity)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return $revoked ? null : RevokeGroupFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
     public function activityRetentionMonths(): ActivityRetentionFailure|int
     {
-        $rows = $this->fetchAll('Activity retention not read', 'SELECT activity_retention_months FROM files_settings WHERE id = 1');
+        $rows = $this->fetchAll('Files settings not read', 'SELECT activity_retention_months FROM files_settings WHERE id = 1');
         $months = $rows[0]['activity_retention_months'] ?? null;
         if (!is_numeric($months)) {
             if (null !== $rows) {
@@ -305,6 +365,44 @@ final readonly class SqlNodeStore implements NodeStore
     }
 
     /**
+     * Runs the work in a transaction, committed if it returns true and
+     * rolled back otherwise. Inside an open transaction it becomes a
+     * savepoint of that one (DBAL nests transactions with savepoints), so
+     * the outer transaction decides what is committed.
+     *
+     * @param string           $action what failed, for the log, such as "Grants not replaced"
+     * @param \Closure(): bool $work
+     */
+    private function transactionally(string $action, \Closure $work): bool
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error($action, ['exception' => $e]);
+
+            return false;
+        }
+
+        try {
+            if (!$work()) {
+                $this->rollBack();
+
+                return false;
+            }
+            $connection->commit();
+        } catch (DbalException $e) {
+            $this->logger->error($action, ['exception' => $e]);
+            $this->rollBack();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Adds the entry to the activity log, inside the caller's transaction.
      *
      * @return bool false if the statement failed, which is logged
@@ -313,7 +411,7 @@ final readonly class SqlNodeStore implements NodeStore
     {
         $detail = json_encode($entry->detail, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (false === $detail) {
-            throw new Unrecoverable('the detail of an activity entry holds only strings and integers, which encode as JSON');
+            throw new Unrecoverable('the detail of an activity entry holds only strings, integers, and maps of strings, which encode as JSON');
         }
 
         return $this->execute(

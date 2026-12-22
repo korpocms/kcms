@@ -338,7 +338,7 @@ final class FilesFacadeTest extends DatabaseTestCase
             }
         };
 
-        return new FilesFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->storage, $names, $lock);
+        return new FilesFacade($this->persistence, new SystemClock(), $security, new NullLogger(), $this->storage, $names, $lock, new FilesTestGroups());
     }
 
     private static function user(string $value): UserReference

@@ -6,11 +6,16 @@ namespace Kcms\Features\Files\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Features\Files\Domain\PublicApi\CrumbView;
+use Kcms\Features\Files\Domain\PublicApi\DirectoryInfoView;
 use Kcms\Features\Files\Domain\PublicApi\EntryView;
+use Kcms\Features\Files\Domain\PublicApi\GrantView;
 use Kcms\Features\Files\Domain\PublicApi\ListingView;
 use Kcms\Features\Files\Presentation\Api\Models\FilesCrumb;
+use Kcms\Features\Files\Presentation\Api\Models\FilesDirectoryInfo;
 use Kcms\Features\Files\Presentation\Api\Models\FilesEntry;
 use Kcms\Features\Files\Presentation\Api\Models\FilesErrorCode;
+use Kcms\Features\Files\Presentation\Api\Models\FilesGrant;
+use Kcms\Features\Files\Presentation\Api\Models\FilesGrantedGroup;
 use Kcms\Features\Files\Presentation\Api\Models\FilesListing;
 use Kcms\Features\Files\Presentation\Api\Models\FilesListingDirectory;
 
@@ -49,9 +54,45 @@ final class FilesModel
             $entry->name,
             $entry->mediaType,
             $entry->size,
-            $entry->updatedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+            self::time($entry->updatedAt),
             $entry->updatedBy,
         );
+    }
+
+    public static function directoryInfo(DirectoryInfoView $info): FilesDirectoryInfo
+    {
+        return new FilesDirectoryInfo(
+            self::grants($info->grants),
+            $info->canEditGrants,
+            $info->files,
+            $info->directories,
+            $info->size,
+            self::time($info->createdAt),
+            $info->createdBy,
+            self::time($info->updatedAt),
+            $info->updatedBy,
+        );
+    }
+
+    /**
+     * @param list<GrantView> $grants
+     *
+     * @return list<FilesGrant>
+     */
+    public static function grants(array $grants): array
+    {
+        return array_map(
+            static fn (GrantView $grant): FilesGrant => new FilesGrant(
+                new FilesGrantedGroup($grant->group->ref, $grant->group->name, $grant->group->kind, $grant->group->archived, $grant->group->stale),
+                $grant->level->value,
+            ),
+            $grants,
+        );
+    }
+
+    public static function unknownGroup(): Problem
+    {
+        return Problem::businessError(FilesErrorCode::UnknownGroup->value, 'A group is neither a position nor a status, or no longer exists.');
     }
 
     public static function unknownDirectory(): Problem
@@ -77,5 +118,10 @@ final class FilesModel
     public static function maintenanceInProgress(): Problem
     {
         return Problem::businessError(FilesErrorCode::MaintenanceInProgress->value, 'A backup is running; replacing files is possible again afterwards.');
+    }
+
+    private static function time(\DateTimeImmutable $time): string
+    {
+        return $time->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 }

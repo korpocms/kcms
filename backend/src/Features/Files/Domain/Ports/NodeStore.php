@@ -67,7 +67,34 @@ interface NodeStore
     public function update(Node $node, ?ActivityEntry $activity = null): ?UpdateNodeFailure;
 
     /**
-     * How many months the activity log keeps an entry (files_settings).
+     * Replaces every grant of the directory and records the change, in one
+     * transaction; inside an open transaction it joins that one.
+     *
+     * @param list<Grant> $grants
+     */
+    #[\NoDiscard]
+    public function replaceGrants(string $directoryId, array $grants, ActivityEntry $activity): ?ReplaceGrantsFailure;
+
+    /**
+     * The directories that grant the group access.
+     *
+     * @return array<string, Level>|GrantedDirectoriesFailure the level by directory ID
+     */
+    #[\NoDiscard]
+    public function grantedDirectories(string $groupRef): array|GrantedDirectoriesFailure;
+
+    /**
+     * Removes every grant to the group and records the entries, in one
+     * transaction; inside an open transaction, such as that of deleting
+     * the group, it joins that one and commits nothing itself.
+     *
+     * @param list<ActivityEntry> $activities
+     */
+    #[\NoDiscard]
+    public function revokeGroup(string $groupRef, array $activities): ?RevokeGroupFailure;
+
+    /**
+     * How many months entries of the activity log are kept.
      */
     #[\NoDiscard]
     public function activityRetentionMonths(): ActivityRetentionFailure|int;

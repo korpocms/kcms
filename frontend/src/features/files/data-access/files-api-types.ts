@@ -61,6 +61,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/files.directory.info": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Describe a directory.
+     * @description The grants of the directory, whether the caller may change them, and what the directory holds: the files and the directories directly in it that the caller may see, with the total size of those files, and who created and changed it last. Grants whose group no longer exists are stale and only listed to callers who may change the grants. Needs a session and read access to the directory.
+     */
+    readonly post: operations["v1/files.directory.info"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.grants.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Set the grants of a directory.
+     * @description Replaces every grant of the directory with the given ones and records the change in the activity log. Changing the grants of a directory needs write access to its parent; those of a root need files.manage. Only positions and statuses can be granted; a group the directory does not grant already must exist. Returns the grants as files.directory.info lists them.
+     */
+    readonly post: operations["v1/files.grants.set"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/files.groups.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Search groups to grant.
+     * @description The positions and statuses whose name contains the query, ignoring case, ordered by name, at most 20. Archived positions are left out. Needs a session.
+     */
+    readonly post: operations["v1/files.groups.search"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -76,6 +136,31 @@ export interface components {
       readonly parentId: string | null;
       readonly name: string;
     };
+    /** @description The grants of a directory and what it holds. */
+    readonly FilesDirectoryInfo: {
+      /** @description Known groups by name, stale ones last. */
+      readonly grants: readonly components["schemas"]["FilesGrant"][];
+      /** @description Whether the caller may change the grants. For display only; files.grants.set checks again. */
+      readonly canEditGrants: boolean;
+      /** @description The files directly in the directory. */
+      readonly files: number;
+      /** @description The directories directly in it that the caller may see. */
+      readonly directories: number;
+      /** @description The total size in bytes of the files directly in it. */
+      readonly size: number;
+      /** Format: date-time */
+      readonly createdAt: string;
+      /** @description The name of the person who created it. */
+      readonly createdBy: string;
+      /** Format: date-time */
+      readonly updatedAt: string;
+      /** @description The name of the person who changed it last. */
+      readonly updatedBy: string;
+    };
+    /** @description Which directory to describe. */
+    readonly FilesDirectoryInfoRequest: {
+      readonly directoryId: string;
+    };
     /** @description A directory or a file. */
     readonly FilesEntry: {
       readonly id: string;
@@ -90,6 +175,59 @@ export interface components {
       readonly updatedAt: string;
       /** @description The name of the person who changed it last. */
       readonly updatedBy: string;
+    };
+    /** @description A group's access to a directory. */
+    readonly FilesGrant: {
+      readonly group: components["schemas"]["FilesGrantedGroup"];
+      /**
+       * @description Write includes read.
+       * @enum {string}
+       */
+      readonly level: "read" | "write";
+    };
+    /** @description One grant to set. */
+    readonly FilesGrantChange: {
+      readonly groupRef: string;
+      /** @enum {string} */
+      readonly level: "read" | "write";
+    };
+    /** @description The group of a grant. */
+    readonly FilesGrantedGroup: {
+      /** @description The group reference, such as semesters.position:<id> (ADR 036). */
+      readonly ref: string;
+      /** @description The display name; empty for a stale group. */
+      readonly name: string;
+      /** @description What the group is, such as Funktion or Status; empty for a stale group. */
+      readonly kind: string;
+      /** @description Whether the group can no longer be chosen; its grant stays in effect. */
+      readonly archived: boolean;
+      /** @description Whether the group no longer exists. */
+      readonly stale: boolean;
+    };
+    /** @description The grants of a directory after a change. */
+    readonly FilesGrants: {
+      /** @description Known groups by name, stale ones last. */
+      readonly grants: readonly components["schemas"]["FilesGrant"][];
+    };
+    /** @description The new grants of a directory, which replace all of its grants. */
+    readonly FilesGrantsSetRequest: {
+      readonly directoryId: string;
+      readonly grants: readonly components["schemas"]["FilesGrantChange"][];
+    };
+    /** @description A group that can be granted. */
+    readonly FilesGroupOption: {
+      readonly ref: string;
+      readonly name: string;
+      /** @description What the group is, such as Funktion or Status. */
+      readonly kind: string;
+    };
+    /** @description What to search for. */
+    readonly FilesGroupsSearchRequest: {
+      readonly query: string;
+    };
+    /** @description The groups found. */
+    readonly FilesGroupsSearchResult: {
+      readonly groups: readonly components["schemas"]["FilesGroupOption"][];
     };
     /** @description Which directory to list. */
     readonly FilesListRequest: {
@@ -306,6 +444,105 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+    };
+  };
+  readonly "v1/files.directory.info": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesDirectoryInfoRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesDirectoryInfo"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.grants.set": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesGrantsSetRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesGrants"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+      /** @description FilesErrorCode UnknownDirectory: no directory has this ID, or the caller may not read it. UnknownGroup: a group is neither a position nor a status, or no longer exists. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/files.groups.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesGroupsSearchRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesGroupsSearchResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
     };
   };
 }

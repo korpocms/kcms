@@ -195,6 +195,27 @@ final class FilesApiTest extends DatabaseTestCase
         self::assertSame(404, $this->content('GET', '/content/files/'.$pdf['id'], '', $this->token)->status);
     }
 
+    public function testGrantsAreDescribedSetAndSearched(): void
+    {
+        $root = $this->createRoot('Bierwart');
+        $file = self::body($this->upload($root, 'Bestand.pdf', self::PDF));
+        self::assertIsString($file['id']);
+        $this->created[] = $file['id'];
+
+        $info = self::body($this->call('v1/files.directory.info', ['directoryId' => $root], $this->token));
+        self::assertSame([[], true, 1, 0, strlen(self::PDF), 'Admin', 'Admin'], [$info['grants'], $info['canEditGrants'], $info['files'], $info['directories'], $info['size'], $info['createdBy'], $info['updatedBy']]);
+
+        $groups = self::body($this->call('v1/files.groups.search', ['query' => ''], $this->token))['groups'];
+        self::assertIsArray($groups);
+
+        $member = $this->call('v1/files.grants.set', ['directoryId' => $root, 'grants' => [['groupRef' => 'members.member:1', 'level' => 'read']]], $this->token);
+        self::assertSame([422, 6], [$member->status, self::body($member)['code'] ?? null]);
+        $unknown = $this->call('v1/files.grants.set', ['directoryId' => '00000000-0000-4000-8000-00000000f11e', 'grants' => []], $this->token);
+        self::assertSame([422, 1], [$unknown->status, self::body($unknown)['code'] ?? null]);
+        self::assertSame(['grants' => []], self::body($this->call('v1/files.grants.set', ['directoryId' => $root, 'grants' => []], $this->token)));
+        self::assertSame(401, $this->call('v1/files.directory.info', ['directoryId' => $root])->status);
+    }
+
     private function createRoot(string $name): string
     {
         $root = self::body($this->call('v1/files.directory.create', ['parentId' => null, 'name' => $name.$this->suffix], $this->token));
