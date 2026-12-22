@@ -65,7 +65,7 @@ export const appMessages = defineCatalog({
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
       message:
-        "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel und die Bierfamilie.",
+        "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel, Bierfamilie und runde Geburtstage.",
       semester: "Semester",
       timeline: "Zeitstrahl",
       empty: "In diesem Semester ist noch nichts eingetragen.",
@@ -76,7 +76,9 @@ export const appMessages = defineCatalog({
       sourceEvents: "Veranstaltungen",
       sourceStatus: "Status",
       sourceBierfamilie: "Bierfamilie",
+      sourceBirthdays: "Geburtstage",
       cancelled: "Abgesagt",
+      birthday: (age: number, name: string): string => `${name} wird ${age}`,
       status: (name: string, status: string): string =>
         `${name} wird ${status}`,
       leib: (leibfux: string, leibbursch: string): string =>

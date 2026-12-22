@@ -18,6 +18,8 @@ import { InstallationFacadeProvider } from "../../features/installation/presenta
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
 import { createBierfamilieFacade } from "../../features/bierfamilie/domain/public-api/bierfamilie-facade";
 import { BierfamilieFacadeProvider } from "../../features/bierfamilie/presentation/entry/bierfamilie-facade-context";
+import { createBirthdaysFacade } from "../../features/birthdays/domain/public-api/birthdays-facade";
+import { BirthdaysFacadeProvider } from "../../features/birthdays/presentation/entry/birthdays-facade-context";
 import { createKartellverbandFacade } from "../../features/kartellverband/domain/public-api/kartellverband-facade";
 import { KartellverbandFacadeProvider } from "../../features/kartellverband/presentation/entry/kartellverband-facade-context";
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
@@ -50,6 +52,7 @@ export function composeApp(): ReactElement {
   const notfallkontakteFacade = createNotfallkontakteFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const birthdaysFacade = createBirthdaysFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
@@ -116,15 +119,17 @@ export function composeApp(): ReactElement {
                     <NotfallkontakteFacadeProvider
                       facade={notfallkontakteFacade}
                     >
-                      <SystemFacadeProvider facade={systemFacade}>
-                        <AssociationFacadeProvider facade={associationFacade}>
-                          <App
-                            router={router}
-                            queryClient={queryClient}
-                            colorScheme={colorScheme}
-                          />
-                        </AssociationFacadeProvider>
-                      </SystemFacadeProvider>
+                      <BirthdaysFacadeProvider facade={birthdaysFacade}>
+                        <SystemFacadeProvider facade={systemFacade}>
+                          <AssociationFacadeProvider facade={associationFacade}>
+                            <App
+                              router={router}
+                              queryClient={queryClient}
+                              colorScheme={colorScheme}
+                            />
+                          </AssociationFacadeProvider>
+                        </SystemFacadeProvider>
+                      </BirthdaysFacadeProvider>
                     </NotfallkontakteFacadeProvider>
                   </BierfamilieFacadeProvider>
                 </EventsFacadeProvider>

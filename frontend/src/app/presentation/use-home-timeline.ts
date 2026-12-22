@@ -4,14 +4,20 @@ import type { LifelineEntry } from "../../design-system/organisms/lifeline/org-l
 import { type ComponentProps, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useFormat } from "../../core/i18n/public-api/format";
+import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
 import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-leib-links";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
 import { appMessages } from "./messages/app-messages";
 
-type Source = "events" | "status" | "bierfamilie";
-const SOURCES: readonly Source[] = ["events", "status", "bierfamilie"];
+type Source = "events" | "status" | "bierfamilie" | "birthdays";
+const SOURCES: readonly Source[] = [
+  "events",
+  "status",
+  "bierfamilie",
+  "birthdays",
+];
 const SHOWN = "shown";
 const HIDDEN = "hidden";
 const HALF_YEAR_DAYS = 183;
@@ -31,9 +37,10 @@ export type HomeSemester =
 
 /**
  * The start page's timeline: what happened in the association during the
- * chosen semester up to today, newest first, from Events, Members, and Bierfamilie,
- * each with only what the caller may see. Without a semester, the
- * half year up to today stands in. The filter shows or hides each source.
+ * chosen semester up to today, newest first, from Events, Members,
+ * Bierfamilie, and Birthdays, each with only what the caller may see.
+ * Without a semester, the half year up to today stands in. The filter
+ * shows or hides each source.
  */
 export function useHomeTimeline(): {
   semester: HomeSemester;
@@ -60,11 +67,13 @@ export function useHomeTimeline(): {
   const occurrences = useOccurrences(from, to) ?? [];
   const statusChanges = useStatusChanges(from, to) ?? [];
   const leibLinks = useLeibLinks(from, to) ?? [];
+  const birthdays = useBirthdays(from, to) ?? [];
 
   const sourceLabel: Record<Source, string> = {
     events: messages.sourceEvents,
     status: messages.sourceStatus,
     bierfamilie: messages.sourceBierfamilie,
+    birthdays: messages.sourceBirthdays,
   };
   const entries: (Omit<LifelineEntry, "date" | "source"> & {
     day: string;
@@ -99,6 +108,15 @@ export function useHomeTimeline(): {
       href: `/app/profile/${link.leibfuxId}`,
       glyph: glyphs.link,
       tone: "neutral" as const,
+    })),
+    ...birthdays.map((birthday) => ({
+      id: `birthday-${birthday.memberId}-${birthday.date}`,
+      day: birthday.date,
+      from: "birthdays" as const,
+      title: messages.birthday(birthday.age, birthday.name),
+      href: `/app/profile/${birthday.memberId}`,
+      glyph: glyphs.cake,
+      tone: "success" as const,
     })),
   ];
 
