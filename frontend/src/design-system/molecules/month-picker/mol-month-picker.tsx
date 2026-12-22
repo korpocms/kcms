@@ -39,12 +39,14 @@ export function MolMonthPicker(props: {
         <div className={years}>
           <AtomButton
             label={props.previousYearLabel}
+            glyph={glyphs.chevronLeft}
             appearance="quiet"
             onPress={() => setShownYear(shownYear - 1)}
           />
           <AtomText text={String(shownYear)} font="label" />
           <AtomButton
             label={props.nextYearLabel}
+            glyph={glyphs.chevronRight}
             appearance="quiet"
             onPress={() => setShownYear(shownYear + 1)}
           />
