@@ -21,6 +21,7 @@ import { PositionsScreen } from "../../features/semesters/presentation/entry/pos
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
+import { profileHref } from "./navigation";
 
 const shell = getRouteApi("/shell");
 
@@ -34,6 +35,7 @@ export function ManageMembersRoute(): ReactElement {
   return (
     <MembersScreen
       selectedId={memberId}
+      profileHref={profileHref}
       onSelect={(id) => {
         void navigate({
           to: "/manage/members/$memberId",

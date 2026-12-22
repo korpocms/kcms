@@ -33,6 +33,7 @@ const loaded: MembersState = {
 
 const maxMuster: MemberDetailState = {
   kind: "existing",
+  id: "1",
   title: "Max Muster",
   firstName: "Max",
   lastName: "Muster",
@@ -82,6 +83,7 @@ const meta = preview.meta({
   },
   args: {
     state: loaded,
+    profileHref: (memberId: string) => `/app/profile/${memberId}`,
     onSelect: fn(),
     onFilterChange: fn(),
     onCreate: fn(),

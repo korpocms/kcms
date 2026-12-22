@@ -128,6 +128,7 @@ export const membersMessages = defineCatalog({
       firstName: "Vorname",
       lastName: "Nachname",
       names: "Stammdaten",
+      openProfile: "Profil öffnen",
       editNames: "Stammdaten bearbeiten",
       editGroup: (group: string): string => `${group} bearbeiten`,
       emptyValue: "Nicht angegeben",

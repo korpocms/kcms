@@ -431,6 +431,7 @@ function detailState(
   }
   return {
     kind: "existing",
+    id: member.data.id,
     title: `${member.data.firstName} ${member.data.lastName}`,
     firstName: member.data.firstName,
     lastName: member.data.lastName,

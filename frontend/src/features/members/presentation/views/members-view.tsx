@@ -134,6 +134,7 @@ export type MemberDetailState =
   | { readonly kind: "failed" }
   | {
       readonly kind: "existing";
+      readonly id: string;
       readonly title: string;
       readonly firstName: string;
       readonly lastName: string;
@@ -262,6 +263,8 @@ type Messages = (typeof membersMessages)["de-DE"];
 
 type Props = {
   state: MembersState;
+  /** The address of a member's profile page. */
+  profileHref: (memberId: string) => string;
   onSelect: (id: string) => void;
   onFilterChange: (filter: MemberFilter) => void;
   onCreate: () => void;
@@ -476,6 +479,12 @@ function detail(props: Props, messages: Messages): ReactNode {
               {
                 label: messages.members.lastName,
                 value: state.detail.lastName,
+              },
+            ]}
+            links={[
+              {
+                label: messages.members.openProfile,
+                href: props.profileHref(state.detail.id),
               },
             ]}
             action={{ label: messages.common.edit, onPress: props.onEditNames }}
