@@ -12,6 +12,7 @@ import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
+import { FilesRoute } from "./files-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
@@ -60,6 +61,8 @@ export type AppUser = {
   readonly readsTechnicalLog: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
+  /** Whether they may create Ablagen and see every one: files.manage. */
+  readonly managesFiles: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -256,6 +259,22 @@ const circularsRoute = createRoute({
   component: CircularsRoute,
 });
 
+/**
+ * The Dateiablage: the Ablagen the user may read, and the directories and
+ * files of one.
+ */
+const filesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/dateiablage",
+  component: FilesRoute,
+});
+
+const filesDirectoryRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/dateiablage/$directoryId",
+  component: FilesRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
@@ -394,6 +413,8 @@ const routeTree = rootRoute.addChildren([
     eventRoute,
     semesterRoute,
     circularsRoute,
+    filesRoute,
+    filesDirectoryRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,

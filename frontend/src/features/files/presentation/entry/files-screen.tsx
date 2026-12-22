@@ -1,0 +1,41 @@
+import type { ReactNode } from "react";
+import {
+  type FilesNavigation,
+  useFilesViewModel,
+} from "../view-models/use-files-view-model";
+import { FilesView } from "../views/files-view";
+import { useFilesFacade } from "./files-facade-context";
+
+/**
+ * The Dateiablage at the directory, or at the top without one, or missing
+ * when the directory does not exist or the user may not read it.
+ * canCreateRoot offers new Ablagen to holders of files.manage.
+ */
+export function FilesScreen(props: {
+  directoryId: string | undefined;
+  canCreateRoot: boolean;
+  navigation: FilesNavigation;
+  missing: ReactNode;
+}): ReactNode {
+  // A directory of its own starts without the uploads and the dialog of
+  // the one shown before.
+  const directoryId = props.directoryId ?? null;
+  return (
+    <Directory key={directoryId ?? ""} {...props} directoryId={directoryId} />
+  );
+}
+
+function Directory(props: {
+  directoryId: string | null;
+  canCreateRoot: boolean;
+  navigation: FilesNavigation;
+  missing: ReactNode;
+}): ReactNode {
+  const viewModel = useFilesViewModel(
+    useFilesFacade(),
+    props.directoryId,
+    props.canCreateRoot,
+    props.navigation,
+  );
+  return viewModel === "missing" ? props.missing : <FilesView {...viewModel} />;
+}

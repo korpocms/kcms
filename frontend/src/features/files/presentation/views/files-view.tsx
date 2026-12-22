@@ -1,0 +1,732 @@
+import type { ReactElement, ReactNode } from "react";
+import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import {
+  type Format,
+  useFormat,
+} from "../../../../core/i18n/public-api/format";
+import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
+import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import {
+  AtomMenu,
+  type MenuAction,
+} from "../../../../design-system/atoms/menu/atom-menu.tsx";
+import type {
+  TableColumn,
+  TableRow,
+} from "../../../../design-system/atoms/table/atom-table.tsx";
+import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
+import {
+  type UploadAreaUpload,
+  MolUploadArea,
+} from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
+import type { UploadAreaUploadState } from "../../../../design-system/molecules/upload-area/state/upload-area-state.ts";
+import { MolIconLabel } from "../../../../design-system/molecules/icon-label/mol-icon-label.tsx";
+import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
+import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
+import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
+import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
+import { filesMessages } from "../messages/files-messages";
+
+/**
+ * A directory or a file of the list. updatedAt is a UTC timestamp; a file
+ * is viewable when the browser shows it itself.
+ */
+export type FileRowItem =
+  | {
+      readonly kind: "directory";
+      readonly id: string;
+      readonly name: string;
+      readonly updatedAt: string;
+      readonly updatedBy: string;
+    }
+  | {
+      readonly kind: "file";
+      readonly id: string;
+      readonly name: string;
+      readonly updatedAt: string;
+      readonly updatedBy: string;
+      readonly size: number;
+      readonly isViewable: boolean;
+    };
+
+/**
+ * A directory on the path to the listed one, with the address of its list.
+ */
+export type FileCrumbItem = {
+  readonly name: string;
+  readonly href: string;
+};
+
+/**
+ * The column the list is sorted by, and in which direction. Directories
+ * always come before files.
+ */
+export type FilesSort = {
+  readonly column: "name" | "updatedAt" | "updatedBy" | "size";
+  readonly direction: "ascending" | "descending";
+};
+
+/**
+ * Why an upload failed: a name the directory has already, a refusal of
+ * the API, larger than uploadLimit, or another error.
+ */
+export type UploadProblem =
+  | "nameTaken"
+  | "tooLarge"
+  | "invalidName"
+  | "noSpace"
+  | "gone"
+  | "maintenance"
+  | "failed";
+
+/**
+ * A file the user chose to upload, and how its upload stands.
+ */
+export type UploadItem = {
+  readonly id: string;
+  readonly name: string;
+  readonly status:
+    | { readonly kind: "sending"; readonly fraction: number }
+    | { readonly kind: "done" }
+    | { readonly kind: "failed"; readonly problem: UploadProblem };
+};
+
+/**
+ * What is wrong with the name of a new directory or Ablage, or why it
+ * could not be created.
+ */
+export type NameProblem =
+  | "none"
+  | "missing"
+  | "taken"
+  | "invalid"
+  | "gone"
+  | "maintenance"
+  | "failed";
+
+/**
+ * What the Dateiablage shows: the Ablagen the user may read, at the top,
+ * or a directory with its path, whether the user may write in it, the
+ * largest file the host accepts, and the uploads into it. home is the
+ * address of the top, href that of the directory; list says whether there
+ * are rows.
+ */
+export type FilesState = {
+  readonly home: string;
+  readonly page:
+    | { readonly kind: "loading" }
+    | { readonly kind: "failed" }
+    | {
+        readonly kind: "roots";
+        readonly list: "empty" | "loaded";
+        readonly rows: readonly FileRowItem[];
+        readonly create: "allowed" | "denied";
+      }
+    | {
+        readonly kind: "directory";
+        readonly name: string;
+        readonly href: string;
+        readonly path: readonly FileCrumbItem[];
+        readonly access: "write" | "read";
+        readonly uploadLimit: number;
+        readonly list: "empty" | "loaded";
+        readonly rows: readonly FileRowItem[];
+        readonly uploads: readonly UploadItem[];
+      };
+  readonly sort: FilesSort;
+  readonly dialog:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "createRoot" | "createDirectory";
+        readonly name: string;
+        readonly problem: NameProblem;
+      };
+  readonly busy: ButtonState;
+};
+
+type Messages = (typeof filesMessages)["de-DE"];
+
+type Props = {
+  state: FilesState;
+  onSortChange: (sort: FilesSort) => void;
+  onOpenDirectory: (id: string) => void;
+  onViewFile: (id: string) => void;
+  onDownloadFile: (id: string) => void;
+  onUpload: (files: readonly File[]) => void;
+  onCreate: () => void;
+  onNameChange: (name: string) => void;
+  onDialogSubmit: () => void;
+  onDialogClose: () => void;
+};
+
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+/** The keys of a row's cells, one per column. */
+const CELLS = {
+  name: "name",
+  updatedAt: "updatedAt",
+  updatedBy: "updatedBy",
+  size: "size",
+  actions: "actions",
+} as const;
+
+/**
+ * The Dateiablage: the Ablagen the user may read, or the directories and
+ * files of one, with uploads by button or by dropping files on the list,
+ * and the dialog that creates a directory.
+ */
+export function FilesView(props: Props): ReactElement {
+  const messages = useMessages(filesMessages);
+  const format = useFormat();
+  const page = props.state.page;
+  switch (page.kind) {
+    case "loading":
+      return (
+        <TemplateCollection
+          header={<OrgPageHeader title={messages.title} />}
+          content={
+            <OrgDataTable
+              label={messages.title}
+              columns={columns(messages)}
+              rows={[]}
+              state="loading"
+              loadingLabel={messages.loading}
+              empty={null}
+            />
+          }
+        />
+      );
+    case "failed":
+      return (
+        <TemplateCollection
+          header={<OrgPageHeader title={messages.title} />}
+          content={<MolNotice tone="danger" text={messages.loadFailed} />}
+        />
+      );
+    case "roots":
+      return (
+        <TemplateCollection
+          header={
+            <OrgPageHeader
+              title={messages.title}
+              primaryAction={rootAction(page.create, props, messages)}
+            />
+          }
+          content={
+            <>
+              {table(
+                messages.title,
+                page.list,
+                page.rows,
+                rootsEmpty(page.create, props, messages),
+                props,
+                messages,
+                format,
+              )}
+              {dialog(props, messages)}
+            </>
+          }
+        />
+      );
+    case "directory": {
+      const limit = megabytes(page.uploadLimit, format);
+      return (
+        <TemplateCollection
+          header={
+            <OrgPageHeader
+              title={page.name}
+              breadcrumbs={{
+                label: messages.path,
+                items: crumbs(props.state.home, page, messages),
+              }}
+            />
+          }
+          content={
+            <>
+              <MolUploadArea
+                uploadLabel={messages.upload.button}
+                prompt={messages.upload.prompt}
+                dropPrompt={messages.upload.dropPrompt}
+                hint={messages.upload.limit(limit)}
+                disabledHint={messages.directory.readOnly}
+                uploadsLabel={messages.upload.list}
+                state={dropZoneState(page.access)}
+                onAdd={props.onUpload}
+                actions={[
+                  {
+                    label: messages.directory.create,
+                    onPress: props.onCreate,
+                  },
+                ]}
+                uploads={page.uploads.map((upload) =>
+                  uploadEntry(upload, limit, messages),
+                )}
+              >
+                {table(
+                  messages.contents(page.name),
+                  page.list,
+                  page.rows,
+                  directoryEmpty(page.access, messages),
+                  props,
+                  messages,
+                  format,
+                )}
+              </MolUploadArea>
+              {dialog(props, messages)}
+            </>
+          }
+        />
+      );
+    }
+  }
+}
+
+function columns(messages: Messages): readonly TableColumn[] {
+  return [
+    { id: "name", label: messages.columns.name, isSortable: true },
+    { id: "updatedAt", label: messages.columns.updatedAt, isSortable: true },
+    { id: "updatedBy", label: messages.columns.updatedBy, isSortable: true },
+    {
+      id: "size",
+      label: messages.columns.size,
+      align: "end",
+      isSortable: true,
+    },
+    { id: "actions", label: messages.columns.actions, align: "end" },
+  ];
+}
+
+function table(
+  label: string,
+  list: "empty" | "loaded",
+  rows: readonly FileRowItem[],
+  empty: ReactNode,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement {
+  return (
+    <OrgDataTable
+      label={label}
+      columns={columns(messages)}
+      rows={rows.map((row) => tableRow(row, props, messages, format))}
+      state={list}
+      loadingLabel={messages.loading}
+      empty={empty}
+      sort={props.state.sort}
+      onSortChange={(sort) =>
+        props.onSortChange({
+          column: sortColumn(sort.column),
+          direction: sort.direction,
+        })
+      }
+      onRowAction={(id) => rowAction(rows, id, props)}
+    />
+  );
+}
+
+function sortColumn(column: string): FilesSort["column"] {
+  switch (column) {
+    case "updatedAt":
+      return "updatedAt";
+    case "updatedBy":
+      return "updatedBy";
+    case "size":
+      return "size";
+  }
+  return "name";
+}
+
+function tableRow(
+  row: FileRowItem,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): TableRow {
+  return {
+    id: row.id,
+    cells: [
+      <MolIconLabel
+        key={CELLS.name}
+        glyph={glyph(row)}
+        label={row.name}
+        iconLabel={kindLabel(row, messages)}
+      />,
+      <AtomText
+        key={CELLS.updatedAt}
+        text={format.dateTime(new Date(row.updatedAt), "short")}
+        font="body"
+        color="muted"
+      />,
+      <AtomText
+        key={CELLS.updatedBy}
+        text={row.updatedBy}
+        font="body"
+        color="muted"
+      />,
+      <AtomText
+        key={CELLS.size}
+        text={size(row, messages, format)}
+        font="body"
+        color="muted"
+      />,
+      <AtomMenu
+        key={CELLS.actions}
+        label={messages.rowActions(row.name)}
+        groups={[menuActions(row, props, messages)]}
+      />,
+    ],
+  };
+}
+
+function glyph(row: FileRowItem): IconGlyph {
+  switch (row.kind) {
+    case "directory":
+      return glyphs.folder;
+    case "file":
+      return glyphs.document;
+  }
+}
+
+function kindLabel(row: FileRowItem, messages: Messages): string {
+  switch (row.kind) {
+    case "directory":
+      return messages.folder;
+    case "file":
+      return messages.file;
+  }
+}
+
+function menuActions(
+  row: FileRowItem,
+  props: Props,
+  messages: Messages,
+): readonly MenuAction[] {
+  const download: MenuAction = {
+    id: "download",
+    label: messages.download,
+    onAction: () => props.onDownloadFile(row.id),
+  };
+  switch (row.kind) {
+    case "directory":
+      return [
+        {
+          id: "open",
+          label: messages.open,
+          onAction: () => props.onOpenDirectory(row.id),
+        },
+      ];
+    case "file":
+      switch (row.isViewable) {
+        case true:
+          return [
+            {
+              id: "view",
+              label: messages.openInBrowser,
+              onAction: () => props.onViewFile(row.id),
+            },
+            download,
+          ];
+        case false:
+          return [download];
+      }
+  }
+}
+
+/**
+ * Pressing a row opens a directory, shows a file the browser can show,
+ * and downloads every other file.
+ */
+function rowAction(
+  rows: readonly FileRowItem[],
+  id: string,
+  props: Props,
+): void {
+  for (const row of rows.filter((candidate) => candidate.id === id)) {
+    switch (row.kind) {
+      case "directory":
+        props.onOpenDirectory(row.id);
+        break;
+      case "file":
+        switch (row.isViewable) {
+          case true:
+            props.onViewFile(row.id);
+            break;
+          case false:
+            props.onDownloadFile(row.id);
+            break;
+        }
+        break;
+    }
+  }
+}
+
+/**
+ * The size in bytes, KB, MB, or GB, with one decimal above a megabyte;
+ * a directory has none.
+ */
+function size(row: FileRowItem, messages: Messages, format: Format): string {
+  switch (row.kind) {
+    case "directory":
+      return messages.noSize;
+    case "file":
+      return fileSize(row.size, messages, format);
+  }
+}
+
+function fileSize(bytes: number, messages: Messages, format: Format): string {
+  const unit = [
+    { below: 1024, divisor: 1, text: messages.size.bytes, decimals: 0 },
+    {
+      below: BYTES_PER_MEGABYTE,
+      divisor: 1024,
+      text: messages.size.kilobytes,
+      decimals: 0,
+    },
+    {
+      below: BYTES_PER_MEGABYTE * 1024,
+      divisor: BYTES_PER_MEGABYTE,
+      text: messages.size.megabytes,
+      decimals: 1,
+    },
+    {
+      below: Number.POSITIVE_INFINITY,
+      divisor: BYTES_PER_MEGABYTE * 1024,
+      text: messages.size.gigabytes,
+      decimals: 1,
+    },
+  ].filter((candidate) => bytes < candidate.below);
+  return unit
+    .slice(0, 1)
+    .map(({ divisor, text, decimals }) =>
+      text(format.number(round(bytes / divisor, decimals))),
+    )
+    .join("");
+}
+
+function round(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+function megabytes(bytes: number, format: Format): string {
+  return format.number(round(bytes / BYTES_PER_MEGABYTE, 0));
+}
+
+function crumbs(
+  home: string,
+  page: Extract<FilesState["page"], { kind: "directory" }>,
+  messages: Messages,
+): readonly BreadcrumbsItem[] {
+  return [
+    { label: messages.title, href: home },
+    ...page.path.map((crumb) => ({ label: crumb.name, href: crumb.href })),
+    { label: page.name, href: page.href },
+  ];
+}
+
+function rootAction(
+  create: "allowed" | "denied",
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (create) {
+    case "allowed":
+      return { label: messages.roots.create, onPress: props.onCreate };
+    case "denied":
+      return undefined;
+  }
+}
+
+function rootsEmpty(
+  create: "allowed" | "denied",
+  props: Props,
+  messages: Messages,
+): ReactElement {
+  return (
+    <OrgEmptyState
+      glyph={glyphs.folder}
+      title={messages.roots.emptyTitle}
+      message={messages.roots.emptyMessage}
+      action={rootAction(create, props, messages)}
+    />
+  );
+}
+
+function directoryEmpty(
+  access: "write" | "read",
+  messages: Messages,
+): ReactElement {
+  switch (access) {
+    case "write":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.folder}
+          title={messages.directory.emptyTitle}
+          message={messages.directory.emptyMessage}
+        />
+      );
+    case "read":
+      return (
+        <OrgEmptyState
+          glyph={glyphs.folder}
+          title={messages.directory.emptyTitle}
+          message={messages.directory.emptyReadOnlyMessage}
+        />
+      );
+  }
+}
+
+function dropZoneState(access: "write" | "read"): "enabled" | "disabled" {
+  switch (access) {
+    case "write":
+      return "enabled";
+    case "read":
+      return "disabled";
+  }
+}
+
+function uploadEntry(
+  upload: UploadItem,
+  limit: string,
+  messages: Messages,
+): UploadAreaUpload {
+  return {
+    id: upload.id,
+    name: upload.name,
+    status: uploadStatus(upload.status, limit, messages),
+  };
+}
+
+function uploadStatus(
+  status: UploadItem["status"],
+  limit: string,
+  messages: Messages,
+): UploadAreaUploadState {
+  switch (status.kind) {
+    case "sending":
+      return status;
+    case "done":
+      return { kind: "done", text: messages.upload.done };
+    case "failed":
+      return {
+        kind: "failed",
+        text: uploadProblem(status.problem, limit, messages),
+      };
+  }
+}
+
+function uploadProblem(
+  problem: UploadProblem,
+  limit: string,
+  messages: Messages,
+): string {
+  switch (problem) {
+    case "nameTaken":
+      return messages.upload.nameTaken;
+    case "tooLarge":
+      return messages.upload.tooLarge(limit);
+    case "invalidName":
+      return messages.upload.invalidName;
+    case "noSpace":
+      return messages.upload.noSpace;
+    case "gone":
+      return messages.upload.gone;
+    case "maintenance":
+      return messages.upload.maintenance;
+    case "failed":
+      return messages.upload.failed;
+  }
+}
+
+function dialog(props: Props, messages: Messages): ReactNode {
+  const state = props.state;
+  switch (state.dialog.kind) {
+    case "none":
+      return null;
+    case "createRoot":
+      return createDialog(
+        messages.roots.createTitle,
+        state.dialog,
+        props,
+        messages,
+      );
+    case "createDirectory":
+      return createDialog(
+        messages.directory.createTitle,
+        state.dialog,
+        props,
+        messages,
+      );
+  }
+}
+
+function createDialog(
+  title: string,
+  form: { readonly name: string; readonly problem: NameProblem },
+  props: Props,
+  messages: Messages,
+): ReactElement {
+  return (
+    <OrgEditDialog
+      isOpen={true}
+      title={title}
+      notice={dialogNotice(form.problem, messages)}
+      fields={
+        <MolTextField
+          label={messages.form.name}
+          value={form.name}
+          onChange={props.onNameChange}
+          autoComplete="off"
+          isRequired={true}
+          error={nameError(form.problem, messages)}
+        />
+      }
+      submitLabel={messages.form.create}
+      cancelLabel={messages.form.cancel}
+      submitState={props.state.busy}
+      onSubmit={props.onDialogSubmit}
+      onClose={props.onDialogClose}
+    />
+  );
+}
+
+function nameError(
+  problem: NameProblem,
+  messages: Messages,
+): string | undefined {
+  switch (problem) {
+    case "missing":
+      return messages.form.nameMissing;
+    case "taken":
+      return messages.form.nameTaken;
+    case "invalid":
+      return messages.form.invalidName;
+    case "none":
+    case "gone":
+    case "maintenance":
+    case "failed":
+      return undefined;
+  }
+}
+
+function dialogNotice(problem: NameProblem, messages: Messages): ReactNode {
+  switch (problem) {
+    case "gone":
+      return <MolNotice tone="danger" text={messages.form.refused} />;
+    case "maintenance":
+      return <MolNotice tone="danger" text={messages.form.maintenance} />;
+    case "failed":
+      return <MolNotice tone="danger" text={messages.form.failed} />;
+    case "none":
+    case "missing":
+    case "taken":
+    case "invalid":
+      return null;
+  }
+}

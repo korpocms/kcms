@@ -1,0 +1,388 @@
+import { expect, fn, userEvent, within } from "storybook/test";
+import preview from "../../../../../.storybook/preview";
+import { type FileRowItem, type FilesState, FilesView } from "./files-view";
+
+const rows: readonly FileRowItem[] = [
+  {
+    kind: "directory",
+    id: "d-1",
+    name: "Belege Brauerei",
+    updatedAt: "2026-11-14T09:12:00Z",
+    updatedBy: "Jonas Keller",
+  },
+  {
+    kind: "directory",
+    id: "d-2",
+    name: "Leergut",
+    updatedAt: "2026-10-02T17:40:00Z",
+    updatedBy: "Lukas Brandt",
+  },
+  {
+    kind: "file",
+    id: "f-1",
+    name: "Bierrechnung_Januar.pdf",
+    updatedAt: "2026-02-03T10:00:00Z",
+    updatedBy: "Lukas Brandt",
+    size: 188_416,
+    isViewable: true,
+  },
+  {
+    kind: "file",
+    id: "f-2",
+    name: "Bestandsliste_Keller.xlsx",
+    updatedAt: "2026-11-18T20:15:00Z",
+    updatedBy: "Jonas Keller",
+    size: 43_008,
+    isViewable: false,
+  },
+  {
+    kind: "file",
+    id: "f-3",
+    name: "Strichliste_Vorlage.pdf",
+    updatedAt: "2026-05-15T08:30:00Z",
+    updatedBy: "Lukas Brandt",
+    size: 5_452_595,
+    isViewable: true,
+  },
+];
+
+const roots: readonly FileRowItem[] = [
+  {
+    kind: "directory",
+    id: "r-1",
+    name: "Bierwart",
+    updatedAt: "2026-11-18T20:15:00Z",
+    updatedBy: "Jonas Keller",
+  },
+  {
+    kind: "directory",
+    id: "r-2",
+    name: "Kassenwart",
+    updatedAt: "2026-09-30T12:00:00Z",
+    updatedBy: "Anna Schulz",
+  },
+];
+
+const directory: FilesState = {
+  home: "/app/dateiablage",
+  page: {
+    kind: "directory",
+    name: "2026",
+    href: "/app/dateiablage/d-2026",
+    path: [{ name: "Bierwart", href: "/app/dateiablage/r-1" }],
+    access: "write",
+    uploadLimit: 64 * 1024 * 1024,
+    list: "loaded",
+    rows,
+    uploads: [],
+  },
+  sort: { column: "name", direction: "ascending" },
+  dialog: { kind: "none" },
+  busy: "enabled",
+};
+
+const directoryPage = directory.page as Extract<
+  FilesState["page"],
+  { kind: "directory" }
+>;
+
+const meta = preview.meta({
+  title: "Features/Files/Files",
+  component: FilesView,
+  parameters: {
+    layout: "fullscreen",
+    screenshot: { widths: [390, 1280] },
+  },
+  args: {
+    state: directory,
+    onSortChange: fn(),
+    onOpenDirectory: fn(),
+    onViewFile: fn(),
+    onDownloadFile: fn(),
+    onUpload: fn(),
+    onCreate: fn(),
+    onNameChange: fn(),
+    onDialogSubmit: fn(),
+    onDialogClose: fn(),
+  },
+});
+
+export const Directory = meta.story({
+  play: async ({ args, canvas }) => {
+    const [trail] = canvas.getAllByRole("list", { name: "Pfad" });
+    await expect(
+      within(trail).getByRole("link", { name: "Dateiablage" }),
+    ).toHaveAttribute("href", "/app/dateiablage");
+    const [size] = canvas.getAllByRole("columnheader", { name: /Größe/ });
+    await userEvent.click(size);
+    await expect(args.onSortChange).toHaveBeenCalledWith({
+      column: "size",
+      direction: "ascending",
+    });
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Bierrechnung_Januar.pdf",
+    });
+    await userEvent.click(actions);
+    const menu = within(canvas.getAllByRole("menu")[0] ?? actions);
+    await expect(
+      menu.getByRole("menuitem", { name: "Im Browser öffnen" }),
+    ).toBeVisible();
+    await userEvent.click(
+      menu.getByRole("menuitem", { name: "Herunterladen" }),
+    );
+    await expect(args.onDownloadFile).toHaveBeenCalledWith("f-1");
+  },
+});
+
+export const OpenDirectory = meta.story({
+  play: async ({ args, canvas }) => {
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Leergut",
+    });
+    await userEvent.click(actions);
+    const [open] = canvas.getAllByRole("menuitem", { name: "Öffnen" });
+    await userEvent.click(open);
+    await expect(args.onOpenDirectory).toHaveBeenCalledWith("d-2");
+  },
+});
+
+export const DownloadOnly = meta.story({
+  play: async ({ canvas }) => {
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Bestandsliste_Keller.xlsx",
+    });
+    await userEvent.click(actions);
+    await expect(
+      canvas.queryAllByRole("menuitem", { name: "Im Browser öffnen" }),
+    ).toEqual([]);
+    await expect(
+      canvas.getAllByRole("menuitem", { name: "Herunterladen" }),
+    ).toHaveLength(1);
+  },
+});
+
+export const DropFiles = meta.story({
+  play: async ({ args, canvas }) => {
+    // Fired as the browser does; fireEvent would replace the DataTransfer
+    // with an empty one.
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["%PDF"], "Protokoll.pdf"));
+    const [cell] = canvas.getAllByText("Leergut");
+    for (const type of ["dragenter", "drop"]) {
+      cell.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    }
+    await expect(args.onUpload).toHaveBeenCalledWith([
+      expect.objectContaining({ name: "Protokoll.pdf" }),
+    ]);
+  },
+});
+
+export const ReadOnly = meta.story({
+  args: {
+    state: { ...directory, page: { ...directoryPage, access: "read" } },
+  },
+  play: async ({ canvas }) => {
+    for (const control of [
+      ...canvas.getAllByRole("button", { name: "Neuer Ordner" }),
+      ...canvas.getAllByLabelText("Hochladen"),
+    ]) {
+      await expect(control).toBeDisabled();
+    }
+    await expect(
+      canvas.getAllByText(
+        "Nur Lesezugriff. Hochladen und Ändern ist hier nicht möglich.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+export const EmptyFolder = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { ...directoryPage, list: "empty", rows: [] },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Dieser Ordner ist leer")[0],
+    ).toBeVisible();
+  },
+});
+
+export const EmptyReadOnlyFolder = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { ...directoryPage, access: "read", list: "empty", rows: [] },
+    },
+  },
+});
+
+export const Uploading = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: {
+        ...directoryPage,
+        uploads: [
+          {
+            id: "1",
+            name: "Protokoll_Convent.pdf",
+            status: { kind: "done" },
+          },
+          {
+            id: "2",
+            name: "Kassenbericht_WS26.xlsx",
+            status: { kind: "sending", fraction: 0.35 },
+          },
+          {
+            id: "3",
+            name: "Fotos_Stiftungsfest.zip",
+            status: { kind: "sending", fraction: 0 },
+          },
+        ],
+      },
+    },
+  },
+});
+
+export const UploadErrors = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: {
+        ...directoryPage,
+        uploads: [
+          {
+            id: "1",
+            name: "Bierrechnung_Januar.pdf",
+            status: { kind: "failed", problem: "nameTaken" },
+          },
+          {
+            id: "2",
+            name: "Video_Kneipe.mov",
+            status: { kind: "failed", problem: "tooLarge" },
+          },
+          {
+            id: "3",
+            name: "con:fig.txt",
+            status: { kind: "failed", problem: "invalidName" },
+          },
+          {
+            id: "4",
+            name: "Archiv.zip",
+            status: { kind: "failed", problem: "noSpace" },
+          },
+          {
+            id: "5",
+            name: "Liste.pdf",
+            status: { kind: "failed", problem: "failed" },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Eine Datei mit diesem Namen gibt es hier schon.")[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByText("Die Datei ist größer als 64 MB.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const Roots = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { kind: "roots", list: "loaded", rows: roots, create: "denied" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Neue Ablage" }),
+    ).toEqual([]);
+    await expect(canvas.queryAllByRole("list", { name: "Pfad" })).toEqual([]);
+  },
+});
+
+export const RootsForManagers = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { kind: "roots", list: "loaded", rows: roots, create: "allowed" },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [create] = canvas.getAllByRole("button", { name: "Neue Ablage" });
+    await userEvent.click(create);
+    await expect(args.onCreate).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const NoAccess = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { kind: "roots", list: "empty", rows: [], create: "denied" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Du hast noch keinen Zugriff auf eine Ablage.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const FirstAblage = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { kind: "roots", list: "empty", rows: [], create: "allowed" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Neue Ablage" }).length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+export const NewFolder = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...directory,
+      dialog: { kind: "createDirectory", name: "Belege", problem: "taken" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    await expect(
+      dialog.getAllByText("Diesen Namen gibt es hier schon.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const NewAblage = meta.story({
+  parameters: { overlay: true },
+  args: {
+    state: {
+      ...directory,
+      page: { kind: "roots", list: "loaded", rows: roots, create: "allowed" },
+      dialog: { kind: "createRoot", name: "", problem: "none" },
+    },
+  },
+});
+
+export const Loading = meta.story({
+  args: { state: { ...directory, page: { kind: "loading" } } },
+});
+
+export const Failed = meta.story({
+  args: { state: { ...directory, page: { kind: "failed" } } },
+});

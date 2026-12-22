@@ -257,6 +257,49 @@ test("an accepted request activates its account through the mailed link", async 
   await applicantContext.close();
 });
 
+test("the administrator shares a PDF in the Dateiablage", async ({ page }) => {
+  await page.goto("/app/login");
+  await logIn(page);
+  await page.getByRole("link", { name: "Dateiablage" }).click();
+  await expect(page).toHaveURL(/\/app\/dateiablage$/);
+
+  await page.getByRole("button", { name: "Neue Ablage" }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Vorstand");
+  await page.getByRole("button", { name: "Anlegen" }).click();
+  await page.getByRole("row").filter({ hasText: "Vorstand" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Vorstand" }),
+  ).toBeVisible();
+
+  // The upload button is the file input itself.
+  await page.getByRole("button", { name: "Hochladen" }).setInputFiles({
+    name: "Convent.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n"),
+  });
+  await expect(
+    page.getByRole("row").filter({ hasText: "Convent.pdf" }),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Aktionen für Convent.pdf" }).click();
+  await page.getByRole("menuitem", { name: "Im Browser öffnen" }).click();
+  const opened = await popup;
+  // The new tab starts blank and then loads the file.
+  await opened.waitForURL(/\/content\/files\/[0-9a-f-]{36}\/Convent\.pdf$/);
+  const response = await page.request.get(opened.url());
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["content-disposition"]).toMatch(/^inline/);
+  await opened.close();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Aktionen für Convent.pdf" }).click();
+  await page.getByRole("menuitem", { name: "Herunterladen" }).click();
+  expect((await download).suggestedFilename()).toBe("Convent.pdf");
+});
+
 /**
  * The code of the setup code file, which the first status request of the
  * setup writes. An administrator reads it through FTP.
