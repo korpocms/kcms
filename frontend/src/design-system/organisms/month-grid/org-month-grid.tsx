@@ -7,9 +7,12 @@ import {
   blank,
   cell,
   chipList,
+  dayHead,
   dayList,
   grid,
+  holidayName,
   today,
+  todayCell,
   weekday,
   weekdays,
 } from "./org-month-grid.css.ts";
@@ -21,8 +24,10 @@ import {
 export type MonthGridChip = {
   readonly id: string;
   readonly label: string;
+  readonly meta?: string;
   readonly href?: string;
   readonly tone: ChipToneRole;
+  readonly isAllDay?: boolean;
   readonly isStruck?: boolean;
   readonly isMuted?: boolean;
   readonly onOpen?: () => void;
@@ -38,9 +43,11 @@ export type MonthGridDay = {
 
 /**
  * A month as a calendar grid, weeks from Monday, at least as high as the
- * screen. Days that days leaves out are empty; today, YYYY-MM-DD, is
+ * screen, filled up to whole weeks with the neighbouring months' dates,
+ * shown faintly. Days that days leaves out are empty; today, YYYY-MM-DD, is
  * marked. weekdayNames are the seven column headings from Monday. month
  * counts from 1; label names the grid, such as "Dezember 2026".
+ * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
  */
 export function OrgMonthGrid(props: {
   label: string;
@@ -49,10 +56,15 @@ export function OrgMonthGrid(props: {
   weekdayNames: readonly string[];
   days: readonly MonthGridDay[];
   today?: string;
+  holidays?: ReadonlyMap<string, string>;
 }): ReactElement {
   const first = new Date(Date.UTC(props.year, props.month - 1, 1));
   const leading = (first.getUTCDay() + 6) % 7;
   const length = new Date(Date.UTC(props.year, props.month, 0)).getUTCDate();
+  const previousLength = new Date(
+    Date.UTC(props.year, props.month - 1, 0),
+  ).getUTCDate();
+  const trailing = (7 - ((leading + length) % 7)) % 7;
   const prefix = `${props.year}-${String(props.month).padStart(2, "0")}-`;
   const chipsOf = new Map(props.days.map((day) => [day.date, day.chips]));
   return (
@@ -65,33 +77,42 @@ export function OrgMonthGrid(props: {
         ))}
       </div>
       <ol className={dayList} aria-label={props.label}>
-        {Array.from({ length: leading }, (_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: blank cells have no identity.
-          <li key={`blank-${index}`} className={blank} aria-hidden={true} />
-        ))}
+        {Array.from({ length: leading }, (_, index) =>
+          outsideDay(`before-${index}`, previousLength - leading + index + 1),
+        )}
         {Array.from({ length }, (_, index) => {
           const date = `${prefix}${String(index + 1).padStart(2, "0")}`;
           const isToday = date === props.today;
+          const holiday = props.holidays?.get(date);
           return (
             <li
               key={date}
-              className={cell}
+              className={`${cell} ${isToday ? todayCell : ""}`}
               aria-current={isToday ? "date" : undefined}
             >
-              <div className={isToday ? today : undefined}>
-                <AtomText
-                  text={String(index + 1)}
-                  font="label"
-                  color={isToday ? "primary" : "muted"}
-                />
+              <div className={dayHead}>
+                <div className={isToday ? today : undefined}>
+                  <AtomText
+                    text={String(index + 1)}
+                    font="label"
+                    color={isToday ? "primary" : "muted"}
+                  />
+                </div>
+                {holiday !== undefined && (
+                  <div className={holidayName} title={holiday}>
+                    <AtomText text={holiday} font="body-small" color="muted" />
+                  </div>
+                )}
               </div>
               <ul className={chipList}>
                 {(chipsOf.get(date) ?? []).map((chip) => (
                   <li key={chip.id} onClickCapture={openInPlace(chip.onOpen)}>
                     <AtomChip
                       label={chip.label}
+                      meta={chip.meta}
                       href={chip.href}
                       tone={chip.tone}
+                      isAllDay={chip.isAllDay}
                       isStruck={chip.isStruck}
                       isMuted={chip.isMuted}
                     />
@@ -101,7 +122,19 @@ export function OrgMonthGrid(props: {
             </li>
           );
         })}
+        {Array.from({ length: trailing }, (_, index) =>
+          outsideDay(`after-${index}`, index + 1),
+        )}
       </ol>
     </div>
+  );
+}
+
+/** A day of the previous or next month, filling up a week. */
+function outsideDay(key: string, day: number): ReactElement {
+  return (
+    <li key={key} className={blank} aria-hidden={true}>
+      <AtomText text={String(day)} font="label" color="faint" />
+    </li>
   );
 }

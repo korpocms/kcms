@@ -83,6 +83,25 @@ final class ApiRouterTest extends TestCase
         self::assertSame(413, $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, bodyTooLarge: true))->status);
     }
 
+    public function testUploadsPassTheOriginCheckToo(): void
+    {
+        $multipart = ['content-type' => 'multipart/form-data; boundary=x'];
+        $foreign = new Request('POST', '/api/v1/members.photo.upload', ['host' => 'verein.example', 'origin' => 'https://evil.example', ...$multipart]);
+        $own = new Request('POST', '/api/v1/members.photo.upload', [...self::SAME_ORIGIN, ...$multipart]);
+
+        self::assertSame(403, $this->router()->handle($foreign)->status);
+        self::assertSame(0, $this->authenticator->calls);
+        self::assertSame(200, $this->router()->handle($own)->status);
+        self::assertSame(1, $this->authenticator->calls);
+    }
+
+    public function testMultipartRequestsReachOnlyUploads(): void
+    {
+        $response = $this->router()->handle(new Request('POST', '/api/v1/members.get', [...self::SAME_ORIGIN, 'content-type' => 'multipart/form-data; boundary=x']));
+
+        self::assertSame(415, $response->status);
+    }
+
     public function testProblemsReturnedByControllersAreSent(): void
     {
         $response = $this->router()->handle(new Request('POST', '/api/v1/members.update', self::SAME_ORIGIN, '{}'));
@@ -103,6 +122,7 @@ final class ApiRouterTest extends TestCase
         $operations = new OperationRegistry();
         $operations->register('v1/members.get', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['id' => 'm-1'])));
         $operations->register('v1/members.update', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Problem::businessError(7, 'Member is locked.')->toResponse()));
+        $operations->register('v1/members.photo.upload', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => Response::json(['uploaded' => true])), upload: true);
         $operations->register('v1/members.delete', static fn (): OperationHandler => new CallbackHandler(static fn (): Response => throw new \RuntimeException('SQLSTATE[42S02] table missing')));
 
         return new ApiRouter(

@@ -15,9 +15,9 @@ export const semestersMessages = defineCatalog({
       removed: "Entfernt.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
-      invalidPeriod:
-        "Das Semester endet vor seinem Beginn oder überschneidet sich mit einem anderen Semester.",
+      startTaken: "An diesem Tag beginnt schon ein anderes Semester.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+      close: "Schließen",
       ownCharge: "Die eigene Charge kann nur jemand anderes dechargieren.",
       save: "Speichern",
       cancel: "Abbrechen",
@@ -38,7 +38,7 @@ export const semestersMessages = defineCatalog({
     semesters: {
       title: "Semester",
       description:
-        "Semester mit Beginn und Ende, und wer darin welche Funktion innehat.",
+        "Semester mit ihrem Beginn, und wer darin welche Funktion innehat. Ein Semester dauert bis zum Beginn des nächsten.",
       list: "Semester",
       empty: "Noch keine Semester.",
       emptyTitle: "Noch keine Semester",
@@ -51,10 +51,12 @@ export const semestersMessages = defineCatalog({
       currentShort: "Aktuell",
       period: "Zeitraum",
       startsOn: "Beginn",
-      endsOn: "Ende",
+      startsOnHint:
+        "Das Semester dauert bis zum Beginn des nächsten; das vorige endet am Tag davor.",
       dateInvalid: "Bitte gib ein vollständiges Datum an.",
       periodText: (startsOn: string, endsOn: string): string =>
         `${startsOn} bis ${endsOn}`,
+      open: "offen",
       delete: "Semester löschen",
       deleteHint:
         "Lässt sich nur löschen, solange darin keine Funktion besetzt ist.",
@@ -93,6 +95,7 @@ export const semestersMessages = defineCatalog({
       description:
         "Die Funktionen, die Mitglieder in einem Semester innehaben können, in ihrer Reihenfolge.",
       list: "Funktionen, zum Sortieren ziehen",
+      order: "Reihenfolge",
       empty: "Noch keine Funktionen.",
       emptyTitle: "Noch keine Funktionen",
       emptyMessage:
@@ -131,7 +134,23 @@ export const semestersMessages = defineCatalog({
       deleteDescription: (name: string): string =>
         `„${name}“ wird gelöscht. Das lässt sich nicht rückgängig machen.`,
       permissionsDescription:
-        "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen.",
+        "Wer diese Funktion im aktuellen Semester innehat, erhält diese Rechte zusätzlich zu den Rechten aus Status und anderen Funktionen. Während der Übergabezeit rund um den Semesterwechsel haben sie die bisherigen und die neuen Funktionsträger.",
+    },
+    settings: {
+      title: "Semester",
+      description:
+        "Wie lange die Rechte einer Funktion beim Semesterwechsel übergeben werden.",
+      loading: "Die Einstellungen der Semester werden geladen …",
+      loadFailed:
+        "Die Einstellungen der Semester konnten nicht geladen werden.",
+      handoverDays: "Übergabezeit in Tagen",
+      handoverHint:
+        "So viele Tage vor und nach dem Semesterwechsel haben die bisherigen und die neuen Funktionsträger beide die Rechte ihrer Funktion, etwa damit der alte Kassenwart die Bücher abschließen kann. 28 Tage sind 4 Wochen; 0 übergibt genau am ersten Tag des Semesters.",
+      handoverInvalid: "Gib eine ganze Zahl von 0 bis 90 an.",
+      rejected: "Bitte prüfe die markierten Angaben.",
+      saveFailed: "Das Speichern hat nicht geklappt. Bitte versuche es erneut.",
+      save: "Speichern",
+      saved: "Die Übergabezeit ist gespeichert.",
     },
   },
 });

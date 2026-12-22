@@ -14,7 +14,7 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
     public function __construct(
         public string $semesterName,
         public string $startsOn,
-        public string $endsOn,
+        public ?string $endsOn,
         public string $positionId,
         public string $positionName,
         public bool $isCharge,

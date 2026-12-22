@@ -42,3 +42,11 @@ export const Medium: Story = {
 export const Small: Story = {
   args: { size: "s" },
 };
+
+/** Fills a square box, as at the edge of a card. */
+export const Fill: Story = {
+  args: { size: "fill" },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent(/HN/);
+  },
+};

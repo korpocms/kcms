@@ -101,6 +101,28 @@ final class CalendarTest extends TestCase
         self::assertStringContainsString("EXDATE;TZID=Europe/Berlin:20270331T200000\r\n", $feed);
     }
 
+    public function testACancelledDateIsACancelledCopyOfThatDateAtItsLocalTime(): void
+    {
+        // The series starts in winter time; the cancelled date is in summer time.
+        $stammtisch = EventFixtures::event('2027-03-17 19:00:00', '2027-03-17 22:00:00', recurrence: new Recurrence(Frequency::Weekly, 2, '2027-04-07'), cancelledDates: ['2027-04-14', '2027-03-31']);
+
+        $feed = self::unfolded(Calendar::feed([$stammtisch], self::utc('2027-01-01')));
+
+        self::assertSame(1, substr_count($feed, "SUMMARY:Weihnachtskneipe\r\n"), 'The series itself stays.');
+        self::assertStringContainsString("SUMMARY:Abgesagt: Weihnachtskneipe\r\nSTATUS:CANCELLED\r\n", $feed);
+        self::assertStringContainsString("DTSTART;TZID=Europe/Berlin:20270331T200000\r\nDTEND;TZID=Europe/Berlin:20270331T230000\r\nRECURRENCE-ID;TZID=Europe/Berlin:20270331T200000\r\n", $feed);
+        self::assertStringNotContainsString('EXDATE', $feed);
+    }
+
+    public function testACancelledDateOfAnAllDaySeriesIsADate(): void
+    {
+        $fahrt = EventFixtures::event('2027-05-01 00:00:00', '2027-05-02 00:00:00', allDay: true, recurrence: new Recurrence(Frequency::Monthly, 1, '2027-08-31'), cancelledDates: ['2027-07-01']);
+
+        $feed = self::unfolded(Calendar::feed([$fahrt], self::utc('2027-01-01')));
+
+        self::assertStringContainsString("DTSTART;VALUE=DATE:20270701\r\nDTEND;VALUE=DATE:20270703\r\nRECURRENCE-ID;VALUE=DATE:20270701\r\n", $feed);
+    }
+
     /**
      * @param list<Occurrence>|object $dates
      *

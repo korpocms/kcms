@@ -13,6 +13,10 @@ export const appMessages = defineCatalog({
       profile: "Mein Profil",
       settings: "Einstellungen",
       signOut: "Abmelden",
+      menu: "Menü",
+      closeMenu: "Menü schließen",
+      menuOpen: (count: number): string =>
+        `Menü, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
     },
     navigation: {
       home: "Übersicht",
@@ -45,17 +49,16 @@ export const appMessages = defineCatalog({
     manage: {
       members: "Mitglieder",
       semesters: "Semester",
-      events: "Termine",
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
       log: "Protokoll",
     },
     configure: {
-      statuses: "Status",
+      statuses: "Mitgliedsstatus",
       positions: "Funktionen",
       obligations: "Verbindlichkeiten",
-      users: "Benutzer",
+      users: "Benutzerkonten",
       general: "Allgemein",
     },
     configuration: {
@@ -66,8 +69,8 @@ export const appMessages = defineCatalog({
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
       message:
-        "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel und die Bierfamilie.",
-      semester: "Semester",
+        "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel, Bierfamilie und runde Geburtstage.",
+      period: "Zeitraum",
       timeline: "Zeitstrahl",
       empty: "In diesem Semester ist noch nichts eingetragen.",
       filter: "Filter",
@@ -77,7 +80,10 @@ export const appMessages = defineCatalog({
       sourceEvents: "Veranstaltungen",
       sourceStatus: "Status",
       sourceBierfamilie: "Bierfamilie",
+      sourceBirthdays: "Geburtstage",
       cancelled: "Abgesagt",
+      today: (date: string): string => `Heute · ${date}`,
+      birthday: (age: number, name: string): string => `${name} wird ${age}`,
       status: (name: string, status: string): string =>
         `${name} wird ${status}`,
       leib: (leibfux: string, leibbursch: string): string =>

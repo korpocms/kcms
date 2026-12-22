@@ -1,20 +1,20 @@
 import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
-import {
-  AtomFilterMenu,
-  type FilterMenuSection,
-} from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   card,
   cards,
-  filterBar,
+  cardText,
   grid,
   group,
+  highlight,
+  picture,
   row,
   rows,
   rowText,
@@ -22,8 +22,10 @@ import {
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page, an optional nickname, an optional muted detail below, and an
- * optional badge, such as a date the person left.
+ * linking to the person's page, an optional nickname, an optional muted
+ * detail below, highlights such as a Charge or a coming birthday, and an
+ * optional
+ * badge, such as a date the person left.
  */
 export type PersonGridPerson = {
   readonly id: string;
@@ -32,7 +34,22 @@ export type PersonGridPerson = {
   readonly nickname?: string;
   readonly detail?: string;
   readonly pictureUrl?: string;
+  readonly highlights?: readonly PersonGridHighlight[];
   readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
+};
+
+/**
+ * A fact worth seeing at a glance on a person's card: a glyph that
+ * assistive technology announces as glyphLabel, such as Geburtstag, and
+ * a short text, such as the day. A primary highlight colours its text
+ * too.
+ */
+export type PersonGridHighlight = {
+  readonly id: string;
+  readonly glyph: IconGlyph;
+  readonly glyphLabel: string;
+  readonly tone: "primary" | "warning";
+  readonly text: string;
 };
 
 /**
@@ -47,8 +64,7 @@ export type PersonGridGroup = {
 
 /**
  * People as cards in as many columns as fit, in groups in the order
- * given, or emptyText when no group has anyone. With filter, a filter
- * menu sits above them. With loadingLabel, placeholder cards stand in
+ * given, or emptyText when no group has anyone. With loadingLabel, placeholder cards stand in
  * for the people and read the label to assistive technology. Layout row
  * shows each person as a compact row, small picture beside the name, for
  * a few people inside a section; card is the default.
@@ -57,11 +73,6 @@ export function OrgPersonGrid(props: {
   label: string;
   groups: readonly PersonGridGroup[];
   emptyText: string;
-  filter?: {
-    label: string;
-    sections: readonly FilterMenuSection[];
-    reset: { label: string; onReset: () => void };
-  };
   loadingLabel?: string;
   layout?: "card" | "row";
 }): ReactElement {
@@ -69,19 +80,16 @@ export function OrgPersonGrid(props: {
   const shown = props.groups.filter((entry) => entry.people.length > 0);
   return (
     <div className={grid}>
-      {props.filter !== undefined && props.loadingLabel === undefined && (
-        <div className={filterBar}>
-          <AtomFilterMenu {...props.filter} />
-        </div>
-      )}
       {props.loadingLabel !== undefined ? (
         <ul className={cards} aria-label={props.label} aria-busy="true">
           {placeholders.map((index) => (
             <li key={index} className={card}>
-              <AtomSkeleton
-                shape="line"
-                label={index === 0 ? props.loadingLabel : undefined}
-              />
+              <div className={cardText}>
+                <AtomSkeleton
+                  shape="line"
+                  label={index === 0 ? props.loadingLabel : undefined}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -129,13 +137,21 @@ function Group(props: {
                 size="s"
               />
               <div className={rowText}>
-                <Details person={person} />
+                <Details person={person} linkRole="inline" />
               </div>
             </li>
           ) : (
             <li key={person.id} className={card}>
-              <AtomAvatar name={person.name} pictureUrl={person.pictureUrl} />
-              <Details person={person} />
+              <div className={picture}>
+                <AtomAvatar
+                  name={person.name}
+                  pictureUrl={person.pictureUrl}
+                  size="fill"
+                />
+              </div>
+              <div className={cardText}>
+                <Details person={person} linkRole="card" />
+              </div>
             </li>
           ),
         )}
@@ -144,17 +160,39 @@ function Group(props: {
   );
 }
 
-function Details(props: { person: PersonGridPerson }): ReactElement {
+function Details(props: {
+  person: PersonGridPerson;
+  linkRole: "card" | "inline";
+}): ReactElement {
   const person = props.person;
   return (
     <>
-      <AtomLink label={person.name} href={person.href} />
+      <AtomLink
+        label={person.name}
+        href={person.href}
+        appearance={props.linkRole}
+      />
       {person.nickname !== undefined && (
         <AtomText text={person.nickname} font="body" color="muted" />
       )}
       {person.detail !== undefined && (
         <AtomText text={person.detail} font="body-small" color="muted" />
       )}
+      {(person.highlights ?? []).map((entry) => (
+        <div key={entry.id} className={highlight}>
+          <AtomIcon
+            glyph={entry.glyph}
+            size="s"
+            color={entry.tone}
+            label={entry.glyphLabel}
+          />
+          <AtomText
+            text={entry.text}
+            font="label"
+            color={entry.tone === "primary" ? "primary" : "default"}
+          />
+        </div>
+      ))}
       {person.badge !== undefined && (
         <AtomBadge label={person.badge.label} tone={person.badge.tone} />
       )}

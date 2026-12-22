@@ -34,12 +34,14 @@ final readonly class MembersSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $member = $this->members->saveMember($input->id, $input->firstName, $input->lastName);
+        $member = $this->members->saveMember($input->id, $input->firstName, $input->lastName, $input->status?->statusId, $input->status?->since);
         if ($member instanceof SaveMemberFailure) {
             $problem = match (true) {
                 $member instanceof SaveMemberDenied => Problem::permissionDenied($member->principalIsAnonymous),
                 $member instanceof SaveMemberRefused => match ($member) {
                     SaveMemberRefused::UnknownMember => MembersModel::unknownMember(),
+                    SaveMemberRefused::StatusRequired => MembersModel::statusRequired(),
+                    SaveMemberRefused::UnknownStatus => MembersModel::unknownStatus(),
                     SaveMemberRefused::RandomnessFailed => Problem::internalError(),
                     SaveMemberRefused::DatabaseFailed => Problem::internalError(),
                 },

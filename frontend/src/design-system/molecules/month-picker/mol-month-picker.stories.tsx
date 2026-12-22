@@ -63,3 +63,31 @@ export const WithSteadyWidth: Story = {
     await expect(button).toBeVisible();
   },
 };
+
+/** Months outside the first and the last month cannot be chosen. */
+export const WithLimits: Story = {
+  args: {
+    first: { year: 2026, month: 10 },
+    last: { year: 2026, month: 12 },
+  },
+  parameters: { overlay: true, screenshot: { widths: [390] } },
+  play: async ({ canvas }) => {
+    const [button] = canvas.getAllByRole("button", { name: /Monat wählen/ });
+    await userEvent.click(button);
+    const panel = await screen.findByRole("dialog", { name: "Monat wählen" });
+    await expect(
+      within(panel).getByRole("button", { name: "Sep" }),
+    ).toBeDisabled();
+    await expect(
+      within(panel).getByRole("button", { name: "Okt" }),
+    ).toBeEnabled();
+    await expect(
+      within(panel).getByRole("button", { name: "Folgejahr" }),
+    ).toBeDisabled();
+  },
+};
+
+/** Without the main emphasis, such as for a month other than today's. */
+export const Secondary: Story = {
+  args: { appearance: "secondary" },
+};

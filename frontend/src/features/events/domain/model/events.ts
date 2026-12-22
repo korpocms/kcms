@@ -9,17 +9,7 @@ export type Obligation = {
 };
 
 /**
- * How an event repeats: every interval days, weeks, or months until a
- * day, YYYY-MM-DD in the event's time zone.
- */
-export type Recurrence = {
-  readonly frequency: "daily" | "weekly" | "monthly";
-  readonly interval: number;
-  readonly until: string;
-};
-
-/**
- * An event, or a whole series. Start and end are UTC timestamps, shown
+ * An event. Start and end are UTC timestamps, shown
  * and edited in timeZone, an IANA name such as Europe/Berlin. An all-day
  * event starts and ends at midnight of its first and last day there.
  */
@@ -45,9 +35,6 @@ export type CalendarEvent = {
   readonly isCancelled: boolean;
   /** The last segment of the event's page address. */
   readonly slug: string;
-  readonly recurrence: Recurrence | null;
-  /** Days of the series that are skipped, YYYY-MM-DD, ascending. */
-  readonly skippedDates: readonly string[];
 };
 
 /**
@@ -67,7 +54,6 @@ export type EventInput = {
   readonly isPublic: boolean;
   readonly obligationId: string;
   readonly isCancelled: boolean;
-  readonly recurrence: Recurrence | null;
 };
 
 /**
@@ -115,8 +101,8 @@ export type VisibleEvent = {
 };
 
 /**
- * One date of an event, a repetition expanded; date is its day,
- * YYYY-MM-DD in the instance time zone.
+ * The date of an event; date is its first day, YYYY-MM-DD in the
+ * instance time zone.
  */
 export type Occurrence = VisibleEvent & { readonly date: string };
 
@@ -128,28 +114,27 @@ export type OccurrenceList = {
   readonly occurrences: readonly Occurrence[];
   readonly timeZone: string;
   readonly canSeeInternal: boolean;
+  /** Whether the caller may create, change, and delete events. */
+  readonly canManage: boolean;
   readonly semesters: readonly {
     readonly displayName: string;
     /** YYYY-MM-DD */
     readonly startsOn: string;
-    /** YYYY-MM-DD */
-    readonly endsOn: string;
+    /** YYYY-MM-DD, null for the newest semester, which is open. */
+    readonly endsOn: string | null;
   }[];
+  /** The first day of all events the caller sees, null without any. */
+  readonly firstDay: string | null;
+  /** The last day of all events the caller sees, null without any. */
+  readonly lastDay: string | null;
 };
 
 /**
- * The page of an event: what the caller may know of it, how it repeats,
- * and its next dates from today on.
+ * The page of an event: what the caller may know of it, with the time
+ * zone to show it in.
  */
 export type EventPage = VisibleEvent & {
   readonly timeZone: string;
-  readonly recurrence: Recurrence | null;
-  readonly skippedDates: readonly string[];
-  readonly nextOccurrences: readonly {
-    readonly date: string;
-    readonly startsAt: string;
-    readonly endsAt: string;
-  }[];
 };
 
 /**
@@ -168,8 +153,6 @@ export type ChangeOutcome =
   | "done"
   | "title-missing"
   | "ends-before-start"
-  | "invalid-recurrence"
-  | "outside-series"
   | "in-use"
   | "refused";
 

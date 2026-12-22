@@ -249,6 +249,15 @@ export const CreateDialog = meta.story({
       dialog: {
         kind: "create",
         form: { firstName: "", lastName: "", problem: "none" },
+        status: {
+          statusOptions: [
+            { value: "s-1", label: "Fux" },
+            { value: "s-2", label: "Bursch" },
+          ],
+          statusId: "s-1",
+          since: "",
+          sinceProblem: "none",
+        },
       },
     },
   },
@@ -264,6 +273,7 @@ export const StatusDialog = meta.story({
       dialog: {
         kind: "status",
         mode: "new",
+        canRemove: true,
         statusOptions: [
           { value: "s-1", label: "Fux" },
           { value: "s-2", label: "Bursch" },
@@ -285,6 +295,7 @@ export const CorrectStatusDialog = meta.story({
       dialog: {
         kind: "status",
         mode: "correct",
+        canRemove: true,
         statusOptions: [
           { value: "s-1", label: "Fux" },
           { value: "s-2", label: "Bursch" },

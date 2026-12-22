@@ -166,8 +166,8 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
         throw error;
       }
     },
-    saveMember(id, firstName, lastName) {
-      return change("v1/members.save", { id, firstName, lastName });
+    saveMember(id, firstName, lastName, status) {
+      return change("v1/members.save", { id, firstName, lastName, status });
     },
     deleteMember(id) {
       return change("v1/members.delete", { id });

@@ -119,10 +119,13 @@ its own site over HTTP (ADR 024), and no administrator's browser is
 involved, because updates run silently (ADR 018).
 
 1.  **Before the switch, in staging:** the update job checks that the
-    new release's PHP requirements are met and compiles every PHP file
-    without running it where opcache allows (`opcache_compile_file`).
-    Syntax errors and missing extensions stop the update before
-    anything changes.
+    new release's PHP requirements are met and parses every PHP file
+    for syntax errors without running or declaring it (`token_get_all`
+    with `TOKEN_PARSE`). It does not use `opcache_compile_file`, which
+    declares functions into the running process and so collides with
+    the release that is running. Syntax errors and missing extensions
+    stop the update before anything changes; compile-time errors beyond
+    syntax are caught by step 2.
 2.  **After the switch, while the site is still paused:** the update job
     has loaded the old release's classes and cannot test the new code,
     so the check runs in the next request, the first one that loads the
@@ -212,6 +215,9 @@ secrets.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Check staged files for  Project stakeholders
+                          syntax only
+
   2026-12-21              Mark the plugin parts   Project stakeholders
                           as deferred
   2026-12-20              Fail gracefully instead Project stakeholders

@@ -168,6 +168,10 @@ export function useUsersViewModel(
       setLinkDialog({ kind: "closed" });
       setInvitationDialog({ kind: "closed" });
     },
+    onDetailClose: () => {
+      setSelectedId(undefined);
+      setNotice("none");
+    },
     onFilterChange: setFilter,
     onRequest: (userChange: UserChange) => setConfirm(userChange),
     onConfirm: () => {

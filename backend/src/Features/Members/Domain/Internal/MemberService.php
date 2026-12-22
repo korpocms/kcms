@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletedFailure;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\BeginTransactionFailure;
+use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\CommitTransactionFailure;
+use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure as StoreDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -32,16 +38,24 @@ use Kcms\Features\Members\Domain\Ports\SaveStatusFailure as StoreSaveStatusFailu
 use Kcms\Features\Members\Domain\Ports\StatusChangesBetweenFailure as StoreStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure as StoreStatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
+use Kcms\Features\Members\Domain\Ports\Transaction;
 use Kcms\Features\Members\Domain\Ports\UpdateStatusChangeFailure as StoreUpdateStatusChangeFailure;
+use Psr\Log\LoggerInterface;
 
 /**
  * Members, their status history, and the statuses (PRD 005).
  */
 final readonly class MemberService
 {
+    /**
+     * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status
+     */
     public function __construct(
         private MemberStore $store,
         private Clock $clock,
+        private Transaction $transaction,
+        private LoggerInterface $logger,
+        private array $statusDeletionListeners = [],
     ) {}
 
     /**
@@ -121,6 +135,26 @@ final readonly class MemberService
         $changes = $this->store->statusChangesBetween($from, $to);
 
         return $changes instanceof StoreStatusChangesBetweenFailure ? StatusChangesBetweenFailure::DatabaseFailed : $changes;
+    }
+
+    /**
+     * @return array<string, string>|BirthDatesFailure the day of birth, YYYY-MM-DD, by member ID
+     */
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure
+    {
+        $dates = $this->store->birthDates();
+
+        return $dates instanceof StoreBirthDatesFailure ? BirthDatesFailure::DatabaseFailed : $dates;
+    }
+
+    /**
+     * The day of the next birthday of someone born on birthDate, if it
+     * falls within a week from today.
+     */
+    public function upcomingBirthday(string $birthDate): ?string
+    {
+        return UpcomingBirthday::within($birthDate, $this->today());
     }
 
     /**
@@ -208,21 +242,40 @@ final readonly class MemberService
         return $member->isFormerOn($this->today());
     }
 
+    /**
+     * Creates a member with their first status, both or neither.
+     */
     #[\NoDiscard]
-    public function saveMember(?string $id, string $firstName, string $lastName): Member|SaveMemberFailure
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since): CreateMemberFailure|Member
     {
-        if (null !== $id) {
-            $existing = $this->member($id);
-            if ($existing instanceof MemberFailure) {
-                return match ($existing) {
-                    MemberFailure::UnknownMember => SaveMemberFailure::UnknownMember,
-                    MemberFailure::DatabaseFailed => SaveMemberFailure::DatabaseFailed,
-                };
-            }
+        $status = $this->store->findStatus($statusId);
+        if ($status instanceof FindStatusFailure) {
+            return match ($status) {
+                FindStatusFailure::NotFound => CreateMemberFailure::UnknownStatus,
+                FindStatusFailure::DatabaseFailed => CreateMemberFailure::DatabaseFailed,
+            };
         }
-        $id ??= Uuid::generate();
-        if ($id instanceof GenerateUuidFailure) {
-            return SaveMemberFailure::RandomnessFailed;
+        $id = Uuid::generate();
+        $changeId = Uuid::generate();
+        if ($id instanceof GenerateUuidFailure || $changeId instanceof GenerateUuidFailure) {
+            return CreateMemberFailure::RandomnessFailed;
+        }
+        $member = new Member($id, trim($firstName), trim($lastName));
+
+        return $this->store->createMember($member, $this->clock->now(), new StatusChange($changeId, $statusId, $since)) instanceof StoreCreateMemberFailure
+            ? CreateMemberFailure::DatabaseFailed
+            : $member;
+    }
+
+    #[\NoDiscard]
+    public function renameMember(string $id, string $firstName, string $lastName): Member|SaveMemberFailure
+    {
+        $existing = $this->member($id);
+        if ($existing instanceof MemberFailure) {
+            return match ($existing) {
+                MemberFailure::UnknownMember => SaveMemberFailure::UnknownMember,
+                MemberFailure::DatabaseFailed => SaveMemberFailure::DatabaseFailed,
+            };
         }
         $member = new Member($id, trim($firstName), trim($lastName));
 
@@ -319,6 +372,14 @@ final readonly class MemberService
             };
         }
 
+        $changes = $this->store->statusChanges($memberId);
+        if ($changes instanceof StoreStatusChangesFailure) {
+            return RemoveStatusChangeFailure::DatabaseFailed;
+        }
+        if ([$changeId] === array_map(static fn (StatusChange $change): string => $change->id, $changes)) {
+            return RemoveStatusChangeFailure::LastStatusChange;
+        }
+
         return $this->store->removeStatusChange($memberId, $changeId) instanceof StoreRemoveStatusChangeFailure ? RemoveStatusChangeFailure::DatabaseFailed : null;
     }
 
@@ -389,7 +450,49 @@ final readonly class MemberService
             return DeleteStatusFailure::StatusInUse;
         }
 
-        return $this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure ? DeleteStatusFailure::DatabaseFailed : null;
+        if ($this->transaction->begin() instanceof BeginTransactionFailure) {
+            return DeleteStatusFailure::DatabaseFailed;
+        }
+        $committed = false;
+
+        try {
+            $failure = $this->deleteStatusInTransaction($id);
+            if (null !== $failure) {
+                return $failure;
+            }
+            if ($this->transaction->commit() instanceof CommitTransactionFailure) {
+                return DeleteStatusFailure::DatabaseFailed;
+            }
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $this->transaction->rollBack();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Deletes the status row, then tells the listeners, which write in the
+     * same transaction. The first failing listener stops the deletion.
+     */
+    #[\NoDiscard]
+    private function deleteStatusInTransaction(string $id): ?DeleteStatusFailure
+    {
+        if ($this->store->deleteStatus($id) instanceof StoreDeleteStatusFailure) {
+            return DeleteStatusFailure::DatabaseFailed;
+        }
+        foreach ($this->statusDeletionListeners as $listener) {
+            $failure = $listener->statusDeleted($id);
+            if ($failure instanceof StatusDeletedFailure) {
+                $this->logger->error('Data of a status not removed, so the status is kept', ['failure' => $failure, 'status' => $id]);
+
+                return DeleteStatusFailure::ListenerFailed;
+            }
+        }
+
+        return null;
     }
 
     #[\NoDiscard]

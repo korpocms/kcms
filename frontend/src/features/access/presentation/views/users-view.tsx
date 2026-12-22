@@ -3,11 +3,12 @@ import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
+import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
-import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
+import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
-import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCopyField } from "../../../../design-system/molecules/copy-field/mol-copy-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
@@ -19,14 +20,11 @@ import {
 } from "../../../../design-system/organisms/danger-zone/org-danger-zone.tsx";
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
-import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import {
-  type ItemListFilter,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
+import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { accessMessages } from "../messages/access-messages";
 
 /**
@@ -214,6 +212,7 @@ type Props = {
   /** Whether the danger zone with blocking and administration shows. */
   administers: boolean;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onFilterChange: (filter: UserFilter) => void;
   onRequest: (change: UserChange) => void;
   onConfirm: () => void;
@@ -229,7 +228,7 @@ type Props = {
 };
 
 /**
- * The accounts next to the chosen one. Granting or revoking
+ * The accounts in a table; the chosen one opens in a side panel. Granting or revoking
  * administration and blocking or unblocking sit in a danger zone, shown
  * only to administrators, and each asks first. Those who may issue
  * password links create one for the chosen account in a dialog, which
@@ -239,18 +238,24 @@ type Props = {
 export function UsersView(props: Props): ReactElement {
   const messages = useMessages(accessMessages).users;
   return (
-    <TemplateMasterDetail
-      navigation={
+    <TemplateCollection
+      header={
         <OrgPageHeader
           title={messages.title}
           description={messages.description}
         />
       }
-      master={userList(props, messages)}
-      detail={
+      toolbar={<AtomFilterMenu {...userFilter(props, messages)} />}
+      content={
         <>
-          {notice(props.state.notice, messages)}
-          {detail(props, messages)}
+          {listNotice(props, messages)}
+          {userTable(props, messages)}
+        </>
+      }
+      overlays={
+        <>
+          {detailPanel(props, messages)}
+          {userDialogs(props, messages)}
           <AtomToast state={toast(props.state.toast, messages)} />
         </>
       }
@@ -258,35 +263,91 @@ export function UsersView(props: Props): ReactElement {
   );
 }
 
-function userList(props: Props, messages: Messages): ReactNode {
-  const state = props.state;
-  switch (state.list.kind) {
-    case "loading":
-      return (
-        <OrgItemList
-          label={messages.list}
-          emptyText={messages.empty}
-          items={[]}
-          loadingLabel={messages.loading}
-        />
-      );
+function userTable(props: Props, messages: Messages): ReactNode {
+  const list = props.state.list;
+  switch (list.kind) {
     case "failed":
       return <MolNotice tone="danger" text={messages.loadFailed} />;
+    case "loading":
+      return (
+        <OrgDataTable
+          state="loading"
+          label={messages.list}
+          loadingLabel={messages.loading}
+          empty={null}
+          columns={userColumns(messages)}
+          rows={[]}
+        />
+      );
     case "loaded":
       return (
-        <OrgItemList
+        <OrgDataTable
+          state="loaded"
           label={messages.list}
-          emptyText={messages.empty}
-          items={state.list.users.map((user) => ({
+          loadingLabel={messages.loading}
+          empty={messages.empty}
+          columns={userColumns(messages)}
+          rows={list.users.map((user) => ({
             id: user.id,
-            label: user.displayName,
-            detail: user.email,
-            badges: badges(user, messages),
+            cells: [
+              user.displayName,
+              user.email,
+              badges(user, messages).map((badge) => (
+                <AtomBadge
+                  key={badge.label}
+                  label={badge.label}
+                  tone={badge.tone}
+                />
+              )),
+            ],
           }))}
-          selectedId={selectedId(state)}
-          onSelect={props.onSelect}
-          filter={userFilter(props, messages)}
+          onRowAction={props.onSelect}
         />
+      );
+  }
+}
+
+function userColumns(messages: Messages): readonly TableColumn[] {
+  return [
+    { id: "name", label: messages.name },
+    { id: "email", label: messages.email },
+    { id: "standing", label: messages.standing },
+  ];
+}
+
+/** Without an open side panel, notices show above the table. */
+function listNotice(props: Props, messages: Messages): ReactNode {
+  switch (props.state.selected.kind) {
+    case "none":
+      return notice(props.state.notice, messages);
+    case "user":
+      return null;
+  }
+}
+
+function detailPanel(props: Props, messages: Messages): ReactNode {
+  const selected = props.state.selected;
+  switch (selected.kind) {
+    case "none":
+      return null;
+    case "user":
+      return (
+        <AtomModal
+          isOpen={true}
+          title={selected.user.displayName}
+          presentation="side-panel"
+          onClose={props.onDetailClose}
+          footer={
+            <AtomButton
+              label={messages.close}
+              appearance="secondary"
+              onPress={props.onDetailClose}
+            />
+          }
+        >
+          {notice(props.state.notice, messages)}
+          {record(props, selected.user, messages)}
+        </AtomModal>
       );
   }
 }
@@ -338,53 +399,47 @@ function standingLabel(
   }
 }
 
-function detail(props: Props, messages: Messages): ReactNode {
-  switch (props.state.list.kind) {
-    case "loading":
-      return <AtomSkeleton shape="block" />;
-    case "failed":
-      return null;
-    case "loaded":
-      return record(props, messages);
-  }
+function record(props: Props, user: UserEntry, messages: Messages): ReactNode {
+  return (
+    <>
+      <MolTitleMessage
+        title={user.displayName}
+        message={user.email}
+        titleElement="h2"
+        badges={badges(user, messages)}
+        action={linkAction(props, messages)}
+      />
+      {invitationSection(props, messages)}
+      <OrgNameList
+        title={messages.groups}
+        items={user.groups.map((group) => ({
+          name: group.name,
+          detail: group.kind,
+        }))}
+        emptyText={messages.noGroups}
+      />
+      <OrgNameList
+        title={messages.permissions}
+        items={user.permissions.map((name) => ({ name }))}
+        emptyText={messages.noPermissions}
+      />
+      {dangerZone(props, user, messages)}
+    </>
+  );
 }
 
-function record(props: Props, messages: Messages): ReactNode {
+/**
+ * The dialogs of the chosen account sit beside its side panel, not in it,
+ * so the one opened last is also last in the document.
+ */
+function userDialogs(props: Props, messages: Messages): ReactNode {
   const selected = props.state.selected;
   switch (selected.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.nothingSelectedTitle}
-          message={messages.nothingSelectedMessage}
-        />
-      );
+      return null;
     case "user":
       return (
         <>
-          <MolTitleMessage
-            title={selected.user.displayName}
-            message={selected.user.email}
-            titleElement="h2"
-            badges={badges(selected.user, messages)}
-            action={linkAction(props, messages)}
-          />
-          {invitationSection(props, messages)}
-          <OrgNameList
-            title={messages.groups}
-            items={selected.user.groups.map((group) => ({
-              name: group.name,
-              detail: group.kind,
-            }))}
-            emptyText={messages.noGroups}
-          />
-          <OrgNameList
-            title={messages.permissions}
-            items={selected.user.permissions.map((name) => ({ name }))}
-            emptyText={messages.noPermissions}
-          />
-          {dangerZone(props, selected.user, messages)}
           {confirmDialog(props, selected.user.displayName, messages)}
           <PasswordLinkDialogView
             dialog={props.state.linkDialog}
@@ -849,15 +904,6 @@ function actionState(busy: UsersBusyState): ButtonState {
     case "disabled":
     case "pending":
       return "disabled";
-  }
-}
-
-function selectedId(state: UsersState): string | undefined {
-  switch (state.selected.kind) {
-    case "none":
-      return undefined;
-    case "user":
-      return state.selected.user.id;
   }
 }
 

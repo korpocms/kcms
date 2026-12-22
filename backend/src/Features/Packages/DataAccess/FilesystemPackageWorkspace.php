@@ -37,12 +37,14 @@ use Kcms\Features\Packages\Domain\Ports\WorkDirectoryFailure;
  * the package type (ADR 014). Sizes are limited, so an archive cannot fill
  * the disk with a few kilobytes.
  *
- * The compile check uses opcache_compile_file() where OPcache is enabled,
- * which also finds compile errors beyond syntax (ADR 017). Elsewhere, such
- * as on the command line, it parses each file with token_get_all() and
- * TOKEN_PARSE, which finds syntax errors only. php -l is not used: shared
- * hosting often forbids starting processes. (proposed overnight, pending
- * review)
+ * The compile check parses each file with token_get_all() and TOKEN_PARSE,
+ * which finds syntax errors without running or declaring anything.
+ * opcache_compile_file() is not used: it declares functions into the
+ * running process, so files the running release already loaded, or two
+ * files declaring the same function, would fail although the release is
+ * fine. Compile-time errors beyond syntax are left to the smoke test in the
+ * first request on the new code (ADR 017). php -l is not used: shared
+ * hosting often forbids starting processes.
  */
 final readonly class FilesystemPackageWorkspace implements PackageWorkspace
 {
@@ -126,7 +128,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
     #[\NoDiscard]
     public function compileErrors(string $directory): array|CompileErrorsFailure
     {
-        $useOpcache = self::opcacheEnabled();
         $errors = [];
 
         try {
@@ -136,7 +137,7 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
                     continue;
                 }
                 $relative = substr($file->getPathname(), strlen($directory) + 1);
-                $error = self::compileError($file->getPathname(), $useOpcache);
+                $error = self::compileError($file->getPathname());
                 if (null !== $error) {
                     $errors[] = $relative.$error;
                 }
@@ -275,14 +276,11 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
      * The compile error of one file, as the text after its relative path,
      * or null if it compiles.
      */
-    private static function compileError(string $file, bool $useOpcache): ?string
+    private static function compileError(string $file): ?string
     {
         try {
-            if ($useOpcache) {
-                return @opcache_compile_file($file) ? null : ': '.(error_get_last()['message'] ?? 'does not compile');
-            }
             token_get_all((string) @file_get_contents($file), TOKEN_PARSE);
-        } catch (\ParseError $error) {
+        } catch (\CompileError $error) {
             return sprintf(':%d: %s', $error->getLine(), $error->getMessage());
         }
 
@@ -302,16 +300,6 @@ final readonly class FilesystemPackageWorkspace implements PackageWorkspace
         }
 
         return true;
-    }
-
-    private static function opcacheEnabled(): bool
-    {
-        if (!function_exists('opcache_compile_file') || !function_exists('opcache_get_status')) {
-            return false;
-        }
-        $status = @opcache_get_status(false);
-
-        return is_array($status) && true === ($status['opcache_enabled'] ?? false);
     }
 
     /**

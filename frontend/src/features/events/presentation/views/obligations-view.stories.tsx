@@ -34,6 +34,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
+    onDetailClose: fn(),
     onMove: fn(),
     onCreate: fn(),
     onEdit: fn(),
@@ -45,8 +46,9 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas }) => {
-    const [row] = canvas.getAllByRole("button", { name: /hochoffiziell/ });
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
+    const [row] = canvas.getAllByRole("row", { name: /hochoffiziell/ });
     await userEvent.click(row);
     await expect(args.onSelect).toHaveBeenCalledWith("ob-3");
   },
@@ -54,7 +56,8 @@ export const NothingSelected = meta.story({
 
 export const InUse = meta.story({
   args: { state: { ...existing, notice: "in-use" } },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     await expect(
       canvas.getAllByText(
         "Diese Verbindlichkeit wird noch von Terminen verwendet und lässt sich nicht löschen.",
@@ -120,3 +123,12 @@ export const Loading = meta.story({
 export const Failed = meta.story({
   args: { state: { ...loaded, list: { kind: "failed" } } },
 });
+
+/**
+ * The side panel opens outside the story canvas, once per theme; only the
+ * dialog opened last takes input. Without one, the whole page.
+ */
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
+}

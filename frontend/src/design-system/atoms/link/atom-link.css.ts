@@ -75,10 +75,42 @@ const roleStyles: Record<LinkRole, StyleRule> = {
     },
     "@media": {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
+      // A finger needs a larger row than a mouse pointer.
+      "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
+    },
+  },
+  card: {
+    color: vars.color.onSurface,
+    fontSize: vars.font.size.label,
+    fontWeight: vars.font.weight.label,
+    lineHeight: vars.font.lineHeight.label,
+    textDecoration: "none",
+    // Stretches the click target over the card, so a picture or a
+    // nickname opens the page too, and rings the whole card on focus.
+    "::after": {
+      content: '""',
+      position: "absolute",
+      inset: 0,
+      borderRadius: "inherit",
+    },
+    selectors: {
+      "&[data-focus-visible]": { outline: "none" },
+      "&[data-focus-visible]::after": {
+        outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+        outlineOffset: vars.focus.offset,
+        borderRadius: vars.radius.m,
+      },
     },
   },
 };
 
 export const roles = styleVariants(roleStyles);
+
+// The glyph before the label does not shrink in a narrow row.
+export const leading = style({
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+  flexShrink: 0,
+});
 
 export const struck = style({ textDecorationLine: "line-through" });

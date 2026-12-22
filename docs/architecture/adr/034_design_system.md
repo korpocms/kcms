@@ -352,7 +352,10 @@ Files are kebab-case, components PascalCase.
 -   Screens are built from a fixed set of patterns. A pattern is a
     template together with the organisms that fill it. The templates are:
     -   `TemplateAppShell`: the frame with the navigation around every
-        logged-in screen.
+        logged-in screen. From twice the sidebar width on, the sidebar
+        stands beside the content. Below that, on a phone, a sticky top
+        bar shows the brand and a menu button that opens the navigation
+        and the account over the whole screen.
     -   `TemplateCenteredContent`: one task on its own, such as login or
         setup.
     -   `TemplateCollection`: a list of records. A header with title,
@@ -367,6 +370,10 @@ Files are kebab-case, components PascalCase.
         feature's screen: a section within the host's layout, the dialog
         or side panel that edits it, and its toast. It adds no layout of
         its own; the host screen places the section.
+    -   `TemplateFeed`: a page that reads as a feed, such as the
+        timeline of the start page. A header, then content that scrolls
+        on without end; parts of it, such as a card beside each
+        semester, stick to the top of the screen while it scrolls.
     -   `TemplateProfile`: a page about one person. A header with the
         name, then the sections about them, each placed by the feature
         it belongs to with its own edit button (ADR 036).
@@ -574,6 +581,7 @@ The shadcn/ui counterparts that reviews compare against:
 | `TemplateCollection` | Tasks example, Data Table |
 | `TemplateMasterDetail` | Mail example |
 | `TemplateEmbedded` | A card section with its Sheet |
+| `TemplateFeed` | Activity feed of the Dashboard example |
 | `TemplateProfile` | Card stack of the Cards example |
 | `TemplateSettings` | Forms example |
 | Editing in a dialog or side panel | Dialog, Sheet, Field |
@@ -646,6 +654,12 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Open the app shell's    Project stakeholders
+                          navigation from a menu
+                          on phones
+  2026-12-22              Add TemplateFeed for    Project stakeholders
+                          the start page's
+                          timeline
   2026-12-22              Import Lucide only in   Project stakeholders
                           icons/glyphs.ts
   2026-12-22              Add TemplateProfile for Project stakeholders

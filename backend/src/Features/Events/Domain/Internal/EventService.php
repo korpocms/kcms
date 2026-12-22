@@ -9,6 +9,7 @@ use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\EventDraft;
 use Kcms\Features\Events\Domain\Model\Occurrence;
+use Kcms\Features\Events\Domain\Model\Recurrence;
 use Kcms\Features\Events\Domain\Ports\DeleteEventFailure as StoreDeleteEventFailure;
 use Kcms\Features\Events\Domain\Ports\EventsFailure as StoreEventsFailure;
 use Kcms\Features\Events\Domain\Ports\EventStore;
@@ -30,6 +31,19 @@ final readonly class EventService
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
+
+    /**
+     * Every event, ordered by start.
+     *
+     * @return AllEventsFailure|list<Event>
+     */
+    #[\NoDiscard]
+    public function allEvents(): AllEventsFailure|array
+    {
+        $events = $this->store->events(null, null, []);
+
+        return $events instanceof StoreEventsFailure ? AllEventsFailure::DatabaseFailed : $events;
+    }
 
     /**
      * The events whose first day in the instance's time zone lies from the
@@ -144,11 +158,9 @@ final readonly class EventService
             $slug,
             $draft->cancelled ? ($existing->cancelledAt ?? $now) : null,
             $draft->recurrence,
-            // Skipped dates outside the changed series no longer apply.
-            null === $draft->recurrence ? [] : array_values(array_filter(
-                $existing->skippedDates ?? [],
-                static fn (string $date): bool => $date >= $firstDay && $date <= $draft->recurrence->until,
-            )),
+            // Skipped and cancelled dates outside the changed series no longer apply.
+            self::datesWithin($existing->skippedDates ?? [], $firstDay, $draft->recurrence),
+            self::datesWithin($existing->cancelledDates ?? [], $firstDay, $draft->recurrence),
             null === $existing ? 0 : $existing->sequence + 1,
             $existing->createdAt ?? $now,
             $now,
@@ -173,7 +185,7 @@ final readonly class EventService
 
     /**
      * A copy of the event with its own ID and slug, neither cancelled nor
-     * skipping dates.
+     * skipping or cancelling dates.
      */
     #[\NoDiscard]
     public function duplicateEvent(string $id): DuplicateEventFailure|Event
@@ -210,6 +222,7 @@ final readonly class EventService
             null,
             $original->recurrence,
             [],
+            [],
             0,
             $now,
             $now,
@@ -219,7 +232,8 @@ final readonly class EventService
     }
 
     /**
-     * Skips a date of a series, or takes that back.
+     * Skips a date of a series, or takes that back. Skipping a cancelled
+     * date takes back its cancellation.
      *
      * @param string $date the day in the instance's time zone, in the form YYYY-MM-DD
      */
@@ -239,33 +253,36 @@ final readonly class EventService
         if ($date < Calendar::firstDay($event) || $date > $event->recurrence->until) {
             return SetSkippedFailure::OutsideSeries;
         }
-        $dates = array_values(array_diff($event->skippedDates, [$date]));
-        if ($skipped) {
-            $dates[] = $date;
-            sort($dates);
-        }
-        $changed = new Event(
-            $event->id,
-            $event->title,
-            $event->description,
-            $event->locationName,
-            $event->address,
-            $event->dressCode,
-            $event->startsAt,
-            $event->endsAt,
-            $event->allDay,
-            $event->isPublic,
-            $event->obligationId,
-            $event->slug,
-            $event->cancelledAt,
-            $event->recurrence,
-            $dates,
-            $event->sequence + 1,
-            $event->createdAt,
-            $this->clock->now(),
-        );
+        $changed = $this->marked($event, $date, $skipped ? DateMark::Skipped : null);
 
         return $this->store->saveEvent($changed) instanceof StoreSaveEventFailure ? SetSkippedFailure::DatabaseFailed : $changed;
+    }
+
+    /**
+     * Cancels a date of a series, or takes that back. Cancelling a skipped
+     * date takes back its skip.
+     *
+     * @param string $date the day in the instance's time zone, in the form YYYY-MM-DD
+     */
+    #[\NoDiscard]
+    public function setDateCancelled(string $id, string $date, bool $cancelled): Event|SetDateCancelledFailure
+    {
+        $event = $this->event($id);
+        if ($event instanceof EventFailure) {
+            return match ($event) {
+                EventFailure::UnknownEvent => SetDateCancelledFailure::UnknownEvent,
+                EventFailure::DatabaseFailed => SetDateCancelledFailure::DatabaseFailed,
+            };
+        }
+        if (null === $event->recurrence) {
+            return SetDateCancelledFailure::NotRepeating;
+        }
+        if ($date < Calendar::firstDay($event) || $date > $event->recurrence->until) {
+            return SetDateCancelledFailure::OutsideSeries;
+        }
+        $changed = $this->marked($event, $date, $cancelled ? DateMark::Cancelled : null);
+
+        return $this->store->saveEvent($changed) instanceof StoreSaveEventFailure ? SetDateCancelledFailure::DatabaseFailed : $changed;
     }
 
     /**
@@ -330,5 +347,68 @@ final readonly class EventService
             }
             $candidate = Slug::numbered($slug, $number);
         }
+    }
+
+    /**
+     * The series with the date marked as skipped or cancelled, or as
+     * neither, as a new version.
+     */
+    private function marked(Event $event, string $date, ?DateMark $mark): Event
+    {
+        return new Event(
+            $event->id,
+            $event->title,
+            $event->description,
+            $event->locationName,
+            $event->address,
+            $event->dressCode,
+            $event->startsAt,
+            $event->endsAt,
+            $event->allDay,
+            $event->isPublic,
+            $event->obligationId,
+            $event->slug,
+            $event->cancelledAt,
+            $event->recurrence,
+            self::withDate($event->skippedDates, $date, DateMark::Skipped === $mark),
+            self::withDate($event->cancelledDates, $date, DateMark::Cancelled === $mark),
+            $event->sequence + 1,
+            $event->createdAt,
+            $this->clock->now(),
+        );
+    }
+
+    /**
+     * The ascending days with the day added or removed.
+     *
+     * @param list<string> $dates
+     *
+     * @return list<string>
+     */
+    private static function withDate(array $dates, string $date, bool $included): array
+    {
+        $dates = array_values(array_diff($dates, [$date]));
+        if ($included) {
+            $dates[] = $date;
+            sort($dates);
+        }
+
+        return $dates;
+    }
+
+    /**
+     * The days that fall within the series, none for a single event.
+     *
+     * @param list<string> $dates
+     *
+     * @return list<string>
+     */
+    private static function datesWithin(array $dates, string $firstDay, ?Recurrence $recurrence): array
+    {
+        if (null === $recurrence) {
+            return [];
+        }
+
+        return array_values(array_filter($dates, static fn (string $date): bool => $date >= $firstDay && $date <= $recurrence->until));
     }
 }

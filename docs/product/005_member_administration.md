@@ -23,7 +23,8 @@ semesters, positions, and which member holds which position in which
 semester. Statuses and positions carry permissions. A user's rights are
 those of the administrator flag, the always-granted permissions, the
 current status of the linked member, and the positions the member holds
-in the current semester.
+in the current semester, with a handover period around the turn of the
+semester.
 
 ## Solution Details
 
@@ -56,6 +57,14 @@ advance. The date a member first reached a status, such as becoming
 Bursch, follows from the history; the first change is the day the
 member joined.
 
+Every member has a status. Creating a member asks for the first status
+and the day it takes effect, and the only status change of a member
+cannot be removed, only corrected. Members created before this rule
+without any status change got the first status in the configured order
+from the day they were recorded, or a new status "Unbekannt" if none
+existed. "Ohne Status" still shows members whose first status lies in
+the future.
+
 ### Leaving and death are days, not statuses
 
 Leaving and death are not statuses. Those who manage members record the
@@ -71,11 +80,35 @@ that recorded "Ausgetreten" and "Verstorben" as statuses are migrated:
 the day of the first such change becomes the day left or died, and those
 changes and statuses are removed.
 
-### Semesters are entered by hand
+### Semesters are entered by hand and follow each other
 
-A semester has a display name, a sort order, and a start and end date.
-Semesters do not overlap. The current semester is the one whose dates
-include today; between semesters there is none.
+A semester has a display name, a sort order, and a start date. It
+lasts until the next semester starts, so semesters never overlap and
+leave no gap: there is always exactly one current semester once the
+first one has started. No two semesters start on the same day. The
+management area shows the end as the day before the next start; the
+newest semester has no end yet. There is no end date to enter.
+
+The start dates are the hard boundaries: on any day, exactly one
+semester is current, and everything that shows the current semester,
+such as the badges of the current Chargen and Ämter, uses it.
+
+### Office holders hand over around the turn of the semester
+
+Outgoing and incoming office holders need to work together for a few
+weeks: the old Kassenwart closes the books while the new one starts.
+The rights of positions therefore follow soft boundaries, widened by a
+handover period of by default 4 weeks (28 days): a position held in a
+semester grants its rights from the semester's start minus the
+handover period until the next semester's start plus the handover
+period. The newest semester
+has no soft end. During the handover, both holders have the
+permissions and the file access (PRD 009) of the position. Statuses
+are not affected.
+
+The handover period is one setting for the instance, between 0 and 90
+days, in a section "Semester" of the page Konfiguration. Whoever may
+manage semesters changes it.
 
 ### Positions are held per semester
 
@@ -90,7 +123,7 @@ calls the positions "Funktionen" and their holders "Funktionsträger".
 In each semester any number of members can
 hold a position, and a member can hold any number of positions. The
 permissions of a position apply only in the semester in which it is
-held.
+held, widened by the handover period.
 
 ### Positions no longer in use are archived
 
@@ -139,7 +172,8 @@ or Registrierung, to tick what it allows. Each entry has a short name
 and a sentence saying what it allows. Ticking "Registrierungsanträge bearbeiten" on
 "Fuchsmajor" lets whoever holds that position in the current semester
 handle registration requests; at the turn of the semester the rights
-move with the position to its next holder. A status grants its
+move with the position to its next holder, and both hold them during
+the handover period. A status grants its
 permissions to every member who currently has it.
 
 "Duplizieren" next to the button that creates a new position or status
@@ -173,11 +207,18 @@ semesters show who holds which position.
 The navigation splits it by how often each part changes. "Verwaltung"
 holds what is maintained every semester: Mitglieder, Semester with their
 Funktionsträger, Termine, and Registrierungen. "Konfiguration" holds what
-is set up once and seldom changed: Status, Funktionen,
-Verbindlichkeiten, Benutzer, and "Allgemein" with the settings of the
+is set up once and seldom changed: Mitgliedsstatus, Funktionen,
+Verbindlichkeiten, Benutzerkonten, and "Allgemein" with the settings of the
 installation. Only the holders of a Funktion change each semester, so
 they stay with the semester; the Funktionen themselves are
 configuration.
+
+The navigation shows only the pages a user may work with. Someone who
+cannot change members does not see Mitglieder, and someone who cannot
+manage accounts does not see Benutzerkonten. When none of the pages of
+"Verwaltung" or "Konfiguration" is left, the whole entry is hidden. Hiding
+an entry is a convenience, not protection: the server still checks every
+permission.
 
 A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
@@ -194,7 +235,7 @@ only while the page is open. The lists offer:
   newest or oldest first.
 - Funktionen: all, only Chargen, or only Ämter, without or with the
   archived ones.
-- Benutzer: by standing: active, administrators, without a password
+- Benutzerkonten: by standing: active, administrators, without a password
   yet, or blocked.
 
 A list whose order can be changed by dragging, such as statuses and
@@ -294,6 +335,10 @@ the members who have recorded them as Leibbursch. The person may set
 their own Leibbursch, the Verwaltung anyone's; nobody sets Leibfüchse
 directly. A Leibbursch is a member in KCMS, never the member themself
 nor one of their Leibfüchse, however far down.
+Setting a new Leibbursch replaces the old one; no history of earlier
+Leibbursch relations is kept.
+A recorded Leibbursch or Leibfux stays named after leaving or dying;
+only those who may see former members can choose one as Leibbursch.
 The Bierfamilie adds "Leibfux von …" and "Leibbursch von …" to the
 Werdegang. Its permissions, granted by administrators, are viewing and
 changing the own and everyone's Bierfamilie.

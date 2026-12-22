@@ -25,11 +25,13 @@ export type RegistrationFacade = {
   /**
    * Creates an account from the request with a new member, if memberId is
    * null, or linked to that member, then mails the account its
-   * activation link. The permission to handle requests covers all steps.
+   * activation link. A new member needs its first status; a link ignores
+   * it. The permission to handle requests covers all steps.
    */
   create(
     id: string,
     memberId: string | null,
+    status?: RegistrationNewMemberStatus,
   ): Promise<RegistrationCreationResult>;
   /** Puts the request aside without creating anything. */
   archive(id: string): Promise<RegistrationDecisionResult>;
@@ -96,11 +98,29 @@ export type RegistrationInvitationMail =
     };
 
 /**
- * The members an account can be linked to, and whether accepting a
- * request mails the invitation now.
+ * A status a new member can start with.
+ */
+export type RegistrationStatusOption = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/**
+ * The status a new member has from a date on, in the form YYYY-MM-DD.
+ */
+export type RegistrationNewMemberStatus = {
+  readonly statusId: string;
+  readonly since: string;
+};
+
+/**
+ * The members an account can be linked to, the statuses a new member
+ * can start with, and whether accepting a request mails the invitation
+ * now.
  */
 export type RegistrationMemberChoices = {
   readonly members: readonly RegistrationLinkableMember[];
+  readonly statuses: readonly RegistrationStatusOption[];
   readonly invitationMail: RegistrationInvitationMail;
 };
 
@@ -160,8 +180,8 @@ export function createRegistrationFacade(rpc: RpcClient): RegistrationFacade {
     memberChoices() {
       return assembly.registrationService().memberChoices();
     },
-    create(id, memberId) {
-      return assembly.registrationService().create(id, memberId);
+    create(id, memberId, status) {
+      return assembly.registrationService().create(id, memberId, status);
     },
     archive(id) {
       return assembly.registrationService().archive(id);

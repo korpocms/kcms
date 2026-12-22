@@ -4,50 +4,38 @@ declare(strict_types=1);
 
 namespace Kcms\Migrations\Core;
 
-use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Indexes the log table by level and by channel, so the technical view
- * of ADR 035 filters by them. An InnoDB secondary index carries the
- * primary key, so each also serves "newest id first" within its value.
+ * Lets single dates of a series be cancelled (PRD 007). Like skipped
+ * dates, cancelled dates are days in the instance's time zone; a date is
+ * never both.
  */
 final class Version20261224600000 extends AbstractMigration
 {
-    private const string TABLE = 'core_log';
-
     public function getDescription(): string
     {
-        return 'Index the log table by level and channel';
+        return 'Store cancelled dates of event series';
     }
 
     public function up(Schema $schema): void
     {
-        foreach (self::indexes() as $index) {
-            $this->addSql($this->platform->getCreateIndexSQL($index, self::TABLE));
-        }
+        $this->addSql('CREATE TABLE events_cancelled_date (
+            event_id CHAR(36) NOT NULL,
+            cancelled_on DATE NOT NULL,
+            PRIMARY KEY (event_id, cancelled_on),
+            CONSTRAINT events_cancelled_date_event FOREIGN KEY (event_id) REFERENCES events_event (id) ON DELETE CASCADE
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci ENGINE = InnoDB');
     }
 
     public function down(Schema $schema): void
     {
-        $this->addSql($this->platform->getDropIndexSQL('core_log_channel', self::TABLE));
-        $this->addSql($this->platform->getDropIndexSQL('core_log_level', self::TABLE));
+        $this->addSql('DROP TABLE events_cancelled_date');
     }
 
     public function isTransactional(): bool
     {
         return false;
-    }
-
-    /**
-     * @return list<Index>
-     */
-    private static function indexes(): array
-    {
-        return [
-            Index::editor()->setUnquotedName('core_log_level')->setUnquotedColumnNames('level')->create(),
-            Index::editor()->setUnquotedName('core_log_channel')->setUnquotedColumnNames('channel')->create(),
-        ];
     }
 }

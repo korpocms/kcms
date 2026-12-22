@@ -11,19 +11,24 @@ import {
   CircleExclamationPoint,
   Ellipsis,
   Download,
+  House,
   ImageUp,
   Info,
   Link,
   List,
   ListFilter,
   Mail,
+  Menu,
   Minus,
   Phone,
   Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   UserPlus,
+  Users,
+  X,
 } from "lucide";
 import type { IconGlyph, IconNode } from "./icon-glyph.ts";
 
@@ -71,6 +76,11 @@ export const glyphs: {
   readonly phone: IconGlyph;
   readonly download: IconGlyph;
   readonly imageUp: IconGlyph;
+  readonly home: IconGlyph;
+  readonly people: IconGlyph;
+  readonly sliders: IconGlyph;
+  readonly menu: IconGlyph;
+  readonly close: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -97,6 +107,11 @@ export const glyphs: {
   phone: glyph("phone", Phone),
   download: glyph("download", Download),
   imageUp: glyph("image-up", ImageUp),
+  home: glyph("home", House),
+  people: glyph("people", Users),
+  sliders: glyph("sliders", SlidersHorizontal),
+  menu: glyph("menu", Menu),
+  close: glyph("close", X),
 };
 
 /**

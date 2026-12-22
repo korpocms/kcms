@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { AtomDisclosure } from "./atom-disclosure.tsx";
 
 const meta = {
@@ -27,6 +28,15 @@ export const Collapsed: Story = {
 export const Expanded: Story = {
   args: { defaultExpanded: true },
   play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Verwaltung" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+export const WithGlyph: Story = {
+  args: { glyph: glyphs.briefcase, defaultExpanded: true },
+  play: async ({ canvas }) => {
+    // The glyph is decoration, so the name stays the label.
     const [trigger] = canvas.getAllByRole("button", { name: "Verwaltung" });
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
   },

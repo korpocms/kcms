@@ -110,6 +110,10 @@ export function useStatusesViewModel(
       change.clearNotice();
       setSelectedId(id);
     },
+    onDetailClose: () => {
+      change.clearNotice();
+      setSelectedId(undefined);
+    },
     onCreate: () => open({ kind: "create", form: EMPTY_FORM }),
     onDuplicate: (displayName: string) =>
       open({ kind: "duplicate", form: { ...selectedForm(), displayName } }),

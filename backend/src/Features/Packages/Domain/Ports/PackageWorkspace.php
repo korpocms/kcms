@@ -50,7 +50,8 @@ interface PackageWorkspace
     public function manifest(string $directory): array|ReadManifestFailure;
 
     /**
-     * Compiles every PHP file of the directory without running it.
+     * Parses every PHP file of the directory for syntax errors without
+     * running or declaring it.
      *
      * @return CompileErrorsFailure|list<string> the errors, empty if every file compiles
      */

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { AtomButton } from "./atom-button.tsx";
 
 const meta = {
@@ -112,5 +113,19 @@ export const TypeSubmit: Story = {
     for (const button of canvas.getAllByRole("button", { name: "Speichern" })) {
       await expect(button).toHaveAttribute("type", "submit");
     }
+  },
+};
+
+/** A button that shows only a glyph; its label names it. */
+export const GlyphOnly: Story = {
+  args: {
+    label: "Folgejahr",
+    appearance: "quiet",
+    glyph: glyphs.chevronRight,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Folgejahr" })[0],
+    ).toBeVisible();
   },
 };

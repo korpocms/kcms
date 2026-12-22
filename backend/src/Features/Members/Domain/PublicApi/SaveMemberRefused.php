@@ -9,6 +9,12 @@ enum SaveMemberRefused implements SaveMemberFailure
     /** No member has this ID. */
     case UnknownMember;
 
+    /** A new member needs a status and the day it takes effect. */
+    case StatusRequired;
+
+    /** No status has this ID. */
+    case UnknownStatus;
+
     /** The system could not provide random bytes. */
     case RandomnessFailed;
 

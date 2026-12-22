@@ -16,4 +16,5 @@ enum RegistrationErrorCode: int
     case EmailTaken = 3;
     case CreationRefused = 4;
     case MemberHasAccount = 5;
+    case StatusRequired = 6;
 }

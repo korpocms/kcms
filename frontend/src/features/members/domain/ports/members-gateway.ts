@@ -2,6 +2,7 @@ import type {
   AccountChoice,
   ChangeOutcome,
   Directory,
+  FirstStatus,
   Member,
   MemberFieldGroup,
   MemberStatus,
@@ -46,6 +47,7 @@ export type MembersGateway = {
     id: string | null,
     firstName: string,
     lastName: string,
+    status?: FirstStatus,
   ): Promise<ChangeOutcome>;
   deleteMember(id: string): Promise<ChangeOutcome>;
   addStatusChange(

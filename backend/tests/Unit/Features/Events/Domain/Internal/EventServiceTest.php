@@ -6,6 +6,7 @@ namespace Kcms\Tests\Unit\Features\Events\Domain\Internal;
 
 use Kcms\Features\Events\Domain\Internal\EventService;
 use Kcms\Features\Events\Domain\Internal\SaveEventFailure;
+use Kcms\Features\Events\Domain\Internal\SetDateCancelledFailure;
 use Kcms\Features\Events\Domain\Internal\SetSkippedFailure;
 use Kcms\Features\Events\Domain\Model\Event;
 use Kcms\Features\Events\Domain\Model\EventDraft;
@@ -99,6 +100,28 @@ final class EventServiceTest extends TestCase
 
         $shortened = $this->saved(self::draft(id: $series->id, recurrence: new Recurrence(Frequency::Weekly, 1, '2027-01-25')));
         self::assertSame(['2027-01-23'], $shortened->skippedDates, 'Dates after the new end no longer apply.');
+    }
+
+    public function testADateIsEitherSkippedOrCancelled(): void
+    {
+        $single = $this->saved(self::draft());
+        $series = $this->saved(self::draft(recurrence: new Recurrence(Frequency::Weekly, 1, '2027-02-27')));
+
+        self::assertSame(SetDateCancelledFailure::NotRepeating, $this->events->setDateCancelled($single->id, '2027-01-23', true));
+        self::assertSame(SetDateCancelledFailure::OutsideSeries, $this->events->setDateCancelled($series->id, '2027-01-09', true));
+        self::assertInstanceOf(Event::class, $this->events->setSkipped($series->id, '2027-01-23', true));
+        $cancelled = $this->events->setDateCancelled($series->id, '2027-01-23', true);
+        self::assertInstanceOf(Event::class, $cancelled);
+        self::assertSame([[], ['2027-01-23']], [$cancelled->skippedDates, $cancelled->cancelledDates]);
+        self::assertNull($cancelled->cancelledAt, 'Only the date is cancelled.');
+
+        $skipped = $this->events->setSkipped($series->id, '2027-01-23', true);
+        self::assertInstanceOf(Event::class, $skipped);
+        self::assertSame([['2027-01-23'], []], [$skipped->skippedDates, $skipped->cancelledDates]);
+
+        self::assertInstanceOf(Event::class, $this->events->setDateCancelled($series->id, '2027-02-20', true));
+        $shortened = $this->saved(self::draft(id: $series->id, recurrence: new Recurrence(Frequency::Weekly, 1, '2027-02-13')));
+        self::assertSame([], $shortened->cancelledDates, 'Dates after the new end no longer apply.');
     }
 
     public function testADuplicateIsANewEventWithItsOwnSlug(): void

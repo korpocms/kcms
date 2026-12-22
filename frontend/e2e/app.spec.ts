@@ -208,6 +208,12 @@ test("an accepted request activates its account through the mailed link", async 
     },
   });
   expect(submitted.ok()).toBe(true);
+  // A new member needs a status, and a fresh installation has none.
+  const status = await page.request.post("/api/v1/members.statuses.save", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { id: null, displayName: "Fux" },
+  });
+  expect(status.ok()).toBe(true);
 
   await page.goto("/app/manage/registrations");
   await page
@@ -217,6 +223,7 @@ test("an accepted request activates its account through the mailed link", async 
   await expect(page.getByText(/^Es wird keine E-Mail verschickt/)).toHaveCount(
     0,
   );
+  await page.getByLabel("Ab dem (JJJJ-MM-TT)").fill("2026-10-01");
   await page.getByRole("button", { name: "Bestätigen" }).click();
   await expect(page.getByRole("status")).toContainText(
     "Konto angelegt. Aktivierungs-E-Mail gesendet",

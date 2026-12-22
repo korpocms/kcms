@@ -34,14 +34,13 @@ final readonly class SemestersSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $semester = $this->semesters->saveSemester($input->id, $input->displayName, $input->startsOn, $input->endsOn);
+        $semester = $this->semesters->saveSemester($input->id, $input->displayName, $input->startsOn);
         if ($semester instanceof SaveSemesterFailure) {
             $problem = match (true) {
                 $semester instanceof SaveSemesterDenied => Problem::permissionDenied($semester->principalIsAnonymous),
                 $semester instanceof SaveSemesterRefused => match ($semester) {
                     SaveSemesterRefused::UnknownSemester => SemestersModel::unknownSemester(),
-                    SaveSemesterRefused::EndsBeforeStart => SemestersModel::semesterEndsBeforeStart(),
-                    SaveSemesterRefused::OverlapsAnotherSemester => SemestersModel::semesterOverlaps(),
+                    SaveSemesterRefused::StartDateTaken => SemestersModel::startDateTaken(),
                     SaveSemesterRefused::RandomnessFailed => Problem::internalError(),
                     SaveSemesterRefused::DatabaseFailed => Problem::internalError(),
                 },

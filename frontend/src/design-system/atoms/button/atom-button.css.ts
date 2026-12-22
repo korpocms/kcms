@@ -127,3 +127,16 @@ export const spinner = style({
     "(prefers-reduced-motion: reduce)": { animation: "none" },
   },
 });
+
+// A button that shows only a glyph is as wide as it is high.
+export const glyphOnly = style({
+  minWidth: vars.size.interaction.regular,
+  paddingInline: vars.space.stack.tight,
+});
+
+export const icon = style({
+  display: "block",
+  flexShrink: 0,
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+});

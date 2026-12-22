@@ -9,7 +9,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { eventsMessages } from "../messages/events-messages";
 import { whenText } from "./event-time";
-import type { Place, Repetition } from "./events-view";
+import type { Place } from "./events-view";
 
 /**
  * An event as its page shows it. Times are UTC timestamps shown in
@@ -29,11 +29,6 @@ export type EventPageItem = {
   readonly isCancelled: boolean;
   /** The Verbindlichkeit, empty without internal view. */
   readonly obligation: string;
-  readonly repetition: Repetition;
-  readonly nextDates: readonly {
-    readonly startsAt: string;
-    readonly endsAt: string;
-  }[];
 };
 
 /**
@@ -86,15 +81,23 @@ function title(state: EventPageState, messages: Messages): ReactNode {
   }
 }
 
-/** The details of an event, such as in a side panel. */
+/**
+ * The details of an event, such as in a side panel; with action, its
+ * section offers that action, such as changing the event.
+ */
 export function EventPageDetails(props: {
   state: EventPageState;
+  action?: { label: string; onPress: () => void };
 }): ReactElement {
   const messages = useMessages(eventsMessages);
-  return <>{content(props.state, messages)}</>;
+  return <>{content(props.state, messages, props.action)}</>;
 }
 
-function content(state: EventPageState, messages: Messages): ReactNode {
+function content(
+  state: EventPageState,
+  messages: Messages,
+  action?: { label: string; onPress: () => void },
+): ReactNode {
   switch (state.kind) {
     case "loading":
       return <AtomSkeleton shape="block" />;
@@ -105,6 +108,7 @@ function content(state: EventPageState, messages: Messages): ReactNode {
         <OrgDataSection
           title={messages.events.details}
           rows={rows(state.event, messages)}
+          action={action}
         />
       );
   }
@@ -150,45 +154,12 @@ function rows(
 ): readonly { label: string; value: string }[] {
   return [
     { label: messages.events.when, value: whenText(event, messages.time) },
-    {
-      label: messages.events.repetition,
-      value: repetitionText(event.repetition, messages),
-    },
-    {
-      label: messages.occurrences.nextDates,
-      value: event.nextDates
-        .map((next) =>
-          whenText(
-            {
-              startsAt: next.startsAt,
-              endsAt: next.endsAt,
-              timeZone: event.timeZone,
-              isAllDay: event.isAllDay,
-            },
-            messages.time,
-          ),
-        )
-        .join("; "),
-    },
     { label: messages.events.location, value: event.locationName },
     { label: messages.events.address, value: placeText(event.place, messages) },
     { label: messages.events.dressCode, value: event.dressCode },
     { label: messages.events.obligation, value: event.obligation },
     { label: messages.events.descriptionField, value: event.description },
   ].filter((row) => row.value !== "");
-}
-
-function repetitionText(repetition: Repetition, messages: Messages): string {
-  switch (repetition.kind) {
-    case "none":
-      return "";
-    case "repeats":
-      return messages.events.repetitionText(
-        repetition.frequency,
-        repetition.interval,
-        repetition.until.split("-").reverse().join("."),
-      );
-  }
 }
 
 function placeText(place: Place, messages: Messages): string {

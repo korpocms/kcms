@@ -71,6 +71,10 @@ export function useObligationsViewModel(facade: EventsFacade) {
       setSelectedId(id);
       change.clearNotice();
     },
+    onDetailClose: () => {
+      setSelectedId(undefined);
+      change.clearNotice();
+    },
     onMove: (id: string, toIndex: number) => {
       const order = list.filter((obligation) => obligation.id !== id);
       const moved = list.find((obligation) => obligation.id === id);

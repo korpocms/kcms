@@ -75,14 +75,9 @@ final class SemestersModel
         return Problem::businessError(SemestersErrorCode::UnknownMember->value, 'No member has this ID.');
     }
 
-    public static function semesterEndsBeforeStart(): Problem
+    public static function startDateTaken(): Problem
     {
-        return Problem::businessError(SemestersErrorCode::InvalidPeriod->value, 'The semester ends before it starts.');
-    }
-
-    public static function semesterOverlaps(): Problem
-    {
-        return Problem::businessError(SemestersErrorCode::InvalidPeriod->value, 'The semester overlaps another semester.');
+        return Problem::businessError(SemestersErrorCode::StartDateTaken->value, 'Another semester starts on this day.');
     }
 
     public static function positionsHeldInSemester(): Problem

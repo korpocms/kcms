@@ -7,7 +7,8 @@
 -   **Related ADRs:**
     [019_persistent_installation_storage.md](./019_persistent_installation_storage.md);
     [007_database_schema_and_migrations.md](./007_database_schema_and_migrations.md);
-    [014_package_management_architecture.md](./014_package_management_architecture.md)
+    [014_package_management_architecture.md](./014_package_management_architecture.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md)
 
 ## Context
 
@@ -109,6 +110,13 @@ CMS and plugin versions needed for restoration.
     produce an inconsistent dump. Files follow in later steps; files
     deleted in the meantime are skipped, and files added in the
     meantime are not referenced by the dump.
+-   **Changed files:** a file that is replaced or deleted after the dump
+    would leave the archive with other bytes than the dump describes, or
+    none. Features that replace or delete files in place refuse to do so
+    while a backup runs; the Dateiablage asks its `MaintenanceLock` port,
+    which `app` implements with the backup job, and answers
+    `MaintenanceInProgress` (ADR 040). Adding files, renaming, and
+    moving stay allowed.
 -   **Resumable download:** the download supports HTTP range requests,
     so an interrupted download can continue.
 
@@ -186,6 +194,12 @@ backup archives as sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Refuse replacing and    Project stakeholders
+                          deleting files in the
+                          Dateiablage while a
+                          backup runs, through a
+                          `MaintenanceLock` port
+
   2026-12-21              Build backups as tar    Project stakeholders
                           archives in
                           checkpointed steps;

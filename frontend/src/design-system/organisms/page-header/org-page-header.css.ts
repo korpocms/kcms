@@ -27,15 +27,20 @@ export const heading = style({
   minWidth: 0,
 });
 
+// Aligned at the bottom, so a labelled control such as a select lines up
+// with the buttons beside it.
 export const actions = style({
   display: "flex",
   flexWrap: "wrap",
-  alignItems: "center",
+  alignItems: "flex-end",
   gap: vars.space.stack.regular,
 });
 
-// Controls such as a view switch stay beside the title as long as both
-// fit, so they keep their place at the top of the page.
+// Controls such as a view switch stay beside the title as long as the
+// title keeps a column as wide as the sidebar, so they keep their place
+// at the top of the page; a long description wraps instead of pushing
+// them below.
 export const headingBesideControls = style({
-  flexBasis: "auto",
+  flexBasis: 0,
+  minInlineSize: `min(100%, ${vars.size.content.sidebar})`,
 });

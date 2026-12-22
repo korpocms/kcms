@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kcms\Features\Events\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
-use Kcms\Features\Events\Domain\PublicApi\DateView;
 use Kcms\Features\Events\Domain\PublicApi\EventPageView;
 use Kcms\Features\Events\Domain\PublicApi\EventView;
 use Kcms\Features\Events\Domain\PublicApi\ObligationView;
@@ -14,10 +13,7 @@ use Kcms\Features\Events\Domain\PublicApi\PersonalFeed;
 use Kcms\Features\Events\Presentation\Api\Models\Event;
 use Kcms\Features\Events\Presentation\Api\Models\EventObligation;
 use Kcms\Features\Events\Presentation\Api\Models\EventPage;
-use Kcms\Features\Events\Presentation\Api\Models\EventPageNextOccurrencesItem;
 use Kcms\Features\Events\Presentation\Api\Models\EventPageObligation;
-use Kcms\Features\Events\Presentation\Api\Models\EventPageRecurrence;
-use Kcms\Features\Events\Presentation\Api\Models\EventRecurrence;
 use Kcms\Features\Events\Presentation\Api\Models\EventsErrorCode;
 use Kcms\Features\Events\Presentation\Api\Models\FeedLinks;
 use Kcms\Features\Events\Presentation\Api\Models\Obligation;
@@ -52,8 +48,6 @@ final class EventsModel
             new EventObligation($event->obligation->id, $event->obligation->displayName, $event->obligation->abbreviation),
             $event->cancelled,
             $event->slug,
-            null === $event->recurrence ? null : new EventRecurrence($event->recurrence->frequency, $event->recurrence->interval, $event->recurrence->until),
-            $event->skippedDates,
             $event->sequence,
         );
     }
@@ -83,7 +77,6 @@ final class EventsModel
     public static function page(EventPageView $page): EventPage
     {
         $obligation = $page->obligation;
-        $recurrence = $page->recurrence;
 
         return new EventPage(
             $page->eventId,
@@ -100,9 +93,6 @@ final class EventsModel
             $page->isPublic,
             $page->cancelled,
             null === $obligation ? null : new EventPageObligation($obligation->id, $obligation->displayName, $obligation->abbreviation),
-            null === $recurrence ? null : new EventPageRecurrence($recurrence->frequency, $recurrence->interval, $recurrence->until),
-            $page->skippedDates,
-            array_map(static fn (DateView $date): EventPageNextOccurrencesItem => new EventPageNextOccurrencesItem($date->date, self::timestamp($date->startsAt), self::timestamp($date->endsAt)), $page->nextOccurrences),
         );
     }
 
@@ -156,21 +146,6 @@ final class EventsModel
     public static function unknownObligation(): Problem
     {
         return Problem::businessError(EventsErrorCode::UnknownObligation->value, 'No Verbindlichkeit has this ID.');
-    }
-
-    public static function invalidRecurrence(): Problem
-    {
-        return Problem::businessError(EventsErrorCode::InvalidRecurrence->value, 'The repetition ends before the event starts.');
-    }
-
-    public static function notRepeating(): Problem
-    {
-        return Problem::businessError(EventsErrorCode::NotRepeating->value, 'The event does not repeat.');
-    }
-
-    public static function outsideSeries(): Problem
-    {
-        return Problem::businessError(EventsErrorCode::OutsideSeries->value, 'The date is outside the series.');
     }
 
     public static function obligationInUse(): Problem

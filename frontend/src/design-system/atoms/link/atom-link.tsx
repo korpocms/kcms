@@ -1,14 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 import { Link } from "react-aria-components";
-import { base, roles, struck } from "./atom-link.css.ts";
+import { glyphSvgProps } from "../../icons/glyph-svg.ts";
+import type { IconGlyph } from "../../icons/icon-glyph.ts";
+import { base, leading, roles, struck } from "./atom-link.css.ts";
 import type { LinkRole } from "./roles/link-role.ts";
 
 /**
  * A link to another page. The current page's link in a navigation tells
  * assistive technology that it is the current page and is highlighted.
  * accessibleLabel replaces the name assistive technology reads; it must
- * contain the visible label. trailing, such as a badge, sits inside the
- * link after the label. With opensInNewTab the page opens in a new tab
+ * contain the visible label. glyph, such as the icon of an area in a
+ * navigation, is drawn before the label as decoration. trailing, such as
+ * a badge, sits inside the link after the label. With opensInNewTab the page opens in a new tab
  * without access to this one. isStruck crosses the label out, such as
  * for something called off.
  */
@@ -16,6 +19,7 @@ export function AtomLink(props: {
   label: string;
   href: string;
   appearance?: LinkRole;
+  glyph?: IconGlyph;
   isCurrent?: boolean;
   accessibleLabel?: string;
   trailing?: ReactNode;
@@ -32,6 +36,9 @@ export function AtomLink(props: {
       aria-current={props.isCurrent === true ? "page" : undefined}
       aria-label={props.accessibleLabel}
     >
+      {props.glyph ? (
+        <svg className={leading} {...glyphSvgProps(props.glyph)} />
+      ) : null}
       {props.label}
       {/* Keeps the visible text "Registrierungen 3" part of the accessible name. */}
       {props.trailing ? " " : null}

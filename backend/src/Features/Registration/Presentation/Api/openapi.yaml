@@ -74,7 +74,7 @@ paths:
       summary: Create an account from a request, with a new or an existing member.
       description: >-
         Creates an account without a password and either a new member with
-        the request's names or a link to an existing member without an
+        the request's names and the given first status, or a link to an existing member without an
         account, all or nothing. Once that is committed, the account is
         mailed its activation link; a failed mail never undoes the
         acceptance. Needs registration.requests.manage alone: the steps in
@@ -109,6 +109,7 @@ paths:
             this ID. EmailTaken: an account has its e-mail address already.
             CreationRefused: the account or the member was refused.
             MemberHasAccount: the chosen member has an account already.
+            StatusRequired: memberId is null and status is missing.
           content:
             application/problem+json:
               schema:
@@ -119,7 +120,8 @@ paths:
       summary: List the members an account can be linked to.
       description: >-
         The members without a linked account, for linking a request's
-        account to an existing member instead of creating one, and whether
+        account to an existing member instead of creating one, the
+        statuses a new member can start with, and whether
         accepting a request mails the invitation now. Needs
         registration.requests.manage; members.view and access.users.manage
         are delegated (ADR 027).
@@ -250,12 +252,14 @@ components:
         - 3
         - 4
         - 5
+        - 6
       x-enum-varnames:
         - InvalidRequest
         - UnknownRequest
         - EmailTaken
         - CreationRefused
         - MemberHasAccount
+        - StatusRequired
     RequestDraft:
       type: object
       description: A registration request as a visitor sends it.
@@ -344,7 +348,8 @@ components:
       type: object
       description: >-
         The registration request to create an account from, and the
-        existing member to link it to, or null for a new member.
+        existing member to link it to, or null for a new member. A new
+        member needs status; a link ignores it.
       properties:
         id:
           type: string
@@ -356,24 +361,47 @@ components:
             - "null"
           minLength: 1
           maxLength: 36
+        status:
+          $ref: "#/components/schemas/NewMemberStatus"
       required:
         - id
         - memberId
       additionalProperties: false
+    NewMemberStatus:
+      type: object
+      description: The status a new member has from a date on.
+      properties:
+        statusId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        since:
+          type: string
+          format: date
+      required:
+        - statusId
+        - since
+      additionalProperties: false
     LinkableMemberList:
       type: object
       description: >-
-        The members an account can be linked to, and whether accepting a
-        request mails the invitation now.
+        The members an account can be linked to, the statuses a new member
+        can start with, and whether accepting a request mails the
+        invitation now.
       properties:
         members:
           type: array
           items:
             $ref: "#/components/schemas/LinkableMember"
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusOption"
         invitationMail:
           $ref: "#/components/schemas/InvitationMail"
       required:
         - members
+        - statuses
         - invitationMail
       additionalProperties: false
     InvitationMail:
@@ -451,6 +479,18 @@ components:
         - mailNotConfigured
         - notDelivered
         - notIssued
+    StatusOption:
+      type: object
+      description: A status a new member can start with.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      additionalProperties: false
     LinkableMember:
       type: object
       description: A member an account can be linked to.

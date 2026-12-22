@@ -14,6 +14,8 @@ import type {
   FieldProblem,
   MemberDetailState,
   MemberDialogState,
+  MemberNameForm,
+  MemberStatusForm,
   MemberFilter,
   MembersState,
   StatusLabel,
@@ -33,7 +35,15 @@ import { useChange } from "./use-change";
 type Dialog =
   | { readonly kind: "none" }
   | {
-      readonly kind: "create" | "rename";
+      readonly kind: "create";
+      readonly firstName: string;
+      readonly lastName: string;
+      readonly statusId: string;
+      readonly since: string;
+      readonly checked: boolean;
+    }
+  | {
+      readonly kind: "rename";
       readonly firstName: string;
       readonly lastName: string;
       readonly checked: boolean;
@@ -168,7 +178,14 @@ export function useMembersViewModel(
     },
     onFilterChange: setFilter,
     onCreate: () =>
-      open({ kind: "create", firstName: "", lastName: "", checked: false }),
+      open({
+        kind: "create",
+        firstName: "",
+        lastName: "",
+        statusId: statusList[0]?.id ?? "",
+        since: "",
+        checked: false,
+      }),
     onEditNames: () =>
       open({
         kind: "rename",
@@ -256,11 +273,15 @@ export function useMembersViewModel(
       ),
     onStatusChange: (statusId: string) =>
       update(dialog, setDialog, (current) =>
-        current.kind === "status" ? { ...current, statusId } : current,
+        current.kind === "status" || current.kind === "create"
+          ? { ...current, statusId }
+          : current,
       ),
     onSinceChange: (since: string) =>
       update(dialog, setDialog, (current) =>
-        current.kind === "status" ? { ...current, since } : current,
+        current.kind === "status" || current.kind === "create"
+          ? { ...current, since }
+          : current,
       ),
     onFieldChange: (key: string, value: string) =>
       update(dialog, setDialog, (current) =>
@@ -318,7 +339,11 @@ export function useMembersViewModel(
       switch (dialog.kind) {
         case "create":
           change.run(
-            () => facade.saveMember(null, dialog.firstName, dialog.lastName),
+            () =>
+              facade.saveMember(null, dialog.firstName, dialog.lastName, {
+                statusId: dialog.statusId,
+                since: dialog.since,
+              }),
             { onDone: close },
           );
           return;
@@ -508,30 +533,20 @@ function dialogState(
     case "none":
       return { kind: "none" };
     case "create":
-    case "rename": {
-      const missing =
-        dialog.firstName.trim() === "" || dialog.lastName.trim() === "";
       return {
-        kind: dialog.kind,
-        form: {
-          firstName: dialog.firstName,
-          lastName: dialog.lastName,
-          problem: dialog.checked && missing ? "missing" : "none",
-        },
+        kind: "create",
+        form: nameForm(dialog),
+        status: statusForm(dialog, statuses),
       };
-    }
+    case "rename":
+      return { kind: "rename", form: nameForm(dialog) };
     case "status":
       return {
         kind: "status",
         mode: dialog.changeId === null ? "new" : "correct",
-        statusOptions: statuses.map((status) => ({
-          value: status.id,
-          label: status.displayName,
-        })),
-        statusId: dialog.statusId,
-        since: dialog.since,
-        sinceProblem:
-          dialog.checked && !DATE.test(dialog.since) ? "invalid" : "none",
+        // A member keeps at least one status change.
+        canRemove: (member?.statusChanges.length ?? 0) > 1,
+        ...statusForm(dialog, statuses),
       };
     case "fields": {
       const group = groups.find(
@@ -629,15 +644,52 @@ function fieldProblem(
   return "none";
 }
 
+function nameForm(dialog: {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly checked: boolean;
+}): MemberNameForm {
+  const missing =
+    dialog.firstName.trim() === "" || dialog.lastName.trim() === "";
+  return {
+    firstName: dialog.firstName,
+    lastName: dialog.lastName,
+    problem: dialog.checked && missing ? "missing" : "none",
+  };
+}
+
+function statusForm(
+  dialog: {
+    readonly statusId: string;
+    readonly since: string;
+    readonly checked: boolean;
+  },
+  statuses: readonly MembershipStatus[],
+): MemberStatusForm {
+  return {
+    statusOptions: statuses.map((status) => ({
+      value: status.id,
+      label: status.displayName,
+    })),
+    statusId: dialog.statusId,
+    since: dialog.since,
+    sinceProblem:
+      dialog.checked && !DATE.test(dialog.since) ? "invalid" : "none",
+  };
+}
+
 function hasProblems(dialog: MemberDialogState): boolean {
   switch (dialog.kind) {
     case "none":
       return false;
     case "create":
+      return (
+        dialog.form.problem !== "none" || statusFormHasProblems(dialog.status)
+      );
     case "rename":
       return dialog.form.problem !== "none";
     case "status":
-      return dialog.sinceProblem !== "none" || dialog.statusId === "";
+      return statusFormHasProblems(dialog);
     case "fields":
       return dialog.fields.some((field) => field.problem !== "none");
     case "dates":
@@ -647,6 +699,10 @@ function hasProblems(dialog: MemberDialogState): boolean {
     case "remove-status":
       return false;
   }
+}
+
+function statusFormHasProblems(form: MemberStatusForm): boolean {
+  return form.sinceProblem !== "none" || form.statusId === "";
 }
 
 function statusLabel(

@@ -12,6 +12,10 @@ const meta = {
     month: 12,
     weekdayNames: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
     today: "2026-12-22",
+    holidays: new Map([
+      ["2026-12-25", "1. Weihnachtsfeiertag"],
+      ["2026-12-26", "2. Weihnachtsfeiertag"],
+    ]),
     days: [
       {
         date: "2026-12-08",
@@ -60,8 +64,8 @@ type Story = StoryObj<typeof meta>;
 export const Month: Story = {
   play: async ({ canvas }) => {
     const [days] = canvas.getAllByRole("list", { name: "Dezember 2026" });
-    // December 2026 starts on a Tuesday: one blank cell, then 31 days.
-    await expect(days?.children).toHaveLength(32);
+    // December 2026 starts on a Tuesday: 30 November, 31 days, 1 to 3 January.
+    await expect(days?.children).toHaveLength(35);
     const [today] = canvas.getAllByText("22");
     await expect(today?.closest("li")).toHaveAttribute("aria-current", "date");
     await expect(

@@ -13,6 +13,8 @@ import {
  * of records, and an optional footer with the pages of a long list.
  * With isToolbarSticky the toolbar stays at the top of the screen while
  * the content scrolls, such as above a list that grows without end.
+ * overlays, such as a side panel, dialogs, and toasts, render after the
+ * page.
  */
 export function TemplateCollection(props: {
   header: ReactNode;
@@ -20,6 +22,7 @@ export function TemplateCollection(props: {
   content: ReactNode;
   footer?: ReactNode;
   isToolbarSticky?: boolean;
+  overlays?: ReactNode;
 }): ReactElement {
   return (
     <div className={page}>
@@ -35,6 +38,7 @@ export function TemplateCollection(props: {
         <div className={content}>{props.content}</div>
         {props.footer}
       </div>
+      {props.overlays}
     </div>
   );
 }

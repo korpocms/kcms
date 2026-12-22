@@ -5,7 +5,7 @@ import { AtomChip } from "./atom-chip.tsx";
 const meta = {
   title: "Atoms/Chip",
   component: AtomChip,
-  args: { label: "20 c.t. Kneipe" },
+  args: { label: "Weihnachtskneipe", meta: "20 c.t. · Kneipsaal" },
 } satisfies Meta<typeof AtomChip>;
 
 export default meta;
@@ -16,7 +16,7 @@ export const Primary: Story = {
   args: { tone: "primary", href: "#kneipe" },
   play: async ({ canvas }) => {
     for (const link of canvas.getAllByRole("link", {
-      name: "20 c.t. Kneipe",
+      name: "20 c.t. · Kneipsaal Weihnachtskneipe",
     })) {
       await expect(link).toHaveAttribute("href", "#kneipe");
     }
@@ -30,7 +30,7 @@ export const Neutral: Story = {
 export const Danger: Story = {
   args: { tone: "danger", isStruck: true },
   play: async ({ canvas }) => {
-    for (const chip of canvas.getAllByText("20 c.t. Kneipe")) {
+    for (const chip of canvas.getAllByText("Weihnachtskneipe")) {
       await expect(chip).toHaveStyle({ textDecorationLine: "line-through" });
     }
   },
@@ -38,4 +38,12 @@ export const Danger: Story = {
 
 export const Muted: Story = {
   args: { tone: "primary", isMuted: true },
+};
+
+/** An all-day entry: filled with its tone, with a calendar glyph. */
+export const AllDay: Story = {
+  args: { tone: "primary", isAllDay: true, label: "Stiftungsfest" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Stiftungsfest")[0]).toBeVisible();
+  },
 };

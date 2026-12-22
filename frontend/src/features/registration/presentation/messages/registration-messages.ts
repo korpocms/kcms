@@ -110,6 +110,9 @@ export const registrationMessages = defineCatalog({
         "Das geht nicht: Es gibt schon einen Benutzer mit dieser E-Mail-Adresse.",
       member: "Mitglied",
       newMember: "Neues Mitglied anlegen",
+      status: "Status",
+      sinceLabel: "Ab dem (JJJJ-MM-TT)",
+      sinceInvalid: "Bitte gib ein Datum wie 2026-10-01 ein.",
       memberHasAccount: "Dieses Mitglied hat schon ein Konto.",
       notPermitted:
         "Dir fehlt ein Recht, um Benutzer anzulegen oder Mitglieder anzulegen bzw. zu verknüpfen.",

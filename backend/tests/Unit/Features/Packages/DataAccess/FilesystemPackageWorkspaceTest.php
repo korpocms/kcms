@@ -136,6 +136,26 @@ final class FilesystemPackageWorkspaceTest extends TestCase
         self::assertStringStartsWith('backend/broken.php', $errors[0]);
     }
 
+    public function testDeclarationsTheRunningCodeAlreadyLoadedPass(): void
+    {
+        $code = '<?php namespace Kcms\Tests\LoadedDeclaration; function resolve(): int { return 1; }';
+        file_put_contents($this->directory->path.'/loaded.php', $code);
+
+        require_once $this->directory->path.'/loaded.php';
+        mkdir($this->directory->path.'/stage/backend', 0o777, true);
+        file_put_contents($this->directory->path.'/stage/backend/loaded.php', $code);
+
+        self::assertSame([], $this->workspace->compileErrors($this->directory->path.'/stage'));
+    }
+
+    public function testShebangLinesPass(): void
+    {
+        mkdir($this->directory->path.'/stage/backend/bin', 0o777, true);
+        file_put_contents($this->directory->path.'/stage/backend/bin/console.php', "#!/usr/bin/env php\n<?php\nnamespace Kcms\\Tests\\Shebang;\necho 1;\n");
+
+        self::assertSame([], $this->workspace->compileErrors($this->directory->path.'/stage'));
+    }
+
     public function testAReleaseIsPlacedNextToTheActiveOneButNeverOverIt(): void
     {
         mkdir($this->directory->path.'/stage/backend', 0o777, true);

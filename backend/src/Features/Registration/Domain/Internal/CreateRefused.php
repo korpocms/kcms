@@ -18,6 +18,12 @@ enum CreateRefused implements CreateFailure
     /** No member has this ID. */
     case UnknownMember;
 
+    /** A new member needs a status and the day it takes effect. */
+    case StatusRequired;
+
+    /** No status has this ID. */
+    case UnknownStatus;
+
     /** The member has an account already. */
     case MemberHasAccount;
 

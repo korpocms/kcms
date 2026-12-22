@@ -11,15 +11,11 @@ import type {
   Obligation,
   Occurrence,
   OccurrenceList,
-  Recurrence,
   SaveOutcome,
 } from "../model/events";
 
-/** An event, or a whole series, with its times in UTC and its time zone. */
+/** An event with its times in UTC and its time zone. */
 export type EventEntry = CalendarEvent;
-
-/** How an event repeats. */
-export type RecurrenceEntry = Recurrence;
 
 /** A new or changed event; id is null for a new one. */
 export type EventDraft = EventInput;
@@ -61,21 +57,15 @@ export type EventsFacade = {
    * search that is not blank ignores the range and covers every event.
    */
   events(range: DayRangeEntry, search: string): Promise<EventListEntry>;
-  /** Every date of the range the caller may see, repetitions expanded. */
+  /** Every date of the range the caller may see. */
   occurrences(range: DayRangeEntry): Promise<OccurrenceListEntry>;
   /** The page of an event, or null if it is missing or hidden. */
   page(slug: string): Promise<EventPageEntry | null>;
-  /** Creates an event when id is null, otherwise changes the whole series. */
+  /** Creates an event when id is null, otherwise changes it. */
   saveEvent(event: EventDraft): Promise<EventsSaveOutcome>;
   deleteEvent(id: string): Promise<EventsChangeOutcome>;
-  /** Creates a copy that is neither cancelled nor skips dates. */
+  /** Creates a copy that is not cancelled. */
   duplicateEvent(id: string): Promise<EventsSaveOutcome>;
-  /** Skips a day of a series, YYYY-MM-DD, or takes that back. */
-  skipDate(
-    eventId: string,
-    date: string,
-    isSkipped: boolean,
-  ): Promise<EventsChangeOutcome>;
   obligations(): Promise<readonly ObligationEntry[]>;
   /** Creates a Verbindlichkeit at the end when id is null, otherwise changes it. */
   saveObligation(
@@ -118,8 +108,6 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
       }),
     deleteEvent: (id) => gateway().deleteEvent(id),
     duplicateEvent: (id) => gateway().duplicateEvent(id),
-    skipDate: (eventId, date, isSkipped) =>
-      gateway().skipDate({ eventId, date, isSkipped }),
     obligations: () => gateway().obligations(),
     saveObligation: (id, displayName, abbreviation) =>
       gateway().saveObligation({

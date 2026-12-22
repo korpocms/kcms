@@ -63,7 +63,80 @@ const marker = style({
 export const markers = styleVariants({
   primary: [marker, { borderColor: vars.color.primary }],
   success: [marker, { borderColor: vars.color.success }],
+  danger: [marker, { borderColor: vars.color.danger }],
   neutral: [marker, { borderColor: vars.color.outlineSubtle }],
+});
+
+// The icon inherits the colour, which contrasts with the fill.
+export const filledMarkers = styleVariants({
+  primary: [
+    marker,
+    {
+      borderColor: vars.color.primary,
+      backgroundColor: vars.color.primary,
+      color: vars.color.onPrimary,
+    },
+  ],
+  success: [
+    marker,
+    {
+      borderColor: vars.color.success,
+      backgroundColor: vars.color.success,
+      color: vars.color.onSuccess,
+    },
+  ],
+  danger: [
+    marker,
+    {
+      borderColor: vars.color.danger,
+      backgroundColor: vars.color.danger,
+      color: vars.color.onDanger,
+    },
+  ],
+  neutral: [
+    marker,
+    {
+      borderColor: vars.color.outlineSubtle,
+      backgroundColor: vars.color.outlineSubtle,
+      color: vars.color.onSurface,
+    },
+  ],
+});
+
+// Without the card, such as when the page itself frames the steps.
+export const plain = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+});
+
+// Today: a filled dot on the line and a rule across, like the now line of
+// a calendar, so upcoming entries stand apart from past ones.
+export const nowRail = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
+  inlineSize: vars.size.interaction.regular,
+});
+
+export const nowDot = style({
+  inlineSize: vars.size.icon.s,
+  blockSize: vars.size.icon.s,
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.color.primary,
+});
+
+export const nowBody = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.stack.regular,
+  paddingBlockEnd: vars.space.element.relaxed,
+  "::after": {
+    content: "''",
+    flex: 1,
+    borderBlockStart: `${vars.border.width.strong} solid ${vars.color.primary}`,
+  },
 });
 
 export const body = style({

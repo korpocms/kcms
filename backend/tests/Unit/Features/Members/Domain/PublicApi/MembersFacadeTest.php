@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Tests\Unit\Features\Members\Domain\PublicApi;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Clock\PublicApi\SystemClock;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
@@ -49,6 +50,8 @@ use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
 use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
 use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\StatusGroupsDenied;
+use Kcms\Features\Members\Domain\PublicApi\StatusGroupsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
@@ -127,7 +130,7 @@ final class MembersFacadeTest extends TestCase
 
         yield 'member' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->member('m-1')) instanceof MemberDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'createMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->createMember('Max', 'Muster')) instanceof CreateMemberDenied ? $denied->principalIsAnonymous : null];
+        yield 'createMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->createMember('Max', 'Muster', 's-1', '2026-01-01')) instanceof CreateMemberDenied ? $denied->principalIsAnonymous : null];
 
         yield 'saveMember' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveMember(null, 'Max', 'Muster')) instanceof SaveMemberDenied ? $denied->principalIsAnonymous : null];
 
@@ -146,6 +149,20 @@ final class MembersFacadeTest extends TestCase
         yield 'reorderStatuses' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->reorderStatuses(['s-1'])) instanceof ReorderStatusesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deleteStatus' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->deleteStatus('s-1')) instanceof DeleteStatusDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testEveryLoggedInUserReadsTheStatusGroups(): void
+    {
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+        $user = new Security(new NullLogger());
+        $user->authenticate(Principal::user(TestUserReference::of('u-1'), []));
+        $visitor = new Security(new NullLogger());
+        $visitor->authenticate(Principal::anonymous());
+
+        self::assertSame(StatusGroupsUnavailable::DatabaseFailed, new MembersFacade($persistence, new SystemClock(), $user, new NullLogger())->statusGroups(), 'Past the check, the database fails.');
+        $denied = new MembersFacade($persistence, new SystemClock(), $visitor, new NullLogger())->statusGroups();
+        self::assertInstanceOf(StatusGroupsDenied::class, $denied);
+        self::assertTrue($denied->principalIsAnonymous);
     }
 
     public function testAnUnreachableDatabaseIsAFailureOfEveryMethod(): void
@@ -170,7 +187,7 @@ final class MembersFacadeTest extends TestCase
         self::assertSame(MemberFieldsRefused::DatabaseFailed, $facade->memberFields('m-1'));
         self::assertSame(SaveMemberFieldsRefused::DatabaseFailed, $facade->saveMemberFields('m-1', 'kartellverband', []));
         self::assertSame(AccountMemberFailure::DatabaseFailed, $facade->accountMember('u-1'));
-        self::assertSame(CreateMemberRefused::DatabaseFailed, $facade->createMember('Max', 'Muster'));
+        self::assertSame(CreateMemberRefused::DatabaseFailed, $facade->createMember('Max', 'Muster', 's-1', '2026-01-01'));
         self::assertSame(SaveMemberRefused::DatabaseFailed, $facade->saveMember('m-1', 'Max', 'Muster'));
         self::assertSame(DeleteMemberRefused::DatabaseFailed, $facade->deleteMember('m-1'));
         self::assertSame(AddStatusChangeRefused::DatabaseFailed, $facade->addStatusChange('m-1', 's-1', '2026-01-01'));

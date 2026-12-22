@@ -27,9 +27,9 @@ use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
  * sees a Bierfamilie, even only the own one, sees the names of the
  * Leibbursch and the Leibfüchse, so bierfamilie.own.view, which every
  * Bierfamilie permission includes, lends members.view for reading the
- * names. Those who left or died are named only to callers who hold
- * members.view themselves (PRD 005), so they are neither shown nor
- * offered as Leibbursch to the others. Whether one member is visible
+ * names, including those who left or died, so a recorded Leibbursch
+ * stays named. Only callers who hold members.view themselves may choose
+ * a former member as Leibbursch (PRD 005). Whether one member is visible
  * follows the caller's access to the member's profile; nothing is lent
  * for it.
  */
@@ -41,10 +41,10 @@ final readonly class MembersBierfamilieDirectory implements MemberDirectory
     ) {}
 
     #[\NoDiscard]
-    public function members(): array|MembersFailure
+    public function members(bool $onlyChoosable = false): array|MembersFailure
     {
         // Checked before lending, so the caller's own permission decides.
-        $includeFormer = $this->security->principal()->holds(MembersPermission::View);
+        $includeFormer = !$onlyChoosable || $this->security->principal()->holds(MembersPermission::View);
         $names = $this->security->delegate(BierfamiliePermission::OwnView, [MembersPermission::View], fn (): array|MemberNamesFailure => $this->members->memberNames($includeFormer));
         if ($names instanceof DelegateFailure || $names instanceof MemberNamesFailure) {
             return match (true) {

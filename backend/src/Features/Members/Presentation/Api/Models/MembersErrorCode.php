@@ -30,4 +30,6 @@ enum MembersErrorCode: int
     case UnsupportedImage = 17;
     case PhotoTooLarge = 18;
     case InvalidPhone = 19;
+    case StatusRequired = 20;
+    case LastStatusChange = 21;
 }

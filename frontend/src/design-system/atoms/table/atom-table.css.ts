@@ -168,6 +168,12 @@ export const toggleCell = style({
   paddingInlineEnd: 0,
 });
 
+// The handle column is only as wide as its handle.
+export const dragCell = style({
+  width: "1%",
+  paddingInlineEnd: 0,
+});
+
 export const toggle = style({
   display: "flex",
   alignItems: "center",
@@ -235,4 +241,41 @@ export const detailContent = style({
   width: 0,
   minWidth: "100%",
   overflowX: "auto",
+});
+
+export const dragHandle = style({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: vars.size.icon.m,
+  height: vars.size.icon.m,
+  padding: 0,
+  border: "none",
+  borderRadius: vars.radius.s,
+  backgroundColor: "transparent",
+  color: vars.color.onSurfaceMuted,
+  cursor: "grab",
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+    },
+  },
+});
+
+export const dropIndicator = style({
+  outline: `${vars.border.width.regular} solid ${vars.color.primary}`,
+  selectors: {
+    "&:not([data-drop-target])": { outline: "none" },
+  },
+});
+
+// Read by assistive technology only; the handles speak for themselves.
+export const hiddenLabel = style({
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
 });

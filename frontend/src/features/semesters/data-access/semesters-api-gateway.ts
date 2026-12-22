@@ -7,7 +7,9 @@ import type {
   Position,
   SaveOutcome,
   Semester,
+  SemestersSettings,
   SemesterWithAssignments,
+  SettingsSaveOutcome,
 } from "../domain/model/semesters";
 import type { SemestersGateway } from "../domain/ports/semesters-gateway";
 import type { components, operations } from "./semesters-api-types";
@@ -16,22 +18,24 @@ type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type Schemas = components["schemas"];
 
+const BAD_REQUEST = 400;
 const UNPROCESSABLE = 422;
-/** SemestersErrorCode InvalidPeriod of the Semesters API spec. */
-const INVALID_PERIOD = 4;
+/** SemestersErrorCode StartDateTaken of the Semesters API spec. */
+const START_DATE_TAKEN = 4;
 /** SemestersErrorCode OwnCharge of the Semesters API spec. */
 const OWN_CHARGE = 7;
 
 /**
  * The SemestersGateway on the Semesters operations of the API (PRD 005).
- * Business errors become a refused outcome; every other error is thrown.
+ * Business errors become a refused outcome, and a refused handover period
+ * a rejected one; every other error is thrown.
  */
 export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
   const refusal = (error: unknown): Exclude<ChangeOutcome, "done"> => {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
       switch (error.code) {
-        case INVALID_PERIOD:
-          return "invalid-period";
+        case START_DATE_TAKEN:
+          return "start-taken";
         case OWN_CHARGE:
           return "own-charge";
         default:
@@ -124,6 +128,28 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
           body,
         )
       ).members;
+    },
+    settings(): Promise<SemestersSettings> {
+      const body: Body<"v1/semesters.settings.get"> = {};
+      return rpc.call<Schemas["SemestersSettings"]>(
+        "v1/semesters.settings.get",
+        body,
+      );
+    },
+    async saveSettings(settings): Promise<SettingsSaveOutcome> {
+      const body: Body<"v1/semesters.settings.save"> = { ...settings };
+      try {
+        await rpc.call<Schemas["SemestersSettings"]>(
+          "v1/semesters.settings.save",
+          body,
+        );
+        return "saved";
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
+          return "rejected";
+        }
+        throw error;
+      }
     },
   };
 }

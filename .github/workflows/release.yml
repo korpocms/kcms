@@ -312,3 +312,33 @@ jobs:
 
       - name: Check published index
         run: tools/release/ci/check-published.sh "$KCMS_REPOSITORY_URL" release/keys/root_key.pub expected
+
+  # Makes the demo instance install the release now instead of at its
+  # next update check. Skipped until the repository variable
+  # KCMS_DEMO_URL is set; the environment demo holds the account in the
+  # secrets KCMS_DEMO_EMAIL and KCMS_DEMO_PASSWORD (tools/release/README.md).
+  demo:
+    name: Update the demo instance
+    needs: [build, deploy]
+    if: >-
+      ${{ !cancelled() && needs.deploy.result == 'success'
+      && needs.build.outputs.tag != '' && vars.KCMS_DEMO_URL != '' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: demo
+      url: ${{ vars.KCMS_DEMO_URL }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the release on the demo instance
+        env:
+          KCMS_DEMO_EMAIL: ${{ secrets.KCMS_DEMO_EMAIL }}
+          KCMS_DEMO_PASSWORD: ${{ secrets.KCMS_DEMO_PASSWORD }}
+          DEMO_URL: ${{ vars.KCMS_DEMO_URL }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: tools/release/ci/update-demo.sh "$DEMO_URL" "$RELEASE_TAG"

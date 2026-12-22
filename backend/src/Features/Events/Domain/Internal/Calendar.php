@@ -46,6 +46,13 @@ final class Calendar
                 $vevent->add($name, $value, $parameters);
             }
             $calendar->add($vevent);
+            foreach ($event->cancelledDates as $date) {
+                $override = $calendar->createComponent('VEVENT', [], false);
+                foreach (self::cancelledDateProperties($event, $date) as [$name, $value, $parameters]) {
+                    $override->add($name, $value, $parameters);
+                }
+                $calendar->add($override);
+            }
         }
 
         return $calendar->serialize();
@@ -136,6 +143,19 @@ final class Calendar
     }
 
     /**
+     * The last day of the event in the instance's time zone: the end of
+     * its repetitions, or else its own last day.
+     */
+    public static function lastDay(Event $event): string
+    {
+        if (null !== $event->recurrence) {
+            return $event->recurrence->until;
+        }
+
+        return $event->allDay ? $event->endsAt->format('Y-m-d') : self::dayOf($event->endsAt);
+    }
+
+    /**
      * The same time of day the given number of days later, in the time's
      * own zone.
      */
@@ -199,6 +219,52 @@ final class Calendar
             $properties[] = $event->allDay
                 ? ['EXDATE', str_replace('-', '', $date), ['VALUE' => 'DATE']]
                 : ['EXDATE', self::day($date, $zone)->setTime((int) $start->format('G'), (int) $start->format('i'), (int) $start->format('s')), []];
+        }
+
+        return $properties;
+    }
+
+    /**
+     * The properties of the VEVENT that replaces one date of the series
+     * with a cancelled copy (RFC 5545 RECURRENCE-ID), so calendar apps
+     * show that date like a cancelled single event.
+     *
+     * @return list<array{string, array<string, string>|\DateTimeInterface|int|string, array<string, string>}>
+     */
+    private static function cancelledDateProperties(Event $event, string $date): array
+    {
+        $utc = new \DateTimeZone('UTC');
+        $days = (int) self::day(self::firstDay($event), $utc)->diff(self::day($date, $utc))->format('%r%a');
+        // Timed dates move in the instance's time zone to keep their time of day across daylight saving.
+        $shift = static fn (\DateTimeImmutable $time): \DateTimeImmutable => $event->allDay
+            ? self::plusDays($time, $days)
+            : self::utc(self::plusDays($time->setTimezone(InstanceTimeZone::zone()), $days));
+        $single = new Event(
+            $event->id,
+            $event->title,
+            $event->description,
+            $event->locationName,
+            $event->address,
+            $event->dressCode,
+            $shift($event->startsAt),
+            $shift($event->endsAt),
+            $event->allDay,
+            $event->isPublic,
+            $event->obligationId,
+            $event->slug,
+            $event->updatedAt,
+            null,
+            [],
+            [],
+            $event->sequence,
+            $event->createdAt,
+            $event->updatedAt,
+        );
+        $properties = self::eventProperties($single);
+        foreach ($properties as [$name, $value, $parameters]) {
+            if ('DTSTART' === $name) {
+                $properties[] = ['RECURRENCE-ID', $value, $parameters];
+            }
         }
 
         return $properties;

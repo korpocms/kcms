@@ -100,4 +100,9 @@ final class RequestsModel
     {
         return Problem::businessError(RegistrationErrorCode::MemberHasAccount->value, 'The member has an account already.');
     }
+
+    public static function statusRequired(): Problem
+    {
+        return Problem::businessError(RegistrationErrorCode::StatusRequired->value, 'A new member needs a status.');
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\DataAccess;
 
+use Doctrine\DBAL\Exception as DbalException;
 use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -14,6 +15,8 @@ use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
+use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteStatusFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
@@ -114,6 +117,41 @@ final readonly class SqlMemberStore implements MemberStore
         );
 
         return $saved ? null : SaveMemberFailure::DatabaseFailed;
+    }
+
+    #[\NoDiscard]
+    public function createMember(Member $member, \DateTimeImmutable $createdAt, StatusChange $first): ?CreateMemberFailure
+    {
+        $connection = $this->persistence->connection();
+
+        try {
+            $connection->beginTransaction();
+        } catch (DbalException $e) {
+            $this->logger->error('Member not created', ['exception' => $e]);
+
+            return CreateMemberFailure::DatabaseFailed;
+        }
+        $created = $this->saveMember($member, $createdAt) ?? $this->addStatusChange($member->id, $first);
+
+        try {
+            if (null === $created) {
+                $connection->commit();
+
+                return null;
+            }
+            $connection->rollBack();
+        } catch (DbalException $e) {
+            $this->logger->error('Member not created', ['exception' => $e]);
+            if ($connection->isTransactionActive()) {
+                try {
+                    $connection->rollBack();
+                } catch (DbalException) {
+                    // The first error is the one to log.
+                }
+            }
+        }
+
+        return CreateMemberFailure::DatabaseFailed;
     }
 
     #[\NoDiscard]
@@ -241,6 +279,21 @@ final readonly class SqlMemberStore implements MemberStore
             static fn (array $row): array => [self::string($row, 'member_id'), new StatusChange(self::string($row, 'id'), self::string($row, 'status_id'), self::string($row, 'since'))],
             $rows,
         );
+    }
+
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure
+    {
+        $rows = $this->fetchAll('Birth dates not read', 'SELECT id, birth_date FROM members_member WHERE birth_date IS NOT NULL');
+        if (null === $rows) {
+            return BirthDatesFailure::DatabaseFailed;
+        }
+        $dates = [];
+        foreach ($rows as $row) {
+            $dates[self::string($row, 'id')] = self::string($row, 'birth_date');
+        }
+
+        return $dates;
     }
 
     #[\NoDiscard]

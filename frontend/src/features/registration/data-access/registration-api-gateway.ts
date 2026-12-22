@@ -62,6 +62,7 @@ export function createRegistrationApiGateway(
         >("v1/registration.memberChoices", body);
         return {
           members: choices.members,
+          statuses: choices.statuses,
           invitationMail: invitationMailOf(choices.invitationMail),
         };
       } catch (error) {
@@ -72,8 +73,12 @@ export function createRegistrationApiGateway(
       }
     },
 
-    async create(id, memberId): Promise<CreationOutcome> {
-      const body: Body<"v1/registration.requests.create"> = { id, memberId };
+    async create(id, memberId, status): Promise<CreationOutcome> {
+      const body: Body<"v1/registration.requests.create"> = {
+        id,
+        memberId,
+        status,
+      };
       try {
         const { invitation } = await rpc.call<
           components["schemas"]["RequestCreated"]

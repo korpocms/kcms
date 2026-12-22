@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
@@ -9,12 +11,9 @@ import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-di
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
-import {
-  OrgPageHeader,
-  type PageHeaderAction,
-} from "../../../../design-system/organisms/page-header/org-page-header.tsx";
-import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
+import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import {
   type BusyState,
@@ -86,6 +85,7 @@ type Messages = (typeof membersMessages)["de-DE"];
 type Props = {
   state: StatusesState;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onCreate: () => void;
   /** Opens the duplicate with the name the copy gets at first. */
   onDuplicate: (displayName: string) => void;
@@ -99,13 +99,14 @@ type Props = {
 };
 
 /**
- * The membership statuses next to the chosen one, edited in a popup.
+ * The membership statuses in a table; the chosen one opens in a side
+ * panel, and popups edit it.
  */
 export function StatusesView(props: Props): ReactElement {
   const messages = useMessages(membersMessages);
   return (
-    <TemplateMasterDetail
-      navigation={
+    <TemplateCollection
+      header={
         <OrgPageHeader
           title={messages.statuses.title}
           description={messages.statuses.description}
@@ -113,14 +114,17 @@ export function StatusesView(props: Props): ReactElement {
             label: messages.statuses.create,
             onPress: props.onCreate,
           }}
-          secondaryActions={duplicateAction(props, messages)}
         />
       }
-      master={statusList(props, messages)}
-      detail={
+      content={
         <>
-          {pageNotice(props.state, messages)}
-          {detail(props, messages)}
+          {listNotice(props, messages)}
+          {statusTable(props, messages)}
+        </>
+      }
+      overlays={
+        <>
+          {detailPanel(props, messages)}
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
@@ -129,18 +133,9 @@ export function StatusesView(props: Props): ReactElement {
   );
 }
 
-function statusList(props: Props, messages: Messages): ReactNode {
-  const state = props.state;
-  switch (state.list.kind) {
-    case "loading":
-      return (
-        <OrgItemList
-          label={messages.statuses.list}
-          emptyText={messages.statuses.empty}
-          items={[]}
-          loadingLabel={messages.common.loading}
-        />
-      );
+function statusTable(props: Props, messages: Messages): ReactNode {
+  const list = props.state.list;
+  switch (list.kind) {
     case "failed":
       return <MolNotice tone="danger" text={messages.common.loadFailed} />;
     case "empty":
@@ -152,56 +147,112 @@ function statusList(props: Props, messages: Messages): ReactNode {
           action={{ label: messages.statuses.create, onPress: props.onCreate }}
         />
       );
+    case "loading":
+      return (
+        <OrgDataTable
+          state="loading"
+          label={messages.statuses.list}
+          loadingLabel={messages.common.loading}
+          empty={null}
+          columns={statusColumns(messages)}
+          rows={[]}
+        />
+      );
     case "loaded":
       return (
-        <OrgItemList
+        <OrgDataTable
+          state="loaded"
           label={messages.statuses.list}
-          emptyText={messages.statuses.empty}
-          items={state.list.statuses.map((status) => ({
+          loadingLabel={messages.common.loading}
+          empty={null}
+          columns={statusColumns(messages)}
+          rows={list.statuses.map((status) => ({
             id: status.id,
-            label: status.displayName,
+            cells: [status.displayName],
           }))}
-          selectedId={state.selectedId}
-          onSelect={props.onSelect}
+          onRowAction={props.onSelect}
           onMove={props.onMove}
+          moveLabel={messages.statuses.order}
         />
       );
   }
 }
 
-function detail(props: Props, messages: Messages): ReactNode {
-  const state = props.state;
-  switch (state.detail.kind) {
+function statusColumns(messages: Messages): readonly TableColumn[] {
+  return [{ id: "name", label: messages.statuses.displayName }];
+}
+
+/** Without an open side panel, notices show above the table. */
+function listNotice(props: Props, messages: Messages): ReactNode {
+  switch (props.state.detail.kind) {
     case "none":
-      return (
-        <OrgEmptyState
-          glyph={glyphs.info}
-          title={messages.common.nothingSelectedTitle}
-          message={messages.common.nothingSelectedMessage}
-        />
-      );
+      return pageNotice(props.state, messages);
     case "existing":
-      return (
-        <>
-          <OrgDataSection
-            title={state.detail.displayName}
-            rows={[
-              {
-                label: messages.statuses.displayName,
-                value: state.detail.displayName,
-              },
-            ]}
-            action={{ label: messages.common.edit, onPress: props.onEdit }}
-          />
-          {props.permissionsSection(messages.statuses.permissionsDescription)}
-          <AtomButton
-            label={messages.statuses.delete}
-            appearance="danger"
-            onPress={props.onDelete}
-          />
-        </>
-      );
+      return null;
   }
+}
+
+function detailPanel(props: Props, messages: Messages): ReactNode {
+  const detail = props.state.detail;
+  switch (detail.kind) {
+    case "none":
+      return null;
+    case "existing": {
+      const copyName = messages.statuses.copyName(detail.displayName);
+      return (
+        <AtomModal
+          isOpen={true}
+          title={detail.displayName}
+          presentation="side-panel"
+          onClose={props.onDetailClose}
+          footer={
+            <>
+              <AtomButton
+                label={messages.statuses.duplicate}
+                appearance="secondary"
+                onPress={() => props.onDuplicate(copyName)}
+              />
+              <AtomButton
+                label={messages.common.close}
+                appearance="secondary"
+                onPress={props.onDetailClose}
+              />
+            </>
+          }
+        >
+          {pageNotice(props.state, messages)}
+          {detailContent(detail.displayName, props, messages)}
+        </AtomModal>
+      );
+    }
+  }
+}
+
+function detailContent(
+  displayName: string,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <>
+      <OrgDataSection
+        title={messages.statuses.details}
+        rows={[
+          {
+            label: messages.statuses.displayName,
+            value: displayName,
+          },
+        ]}
+        action={{ label: messages.common.edit, onPress: props.onEdit }}
+      />
+      {props.permissionsSection(messages.statuses.permissionsDescription)}
+      <AtomButton
+        label={messages.statuses.delete}
+        appearance="danger"
+        onPress={props.onDelete}
+      />
+    </>
+  );
 }
 
 function dialog(props: Props, messages: Messages): ReactNode {
@@ -333,24 +384,5 @@ function fieldError(
     case "too-long":
     case "invalid":
       return message;
-  }
-}
-
-function duplicateAction(
-  props: Props,
-  messages: Messages,
-): readonly PageHeaderAction[] {
-  switch (props.state.detail.kind) {
-    case "none":
-      return [];
-    case "existing": {
-      const name = messages.statuses.copyName(props.state.detail.displayName);
-      return [
-        {
-          label: messages.statuses.duplicate,
-          onPress: () => props.onDuplicate(name),
-        },
-      ];
-    }
   }
 }

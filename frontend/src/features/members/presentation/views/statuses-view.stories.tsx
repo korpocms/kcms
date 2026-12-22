@@ -41,6 +41,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
+    onDetailClose: fn(),
     onCreate: fn(),
     onDuplicate: fn(),
     onEdit: fn(),
@@ -54,7 +55,8 @@ const meta = preview.meta({
 });
 
 export const NothingSelected = meta.story({
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
@@ -63,7 +65,8 @@ export const NothingSelected = meta.story({
 
 export const Existing = meta.story({
   args: { state: { ...fux, toast: { kind: "saved", key: 1 } } },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const [edit] = canvas.getAllByRole("button", { name: "Bearbeiten" });
     await userEvent.click(edit as HTMLElement);
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
@@ -165,10 +168,20 @@ export const WithPermissionsSection = meta.story({
       />
     ),
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = topmost(canvasElement);
     const lists = canvas.getAllByRole("list", { name: "Zusätzliche Rechte" });
     for (const list of lists) {
       await expect(list).toHaveTextContent("Mitglieder ansehen");
     }
   },
 });
+
+/**
+ * The side panel opens outside the story canvas, once per theme; only the
+ * dialog opened last takes input. Without one, the whole page.
+ */
+function topmost(canvasElement: HTMLElement): ReturnType<typeof within> {
+  const body = canvasElement.ownerDocument.body;
+  return within(within(body).queryAllByRole("dialog").at(-1) ?? body);
+}

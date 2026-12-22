@@ -36,7 +36,7 @@ final readonly class RequestsCreateController implements OperationHandler
             return Problem::fromViolations($decision->violations)->toResponse();
         }
 
-        $invitation = $this->registration->create($decision->id, $decision->memberId);
+        $invitation = $this->registration->create($decision->id, $decision->memberId, $decision->status?->statusId, $decision->status?->since);
         if ($invitation instanceof CreateFailure) {
             $problem = match (true) {
                 $invitation instanceof CreateDenied => Problem::permissionDenied($invitation->principalIsAnonymous),
@@ -44,8 +44,10 @@ final readonly class RequestsCreateController implements OperationHandler
                     CreateRefused::UnknownRequest => RequestsModel::unknownRequest(),
                     CreateRefused::EmailTaken => RequestsModel::emailTaken(),
                     CreateRefused::MemberHasAccount => RequestsModel::memberHasAccount(),
+                    CreateRefused::StatusRequired => RequestsModel::statusRequired(),
                     CreateRefused::InvalidAccountData,
                     CreateRefused::UnknownMember,
+                    CreateRefused::UnknownStatus,
                     CreateRefused::UnknownAccount,
                     CreateRefused::AccountLinked => RequestsModel::creationRefused(),
                     CreateRefused::AccountsUnavailable,

@@ -15,9 +15,6 @@ enum EventsErrorCode: int
     case TitleMissing = 2;
     case EndsBeforeStart = 3;
     case UnknownObligation = 4;
-    case InvalidRecurrence = 5;
-    case NotRepeating = 6;
-    case OutsideSeries = 7;
     case ObligationInUse = 8;
     case InvalidRange = 9;
 }

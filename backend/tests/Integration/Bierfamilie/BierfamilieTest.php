@@ -52,9 +52,9 @@ final class BierfamilieTest extends DatabaseTestCase
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
-        $own = $members->saveMember(null, 'Fritz', 'Fux');
-        $leibbursch = $members->saveMember(null, 'Bernd', 'Bursch');
-        $other = $members->saveMember(null, 'Otto', 'Anders');
+        $own = $members->saveMember(null, 'Fritz', 'Fux', $this->testStatus(), '2000-01-01');
+        $leibbursch = $members->saveMember(null, 'Bernd', 'Bursch', $this->testStatus(), '2000-01-01');
+        $other = $members->saveMember(null, 'Otto', 'Anders', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $own);
         self::assertInstanceOf(MemberDetails::class, $leibbursch);
         self::assertInstanceOf(MemberDetails::class, $other);
@@ -173,7 +173,7 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertInstanceOf(ChoicesDenied::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null)->choices());
     }
 
-    public function testFormerMembersNeedTheRightToViewMembers(): void
+    public function testOnlyTheRightToViewMembersOffersFormerMembers(): void
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
@@ -189,7 +189,7 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertNotContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
         self::assertSame(SetLeibburschRefused::UnknownMember, $member->setLeibbursch($this->own, $this->other, '2024-05-01'));
         self::assertInstanceOf(BierfamilieView::class, $family);
-        self::assertSame([], $family->leibfuechse, 'The former Leibfux is left out.');
+        self::assertSame([$this->other], array_map(static fn (RelativeView $leibfux): string => $leibfux->memberId, $family->leibfuechse), 'A recorded former Leibfux stays named.');
         $choices = $verwaltung->choices();
         self::assertIsArray($choices);
         self::assertContains($this->other, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));

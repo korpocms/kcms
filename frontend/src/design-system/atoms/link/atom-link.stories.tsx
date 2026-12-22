@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { AtomLink } from "./atom-link.tsx";
 
 const meta = {
@@ -29,6 +30,22 @@ export const Navigation: Story = {
   play: async ({ canvas }) => {
     for (const link of canvas.getAllByRole("link", { name: "Übersicht" })) {
       await expect(link).not.toHaveAttribute("aria-current");
+    }
+  },
+};
+
+export const NavigationWithGlyph: Story = {
+  args: {
+    appearance: "navigation",
+    label: "Übersicht",
+    href: "#uebersicht",
+    glyph: glyphs.home,
+    isCurrent: true,
+  },
+  play: async ({ canvas }) => {
+    // The glyph is decoration, so the name stays the label.
+    for (const link of canvas.getAllByRole("link", { name: "Übersicht" })) {
+      await expect(link).toHaveAttribute("aria-current", "page");
     }
   },
 };
@@ -87,5 +104,15 @@ export const Button: Story = {
     await expect(
       canvas.getAllByRole("link", { name: "E-Mail schreiben" })[0],
     ).toHaveAttribute("href", "mailto:max@example.org");
+  },
+};
+
+/** The name of a card; the card around it opens the link. */
+export const Card: Story = {
+  args: { appearance: "card", label: "Anna Berg", href: "#anna" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Anna Berg" })[0],
+    ).toHaveAttribute("href", "#anna");
   },
 };

@@ -11,7 +11,6 @@ use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Events\Domain\PublicApi\EventInput;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
-use Kcms\Features\Events\Domain\PublicApi\RecurrenceView;
 use Kcms\Features\Events\Domain\PublicApi\SaveEventDenied;
 use Kcms\Features\Events\Domain\PublicApi\SaveEventFailure;
 use Kcms\Features\Events\Domain\PublicApi\SaveEventRefused;
@@ -40,7 +39,6 @@ final readonly class EventsSaveController implements OperationHandler
         if (null === $startsAt || null === $endsAt) {
             return Problem::badRequest('The start and the end must be timestamps in RFC 3339 form.')->toResponse();
         }
-        $recurrence = $input->recurrence;
 
         $result = $this->events->saveEvent(new EventInput(
             $input->id,
@@ -55,7 +53,8 @@ final readonly class EventsSaveController implements OperationHandler
             $input->isPublic,
             $input->obligationId,
             $input->cancelled,
-            null === $recurrence ? null : new RecurrenceView($recurrence->frequency, $recurrence->interval, $recurrence->until),
+            // Repeating events have no API for now (ADR 038).
+            null,
         ));
         if ($result instanceof SaveEventFailure) {
             $problem = match (true) {
@@ -65,7 +64,8 @@ final readonly class EventsSaveController implements OperationHandler
                     SaveEventRefused::TitleMissing => EventsModel::titleMissing(),
                     SaveEventRefused::EndsBeforeStart => EventsModel::endsBeforeStart(),
                     SaveEventRefused::UnknownObligation => EventsModel::unknownObligation(),
-                    SaveEventRefused::InvalidRecurrence => EventsModel::invalidRecurrence(),
+                    // Only a repetition is refused this way, and the API sends none.
+                    SaveEventRefused::InvalidRecurrence => Problem::internalError(),
                     SaveEventRefused::RandomnessFailed => Problem::internalError(),
                     SaveEventRefused::DatabaseFailed => Problem::internalError(),
                 },

@@ -25,8 +25,11 @@ use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsDenied;
 use Kcms\Features\Members\Domain\Extensions\SaveFieldsUnavailable;
+use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
+use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
+use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
@@ -69,10 +72,11 @@ final class MembersFacade
     private ?MembersAssembly $assembly = null;
 
     /**
-     * @param list<MemberFieldProvider>    $fieldProviders    the fields other features keep about members
-     * @param null|AccountDirectory        $accounts          the accounts members can be linked to; none without it
-     * @param null|string                  $photoDirectory    where the photos of members are stored; without it photos are unavailable
-     * @param list<MemberDeletionListener> $deletionListeners the features that delete their data of a deleted member
+     * @param list<MemberFieldProvider>    $fieldProviders          the fields other features keep about members
+     * @param null|AccountDirectory        $accounts                the accounts members can be linked to; none without it
+     * @param null|string                  $photoDirectory          where the photos of members are stored; without it photos are unavailable
+     * @param list<MemberDeletionListener> $deletionListeners       the features that delete their data of a deleted member
+     * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status, in its transaction
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -83,6 +87,7 @@ final class MembersFacade
         private readonly ?AccountDirectory $accounts = null,
         private readonly ?string $photoDirectory = null,
         private readonly array $deletionListeners = [],
+        private readonly array $statusDeletionListeners = [],
     ) {}
 
     /**
@@ -222,13 +227,18 @@ final class MembersFacade
         $members = $this->assembly()->members();
         $current = $members->membersWithCurrentStatus();
         $statuses = $members->statuses();
-        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure) {
+        $birthDates = $members->birthDates();
+        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure || $birthDates instanceof ServiceBirthDatesFailure) {
             return DirectoryUnavailable::DatabaseFailed;
         }
         $people = [];
         foreach ($current as [$member, $statusId]) {
-            if ($includesFormer || !$members->isFormer($member)) {
-                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt, $member->nickname, $member->hasPhoto);
+            $isFormer = $members->isFormer($member);
+            if ($includesFormer || !$isFormer) {
+                $birthDate = $birthDates[$member->id] ?? null;
+                // Like birthDates(), no birthday for those who left or died.
+                $birthday = null === $birthDate || $isFormer ? null : $members->upcomingBirthday($birthDate);
+                $people[] = new DirectoryPerson($member->id, $member->firstName, $member->lastName, $statusId, $member->joinedOn, $member->leftAt, $member->diedAt, $member->nickname, $member->hasPhoto, $birthday);
             }
         }
 
@@ -278,6 +288,41 @@ final class MembersFacade
         foreach ($changes as [$memberId, $change]) {
             if (isset($names[$memberId], $statusNames[$change->statusId])) {
                 $entries[] = new MemberStatusChange($memberId, $names[$memberId], $statusNames[$change->statusId], $change->since);
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The day of birth of every member who has one, for every logged-in
+     * user, who can read it on the profile too. Those who left or died by
+     * today are left out.
+     *
+     * @return BirthDatesFailure|list<MemberBirthDate> ordered by last and first name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function birthDates(): array|BirthDatesFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new BirthDatesDenied($denied->principalIsAnonymous);
+            }
+        }
+        $members = $this->assembly()->members();
+        $current = $members->membersWithCurrentStatus();
+        $dates = $members->birthDates();
+        if ($current instanceof MembersWithCurrentStatusFailure || $dates instanceof ServiceBirthDatesFailure) {
+            return BirthDatesUnavailable::DatabaseFailed;
+        }
+        $entries = [];
+        foreach ($current as [$member]) {
+            if (isset($dates[$member->id]) && !$members->isFormer($member)) {
+                $entries[] = new MemberBirthDate($member->id, self::name($member), $dates[$member->id]);
             }
         }
 
@@ -688,22 +733,24 @@ final class MembersFacade
      * members.create. The account, if given, is linked to the new member;
      * it must be one the caller has just created, as it is not looked up.
      *
+     * @param string $since the day the first status takes effect, YYYY-MM-DD
+     *
      * @return CreateMemberFailure|string the ID of the new member
      */
     #[\NoDiscard]
-    public function createMember(string $firstName, string $lastName, ?string $accountId = null): CreateMemberFailure|string
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since, ?string $accountId = null): CreateMemberFailure|string
     {
         $denied = $this->security->require(MembersPermission::Create);
         if (null !== $denied) {
             return new CreateMemberDenied($denied->principalIsAnonymous);
         }
         $members = $this->assembly()->members();
-        $member = $members->saveMember(null, $firstName, $lastName);
-        if ($member instanceof ServiceSaveMemberFailure) {
+        $member = $members->createMember($firstName, $lastName, $statusId, $since);
+        if ($member instanceof ServiceCreateMemberFailure) {
             return match ($member) {
-                ServiceSaveMemberFailure::UnknownMember => CreateMemberRefused::UnknownMember,
-                ServiceSaveMemberFailure::RandomnessFailed => CreateMemberRefused::RandomnessFailed,
-                ServiceSaveMemberFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
+                ServiceCreateMemberFailure::UnknownStatus => CreateMemberRefused::UnknownStatus,
+                ServiceCreateMemberFailure::RandomnessFailed => CreateMemberRefused::RandomnessFailed,
+                ServiceCreateMemberFailure::DatabaseFailed => CreateMemberRefused::DatabaseFailed,
             };
         }
         if (null !== $accountId) {
@@ -721,22 +768,37 @@ final class MembersFacade
     }
 
     /**
-     * Creates a member when the ID is null, otherwise renames it.
+     * Creates a member when the ID is null, otherwise renames it. A new
+     * member needs its first status and the day it takes effect
+     * (YYYY-MM-DD); a rename ignores them.
      */
     #[\NoDiscard]
-    public function saveMember(?string $id, string $firstName, string $lastName): MemberDetails|SaveMemberFailure
+    public function saveMember(?string $id, string $firstName, string $lastName, ?string $statusId = null, ?string $since = null): MemberDetails|SaveMemberFailure
     {
         $denied = $this->security->require(MembersPermission::Manage);
         if (null !== $denied) {
             return new SaveMemberDenied($denied->principalIsAnonymous);
         }
-        $member = $this->assembly()->members()->saveMember($id, $firstName, $lastName);
-        if ($member instanceof ServiceSaveMemberFailure) {
-            return match ($member) {
-                ServiceSaveMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
-                ServiceSaveMemberFailure::RandomnessFailed => SaveMemberRefused::RandomnessFailed,
-                ServiceSaveMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
-            };
+        $members = $this->assembly()->members();
+        if (null !== $id) {
+            $member = $members->renameMember($id, $firstName, $lastName);
+            if ($member instanceof ServiceSaveMemberFailure) {
+                return match ($member) {
+                    ServiceSaveMemberFailure::UnknownMember => SaveMemberRefused::UnknownMember,
+                    ServiceSaveMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+                };
+            }
+        } elseif (null === $statusId || null === $since) {
+            return SaveMemberRefused::StatusRequired;
+        } else {
+            $member = $members->createMember($firstName, $lastName, $statusId, $since);
+            if ($member instanceof ServiceCreateMemberFailure) {
+                return match ($member) {
+                    ServiceCreateMemberFailure::UnknownStatus => SaveMemberRefused::UnknownStatus,
+                    ServiceCreateMemberFailure::RandomnessFailed => SaveMemberRefused::RandomnessFailed,
+                    ServiceCreateMemberFailure::DatabaseFailed => SaveMemberRefused::DatabaseFailed,
+                };
+            }
         }
         $details = $this->details($member->id);
         if ($details instanceof ServiceMemberFailure) {
@@ -862,6 +924,7 @@ final class MembersFacade
         if (null !== $refused) {
             return match ($refused) {
                 ServiceRemoveStatusChangeFailure::UnknownMember => RemoveStatusChangeRefused::UnknownMember,
+                ServiceRemoveStatusChangeFailure::LastStatusChange => RemoveStatusChangeRefused::LastStatusChange,
                 ServiceRemoveStatusChangeFailure::DatabaseFailed => RemoveStatusChangeRefused::DatabaseFailed,
             };
         }
@@ -889,6 +952,28 @@ final class MembersFacade
         $statuses = $this->assembly()->members()->statuses();
 
         return $statuses instanceof ServiceStatusesFailure ? StatusesUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
+    }
+
+    /**
+     * The statuses as groups that other features grant access to
+     * (ADR 036). Every logged-in user may read them, as in the directory.
+     *
+     * @return list<StatusView>|StatusGroupsFailure ordered by sort order and display name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function statusGroups(): array|StatusGroupsFailure
+    {
+        if ($this->security->principal()->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new StatusGroupsDenied($denied->principalIsAnonymous);
+            }
+        }
+        $statuses = $this->assembly()->members()->statuses();
+
+        return $statuses instanceof ServiceStatusesFailure ? StatusGroupsUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
     }
 
     /**
@@ -937,6 +1022,11 @@ final class MembersFacade
         return $statuses instanceof ServiceStatusesFailure ? ReorderStatusesUnavailable::DatabaseFailed : array_map(self::statusView(...), $statuses);
     }
 
+    /**
+     * Deletes a status no member has ever had. The status deletion
+     * listeners remove what other features keep about it in the same
+     * transaction; if one fails, the status is kept.
+     */
     #[\NoDiscard]
     public function deleteStatus(string $id): ?DeleteStatusFailure
     {
@@ -950,6 +1040,7 @@ final class MembersFacade
             null => null,
             ServiceDeleteStatusFailure::UnknownStatus => DeleteStatusRefused::UnknownStatus,
             ServiceDeleteStatusFailure::StatusInUse => DeleteStatusRefused::StatusInUse,
+            ServiceDeleteStatusFailure::ListenerFailed => DeleteStatusRefused::ListenerFailed,
             ServiceDeleteStatusFailure::DatabaseFailed => DeleteStatusRefused::DatabaseFailed,
         };
     }
@@ -1037,6 +1128,6 @@ final class MembersFacade
 
     private function assembly(): MembersAssembly
     {
-        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '');
+        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '', $this->statusDeletionListeners);
     }
 }

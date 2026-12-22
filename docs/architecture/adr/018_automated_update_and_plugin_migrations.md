@@ -162,9 +162,9 @@ First implementation (proposed overnight, pending review):
     all tables except the log, the scheduler state, and the update
     tables; a plugin update only the plugin's own tables. The snapshot
     is not yet split across several requests.
--   The compile check uses `opcache_compile_file()` where OPcache is
-    enabled and otherwise parses each file with `token_get_all()` and
-    `TOKEN_PARSE`, which finds syntax errors but no compile-time errors.
+-   The compile check always parses each file with `token_get_all()`
+    and `TOKEN_PARSE`, which finds syntax errors but no compile-time
+    errors; the smoke test after activation catches those.
 -   A testing deployment does not have to wait for the next check: it
     can force `packages.update-check` and then `packages.update-run`
     through `v1/system.jobs.run` (ADR 033).
@@ -198,6 +198,8 @@ outcome without logging sensitive data.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Check staged files for  Project stakeholders
+                          syntax only
   2026-12-21              Let a testing           Project stakeholders
                           deployment force the
                           check and the run

@@ -21,16 +21,20 @@ import { InstallationFacadeProvider } from "../../features/installation/presenta
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
 import { createBierfamilieFacade } from "../../features/bierfamilie/domain/public-api/bierfamilie-facade";
 import { BierfamilieFacadeProvider } from "../../features/bierfamilie/presentation/entry/bierfamilie-facade-context";
+import { createBirthdaysFacade } from "../../features/birthdays/domain/public-api/birthdays-facade";
+import { BirthdaysFacadeProvider } from "../../features/birthdays/presentation/entry/birthdays-facade-context";
 import { createKartellverbandFacade } from "../../features/kartellverband/domain/public-api/kartellverband-facade";
 import { KartellverbandFacadeProvider } from "../../features/kartellverband/presentation/entry/kartellverband-facade-context";
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
+import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
+import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { SemestersFacadeProvider } from "../../features/semesters/presentation/entry/semesters-facade-context";
 import { SystemPermission } from "../../features/system/domain/public-api/system-permission";
 import { createSystemFacade } from "../../features/system/domain/public-api/system-facade";
@@ -53,6 +57,7 @@ export function composeApp(): ReactElement {
   const notfallkontakteFacade = createNotfallkontakteFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
+  const birthdaysFacade = createBirthdaysFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
@@ -75,6 +80,20 @@ export function composeApp(): ReactElement {
         ? null
         : {
             displayName: session.user.displayName,
+            managesMembers: session.permissions.includes(
+              MembersPermission.Manage,
+            ),
+            editsMembers: [
+              MembersPermission.Create,
+              MembersPermission.ManageStatusChanges,
+            ].some((permission) => session.permissions.includes(permission)),
+            managesSemesters: [
+              SemestersPermission.Manage,
+              SemestersPermission.Discharge,
+            ].some((permission) => session.permissions.includes(permission)),
+            managesUsers: session.permissions.includes(
+              AccessPermission.ManageUsers,
+            ),
             managesRegistrations: session.permissions.includes(
               RegistrationPermission.Manage,
             ),
@@ -93,6 +112,9 @@ export function composeApp(): ReactElement {
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
+              ),
+              semesters: session.permissions.includes(
+                SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
             },
@@ -123,17 +145,19 @@ export function composeApp(): ReactElement {
                     <NotfallkontakteFacadeProvider
                       facade={notfallkontakteFacade}
                     >
-                      <SystemFacadeProvider facade={systemFacade}>
-                        <AssociationFacadeProvider facade={associationFacade}>
-                          <ActivityFacadeProvider facade={activityFacade}>
-                            <App
-                              router={router}
-                              queryClient={queryClient}
-                              colorScheme={colorScheme}
-                            />
-                          </ActivityFacadeProvider>
-                        </AssociationFacadeProvider>
-                      </SystemFacadeProvider>
+                      <BirthdaysFacadeProvider facade={birthdaysFacade}>
+                        <SystemFacadeProvider facade={systemFacade}>
+                          <AssociationFacadeProvider facade={associationFacade}>
+                            <ActivityFacadeProvider facade={activityFacade}>
+                              <App
+                                router={router}
+                                queryClient={queryClient}
+                                colorScheme={colorScheme}
+                              />
+                            </ActivityFacadeProvider>
+                          </AssociationFacadeProvider>
+                        </SystemFacadeProvider>
+                      </BirthdaysFacadeProvider>
                     </NotfallkontakteFacadeProvider>
                   </BierfamilieFacadeProvider>
                 </EventsFacadeProvider>

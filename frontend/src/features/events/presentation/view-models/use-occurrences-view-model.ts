@@ -14,6 +14,7 @@ import type {
 } from "../views/occurrences-view";
 import type { EventPageState } from "../views/event-page-view";
 import { eventPageQuery, occurrencesQuery } from "./event-queries";
+import { managedEvent, useEventEditor } from "./use-event-editor";
 import { eventPageItem } from "./use-event-page-view-model";
 import {
   monthKey,
@@ -27,7 +28,8 @@ export const EVENT_PAGES = "/app/events/";
 
 /**
  * The state and actions of the page of the Verbindung's events: the
- * months around the current one, loaded in chunks as the user scrolls.
+ * months around the current one, loaded in chunks as the user scrolls,
+ * and for those who manage events the dialogs that change them.
  */
 export function useOccurrencesViewModel(facade: EventsFacade) {
   const [view, setView] = useState<OccurrencesState["view"]>("calendar");
@@ -48,15 +50,56 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
   );
   const timeZone = loaded[0]?.timeZone ?? "UTC";
   const canSeeInternal = loaded[0]?.canSeeInternal ?? false;
+  const canManage = loaded[0]?.canManage ?? false;
+  const editor = useEventEditor(facade, {
+    timeZone,
+    onDeleted: () => setOpenSlug(undefined),
+  });
+  // Actions on the event in the side panel wait until its page is loaded.
+  const withPage = (action: (page: EventPageEntry) => void) => (): void => {
+    if (page.data !== undefined && page.data !== null) {
+      action(page.data);
+    }
+  };
   const now = new Date().toISOString();
   const today = dayOf(now, timeZone);
+  // The page ends at the months of the first and the last event, but
+  // always holds the current month; unknown until the first dates load.
+  const span = loaded[0];
+  const bounds =
+    span === undefined
+      ? undefined
+      : {
+          first: Math.min(
+            span.firstDay === null
+              ? range.currentMonth
+              : monthOfDay(span.firstDay),
+            range.currentMonth,
+          ),
+          last: Math.max(
+            span.lastDay === null
+              ? range.currentMonth
+              : monthOfDay(span.lastDay),
+            range.currentMonth,
+          ),
+        };
+  const withinEvents = (month: number): boolean =>
+    bounds === undefined || (month >= bounds.first && month <= bounds.last);
+  const clamp = (month: number): number =>
+    bounds === undefined
+      ? month
+      : Math.min(Math.max(month, bounds.first), bounds.last);
   const shown = shownMonth ?? range.currentMonth;
   const current = yearMonth(shown);
   // A month belongs to the semester its middle falls in.
   const middle = `${monthKey(shown)}-15`;
   const semester = loaded
     .flatMap((chunk) => chunk.semesters)
-    .find((entry) => entry.startsOn <= middle && middle <= entry.endsOn);
+    .find(
+      (entry) =>
+        entry.startsOn <= middle &&
+        (entry.endsOn === null || middle <= entry.endsOn),
+    );
 
   const monthState = (month: number): OccurrenceMonth => {
     const chunk = chunks[range.chunkOf(month)];
@@ -89,15 +132,22 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
 
   const state: OccurrencesState = {
     view,
-    months: range.months.map(monthState),
+    months: range.months.filter(withinEvents).map(monthState),
     today: { date: today, now, timeZone },
     canSeeInternal,
+    canManage,
+    editor: editor.state,
     currentYear: current.year,
     currentMonth: current.month,
+    isThisMonth: shown === range.currentMonth,
+    firstMonth: bounds === undefined ? undefined : yearMonth(bounds.first),
+    lastMonth: bounds === undefined ? undefined : yearMonth(bounds.last),
     semester:
-      semester === undefined
-        ? { kind: "none" }
-        : { kind: "known", name: semester.displayName },
+      chunks[range.chunkOf(shown)]?.data === undefined
+        ? { kind: "loading" }
+        : semester === undefined
+          ? { kind: "none" }
+          : { kind: "known", name: semester.displayName },
     scrollTo: range.scrollTo,
     panel:
       openSlug === undefined
@@ -106,6 +156,10 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
             kind: "open",
             href: `${EVENT_PAGES}${openSlug}`,
             page: pageState(page),
+            management:
+              canManage && page.data !== undefined && page.data !== null
+                ? { kind: "manage", event: managedEvent(page.data) }
+                : { kind: "none" },
           },
   };
 
@@ -113,13 +167,29 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     state,
     onViewChange: (next: string) =>
       setView(next === "calendar" ? "calendar" : "list"),
-    onReachStart: range.extendStart,
-    onReachEnd: range.extendEnd,
+    onReachStart: () => {
+      if (bounds === undefined || (range.months[0] ?? 0) > bounds.first) {
+        range.extendStart();
+      }
+    },
+    onReachEnd: () => {
+      if (bounds === undefined || (range.months.at(-1) ?? 0) < bounds.last) {
+        range.extendEnd();
+      }
+    },
     onPickMonth: (year: number, month: number) =>
-      range.jumpTo(year * 12 + month - 1),
+      range.jumpTo(clamp(year * 12 + month - 1)),
     onToday: () => range.jumpTo(range.currentMonth),
     onMonthInView: (key: string) => setShownMonth(monthOfDay(`${key}-01`)),
     onClosePanel: () => setOpenSlug(undefined),
+    onCreate: editor.create,
+    onEdit: withPage(editor.edit),
+    onDuplicate: withPage(editor.duplicate),
+    onDelete: withPage(editor.remove),
+    onFormChange: editor.onFormChange,
+    onVisibilityChange: editor.onVisibilityChange,
+    onDialogSubmit: editor.onDialogSubmit,
+    onDialogClose: editor.onDialogClose,
   };
 }
 

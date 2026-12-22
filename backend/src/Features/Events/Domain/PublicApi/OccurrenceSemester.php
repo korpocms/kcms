@@ -12,6 +12,6 @@ final readonly class OccurrenceSemester
     public function __construct(
         public string $displayName,
         public string $startsOn,
-        public string $endsOn,
+        public ?string $endsOn,
     ) {}
 }

@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class EventInputHydrator
 {
-    private const array PROPERTIES = ['id', 'title', 'description', 'locationName', 'address', 'dressCode', 'startsAt', 'endsAt', 'allDay', 'isPublic', 'obligationId', 'cancelled', 'recurrence'];
+    private const array PROPERTIES = ['id', 'title', 'description', 'locationName', 'address', 'dressCode', 'startsAt', 'endsAt', 'allDay', 'isPublic', 'obligationId', 'cancelled'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -253,19 +253,6 @@ final class EventInputHydrator
             $valid = false;
         }
 
-        $recurrenceValue = null;
-        if (array_key_exists('recurrence', $input)) {
-            if (null !== $input['recurrence']) {
-                $recurrenceValue = EventInputRecurrenceHydrator::hydrateAt($input['recurrence'], $pointer.'/recurrence', $violations);
-                if (null === $recurrenceValue) {
-                    $valid = false;
-                }
-            }
-        } else {
-            $violations[] = new RequestViolation($pointer.'/recurrence', 'is required');
-            $valid = false;
-        }
-
         if (!$valid) {
             return null;
         }
@@ -283,7 +270,6 @@ final class EventInputHydrator
             isPublic: $isPublicValue,
             obligationId: $obligationIdValue,
             cancelled: $cancelledValue,
-            recurrence: $recurrenceValue,
         );
     }
 }

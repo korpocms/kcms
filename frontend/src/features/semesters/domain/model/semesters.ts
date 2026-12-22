@@ -1,11 +1,12 @@
 /**
- * A semester from its first to its last day, both YYYY-MM-DD.
+ * A semester from its first to its last day, both YYYY-MM-DD. It lasts
+ * until the next semester starts; the newest one is open and has no end.
  */
 export type Semester = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  readonly endsOn: string | null;
 };
 
 /**
@@ -52,7 +53,8 @@ export type Position = {
 export type MemberPosition = {
   readonly semesterName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  /** Null while the semester is the newest, which is open. */
+  readonly endsOn: string | null;
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
@@ -68,14 +70,10 @@ export type MemberChoice = {
 };
 
 /**
- * How a change ended: done, refused because the period is invalid or
- * overlaps another semester, or refused for another reason.
+ * How a change ended: done, refused because another semester starts on
+ * the same day, or refused for another reason.
  */
-export type ChangeOutcome =
-  | "done"
-  | "invalid-period"
-  | "own-charge"
-  | "refused";
+export type ChangeOutcome = "done" | "start-taken" | "own-charge" | "refused";
 
 /**
  * How saving ended: done with the ID of the saved one, or not done.
@@ -83,3 +81,20 @@ export type ChangeOutcome =
 export type SaveOutcome =
   | { readonly outcome: "done"; readonly id: string }
   | { readonly outcome: Exclude<ChangeOutcome, "done"> };
+
+/**
+ * The settings of the semesters.
+ */
+export type SemestersSettings = {
+  /**
+   * The days around the turn of the semester in which outgoing and
+   * incoming office holders both keep the permissions of their position.
+   */
+  readonly handoverDays: number;
+};
+
+/**
+ * How saving the settings ended: saved, or the backend refused the
+ * handover period.
+ */
+export type SettingsSaveOutcome = "saved" | "rejected";

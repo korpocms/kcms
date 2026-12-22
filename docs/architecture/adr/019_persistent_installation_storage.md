@@ -11,7 +11,9 @@
     [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
     [025_installation_process.md](./025_installation_process.md);
     [028_server_side_rendering.md](./028_server_side_rendering.md);
-    [032_rpc_api_conventions.md](./032_rpc_api_conventions.md)
+    [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
 
 ## Context
 
@@ -125,23 +127,28 @@ would expose its secrets.
 
 ### File delivery
 
--   A `Files` feature owns file metadata, ownership, and permissions;
-    core `Storage` holds the bytes. Other features and plugins reference
-    files by ID. URLs are built when rendering and never stored in
-    content.
--   Files are delivered by PHP through `GET /media/<id>/<name>`, outside
-    the API, because elements such as `<img>` and links in mails can only
-    send `GET` requests without a body (ADR 032). The `<name>` segment
-    is only for readable URLs and download names; the ID decides.
-    Variants such as thumbnails add a segment:
-    `/media/<id>/<variant>/<name>`.
--   A file inherits its visibility from what it belongs to; the `Files`
-    facade checks the permission (ADR 027). A picture of an internal
-    event is delivered only to members.
--   The content behind a file ID never changes; replacing a file creates
-    a new ID. Public files are sent with
+-   Features that keep files own their byte stores in their own
+    `DataAccess` layer, below `storage/core/<feature>/`; there is no
+    core `Storage` module. Other features and plugins reference files by
+    ID through the owning facade. URLs are built when rendering and never
+    stored in content.
+-   A planned `Media` feature owns the media of pages and events, with
+    their visibility. The `Files` feature is the internal Dateiablage
+    (ADR 040).
+-   Files are delivered by PHP through `GET /content/<owner>/<rest>`
+    (ADR 041), outside the API, because elements such as `<img>` and
+    links in mails can only send `GET` requests without a body
+    (ADR 032). A name segment is only for readable URLs and download
+    names; the ID decides. Variants such as thumbnails add a segment
+    before the name.
+-   The owning facade checks the permission (ADR 027). A picture of an
+    internal event is delivered only to members.
+-   In `Media`, the content behind a file ID never changes; replacing a
+    file creates a new ID. Public media are sent with
     `Cache-Control: public, max-age=31536000, immutable` and an `ETag`;
-    restricted files with `Cache-Control: private` and an `ETag`.
+    restricted files with `Cache-Control: private` and an `ETag`. The
+    Dateiablage replaces files in place and derives the `ETag` from the
+    ID and the time of the change (ADR 040).
 -   Image variants are generated on first request and kept in
     `storage/`, not in the cache, because generating them is expensive.
 -   A disposable public copy of public images in the web root is a
@@ -175,7 +182,7 @@ ownership and backup scope easy to understand.
 
 ## Implementation Notes
 
-Expose a CMS storage API that gives each plugin access only to its own
+A later plugin storage API gives each plugin access only to its own
 logical namespace. Store file metadata, ownership, MIME type, size,
 checksum, and references in the database where appropriate. Do not let
 plugins choose arbitrary filesystem paths. Keep private files in the
@@ -234,13 +241,13 @@ web.
 ## Open Questions
 
 -   [x] Should public assets use a separate public storage namespace or
-    controlled download endpoints? A controlled endpoint,
-    `/media/<id>/<name>`, for all files.
+    controlled download endpoints? A controlled endpoint below
+    `/content/` (ADR 041), for all files.
 -   [x] How should storage paths be mapped on hosts with a fixed
     document root? All hosts use one layout inside the document root
     (ADR 025); the data directory is `kcms/data/`.
--   [x] How do plugins register their files with the `Files` feature so
-    that they are delivered through `/media/`? Not in the first release,
+-   [x] How do plugins register their files with the `Media` feature so
+    that they are delivered through `/content/`? Not in the first release,
     which has no business-data contracts (ADR 011). A files contract,
     including how a plugin sets a file's visibility, is designed with
     the first plugin that needs uploads. Until then, plugins keep
@@ -262,6 +269,14 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Rename the planned      Project stakeholders
+                          media feature to
+                          `Media`; let features
+                          own their byte stores
+                          instead of a core
+                          `Storage` module;
+                          deliver files through
+                          /content/ (ADR 041)
   2026-12-22              Edit the origins in     Project stakeholders
                           Konfiguration ›
                           Allgemein

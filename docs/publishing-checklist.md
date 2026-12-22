@@ -54,9 +54,9 @@ git grep -n -I -e 'PRIVATE KEY' -e 'password' -e 'secret' -e 'token'
   contributions are published under the
   [GNU Affero General Public License v3.0](../LICENSE) and has confirmed
   that they have the right to do so. Keep this record privately.
-- [ ] Third-party code, assets, and agent skills in the tree, such as
-  `.agents/skills/`, have licenses that allow redistribution, and the
-  required notices are included.
+- [ ] Third-party code, assets, and agent skills in the tree have
+  licenses that allow redistribution, and the required notices are
+  included.
 - [ ] Copyright and author fields in `LICENSE`, `composer.json`, and
   `package.json` name only people who agreed to be named.
 

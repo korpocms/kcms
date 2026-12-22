@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List events.
-     * @description The events, or whole series, whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
+     * @description The events whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
      */
     readonly post: operations["v1/events.list"];
     readonly delete?: never;
@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change an event.
-     * @description Creates an event when id is null, otherwise changes the whole event, or the whole series of a repeating one. The slug is generated from the start day and the title when the event is created and never changes. Every change increments sequence. Needs events.manage.
+     * @description Creates an event when id is null, otherwise changes the event. The slug is generated from the start day and the title when the event is created and never changes. Every change increments sequence. Needs events.manage.
      */
     readonly post: operations["v1/events.save"];
     readonly delete?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Delete an event.
-     * @description Deletes an event, or a whole series, with its skipped dates. Needs events.manage.
+     * @description Deletes an event. Needs events.manage.
      */
     readonly post: operations["v1/events.delete"];
     readonly delete?: never;
@@ -92,29 +92,9 @@ export interface paths {
     readonly put?: never;
     /**
      * Duplicate an event.
-     * @description Creates a copy with a new ID and slug, neither cancelled nor skipping dates. Needs events.manage.
+     * @description Creates a copy with a new ID and slug, not cancelled. Needs events.manage.
      */
     readonly post: operations["v1/events.duplicate"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/v1/events.skips.set": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Skip a date of a series, or take that back.
-     * @description Skipping a date removes that occurrence from the series; to change one date, skip it and create a single event. Increments sequence. Needs events.manage.
-     */
-    readonly post: operations["v1/events.skips.set"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -132,7 +112,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the dates of the events.
-     * @description Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
+     * @description The date of every event the caller sees that starts from from to before to in the instance time zone, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. The range spans at most 400 days. Needs events.view.
      */
     readonly post: operations["v1/events.occurrences"];
     readonly delete?: never;
@@ -152,7 +132,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the page of an event.
-     * @description The event with the slug, if the caller sees it, with its next dates. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
+     * @description The event with the slug, if the caller sees it. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
      */
     readonly post: operations["v1/events.page"];
     readonly delete?: never;
@@ -292,7 +272,7 @@ export interface components {
       /** Format: date */
       readonly to: string;
     };
-    /** @description An event, or a whole series. Times are UTC timestamps; show and edit them in timeZone, never in the browser's time zone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
+    /** @description An event. Times are UTC timestamps; show and edit them in timeZone, never in the browser's time zone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
     readonly Event: {
       /** @description Also the iCalendar UID. */
       readonly id: string;
@@ -320,16 +300,6 @@ export interface components {
       readonly cancelled: boolean;
       /** @description The last segment of the event's page address, such as 2027-01-16-weihnachtskneipe. */
       readonly slug: string;
-      /** @description How the event repeats, or null for a single event. */
-      readonly recurrence: {
-        /** @enum {string} */
-        readonly frequency: "daily" | "weekly" | "monthly";
-        readonly interval: number;
-        /** Format: date */
-        readonly until: string;
-      } | null;
-      /** @description The days of the series that are skipped, in the instance time zone, ascending. */
-      readonly skippedDates: readonly string[];
       /** @description The iCalendar SEQUENCE; every change increments it. */
       readonly sequence: number;
     };
@@ -356,18 +326,6 @@ export interface components {
       readonly obligationId: string;
       /** @description Whether the event is cancelled. A cancelled event stays in lists and feeds. */
       readonly cancelled: boolean;
-      /** @description How the event repeats, or null for a single event. */
-      readonly recurrence: {
-        /** @enum {string} */
-        readonly frequency: "daily" | "weekly" | "monthly";
-        /** @description Every how many days, weeks, or months. */
-        readonly interval: number;
-        /**
-         * Format: date
-         * @description The last day of the series in the instance time zone.
-         */
-        readonly until: string;
-      } | null;
     };
     /** @description The events. */
     readonly EventList: {
@@ -375,7 +333,7 @@ export interface components {
       /** @description The instance's IANA time zone, such as Europe/Berlin, in which events are shown and edited. */
       readonly timeZone: string;
     };
-    /** @description The page of an event or a whole series, with its next dates. Show times in timeZone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
+    /** @description The page of an event. Show times in timeZone. For an all-day event startsAt and endsAt are midnight of the first and the last day in timeZone. */
     readonly EventPage: {
       readonly eventId: string;
       readonly slug: string;
@@ -400,24 +358,6 @@ export interface components {
         readonly displayName: string;
         readonly abbreviation: string;
       } | null;
-      /** @description How the event repeats, or null for a single event. */
-      readonly recurrence: {
-        /** @enum {string} */
-        readonly frequency: "daily" | "weekly" | "monthly";
-        readonly interval: number;
-        /** Format: date */
-        readonly until: string;
-      } | null;
-      readonly skippedDates: readonly string[];
-      /** @description Up to five dates from today on, in order; empty when none is left. */
-      readonly nextOccurrences: readonly {
-        /** Format: date */
-        readonly date: string;
-        /** Format: date-time */
-        readonly startsAt: string;
-        /** Format: date-time */
-        readonly endsAt: string;
-      }[];
     };
     /** @description Names the page of one event. */
     readonly EventPageRequest: {
@@ -478,13 +418,13 @@ export interface components {
     readonly ObligationReference: {
       readonly id: string;
     };
-    /** @description One date of an event: the event itself, or one date of a series. For an all-day event startsAt and endsAt are midnight of the first and the last day in the instance time zone. */
+    /** @description The date of an event. For an all-day event startsAt and endsAt are midnight of the first and the last day in the instance time zone. */
     readonly Occurrence: {
       readonly eventId: string;
       readonly slug: string;
       /**
        * Format: date
-       * @description The day of this date in the instance time zone.
+       * @description The first day of the event in the instance time zone.
        */
       readonly date: string;
       readonly title: string;
@@ -515,16 +455,31 @@ export interface components {
       readonly timeZone: string;
       /** @description Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included. */
       readonly canSeeInternal: boolean;
+      /** @description Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself. */
+      readonly canManage: boolean;
       /** @description The semesters that overlap the requested days, by start; empty when none is known. */
       readonly semesters: readonly components["schemas"]["OccurrenceSemester"][];
+      /**
+       * Format: date
+       * @description The first day of all events the caller sees, so the page ends there; null without any.
+       */
+      readonly firstDay: string | null;
+      /**
+       * Format: date
+       * @description The last day of all events the caller sees; null without any.
+       */
+      readonly lastDay: string | null;
     };
     /** @description A semester from its first to its last day. */
     readonly OccurrenceSemester: {
       readonly displayName: string;
       /** Format: date */
       readonly startsOn: string;
-      /** Format: date */
-      readonly endsOn: string;
+      /**
+       * Format: date
+       * @description The day before the next semester starts, or null for the newest semester, which is open.
+       */
+      readonly endsOn: string | null;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -545,16 +500,6 @@ export interface components {
         /** @description Why the field is invalid, for people. */
         readonly detail: string;
       }[];
-    };
-    /** @description A date of a series, and whether the series skips it. */
-    readonly SkipInput: {
-      readonly eventId: string;
-      /**
-       * Format: date
-       * @description The day of the occurrence in the instance time zone.
-       */
-      readonly date: string;
-      readonly skipped: boolean;
     };
   };
   responses: {
@@ -690,7 +635,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
-      /** @description EventsErrorCode UnknownEvent: no event has this ID. TitleMissing: the title is blank. EndsBeforeStart: the event ends before it starts, or a timed event ends when it starts. UnknownObligation: no Verbindlichkeit has this ID. InvalidRecurrence: the repetition ends before the event starts. */
+      /** @description EventsErrorCode UnknownEvent: no event has this ID. TitleMissing: the title is blank. EndsBeforeStart: the event ends before it starts, or a timed event ends when it starts. UnknownObligation: no Verbindlichkeit has this ID. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -763,42 +708,6 @@ export interface operations {
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
       /** @description EventsErrorCode UnknownEvent: no event has this ID. */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
-  readonly "v1/events.skips.set": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["SkipInput"];
-      };
-    };
-    readonly responses: {
-      /** @description The result. */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["Event"];
-        };
-      };
-      readonly 400: components["responses"]["BadRequest"];
-      readonly 401: components["responses"]["Unauthorized"];
-      readonly 403: components["responses"]["EventsForbiddenOrNotPermitted"];
-      /** @description EventsErrorCode UnknownEvent: no event has this ID. NotRepeating: the event does not repeat. OutsideSeries: the date is before the first or after the last day of the series. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

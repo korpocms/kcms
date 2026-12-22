@@ -14,6 +14,7 @@ final readonly class RequestCreation implements \JsonSerializable
     public function __construct(
         public string $id,
         public ?string $memberId,
+        public ?NewMemberStatus $status = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +22,9 @@ final readonly class RequestCreation implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->memberId = $this->memberId;
+        if (null !== $this->status) {
+            $data->status = $this->status;
+        }
 
         return $data;
     }

@@ -79,3 +79,11 @@ export const ColorDanger: Story = {
 export const ColorSuccess: Story = {
   args: { color: "success" },
 };
+
+export const ColorWarning: Story = {
+  args: { color: "warning", glyph: glyphs.cake },
+};
+
+export const ColorInherit: Story = {
+  args: { color: "inherit" },
+};

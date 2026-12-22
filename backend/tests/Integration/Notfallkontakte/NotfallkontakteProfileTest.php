@@ -45,8 +45,8 @@ final class NotfallkontakteProfileTest extends DatabaseTestCase
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $members = $this->members();
-        $own = $members->saveMember(null, 'Olga', 'Eigen');
-        $other = $members->saveMember(null, 'Otto', 'Anders');
+        $own = $members->saveMember(null, 'Olga', 'Eigen', $this->testStatus(), '2000-01-01');
+        $other = $members->saveMember(null, 'Otto', 'Anders', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $own);
         self::assertInstanceOf(MemberDetails::class, $other);
         $this->own = $own->id;

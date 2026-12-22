@@ -50,6 +50,30 @@ export const blank = style([
   { backgroundColor: vars.color.surfaceMuted },
 ]);
 
+// Today stands out from the whole month: a tinted cell inside a frame
+// in the primary colour, drawn inside so the grid lines stay put.
+export const todayCell = style({
+  backgroundColor: vars.color.selected,
+  boxShadow: `inset 0 0 0 ${vars.border.width.strong} ${vars.color.primary}`,
+});
+
+export const dayHead = style({
+  display: "flex",
+  alignItems: "baseline",
+  gap: vars.space.element.compact,
+  minWidth: 0,
+});
+
+export const holidayName = style({
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  paddingInline: vars.space.element.compact,
+  borderRadius: vars.radius.s,
+  backgroundColor: vars.color.surfaceMuted,
+});
+
 export const today = style({
   alignSelf: "flex-start",
   paddingInline: vars.space.element.compact,

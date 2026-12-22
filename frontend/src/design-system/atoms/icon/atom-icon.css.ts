@@ -23,6 +23,8 @@ const colorStyles: Record<IconColorRole, StyleRule> = {
   primary: { color: vars.color.primary },
   danger: { color: vars.color.danger },
   success: { color: vars.color.success },
+  warning: { color: vars.color.warning },
+  inherit: { color: "inherit" },
 };
 
 export const colors = styleVariants(colorStyles);

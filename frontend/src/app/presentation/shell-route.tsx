@@ -9,7 +9,12 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useOwnMember } from "../../features/members/presentation/entry/own-member";
 import { useOpenRequestCount } from "../../features/registration/presentation/entry/open-requests-count";
 import { appMessages } from "./messages/app-messages";
-import { appNavigation, type NavigationPath } from "./navigation";
+import {
+  appNavigation,
+  menuBadgeLabel,
+  type NavigationPath,
+  showsPage,
+} from "./navigation";
 import { ShellPage } from "./shell-page";
 
 const shell = getRouteApi("/shell");
@@ -35,15 +40,17 @@ export function ShellRoute(): ReactElement {
       userName={ownMember.name}
       callName={ownMember.callName}
       photoUrl={ownMember.photoUrl}
+      menuBadgeLabel={menuBadgeLabel(
+        openRegistrations,
+        messages.shell.menuOpen,
+      )}
       navigation={appNavigation(
         messages.navigation,
         messages.manage,
         messages.configure,
         isCurrent,
         openRegistrations,
-        user.managesEvents,
-        user.readsTechnicalLog,
-        Object.values(user.configures).includes(true),
+        (path) => showsPage(user, path),
       )}
       onProfile={() => {
         void navigate({ to: "/profile" });

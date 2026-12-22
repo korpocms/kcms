@@ -1,14 +1,27 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createSemestersAssembly } from "../internal/assembly/semesters-assembly";
+import {
+  handoverDaysOf,
+  MAX_HANDOVER_DAYS,
+  MIN_HANDOVER_DAYS,
+} from "../internal/handover-rules";
+import type {
+  SemestersSettings,
+  SettingsSaveOutcome,
+} from "../model/semesters";
+
+export type { SemestersSettings, SettingsSaveOutcome };
+export { handoverDaysOf, MAX_HANDOVER_DAYS, MIN_HANDOVER_DAYS };
 
 /**
- * A semester from its first to its last day, both YYYY-MM-DD.
+ * A semester from its first to its last day, both YYYY-MM-DD. It lasts
+ * until the next semester starts; the newest one is open and has no end.
  */
 export type SemesterEntry = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  readonly endsOn: string | null;
 };
 
 /**
@@ -47,7 +60,8 @@ export type PositionEntry = {
 export type MemberPositionEntry = {
   readonly semesterName: string;
   readonly startsOn: string;
-  readonly endsOn: string;
+  /** Null while the semester is the newest, which is open. */
+  readonly endsOn: string | null;
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
@@ -67,7 +81,7 @@ export type MemberChoiceEntry = {
  */
 export type SemestersChangeOutcome =
   | "done"
-  | "invalid-period"
+  | "start-taken"
   | "own-charge"
   | "refused";
 
@@ -85,12 +99,14 @@ export type SemestersSaveOutcome =
 export type SemestersFacade = {
   semesters(): Promise<readonly SemesterEntry[]>;
   semester(id: string): Promise<SemesterDetails>;
-  /** Creates a semester when id is null, otherwise changes it. */
+  /**
+   * Creates a semester when id is null, otherwise changes it. It lasts
+   * until the next semester starts; no two start on the same day.
+   */
   saveSemester(
     id: string | null,
     displayName: string,
     startsOn: string,
-    endsOn: string,
   ): Promise<SemestersChangeOutcome>;
   deleteSemester(id: string): Promise<SemestersChangeOutcome>;
   positions(): Promise<readonly PositionEntry[]>;
@@ -132,6 +148,10 @@ export type SemestersFacade = {
     isDischarged: boolean,
   ): Promise<SemestersChangeOutcome>;
   members(): Promise<readonly MemberChoiceEntry[]>;
+  /** The handover period; needs semesters.manage. */
+  settings(): Promise<SemestersSettings>;
+  /** Saves the handover period, 0 to 90 days; needs semesters.manage. */
+  saveSettings(settings: SemestersSettings): Promise<SettingsSaveOutcome>;
 };
 
 /**
@@ -143,12 +163,11 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
   return {
     semesters: () => gateway().semesters(),
     semester: (id) => gateway().semester(id),
-    saveSemester: (id, displayName, startsOn, endsOn) =>
+    saveSemester: (id, displayName, startsOn) =>
       gateway().saveSemester({
         id,
         displayName: displayName.trim(),
         startsOn,
-        endsOn,
       }),
     deleteSemester: (id) => gateway().deleteSemester(id),
     positions: () => gateway().positions(),
@@ -171,5 +190,7 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
     discharge: (semesterId, positionId, memberId, isDischarged) =>
       gateway().discharge({ semesterId, positionId, memberId, isDischarged }),
     members: () => gateway().members(),
+    settings: () => gateway().settings(),
+    saveSettings: (settings) => gateway().saveSettings(settings),
   };
 }

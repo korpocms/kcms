@@ -13,10 +13,14 @@ namespace Kcms\Features\Bierfamilie\Domain\Extensions;
 interface MemberDirectory
 {
     /**
+     * Every member, including those who left or died, to name the
+     * Leibbursch and Leibfüchse already recorded; with onlyChoosable, only
+     * those the caller may choose as Leibbursch.
+     *
      * @return list<DirectoryMember>|MembersFailure ordered for display
      */
     #[\NoDiscard]
-    public function members(): array|MembersFailure;
+    public function members(bool $onlyChoosable = false): array|MembersFailure;
 
     /**
      * Whether the member exists and the caller may see them; a member the

@@ -40,6 +40,7 @@ final readonly class StatusChangesRemoveController implements OperationHandler
                 $member instanceof RemoveStatusChangeDenied => Problem::permissionDenied($member->principalIsAnonymous),
                 $member instanceof RemoveStatusChangeRefused => match ($member) {
                     RemoveStatusChangeRefused::UnknownMember => MembersModel::unknownMember(),
+                    RemoveStatusChangeRefused::LastStatusChange => MembersModel::lastStatusChange(),
                     RemoveStatusChangeRefused::DatabaseFailed => Problem::internalError(),
                 },
             };

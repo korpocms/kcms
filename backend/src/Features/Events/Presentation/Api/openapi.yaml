@@ -6,7 +6,7 @@ paths:
       operationId: v1/events.list
       summary: List events.
       description: >-
-        The events, or whole series, whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
+        The events whose first day in the instance time zone lies from from to before to, ordered by start. A search over title, location name, address, description, and dress code covers every event and ignores from and to. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -70,7 +70,7 @@ paths:
       operationId: v1/events.save
       summary: Create or change an event.
       description: >-
-        Creates an event when id is null, otherwise changes the whole event, or the whole series of a repeating one. The slug is generated from the start day and the title when the event is created and never changes. Every change increments sequence. Needs events.manage.
+        Creates an event when id is null, otherwise changes the event. The slug is generated from the start day and the title when the event is created and never changes. Every change increments sequence. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -92,7 +92,7 @@ paths:
           $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
         "422":
           description: >-
-            EventsErrorCode UnknownEvent: no event has this ID. TitleMissing: the title is blank. EndsBeforeStart: the event ends before it starts, or a timed event ends when it starts. UnknownObligation: no Verbindlichkeit has this ID. InvalidRecurrence: the repetition ends before the event starts.
+            EventsErrorCode UnknownEvent: no event has this ID. TitleMissing: the title is blank. EndsBeforeStart: the event ends before it starts, or a timed event ends when it starts. UnknownObligation: no Verbindlichkeit has this ID.
           content:
             application/problem+json:
               schema:
@@ -102,7 +102,7 @@ paths:
       operationId: v1/events.delete
       summary: Delete an event.
       description: >-
-        Deletes an event, or a whole series, with its skipped dates. Needs events.manage.
+        Deletes an event. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -134,7 +134,7 @@ paths:
       operationId: v1/events.duplicate
       summary: Duplicate an event.
       description: >-
-        Creates a copy with a new ID and slug, neither cancelled nor skipping dates. Needs events.manage.
+        Creates a copy with a new ID and slug, not cancelled. Needs events.manage.
       requestBody:
         required: true
         content:
@@ -161,44 +161,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
-  /v1/events.skips.set:
-    post:
-      operationId: v1/events.skips.set
-      summary: Skip a date of a series, or take that back.
-      description: >-
-        Skipping a date removes that occurrence from the series; to change one date, skip it and create a single event. Increments sequence. Needs events.manage.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SkipInput"
-      responses:
-        "200":
-          description: The result.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Event"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/EventsForbiddenOrNotPermitted"
-        "422":
-          description: >-
-            EventsErrorCode UnknownEvent: no event has this ID. NotRepeating: the event does not repeat. OutsideSeries: the date is before the first or after the last day of the series.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/events.occurrences:
     post:
       operationId: v1/events.occurrences
       summary: List the dates of the events.
       description: >-
-        Every date that starts from from to before to in the instance time zone, of the events the caller sees, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. Repeating events are expanded; skipped dates are left out. The range spans at most 400 days. Needs events.view.
+        The date of every event the caller sees that starts from from to before to in the instance time zone, ordered by start: public events with events.view, which everyone holds, internal ones too with events.internal.view. The range spans at most 400 days. Needs events.view.
       requestBody:
         required: true
         content:
@@ -230,7 +198,7 @@ paths:
       operationId: v1/events.page
       summary: Get the page of an event.
       description: >-
-        The event with the slug, if the caller sees it, with its next dates. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
+        The event with the slug, if the caller sees it. An event the caller may not see answers like one that does not exist (ADR 039). Needs events.view.
       requestBody:
         required: true
         content:
@@ -455,9 +423,6 @@ components:
         - 2
         - 3
         - 4
-        - 5
-        - 6
-        - 7
         - 8
         - 9
       x-enum-varnames:
@@ -465,9 +430,6 @@ components:
         - TitleMissing
         - EndsBeforeStart
         - UnknownObligation
-        - InvalidRecurrence
-        - NotRepeating
-        - OutsideSeries
         - ObligationInUse
         - InvalidRange
     EventsDone:
@@ -585,32 +547,6 @@ components:
         cancelled:
           type: boolean
           description: Whether the event is cancelled. A cancelled event stays in lists and feeds.
-        recurrence:
-          type:
-            - object
-            - "null"
-          description: How the event repeats, or null for a single event.
-          properties:
-            frequency:
-              type: string
-              enum:
-                - daily
-                - weekly
-                - monthly
-            interval:
-              type: integer
-              description: Every how many days, weeks, or months.
-              minimum: 1
-              maximum: 99
-            until:
-              type: string
-              format: date
-              description: The last day of the series in the instance time zone.
-          required:
-            - frequency
-            - interval
-            - until
-          additionalProperties: false
       required:
         - id
         - title
@@ -624,26 +560,6 @@ components:
         - isPublic
         - obligationId
         - cancelled
-        - recurrence
-      additionalProperties: false
-    SkipInput:
-      type: object
-      description: A date of a series, and whether the series skips it.
-      properties:
-        eventId:
-          type: string
-          minLength: 1
-          maxLength: 36
-        date:
-          type: string
-          format: date
-          description: The day of the occurrence in the instance time zone.
-        skipped:
-          type: boolean
-      required:
-        - eventId
-        - date
-        - skipped
       additionalProperties: false
     EventList:
       type: object
@@ -663,10 +579,10 @@ components:
     Event:
       type: object
       description: >-
-        An event, or a whole series. Times are UTC timestamps; show and
-        edit them in timeZone, never in the browser's time zone. For an
-        all-day event startsAt and endsAt are midnight of the first and
-        the last day in timeZone.
+        An event. Times are UTC timestamps; show and edit them in
+        timeZone, never in the browser's time zone. For an all-day event
+        startsAt and endsAt are midnight of the first and the last day in
+        timeZone.
       properties:
         id:
           type: string
@@ -716,34 +632,6 @@ components:
         slug:
           type: string
           description: The last segment of the event's page address, such as 2027-01-16-weihnachtskneipe.
-        recurrence:
-          type:
-            - object
-            - "null"
-          description: How the event repeats, or null for a single event.
-          properties:
-            frequency:
-              type: string
-              enum:
-                - daily
-                - weekly
-                - monthly
-            interval:
-              type: integer
-            until:
-              type: string
-              format: date
-          required:
-            - frequency
-            - interval
-            - until
-          additionalProperties: false
-        skippedDates:
-          type: array
-          description: The days of the series that are skipped, in the instance time zone, ascending.
-          items:
-            type: string
-            format: date
         sequence:
           type: integer
           description: The iCalendar SEQUENCE; every change increments it.
@@ -762,8 +650,6 @@ components:
         - obligation
         - cancelled
         - slug
-        - recurrence
-        - skippedDates
         - sequence
       additionalProperties: false
     OccurrenceList:
@@ -780,16 +666,34 @@ components:
         canSeeInternal:
           type: boolean
           description: Whether the caller holds events.internal.view, so internal events and Verbindlichkeiten are included.
+        canManage:
+          type: boolean
+          description: Whether the caller holds events.manage, so the page offers to create, change, and delete events. Every changing operation checks the permission itself.
         semesters:
           type: array
           description: The semesters that overlap the requested days, by start; empty when none is known.
           items:
             $ref: "#/components/schemas/OccurrenceSemester"
+        firstDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The first day of all events the caller sees, so the page ends there; null without any.
+        lastDay:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The last day of all events the caller sees; null without any.
       required:
         - occurrences
         - timeZone
         - canSeeInternal
+        - canManage
         - semesters
+        - firstDay
+        - lastDay
       additionalProperties: false
     OccurrenceSemester:
       type: object
@@ -801,8 +705,11 @@ components:
           type: string
           format: date
         endsOn:
-          type: string
+          type:
+            - string
+            - "null"
           format: date
+          description: The day before the next semester starts, or null for the newest semester, which is open.
       required:
         - displayName
         - startsOn
@@ -811,9 +718,8 @@ components:
     Occurrence:
       type: object
       description: >-
-        One date of an event: the event itself, or one date of a series.
-        For an all-day event startsAt and endsAt are midnight of the first
-        and the last day in the instance time zone.
+        The date of an event. For an all-day event startsAt and endsAt are
+        midnight of the first and the last day in the instance time zone.
       properties:
         eventId:
           type: string
@@ -822,7 +728,7 @@ components:
         date:
           type: string
           format: date
-          description: The day of this date in the instance time zone.
+          description: The first day of the event in the instance time zone.
         title:
           type: string
         description:
@@ -883,8 +789,7 @@ components:
     EventPage:
       type: object
       description: >-
-        The page of an event or a whole series, with its next dates. Show
-        times in timeZone. For an all-day event startsAt and endsAt are
+        The page of an event. Show times in timeZone. For an all-day event startsAt and endsAt are
         midnight of the first and the last day in timeZone.
       properties:
         eventId:
@@ -934,53 +839,6 @@ components:
             - displayName
             - abbreviation
           additionalProperties: false
-        recurrence:
-          type:
-            - object
-            - "null"
-          description: How the event repeats, or null for a single event.
-          properties:
-            frequency:
-              type: string
-              enum:
-                - daily
-                - weekly
-                - monthly
-            interval:
-              type: integer
-            until:
-              type: string
-              format: date
-          required:
-            - frequency
-            - interval
-            - until
-          additionalProperties: false
-        skippedDates:
-          type: array
-          items:
-            type: string
-            format: date
-        nextOccurrences:
-          type: array
-          description: Up to five dates from today on, in order; empty when none is left.
-          items:
-            type: object
-            properties:
-              date:
-                type: string
-                format: date
-              startsAt:
-                type: string
-                format: date-time
-              endsAt:
-                type: string
-                format: date-time
-            required:
-              - date
-              - startsAt
-              - endsAt
-            additionalProperties: false
       required:
         - eventId
         - slug
@@ -996,9 +854,6 @@ components:
         - isPublic
         - cancelled
         - obligation
-        - recurrence
-        - skippedDates
-        - nextOccurrences
       additionalProperties: false
     ObligationReference:
       type: object

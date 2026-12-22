@@ -11,7 +11,12 @@ import {
   header,
   line,
   list,
+  filledMarkers,
   markers,
+  nowBody,
+  nowDot,
+  nowRail,
+  plain,
   rail,
   section,
   titleRow,
@@ -21,8 +26,8 @@ import type { LifelineToneRole } from "./roles/lifeline-tone-role.ts";
 /**
  * One step of a lifeline: when, what, an optional detail, where the step
  * comes from, such as Status or Bierfamilie, and whether it lasts until
- * today. With href the title links to it. The glyph is decoration; the
- * title must say what happened.
+ * today. With href the title links to it; isFilled fills the marker for
+ * emphasis. The glyph is decoration; the title must say what happened.
  */
 export type LifelineEntry = {
   readonly id: string;
@@ -33,6 +38,7 @@ export type LifelineEntry = {
   readonly source: string;
   readonly glyph: IconGlyph;
   readonly tone: LifelineToneRole;
+  readonly isFilled?: boolean;
   readonly currentLabel?: string;
 };
 
@@ -40,32 +46,51 @@ export type LifelineEntry = {
  * A titled card with steps along one vertical line, in the order given,
  * such as the path of a member through the association. With filter, a
  * filter menu at the end of the title row chooses which steps show.
- * emptyText shows while there are none.
+ * The plain appearance drops the card and the title row: the title only
+ * names the list for assistive technology, and the page places any
+ * filter. With now, a marked row for today sits before the entry at its position,
+ * such as between upcoming and past steps. emptyText shows while there
+ * are no entries.
  */
 export function OrgLifeline(props: {
   title: string;
   entries: readonly LifelineEntry[];
   emptyText: string;
   filter?: ComponentProps<typeof AtomFilterMenu>;
+  now?: { readonly label: string; readonly position: number };
+  appearance?: "card" | "plain";
 }): ReactElement {
+  const now = props.now;
+  const isPlain = props.appearance === "plain";
   return (
-    <section className={section}>
-      <div className={header}>
-        <AtomText text={props.title} font="label" element="h2" />
-        {props.filter !== undefined && <AtomFilterMenu {...props.filter} />}
-      </div>
+    <section className={isPlain ? plain : section}>
+      {!isPlain && (
+        <div className={header}>
+          <AtomText text={props.title} font="label" element="h2" />
+          {props.filter !== undefined && <AtomFilterMenu {...props.filter} />}
+        </div>
+      )}
       {props.entries.length === 0 ? (
         <AtomText text={props.emptyText} font="body" color="muted" />
       ) : (
-        <ol className={list}>
-          {props.entries.map((item) => (
+        <ol className={list} aria-label={isPlain ? props.title : undefined}>
+          {props.entries.map((item, index) => [
+            index === now?.position && <NowRow key="now" label={now.label} />,
             <li key={item.id} className={entry}>
               <div className={rail}>
-                <div className={markers[item.tone]}>
+                <div
+                  className={
+                    item.isFilled === true
+                      ? filledMarkers[item.tone]
+                      : markers[item.tone]
+                  }
+                >
                   <AtomIcon
                     glyph={item.glyph}
                     size="s"
-                    color={iconColor(item.tone)}
+                    color={
+                      item.isFilled === true ? "inherit" : iconColor(item.tone)
+                    }
                   />
                 </div>
                 <div className={line} />
@@ -90,20 +115,41 @@ export function OrgLifeline(props: {
                   <AtomText text={item.detail} font="body" color="muted" />
                 )}
               </div>
-            </li>
-          ))}
+            </li>,
+          ])}
+          {now?.position === props.entries.length && (
+            <NowRow label={now.label} />
+          )}
         </ol>
       )}
     </section>
   );
 }
 
-function iconColor(tone: LifelineToneRole): "primary" | "success" | "muted" {
+function NowRow(props: { label: string }): ReactElement {
+  return (
+    <li className={entry}>
+      <div className={nowRail}>
+        <div className={nowDot} />
+        <div className={line} />
+      </div>
+      <div className={nowBody}>
+        <AtomText text={props.label} font="label" color="primary" />
+      </div>
+    </li>
+  );
+}
+
+function iconColor(
+  tone: LifelineToneRole,
+): "primary" | "success" | "danger" | "muted" {
   switch (tone) {
     case "primary":
       return "primary";
     case "success":
       return "success";
+    case "danger":
+      return "danger";
     case "neutral":
       return "muted";
   }

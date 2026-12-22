@@ -1,3 +1,4 @@
+import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
   NavigationListGroup,
   NavigationListItem,
@@ -13,7 +14,6 @@ export type NavigationPath =
   | "/events"
   | "/manage/members"
   | "/manage/semesters"
-  | "/manage/events"
   | "/manage/registrations"
   | "/manage/log"
   | "/configuration/statuses"
@@ -21,6 +21,54 @@ export type NavigationPath =
   | "/configuration/obligations"
   | "/configuration/users"
   | "/configuration/general";
+
+/**
+ * The permissions of the signed-in user that decide which pages the
+ * navigation leads to; see AppUser in the router.
+ */
+export type NavigationUser = {
+  readonly managesMembers: boolean;
+  readonly editsMembers: boolean;
+  readonly managesSemesters: boolean;
+  readonly managesEvents: boolean;
+  readonly managesRegistrations: boolean;
+  readonly managesGroupPermissions: boolean;
+  readonly managesUsers: boolean;
+  readonly administersUsers: boolean;
+  readonly readsTechnicalLog: boolean;
+  readonly configures: Readonly<Record<string, boolean>>;
+};
+
+/**
+ * Whether the user may use a page, so the navigation leads there. The API
+ * enforces the permissions; this only spares links to pages they cannot use.
+ */
+export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
+  switch (path) {
+    case "/":
+    case "/people":
+    case "/events":
+      return true;
+    case "/manage/members":
+      return user.managesMembers || user.editsMembers;
+    case "/manage/semesters":
+      return user.managesSemesters;
+    case "/configuration/obligations":
+      return user.managesEvents;
+    case "/manage/registrations":
+      return user.managesRegistrations;
+    case "/manage/log":
+      return user.readsTechnicalLog;
+    case "/configuration/statuses":
+      return user.managesMembers || user.managesGroupPermissions;
+    case "/configuration/positions":
+      return user.managesSemesters || user.managesGroupPermissions;
+    case "/configuration/users":
+      return user.managesUsers || user.administersUsers;
+    case "/configuration/general":
+      return Object.values(user.configures).includes(true);
+  }
+}
 
 /**
  * The address of a member's profile page.
@@ -45,16 +93,26 @@ export function withBadge<
     : { ...item, badge: count, badgeLabel: badgeLabel(count) };
 }
 
+/** The menu button's name while requests are open; undefined otherwise. */
+export function menuBadgeLabel(
+  openRegistrations: number | undefined,
+  label: (count: number) => string,
+): string | undefined {
+  return openRegistrations === undefined || openRegistrations === 0
+    ? undefined
+    : label(openRegistrations);
+}
+
 /**
  * The entries of the app's navigation. isCurrent tells whether an app
  * path, or with includingSubpages a page below it, is the page shown now.
  * The management holds what changes every semester, the configuration
  * what is set up once; each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
- * management entry and the registrations show. managesEvents adds the
- * events and their Verbindlichkeiten. readsTechnicalLog adds the
- * technical log to the management. The general configuration shows
- * only for users who may change at least one of its sections. The links
+ * management entry and the registrations show. shows tells whether the
+ * user may use a page; a group without such a page is left out. The
+ * entries at the top carry the icon of their area, the pages of a group
+ * none. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -69,7 +127,6 @@ export function appNavigation(
   manageLabels: {
     readonly members: string;
     readonly semesters: string;
-    readonly events: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
     readonly log: string;
@@ -83,60 +140,67 @@ export function appNavigation(
   },
   isCurrent: (path: NavigationPath, includingSubpages: boolean) => boolean,
   openRegistrations: number | undefined,
-  managesEvents: boolean,
-  readsTechnicalLog: boolean,
-  showsGeneralConfiguration: boolean,
+  shows: (path: NavigationPath) => boolean,
 ): readonly (NavigationListItem | NavigationListGroup)[] {
-  const page = (label: string, path: NavigationPath): NavigationListItem => ({
-    label,
-    href: `/app${path}`,
-    isCurrent: isCurrent(path, true),
-  });
+  const page = (label: string, path: NavigationPath): NavigationListItem[] =>
+    shows(path)
+      ? [{ label, href: `/app${path}`, isCurrent: isCurrent(path, true) }]
+      : [];
+  const manageItems = [
+    ...page(manageLabels.members, "/manage/members"),
+    ...page(manageLabels.semesters, "/manage/semesters"),
+    ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
+      withBadge(item, openRegistrations, manageLabels.registrationsOpen),
+    ),
+    ...page(manageLabels.log, "/manage/log"),
+  ];
+  const configureItems = [
+    ...page(configureLabels.statuses, "/configuration/statuses"),
+    ...page(configureLabels.positions, "/configuration/positions"),
+    ...page(configureLabels.obligations, "/configuration/obligations"),
+    ...page(configureLabels.users, "/configuration/users"),
+    ...page(configureLabels.general, "/configuration/general"),
+  ];
   return [
-    { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
+    {
+      label: labels.home,
+      href: "/app/",
+      glyph: glyphs.home,
+      isCurrent: isCurrent("/", false),
+    },
     {
       label: labels.people,
       href: "/app/people",
+      glyph: glyphs.people,
       isCurrent: isCurrent("/people", false),
     },
     {
       label: labels.events,
       href: "/app/events",
+      glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
-    withBadge(
-      {
-        label: labels.manage,
-        items: [
-          page(manageLabels.members, "/manage/members"),
-          page(manageLabels.semesters, "/manage/semesters"),
-          ...(managesEvents
-            ? [page(manageLabels.events, "/manage/events")]
-            : []),
+    ...(manageItems.length === 0
+      ? []
+      : [
           withBadge(
-            page(manageLabels.registrations, "/manage/registrations"),
+            {
+              label: labels.manage,
+              glyph: glyphs.briefcase,
+              items: manageItems,
+            },
             openRegistrations,
-            manageLabels.registrationsOpen,
+            labels.manageOpen,
           ),
-          ...(readsTechnicalLog ? [page(manageLabels.log, "/manage/log")] : []),
-        ],
-      },
-      openRegistrations,
-      labels.manageOpen,
-    ),
-    {
-      label: labels.configure,
-      items: [
-        page(configureLabels.statuses, "/configuration/statuses"),
-        page(configureLabels.positions, "/configuration/positions"),
-        ...(managesEvents
-          ? [page(configureLabels.obligations, "/configuration/obligations")]
-          : []),
-        page(configureLabels.users, "/configuration/users"),
-        ...(showsGeneralConfiguration
-          ? [page(configureLabels.general, "/configuration/general")]
-          : []),
-      ],
-    },
+        ]),
+    ...(configureItems.length === 0
+      ? []
+      : [
+          {
+            label: labels.configure,
+            glyph: glyphs.sliders,
+            items: configureItems,
+          },
+        ]),
   ];
 }

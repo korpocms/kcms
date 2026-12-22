@@ -61,11 +61,29 @@ export type InvitationMail =
     };
 
 /**
- * The members an account can be linked to, and whether accepting a
- * request mails the invitation now.
+ * A status a new member can start with.
+ */
+export type StatusOption = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/**
+ * The status a new member has from a date on, in the form YYYY-MM-DD.
+ */
+export type NewMemberStatus = {
+  readonly statusId: string;
+  readonly since: string;
+};
+
+/**
+ * The members an account can be linked to, the statuses a new member
+ * can start with, and whether accepting a request mails the invitation
+ * now.
  */
 export type MemberChoices = {
   readonly members: readonly LinkableMember[];
+  readonly statuses: readonly StatusOption[];
   readonly invitationMail: InvitationMail;
 };
 

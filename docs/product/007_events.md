@@ -16,8 +16,8 @@ Not yet agreed.
 
 ## Proposed Solution
 
-Authorized members manage events in the management area. Each event is
-internal or public. Logged-in users see the events on the page
+Authorized members manage events right on the page "Veranstaltungen",
+where everyone looks for them. Each event is internal or public. Logged-in users see the events on the page
 "Veranstaltungen" of the app, internal ones only with the right
 permission, and subscribe to them in Apple Calendar, Google Calendar,
 or Outlook. The same page later appears on the website for guests,
@@ -58,23 +58,15 @@ starts with "inoffiziell" (io), "offiziell" (o), and "hochoffiziell"
 who may send regrets, and they have no colors of their own. A
 Verbindlichkeit that events use cannot be deleted.
 
-### Events can repeat
-
-An event can repeat daily, weekly, or monthly, every n days, weeks, or
-months, until a date; a single event needs no repetition settings.
-Single dates of a series can be skipped and restored. A change applies
-to the whole series; to change one date, the date is skipped and a
-single event is created for it.
-
 ### A cancelled event stays visible
 
-An event can be marked as cancelled while it is edited, and the
-cancellation can be taken back. A cancelled event stays in lists,
-calendars, and subscriptions and is recognizable as cancelled
-everywhere. Subscribed calendars show "Abgesagt: " before its title,
-because Apple Calendar shows a cancelled event like any other. To
-remove an event completely, it is deleted. There is no tentative
-state; an uncertain date is written into the title or description.
+An event can be cancelled, and the cancellation can be taken back. A
+cancelled event stays in lists, calendars,
+and subscriptions and is recognizable as cancelled everywhere.
+Subscribed calendars show "Abgesagt: " before its title, because Apple
+Calendar shows a cancelled event like any other. To remove an event
+completely, it is deleted. There is no tentative state; an uncertain
+date is written into the title or description.
 
 ### Times appear the way a Verbindung writes them
 
@@ -85,14 +77,12 @@ tight, "Uhr" is left out. End times never get a suffix. Nothing is
 added to titles or descriptions, and subscribed calendars receive the
 exact times.
 
-### Those who manage events find all of them in one place
+### Those who manage events do it on "Veranstaltungen"
 
-The management shows all events by month, opening at the current month
-and continuing into the past and the future as the user scrolls,
-without sections per semester. A search covers title, location,
-address, description, and dress code of all events. The details of an
-event can be opened on every screen size, and from there its page.
-Events can be created, changed, duplicated, and deleted.
+There is no separate management page for events. Those who may manage
+events see on the page "Veranstaltungen" a button for a new event, and
+in the details of every event the ways to change, cancel, duplicate,
+and delete it. Everyone else sees the page without these buttons.
 
 ### "Veranstaltungen" shows the program as a calendar or a list
 
@@ -140,19 +130,23 @@ tell from the answer whether something exists.
     apps need the exact time.
 -   **Audiences per event, such as only Aktivitas:** dropped; internal
     means members.
--   **Sections by semester in the management:** dropped; one list by
-    month with a search is enough.
+-   **A separate management page with a search:** dropped; events are
+    managed where members look for them, and the month picker finds
+    the month of an event.
 -   **A legend of the colors and marks:** dropped; it took more room
     than it explained.
 -   **Removing months that scrolled far away:** a Verbindung has too few
     events for this to matter.
 -   **A "403" for restricted pages:** it reveals that something exists
     at the address; the 404 with its hint explains the same to members.
+-   **Repeating events:** repeating events were removed during
+    development; each date is its own event.
 
 ## Scope
 
--   Single and repeating events with the fields above, cancellation,
-    duplication, and deletion.
+-   Single events with the fields above, cancellation, duplication, and
+    deletion. Each date is an event of its own; events do not repeat
+    for now, and events that repeated before are gone.
 -   Management of events and Verbindlichkeiten.
 -   The public and the personal calendar feed.
 -   The page "Veranstaltungen" in the app; on the website once the
@@ -162,7 +156,7 @@ tell from the answer whether something exists.
 
 ## Deferred to TDD
 
--   Data model, recurrence, time zone, and feeds:
+-   Data model, time zone, and feeds:
     [ADR 038](../architecture/adr/038_events_and_calendar_feeds.md).
 -   The calendar block, addresses below a page, missing and restricted
     content, and path language:

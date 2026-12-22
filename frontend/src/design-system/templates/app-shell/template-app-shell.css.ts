@@ -3,40 +3,68 @@ import { vars } from "../../tokens/contract.css.ts";
 import { themeIndependentValues } from "../../tokens/theme-values.ts";
 
 // Media queries accept neither CSS variables nor calc() in vanilla-extract,
-// so the width at which the content stops wrapping is computed here.
+// so the width from which the content sits beside the sidebar is computed
+// here: there the content keeps at least the width of the sidebar.
 const sidebarWidth = themeIndependentValues.size.content.sidebar;
 const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
+const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
 
-// The sidebar and the content share a row while the content keeps at
-// least half of the width; below that the content wraps under the
-// sidebar, which then spans the width as a bar on top.
+// On a phone the top bar stands above the content, and together they fill
+// the window. From twice the sidebar width on, the sidebar and the content
+// share a row.
 export const shell = style({
   display: "flex",
-  flexWrap: "wrap",
-  alignContent: "flex-start",
+  flexDirection: "column",
+  minBlockSize: vars.size.page.minHeight,
   backgroundColor: vars.color.surfaceRaised,
+  "@media": {
+    [besideTheSidebar]: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignContent: "flex-start",
+    },
+  },
 });
 
-// Beside the content the sidebar is as high as the window, so the
-// actions sit at its bottom; as a bar on top it is as high as its
-// entries.
-export const sidebar = style({
+// On a phone the top bar stays in view while the page scrolls, so the
+// menu is always one tap away. The paddings match the header of the
+// opened menu, so the close button takes the place of the menu button.
+export const topBar = style({
+  position: "sticky",
+  insetBlockStart: 0,
+  zIndex: 1,
   display: "flex",
-  flexDirection: "column",
-  gap: vars.space.stack.loose,
-  flex: `1 1 ${vars.size.content.sidebar}`,
-  maxBlockSize: vars.size.page.minHeight,
-  overflowY: "auto",
-  padding: vars.space.screen.compact,
-  // Beside the content the sidebar stays in view, so the navigation is
-  // reachable on pages that load endlessly upward. From twice the sidebar
-  // width on, the content no longer wraps under it.
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: vars.space.stack.regular,
+  paddingBlock: vars.space.stack.regular,
+  paddingInlineStart: vars.space.screen.compact,
+  paddingInlineEnd: vars.space.stack.regular,
+  borderBlockEnd: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  backgroundColor: vars.color.surfaceRaised,
   "@media": {
-    [`(min-width: ${twiceTheSidebar})`]: {
+    [besideTheSidebar]: { display: "none" },
+  },
+});
+
+// The sidebar is as high as the window, so the actions sit at its bottom,
+// and stays in view, so the navigation is reachable on pages that load
+// endlessly upward. On a phone the menu of the top bar replaces it.
+export const sidebar = style({
+  display: "none",
+  "@media": {
+    [besideTheSidebar]: {
+      display: "flex",
+      flexDirection: "column",
+      gap: vars.space.stack.loose,
+      flex: `1 1 ${vars.size.content.sidebar}`,
       position: "sticky",
       insetBlockStart: 0,
       alignSelf: "flex-start",
       blockSize: vars.size.page.minHeight,
+      maxBlockSize: vars.size.page.minHeight,
+      overflowY: "auto",
+      padding: vars.space.screen.compact,
     },
   },
 });
@@ -55,15 +83,20 @@ export const actions = style({
   marginBlockStart: "auto",
 });
 
-// The content draws the edge to the sidebar: on its start side beside
-// it, on its top below it.
+// Beside the sidebar the content draws the edge to it; on a phone the top
+// bar draws the edge above it.
 export const content = style({
-  flex: "999 1 0%",
-  minInlineSize: "50%",
-  minBlockSize: vars.size.page.minHeight,
+  flexGrow: 1,
   paddingBlock: vars.space.screen.regular,
   paddingInline: vars.space.screen.regular,
-  borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
-  borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
   backgroundColor: vars.color.background,
+  "@media": {
+    [besideTheSidebar]: {
+      flex: "999 1 0%",
+      minInlineSize: "50%",
+      minBlockSize: vars.size.page.minHeight,
+      borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+      borderBlockStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+    },
+  },
 });

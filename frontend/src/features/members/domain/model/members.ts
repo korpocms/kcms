@@ -128,6 +128,8 @@ export type DirectoryPerson = {
   readonly nickname: string | null;
   /** Whether a photo is stored; the photo itself loads separately. */
   readonly hasPhoto: boolean;
+  /** The next birthday if it falls within a week, YYYY-MM-DD, or null. */
+  readonly nextBirthday: string | null;
 };
 
 /**
@@ -147,6 +149,14 @@ export type MemberStatusChange = {
   readonly memberId: string;
   readonly memberName: string;
   readonly statusName: string;
+  readonly since: string;
+};
+
+/**
+ * The status a new member has from a date on, in the form YYYY-MM-DD.
+ */
+export type FirstStatus = {
+  readonly statusId: string;
   readonly since: string;
 };
 

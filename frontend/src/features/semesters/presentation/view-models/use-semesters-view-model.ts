@@ -35,10 +35,8 @@ type Dialog =
 const EMPTY_FORM: SemesterForm = {
   displayName: "",
   startsOn: "",
-  endsOn: "",
   nameProblem: "none",
   startsOnProblem: "none",
-  endsOnProblem: "none",
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -133,7 +131,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       ...form,
       nameProblem: form.displayName.trim() === "" ? "invalid" : "none",
       startsOnProblem: DATE.test(form.startsOn) ? "none" : "invalid",
-      endsOnProblem: DATE.test(form.endsOn) ? "none" : "invalid",
     };
     if (hasProblem(checked)) {
       setForm(checked);
@@ -145,7 +142,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
           dialog.kind === "edit" ? (selectedId ?? null) : null,
           form.displayName,
           form.startsOn,
-          form.endsOn,
         ),
       { toast: "saved", onDone: close },
     );
@@ -170,7 +166,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
         ...EMPTY_FORM,
         displayName: entry?.displayName ?? "",
         startsOn: entry?.startsOn ?? "",
-        endsOn: entry?.endsOn ?? "",
       });
       open({ kind: "edit" });
     },
@@ -191,8 +186,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       setForm({ ...form, displayName, nameProblem: "none" }),
     onStartsOnChange: (startsOn: string) =>
       setForm({ ...form, startsOn, startsOnProblem: "none" }),
-    onEndsOnChange: (endsOn: string) =>
-      setForm({ ...form, endsOn, endsOnProblem: "none" }),
     onPositionChange: setNewPositionId,
     onMemberChange: setNewMemberId,
     onDialogSubmit: () => {
@@ -246,15 +239,24 @@ function localToday(): string {
 
 function item(entry: SemesterEntry, today: string): SemesterItem {
   return {
-    ...entry,
-    isCurrent: entry.startsOn <= today && today <= entry.endsOn,
+    id: entry.id,
+    displayName: entry.displayName,
+    startsOn: entry.startsOn,
+    end:
+      entry.endsOn === null
+        ? { kind: "open" }
+        : { kind: "day", day: entry.endsOn },
+    isCurrent: entry.startsOn <= today && !hasEnded(entry, today),
   };
 }
 
 function hasProblem(form: SemesterForm): boolean {
-  return [form.nameProblem, form.startsOnProblem, form.endsOnProblem].includes(
-    "invalid",
-  );
+  return [form.nameProblem, form.startsOnProblem].includes("invalid");
+}
+
+/** Whether the semester ended before today; the newest one never ends. */
+function hasEnded(entry: SemesterEntry, today: string): boolean {
+  return entry.endsOn !== null && entry.endsOn < today;
 }
 
 function detailState(
@@ -353,8 +355,8 @@ function inPeriod(
     case "all":
       return true;
     case "upcoming":
-      return entry.endsOn >= today;
+      return !hasEnded(entry, today);
     case "past":
-      return entry.endsOn < today;
+      return hasEnded(entry, today);
   }
 }

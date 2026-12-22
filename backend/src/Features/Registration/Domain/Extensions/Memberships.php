@@ -18,10 +18,18 @@ interface Memberships
     public function members(): array|MembersFailure;
 
     /**
-     * Creates a member and links the account to it.
+     * @return list<StatusChoice>|StatusesFailure the statuses a new member can start with, in their order
      */
     #[\NoDiscard]
-    public function createMember(string $firstName, string $lastName, string $accountId): ?CreateMemberFailure;
+    public function statuses(): array|StatusesFailure;
+
+    /**
+     * Creates a member with its first status and links the account to it.
+     *
+     * @param string $since the day the status takes effect, YYYY-MM-DD
+     */
+    #[\NoDiscard]
+    public function createMember(string $firstName, string $lastName, string $statusId, string $since, string $accountId): ?CreateMemberFailure;
 
     /**
      * Links the account to an existing member that has no account yet.

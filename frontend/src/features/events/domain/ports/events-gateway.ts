@@ -24,11 +24,6 @@ export type EventsGateway = {
   saveEvent(event: EventInput): Promise<SaveOutcome>;
   deleteEvent(id: string): Promise<ChangeOutcome>;
   duplicateEvent(id: string): Promise<SaveOutcome>;
-  skipDate(skip: {
-    readonly eventId: string;
-    readonly date: string;
-    readonly isSkipped: boolean;
-  }): Promise<ChangeOutcome>;
   obligations(): Promise<readonly Obligation[]>;
   saveObligation(obligation: {
     readonly id: string | null;

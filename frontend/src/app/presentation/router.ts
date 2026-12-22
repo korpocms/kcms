@@ -15,7 +15,6 @@ import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
-  ManageEventsRoute,
   ConfigurationGeneralRoute,
   ManageLogRoute,
   ManageMembersRoute,
@@ -39,6 +38,14 @@ import { ShellRoute } from "./shell-route";
  */
 export type AppUser = {
   readonly displayName: string;
+  /** Whether they may change members and their statuses. */
+  readonly managesMembers: boolean;
+  /** Whether they may create members or record status changes. */
+  readonly editsMembers: boolean;
+  /** Whether they may change semesters and Funktionen or discharge Chargen. */
+  readonly managesSemesters: boolean;
+  /** Whether they may open the user administration. */
+  readonly managesUsers: boolean;
   /** Whether they may see the registration requests, so their count is loaded. */
   readonly managesRegistrations: boolean;
   /** Whether they may change the permissions of statuses and positions. */
@@ -56,6 +63,8 @@ export type AppUser = {
   readonly configures: {
     /** The name and the addresses: association.settings.manage. */
     readonly association: boolean;
+    /** The handover period of the semesters: semesters.manage. */
+    readonly semesters: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
   };
@@ -275,12 +284,6 @@ const manageSemestersRoute = createRoute({
   component: ManageSemestersRoute,
 });
 
-const manageEventsRoute = createRoute({
-  getParentRoute: () => manageRoute,
-  path: "/events",
-  component: ManageEventsRoute,
-});
-
 const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
@@ -371,7 +374,6 @@ const routeTree = rootRoute.addChildren([
       manageMembersRoute,
       manageMemberRoute,
       manageSemestersRoute,
-      manageEventsRoute,
       manageRegistrationsRoute,
       manageLogRoute,
     ]),
