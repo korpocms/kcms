@@ -415,31 +415,36 @@ function header(
   messages: ProfileMessages,
 ): ReactNode {
   return (
-    <>
-      <AtomButton
-        label={messages.back}
-        appearance="secondary"
-        onPress={props.onBack}
-      />
-      <OrgProfileHeader
-        name={state.name}
-        nickname={optional(state.nickname)}
-        pictureUrl={optional(state.picture)}
-        badges={state.badges}
-        links={[
-          ...link(state.email, messages.writeEmail, MAILTO),
-          ...link(state.mobile, messages.callMobile, TEL),
-          ...link(state.phone, messages.callPhone, TEL),
-        ]}
-        actions={[
-          { label: messages.saveContact, onPress: props.onSaveContact },
-        ]}
-        pictureAction={editAction(state.canEdit, messages, () =>
-          props.onEdit("photo"),
-        )}
-      />
-    </>
+    <OrgProfileHeader
+      name={state.name}
+      nickname={optional(state.nickname)}
+      pictureUrl={optional(state.picture)}
+      badges={state.badges}
+      links={[
+        ...link(state.email, messages.writeEmail, MAILTO),
+        ...link(state.mobile, messages.callMobile, TEL),
+        ...link(state.phone, messages.callPhone, TEL),
+      ]}
+      actions={[{ label: messages.saveContact, onPress: props.onSaveContact }]}
+      pictureAction={photoAction(state.canEdit, messages, () =>
+        props.onEdit("photo"),
+      )}
+      backAction={{ label: messages.back, onPress: props.onBack }}
+    />
   );
+}
+
+function photoAction(
+  canEdit: boolean,
+  messages: ProfileMessages,
+  onPress: () => void,
+): { label: string; onPress: () => void } | undefined {
+  switch (canEdit) {
+    case true:
+      return { label: messages.changePhoto, onPress };
+    case false:
+      return undefined;
+  }
 }
 
 function dialog(

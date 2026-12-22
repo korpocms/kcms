@@ -1,7 +1,15 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
+export const frame = style({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  gap: vars.space.stack.regular,
+});
+
 export const card = style({
+  alignSelf: "stretch",
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",

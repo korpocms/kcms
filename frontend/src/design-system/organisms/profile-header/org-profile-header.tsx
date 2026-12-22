@@ -9,6 +9,7 @@ import {
   actions,
   badges,
   card,
+  frame,
   identity,
   picture,
 } from "./org-profile-header.css.ts";
@@ -18,7 +19,8 @@ import {
  * without one, the name as the page's only first-level heading, an
  * optional nickname, badges such as offices, links that leave the page,
  * such as writing an e-mail, and buttons such as saving the contact.
- * pictureAction, such as changing the photo, sits below the picture.
+ * pictureAction, such as changing the photo, sits below the picture;
+ * backAction, such as returning to a list, above the card.
  */
 export function OrgProfileHeader(props: {
   name: string;
@@ -28,61 +30,75 @@ export function OrgProfileHeader(props: {
   links: readonly { readonly label: string; readonly href: string }[];
   actions: readonly { readonly label: string; readonly onPress: () => void }[];
   pictureAction?: { label: string; onPress: () => void };
+  backAction?: { label: string; onPress: () => void };
 }): ReactElement {
   return (
-    <div className={card}>
-      <div className={picture}>
-        <AtomAvatar name={props.name} pictureUrl={props.pictureUrl} size="l" />
-        {props.pictureAction !== undefined && (
-          <AtomButton
-            label={props.pictureAction.label}
-            appearance="quiet"
-            onPress={props.pictureAction.onPress}
+    <div className={frame}>
+      {props.backAction !== undefined && (
+        <AtomButton
+          label={props.backAction.label}
+          appearance="secondary"
+          onPress={props.backAction.onPress}
+        />
+      )}
+      <div className={card}>
+        <div className={picture}>
+          <AtomAvatar
+            name={props.name}
+            pictureUrl={props.pictureUrl}
+            size="l"
           />
-        )}
-      </div>
-      <div className={identity}>
-        <AtomText text={props.name} font="display" element="h1" />
-        {props.nickname !== undefined && (
-          <AtomText
-            text={props.nickname}
-            font="title"
-            color="muted"
-            element="p"
-          />
-        )}
-        {props.badges.length > 0 && (
-          <div className={badges}>
-            {props.badges.map((badge) => (
-              <AtomBadge
-                key={badge.label}
-                label={badge.label}
-                tone={badge.tone}
+          {props.pictureAction !== undefined && (
+            <AtomButton
+              label={props.pictureAction.label}
+              appearance="quiet"
+              onPress={props.pictureAction.onPress}
+            />
+          )}
+        </div>
+        <div className={identity}>
+          <AtomText text={props.name} font="display" element="h1" />
+          {props.nickname !== undefined && (
+            <AtomText
+              text={props.nickname}
+              font="title"
+              color="muted"
+              element="p"
+            />
+          )}
+          {props.badges.length > 0 && (
+            <div className={badges}>
+              {props.badges.map((badge) => (
+                <AtomBadge
+                  key={badge.label}
+                  label={badge.label}
+                  tone={badge.tone}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+        {props.links.length + props.actions.length > 0 && (
+          <div className={actions}>
+            {props.links.map((link) => (
+              <AtomLink
+                key={link.href}
+                label={link.label}
+                href={link.href}
+                appearance="button"
+              />
+            ))}
+            {props.actions.map((action) => (
+              <AtomButton
+                key={action.label}
+                label={action.label}
+                appearance="secondary"
+                onPress={action.onPress}
               />
             ))}
           </div>
         )}
       </div>
-      {props.links.length + props.actions.length > 0 && (
-        <div className={actions}>
-          {props.links.map((link) => (
-            <AtomLink
-              key={link.href}
-              label={link.label}
-              href={link.href}
-              appearance="button"
-            />
-          ))}
-          {props.actions.map((action) => (
-            <AtomButton
-              key={action.label}
-              label={action.label}
-              appearance="secondary"
-              onPress={action.onPress}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

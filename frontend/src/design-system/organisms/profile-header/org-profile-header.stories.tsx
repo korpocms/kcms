@@ -18,6 +18,7 @@ const meta = {
     ],
     actions: [{ label: "Kontakt speichern", onPress: fn() }],
     pictureAction: { label: "Foto ändern", onPress: fn() },
+    backAction: { label: "Zurück zu Personen", onPress: fn() },
   },
 } satisfies Meta<typeof OrgProfileHeader>;
 
@@ -46,5 +47,6 @@ export const Minimal: Story = {
     links: [],
     actions: [],
     pictureAction: undefined,
+    backAction: undefined,
   },
 };
