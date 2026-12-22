@@ -17,6 +17,12 @@
 -- Fuxen, Burschen, Inaktive Burschen, and Alte Herren may see internal
 -- events; the Senior may manage them. Everyone sees the public ones.
 --
+-- It also fills in profiles, KV numbers, the Bierfamilie, emergency
+-- contacts, offices of this and the previous semester, registration
+-- requests, and repeating events (monthly, every other week, daily).
+-- Profile pictures are files, not rows: docker/dev/load-sample-data.sh
+-- loads this file and copies them from docker/dev/sample-photos/.
+--
 -- The statuses Fux and Bursch, the positions Senior and Fuchsmajor, and a
 -- semester that includes today are reused by name or date if they exist.
 -- Running it again changes nothing.
@@ -273,3 +279,192 @@ INSERT IGNORE INTO notfallkontakte_contact (id, member_ref, sort_order, name, ph
     ('5a3e0000-0000-4000-8003-000000000001', '5a3e0000-0000-4000-8000-000000000041', 0, 'Sabine Neumann', '+49 170 2000041', 'sabine.neumann@example.test', 'Mutter'),
     ('5a3e0000-0000-4000-8003-000000000002', '5a3e0000-0000-4000-8000-000000000044', 0, 'Anna Fischer', '+49 170 2000044', NULL, 'Mutter, abends am besten erreichbar'),
     ('5a3e0000-0000-4000-8003-000000000003', '5a3e0000-0000-4000-8000-000000000044', 1, 'Paul Fischer', '+49 171 2000044', NULL, 'Bruder');
+
+-- Profile data of the members without accounts, set only where still
+-- empty. A few birthdays fall in the coming days. Lena Probe stays empty,
+-- as a member nobody has filled in yet.
+UPDATE members_member SET nickname = 'Jonny', birth_date = CURDATE() + INTERVAL 2 DAY - INTERVAL 20 YEAR, birth_place = 'Hamm', email = 'jonas.klein@example.test', mobile = '+49 151 3000100',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000100' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2007-02-11', birth_place = 'Soest', email = 'paul.hartmann@example.test', mobile = '+49 151 3000101',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000101' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Schrödi', birth_date = '2006-07-30', birth_place = 'Lingen', email = 'leon.schroeder@example.test', mobile = '+49 151 3000102',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000102' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = CURDATE() + INTERVAL 9 DAY - INTERVAL 19 YEAR, birth_place = 'Gütersloh', email = 'noah.zimmermann@example.test', mobile = '+49 151 3000103',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000103' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Toni', birth_date = '2004-05-17', birth_place = 'Rheine', email = 'anton.lehmann@example.test', mobile = '+49 151 3000104',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000104' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Krü', birth_date = '2003-12-29', birth_place = 'Coesfeld', email = 'elias.krueger@example.test', mobile = '+49 151 3000105',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '2', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000105' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2004-09-03', birth_place = 'Ahlen', email = 'finn.hofmann@example.test', mobile = '+49 151 3000106',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '3', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000106' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Schmidtchen', birth_date = '2002-01-21', birth_place = 'Dülmen', email = 'julian.schmitt@example.test', mobile = '+49 151 3000107',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '4', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000107' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2001-08-08', birth_place = 'Emsdetten', email = 'tom.werner@example.test', mobile = '+49 151 3000108',
+    address1_label = 'Semesteranschrift', address1_street = 'Musterstraße', address1_house_number = '1', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000108' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Hoffi', birth_date = '1999-10-02', birth_place = 'Warendorf', email = 'lukas.hoffmann@example.test', mobile = '+49 151 3000109',
+    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '21', address1_postcode = '48231', address1_city = 'Warendorf', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000109' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1997-04-26', birth_place = 'Telgte', email = 'niklas.meier@example.test', mobile = '+49 151 3000110',
+    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '23', address1_postcode = '48291', address1_city = 'Telgte', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000110' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Fuchsi', birth_date = CURDATE() + INTERVAL 5 DAY - INTERVAL 26 YEAR, birth_place = 'Greven', email = 'david.fuchs@example.test', mobile = '+49 151 3000111',
+    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '25', address1_postcode = '48268', address1_city = 'Greven', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000111' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Heini', birth_date = CURDATE() + INTERVAL 0 DAY - INTERVAL 72 YEAR, birth_place = 'Osnabrück', email = 'heiner.niehaus@example.test', mobile = '+49 151 3000112', phone = '+49 251 40112',
+    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '27', address1_postcode = '49074', address1_city = 'Osnabrück', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000112' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1961-06-14', birth_place = 'Paderborn', email = 'klaus.becker@example.test', mobile = '+49 151 3000113', phone = '+49 251 40113',
+    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '29', address1_postcode = '33098', address1_city = 'Paderborn', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000113' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1944-02-28', birth_place = 'Bremen', email = 'werner.schulz@example.test', mobile = '+49 151 3000114', phone = '+49 251 40114',
+    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '31', address1_postcode = '28195', address1_city = 'Bremen', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000114' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Didi', birth_date = '1968-11-05', birth_place = 'Hamm', email = 'dieter.krause@example.test', mobile = '+49 151 3000115', phone = '+49 251 40115',
+    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '33', address1_postcode = '59065', address1_city = 'Hamm', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000115' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1977-03-19', birth_place = 'Köln', email = 'thomas.braun@example.test', mobile = '+49 151 3000116', phone = '+49 251 40116',
+    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '35', address1_postcode = '50667', address1_city = 'Köln', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000116' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Michi', birth_date = CURDATE() + INTERVAL 14 DAY - INTERVAL 46 YEAR, birth_place = 'Bonn', email = 'michael.weiss@example.test', mobile = '+49 151 3000117', phone = '+49 251 40117',
+    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '37', address1_postcode = '53111', address1_city = 'Bonn', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000117' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1983-08-24', birth_place = 'Kassel', email = 'stefan.koch@example.test', mobile = '+49 151 3000118', phone = '+49 251 40118',
+    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '39', address1_postcode = '34117', address1_city = 'Kassel', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000118' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1987-05-09', birth_place = 'Essen', email = 'andreas.richter@example.test', mobile = '+49 151 3000119', phone = '+49 251 40119',
+    address1_label = 'Heimatanschrift', address1_street = 'Hauptstraße', address1_house_number = '41', address1_postcode = '45127', address1_city = 'Essen', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000119' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Pit', birth_date = '1990-01-30', birth_place = 'Dortmund', email = 'peter.neumann@example.test', mobile = '+49 151 3000120', phone = '+49 251 40120',
+    address1_label = 'Heimatanschrift', address1_street = 'Lindenweg', address1_house_number = '43', address1_postcode = '44135', address1_city = 'Dortmund', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000120' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1993-09-12', birth_place = 'Hagen', email = 'frank.schwarz@example.test', mobile = '+49 151 3000121', phone = '+49 251 40121',
+    address1_label = 'Heimatanschrift', address1_street = 'Kirchstraße', address1_house_number = '45', address1_postcode = '58095', address1_city = 'Hagen', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000121' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '1995-12-07', birth_place = 'Unna', email = 'martin.zimmer@example.test', mobile = '+49 151 3000122', phone = '+49 251 40122',
+    address1_label = 'Heimatanschrift', address1_street = 'Bahnhofstraße', address1_house_number = '47', address1_postcode = '59423', address1_city = 'Unna', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000122' AND birth_date IS NULL;
+UPDATE members_member SET nickname = 'Ulle', birth_date = '1940-04-04', birth_place = 'Detmold', email = 'ulrich.wolff@example.test', mobile = '+49 151 3000123', phone = '+49 251 40123',
+    address1_label = 'Heimatanschrift', address1_street = 'Gartenstraße', address1_house_number = '49', address1_postcode = '32756', address1_city = 'Detmold', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000123' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2003-06-21', birth_place = 'Münster', email = 'sophie.kraemer@example.test', mobile = '+49 151 3000124',
+    address1_label = 'Heimatanschrift', address1_street = 'Schillerstraße', address1_house_number = '51', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000124' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2004-10-15', birth_place = 'Münster', email = 'marie.lang@example.test', mobile = '+49 151 3000125',
+    address1_label = 'Heimatanschrift', address1_street = 'Goethestraße', address1_house_number = '53', address1_postcode = '48143', address1_city = 'Münster', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000125' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2002-03-02', birth_place = 'Hiltrup', email = 'anna.vogt@example.test', mobile = '+49 151 3000126',
+    address1_label = 'Heimatanschrift', address1_street = 'Am Wall', address1_house_number = '55', address1_postcode = '48165', address1_city = 'Hiltrup', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000126' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2005-07-07', birth_place = 'Enschede', email = 'tim.wolf@example.test', mobile = '+49 151 3000127',
+    address1_label = 'Heimatanschrift', address1_street = 'Mühlenweg', address1_house_number = '57', address1_postcode = '7511', address1_city = 'Enschede', address1_country_code = 'NL'
+WHERE id = '5a3e0000-0000-4000-8001-000000000127' AND birth_date IS NULL;
+UPDATE members_member SET nickname = NULL, birth_date = '2004-11-11', birth_place = 'Gronau', email = 'ben.scholz@example.test', mobile = '+49 151 3000128',
+    address1_label = 'Heimatanschrift', address1_street = 'Ringstraße', address1_house_number = '59', address1_postcode = '48599', address1_city = 'Gronau', address1_country_code = 'DE'
+WHERE id = '5a3e0000-0000-4000-8001-000000000128' AND birth_date IS NULL;
+
+-- KV numbers of the Burschen and Alten Herren.
+INSERT IGNORE INTO kartellverband_member (member_ref, kv_number) VALUES
+    ('5a3e0000-0000-4000-8000-000000000042', '48211'),
+    ('5a3e0000-0000-4000-8000-000000000043', '47902'),
+    ('5a3e0000-0000-4000-8000-000000000044', '47903'),
+    ('5a3e0000-0000-4000-8001-000000000104', '48530'),
+    ('5a3e0000-0000-4000-8001-000000000107', '47120'),
+    ('5a3e0000-0000-4000-8001-000000000109', '45018'),
+    ('5a3e0000-0000-4000-8001-000000000112', '10733'),
+    ('5a3e0000-0000-4000-8001-000000000113', '15210'),
+    ('5a3e0000-0000-4000-8001-000000000115', '22861'),
+    ('5a3e0000-0000-4000-8001-000000000116', '29044'),
+    ('5a3e0000-0000-4000-8001-000000000120', '38377');
+
+-- More offices, looked up by name like Senior and Fuchsmajor.
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000013', 'Consenior', COALESCE(MAX(sort_order) + 1, 0), 'vx', 1 FROM semesters_position
+HAVING SUM(display_name = 'Consenior') = 0 OR COUNT(*) = 0;
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000014', 'Scriptor', COALESCE(MAX(sort_order) + 1, 0), 'xx', 1 FROM semesters_position
+HAVING SUM(display_name = 'Scriptor') = 0 OR COUNT(*) = 0;
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000015', 'Altherrensenior', COALESCE(MAX(sort_order) + 1, 0), 'AH-x', 1 FROM semesters_position
+HAVING SUM(display_name = 'Altherrensenior') = 0 OR COUNT(*) = 0;
+INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge)
+SELECT '5a3e0000-0000-4000-8000-000000000016', 'Hauswart', COALESCE(MAX(sort_order) + 1, 0), NULL, 0 FROM semesters_position
+HAVING SUM(display_name = 'Hauswart') = 0 OR COUNT(*) = 0;
+SET @consenior = (SELECT id FROM semesters_position WHERE display_name = 'Consenior' ORDER BY sort_order LIMIT 1);
+SET @scriptor = (SELECT id FROM semesters_position WHERE display_name = 'Scriptor' ORDER BY sort_order LIMIT 1);
+SET @ahx = (SELECT id FROM semesters_position WHERE display_name = 'Altherrensenior' ORDER BY sort_order LIMIT 1);
+SET @hauswart = (SELECT id FROM semesters_position WHERE display_name = 'Hauswart' ORDER BY sort_order LIMIT 1);
+
+-- The semester before the current one, unless one already ends there.
+INSERT INTO semesters_semester (id, display_name, starts_on, ends_on)
+SELECT '5a3e0000-0000-4000-8000-000000000022', 'Vorsemester', s.starts_on - INTERVAL 6 MONTH, s.starts_on - INTERVAL 1 DAY
+FROM semesters_semester s WHERE s.id = @semester
+AND NOT EXISTS (SELECT 1 FROM semesters_semester o WHERE o.ends_on >= s.starts_on - INTERVAL 6 MONTH AND o.starts_on < s.starts_on);
+SET @previous = (SELECT o.id FROM semesters_semester o JOIN semesters_semester s ON s.id = @semester
+    WHERE o.ends_on < s.starts_on ORDER BY o.ends_on DESC LIMIT 1);
+
+-- Offices of this and the previous semester, so the Werdegang shows a
+-- history: Simon Seidel was Fuchsmajor before he became Senior.
+INSERT IGNORE INTO semesters_assignment (semester_id, position_id, member_ref) VALUES
+    (@semester, @consenior, '5a3e0000-0000-4000-8001-000000000104'),
+    (@semester, @scriptor, '5a3e0000-0000-4000-8000-000000000042'),
+    (@semester, @ahx, '5a3e0000-0000-4000-8001-000000000116'),
+    (@semester, @hauswart, '5a3e0000-0000-4000-8001-000000000105'),
+    (@previous, @senior, '5a3e0000-0000-4000-8001-000000000107'),
+    (@previous, @consenior, '5a3e0000-0000-4000-8000-000000000043'),
+    (@previous, @fuchsmajor, '5a3e0000-0000-4000-8000-000000000044'),
+    (@previous, @scriptor, '5a3e0000-0000-4000-8001-000000000106'),
+    (@previous, @ahx, '5a3e0000-0000-4000-8001-000000000116');
+
+-- More of the Bierfamilie: an Altherren line over three generations and
+-- the Leibfüchse of the younger Burschen.
+INSERT IGNORE INTO bierfamilie_leibbursch (member_ref, leibbursch_ref, since) VALUES
+    ('5a3e0000-0000-4000-8001-000000000113', '5a3e0000-0000-4000-8001-000000000112', CURDATE() - INTERVAL 499 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000115', '5a3e0000-0000-4000-8001-000000000113', CURDATE() - INTERVAL 399 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000116', '5a3e0000-0000-4000-8001-000000000115', CURDATE() - INTERVAL 299 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000104', '5a3e0000-0000-4000-8001-000000000107', CURDATE() - INTERVAL 29 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000105', '5a3e0000-0000-4000-8001-000000000107', CURDATE() - INTERVAL 27 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000100', '5a3e0000-0000-4000-8001-000000000104', CURDATE() - INTERVAL 2 MONTH),
+    ('5a3e0000-0000-4000-8001-000000000101', '5a3e0000-0000-4000-8001-000000000105', CURDATE() - INTERVAL 3 MONTH);
+
+-- More emergency contacts, one without phone number.
+INSERT IGNORE INTO notfallkontakte_contact (id, member_ref, sort_order, name, phone, email, comment) VALUES
+    ('5a3e0000-0000-4000-8003-000000000004', '5a3e0000-0000-4000-8000-000000000042', 0, 'Gerda Bauer', '+49 170 2000042', NULL, 'Großmutter'),
+    ('5a3e0000-0000-4000-8003-000000000005', '5a3e0000-0000-4000-8000-000000000043', 0, 'Lisa Seidel', '+43 664 2000043', 'lisa.seidel@example.test', 'Schwester, Wien'),
+    ('5a3e0000-0000-4000-8003-000000000006', '5a3e0000-0000-4000-8001-000000000100', 0, 'Petra Klein', '+49 170 2000100', NULL, NULL),
+    ('5a3e0000-0000-4000-8003-000000000007', '5a3e0000-0000-4000-8001-000000000112', 0, 'Hildegard Niehaus', NULL, 'h.niehaus@example.test', 'Ehefrau, telefonisch schwer erreichbar');
+
+-- Registration requests (PRD 006): three open, one accepted, one archived.
+INSERT IGNORE INTO registration_request (id, email, first_name, last_name, birthday, created_at, accepted_at, archived_at) VALUES
+    ('5a3e0000-0000-4000-8004-000000000001', 'jakob.berg@example.test', 'Jakob', 'Berg', '2007-03-18', @now - INTERVAL 2 DAY, NULL, NULL),
+    ('5a3e0000-0000-4000-8004-000000000002', 'henrik.vogel@example.test', 'Henrik', 'Vogel', '2006-09-02', @now - INTERVAL 5 HOUR, NULL, NULL),
+    ('5a3e0000-0000-4000-8004-000000000003', 'karl.heinz.winter@example.test', 'Karl-Heinz', 'Winter', '1958-12-01', @now - INTERVAL 9 DAY, NULL, NULL),
+    ('5a3e0000-0000-4000-8004-000000000004', 'jonas.klein@example.test', 'Jonas', 'Klein', '2006-01-01', @now - INTERVAL 4 MONTH, @now - INTERVAL 3 MONTH, NULL),
+    ('5a3e0000-0000-4000-8004-000000000005', 'spam@example.test', 'Max', 'Mustermann', '2000-01-01', @now - INTERVAL 1 MONTH, NULL, @now - INTERVAL 1 MONTH);
+
+-- More events: a monthly Altherren-Stammtisch, a Fuxenstunde every other
+-- week, a daily Lernraum in the exam weeks, and a public event of last
+-- month that is already past.
+SET @ahstammtisch = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 2 MONTH, '19:00:00'), 'Europe/Berlin', 'UTC');
+SET @fuxenstunde = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 4 WEEK, '18:00:00'), 'Europe/Berlin', 'UTC');
+SET @lernraum = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 40 DAY, '09:00:00'), 'Europe/Berlin', 'UTC');
+SET @tag = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 25 DAY, '11:00:00'), 'Europe/Berlin', 'UTC');
+INSERT IGNORE INTO events_event (id, title, description, location_name, address, dress_code, starts_at, ends_at, all_day, is_public, obligation_id, slug,
+    cancelled_at, repeat_frequency, repeat_interval, repeat_until, sequence, created_at, updated_at) VALUES
+    ('5a3e0000-0000-4000-8002-000000000007', 'Altherren-Stammtisch', 'Jeden Monat, auch für Gäste aus anderen Verbindungen.', 'Ratskeller', 'Prinzipalmarkt 8, 48143 Münster', '', @ahstammtisch, @ahstammtisch + INTERVAL 3 HOUR, 0, 0, @o,
+        CONCAT(DATE(@ahstammtisch), '-altherren-stammtisch'), NULL, 'monthly', 1, CURDATE() + INTERVAL 12 MONTH, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000008', 'Fuxenstunde', 'Mit dem Fuchsmajor. Bitte Liederbuch mitbringen.', 'Fuxenzimmer', '', 'Couleur', @fuxenstunde, @fuxenstunde + INTERVAL 90 MINUTE, 0, 0, @ho,
+        CONCAT(DATE(@fuxenstunde), '-fuxenstunde'), NULL, 'weekly', 2, CURDATE() + INTERVAL 4 MONTH, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000009', 'Lernraum in der Klausurenphase', 'Das Haus ist ruhig, Kaffee steht bereit.', 'Bibliothek', '', '', @lernraum, @lernraum + INTERVAL 8 HOUR, 0, 0, @io,
+        CONCAT(DATE(@lernraum), '-lernraum-in-der-klausurenphase'), NULL, 'daily', 1, CURDATE() + INTERVAL 49 DAY, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000010', 'Tag der offenen Tür', 'Für Schülerinnen, Schüler und Erstsemester.', 'Verbindungshaus', '', '', @tag, @tag + INTERVAL 5 HOUR, 0, 1, @io,
+        CONCAT(DATE(@tag), '-tag-der-offenen-tuer'), NULL, NULL, NULL, NULL, 0, @now, @now);
+
