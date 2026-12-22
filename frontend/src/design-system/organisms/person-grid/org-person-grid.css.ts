@@ -18,7 +18,7 @@ export const group = style({
 export const cards = style({
   display: "grid",
   gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, calc(${vars.size.avatarLarge} + ${vars.size.menu.minWidth})), 1fr))`,
-  gap: vars.space.stack.regular,
+  gap: vars.space.stack.loose,
   margin: 0,
   padding: 0,
   listStyle: "none",
