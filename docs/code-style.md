@@ -278,8 +278,8 @@ return match (true) {
 
 `Kernel::guard` in `App/Composition` is the only place that catches
 `\Throwable`. It logs the error and answers with a `500` problem without
-details for the API, the error page for public pages, and exit code 1
-for cron runs. Code that must undo work when a bug unwinds uses
+details, for public pages too until they have an error page of their
+own, and exit code 1 for cron runs. Code that must undo work when a bug unwinds uses
 `try`/`finally`:
 
 ```php

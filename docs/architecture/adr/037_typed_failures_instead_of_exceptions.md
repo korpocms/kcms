@@ -220,8 +220,9 @@ Adopt option 3.
 -   `\Throwable`, `\Exception`, `\Error`, `Unrecoverable`, and KCMS's
     own types are caught only in the crash handler `Kernel::guard` in
     `App/Composition`. It logs the error and answers with a `500`
-    problem without details for the API (ADR 032), the error page for
-    public pages, and exit code 1 for cron runs (ADR 033).
+    problem without details (ADR 032), for public pages too until they
+    have an error page of their own, and exit code 1 for cron runs
+    (ADR 033).
 -   Cleanup when a bug unwinds, such as rolling back an update
     (ADR 017), uses `try`/`finally` without `catch`.
 
@@ -281,6 +282,46 @@ lists them as ARCH-31 to ARCH-37.
     TypeScript details are decided (see Open Questions).
 -   **Not covered:** tests, which may throw, catch, and use `(void)`
     freely, and `tools/`.
+
+### Text in failures that reaches the wire
+
+Three failures carry text on purpose. Each text is shown to people as
+it is and never parsed:
+
+-   **Database driver messages** in the setup's connection failures
+    (`serverMessage`). Only the driver knows why a connection or a
+    schema step failed, and the claimant needs that reason without
+    access to the server log. A mapping of driver codes to cases would
+    always lag behind.
+-   **Rejection texts of member fields** (`MemberField::$malformedDetail`
+    and `$takenDetail`). The feature that adds a field declares them as
+    constants next to its label and hint; the failure itself carries a
+    typed reason.
+-   **Validation details of request bodies** (`RequestViolation::$detail`).
+    The generated hydrators write them from a fixed set, they stay in
+    the presentation layer, and ADR 032 defines them as wire format.
+
+No other failure carries text.
+
+### Known gaps in the enforcement
+
+The rules catch the common mistakes, not every one. These gaps are
+known and accepted for now; review catches them instead:
+
+-   PHPStan does not analyse closures for escaping exceptions, so a
+    vendor exception thrown inside a closure, such as the ORM work in
+    `DoctrineWork`, is not reported.
+-   ARCH-32 allows catching subtypes of `\Error`.
+-   ARCH-35 checks only the property names `message`, `detail`,
+    `details`, and `reason`, and only direct properties; text under
+    another name or one level down is not reported.
+-   ARCH-34, ARCH-36, and ARCH-37 judge declared return types; they miss
+    failures returned through wide types such as `mixed` or closures.
+-   No rule forbids `return` in a `finally` block, which swallows an
+    unwinding bug.
+-   No rule forbids a `default` arm in a `match` over failures, which
+    turns a new failure case into success; name the success case
+    instead, such as `is_string($id) => $id`.
 
 ### Frontend
 
@@ -423,5 +464,12 @@ keeps them from crossing modules, and checked exceptions without
                           enforcement as
                           ARCH-31 to ARCH-37;
                           no ORM stubs
+
+  2026-12-22              List the text that      Project stakeholders
+                          reaches the wire and
+                          the known gaps in the
+                          enforcement; public
+                          pages answer a 500
+                          problem
 
   -----------------------------------------------------------------------
