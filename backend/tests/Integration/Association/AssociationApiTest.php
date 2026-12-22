@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace Kcms\Tests\Integration\Association;
 
+use Kcms\App\Composition\AssociationSenderIdentity;
 use Kcms\App\Composition\Kernel;
 use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Mail\PublicApi\Mailer;
+use Kcms\Core\Mail\PublicApi\MailSettings;
+use Kcms\Core\Mail\PublicApi\MailSettingsStore;
+use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Features\Association\Domain\PublicApi\AssociationNameLookup;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\MailFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
+use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Psr\Log\NullLogger;
 
 /**
  * The name and the addresses of the association through the kernel.
@@ -39,6 +48,8 @@ final class AssociationApiTest extends DatabaseTestCase
     /** @var list<array<string, mixed>> */
     private array $association = [];
 
+    private int $lastSendLogId = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,6 +58,8 @@ final class AssociationApiTest extends DatabaseTestCase
         $connection = $this->persistence->connection();
         $this->association = $connection->fetchAllAssociative('SELECT * FROM association');
         $connection->executeStatement('DELETE FROM association');
+        $lastSendLogId = $connection->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
+        $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->data = new TemporaryDirectory();
         self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
         self::assertNull($this->kernel()->access()?->createFirstAdministrator(self::EMAIL, 'Anna', self::PASSWORD));
@@ -62,6 +75,7 @@ final class AssociationApiTest extends DatabaseTestCase
             // alive until the process ends, so close it per test.
             $kernel->persistence()?->connection()->close();
         }
+        $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
         $connection->executeStatement('DELETE FROM association');
         foreach ($this->association as $row) {
             $connection->insert('association', $row);
@@ -147,6 +161,52 @@ final class AssociationApiTest extends DatabaseTestCase
 
         self::assertSame(['name' => null, 'addresses' => []], self::body($this->call('v1/association.settings.save', ['name' => null, 'addresses' => []], $token)));
         self::assertSame(200, $this->call('v1/association.settings.get', token: $token, origin: 'https://other.kcms.test', host: 'other.kcms.test')->status);
+    }
+
+    public function testMailsComeFromTheAssociation(): void
+    {
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $this->login());
+        $transport = new RecordingTransport();
+
+        $mailer = $this->mailer($transport);
+        self::assertNull($mailer->send($mailer->testMail(MailFixtures::recipient(self::EMAIL, 'Anna'))));
+
+        [, $mail] = $transport->sent[0];
+        self::assertSame(['kcms@verein.example', 'Corps Beispiel', 'Testmail von Corps Beispiel'], [$mail->senderAddress, $mail->senderName, $mail->subject]);
+        self::assertStringContainsString("\n-- \nCorps Beispiel\n", $mail->body);
+    }
+
+    public function testWithoutANameMailsNameKcms(): void
+    {
+        $transport = new RecordingTransport();
+
+        $mailer = $this->mailer($transport);
+        self::assertNull($mailer->send($mailer->testMail(MailFixtures::recipient(self::EMAIL, 'Anna'))));
+
+        [, $mail] = $transport->sent[0];
+        self::assertNull($mail->senderName);
+        self::assertStringContainsString("\n-- \nKCMS\n", $mail->body);
+    }
+
+    private function mailer(RecordingTransport $transport): Mailer
+    {
+        $kernel = $this->kernel();
+        $paths = $this->paths();
+        $settings = new MailSettingsStore(new ConfigurationStore($paths->configDirectory()), $paths, new NullLogger());
+        self::assertInstanceOf(MailSettings::class, $settings->save(MailFixtures::settings('', username: '')));
+        $association = $kernel->association();
+        self::assertNotNull($association);
+
+        return new Mailer(
+            $settings,
+            $transport,
+            new TextRenderer($this->data->path.'/latte', $paths->backendDirectory().'/src', new NullLogger()),
+            new AssociationSenderIdentity($association, new NullLogger()),
+            $this->persistence,
+            new FrozenClock(),
+            new NullLogger(),
+            90,
+        );
     }
 
     private function login(): string

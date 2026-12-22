@@ -476,10 +476,11 @@ final class Kernel implements Entry
     {
         if (!$this->mailerResolved) {
             $persistence = $this->persistence();
-            $this->mailer = null === $persistence ? null : Mailer::forInstallation(
+            $association = $this->association();
+            $this->mailer = null === $persistence || null === $association ? null : Mailer::forInstallation(
                 $this->mailSettings(),
                 $this->textRenderer(),
-                new UnnamedSender(),
+                new AssociationSenderIdentity($association, $this->log()->channel('mail')),
                 $persistence,
                 $this->clock(),
                 $this->log()->channel('mail'),
