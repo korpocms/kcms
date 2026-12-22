@@ -13,6 +13,7 @@ use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
+use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\Core\Clock\PublicApi\Clock;
@@ -57,6 +58,9 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
+use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
@@ -71,6 +75,9 @@ use Kcms\Features\Kartellverband\Presentation\Api\KartellverbandApiEntry;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
+use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
+use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
@@ -127,6 +134,10 @@ final class Kernel implements Entry
     private ?MembersFacade $members = null;
 
     private ?KartellverbandFacade $kartellverband = null;
+
+    private ?BierfamilieFacade $bierfamilie = null;
+
+    private ?NotfallkontakteFacade $notfallkontakte = null;
 
     private ?SemestersFacade $semesters = null;
 
@@ -505,6 +516,33 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Bierfamilie facade, or null while no database is configured. It
+     * gets member names from the Members feature.
+     */
+    public function bierfamilie(): ?BierfamilieFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+
+        return null === $persistence || null === $members ? null : $this->bierfamilie ??= new BierfamilieFacade(
+            $persistence,
+            $this->security(),
+            $this->log()->channel('bierfamilie'),
+            new MembersBierfamilieDirectory($members, $this->security()),
+        );
+    }
+
+    /**
+     * The Notfallkontakte facade, or null while no database is configured.
+     */
+    public function notfallkontakte(): ?NotfallkontakteFacade
+    {
+        $persistence = $this->persistence();
+
+        return null === $persistence ? null : $this->notfallkontakte ??= new NotfallkontakteFacade($persistence, $this->security(), $this->log()->channel('notfallkontakte'));
+    }
+
+    /**
      * The Members facade, or null while no database is configured.
      */
     public function members(): ?MembersFacade
@@ -691,7 +729,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -701,7 +739,7 @@ final class Kernel implements Entry
      */
     private function alwaysGrantedPermissions(): array
     {
-        return [...AccessPermission::alwaysGranted(), ...EventsPermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
+        return [...AccessPermission::alwaysGranted(), ...EventsPermission::alwaysGranted(), ...NotfallkontaktePermission::alwaysGranted(), ...RegistrationPermission::alwaysGranted()];
     }
 
     /**
@@ -807,6 +845,14 @@ final class Kernel implements Entry
         $kartellverband = $installed ? $this->kartellverband() : null;
         if (null !== $kartellverband) {
             $entries[] = new KartellverbandApiEntry($kartellverband);
+        }
+        $bierfamilie = $installed ? $this->bierfamilie() : null;
+        if (null !== $bierfamilie) {
+            $entries[] = new BierfamilieApiEntry($bierfamilie);
+        }
+        $notfallkontakte = $installed ? $this->notfallkontakte() : null;
+        if (null !== $notfallkontakte) {
+            $entries[] = new NotfallkontakteApiEntry($notfallkontakte);
         }
         $semesters = $installed ? $this->semesters() : null;
         if (null !== $semesters) {
