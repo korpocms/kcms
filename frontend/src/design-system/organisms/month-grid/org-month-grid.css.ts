@@ -66,8 +66,12 @@ export const dayHead = style({
 
 export const holidayName = style({
   minWidth: 0,
-  overflowWrap: "break-word",
-  hyphens: "auto",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  paddingInline: vars.space.element.compact,
+  borderRadius: vars.radius.s,
+  backgroundColor: vars.color.surfaceMuted,
 });
 
 export const today = style({

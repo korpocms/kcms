@@ -95,7 +95,7 @@ export function OrgMonthGrid(props: {
                   />
                 </div>
                 {holiday !== undefined && (
-                  <div className={holidayName}>
+                  <div className={holidayName} title={holiday}>
                     <AtomText text={holiday} font="body-small" color="muted" />
                   </div>
                 )}
