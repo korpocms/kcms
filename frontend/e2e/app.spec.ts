@@ -187,8 +187,10 @@ test("an accepted request activates its account through the mailed link", async 
   // Links in mails need the main address (ADR 030).
   await page.goto("/app/login");
   await logIn(page);
-  await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
-  await page.goto("/app/manage/configuration");
+  await expect(
+    page.getByRole("button", { name: /Profil und Einstellungen/ }),
+  ).toBeVisible();
+  await page.goto("/app/configuration/general");
   await page.getByLabel("Hauptadresse").fill(new URL(page.url()).origin);
   await page.getByRole("button", { name: "Speichern" }).first().click();
   await expect(
