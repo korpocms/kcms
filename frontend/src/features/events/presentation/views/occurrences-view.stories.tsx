@@ -298,6 +298,21 @@ export const ManagerPanel = meta.story({
   },
 });
 
+export const ManagerCalendar = meta.story({
+  args: {
+    state: { ...state, view: "calendar", canManage: true, onDayOpen: fn() },
+  },
+  play: async ({ args, canvas }) => {
+    const [month] = canvas.getAllByRole("list", { name: "Dezember 2026" });
+    const day = within(month).getByText("15").closest("li");
+    await userEvent.click(day ?? month);
+    await expect(args.state.onDayOpen).toHaveBeenCalledWith("2026-12-15");
+    const [entry] = within(month).getAllByRole("link");
+    await userEvent.click(entry);
+    await expect(args.state.onDayOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
 export const CreateDialog = meta.story({
   args: {
     state: {

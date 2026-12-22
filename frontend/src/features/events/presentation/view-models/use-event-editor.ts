@@ -7,7 +7,7 @@ import type {
   EventsFacade,
   EventsSaveOutcome,
 } from "../../domain/public-api/events-facade";
-import { dayOf, endOfDay, startOfDay } from "../views/event-time";
+import { dayOf, endOfDay, momentAt, startOfDay } from "../views/event-time";
 import type {
   Choice,
   DoneChange,
@@ -24,6 +24,9 @@ type Dialog = "none" | "create" | "edit" | "delete";
 
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
+
+/** When an event created on a calendar day starts. */
+const DEFAULT_START = "20:15";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -110,6 +113,20 @@ export function useEventEditor(
     state,
     create: () => {
       setForm(emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""));
+      open("create");
+    },
+    /** Creates an event on a day, YYYY-MM-DD, starting at 20:15. */
+    createOn: (date: string) => {
+      const startsAt = momentAt(date, DEFAULT_START, options.timeZone);
+      setForm({
+        ...emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""),
+        startsAt,
+        endsAt: new Date(
+          Date.parse(startsAt) + DEFAULT_DURATION_MS,
+        ).toISOString(),
+        startsOn: date,
+        endsOn: date,
+      });
       open("create");
     },
     edit: (page: EventPageEntry) => {

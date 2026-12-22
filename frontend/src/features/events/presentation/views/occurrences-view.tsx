@@ -112,6 +112,8 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   /** Whether the page offers to create, change, and delete events. */
   readonly canManage: boolean;
+  /** Creates an event on a day, YYYY-MM-DD; only for those who manage. */
+  readonly onDayOpen?: (date: string) => void;
   readonly editor: EventEditorState;
   readonly currentYear: number;
   readonly currentMonth: number;
@@ -635,6 +637,7 @@ function calendarContent(
           weekdayNames={messages.time.weekdaysFromMonday}
           today={state.today.date}
           holidays={holidayNames(month.year, messages)}
+          onDayOpen={state.onDayOpen}
           days={content.days.map((day) => ({
             date: day.date,
             chips: day.occurrences.map((occurrence) => ({

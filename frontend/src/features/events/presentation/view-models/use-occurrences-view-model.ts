@@ -132,6 +132,7 @@ export function useOccurrencesViewModel(facade: EventsFacade) {
     today: { date: today, now, timeZone },
     canSeeInternal,
     canManage,
+    onDayOpen: canManage ? editor.createOn : undefined,
     editor: editor.state,
     currentYear: current.year,
     currentMonth: current.month,
