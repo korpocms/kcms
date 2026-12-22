@@ -25,7 +25,6 @@ import { KartellverbandFacadeProvider } from "../../features/kartellverband/pres
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
-import { SemestersPermission } from "../../features/semesters/domain/public-api/semesters-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
