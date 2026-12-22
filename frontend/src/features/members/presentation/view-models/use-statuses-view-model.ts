@@ -1,11 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MembersFacade } from "../../domain/public-api/members-facade";
-import type {
-  StatusesState,
-  StatusFilter,
-  StatusForm,
-} from "../views/statuses-view";
+import type { StatusesState, StatusForm } from "../views/statuses-view";
 import { statusesQuery } from "./member-queries";
 import { useChange } from "./use-change";
 
@@ -25,7 +21,6 @@ const NO_DIALOG: Dialog = { kind: "none" };
 
 const EMPTY_FORM: StatusForm = {
   displayName: "",
-  isMember: "yes",
   nameProblem: "none",
 };
 
@@ -40,7 +35,6 @@ export function useStatusesViewModel(
 ) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
-  const [filter, setFilter] = useState<StatusFilter>(DEFAULT_FILTER);
   const change = useChange();
   const queryClient = useQueryClient();
   const statuses = useQuery(statusesQuery(facade));
@@ -54,7 +48,6 @@ export function useStatusesViewModel(
   const selectedForm = (): StatusForm => ({
     ...EMPTY_FORM,
     displayName: selected?.displayName ?? "",
-    isMember: selected?.isMember === false ? "no" : "yes",
   });
   const setForm = (update: (form: StatusForm) => StatusForm): void => {
     if (dialog.kind !== "none" && dialog.kind !== "delete") {
@@ -67,11 +60,7 @@ export function useStatusesViewModel(
     let copyId: string | undefined;
     change.run(
       async () => {
-        const saved = await facade.saveStatus(
-          null,
-          form.displayName,
-          form.isMember === "yes",
-        );
+        const saved = await facade.saveStatus(null, form.displayName);
         if (saved.outcome === "done") {
           copyId = saved.id;
           if (sourceId !== undefined) {
@@ -96,13 +85,7 @@ export function useStatusesViewModel(
         ? { kind: "failed" }
         : statuses.data.length === 0
           ? { kind: "empty" }
-          : {
-              kind: "loaded",
-              statuses: statuses.data.filter((status) =>
-                matches(status, filter),
-              ),
-            },
-    filter,
+          : { kind: "loaded", statuses: statuses.data },
     selectedId,
     detail:
       selected === undefined
@@ -110,7 +93,6 @@ export function useStatusesViewModel(
         : {
             kind: "existing",
             displayName: selected.displayName,
-            isMember: selected.isMember,
           },
     dialog:
       dialog.kind === "delete"
@@ -135,8 +117,6 @@ export function useStatusesViewModel(
     onDelete: () => open({ kind: "delete" }),
     onDisplayNameChange: (displayName: string) =>
       setForm((form) => ({ ...form, displayName, nameProblem: "none" })),
-    onIsMemberChange: (value: string) =>
-      setForm((form) => ({ ...form, isMember: value === "no" ? "no" : "yes" })),
     onDialogSubmit: () => {
       switch (dialog.kind) {
         case "none":
@@ -168,7 +148,6 @@ export function useStatusesViewModel(
                 await facade.saveStatus(
                   dialog.kind === "edit" ? (selectedId ?? null) : null,
                   form.displayName,
-                  form.isMember === "yes",
                 )
               ).outcome,
             { onDone: close },
@@ -178,35 +157,19 @@ export function useStatusesViewModel(
       }
     },
     onDialogClose: close,
-    onFilterChange: setFilter,
-    onMove:
-      filter.membership !== DEFAULT_FILTER.membership
-        ? undefined
-        : (id: string, toIndex: number) => {
-            const list = statuses.data ?? [];
-            const moved = list.find((status) => status.id === id);
-            if (moved === undefined) {
-              return;
-            }
-            const order = list.filter((status) => status.id !== id);
-            order.splice(toIndex, 0, moved);
-            // Shown at once; the reload after the change confirms it.
-            queryClient.setQueryData(statusesQuery(facade).queryKey, order);
-            change.run(() =>
-              facade.reorderStatuses(order.map((status) => status.id)),
-            );
-          },
+    onMove: (id: string, toIndex: number) => {
+      const list = statuses.data ?? [];
+      const moved = list.find((status) => status.id === id);
+      if (moved === undefined) {
+        return;
+      }
+      const order = list.filter((status) => status.id !== id);
+      order.splice(toIndex, 0, moved);
+      // Shown at once; the reload after the change confirms it.
+      queryClient.setQueryData(statusesQuery(facade).queryKey, order);
+      change.run(() =>
+        facade.reorderStatuses(order.map((status) => status.id)),
+      );
+    },
   };
-}
-
-const DEFAULT_FILTER: StatusFilter = { membership: "all" };
-
-function matches(
-  status: { readonly isMember: boolean },
-  filter: StatusFilter,
-): boolean {
-  return (
-    filter.membership === "all" ||
-    status.isMember === (filter.membership === "member")
-  );
 }

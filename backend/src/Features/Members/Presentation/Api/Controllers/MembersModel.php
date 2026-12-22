@@ -51,7 +51,7 @@ final class MembersModel
 
     public static function status(StatusView $status): Status
     {
-        return new Status($status->id, $status->displayName, $status->sortOrder, $status->isMember);
+        return new Status($status->id, $status->displayName, $status->sortOrder);
     }
 
     public static function fieldGroup(FieldGroupView $group): MemberFieldGroup

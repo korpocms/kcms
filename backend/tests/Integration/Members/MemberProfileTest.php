@@ -44,7 +44,7 @@ final class MemberProfileTest extends DatabaseTestCase
         $members = $this->members($security);
         $this->own = $members->saveMember(null, 'Karl', 'Profil')->id;
         $this->other = $members->saveMember(null, 'Kurt', 'Profil')->id;
-        $this->status = $members->saveStatus(null, 'Profilstatus', true)->id;
+        $this->status = $members->saveStatus(null, 'Profilstatus')->id;
         $members->addStatusChange($this->own, $this->status, '2020-01-01');
     }
 

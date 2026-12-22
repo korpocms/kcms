@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
@@ -10,10 +9,7 @@ import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-di
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import {
-  type ItemListFilter,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import {
   OrgPageHeader,
   type PageHeaderAction,
@@ -40,16 +36,14 @@ export type StatusListState =
       readonly statuses: readonly {
         readonly id: string;
         readonly displayName: string;
-        readonly isMember: boolean;
       }[];
     };
 
 /**
- * A new or existing status as typed. isMember is "yes" or "no".
+ * A new or existing status as typed.
  */
 export type StatusForm = {
   readonly displayName: string;
-  readonly isMember: "yes" | "no";
   readonly nameProblem: FieldProblem;
 };
 
@@ -61,7 +55,6 @@ export type StatusDetailState =
   | {
       readonly kind: "existing";
       readonly displayName: string;
-      readonly isMember: boolean;
     };
 
 /**
@@ -76,20 +69,10 @@ export type StatusDialogState =
   | { readonly kind: "delete"; readonly name: string };
 
 /**
- * Which statuses the list shows: all, only those that count as
- * membership, or only those that do not. The first value is the default.
- */
-export type StatusFilter = {
-  readonly membership: "all" | "member" | "not-member";
-};
-
-/**
- * What the status administration shows. The order can only change while
- * the filter shows every status.
+ * What the status administration shows.
  */
 export type StatusesState = {
   readonly list: StatusListState;
-  readonly filter: StatusFilter;
   readonly selectedId: string | undefined;
   readonly detail: StatusDetailState;
   readonly dialog: StatusDialogState;
@@ -109,17 +92,11 @@ type Props = {
   onEdit: () => void;
   onDelete: () => void;
   onDisplayNameChange: (value: string) => void;
-  onIsMemberChange: (value: string) => void;
-  onFilterChange: (filter: StatusFilter) => void;
-  /** Left out while the filter hides statuses from the order. */
-  onMove?: (id: string, toIndex: number) => void;
+  onMove: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
-
-const YES: StatusForm["isMember"] = "yes";
-const NO: StatusForm["isMember"] = "no";
 
 /**
  * The membership statuses next to the chosen one, edited in a popup.
@@ -183,51 +160,12 @@ function statusList(props: Props, messages: Messages): ReactNode {
           items={state.list.statuses.map((status) => ({
             id: status.id,
             label: status.displayName,
-            detail: membership(status.isMember, messages),
           }))}
           selectedId={state.selectedId}
           onSelect={props.onSelect}
           onMove={props.onMove}
-          filter={statusFilter(props, messages)}
         />
       );
-  }
-}
-
-function statusFilter(props: Props, messages: Messages): ItemListFilter {
-  const memberships = ["all", "member", "not-member"] as const;
-  return {
-    label: messages.common.filter,
-    sections: [
-      {
-        id: "membership",
-        title: messages.statuses.kind,
-        selectedId: props.state.filter.membership,
-        options: memberships.map((membership) => ({
-          id: membership,
-          label: membershipFilterLabel(membership, messages),
-          onSelect: () => props.onFilterChange({ membership }),
-        })),
-      },
-    ],
-    reset: {
-      label: messages.common.resetFilter,
-      onReset: () => props.onFilterChange({ membership: "all" }),
-    },
-  };
-}
-
-function membershipFilterLabel(
-  membership: StatusFilter["membership"],
-  messages: Messages,
-): string {
-  switch (membership) {
-    case "all":
-      return messages.statuses.allStatuses;
-    case "member":
-      return messages.statuses.countsAsMember;
-    case "not-member":
-      return messages.statuses.countsNotAsMember;
   }
 }
 
@@ -251,10 +189,6 @@ function detail(props: Props, messages: Messages): ReactNode {
               {
                 label: messages.statuses.displayName,
                 value: state.detail.displayName,
-              },
-              {
-                label: messages.statuses.isMember,
-                value: yesNo(state.detail.isMember, messages),
               },
             ]}
             action={{ label: messages.common.edit, onPress: props.onEdit }}
@@ -333,20 +267,7 @@ function editDialog(
       isOpen={true}
       title={title}
       notice={notice(props.state.notice, messages)}
-      fields={
-        <>
-          {nameField(form, props, messages)}
-          <AtomSelect
-            label={messages.statuses.isMember}
-            value={form.isMember}
-            options={[
-              { value: YES, label: messages.statuses.yes },
-              { value: NO, label: messages.statuses.no },
-            ]}
-            onChange={props.onIsMemberChange}
-          />
-        </>
-      }
+      fields={nameField(form, props, messages)}
       submitLabel={messages.common.save}
       cancelLabel={messages.common.cancel}
       submitState={props.state.busy}
@@ -372,24 +293,6 @@ function nameField(
       error={fieldError(form.nameProblem, messages.statuses.nameMissing)}
     />
   );
-}
-
-function membership(isMember: boolean, messages: Messages): string {
-  switch (isMember) {
-    case true:
-      return messages.statuses.countsAsMember;
-    case false:
-      return messages.statuses.countsNotAsMember;
-  }
-}
-
-function yesNo(value: boolean, messages: Messages): string {
-  switch (value) {
-    case true:
-      return messages.statuses.yes;
-    case false:
-      return messages.statuses.no;
-  }
 }
 
 /**

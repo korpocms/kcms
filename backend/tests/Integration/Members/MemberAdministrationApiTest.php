@@ -87,9 +87,9 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     public function testMembersGetStatusesSemestersAndPositions(): void
     {
-        $fux = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Fux', 'isMember' => true], $this->token));
+        $fux = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Fux'], $this->token));
         $this->created[] = ['members_status', $fux];
-        $bursch = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Bursch', 'isMember' => true], $this->token));
+        $bursch = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Bursch'], $this->token));
         $this->created[] = ['members_status', $bursch];
         $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
         $this->created[] = ['members_member', $member];
@@ -232,7 +232,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
 
     public function testLinkedAccountsBelongToTheGroupsOfTheirMember(): void
     {
-        $status = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Probestatus', 'isMember' => true], $this->token));
+        $status = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => 'Probestatus'], $this->token));
         $this->created[] = ['members_status', $status];
         $member = self::id($this->call('v1/members.save', ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'], $this->token));
         $this->created[] = ['members_member', $member];

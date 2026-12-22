@@ -12,10 +12,10 @@ import { TemplateCollection } from "../../../../design-system/templates/collecti
 import { membersMessages } from "../messages/members-messages";
 
 /**
- * Who the grid shows: those who count as members, others such as the
- * Damenflor, those who left, those who died, or everyone.
+ * Who the grid shows: those who have neither left nor died, those who
+ * left, those who died, or everyone.
  */
-export type DirectoryScope = "members" | "others" | "left" | "died" | "all";
+export type DirectoryScope = "members" | "left" | "died" | "all";
 
 /**
  * Which people the grid shows, how it groups them, and how it sorts them
@@ -272,8 +272,6 @@ function scopeLabel(scope: DirectoryScope, messages: Messages): string {
   switch (scope) {
     case "members":
       return messages.scopeMembers;
-    case "others":
-      return messages.scopeOthers;
     case "left":
       return messages.scopeLeft;
     case "died":
@@ -287,8 +285,6 @@ function scopeDescription(scope: DirectoryScope, messages: Messages): string {
   switch (scope) {
     case "members":
       return messages.describeMembers;
-    case "others":
-      return messages.describeOthers;
     case "left":
       return messages.describeLeft;
     case "died":

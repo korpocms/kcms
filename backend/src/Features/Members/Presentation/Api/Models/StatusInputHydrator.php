@@ -15,7 +15,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class StatusInputHydrator
 {
-    private const array PROPERTIES = ['id', 'displayName', 'isMember'];
+    private const array PROPERTIES = ['id', 'displayName'];
 
     /**
      * @throws RequestValidationFailed with every violation when the data does not match the schema
@@ -91,19 +91,6 @@ final class StatusInputHydrator
             $valid = false;
         }
 
-        $isMemberValue = null;
-        if (array_key_exists('isMember', $input)) {
-            if (is_bool($input['isMember'])) {
-                $isMemberValue = $input['isMember'];
-            } else {
-                $violations[] = new RequestViolation($pointer.'/isMember', 'must be a boolean');
-                $valid = false;
-            }
-        } else {
-            $violations[] = new RequestViolation($pointer.'/isMember', 'is required');
-            $valid = false;
-        }
-
         if (!$valid) {
             return null;
         }
@@ -111,7 +98,6 @@ final class StatusInputHydrator
         return new StatusInput(
             id: $idValue,
             displayName: $displayNameValue,
-            isMember: $isMemberValue,
         );
     }
 }

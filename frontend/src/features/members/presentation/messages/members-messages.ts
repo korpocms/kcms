@@ -96,9 +96,7 @@ export const membersMessages = defineCatalog({
     directory: {
       title: "Personen",
       describeMembers:
-        "Alle, deren Status als Mitglied zählt. Ausgetretene und Verstorbene findest du im Filter.",
-      describeOthers:
-        "Personen, deren Status nicht als Mitglied zählt, wie der Damenflor, oder die keinen Status haben.",
+        "Alle, die weder ausgetreten noch verstorben sind. Ausgetretene und Verstorbene findest du im Filter.",
       describeLeft: "Personen, die ausgetreten sind, mit ihrem letzten Status.",
       describeDied: "Verstorbene, mit ihrem letzten Status.",
       describeAll: "Alle Personen der Verbindung.",
@@ -109,7 +107,6 @@ export const membersMessages = defineCatalog({
       reset: "Filter zurücksetzen",
       show: "Zeigen",
       scopeMembers: "Mitglieder",
-      scopeOthers: "Weitere Personen",
       scopeLeft: "Ausgetreten",
       scopeDied: "Verstorben",
       scopeAll: "Alle",
@@ -148,13 +145,6 @@ export const membersMessages = defineCatalog({
       newTitle: "Neuer Status",
       displayName: "Bezeichnung",
       nameMissing: "Bitte gib eine Bezeichnung an.",
-      isMember: "Zählt als Mitglied",
-      yes: "Ja",
-      no: "Nein",
-      countsAsMember: "Zählt als Mitglied",
-      countsNotAsMember: "Zählt nicht als Mitglied",
-      kind: "Art",
-      allStatuses: "Alle",
       permissionsDescription:
         "Mitglieder mit diesem Status erhalten diese Rechte zusätzlich zu den Rechten aus ihren Funktionen.",
     },

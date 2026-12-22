@@ -15,7 +15,6 @@ final readonly class Status implements \JsonSerializable
         public string $id,
         public string $displayName,
         public int $sortOrder,
-        public bool $isMember,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,7 +23,6 @@ final readonly class Status implements \JsonSerializable
         $data->id = $this->id;
         $data->displayName = $this->displayName;
         $data->sortOrder = $this->sortOrder;
-        $data->isMember = $this->isMember;
 
         return $data;
     }

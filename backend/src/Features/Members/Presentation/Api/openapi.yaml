@@ -976,13 +976,9 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-        isMember:
-          type: boolean
-          description: Whether a member with this status counts as a member.
       required:
         - id
         - displayName
-        - isMember
       additionalProperties: false
     StatusList:
       type: object
@@ -1005,13 +1001,10 @@ components:
           type: string
         sortOrder:
           type: integer
-        isMember:
-          type: boolean
       required:
         - id
         - displayName
         - sortOrder
-        - isMember
       additionalProperties: false
     StatusOrder:
       type: object

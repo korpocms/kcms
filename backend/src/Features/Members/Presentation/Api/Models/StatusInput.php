@@ -14,7 +14,6 @@ final readonly class StatusInput implements \JsonSerializable
     public function __construct(
         public ?string $id,
         public string $displayName,
-        public bool $isMember,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -22,7 +21,6 @@ final readonly class StatusInput implements \JsonSerializable
         $data = new \stdClass();
         $data->id = $this->id;
         $data->displayName = $this->displayName;
-        $data->isMember = $this->isMember;
 
         return $data;
     }

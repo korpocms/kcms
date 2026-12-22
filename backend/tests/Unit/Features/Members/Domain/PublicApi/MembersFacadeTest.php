@@ -97,7 +97,7 @@ final class MembersFacadeTest extends TestCase
 
         yield 'statuses' => [static function (MembersFacade $facade): void { $facade->statuses(); }];
 
-        yield 'saveStatus' => [static function (MembersFacade $facade): void { $facade->saveStatus(null, 'Fux', true); }];
+        yield 'saveStatus' => [static function (MembersFacade $facade): void { $facade->saveStatus(null, 'Fux'); }];
 
         yield 'reorderStatuses' => [static function (MembersFacade $facade): void { $facade->reorderStatuses(['s-1']); }];
 

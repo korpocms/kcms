@@ -15,8 +15,7 @@ const DEFAULT: DirectoryFilter = {
 };
 
 const SCOPES = [
-  { scope: "members", count: 3 },
-  { scope: "others", count: 1 },
+  { scope: "members", count: 4 },
   { scope: "left", count: 1 },
   { scope: "died", count: 1 },
   { scope: "all", count: 6 },

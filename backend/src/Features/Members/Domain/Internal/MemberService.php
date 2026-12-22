@@ -170,10 +170,10 @@ final readonly class MemberService
     /**
      * @throws MembersRejected if a status to change does not exist
      */
-    public function saveStatus(?string $id, string $displayName, bool $isMember): MemberStatus
+    public function saveStatus(?string $id, string $displayName): MemberStatus
     {
         $sortOrder = null === $id ? $this->store->nextStatusSortOrder() : $this->status($id)->sortOrder;
-        $status = new MemberStatus($id ?? Uuid::generate(), trim($displayName), $sortOrder, $isMember);
+        $status = new MemberStatus($id ?? Uuid::generate(), trim($displayName), $sortOrder);
         $this->store->saveStatus($status);
 
         return $status;

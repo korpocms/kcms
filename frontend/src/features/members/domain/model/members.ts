@@ -101,7 +101,6 @@ export type MemberStatus = {
   readonly id: string;
   readonly displayName: string;
   readonly sortOrder: number;
-  readonly isMember: boolean;
 };
 
 /**

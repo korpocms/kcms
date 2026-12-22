@@ -13,6 +13,5 @@ final readonly class StatusView
         public string $id,
         public string $displayName,
         public int $sortOrder,
-        public bool $isMember,
     ) {}
 }

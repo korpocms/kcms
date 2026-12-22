@@ -24,9 +24,9 @@ type Person = PersonDirectory["people"][number];
 
 /**
  * The people of the association as a grid for every logged-in user: by
- * default those who count as members, grouped by status in the statuses'
- * order and sorted by last name. Those who left or died can be shown
- * only when the server included them.
+ * default those who have neither left nor died, grouped by status in the
+ * statuses' order and sorted by last name. Those who left or died can be
+ * shown only when the server included them.
  */
 export function useDirectoryViewModel(facade: MembersFacade) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
@@ -59,13 +59,12 @@ function scopesOf(
   day: string,
 ): readonly { readonly scope: DirectoryScope; readonly count: number }[] {
   const offered: readonly DirectoryScope[] = directory.includesFormer
-    ? ["members", "others", "left", "died", "all"]
-    : ["members", "others", "all"];
+    ? ["members", "left", "died", "all"]
+    : ["members"];
   return offered.map((scope) => ({
     scope,
-    count: directory.people.filter((person) =>
-      inScope(person, scope, directory.statuses, day),
-    ).length,
+    count: directory.people.filter((person) => inScope(person, scope, day))
+      .length,
   }));
 }
 
@@ -81,7 +80,7 @@ export function directoryGroups(
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
-    .filter((person) => inScope(person, filter.scope, statuses, day))
+    .filter((person) => inScope(person, filter.scope, day))
     .sort(compare(filter.sort));
   const entry = (person: Person) => ({
     id: person.id,
@@ -117,12 +116,7 @@ export function directoryGroups(
   return groups.filter((group) => group.people.length > 0);
 }
 
-function inScope(
-  person: Person,
-  scope: DirectoryScope,
-  statuses: readonly MembershipStatus[],
-  day: string,
-): boolean {
+function inScope(person: Person, scope: DirectoryScope, day: string): boolean {
   const died = isOnOrBefore(person.diedAt, day);
   const left = isOnOrBefore(person.leftAt, day);
   switch (scope) {
@@ -133,15 +127,7 @@ function inScope(
     case "left":
       return left && !died;
     case "members":
-    case "others": {
-      if (died || left) {
-        return false;
-      }
-      const isMember =
-        statuses.find((status) => status.id === person.statusId)?.isMember ===
-        true;
-      return scope === "members" ? isMember : !isMember;
-    }
+      return !died && !left;
   }
 }
 

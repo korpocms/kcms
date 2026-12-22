@@ -23,7 +23,7 @@ final readonly class StatusesSaveController implements OperationHandler
         $input = StatusInputHydrator::hydrate($request->jsonObject());
 
         try {
-            return Response::model(MembersModel::status($this->members->saveStatus($input->id, $input->displayName, $input->isMember)));
+            return Response::model(MembersModel::status($this->members->saveStatus($input->id, $input->displayName)));
         } catch (MembersFailed $failed) {
             throw MembersModel::problem($failed);
         }

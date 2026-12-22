@@ -375,11 +375,11 @@ final class MembersFacade
      *
      * @throws MembersFailed if a status to change does not exist
      */
-    public function saveStatus(?string $id, string $displayName, bool $isMember): StatusView
+    public function saveStatus(?string $id, string $displayName): StatusView
     {
         $this->security->require(MembersPermission::Manage);
 
-        return self::statusView(self::attempt(fn (): MemberStatus => $this->assembly()->members()->saveStatus($id, $displayName, $isMember)));
+        return self::statusView(self::attempt(fn (): MemberStatus => $this->assembly()->members()->saveStatus($id, $displayName)));
     }
 
     /**
@@ -475,7 +475,7 @@ final class MembersFacade
 
     private static function statusView(MemberStatus $status): StatusView
     {
-        return new StatusView($status->id, $status->displayName, $status->sortOrder, $status->isMember);
+        return new StatusView($status->id, $status->displayName, $status->sortOrder);
     }
 
     private static function name(Member $member): string

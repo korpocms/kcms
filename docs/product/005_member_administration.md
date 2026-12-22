@@ -46,9 +46,7 @@ as contact details, follows later.
 
 Statuses are configured by administrators, for example Fux, Bursch
 aktiv, Bursch inaktiv, Alter Herr, Damenflor, and Verkehrsgast. Each has
-a display name, a sort order, a flag whether it counts as membership,
-and permissions. Statuses such as the Damenflor do not count as
-membership.
+a display name, a sort order, and permissions.
 
 Every status change of a member is recorded with the date it takes
 effect. The same status can occur several times, for example when a
@@ -205,9 +203,7 @@ permission to view members.
 
 The filter shows, with how many each:
 
-- Mitglieder, the default: those whose status counts as membership.
-- Weitere Personen: those whose status does not, such as the Damenflor,
-  or who have none.
+- Mitglieder, the default: those who have neither left nor died.
 - Ausgetreten and Verstorben, with the day on each card; only with the
   permission to view members.
 - Alle.
@@ -215,6 +211,13 @@ The filter shows, with how many each:
 It groups by status in the order of the statuses, or not at all, and
 sorts by last name, first name, or the day the person joined, earliest
 first.
+
+A profile has a "Zurück zu Personen" button. A profile the user may not
+see answers like a missing one, so nobody learns whether the person
+exists (ADR 021): logged in, "Seite nicht gefunden" with "Zurück zu
+Personen"; not logged in, the same page with the note that it may be
+visible only to members and an "Anmelden" button that returns to the
+profile after the login.
 
 ### Members see their profile with sections of other features
 

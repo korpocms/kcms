@@ -134,9 +134,9 @@ final readonly class SqlMemberStore implements MemberStore
     public function saveStatus(MemberStatus $status): void
     {
         $this->persistence->executeStatement(
-            'INSERT INTO members_status (id, display_name, sort_order, is_member) VALUES (?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order), is_member = VALUES(is_member)',
-            [$status->id, $status->displayName, $status->sortOrder, $status->isMember ? 1 : 0],
+            'INSERT INTO members_status (id, display_name, sort_order) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), sort_order = VALUES(sort_order)',
+            [$status->id, $status->displayName, $status->sortOrder],
         );
     }
 
@@ -204,7 +204,7 @@ final readonly class SqlMemberStore implements MemberStore
      */
     private static function statusOf(array $row): MemberStatus
     {
-        return new MemberStatus(self::string($row, 'id'), self::string($row, 'display_name'), (int) self::string($row, 'sort_order'), '1' === self::string($row, 'is_member'));
+        return new MemberStatus(self::string($row, 'id'), self::string($row, 'display_name'), (int) self::string($row, 'sort_order'));
     }
 
     /**

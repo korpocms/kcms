@@ -50,7 +50,6 @@ export type MembersGateway = {
   saveStatus(status: {
     readonly id: string | null;
     readonly displayName: string;
-    readonly isMember: boolean;
   }): Promise<SaveOutcome>;
   reorderStatuses(ids: readonly string[]): Promise<ChangeOutcome>;
   deleteStatus(id: string): Promise<ChangeOutcome>;

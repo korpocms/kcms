@@ -19,11 +19,11 @@
 SET @now = UTC_TIMESTAMP();
 SET @password = '$argon2id$v=19$m=65536,t=4,p=1$My4zeVdDaC8zSjlOck95RA$NPIezy53AKWduwTLzBCiDBc7spzT4/VoCouEZAtCGRA';
 
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8000-000000000001', 'Fux', COALESCE(MAX(sort_order) + 1, 0), 1 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8000-000000000001', 'Fux', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Fux') = 0 OR COUNT(*) = 0;
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8000-000000000002', 'Bursch', COALESCE(MAX(sort_order) + 1, 0), 1 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8000-000000000002', 'Bursch', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Bursch') = 0 OR COUNT(*) = 0;
 SET @fux = (SELECT id FROM members_status WHERE display_name = 'Fux' ORDER BY sort_order LIMIT 1);
 SET @bursch = (SELECT id FROM members_status WHERE display_name = 'Bursch' ORDER BY sort_order LIMIT 1);
@@ -72,20 +72,19 @@ INSERT IGNORE INTO semesters_assignment (semester_id, position_id, member_ref) V
 
 -- More members without accounts, so lists and the member grid have
 -- something to show: Fuxen, Burschen, Inaktive Burschen, Alte Herren, the
--- Damenflor and Verkehrsgäste, whose statuses do not count as member, and
--- one member without a status.
+-- Damenflor and Verkehrsgäste, and one member without a status.
 
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8001-000000000001', 'Inaktiver Bursch', COALESCE(MAX(sort_order) + 1, 0), 1 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8001-000000000001', 'Inaktiver Bursch', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Inaktiver Bursch') = 0 OR COUNT(*) = 0;
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8001-000000000002', 'Alter Herr', COALESCE(MAX(sort_order) + 1, 0), 1 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8001-000000000002', 'Alter Herr', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Alter Herr') = 0 OR COUNT(*) = 0;
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8001-000000000003', 'Damenflor', COALESCE(MAX(sort_order) + 1, 0), 0 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8001-000000000003', 'Damenflor', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Damenflor') = 0 OR COUNT(*) = 0;
-INSERT INTO members_status (id, display_name, sort_order, is_member)
-SELECT '5a3e0000-0000-4000-8001-000000000004', 'Verkehrsgast', COALESCE(MAX(sort_order) + 1, 0), 0 FROM members_status
+INSERT INTO members_status (id, display_name, sort_order)
+SELECT '5a3e0000-0000-4000-8001-000000000004', 'Verkehrsgast', COALESCE(MAX(sort_order) + 1, 0) FROM members_status
 HAVING SUM(display_name = 'Verkehrsgast') = 0 OR COUNT(*) = 0;
 SET @ib = (SELECT id FROM members_status WHERE display_name = 'Inaktiver Bursch' ORDER BY sort_order LIMIT 1);
 SET @ah = (SELECT id FROM members_status WHERE display_name = 'Alter Herr' ORDER BY sort_order LIMIT 1);

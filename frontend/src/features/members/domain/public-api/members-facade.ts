@@ -93,7 +93,6 @@ export type MembershipStatus = {
   readonly id: string;
   readonly displayName: string;
   readonly sortOrder: number;
-  readonly isMember: boolean;
 };
 
 /**
@@ -177,7 +176,6 @@ export type MembersFacade = {
   saveStatus(
     id: string | null,
     displayName: string,
-    isMember: boolean,
   ): Promise<MembersSaveOutcome>;
   /** Puts the statuses in the order of the IDs. */
   reorderStatuses(ids: readonly string[]): Promise<MembersChangeOutcome>;
@@ -223,8 +221,8 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     removeStatusChange: (memberId, changeId) =>
       gateway().removeStatusChange(memberId, changeId),
     statuses: () => gateway().statuses(),
-    saveStatus: (id, displayName, isMember) =>
-      gateway().saveStatus({ id, displayName: displayName.trim(), isMember }),
+    saveStatus: (id, displayName) =>
+      gateway().saveStatus({ id, displayName: displayName.trim() }),
     reorderStatuses: (ids) => gateway().reorderStatuses(ids),
     deleteStatus: (id) => gateway().deleteStatus(id),
     accountChoices: () => gateway().accountChoices(),

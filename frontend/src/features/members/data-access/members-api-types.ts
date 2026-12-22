@@ -528,7 +528,6 @@ export interface components {
       readonly id: string;
       readonly displayName: string;
       readonly sortOrder: number;
-      readonly isMember: boolean;
     };
     /** @description The member has the status from this date on. */
     readonly StatusChange: {
@@ -562,8 +561,6 @@ export interface components {
       /** @description The status to change, or null for a new status. */
       readonly id: string | null;
       readonly displayName: string;
-      /** @description Whether a member with this status counts as a member. */
-      readonly isMember: boolean;
     };
     /** @description The membership statuses. */
     readonly StatusList: {

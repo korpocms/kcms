@@ -1,4 +1,4 @@
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type StatusesState, StatusesView } from "./statuses-view";
@@ -7,11 +7,10 @@ const loaded: StatusesState = {
   list: {
     kind: "loaded",
     statuses: [
-      { id: "s-1", displayName: "Fux", isMember: true },
-      { id: "s-2", displayName: "Ausgetreten", isMember: false },
+      { id: "s-1", displayName: "Fux" },
+      { id: "s-2", displayName: "Bursch" },
     ],
   },
-  filter: { membership: "all" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -23,12 +22,11 @@ const loaded: StatusesState = {
 const fux: StatusesState = {
   ...loaded,
   selectedId: "s-1",
-  detail: { kind: "existing", displayName: "Fux", isMember: true },
+  detail: { kind: "existing", displayName: "Fux" },
 };
 
 const form = {
   displayName: "Fux",
-  isMember: "yes",
   nameProblem: "none",
 } as const;
 
@@ -48,8 +46,6 @@ const meta = preview.meta({
     onEdit: fn(),
     onDelete: fn(),
     onDisplayNameChange: fn(),
-    onIsMemberChange: fn(),
-    onFilterChange: fn(),
     onMove: fn(),
     permissionsSection: () => null,
     onDialogSubmit: fn(),
@@ -62,16 +58,6 @@ export const NothingSelected = meta.story({
     const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
-    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
-    await userEvent.click(filter as HTMLElement);
-    await userEvent.click(
-      await screen.findByRole("menuitemradio", {
-        name: "Zählt nicht als Mitglied",
-      }),
-    );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      membership: "not-member",
-    });
   },
 });
 
@@ -109,7 +95,6 @@ export const NewWithProblems = meta.story({
         form: {
           ...form,
           displayName: "",
-          isMember: "no",
           nameProblem: "invalid",
         },
       },
@@ -165,10 +150,6 @@ export const Duplicate = meta.story({
         .at(-1) as HTMLElement,
     );
     await expect(dialog.getByRole("textbox")).toHaveValue("Fux (Kopie)");
-    await expect(dialog.queryAllByRole("combobox")).toHaveLength(0);
-    await expect(
-      dialog.queryAllByRole("button", { name: /Mitglied/ }),
-    ).toHaveLength(0);
   },
 });
 
