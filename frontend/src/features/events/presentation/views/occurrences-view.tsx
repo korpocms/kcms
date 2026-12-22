@@ -103,6 +103,8 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   readonly currentYear: number;
   readonly currentMonth: number;
+  /** Whether the month in view is today's month. */
+  readonly isThisMonth: boolean;
   /** The months of the first and the last event, once they are known. */
   readonly firstMonth?: { readonly year: number; readonly month: number };
   readonly lastMonth?: { readonly year: number; readonly month: number };
@@ -182,6 +184,7 @@ export function OccurrencesView(props: Props): ReactElement {
                 monthNames={messages.time.monthsShort}
                 previousYearLabel={occurrences.previousYear}
                 nextYearLabel={occurrences.nextYear}
+                appearance={monthAppearance(props.state.isThisMonth)}
                 first={props.state.firstMonth}
                 last={props.state.lastMonth}
                 onSelect={props.onPickMonth}
@@ -241,6 +244,16 @@ function semesterLine(state: OccurrencesState, messages: Messages): string {
       return `${messages.occurrences.noSemester}${SEPARATOR}${month}`;
     case "known":
       return `${state.semester.name}${SEPARATOR}${month}`;
+  }
+}
+
+/** The month button stands out only while today's month is in view. */
+function monthAppearance(isThisMonth: boolean): "primary" | "secondary" {
+  switch (isThisMonth) {
+    case true:
+      return "primary";
+    case false:
+      return "secondary";
   }
 }
 
