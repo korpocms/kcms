@@ -15,9 +15,8 @@ backend/var/
 storybook-static
 frontend/test-results/
 
-# Agent working files; installed skills in .agents/skills/ are tracked
-.agents/*
-!.agents/skills/
+# Agent working files
+.agents/
 
 # Bundled OpenAPI spec and per-feature specs, written by npm run api:generate
 /tools/openapi/dist/
