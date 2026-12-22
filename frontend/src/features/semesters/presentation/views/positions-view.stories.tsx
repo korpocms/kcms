@@ -138,6 +138,9 @@ export const Archived = meta.story({
   },
   play: async ({ args, canvas }) => {
     await expect(canvas.getAllByText("Archiviert").length).toBeGreaterThan(0);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Bearbeiten" }),
+    ).toHaveLength(0);
     const [restore] = canvas.getAllByRole("button", {
       name: "Wiederherstellen",
     });

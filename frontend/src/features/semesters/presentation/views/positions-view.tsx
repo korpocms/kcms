@@ -235,7 +235,7 @@ function detail(props: Props, messages: Messages): ReactNode {
                 value: kindLabel(state.detail.isCharge, messages),
               },
             ]}
-            action={{ label: messages.common.edit, onPress: props.onRename }}
+            action={editAction(state.detail.isArchived, props, messages)}
           />
           {props.permissionsSection(messages.positions.permissionsDescription)}
           <OrgDangerZone
@@ -493,5 +493,19 @@ function archiveLabel(isArchived: boolean, messages: Messages): string {
       return messages.positions.restore;
     case false:
       return messages.positions.archive;
+  }
+}
+
+/** An archived position is no longer changed, so it offers no edit. */
+function editAction(
+  isArchived: boolean,
+  props: Props,
+  messages: Messages,
+): { label: string; onPress: () => void } | undefined {
+  switch (isArchived) {
+    case true:
+      return undefined;
+    case false:
+      return { label: messages.common.edit, onPress: props.onRename };
   }
 }

@@ -130,6 +130,8 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $archivedAdd = $this->call('v1/semesters.assignments.add', ['semesterId' => $semester, 'positionId' => $position, 'memberId' => $member], $this->token);
         self::assertSame([422, 9], [$archivedAdd->status, self::body($archivedAdd)['code'] ?? null]);
         self::assertTrue(self::entries($this->call('v1/semesters.assignments.discharge', $discharge, $this->token), 'assignments')[0]['isDischarged'] ?? null, 'An archived Charge is still discharged.');
+        $archivedSave = $this->call('v1/semesters.positions.save', ['id' => $position, 'displayName' => 'Senior neu', 'abbreviation' => 'x', 'isCharge' => true], $this->token);
+        self::assertSame([422, 9], [$archivedSave->status, self::body($archivedSave)['code'] ?? null]);
         $positions = self::entries($this->call('v1/semesters.positions.list', [], $this->token), 'positions');
         self::assertSame($position, end($positions)['id'] ?? null, 'Archived positions come last.');
         self::assertFalse(self::body($this->call('v1/semesters.positions.archive', ['id' => $position, 'isArchived' => false], $this->token))['isArchived'] ?? null);

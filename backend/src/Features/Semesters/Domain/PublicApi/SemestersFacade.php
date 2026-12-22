@@ -105,9 +105,10 @@ final class SemestersFacade
 
     /**
      * Creates a position at the end of the order when the ID is null,
-     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none.
+     * otherwise changes it. A Charge needs a Kürzel; an Amt keeps none. An
+     * archived position is not changed.
      *
-     * @throws SemestersFailed if a position to change does not exist, or a Charge has no Kürzel
+     * @throws SemestersFailed if a position to change does not exist or is archived, or a Charge has no Kürzel
      */
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): PositionView
     {

@@ -155,7 +155,7 @@ paths:
       operationId: v1/semesters.positions.save
       summary: Create or change a position.
       description: >-
-        Creates a position at the end of the order when id is null, otherwise changes it. Needs semesters.manage.
+        Creates a position at the end of the order when id is null, otherwise changes it. An archived position is not changed. Needs semesters.manage.
       requestBody:
         required: true
         content:
@@ -177,7 +177,7 @@ paths:
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
         "422":
           description: >-
-            SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel.
+            SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel. Archived: the position is archived.
           content:
             application/problem+json:
               schema:

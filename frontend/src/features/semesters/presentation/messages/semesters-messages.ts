@@ -107,7 +107,7 @@ export const semestersMessages = defineCatalog({
       archive: "Archivieren",
       restore: "Wiederherstellen",
       archivedNotice:
-        "Diese Funktion ist archiviert: Sie lässt sich nicht mehr besetzen. Wer sie innehatte, bleibt eingetragen.",
+        "Diese Funktion ist archiviert: Sie lässt sich weder besetzen noch bearbeiten. Wer sie innehatte, bleibt eingetragen.",
       delete: "Funktion löschen",
       deleteHint:
         "Lässt sich nur löschen, solange sie in keinem Semester besetzt ist. Sonst archiviere sie.",

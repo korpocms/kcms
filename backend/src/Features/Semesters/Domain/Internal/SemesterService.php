@@ -96,7 +96,7 @@ final readonly class SemesterService
     }
 
     /**
-     * @throws SemestersRejected if a position to change does not exist, or a Charge has no Kürzel
+     * @throws SemestersRejected if a position to change does not exist or is archived, or a Charge has no Kürzel
      */
     public function savePosition(?string $id, string $displayName, ?string $abbreviation, bool $isCharge): Position
     {
@@ -106,8 +106,11 @@ final readonly class SemesterService
             throw new SemestersRejected(SemestersRejection::AbbreviationMissing, 'A Charge needs a Kürzel.');
         }
         $existing = null === $id ? null : $this->position($id);
+        if (true === $existing?->isArchived) {
+            throw new SemestersRejected(SemestersRejection::Archived, 'An archived position is no longer changed.');
+        }
         $sortOrder = $existing->sortOrder ?? $this->store->nextPositionSortOrder();
-        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge, $existing->isArchived ?? false);
+        $position = new Position($id ?? Uuid::generate(), trim($displayName), $sortOrder, '' === $abbreviation ? null : $abbreviation, $isCharge);
         $this->store->savePosition($position);
 
         return $position;

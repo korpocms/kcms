@@ -86,9 +86,9 @@ uses, such as a former "Datenbankwart", is archived instead: next to
 "Wiederherstellen" brings it back unchanged at the end of the order.
 Archiving is always allowed, also while someone holds the position.
 
-An archived position is only hidden where positions are chosen: it can
-no longer be assigned in any semester, and the server rejects a new
-assignment. Everything that exists stays as it is: its holders in past,
+An archived position can no longer be assigned in any semester or
+edited: its details offer no "Bearbeiten", and the server rejects a new
+assignment and any change of its name, Charge, or Kürzel. Everything that exists stays as it is: its holders in past,
 current, and future semesters remain listed and can still be removed,
 they keep its permissions in the semester they hold it, a Charge can
 still be discharged, and its Kürzel is still written behind its

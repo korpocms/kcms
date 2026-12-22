@@ -112,7 +112,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a position.
-     * @description Creates a position at the end of the order when id is null, otherwise changes it. Needs semesters.manage.
+     * @description Creates a position at the end of the order when id is null, otherwise changes it. An archived position is not changed. Needs semesters.manage.
      */
     readonly post: operations["v1/semesters.positions.save"];
     readonly delete?: never;
@@ -611,7 +611,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
-      /** @description SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel. */
+      /** @description SemestersErrorCode UnknownPosition: no position has this ID. AbbreviationMissing: a Charge needs a Kürzel. Archived: the position is archived. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
