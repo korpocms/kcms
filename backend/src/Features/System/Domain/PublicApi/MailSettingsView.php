@@ -14,6 +14,7 @@ final readonly class MailSettingsView
 {
     /**
      * @param list<MailHeaderEntry> $headers
+     * @param int                   $batchSize the most recipients of one message to many recipients
      */
     public function __construct(
         public bool $configured,
@@ -24,5 +25,6 @@ final readonly class MailSettingsView
         public bool $passwordSet,
         public string $senderAddress,
         public array $headers,
+        public int $batchSize,
     ) {}
 }

@@ -105,6 +105,7 @@ const state: OccurrencesState = {
 const form: EventForm = {
   title: "Stammtisch",
   isAllDay: false,
+  isUntilEndOfDay: false,
   startsAt: "2027-01-20T18:30:00Z",
   endsAt: "2027-01-20T21:00:00Z",
   startsOn: "2027-01-20",
@@ -294,6 +295,49 @@ export const ManagerPanel = meta.story({
       within(menu).getByRole("menuitem", { name: "Löschen" }),
     );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const ManagerCalendar = meta.story({
+  args: {
+    state: { ...state, view: "calendar", canManage: true, onDayOpen: fn() },
+  },
+  play: async ({ args, canvas }) => {
+    const [month] = canvas.getAllByRole("list", { name: "Dezember 2026" });
+    const day = within(month).getByText("15").closest("li");
+    await userEvent.click(day ?? month);
+    await expect(args.state.onDayOpen).toHaveBeenCalledWith("2026-12-15");
+    const [entry] = within(month).getAllByRole("link");
+    await userEvent.click(entry);
+    await expect(args.state.onDayOpen).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const CreateDialog = meta.story({
+  args: {
+    state: {
+      ...state,
+      canManage: true,
+      editor: {
+        ...state.editor,
+        dialog: {
+          kind: "create",
+          form: { ...form, title: "", isUntilEndOfDay: true },
+          obligationOptions: [{ value: "o-1", label: "offiziell (o)" }],
+        },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const page = topmost(canvasElement);
+    const [untilEnd] = page.getAllByRole("checkbox", { name: "Bis Tagesende" });
+    await expect(untilEnd).toBeChecked();
+    await expect(page.queryAllByRole("group", { name: "Ende" })).toHaveLength(
+      0,
+    );
+    const [create] = page.getAllByRole("button", { name: "Erstellen" });
+    await userEvent.click(create);
+    await expect(args.onDialogSubmit).toHaveBeenCalled();
   },
 });
 

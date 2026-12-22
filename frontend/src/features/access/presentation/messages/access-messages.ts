@@ -113,6 +113,8 @@ export const accessMessages = defineCatalog({
         "Dein eigenes Konto kann nur ein anderer Administrator sperren oder ihm die Administratorrechte entziehen.",
       lastAdministrator:
         "Das geht nicht: Es muss immer ein aktiver Administrator bleiben.",
+      noMember:
+        "Das geht nicht: Ohne Mitglied darf nur ein Administrator das CMS nutzen. Verknüpfe das Konto zuerst unter Mitglieder mit einer Person.",
       passwordLink: {
         action: "Passwort-Link erstellen",
         title: "Passwort-Link erstellen",
@@ -233,6 +235,7 @@ export const accessMessages = defineCatalog({
         kartellverband: "Kartellverband",
         bierfamilie: "Bierfamilie",
         notfallkontakte: "Notfallkontakte",
+        circulars: "Rundbrief",
         access: "Konten",
       },
       loading: "Wird geladen …",

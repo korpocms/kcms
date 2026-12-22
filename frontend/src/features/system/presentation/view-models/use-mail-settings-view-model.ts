@@ -35,6 +35,7 @@ type Draft = {
   /** The new password, or null to remove the stored one. */
   readonly password: string | null;
   readonly senderAddress: string;
+  readonly batchSize: string;
   readonly headers: readonly DraftHeader[];
 };
 
@@ -89,6 +90,7 @@ export function useMailSettingsViewModel(facade: SystemFacade) {
               ? { kind: "keep" }
               : { kind: "set", password: values.password },
         senderAddress: values.senderAddress,
+        batchSize: Number(values.batchSize),
         headers: values.headers.map(({ name, value }) => ({ name, value })),
       }),
     onSuccess: (outcome) => {
@@ -213,6 +215,7 @@ function draftOf(settings: MailSettings): Draft {
     username: settings.username,
     password: "",
     senderAddress: settings.senderAddress,
+    batchSize: String(settings.batchSize),
     headers: settings.headers.map((header, key) => ({ ...header, key })),
   };
 }
@@ -250,6 +253,7 @@ function formOf(
           ? { kind: "stored", value: values.password }
           : { kind: "none-stored", value: values.password },
     senderAddress: values.senderAddress,
+    batchSize: values.batchSize,
     headers: values.headers.map(
       (header, index): HeaderRow => ({
         key: String(header.key),
@@ -264,6 +268,7 @@ function formOf(
       username: refused.fields.has("username") ? "invalid" : "none",
       password: refused.fields.has("password") ? "invalid" : "none",
       senderAddress: error("senderAddress"),
+      batchSize: error("batchSize"),
       headers: refused.tooMany ? "too-many" : "none",
     },
     addHeader:
@@ -283,21 +288,30 @@ type LocalErrors = {
   readonly host: boolean;
   readonly port: boolean;
   readonly senderAddress: boolean;
+  readonly batchSize: boolean;
 };
 
 const NO_ERRORS: LocalErrors = {
   host: false,
   port: false,
   senderAddress: false,
+  batchSize: false,
 };
 
+const MAX_BATCH_SIZE = 500;
+
 function localErrors(values: Draft): LocalErrors {
-  const port = Number(values.port);
   return {
     host: !HOST.test(values.host.trim()),
-    port: !/^\d+$/.test(values.port.trim()) || port < 1 || port > 65535,
+    port: !isWholeNumberIn(values.port, 1, 65535),
     senderAddress: !EMAIL.test(values.senderAddress.trim()),
+    batchSize: !isWholeNumberIn(values.batchSize, 1, MAX_BATCH_SIZE),
   };
+}
+
+function isWholeNumberIn(value: string, min: number, max: number): boolean {
+  const number = Number(value);
+  return /^\d+$/.test(value.trim()) && number >= min && number <= max;
 }
 
 function hasErrors(values: Draft): boolean {

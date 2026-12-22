@@ -89,3 +89,21 @@ export const Disabled: Story = {
     }
   },
 };
+
+export const WithDetails: Story = {
+  args: {
+    label: "Empfänger",
+    options: [
+      { value: "active", label: "Aktive", detail: "17" },
+      { value: "inactive", label: "Inaktive", detail: "9" },
+      { value: "alumni", label: "Alte Herren", detail: "112" },
+      { value: "guests", label: "Gäste", detail: "0", isDisabled: true },
+    ],
+    value: ["active", "alumni"],
+  },
+  play: async ({ canvas }) => {
+    const [alumni] = canvas.getAllByRole("checkbox", { name: "Alte Herren" });
+    await expect(alumni).toBeChecked();
+    await expect(canvas.getAllByText("112")).toHaveLength(2);
+  },
+};

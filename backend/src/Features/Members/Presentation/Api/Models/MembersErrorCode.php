@@ -32,4 +32,5 @@ enum MembersErrorCode: int
     case InvalidPhone = 19;
     case StatusRequired = 20;
     case LastStatusChange = 21;
+    case AccountNeedsMember = 22;
 }

@@ -28,7 +28,6 @@ export type KvSectionState = {
           | {
               readonly kind: "set";
               readonly kvNumber: string;
-              readonly link: string;
             };
         readonly isEditable: boolean;
       };
@@ -58,8 +57,8 @@ type Props = {
 type Loaded = Extract<KvSectionState["section"], { kind: "loaded" }>;
 
 /**
- * The member's KV number on the profile page, with the link to the
- * member's page in the KV's internal area, and the popup that changes it.
+ * The member's KV number on the profile page, and the popup that
+ * changes it.
  */
 export function KvSectionView(props: Props): ReactElement {
   const messages = useMessages(kartellverbandMessages);
@@ -91,7 +90,6 @@ function section(props: Props, messages: Messages): ReactNode {
               value: value(state.number, messages),
             },
           ]}
-          links={links(state.number, messages)}
           action={action(state.isEditable, props, messages)}
         />
       );
@@ -104,18 +102,6 @@ function value(number: Loaded["number"], messages: Messages): string {
       return messages.section.notGiven;
     case "set":
       return number.kvNumber;
-  }
-}
-
-function links(
-  number: Loaded["number"],
-  messages: Messages,
-): readonly { label: string; href: string }[] {
-  switch (number.kind) {
-    case "none":
-      return [];
-    case "set":
-      return [{ label: messages.section.kvIntern, href: number.link }];
   }
 }
 

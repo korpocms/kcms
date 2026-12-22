@@ -182,7 +182,12 @@ export type UsersState = {
     | { readonly kind: "none" }
     | { readonly kind: "user"; readonly user: UserEntry };
   /** A failed change, shown in place until the next change or selection. */
-  readonly notice: "none" | "last-administrator" | "refused" | "failed";
+  readonly notice:
+    | "none"
+    | "last-administrator"
+    | "no-member"
+    | "refused"
+    | "failed";
   /** The change of the selected account that waits for confirmation. */
   readonly confirm: "none" | UserChange;
   readonly toast:
@@ -981,6 +986,8 @@ function notice(notice: UsersState["notice"], messages: Messages): ReactNode {
       return null;
     case "last-administrator":
       return <MolNotice tone="danger" text={messages.lastAdministrator} />;
+    case "no-member":
+      return <MolNotice tone="danger" text={messages.noMember} />;
     case "refused":
       return <MolNotice tone="danger" text={messages.refused} />;
     case "failed":

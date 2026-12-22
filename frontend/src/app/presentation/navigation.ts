@@ -12,9 +12,11 @@ export type NavigationPath =
   | "/"
   | "/people"
   | "/events"
+  | "/circulars"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
+  | "/manage/log"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
@@ -30,10 +32,12 @@ export type NavigationUser = {
   readonly editsMembers: boolean;
   readonly managesSemesters: boolean;
   readonly managesEvents: boolean;
+  readonly sendsCirculars: boolean;
   readonly managesRegistrations: boolean;
   readonly managesGroupPermissions: boolean;
   readonly managesUsers: boolean;
   readonly administersUsers: boolean;
+  readonly readsTechnicalLog: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
@@ -47,6 +51,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/people":
     case "/events":
       return true;
+    case "/circulars":
+      return user.sendsCirculars;
     case "/manage/members":
       return user.managesMembers || user.editsMembers;
     case "/manage/semesters":
@@ -55,6 +61,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesEvents;
     case "/manage/registrations":
       return user.managesRegistrations;
+    case "/manage/log":
+      return user.readsTechnicalLog;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
     case "/configuration/positions":
@@ -71,6 +79,13 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
  */
 export function profileHref(memberId: string): string {
   return `/app/profile/${memberId}`;
+}
+
+/**
+ * The address of a semester's page.
+ */
+export function semesterHref(semesterId: string): string {
+  return `/app/semesters/${semesterId}`;
 }
 
 /**
@@ -116,6 +131,7 @@ export function appNavigation(
     readonly home: string;
     readonly people: string;
     readonly events: string;
+    readonly circulars: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -125,6 +141,7 @@ export function appNavigation(
     readonly semesters: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
+    readonly log: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -147,6 +164,7 @@ export function appNavigation(
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),
+    ...page(manageLabels.log, "/manage/log"),
   ];
   const configureItems = [
     ...page(configureLabels.statuses, "/configuration/statuses"),
@@ -174,6 +192,7 @@ export function appNavigation(
       glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
+    ...page(labels.circulars, "/circulars"),
     ...(manageItems.length === 0
       ? []
       : [

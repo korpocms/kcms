@@ -36,6 +36,7 @@ export const eventsMessages = defineCatalog({
       inUse:
         "Diese Verbindlichkeit wird noch von Terminen verwendet und lässt sich nicht löschen.",
       save: "Speichern",
+      create: "Erstellen",
       cancel: "Abbrechen",
       edit: "Bearbeiten",
       delete: "Löschen",
@@ -56,6 +57,7 @@ export const eventsMessages = defineCatalog({
       academic: "c.t.",
       allDay: "ganztägig",
       until: "bis",
+      endOfDay: "Tagesende",
     },
     holidays: {
       newYear: "Neujahr",
@@ -93,6 +95,7 @@ export const eventsMessages = defineCatalog({
       titleField: "Titel",
       startsAt: "Beginn",
       endsAt: "Ende",
+      untilEndOfDay: "Bis Tagesende",
       allDay: "Ganztägig",
       location: "Ort",
       dressCode: "Dresscode",
@@ -181,6 +184,13 @@ export const eventsMessages = defineCatalog({
         "Der bisherige Link funktioniert sofort nicht mehr. Kalender, die ihn abonniert haben, musst du mit dem neuen Link neu abonnieren.",
       providers:
         "Google und Apple rufen abonnierte Kalender von ihren eigenen Servern ab. Die Termine deines persönlichen Links gehen dabei auch über deren Server.",
+    },
+    semester: {
+      title: "Veranstaltungen",
+      empty:
+        "In diesem Semester haben noch keine Veranstaltungen stattgefunden.",
+      loading: "Wird geladen …",
+      loadFailed: "Die Veranstaltungen konnten nicht geladen werden.",
     },
   },
 });

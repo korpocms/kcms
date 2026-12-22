@@ -19,7 +19,7 @@ import type {
 import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
 import { shrinkPhoto } from "./shrink-photo";
-import { downloadVcard, vcardOf } from "./vcard";
+import { shareVcard, vcardOf } from "./vcard";
 
 /** A member has at most this many addresses. */
 const MAX_ADDRESSES = 4;
@@ -157,9 +157,9 @@ export function useProfileViewModel(
   return {
     state,
     memberId: found?.id,
-    onSaveContact: () => {
+    onShare: () => {
       if (found !== undefined) {
-        downloadVcard(found.name, vcardOf(found, pictureUrl));
+        shareVcard(found.name, vcardOf(found, pictureUrl));
       }
     },
     onEdit: (kind: Exclude<ProfileDialog["kind"], "none">) => {
@@ -370,6 +370,7 @@ function loaded(
         : [{ label: profile.status, tone: "primary" as const }]),
       ...extras.badges.map((label) => ({ label, tone: "success" as const })),
     ],
+    birthday: isBirthdayToday(profile.birthDate, new Date()) ? "today" : "none",
     email: textOf(profile.email),
     mobile: textOf(profile.mobile),
     phone: textOf(profile.phone),
@@ -437,12 +438,13 @@ function lifelineOf(
     order: 0,
     entry: {
       id: `status-${entry.since}`,
-      date: dateOf(entry.since, extras.semesterOf),
+      ...dateOf(entry.since, extras.semesterOf),
       title: entry.statusName,
       detail: { kind: "empty" as const },
       source: { kind: "status" as const },
       glyph: index === 0 ? ("first-status" as const) : ("status" as const),
       isCurrent: entry === effective.at(-1),
+      isDischarged: false,
     },
   }));
   const others = extras.werdegang.map((extra) => ({
@@ -450,15 +452,15 @@ function lifelineOf(
     order: 1,
     entry: {
       id: extra.id,
-      date:
-        extra.dateLabel === null
-          ? dateOf(extra.day, extras.semesterOf)
-          : { kind: "label" as const, text: extra.dateLabel },
+      ...(extra.dateLabel === null
+        ? dateOf(extra.day, extras.semesterOf)
+        : { date: { kind: "label" as const, text: extra.dateLabel } }),
       title: extra.title,
       detail: textOf(extra.detail),
       source: { kind: "named" as const, text: extra.category },
       glyph: extra.kind,
       isCurrent: extra.isCurrent,
+      isDischarged: extra.isDischarged,
     },
   }));
   return [...statuses, ...others]
@@ -469,11 +471,14 @@ function lifelineOf(
 function dateOf(
   day: string,
   semesterOf: ProfileExtras["semesterOf"],
-): ProfileLifelineEntry["date"] {
+): Pick<ProfileLifelineEntry, "date" | "href"> {
   const semester = semesterOf(day);
   return semester === null
-    ? { kind: "day", day }
-    : { kind: "label", text: semester };
+    ? { date: { kind: "day", day } }
+    : {
+        date: { kind: "label", text: semester.name },
+        href: semester.href,
+      };
 }
 
 function categoryOf(source: ProfileLifelineEntry["source"]): string {
@@ -543,6 +548,18 @@ function hasProblems(address: AddressDraft): boolean {
 
 function required(value: string): ProfileFieldProblem {
   return value.trim() === "" ? "missing" : "none";
+}
+
+// Who was born on 29 February has the birthday on 28 February in other
+// years, as on the people page.
+function isBirthdayToday(birthDate: string | null, now: Date): boolean {
+  if (birthDate === null) {
+    return false;
+  }
+  const [, month, day] = birthDate.split("-").map(Number);
+  const isLeapYear = new Date(now.getFullYear(), 1, 29).getMonth() === 1;
+  const shifted = month === 2 && day === 29 && !isLeapYear ? 28 : day;
+  return now.getMonth() + 1 === month && now.getDate() === shifted;
 }
 
 function birthDateProblem(value: string): ProfileFieldProblem {

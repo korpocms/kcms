@@ -52,6 +52,7 @@ final readonly class MailSaveController implements OperationHandler
             $input->password,
             $input->senderAddress,
             array_map(static fn (MailHeader $header): array => ['name' => $header->name, 'value' => $header->value], $input->headers),
+            $input->batchSize,
         );
         if ($settings instanceof SaveMailSettingsFailure) {
             $problem = match (true) {
@@ -82,6 +83,7 @@ final readonly class MailSaveController implements OperationHandler
             MailSettingsProblem::UsernameInvalid => new RequestViolation('/username', 'The user name must not contain control characters.'),
             MailSettingsProblem::PasswordInvalid => new RequestViolation('/password', 'The password must not contain control characters.'),
             MailSettingsProblem::SenderAddressInvalid => new RequestViolation('/senderAddress', 'The sender address is no e-mail address.'),
+            MailSettingsProblem::BatchSizeInvalid => new RequestViolation('/batchSize', 'The batch size lies outside 1 to 500.'),
             MailSettingsProblem::HeaderNameInvalid => new RequestViolation($header.'/name', 'A header name has only letters, digits, and hyphens, at most 64.'),
             MailSettingsProblem::HeaderNameReserved => new RequestViolation($header.'/name', 'The mail module sets this header itself.'),
             MailSettingsProblem::HeaderDuplicate => new RequestViolation($header.'/name', 'An earlier header has the same name.'),

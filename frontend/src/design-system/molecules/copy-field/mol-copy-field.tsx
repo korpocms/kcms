@@ -1,9 +1,10 @@
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import { TextField } from "react-aria-components";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomFieldHint } from "../../atoms/field-hint/atom-field-hint.tsx";
 import { AtomInput } from "../../atoms/input/atom-input.tsx";
 import { AtomLabel } from "../../atoms/label/atom-label.tsx";
+import { useClipboardCopy } from "../copy-button/use-clipboard-copy.ts";
 import { field, row, value } from "./mol-copy-field.css.ts";
 
 /**
@@ -20,13 +21,8 @@ export function MolCopyField(props: {
   copiedLabel: string;
   hint?: string;
 }): ReactElement {
-  const [copiedValue, setCopiedValue] = useState<string | null>(null);
-  const copy = (): void => {
-    navigator.clipboard.writeText(props.value).then(
-      () => setCopiedValue(props.value),
-      () => setCopiedValue(null),
-    );
-  };
+  const { last, copy } = useClipboardCopy();
+  const isCopied = last?.text === props.value && last.outcome === "copied";
   return (
     <TextField className={field} value={props.value} isReadOnly={true}>
       <AtomLabel text={props.label} />
@@ -35,11 +31,9 @@ export function MolCopyField(props: {
           <AtomInput />
         </div>
         <AtomButton
-          label={
-            copiedValue === props.value ? props.copiedLabel : props.copyLabel
-          }
+          label={isCopied ? props.copiedLabel : props.copyLabel}
           appearance="secondary"
-          onPress={copy}
+          onPress={() => copy(props.value)}
         />
       </div>
       <AtomFieldHint text={props.hint} />

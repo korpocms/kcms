@@ -40,6 +40,7 @@ final readonly class MembersDeleteController implements OperationHandler
                 $refused instanceof DeleteMemberDenied => Problem::permissionDenied($refused->principalIsAnonymous),
                 $refused instanceof DeleteMemberRefused => match ($refused) {
                     DeleteMemberRefused::UnknownMember => MembersModel::unknownMember(),
+                    DeleteMemberRefused::AccountNeedsMember => MembersModel::accountNeedsMember(),
                     DeleteMemberRefused::DatabaseFailed => Problem::internalError(),
                 },
             };

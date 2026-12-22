@@ -15,8 +15,9 @@ use Psr\Log\LoggerInterface;
 /**
  * The mail settings in config/mail.php of the data directory (ADR 019,
  * ADR 031): host, port, encryption, username, password, sender_address,
- * and headers as a list of name and value. The configuration store
- * replaces the file atomically.
+ * headers as a list of name and value, and batch_size. A file without
+ * batch_size, written before it existed, has the default batch size.
+ * The configuration store replaces the file atomically.
  *
  * A development release (the Docker checkout) falls back to the
  * environment variables MAIL_HOST and MAIL_PORT, without authentication
@@ -89,6 +90,7 @@ final class MailSettingsStore
             'password' => $settings->password,
             'sender_address' => $settings->senderAddress,
             'headers' => array_map(static fn (MailHeader $header): array => ['name' => $header->name, 'value' => $header->value], $settings->headers),
+            'batch_size' => $settings->batchSize,
         ]);
         if ($failure instanceof WriteConfigurationFailure) {
             $this->logger->error('Mail settings not saved', ['failure' => $failure]);
@@ -149,6 +151,7 @@ final class MailSettingsStore
             'encryption' => $saved->encryption->value,
             'authenticated' => '' !== $saved->username,
             'senderAddress' => $saved->senderAddress,
+            'batchSize' => $saved->batchSize,
             'passwordChanged' => $previous?->password !== $saved->password,
         ];
         $headerNames = self::headerNames($saved);
@@ -173,10 +176,11 @@ final class MailSettingsStore
         $password = $values['password'] ?? null;
         $senderAddress = $values['sender_address'] ?? null;
         $headers = self::headerPairs($values['headers'] ?? []);
-        if (!is_string($host) || !is_int($port) || null === $encryption || !is_string($username) || !is_string($password) || !is_string($senderAddress) || null === $headers) {
+        $batchSize = $values['batch_size'] ?? MailSettings::DEFAULT_BATCH_SIZE;
+        if (!is_string($host) || !is_int($port) || null === $encryption || !is_string($username) || !is_string($password) || !is_string($senderAddress) || null === $headers || !is_int($batchSize)) {
             return null;
         }
-        $settings = MailSettings::parse($host, $port, $encryption, $username, $password, $senderAddress, $headers);
+        $settings = MailSettings::parse($host, $port, $encryption, $username, $password, $senderAddress, $headers, $batchSize);
 
         return $settings instanceof MailSettings ? $settings : null;
     }

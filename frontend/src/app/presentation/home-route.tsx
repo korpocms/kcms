@@ -1,81 +1,109 @@
-import { AtomFilterMenu } from "../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+import { MolTitleMessage } from "../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgDataSection } from "../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEndlessScroll } from "../../design-system/organisms/endless-scroll/org-endless-scroll.tsx";
 import { OrgLifeline } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
+import { OrgPersonGrid } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
 import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
 import { OrgStickyAside } from "../../design-system/organisms/sticky-aside/org-sticky-aside.tsx";
 import { TemplateFeed } from "../../design-system/templates/feed/template-feed.tsx";
-import { getRouteApi } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
 import {
   type HomeSection,
-  type SemesterPeriod,
-  type Source,
   useHomeTimeline,
   useSectionTimeline,
-  useSemesterCard,
+  useSemesterSection,
 } from "./use-home-timeline";
 
-const shell = getRouteApi("/shell");
+const NOTHING_HIDDEN = [] as const;
 
 /**
  * The start page at /app/, inside the app shell: what happens in the
  * association, semester by semester, newest first, like the Werdegang of
- * a profile. Each semester has a card with its Chargen beside it, which
- * stays in view until the next semester's card pushes it up. Older
+ * a profile. The header stays in view and names the semester in view.
+ * Each semester starts with its name and days, and has its details beside
+ * it, which stay in view until the next semester's push them up. Older
  * semesters load as the page scrolls on.
  */
 export function HomeRoute(): ReactElement {
-  const { user } = shell.useRouteContext();
   const messages = useMessages(appMessages).home;
   const timeline = useHomeTimeline();
   return (
     <TemplateFeed
+      isHeaderSticky={true}
       header={
         <OrgPageHeader
-          title={messages.title(user.displayName)}
-          description={messages.message}
-          controls={<AtomFilterMenu {...timeline.filter} />}
+          title={messages.title}
+          description={timeline.description}
         />
       }
       content={
         <OrgEndlessScroll
           sections={timeline.sections.map((section) => ({
             key: section.key,
-            content: <Section section={section} hidden={timeline.hidden} />,
+            content: <Section section={section} />,
           }))}
           onReachEnd={timeline.onReachEnd}
+          onSectionInView={timeline.onSectionInView}
+          divided
         />
       }
     />
   );
 }
 
-function Section(props: {
-  section: HomeSection;
-  hidden: readonly Source[];
-}): ReactElement {
+function Section(props: { section: HomeSection }): ReactElement {
   switch (props.section.kind) {
     case "semester":
-      return (
-        <OrgStickyAside
-          content={<Timeline section={props.section} hidden={props.hidden} />}
-          aside={<SemesterCard semester={props.section.semester} />}
-        />
-      );
+      return <SemesterSection section={props.section} />;
     case "half-year":
-      return <Timeline section={props.section} hidden={props.hidden} />;
+      return <Timeline section={props.section} />;
   }
 }
 
-function Timeline(props: {
-  section: HomeSection;
-  hidden: readonly Source[];
+function SemesterSection(props: {
+  section: Extract<HomeSection, { kind: "semester" }>;
 }): ReactElement {
   const messages = useMessages(appMessages).home;
-  const timeline = useSectionTimeline(props.section, props.hidden);
+  const navigate = useNavigate();
+  const semester = useSemesterSection(props.section);
+  return (
+    <OrgStickyAside
+      heading={
+        <MolTitleMessage title={semester.title} message={semester.period} />
+      }
+      content={<Timeline section={props.section} />}
+      aside={
+        <OrgDataSection
+          title={messages.details}
+          rows={[]}
+          action={{
+            label: messages.showAll,
+            onPress: () =>
+              void navigate({
+                to: "/semesters/$semesterId",
+                params: { semesterId: props.section.semester.id },
+              }),
+          }}
+          content={
+            <OrgPersonGrid
+              label={messages.chargen}
+              groups={[semester.chargen]}
+              emptyText={messages.noChargen}
+              layout="list"
+            />
+          }
+        />
+      }
+    />
+  );
+}
+
+function Timeline(props: { section: HomeSection }): ReactElement {
+  const messages = useMessages(appMessages).home;
+  const timeline = useSectionTimeline(props.section, NOTHING_HIDDEN);
   return (
     <OrgLifeline
       title={messages.timeline}
@@ -85,9 +113,4 @@ function Timeline(props: {
       appearance="plain"
     />
   );
-}
-
-function SemesterCard(props: { semester: SemesterPeriod }): ReactElement {
-  const card = useSemesterCard(props.semester);
-  return <OrgDataSection title={card.title} rows={card.rows} />;
 }

@@ -85,3 +85,11 @@ export const empty = style({
   borderRadius: vars.radius.m,
   textAlign: "center",
 });
+
+// Inside another card, such as a data section, the agenda drops its own
+// frame, so cards do not nest.
+export const plain = style({
+  border: "none",
+  borderRadius: 0,
+  backgroundColor: "transparent",
+});

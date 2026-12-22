@@ -39,6 +39,22 @@ final class Levels
         return $level;
     }
 
+    /**
+     * The level and every more severe one, from the most severe; null if
+     * PSR-3 does not define the level.
+     *
+     * @return null|list<string>
+     */
+    public static function atOrAbove(string $level): ?array
+    {
+        $severity = self::SEVERITY[$level] ?? null;
+        if (null === $severity) {
+            return null;
+        }
+
+        return array_keys(array_filter(self::SEVERITY, static fn (int $other): bool => $other <= $severity));
+    }
+
     public static function isDebug(string $level): bool
     {
         return LogLevel::DEBUG === $level;

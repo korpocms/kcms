@@ -12,6 +12,8 @@ export const membersMessages = defineCatalog({
       deleted: "Gelöscht.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wird noch verwendet.",
+      accountNeedsMember:
+        "Das ging nicht: Ohne Mitglied darf nur ein Administrator das CMS nutzen. Sperre das Konto zuerst oder mache es zum Administrator.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
       save: "Speichern",
       cancel: "Abbrechen",
@@ -27,6 +29,7 @@ export const membersMessages = defineCatalog({
         "Wähle links einen Eintrag oder lege einen neuen an.",
     },
     profile: {
+      birthdayToday: "Hat heute Geburtstag",
       noStatus: "Ohne Status",
       back: "Zurück zu Personen",
       notFoundTitle: "Seite nicht gefunden",
@@ -41,7 +44,7 @@ export const membersMessages = defineCatalog({
       writeEmail: "E-Mail schreiben",
       callMobile: "Handy anrufen",
       callPhone: "Anrufen",
-      saveContact: "Kontakt speichern",
+      share: "Teilen",
       changePhoto: "Foto ändern",
       photoTitle: "Foto ändern",
       photoHint:
@@ -114,6 +117,7 @@ export const membersMessages = defineCatalog({
       werdegang: "Werdegang",
       werdegangEmpty: "Noch keine Einträge.",
       current: "aktuell",
+      discharged: "dechargiert",
       sourceStatus: "Status",
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
@@ -202,6 +206,8 @@ export const membersMessages = defineCatalog({
       scopeAll: "Alle",
       scopeOption: (label: string, count: number): string =>
         `${label} (${count})`,
+      statusSection: "Status",
+      allStatuses: "Alle",
       group: "Gruppieren",
       byStatus: "Nach Status",
       ungrouped: "Nicht gruppieren",

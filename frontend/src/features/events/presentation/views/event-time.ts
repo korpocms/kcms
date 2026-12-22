@@ -1,5 +1,7 @@
 import type { eventsMessages } from "../messages/events-messages";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** The words of times on screen, from the feature's messages. */
 export type TimeWords = (typeof eventsMessages)["de-DE"]["time"];
 
@@ -58,7 +60,26 @@ export function dayOf(at: string, timeZone: string): string {
  * timestamp.
  */
 export function startOfDay(date: string, timeZone: string): string {
-  const guess = Date.parse(`${date}T00:00:00Z`);
+  return momentAt(date, "00:00", timeZone);
+}
+
+/**
+ * The last second of a day, YYYY-MM-DD, in the zone as a UTC timestamp:
+ * midnight of the next day minus one second.
+ */
+export function endOfDay(date: string, timeZone: string): string {
+  const next = new Date(Date.parse(`${date}T00:00:00Z`) + DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  return new Date(Date.parse(startOfDay(next, timeZone)) - 1000).toISOString();
+}
+
+/**
+ * A wall-clock time, HH:MM, on a day, YYYY-MM-DD, in the zone as a UTC
+ * timestamp.
+ */
+export function momentAt(date: string, time: string, timeZone: string): string {
+  const guess = Date.parse(`${date}T${time}:00Z`);
   const clock = wallClock(new Date(guess).toISOString(), timeZone);
   const offset =
     Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute) -
@@ -91,8 +112,14 @@ export function startText(
     .join(" ");
 }
 
-/** An end time, never with s.t. or c.t.: "23 Uhr", "23:15 Uhr". */
+/**
+ * An end time, never with s.t. or c.t.: "23 Uhr", "23:15 Uhr", or
+ * "Tagesende" for the last minute of the day.
+ */
 export function endText(clock: WallClock, words: TimeWords): string {
+  if (clock.hour === 23 && clock.minute === 59) {
+    return words.endOfDay;
+  }
   const time =
     clock.minute === 0
       ? String(clock.hour)

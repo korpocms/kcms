@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the KV section of a member's profile.
-     * @description The member's KV number, the link to the member's page in the KV's internal area, and whether the caller may change the number. Needs kartellverband.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
+     * @description The member's KV number and whether the caller may change the number. Needs kartellverband.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
      */
     readonly post: operations["v1/kartellverband.profile.get"];
     readonly delete?: never;
@@ -48,8 +48,6 @@ export interface components {
     /** @description The KV section of a member's profile. */
     readonly KvProfile: {
       readonly kvNumber: string | null;
-      /** @description The member's page in the KV's internal area, or null without a number. */
-      readonly link: string | null;
       /** @description Whether the caller may change the number. */
       readonly canEdit: boolean;
     };

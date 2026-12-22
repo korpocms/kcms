@@ -9,7 +9,6 @@ export const kartellverbandMessages = defineCatalog({
       title: "Kartellverband",
       kvNumber: "KV-Nummer",
       notGiven: "Nicht angegeben",
-      kvIntern: "Profil im KV-Intern",
       edit: "Bearbeiten",
       loading: "Wird geladen …",
       loadFailed: "Die KV-Daten konnten nicht geladen werden.",

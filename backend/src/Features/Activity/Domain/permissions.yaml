@@ -1,0 +1,13 @@
+# The permissions of the Activity feature (ADR 027, ADR 035). npm run
+# api:generate turns this catalog into the PHP enum ActivityPermission
+# and the TypeScript constants of the frontend feature (ADR 029). Groups
+# may be granted them, because associations often give them to different
+# people: the board reads the activities, the webmaster the technical log.
+ReadLog:
+  name: activity.log.read
+  label: Technisches Protokoll lesen
+  description: Die technischen Einträge des Protokolls lesen, etwa Fehler und Warnungen.
+ReadEvents:
+  name: activity.events.read
+  label: Aktivitäten lesen
+  description: Lesen, was in der Installation geschehen ist, etwa installierte Updates.

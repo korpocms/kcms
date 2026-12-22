@@ -1,26 +1,26 @@
-import type { AtomFilterMenu } from "../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type { LifelineEntry } from "../../design-system/organisms/lifeline/org-lifeline.tsx";
-import { type ComponentProps, useState } from "react";
+import type { PersonGridGroup } from "../../design-system/organisms/person-grid/org-person-grid.tsx";
+import { useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useFormat } from "../../core/i18n/public-api/format";
 import { useBirthdays } from "../../features/birthdays/presentation/entry/use-birthdays";
 import { useLeibLinks } from "../../features/bierfamilie/presentation/entry/use-leib-links";
 import { useOccurrences } from "../../features/events/presentation/entry/use-occurrences";
+import { useMemberPhotos } from "../../features/members/presentation/entry/use-member-photos";
 import { useStatusChanges } from "../../features/members/presentation/entry/use-status-changes";
-import { useSemesterChargen } from "../../features/semesters/presentation/entry/use-semester-chargen";
+import {
+  type SemesterCharge,
+  type SemesterOffices,
+  useSemesterChargen,
+  useSemesterOffices,
+} from "../../features/semesters/presentation/entry/use-semester-chargen";
 import { useSemesters } from "../../features/semesters/presentation/entry/use-semesters";
+import { semesterEndsBefore } from "../../features/semesters/presentation/entry/semester-days";
 import { appMessages } from "./messages/app-messages";
+import { profileHref } from "./navigation";
 
 export type Source = "events" | "status" | "bierfamilie" | "birthdays";
-const SOURCES: readonly Source[] = [
-  "events",
-  "status",
-  "bierfamilie",
-  "birthdays",
-];
-const SHOWN = "shown";
-const HIDDEN = "hidden";
 const HALF_YEAR_DAYS = 183;
 const AHEAD_DAYS = 14;
 const MAX_UPCOMING = 5;
@@ -33,8 +33,6 @@ export type SemesterPeriod = {
   readonly id: string;
   readonly displayName: string;
   readonly startsOn: string;
-  /** Null for the newest semester, which is open. */
-  readonly endsOn: string | null;
 };
 
 /**
@@ -62,25 +60,26 @@ export type HomeSection =
 
 /**
  * The start page: the current semester first, then older ones as the
- * page scrolls on, and the filter that shows or hides each source in
- * all of them.
+ * page scrolls on, and the name of the semester in view, or the page's
+ * description where there is none.
  */
 export function useHomeTimeline(): {
   sections: readonly HomeSection[];
-  hidden: readonly Source[];
+  description: string;
   onReachEnd: () => void;
-  filter: ComponentProps<typeof AtomFilterMenu>;
+  onSectionInView: (key: string) => void;
 } {
   const messages = useMessages(appMessages).home;
   const semesters = useSemesters() ?? [];
   const [count, setCount] = useState(1);
-  const [hidden, setHidden] = useState<readonly Source[]>([]);
+  const [inView, setInView] = useState<string | null>(null);
   const today = isoDay(new Date());
   const horizon = addDays(today, AHEAD_DAYS + 1);
   const found = semesters.findIndex((entry) => entry.startsOn <= today);
   const current = found === -1 ? 0 : found;
   const shown = semesters.slice(current, current + count);
-  const sourceLabel = sourceLabels(messages);
+  const semesterInView =
+    shown.find((semester) => semester.id === inView) ?? shown[0];
 
   return {
     sections:
@@ -95,8 +94,7 @@ export function useHomeTimeline(): {
             },
           ]
         : shown.map((semester, index) => {
-            const end =
-              semester.endsOn === null ? horizon : addDays(semester.endsOn, 1);
+            const end = semesterEndsBefore(semesters, semester) ?? horizon;
             return {
               kind: "semester",
               key: semester.id,
@@ -106,34 +104,13 @@ export function useHomeTimeline(): {
               isCurrent: index === 0,
             };
           }),
-    hidden,
+    description: semesterInView?.displayName ?? messages.message,
     onReachEnd: () => {
       if (current + count < semesters.length) {
         setCount(count + 1);
       }
     },
-    filter: {
-      label: messages.filter,
-      sections: SOURCES.map((source) => ({
-        id: source,
-        title: sourceLabel[source],
-        selectedId: hidden.includes(source) ? HIDDEN : SHOWN,
-        options: [
-          {
-            id: SHOWN,
-            label: messages.show,
-            onSelect: () =>
-              setHidden(hidden.filter((entry) => entry !== source)),
-          },
-          {
-            id: HIDDEN,
-            label: messages.hide,
-            onSelect: () => setHidden([...hidden, source]),
-          },
-        ],
-      })),
-      reset: { label: messages.resetFilter, onReset: () => setHidden([]) },
-    },
+    onSectionInView: setInView,
   };
 }
 
@@ -143,7 +120,7 @@ export function useHomeTimeline(): {
  * The current section has at most five upcoming entries and marks today.
  */
 export function useSectionTimeline(
-  section: HomeSection,
+  section: Pick<HomeSection, "from" | "to" | "isCurrent">,
   hidden: readonly Source[],
 ): {
   entries: readonly LifelineEntry[];
@@ -168,12 +145,16 @@ export function useSectionTimeline(
       from: "events" as const,
       title: occurrence.title,
       href: `/app/events/${occurrence.slug}`,
-      detail: occurrence.isCancelled
-        ? messages.cancelled
-        : occurrence.locationName || undefined,
+      detail: occurrence.locationName || undefined,
       glyph: glyphs.calendar,
-      tone: "danger" as const,
-      isFilled: true,
+      ...(occurrence.isCancelled
+        ? {
+            tone: "neutral" as const,
+            isStruck: true,
+            noteLabel: messages.cancelled,
+            noteTone: "danger" as const,
+          }
+        : { tone: "danger" as const, isFilled: true }),
     })),
     ...statusChanges.map((change) => ({
       id: `status-${change.memberId}-${change.since}`,
@@ -233,32 +214,162 @@ export function useSectionTimeline(
 }
 
 /**
- * The card of a semester: its period and who held each Charge.
+ * The heading of a semester on the start page: its name and its days,
+ * and who held each Charge.
  */
-export function useSemesterCard(semester: SemesterPeriod): {
+export function useSemesterSection(section: {
+  semester: SemesterPeriod;
+  to: string;
+  isCurrent: boolean;
+}): {
   title: string;
-  rows: readonly { label: string; value: string }[];
+  period: string;
+  chargen: PersonGridGroup;
 } {
   const messages = useMessages(appMessages).home;
   const format = useFormat();
-  const chargen = useSemesterChargen(semester.id) ?? [];
+  const chargen = useSemesterChargen(section.semester.id) ?? [];
+  const photos = useMemberPhotos(memberIdsOf(chargen));
+  const day = (value: string): string =>
+    format.date(new Date(`${value}T00:00`), "long");
+  // The current semester's to is only how far the timeline looks ahead.
+  return {
+    title: section.semester.displayName,
+    period: section.isCurrent
+      ? messages.since(day(section.semester.startsOn))
+      : messages.period(
+          day(section.semester.startsOn),
+          day(addDays(section.to, -1)),
+        ),
+    chargen: officesGroup(section.semester.id, undefined, chargen, photos),
+  };
+}
+
+/**
+ * The semester with its Chargen and Ämter, and the start of the one after
+ * it, where it ends. Missing if there is no such semester or the caller
+ * may not see it.
+ */
+export function useSemesterLookup(semesterId: string):
+  | { readonly kind: "missing" }
+  | { readonly kind: "loading" }
+  | {
+      readonly kind: "found";
+      readonly semester: SemesterOffices;
+      readonly nextStartsOn: string | undefined;
+      readonly neighbours: readonly SemesterNeighbour[];
+    } {
+  const messages = useMessages(appMessages).semester;
+  const offices = useSemesterOffices(semesterId);
+  const semesters = useSemesters();
+  if (offices === "missing") {
+    return { kind: "missing" };
+  }
+  if (offices === undefined || semesters === undefined) {
+    return { kind: "loading" };
+  }
+  // Newest first, so the older semester follows this one in the list.
+  const index = semesters.findIndex((entry) => entry.id === semesterId);
+  const older = semesters[index + 1];
+  const newer = index > 0 ? semesters[index - 1] : undefined;
+  return {
+    kind: "found",
+    semester: offices,
+    nextStartsOn: semesterEndsBefore(semesters, offices),
+    neighbours: [
+      ...(older === undefined
+        ? []
+        : [
+            {
+              semesterId: older.id,
+              label: messages.previous(older.displayName),
+            },
+          ]),
+      ...(newer === undefined
+        ? []
+        : [{ semesterId: newer.id, label: messages.next(newer.displayName) }]),
+    ],
+  };
+}
+
+/**
+ * A semester next to the one shown, with the label of the button that
+ * opens its page.
+ */
+export type SemesterNeighbour = {
+  readonly semesterId: string;
+  readonly label: string;
+};
+
+/**
+ * The page of a semester: its name, its days, and its Chargen and Ämter
+ * with their holders. from and to, each YYYY-MM-DD, to excluded, are the
+ * days its sections cover: up to nextStartsOn, the start of the
+ * following semester, where this one ends; the newest semester looks
+ * ahead two weeks.
+ */
+export function useSemesterPage(
+  semester: SemesterOffices,
+  nextStartsOn: string | undefined,
+): {
+  title: string;
+  description: string;
+  chargen: PersonGridGroup;
+  aemter: PersonGridGroup;
+  from: string;
+  to: string;
+} {
+  const messages = useMessages(appMessages).semester;
+  const format = useFormat();
+  const photos = useMemberPhotos(
+    memberIdsOf([...semester.chargen, ...semester.aemter]),
+  );
   const day = (value: string): string =>
     format.date(new Date(`${value}T00:00`), "long");
   return {
     title: semester.displayName,
-    rows: [
-      {
-        label: messages.period,
-        value:
-          semester.endsOn === null
-            ? `ab ${day(semester.startsOn)}`
-            : `${day(semester.startsOn)} – ${day(semester.endsOn)}`,
-      },
-      ...chargen.map((charge) => ({
-        label: charge.name,
-        value: charge.holders.join(", "),
+    description:
+      nextStartsOn === undefined
+        ? day(semester.startsOn)
+        : messages.period(
+            day(semester.startsOn),
+            day(addDays(nextStartsOn, -1)),
+          ),
+    chargen: officesGroup("chargen", undefined, semester.chargen, photos),
+    aemter: officesGroup("aemter", undefined, semester.aemter, photos),
+    from: semester.startsOn,
+    to: nextStartsOn ?? addDays(isoDay(new Date()), AHEAD_DAYS + 1),
+  };
+}
+
+function memberIdsOf(charges: readonly SemesterCharge[]): string[] {
+  return [
+    ...new Set(
+      charges.flatMap((charge) =>
+        charge.holders.map((holder) => holder.memberId),
+      ),
+    ),
+  ];
+}
+
+function officesGroup(
+  id: string,
+  title: string | undefined,
+  charges: readonly SemesterCharge[],
+  photos: ReadonlyMap<string, string>,
+): PersonGridGroup {
+  return {
+    id,
+    title,
+    people: charges.flatMap((charge) =>
+      charge.holders.map((holder) => ({
+        id: `${charge.positionId} ${holder.memberId}`,
+        name: holder.name,
+        href: profileHref(holder.memberId),
+        detail: charge.name,
+        pictureUrl: photos.get(holder.memberId),
       })),
-    ],
+    ),
   };
 }
 

@@ -12,5 +12,8 @@ export const profileMessages = defineCatalog({
     office: "Amt",
     badge: (position: string, semester: string): string =>
       `${position} ${semester}`,
+    summerSemester: (year: number): string => `SS ${year}`,
+    winterSemester: (year: number): string =>
+      `WS ${year}/${String((year + 1) % 100).padStart(2, "0")}`,
   },
 });

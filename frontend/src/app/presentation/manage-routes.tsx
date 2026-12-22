@@ -7,6 +7,7 @@ import {
   type TemplateSettingsSection,
 } from "../../design-system/templates/settings/template-settings.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
+import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
@@ -25,6 +26,8 @@ import { appMessages } from "./messages/app-messages";
 import { profileHref } from "./navigation";
 
 const shell = getRouteApi("/shell");
+
+const manageLog = getRouteApi("/shell/manage/log");
 
 /**
  * The members at /app/manage/members, and the data record of one member
@@ -139,6 +142,23 @@ export function ManageUsersRoute(): ReactElement {
 /** The registration requests at /app/manage/registrations. */
 export function ManageRegistrationsRoute(): ReactElement {
   return <RequestsScreen />;
+}
+
+/**
+ * The technical log at /app/manage/log, with its filter in the address.
+ * Each change of the filter is a new history entry.
+ */
+export function ManageLogRoute(): ReactElement {
+  const search = manageLog.useSearch();
+  const navigate = useNavigate();
+  return (
+    <LogScreen
+      search={search}
+      onSearchChange={(changed) => {
+        void navigate({ to: "/manage/log", search: changed });
+      }}
+    />
+  );
 }
 
 /**

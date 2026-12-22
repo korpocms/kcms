@@ -32,8 +32,11 @@ semester.
 
 A member is a person of the association. An account is a login. An
 account may be linked to at most one member, and a member to at most one
-account. Accounts without a member, such as an external webmaster, hold
-only the always-granted permissions unless they are administrators.
+account. Only administrators may use the CMS without a member, such as
+an external webmaster. Every other active account belongs to a member:
+removing its link, deleting its member, taking administration from it,
+or unblocking it without a member is refused. A blocked account may
+lose its member, since it cannot log in.
 
 Those who manage members link an account to a member on the member's
 details page in the management area, choosing among the accounts not
@@ -276,11 +279,13 @@ profile through "Mein Profil", others through "Personen".
 
 At the top, a header shows the member's photo, or the initials without
 one, the name, the Spitzname, the status, and every Charge or Amt held in
-the current semester as badges. Buttons write an e-mail, call, and save
-the contact: "Kontakt speichern" offers a vCard 3.0 file with name,
-Spitzname, birthday, e-mail, phone numbers, addresses, and photo, which
-iOS, Android, macOS, and Windows import. "Zurück zu Personen" leads back
-to the grid.
+the current semester as badges. Buttons write an e-mail and call.
+"Teilen" in the header's top right corner shares the contact as a vCard
+3.0 file with name, Spitzname, birthday, e-mail, phone numbers,
+addresses, and photo: phones open their share sheet, from which iOS and
+Android save the contact; browsers without file sharing download the
+file, which macOS and Windows import. "Zurück zu Personen" above the
+header leads back to the grid.
 
 Below follow the member's own sections:
 
@@ -322,9 +327,7 @@ side before upload; the server accepts JPEG, PNG, and WebP up to 700 KB
 and 4000 pixels on each side, checked by the file's content, and stores
 it in persistent storage (ADR 019). Deleting a member deletes the photo. Whoever may see the profile sees the photo.
 
-The Kartellverband section lets a member enter their optional KV number
-and shows a link to their page in the KV's internal area. The link is
-mocked until the real address is known.
+The Kartellverband section lets a member enter their optional KV number.
 
 ### The Bierfamilie records Leibbursch and Leibfüchse
 

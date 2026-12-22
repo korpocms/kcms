@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { MouseEvent, ReactElement } from "react";
 import { AtomChip } from "../../atoms/chip/atom-chip.tsx";
 import { openInPlace } from "../../atoms/link/open-in-place.ts";
 import type { ChipToneRole } from "../../atoms/chip/roles/chip-tone-role.ts";
@@ -11,6 +11,7 @@ import {
   dayList,
   grid,
   holidayName,
+  openableCell,
   today,
   todayCell,
   weekday,
@@ -48,6 +49,8 @@ export type MonthGridDay = {
  * marked. weekdayNames are the seven column headings from Monday. month
  * counts from 1; label names the grid, such as "Dezember 2026".
  * holidays names days by date, YYYY-MM-DD, such as "Neujahr".
+ * With onDayOpen, a click on a day outside its entries calls it with the
+ * day, such as to create an entry there.
  */
 export function OrgMonthGrid(props: {
   label: string;
@@ -57,6 +60,7 @@ export function OrgMonthGrid(props: {
   days: readonly MonthGridDay[];
   today?: string;
   holidays?: ReadonlyMap<string, string>;
+  onDayOpen?: (date: string) => void;
 }): ReactElement {
   const first = new Date(Date.UTC(props.year, props.month - 1, 1));
   const leading = (first.getUTCDay() + 6) % 7;
@@ -85,10 +89,16 @@ export function OrgMonthGrid(props: {
           const isToday = date === props.today;
           const holiday = props.holidays?.get(date);
           return (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: keyboards create through the page's own button; a focusable cell per day would add some 30 tab stops a month.
             <li
               key={date}
-              className={`${cell} ${isToday ? todayCell : ""}`}
+              className={[
+                cell,
+                isToday ? todayCell : "",
+                props.onDayOpen === undefined ? "" : openableCell,
+              ].join(" ")}
               aria-current={isToday ? "date" : undefined}
+              onClick={dayOpener(props.onDayOpen, date)}
             >
               <div className={dayHead}>
                 <div className={isToday ? today : undefined}>
@@ -137,4 +147,25 @@ function outsideDay(key: string, day: number): ReactElement {
       <AtomText text={String(day)} font="label" color="faint" />
     </li>
   );
+}
+
+/**
+ * A click handler for a day that ignores clicks on its entries. Pointer
+ * only: keyboards reach creating through the page's own button.
+ */
+function dayOpener(
+  onDayOpen: ((date: string) => void) | undefined,
+  date: string,
+): ((event: MouseEvent) => void) | undefined {
+  if (onDayOpen === undefined) {
+    return undefined;
+  }
+  return (event) => {
+    if (
+      !(event.target instanceof Element) ||
+      event.target.closest("a, button") === null
+    ) {
+      onDayOpen(date);
+    }
+  };
 }

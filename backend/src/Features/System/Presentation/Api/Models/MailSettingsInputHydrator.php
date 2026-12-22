@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class MailSettingsInputHydrator
 {
-    private const array PROPERTIES = ['host', 'port', 'encryption', 'username', 'password', 'senderAddress', 'headers'];
+    private const array PROPERTIES = ['host', 'port', 'encryption', 'username', 'password', 'senderAddress', 'headers', 'batchSize'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -181,6 +181,27 @@ final class MailSettingsInputHydrator
             $valid = false;
         }
 
+        $batchSizeValue = null;
+        if (array_key_exists('batchSize', $input)) {
+            if (is_int($input['batchSize'])) {
+                $batchSizeValue = $input['batchSize'];
+                if ($batchSizeValue < 1) {
+                    $violations[] = new RequestViolation($pointer.'/batchSize', 'must be at least 1');
+                    $valid = false;
+                }
+                if ($batchSizeValue > 500) {
+                    $violations[] = new RequestViolation($pointer.'/batchSize', 'must be at most 500');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/batchSize', 'must be an integer');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/batchSize', 'is required');
+            $valid = false;
+        }
+
         $passwordValue = null;
         if (array_key_exists('password', $input)) {
             if (is_string($input['password'])) {
@@ -206,6 +227,7 @@ final class MailSettingsInputHydrator
             username: $usernameValue,
             senderAddress: $senderAddressValue,
             headers: $headersValue,
+            batchSize: $batchSizeValue,
             password: $passwordValue,
         );
     }

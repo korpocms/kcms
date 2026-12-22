@@ -49,7 +49,7 @@ final readonly class StatusChangesListController implements OperationHandler
         }
 
         return Response::model(new StatusChangeFeed(array_map(
-            static fn (MemberStatusChange $change): StatusChangeFeedChangesItem => new StatusChangeFeedChangesItem($change->memberId, $change->memberName, $change->statusName, $change->since),
+            static fn (MemberStatusChange $change): StatusChangeFeedChangesItem => new StatusChangeFeedChangesItem($change->memberId, $change->memberName, $change->statusName, $change->statusRank, $change->since),
             $changes,
         )));
     }

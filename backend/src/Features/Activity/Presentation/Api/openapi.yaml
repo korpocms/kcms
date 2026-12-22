@@ -1,0 +1,244 @@
+# Operations of the Activity feature: reading the log of ADR 035.
+paths:
+  /v1/activity.log.list:
+    post:
+      operationId: v1/activity.log.list
+      summary: List technical log entries, newest first.
+      description: >-
+        The entries of the log at or above the minimum level that match
+        the other filters, newest first, at most 50 per page. A null
+        filter matches every entry. To read the next page, send the same
+        filters with before set to next of the previous page. Needs
+        activity.log.read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                minLevel:
+                  $ref: "#/components/schemas/LogLevel"
+                channel:
+                  type:
+                    - string
+                    - "null"
+                  description: Only entries of this channel, such as http or plugin:gallery.
+                  minLength: 1
+                  maxLength: 64
+                from:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                  description: Only entries written at or after this time.
+                to:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                  description: Only entries written before this time.
+                correlation:
+                  type:
+                    - string
+                    - "null"
+                  description: Only entries of the request or job with this correlation ID.
+                  pattern: "^[0-9a-f]{32}$"
+                before:
+                  type:
+                    - integer
+                    - "null"
+                  description: Only entries older than the one with this ID; next of the previous page.
+                  minimum: 1
+              required:
+                - minLevel
+              additionalProperties: false
+      responses:
+        "200":
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/LogForbidden"
+  /v1/activity.log.channels:
+    post:
+      operationId: v1/activity.log.channels
+      summary: List the channels of the technical log.
+      description: >-
+        The channels of the stored entries, each once, sorted: the
+        choices of the channel filter of v1/activity.log.list. Needs
+        activity.log.read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The channels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogChannels"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/LogForbidden"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    LogForbidden:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission activity.log.read.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    LogLevel:
+      type: string
+      description: A PSR-3 level, from the most to the least severe.
+      enum:
+        - emergency
+        - alert
+        - critical
+        - error
+        - warning
+        - notice
+        - info
+        - debug
+    LogChannels:
+      type: object
+      description: The channels of the stored log entries, each once, sorted.
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+      required:
+        - channels
+      additionalProperties: false
+    LogPage:
+      type: object
+      description: A page of log entries, newest first.
+      properties:
+        entries:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LogEntry"
+        next:
+          type:
+            - integer
+            - "null"
+          description: >-
+            The before of the next page, or null if there are no older
+            entries.
+        namesUnavailable:
+          type: boolean
+          description: >-
+            Whether the names of the users could not be read. Then no actor
+            carries a name, and a missing name does not mean a deleted user.
+      required:
+        - entries
+        - next
+        - namesUnavailable
+      additionalProperties: false
+    LogEntry:
+      type: object
+      description: >-
+        A technical log entry (ADR 035). Its message is fixed English text
+        without values.
+      properties:
+        id:
+          type: integer
+        time:
+          type: string
+          format: date-time
+        level:
+          $ref: "#/components/schemas/LogLevel"
+        channel:
+          type: string
+          description: The writer, such as a core module, a feature, frontend, or plugin:<id>.
+        message:
+          type: string
+        context:
+          type: string
+          description: >-
+            The values of the entry as a JSON object, pretty-printed with
+            an indentation of two spaces. It is text because its shape is
+            free: each message has its own values.
+        event:
+          type:
+            - string
+            - "null"
+          description: The event code of an activity entry, or null.
+        params:
+          type:
+            - string
+            - "null"
+          description: >-
+            The parameters of an activity entry as a JSON object,
+            pretty-printed like context, or null for other entries.
+        actor:
+          type:
+            - object
+            - "null"
+          description: The person who caused the entry, or null for the system.
+          properties:
+            id:
+              type: string
+              description: The user ID.
+            name:
+              type:
+                - string
+                - "null"
+              description: >-
+                The display name of the user, or null if the user was
+                deleted or the names could not be read.
+          required:
+            - id
+            - name
+          additionalProperties: false
+        correlation:
+          type: string
+          description: The ID of the request or job that wrote the entry.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the entry is deleted.
+      required:
+        - id
+        - time
+        - level
+        - channel
+        - message
+        - context
+        - event
+        - params
+        - actor
+        - correlation
+        - expiresAt
+      additionalProperties: false

@@ -39,6 +39,10 @@ export const systemMessages = defineCatalog({
       senderAddressHint:
         "Von dieser Adresse kommen alle E-Mails. Der Server muss für sie senden dürfen.",
       senderAddressInvalid: "Gib eine gültige E-Mail-Adresse an.",
+      batchSize: "Empfänger pro E-Mail",
+      batchSizeHint:
+        "Wie viele Empfänger eine E-Mail an viele Personen höchstens hat. Viele Anbieter erlauben 50 bis 100.",
+      batchSizeInvalid: "Gib eine Zahl von 1 bis 500 ein.",
       headers: "Zusätzliche Kopfzeilen",
       headersDescription:
         "Kommen in jede E-Mail, etwa BIMI-Selector. Damit ein Logo neben der E-Mail erscheint, braucht die Domain außerdem SPF, DKIM, DMARC und einen BIMI-Eintrag im DNS.",

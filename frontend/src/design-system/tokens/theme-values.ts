@@ -78,7 +78,11 @@ export type ThemeValues = {
     readonly l: string;
   };
   readonly font: {
-    readonly family: { readonly text: string };
+    readonly family: {
+      readonly text: string;
+      /** For code and identifiers, where every character counts. */
+      readonly mono: string;
+    };
     readonly size: FontRoleValues;
     readonly weight: FontRoleValues;
     readonly lineHeight: FontRoleValues;
@@ -181,7 +185,7 @@ type FontRoleValues = {
  */
 export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
   font: {
-    family: { text: fontStacks.inter },
+    family: { text: fontStacks.inter, mono: fontStacks.mono },
     size: {
       display: fontSizes[30],
       heading: fontSizes[24],

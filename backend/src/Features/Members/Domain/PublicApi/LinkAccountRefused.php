@@ -18,6 +18,9 @@ enum LinkAccountRefused implements LinkAccountFailure
     /** The feature that owns accounts could not read them. */
     case AccountsUnavailable;
 
+    /** The account linked so far is active and no administrator, so it must keep its member (PRD 005). */
+    case AccountNeedsMember;
+
     /** The database could not be used; the error is logged. */
     case DatabaseFailed;
 }

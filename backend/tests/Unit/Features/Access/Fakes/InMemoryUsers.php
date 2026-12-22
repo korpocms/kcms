@@ -14,7 +14,9 @@ use Kcms\Features\Access\Domain\Ports\ChangePasswordHashFailure;
 use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
+use Kcms\Features\Access\Domain\Ports\FindUsersByIdsFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
+use Kcms\Features\Access\Domain\Ports\UsersByIdsFailure;
 
 final class InMemoryUsers implements UserRepository
 {
@@ -31,6 +33,15 @@ final class InMemoryUsers implements UserRepository
         }
 
         return $this->users[$id] ?? FindUserByIdFailure::NotFound;
+    }
+
+    public function findByIds(array $ids): array|FindUsersByIdsFailure
+    {
+        if ($this->unavailable) {
+            return FindUsersByIdsFailure::DatabaseFailed;
+        }
+
+        return array_values(array_filter($this->users, static fn (User $user): bool => in_array($user->id, $ids, true)));
     }
 
     public function findByEmail(string $email): FindUserByEmailFailure|User
@@ -65,6 +76,11 @@ final class InMemoryUsers implements UserRepository
     public function all(): AllUsersFailure|array
     {
         return $this->unavailable ? AllUsersFailure::DatabaseFailed : array_values($this->users);
+    }
+
+    public function byIds(array $ids): array|UsersByIdsFailure
+    {
+        return $this->unavailable ? UsersByIdsFailure::DatabaseFailed : array_values(array_intersect_key($this->users, array_flip($ids)));
     }
 
     public function administrators(): AdministratorsFailure|array

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Access\Domain\Extensions\HasMemberFailure;
+use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Model\User;
 use Kcms\Features\Access\Domain\Ports\AddUserFailure;
 use Kcms\Features\Access\Domain\Ports\AdministratorsFailure;
@@ -14,7 +16,9 @@ use Kcms\Features\Access\Domain\Ports\ChangeBlockedAtFailure;
 use Kcms\Features\Access\Domain\Ports\CountUsersFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByEmailFailure;
 use Kcms\Features\Access\Domain\Ports\FindUserByIdFailure;
+use Kcms\Features\Access\Domain\Ports\FindUsersByIdsFailure;
 use Kcms\Features\Access\Domain\Ports\UserRepository;
+use Kcms\Features\Access\Domain\Ports\UsersByIdsFailure;
 
 /**
  * Creates and administers accounts: the first administrator, which the
@@ -29,6 +33,7 @@ final readonly class AccountService
         private PasswordHasher $hasher,
         private Clock $clock,
         private LastAdministratorRule $lastAdministrator,
+        private ?MemberLink $memberLink = null,
     ) {}
 
     #[\NoDiscard]
@@ -118,6 +123,29 @@ final readonly class AccountService
     }
 
     /**
+     * The display names of the accounts with these IDs. IDs without an
+     * account, such as those of deleted accounts, are left out.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, string>|DisplayNamesFailure the names by user ID
+     */
+    #[\NoDiscard]
+    public function displayNames(array $ids): array|DisplayNamesFailure
+    {
+        $users = $this->users->findByIds(array_values(array_unique($ids)));
+        if ($users instanceof FindUsersByIdsFailure) {
+            return DisplayNamesFailure::DatabaseFailed;
+        }
+        $names = [];
+        foreach ($users as $user) {
+            $names[$user->id] = $user->displayName;
+        }
+
+        return $names;
+    }
+
+    /**
      * @return list<User>|UsersFailure
      */
     #[\NoDiscard]
@@ -129,8 +157,35 @@ final readonly class AccountService
     }
 
     /**
+     * The login addresses of the accounts, blocked or not, by account ID;
+     * unknown IDs are left out.
+     *
+     * @param list<string> $userIds
+     *
+     * @return array<string, string>|LoginAddressesFailure
+     */
+    #[\NoDiscard]
+    public function loginAddresses(array $userIds): array|LoginAddressesFailure
+    {
+        if ([] === $userIds) {
+            return [];
+        }
+        $users = $this->users->byIds(array_values(array_unique($userIds)));
+        if ($users instanceof UsersByIdsFailure) {
+            return LoginAddressesFailure::DatabaseFailed;
+        }
+        $addresses = [];
+        foreach ($users as $user) {
+            $addresses[$user->id] = $user->email;
+        }
+
+        return $addresses;
+    }
+
+    /**
      * Makes the account an administrator or takes that away. Setting it
-     * again keeps the original time. Nobody changes their own.
+     * again keeps the original time. Nobody changes their own. An active
+     * account without a member stays an administrator (PRD 005).
      *
      * @param bool $own whether the account is the caller's
      */
@@ -158,6 +213,15 @@ final readonly class AccountService
             if (!$this->lastAdministrator->allowsLosingAdministration($userId, $administrators)) {
                 return SetAdministratorFailure::LastAdministrator;
             }
+            if (null === $user->blockedAt) {
+                $hasMember = $this->hasMember($userId);
+                if ($hasMember instanceof HasMemberFailure) {
+                    return SetAdministratorFailure::DatabaseFailed;
+                }
+                if (!$hasMember) {
+                    return SetAdministratorFailure::NoMember;
+                }
+            }
         }
 
         return $this->users->changeAdminAt($userId, $administrator ? $this->clock->now() : null) instanceof ChangeAdminAtFailure
@@ -167,7 +231,8 @@ final readonly class AccountService
 
     /**
      * Blocks or unblocks the account. A blocked account is anonymous from
-     * its next request on (ADR 030). Nobody changes their own.
+     * its next request on (ADR 030). Nobody changes their own. An account
+     * without a member is unblocked only as an administrator (PRD 005).
      *
      * @param bool $own whether the account is the caller's
      */
@@ -196,9 +261,28 @@ final readonly class AccountService
                 return SetBlockedFailure::LastAdministrator;
             }
         }
+        if (!$blocked && null === $user->adminAt) {
+            $hasMember = $this->hasMember($userId);
+            if ($hasMember instanceof HasMemberFailure) {
+                return SetBlockedFailure::DatabaseFailed;
+            }
+            if (!$hasMember) {
+                return SetBlockedFailure::NoMember;
+            }
+        }
 
         return $this->users->changeBlockedAt($userId, $blocked ? $this->clock->now() : null) instanceof ChangeBlockedAtFailure
             ? SetBlockedFailure::DatabaseFailed
             : null;
+    }
+
+    /**
+     * Whether a member is linked to the account. Without a feature that
+     * links them, no account has one.
+     */
+    #[\NoDiscard]
+    private function hasMember(string $userId): bool|HasMemberFailure
+    {
+        return $this->memberLink?->hasMember($userId) ?? false;
     }
 }

@@ -54,6 +54,7 @@ export type MailForm = {
   readonly username: string;
   readonly password: PasswordState;
   readonly senderAddress: string;
+  readonly batchSize: string;
   readonly headers: readonly HeaderRow[];
   readonly errors: {
     readonly host: FieldError;
@@ -61,6 +62,7 @@ export type MailForm = {
     readonly username: FieldError;
     readonly password: FieldError;
     readonly senderAddress: FieldError;
+    readonly batchSize: FieldError;
     readonly headers: "none" | "too-many";
   };
   readonly addHeader: ButtonState;
@@ -96,7 +98,12 @@ export type MailSettingsState = {
 /**
  * A field of the form that is edited as text.
  */
-export type MailTextField = "host" | "port" | "username" | "senderAddress";
+export type MailTextField =
+  | "host"
+  | "port"
+  | "username"
+  | "senderAddress"
+  | "batchSize";
 
 type Messages = (typeof systemMessages)["de-DE"]["mail"];
 
@@ -219,6 +226,15 @@ function form(form: MailForm, props: Props, messages: Messages): ReactNode {
           messages.senderAddressInvalid,
         )}
         onChange={(value) => props.onChange("senderAddress", value)}
+      />
+      <MolTextField
+        label={messages.batchSize}
+        value={form.batchSize}
+        hint={messages.batchSizeHint}
+        autoComplete="off"
+        isRequired={true}
+        error={fieldError(form.errors.batchSize, messages.batchSizeInvalid)}
+        onChange={(value) => props.onChange("batchSize", value)}
       />
       <AtomText text={messages.headers} font="label" element="h3" />
       <AtomText

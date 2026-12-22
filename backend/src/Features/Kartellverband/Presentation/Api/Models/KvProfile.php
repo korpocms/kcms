@@ -13,7 +13,6 @@ final readonly class KvProfile implements \JsonSerializable
 {
     public function __construct(
         public ?string $kvNumber,
-        public ?string $link,
         public bool $canEdit,
     ) {}
 
@@ -21,7 +20,6 @@ final readonly class KvProfile implements \JsonSerializable
     {
         $data = new \stdClass();
         $data->kvNumber = $this->kvNumber;
-        $data->link = $this->link;
         $data->canEdit = $this->canEdit;
 
         return $data;

@@ -22,6 +22,7 @@ use Kcms\Features\Access\Domain\PublicApi\IssuedPasswordLink;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
 use Kcms\Features\Access\Domain\PublicApi\LinkMailProblem;
+use Kcms\Features\Access\Domain\PublicApi\LoginAddressesDenied;
 use Kcms\Features\Access\Domain\PublicApi\PasswordLinkPurpose;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
@@ -500,6 +501,22 @@ final class AccessApiTest extends DatabaseTestCase
         }
 
         self::assertCount(3, $this->sendLog(), 'The fourth request is answered alike and sends nothing.');
+    }
+
+    public function testLoginAddressesAreReadByAccountId(): void
+    {
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $caraId = $this->createUser('cara@verein.example', 'Cara');
+        self::assertNull($this->facade([AccessPermission::AdministerUsers->value])->setBlocked($caraId, true));
+        $access = $this->facade([AccessPermission::ViewUsers->value]);
+
+        self::assertEquals(
+            [$benId => 'ben@verein.example', $caraId => 'cara@verein.example'],
+            $access->loginAddresses([$benId, $caraId, '00000000-0000-4000-8000-000000000000']),
+            'A blocked account keeps its address; unknown IDs are left out.',
+        );
+        self::assertSame([], $access->loginAddresses([]));
+        self::assertInstanceOf(LoginAddressesDenied::class, $this->facade([])->loginAddresses([$benId]));
     }
 
     public function testRepeatedResetRequestsFromOneClientAreThrottled(): void

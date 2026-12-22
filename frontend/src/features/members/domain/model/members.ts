@@ -143,12 +143,14 @@ export type Directory = {
 };
 
 /**
- * A member got a status on a day of the form YYYY-MM-DD.
+ * A member got a status on a day of the form YYYY-MM-DD. statusRank is
+ * the place of the status in the configured order, 0 first.
  */
 export type MemberStatusChange = {
   readonly memberId: string;
   readonly memberName: string;
   readonly statusName: string;
+  readonly statusRank: number;
   readonly since: string;
 };
 
@@ -209,9 +211,10 @@ export type MemberStatus = {
 
 /**
  * How a change ended: done, or refused by the server, for example because
- * a status change still uses a status.
+ * a status change still uses a status, or because the member's account
+ * may not lose its member (PRD 005).
  */
-export type ChangeOutcome = "done" | "refused";
+export type ChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
  * How saving ended: done with the ID of the saved one, or refused.

@@ -5,8 +5,10 @@ import {
   notFound,
   redirect,
 } from "@tanstack/react-router";
+import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { returnAddress } from "./addresses";
 import type { ColorSchemeStore } from "./color-scheme";
+import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
@@ -15,6 +17,7 @@ import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
+  ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -28,6 +31,7 @@ import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
+import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
@@ -52,6 +56,10 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may read the technical log: activity.log.read. */
+  readonly readsTechnicalLog: boolean;
+  /** Whether they may send Rundbriefe to members. */
+  readonly sendsCirculars: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -228,6 +236,26 @@ const eventRoute = createRoute({
   component: EventRoute,
 });
 
+/**
+ * The page of one semester: its Chargen, Ämter, status changes and Leib
+ * relations.
+ */
+const semesterRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/semesters/$semesterId",
+  component: SemesterRoute,
+});
+
+/**
+ * The page that writes a Rundbrief to the members of chosen statuses
+ * (PRD 010).
+ */
+const circularsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/circulars",
+  component: CircularsRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
@@ -245,8 +273,9 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, and registration requests (PRD 005, 006,
- * 007). Its start page is the member list.
+ * their Funktionsträger, events, registration requests, and the
+ * technical log (PRD 005, 006, 007, ADR 035). Its start page is the
+ * member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -283,6 +312,19 @@ const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
   component: ManageRegistrationsRoute,
+});
+
+/**
+ * The technical log (ADR 035). The API checks activity.log.read; the
+ * navigation only hides the entry from users without it. The filter is
+ * in the address, so a reload keeps it, going back restores the previous
+ * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
+ */
+const manageLogRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/log",
+  validateSearch: validateLogSearch,
+  component: ManageLogRoute,
 });
 
 /**
@@ -350,6 +392,8 @@ const routeTree = rootRoute.addChildren([
     directoryRoute,
     eventsRoute,
     eventRoute,
+    semesterRoute,
+    circularsRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
@@ -357,6 +401,7 @@ const routeTree = rootRoute.addChildren([
       manageMemberRoute,
       manageSemestersRoute,
       manageRegistrationsRoute,
+      manageLogRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,

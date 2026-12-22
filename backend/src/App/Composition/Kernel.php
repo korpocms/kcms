@@ -9,6 +9,7 @@ use Kcms\App\Presentation\ContentRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
+use Kcms\App\Workflows\AccessActivityUserNames;
 use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
@@ -19,7 +20,10 @@ use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
 use Kcms\App\Workflows\MembersBirthdaysDirectory;
+use Kcms\App\Workflows\MembersCircularAudience;
+use Kcms\App\Workflows\MembersCircularSender;
 use Kcms\App\Workflows\MembersMemberDirectory;
+use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
@@ -37,6 +41,7 @@ use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
+use Kcms\Core\Database\PublicApi\DatabaseLogReader;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
@@ -47,6 +52,7 @@ use Kcms\Core\Http\PublicApi\OriginCheck;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Http\PublicApi\UploadLimit;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\OpenLogFailure;
@@ -70,6 +76,10 @@ use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
+use Kcms\Features\Activity\Presentation\Api\ActivityApiEntry;
+use Kcms\Features\Activity\Presentation\Content\ActivityContentEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
 use Kcms\Features\Association\Domain\PublicApi\NameFailure;
@@ -79,6 +89,9 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
 use Kcms\Features\Bierfamilie\Presentation\Api\BierfamilieApiEntry;
 use Kcms\Features\Birthdays\Domain\PublicApi\BirthdaysFacade;
 use Kcms\Features\Birthdays\Presentation\Api\BirthdaysApiEntry;
+use Kcms\Features\Circulars\Domain\PublicApi\CircularsFacade;
+use Kcms\Features\Circulars\Domain\PublicApi\CircularsPermission;
+use Kcms\Features\Circulars\Presentation\Api\CircularsApiEntry;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
@@ -159,6 +172,8 @@ final class Kernel implements Entry
 
     private ?MembersFacade $members = null;
 
+    private ?CircularsFacade $circulars = null;
+
     private ?KartellverbandFacade $kartellverband = null;
 
     private ?BierfamilieFacade $bierfamilie = null;
@@ -170,6 +185,8 @@ final class Kernel implements Entry
     private ?RegistrationFacade $registration = null;
 
     private ?EventsFacade $events = null;
+
+    private ?ActivityFacade $activity = null;
 
     /**
      * @param array<string, string> $environment
@@ -548,6 +565,7 @@ final class Kernel implements Entry
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],
                 [new ArchivedPositionLock($semesters)],
+                new MembersMemberLink($members),
             );
             $this->accessResolved = true;
         }
@@ -741,6 +759,26 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Circulars facade, or null while no database is configured. It
+     * reads members and the writer through the Members and Access
+     * facades and sends through the mailer.
+     */
+    public function circulars(): ?CircularsFacade
+    {
+        $access = $this->access();
+        $members = $this->members();
+
+        return null === $access || null === $members ? null : $this->circulars ??= new CircularsFacade(
+            $this->security(),
+            new MembersCircularAudience($members, $access, $this->security()),
+            new MembersCircularSender($members, $access),
+            $this->mailer(),
+            $this->log()->channel('circulars'),
+            UploadLimit::current(),
+        );
+    }
+
+    /**
      * The Semesters facade, or null while no database is configured. It
      * gets its member names from the Members feature.
      */
@@ -773,6 +811,25 @@ final class Kernel implements Entry
             $this->security(),
             $this->log()->channel('events'),
             new SemestersSemesterCalendar($semesters, $this->security()),
+        );
+    }
+
+    /**
+     * The Activity facade, or null while no database is configured. It
+     * reads the log through the reader of the log table (ADR 035) and the
+     * names of the users who caused entries through the Access facade.
+     */
+    public function activity(): ?ActivityFacade
+    {
+        $persistence = $this->persistence();
+        $access = $this->access();
+
+        return null === $persistence || null === $access ? null : $this->activity ??= new ActivityFacade(
+            new DatabaseLogReader($persistence),
+            $this->security(),
+            $this->log()->channel('activity'),
+            new AccessActivityUserNames($access),
+            $this->clock,
         );
     }
 
@@ -912,7 +969,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1034,13 +1091,19 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade; none yet.
+     * facade. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
     private function contentEntries(): array
     {
-        return [];
+        $entries = [];
+        $activity = $this->activity();
+        if (null !== $activity) {
+            $entries[] = new ActivityContentEntry($activity);
+        }
+
+        return $entries;
     }
 
     private static function feedNotFound(): Response
@@ -1122,6 +1185,14 @@ final class Kernel implements Entry
         $events = $installed ? $this->events() : null;
         if (null !== $events) {
             $entries[] = new EventsApiEntry($events);
+        }
+        $activity = $installed ? $this->activity() : null;
+        if (null !== $activity) {
+            $entries[] = new ActivityApiEntry($activity);
+        }
+        $circulars = $installed ? $this->circulars() : null;
+        if (null !== $circulars) {
+            $entries[] = new CircularsApiEntry($circulars);
         }
 
         return $entries;

@@ -1,5 +1,6 @@
 /**
- * The text style of a text: its size, weight, and line height.
+ * The text style of a text: its size, weight, and line height. code sets
+ * an identifier or a short piece of code in the monospace font.
  */
 export type TextFontRole =
   | "display"
@@ -8,4 +9,5 @@ export type TextFontRole =
   | "body"
   | "body-small"
   | "label"
-  | "eyebrow";
+  | "eyebrow"
+  | "code";

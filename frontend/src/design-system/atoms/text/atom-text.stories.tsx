@@ -68,6 +68,19 @@ export const Eyebrow: Story = {
   play: async ({ canvas }) => expectInBothThemes(canvas, "Semesterprogramm"),
 };
 
+export const Code: Story = {
+  args: { font: "code", text: "9f3c2a71-4b8e-4d2a-a6f0-1c5e7b2d9a40" },
+  play: async ({ canvas }) => {
+    const elements = canvas.getAllByText(
+      "9f3c2a71-4b8e-4d2a-a6f0-1c5e7b2d9a40",
+    );
+    await expect(elements).toHaveLength(2);
+    for (const element of elements) {
+      await expect(getComputedStyle(element).fontFamily).toContain("monospace");
+    }
+  },
+};
+
 export const ColorDefault: Story = {
   args: { color: "default" },
 };

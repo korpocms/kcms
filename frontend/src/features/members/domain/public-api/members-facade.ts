@@ -22,12 +22,14 @@ export type MemberListEntry = {
  * the day of the first status change, YYYY-MM-DD.
  */
 /**
- * A member got a status on a day of the form YYYY-MM-DD.
+ * A member got a status on a day of the form YYYY-MM-DD. statusRank is
+ * the place of the status in the configured order, 0 first.
  */
 export type StatusChangeEntry = {
   readonly memberId: string;
   readonly memberName: string;
   readonly statusName: string;
+  readonly statusRank: number;
   readonly since: string;
 };
 
@@ -226,9 +228,10 @@ export type MemberFieldGroupView = {
 };
 
 /**
- * How a change ended: done, or refused by the server.
+ * How a change ended: done, or refused by the server, which names the
+ * refusal when the member's account may not lose its member (PRD 005).
  */
-export type MembersChangeOutcome = "done" | "refused";
+export type MembersChangeOutcome = "done" | "refused" | "account-needs-member";
 
 /**
  * How saving ended: done with the ID of the saved one, or refused.

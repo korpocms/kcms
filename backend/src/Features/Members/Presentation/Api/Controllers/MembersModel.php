@@ -151,6 +151,11 @@ final class MembersModel
         return Problem::businessError(MembersErrorCode::UnknownAccount->value, 'No account has this ID.');
     }
 
+    public static function accountNeedsMember(): Problem
+    {
+        return Problem::businessError(MembersErrorCode::AccountNeedsMember->value, 'Only administrators may use the CMS without a member.');
+    }
+
     public static function accountLinked(): Problem
     {
         return Problem::businessError(MembersErrorCode::AccountLinked->value, 'The account is linked to another member.');

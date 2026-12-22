@@ -142,11 +142,11 @@ final class MemberProfileTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, $this->members($this->admin())->saveDates($this->other, null, '2022-02-02'));
 
         self::assertEquals(
-            [new MemberStatusChange($this->own, 'Karl Profil', 'Profilstatus', '2020-01-01')],
+            [new MemberStatusChange($this->own, 'Karl Profil', 'Profilstatus', $this->profileStatusRank(), '2020-01-01')],
             $this->members($this->caller([]))->statusChangesBetween('2020-01-01', '2020-02-01'),
         );
         self::assertEquals(
-            [new MemberStatusChange($this->other, 'Kurt Profil', 'Profilstatus', '2020-01-02')],
+            [new MemberStatusChange($this->other, 'Kurt Profil', 'Profilstatus', $this->profileStatusRank(), '2020-01-02')],
             $this->members($this->caller(['members.view']))->statusChangesBetween('2020-01-02', '2020-01-03'),
         );
         $visitor = new Security(new NullLogger());
@@ -284,5 +284,20 @@ final class MemberProfileTest extends DatabaseTestCase
     private function members(Security $security): MembersFacade
     {
         return new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
+    }
+
+    /**
+     * How many statuses of the development database come before the
+     * test's status in the configured order.
+     */
+    private function profileStatusRank(): int
+    {
+        $rank = $this->persistence->connection()->fetchOne(
+            'SELECT COUNT(*) FROM members_status s JOIN members_status p ON p.id = ? WHERE (s.sort_order, s.display_name, s.id) < (p.sort_order, p.display_name, p.id)',
+            [$this->status],
+        );
+        self::assertIsNumeric($rank);
+
+        return (int) $rank;
     }
 }

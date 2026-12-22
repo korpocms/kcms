@@ -16,4 +16,11 @@ interface AccountDirectory
      */
     #[\NoDiscard]
     public function accounts(): AccountsFailure|array;
+
+    /**
+     * Whether the account must keep a member: it is active and no
+     * administrator (PRD 005). It checks no permission of the caller.
+     */
+    #[\NoDiscard]
+    public function needsMember(string $accountId): bool|NeedsMemberFailure;
 }

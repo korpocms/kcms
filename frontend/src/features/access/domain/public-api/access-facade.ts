@@ -142,7 +142,11 @@ export type AccessAccountDirectory = {
  * How a change of an account ended: done, refused because it is the last
  * active administrator, or refused for another reason.
  */
-export type AccountChangeResult = "done" | "last-administrator" | "refused";
+export type AccountChangeResult =
+  | "done"
+  | "last-administrator"
+  | "no-member"
+  | "refused";
 
 /**
  * What a password link is for: activation sets the first password of an

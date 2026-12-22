@@ -77,9 +77,9 @@ export function useKvSectionViewModel(
         return {
           kind: "loaded",
           number:
-            data.kvNumber === null || data.link === null
+            data.kvNumber === null
               ? { kind: "none" }
-              : { kind: "set", kvNumber: data.kvNumber, link: data.link },
+              : { kind: "set", kvNumber: data.kvNumber },
           isEditable: data.canEdit,
         };
       }

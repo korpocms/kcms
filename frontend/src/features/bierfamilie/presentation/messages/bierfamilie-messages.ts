@@ -1,8 +1,8 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
 
 /**
- * The texts of the Bierfamilie feature's profile section and Werdegang
- * entries.
+ * The texts of the Bierfamilie feature's profile section, Werdegang
+ * entries, and section on a semester's page.
  */
 export const bierfamilieMessages = defineCatalog({
   "de-DE": {
@@ -38,6 +38,14 @@ export const bierfamilieMessages = defineCatalog({
     werdegang: {
       leibfux: (name: string) => `Leibfux von ${name}`,
       leibbursch: (name: string) => `Leibbursch von ${name}`,
+    },
+    semester: {
+      title: "Neue Leibverhältnisse",
+      relation: (leibbursch: string, date: string) =>
+        `Leibfux von ${leibbursch} · ${date}`,
+      empty: "In diesem Semester gab es keine neuen Leibverhältnisse.",
+      loading: "Wird geladen …",
+      loadFailed: "Die Leibverhältnisse konnten nicht geladen werden.",
     },
     saved: "Der Leibbursch ist gespeichert.",
   },

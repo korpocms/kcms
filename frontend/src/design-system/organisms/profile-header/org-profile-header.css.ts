@@ -8,6 +8,11 @@ export const frame = style({
   gap: vars.space.stack.regular,
 });
 
+export const share = style({
+  alignSelf: "flex-start",
+  marginInlineStart: "auto",
+});
+
 export const card = style({
   alignSelf: "stretch",
   display: "flex",

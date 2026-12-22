@@ -23,6 +23,7 @@ export const appMessages = defineCatalog({
       home: "Übersicht",
       people: "Personen",
       events: "Veranstaltungen",
+      circulars: "Rundbrief",
       manage: "Verwaltung",
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
@@ -53,6 +54,7 @@ export const appMessages = defineCatalog({
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
+      log: "Protokoll",
     },
     configure: {
       statuses: "Mitgliedsstatus",
@@ -67,16 +69,17 @@ export const appMessages = defineCatalog({
         "Diese Einstellungen gelten für die ganze Installation und alle Mitglieder.",
     },
     home: {
-      title: (displayName: string): string => `Willkommen, ${displayName}`,
+      title: "Übersicht",
       message:
         "Was in deiner Verbindung im Semester passiert: Veranstaltungen, Statuswechsel, Bierfamilie und runde Geburtstage.",
-      period: "Zeitraum",
+      details: "Semesterdetails",
+      period: (from: string, to: string): string => `${from} – ${to}`,
+      since: (from: string): string => `Seit ${from}`,
+      showAll: "Öffnen",
+      chargen: "Chargen",
+      noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
       timeline: "Zeitstrahl",
       empty: "In diesem Semester ist noch nichts eingetragen.",
-      filter: "Filter",
-      show: "Anzeigen",
-      hide: "Ausblenden",
-      resetFilter: "Alle anzeigen",
       sourceEvents: "Veranstaltungen",
       sourceStatus: "Status",
       sourceBierfamilie: "Bierfamilie",
@@ -88,6 +91,15 @@ export const appMessages = defineCatalog({
         `${name} wird ${status}`,
       leib: (leibfux: string, leibbursch: string): string =>
         `${leibfux} wird Leibfux von ${leibbursch}`,
+    },
+    semester: {
+      period: (from: string, to: string): string => `${from} – ${to}`,
+      chargen: "Chargen",
+      aemter: "Ämter",
+      noChargen: "Für dieses Semester sind keine Chargen eingetragen.",
+      noAemter: "Für dieses Semester sind keine Ämter eingetragen.",
+      previous: (name: string): string => `‹ ${name}`,
+      next: (name: string): string => `${name} ›`,
     },
     failed: {
       title: "Das hat nicht geklappt",

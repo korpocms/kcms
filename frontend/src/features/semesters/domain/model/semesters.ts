@@ -58,6 +58,7 @@ export type MemberPosition = {
   readonly positionId: string;
   readonly positionName: string;
   readonly isCharge: boolean;
+  readonly isDischarged: boolean;
   readonly isCurrent: boolean;
 };
 

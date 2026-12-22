@@ -15,6 +15,7 @@ final readonly class StatusChangeFeedChangesItem implements \JsonSerializable
         public string $memberId,
         public string $memberName,
         public string $statusName,
+        public int $statusRank,
         public string $since,
     ) {}
 
@@ -24,6 +25,7 @@ final readonly class StatusChangeFeedChangesItem implements \JsonSerializable
         $data->memberId = $this->memberId;
         $data->memberName = $this->memberName;
         $data->statusName = $this->statusName;
+        $data->statusRank = $this->statusRank;
         $data->since = $this->since;
 
         return $data;

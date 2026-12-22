@@ -1,9 +1,11 @@
 import type { ComponentProps, ReactElement } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import {
   body,
@@ -12,6 +14,7 @@ import {
   line,
   list,
   filledMarkers,
+  meta,
   markers,
   nowBody,
   nowDot,
@@ -26,20 +29,25 @@ import type { LifelineToneRole } from "./roles/lifeline-tone-role.ts";
 /**
  * One step of a lifeline: when, what, an optional detail, where the step
  * comes from, such as Status or Bierfamilie, and whether it lasts until
- * today. With href the title links to it; isFilled fills the marker for
- * emphasis. The glyph is decoration; the title must say what happened.
+ * today. With dateHref the date links to it, such as the page of a
+ * semester; noteLabel adds a plain fact next to the title, such as that
+ * a Charge was discharged, in noteTone. isStruck crosses the title out,
+ * such as for something called off. isFilled fills the marker for emphasis. The glyph is decoration; the title must say what happened.
  */
 export type LifelineEntry = {
   readonly id: string;
   readonly date: string;
   readonly title: string;
-  readonly href?: string;
+  readonly dateHref?: string;
   readonly detail?: string;
   readonly source: string;
   readonly glyph: IconGlyph;
   readonly tone: LifelineToneRole;
   readonly isFilled?: boolean;
   readonly currentLabel?: string;
+  readonly noteLabel?: string;
+  readonly noteTone?: BadgeToneRole;
+  readonly isStruck?: boolean;
 };
 
 /**
@@ -96,19 +104,44 @@ export function OrgLifeline(props: {
                 <div className={line} />
               </div>
               <div className={body}>
-                <AtomText
-                  text={`${item.date} · ${item.source}`}
-                  font="body-small"
-                  color="muted"
-                />
+                {item.dateHref === undefined ? (
+                  <AtomText
+                    text={`${item.date} · ${item.source}`}
+                    font="body-small"
+                    color="muted"
+                  />
+                ) : (
+                  <div className={meta}>
+                    <AtomLink
+                      label={item.date}
+                      href={item.dateHref}
+                      appearance="quiet"
+                      trailing={
+                        <AtomIcon
+                          glyph={glyphs.chevronRight}
+                          size="s"
+                          color="inherit"
+                        />
+                      }
+                    />
+                    <AtomText
+                      text={` · ${item.source}`}
+                      font="body-small"
+                      color="muted"
+                    />
+                  </div>
+                )}
                 <div className={titleRow}>
-                  {item.href === undefined ? (
-                    <AtomText text={item.title} font="label" />
-                  ) : (
-                    <AtomLink label={item.title} href={item.href} />
-                  )}
+                  <AtomText
+                    text={item.title}
+                    font="label"
+                    isStruck={item.isStruck}
+                  />
                   {item.currentLabel !== undefined && (
                     <AtomBadge label={item.currentLabel} tone="success" />
+                  )}
+                  {item.noteLabel !== undefined && (
+                    <AtomBadge label={item.noteLabel} tone={item.noteTone} />
                   )}
                 </div>
                 {item.detail !== undefined && (

@@ -16,6 +16,7 @@ const moritz: LoadedProfile = {
     { label: "Bursch", tone: "primary" },
     { label: "Consenior WS 2026/27", tone: "success" },
   ],
+  birthday: "none",
   email: { kind: "text", text: "moritz.fischer@example.org" },
   mobile: { kind: "text", text: "+49 151 2345678" },
   phone: { kind: "empty" },
@@ -42,6 +43,7 @@ const moritz: LoadedProfile = {
       source: { kind: "status" },
       glyph: "first-status",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "b1",
@@ -51,6 +53,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Bierfamilie" },
       glyph: "leib",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "s2",
@@ -60,6 +63,7 @@ const moritz: LoadedProfile = {
       source: { kind: "status" },
       glyph: "status",
       isCurrent: true,
+      isDischarged: false,
     },
     {
       id: "p1",
@@ -69,6 +73,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Ämter" },
       glyph: "office",
       isCurrent: false,
+      isDischarged: false,
     },
     {
       id: "p2",
@@ -78,6 +83,7 @@ const moritz: LoadedProfile = {
       source: { kind: "named", text: "Chargen" },
       glyph: "charge",
       isCurrent: true,
+      isDischarged: false,
     },
   ],
   filter: [
@@ -129,7 +135,7 @@ const meta = preview.meta({
       />
     ),
     onBack: fn(),
-    onSaveContact: fn(),
+    onShare: fn(),
     onEdit: fn(),
     onDialogClose: fn(),
     onDialogSubmit: fn(),
@@ -158,16 +164,24 @@ export const Loaded = meta.story({
     await expect(canvas.getAllByText("Consenior")[0]).toBeVisible();
     await userEvent.click(
       canvas.getAllByRole("button", {
-        name: "Kontakt speichern",
+        name: "Teilen",
       })[0] as HTMLElement,
     );
-    await expect(args.onSaveContact).toHaveBeenCalledTimes(1);
+    await expect(args.onShare).toHaveBeenCalledTimes(1);
     await userEvent.click(
       canvas.getAllByRole("button", {
         name: "Zurück zu Personen",
       })[0] as HTMLElement,
     );
     await expect(args.onBack).toHaveBeenCalledTimes(1);
+  },
+});
+
+/** On the member's birthday a chip says so beside the status. */
+export const BirthdayToday = meta.story({
+  args: { state: { ...moritz, birthday: "today" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Hat heute Geburtstag")[0]).toBeVisible();
   },
 });
 

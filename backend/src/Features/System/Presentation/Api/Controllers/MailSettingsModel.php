@@ -27,6 +27,7 @@ final class MailSettingsModel
             $settings->passwordSet,
             $settings->senderAddress,
             array_map(static fn (MailHeaderEntry $header): MailHeader => new MailHeader($header->name, $header->value), $settings->headers),
+            $settings->batchSize,
         );
     }
 }
