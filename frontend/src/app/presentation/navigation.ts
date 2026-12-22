@@ -1,3 +1,4 @@
+import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
   NavigationListGroup,
   NavigationListItem,
@@ -95,7 +96,9 @@ export function withBadge<
  * what is set up once; each is a group that opens below its entry.
  * openRegistrations is the count of open registration requests the
  * management entry and the registrations show. shows tells whether the
- * user may use a page; a group without such a page is left out. The links
+ * user may use a page; a group without such a page is left out. The
+ * entries at the top carry the icon of their area, the pages of a group
+ * none. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -143,28 +146,45 @@ export function appNavigation(
     ...page(configureLabels.general, "/configuration/general"),
   ];
   return [
-    { label: labels.home, href: "/app/", isCurrent: isCurrent("/", false) },
+    {
+      label: labels.home,
+      href: "/app/",
+      glyph: glyphs.home,
+      isCurrent: isCurrent("/", false),
+    },
     {
       label: labels.people,
       href: "/app/people",
+      glyph: glyphs.people,
       isCurrent: isCurrent("/people", false),
     },
     {
       label: labels.events,
       href: "/app/events",
+      glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
     ...(manageItems.length === 0
       ? []
       : [
           withBadge(
-            { label: labels.manage, items: manageItems },
+            {
+              label: labels.manage,
+              glyph: glyphs.briefcase,
+              items: manageItems,
+            },
             openRegistrations,
             labels.manageOpen,
           ),
         ]),
     ...(configureItems.length === 0
       ? []
-      : [{ label: labels.configure, items: configureItems }]),
+      : [
+          {
+            label: labels.configure,
+            glyph: glyphs.sliders,
+            items: configureItems,
+          },
+        ]),
   ];
 }
