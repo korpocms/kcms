@@ -13,8 +13,8 @@ const meta = {
     weekdayNames: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
     today: "2026-12-22",
     holidays: new Map([
-      ["2026-12-25", "1. Weihnachtstag"],
-      ["2026-12-26", "2. Weihnachtstag"],
+      ["2026-12-25", "1. Weihnachtsfeiertag"],
+      ["2026-12-26", "2. Weihnachtsfeiertag"],
     ]),
     days: [
       {

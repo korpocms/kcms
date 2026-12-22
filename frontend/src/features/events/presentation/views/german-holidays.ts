@@ -1,21 +1,31 @@
 /**
- * A public holiday observed in all German states.
+ * A German public holiday, nationwide or in some states, or a day such
+ * as Christmas Eve that people treat like one.
  */
 export type GermanHoliday =
   | "newYear"
+  | "epiphany"
   | "goodFriday"
+  | "easterSunday"
   | "easterMonday"
   | "labourDay"
   | "ascension"
   | "whitMonday"
+  | "corpusChristi"
+  | "assumption"
   | "germanUnity"
+  | "reformationDay"
+  | "allSaints"
+  | "repentanceDay"
+  | "christmasEve"
   | "christmasDay"
-  | "boxingDay";
+  | "boxingDay"
+  | "newYearsEve";
 
 /**
- * The nationwide German public holidays of a year, by date YYYY-MM-DD.
+ * The German holidays of a year, by date YYYY-MM-DD, without saying
+ * where each applies.
  */
-// ponytail: nationwide only; state holidays (Fronleichnam, Reformationstag, …) need the association's state.
 export function germanHolidays(
   year: number,
 ): ReadonlyMap<string, GermanHoliday> {
@@ -26,14 +36,23 @@ export function germanHolidays(
     isoDate(new Date(Date.UTC(year, month - 1, day)));
   return new Map<string, GermanHoliday>([
     [fixed(1, 1), "newYear"],
+    [fixed(1, 6), "epiphany"],
     [fromEaster(-2), "goodFriday"],
+    [fromEaster(0), "easterSunday"],
     [fromEaster(1), "easterMonday"],
     [fixed(5, 1), "labourDay"],
     [fromEaster(39), "ascension"],
     [fromEaster(50), "whitMonday"],
+    [fromEaster(60), "corpusChristi"],
+    [fixed(8, 15), "assumption"],
     [fixed(10, 3), "germanUnity"],
+    [fixed(10, 31), "reformationDay"],
+    [fixed(11, 1), "allSaints"],
+    [repentanceDay(year), "repentanceDay"],
+    [fixed(12, 24), "christmasEve"],
     [fixed(12, 25), "christmasDay"],
     [fixed(12, 26), "boxingDay"],
+    [fixed(12, 31), "newYearsEve"],
   ]);
 }
 
@@ -54,6 +73,14 @@ function easterSunday(year: number): Date {
   const month = Math.floor((h + l - 7 * m + 114) / 31);
   const day = ((h + l - 7 * m + 114) % 31) + 1;
   return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** Buß- und Bettag: the last Wednesday before 23 November. */
+function repentanceDay(year: number): string {
+  const wednesday = 3;
+  const day = new Date(Date.UTC(year, 10, 22));
+  const back = (day.getUTCDay() - wednesday + 7) % 7;
+  return isoDate(new Date(Date.UTC(year, 10, 22 - back)));
 }
 
 function isoDate(date: Date): string {

@@ -66,7 +66,8 @@ export const dayHead = style({
 
 export const holidayName = style({
   minWidth: 0,
-  overflowWrap: "anywhere",
+  overflowWrap: "break-word",
+  hyphens: "auto",
 });
 
 export const today = style({
