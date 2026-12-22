@@ -125,3 +125,33 @@ export const AutoCompleteCurrentPassword: Story = {
     }
   },
 };
+
+export const WithSuggestions: Story = {
+  args: {
+    label: "Dresscode",
+    value: "Kleines Couleur",
+    suggestions: ["Zivil", "Kleines Couleur", "Vollcouleur"],
+  },
+  play: async ({ canvas }) => {
+    for (const input of canvas.getAllByRole("combobox", {
+      name: "Dresscode",
+    })) {
+      await expect(input).toHaveValue("Kleines Couleur");
+    }
+  },
+};
+
+export const Multiline: Story = {
+  args: {
+    label: "Beschreibung",
+    value: "Traditionelle Kneipe zum Jahresende.\nAnschließend Ausklang.",
+    isMultiline: true,
+  },
+  play: async ({ args, canvas }) => {
+    const [area] = canvas.getAllByRole("textbox", { name: "Beschreibung" });
+    await expect(area.tagName).toBe("TEXTAREA");
+    await userEvent.type(area, "!");
+    await expect(args.onChange).toHaveBeenCalled();
+    area.blur();
+  },
+};

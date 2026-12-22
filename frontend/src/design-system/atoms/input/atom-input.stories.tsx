@@ -63,3 +63,18 @@ export const Focused: Story = {
     await expect(input).toHaveFocus();
   },
 };
+
+export const WithSuggestions: Story = {
+  render: () => (
+    <TextField aria-label="Dresscode">
+      <AtomInput suggestions={["Zivil", "Kleines Couleur", "Vollcouleur"]} />
+    </TextField>
+  ),
+  play: async ({ canvas }) => {
+    for (const input of canvas.getAllByRole("combobox", {
+      name: "Dresscode",
+    })) {
+      await expect(input).toHaveAttribute("list");
+    }
+  },
+};
