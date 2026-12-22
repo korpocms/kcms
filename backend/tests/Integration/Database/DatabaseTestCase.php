@@ -29,14 +29,20 @@ abstract class DatabaseTestCase extends TestCase
      */
     private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_login_attempt', 'access_group_permission', 'registration_request'];
 
+    /**
+     * Prefix of the tables that hold the set-aside rows during a test.
+     */
+    private const string ASIDE_PREFIX = 'integration_aside_';
+
+    private const string ACCESS_LOCK = 'kcms_integration_access_rows';
+
     private const string TEST_STATUS = 'test-status-of-new-members';
 
     protected Persistence $persistence;
 
     private bool $usesTestStatus = false;
 
-    /** @var array<string, list<array<string, mixed>>> */
-    private array $accessRows = [];
+    private bool $accessRowsAside = false;
 
     protected function setUp(): void
     {
@@ -103,13 +109,24 @@ abstract class DatabaseTestCase extends TestCase
      * Removes the users, sessions, and login attempts of the development
      * database for the test and keeps them for restoreAccessRows(), so a
      * test can start without users and the developer's account survives.
+     * The rows survive an interrupted run, and a second run at the same
+     * time waits until this one has restored them.
      */
     protected function setAsideAccessRows(): void
     {
         $connection = $this->persistence->connection();
-        $this->accessRows = [];
+        // Without the lock, a parallel run would set aside the rows this run already emptied.
+        $locked = $connection->fetchOne('SELECT GET_LOCK(?, 600)', [self::ACCESS_LOCK]);
+        if (!is_numeric($locked) || 1 !== (int) $locked) {
+            self::fail('Another integration test run kept the users set aside for 10 minutes.');
+        }
+        $this->accessRowsAside = true;
         foreach (self::ACCESS_TABLES as $table) {
-            $this->accessRows[$table] = $connection->fetchAllAssociative('SELECT * FROM '.$table);
+            // A backup that already exists was left by an interrupted run: it holds
+            // the developer's rows, and the table holds that run's test rows.
+            if (!$this->tableExists(self::ASIDE_PREFIX.$table)) {
+                $connection->executeStatement('CREATE TABLE '.self::ASIDE_PREFIX.$table.' AS SELECT * FROM '.$table);
+            }
         }
         $this->deleteAccessRows();
     }
@@ -119,14 +136,19 @@ abstract class DatabaseTestCase extends TestCase
      */
     protected function restoreAccessRows(): void
     {
+        if (!$this->accessRowsAside) {
+            return;
+        }
         $this->deleteAccessRows();
         $connection = $this->persistence->connection();
-        foreach ($this->accessRows as $table => $rows) {
-            foreach ($rows as $row) {
-                $connection->insert($table, $row);
-            }
+        foreach (self::ACCESS_TABLES as $table) {
+            $connection->executeStatement('INSERT INTO '.$table.' SELECT * FROM '.self::ASIDE_PREFIX.$table);
         }
-        $this->accessRows = [];
+        foreach (self::ACCESS_TABLES as $table) {
+            $connection->executeStatement('DROP TABLE '.self::ASIDE_PREFIX.$table);
+        }
+        $connection->executeStatement('DO RELEASE_LOCK(?)', [self::ACCESS_LOCK]);
+        $this->accessRowsAside = false;
     }
 
     private function deleteAccessRows(): void
