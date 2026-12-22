@@ -43,6 +43,7 @@ final class SemesterBoundariesTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $settings = $this->semesters()->settings();
         self::assertInstanceOf(SemestersSettingsView::class, $settings);
         $this->savedHandoverDays = $settings->handoverDays;
