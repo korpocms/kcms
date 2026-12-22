@@ -233,7 +233,7 @@ final class EventsFacade
     #[\NoDiscard]
     public function obligations(): array|ObligationsFailure
     {
-        $denied = $this->security->require(EventsPermission::Manage);
+        $denied = $this->security->require(EventsPermission::InternalView);
         if (null !== $denied) {
             return new ObligationsDenied($denied->principalIsAnonymous);
         }

@@ -172,7 +172,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the Verbindlichkeiten.
-     * @description Every Verbindlichkeit by sort order and name. Needs events.manage.
+     * @description Every Verbindlichkeit by sort order and name. Needs events.internal.view.
      */
     readonly post: operations["v1/events.obligations.list"];
     readonly delete?: never;
