@@ -70,6 +70,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
+    onDetailClose: fn(),
     onFilterChange: fn(),
     onReviewOpenChange: fn(),
     onDecisionChange: fn(),

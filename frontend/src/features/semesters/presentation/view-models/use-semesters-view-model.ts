@@ -154,6 +154,10 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       setSelectedId(id);
       change.clearNotice();
     },
+    onDetailClose: () => {
+      setSelectedId(undefined);
+      change.clearNotice();
+    },
     onCreate: () => {
       setForm(EMPTY_FORM);
       open({ kind: "create" });

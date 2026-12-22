@@ -197,6 +197,7 @@ type Messages = (typeof semestersMessages)["de-DE"];
 type Props = {
   state: SemestersState;
   onSelect: (id: string) => void;
+  onDetailClose: () => void;
   onFilterChange: (filter: SemesterFilter) => void;
   onCreate: () => void;
   onEdit: () => void;
@@ -249,6 +250,16 @@ export function SemestersView(props: Props): ReactElement {
         <>
           {pageNotice(props.state, messages)}
           {detail(props, messages, period)}
+        </>
+      }
+      narrowPanel={{
+        isOpen: props.state.selectedId !== undefined,
+        title: messages.semesters.title,
+        closeLabel: messages.semesters.backToList,
+        onClose: props.onDetailClose,
+      }}
+      overlays={
+        <>
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>

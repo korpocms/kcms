@@ -126,6 +126,7 @@ export const membersMessages = defineCatalog({
     },
     members: {
       list: "Mitglieder",
+      backToList: "Zurück zu den Mitgliedern",
       description:
         "Stammdaten, Statusverlauf und Benutzerkonto der Mitglieder.",
       empty: "Noch keine Mitglieder.",
