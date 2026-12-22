@@ -157,6 +157,21 @@ final readonly class Request
         };
     }
 
+    /**
+     * Whether the query string has the parameter, with or without a value,
+     * such as "download" in "?download" or "?download=1".
+     */
+    public function hasQueryParameter(string $name): bool
+    {
+        foreach (explode('&', $this->query) as $pair) {
+            if ('' !== $pair && rawurldecode(str_replace('+', ' ', explode('=', $pair, 2)[0])) === $name) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function header(string $name): ?string
     {
         return $this->headers[strtolower($name)] ?? null;
