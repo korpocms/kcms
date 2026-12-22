@@ -12,6 +12,11 @@
 -- them the Damenflor and Verkehrsgäste, which do not count as member, a
 -- Bursch who left, and an Alter Herr who died.
 --
+-- Finally adds events (PRD 007): public and internal ones, a weekly
+-- Stammtisch with a skipped date, a cancelled one, and one at 20:15 c.t.
+-- Fuxen, Burschen, Inaktive Burschen, and Alte Herren may see internal
+-- events; the Senior may manage them.
+--
 -- The statuses Fux and Bursch, the positions Senior and Fuchsmajor, and a
 -- semester that includes today are reused by name or date if they exist.
 -- Running it again changes nothing.
@@ -192,3 +197,37 @@ INSERT IGNORE INTO members_member_status (id, member_id, status_id, since) VALUE
 -- A Bursch who left and an Alter Herr who died.
 UPDATE members_member SET left_at = '2023-10-01' WHERE id = '5a3e0000-0000-4000-8001-000000000108' AND left_at IS NULL;
 UPDATE members_member SET died_at = '2024-03-12' WHERE id = '5a3e0000-0000-4000-8001-000000000114' AND died_at IS NULL;
+
+-- Events around today, in Berlin time, stored in UTC (ADR 038). The
+-- Verbindlichkeiten are those a new installation starts with.
+SET @io = '0b11a700-0000-4000-8000-000000000001';
+SET @o = '0b11a700-0000-4000-8000-000000000002';
+SET @ho = '0b11a700-0000-4000-8000-000000000003';
+SET @kneipe = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 10 DAY, '20:15:00'), 'Europe/Berlin', 'UTC');
+SET @stammtisch = CONVERT_TZ(TIMESTAMP(CURDATE() - INTERVAL 14 DAY, '20:00:00'), 'Europe/Berlin', 'UTC');
+SET @vortrag = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '19:30:00'), 'Europe/Berlin', 'UTC');
+SET @convent = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 5 DAY, '20:00:00'), 'Europe/Berlin', 'UTC');
+SET @ausflug = CONVERT_TZ(TIMESTAMP(CURDATE() + INTERVAL 20 DAY, '10:00:00'), 'Europe/Berlin', 'UTC');
+
+INSERT IGNORE INTO events_event (id, title, description, location_name, address, dress_code, starts_at, ends_at, all_day, is_public, obligation_id, slug,
+    cancelled_at, repeat_frequency, repeat_interval, repeat_until, sequence, created_at, updated_at) VALUES
+    ('5a3e0000-0000-4000-8002-000000000001', 'Weihnachtskneipe', 'Mit Damen und Gästen.', 'Kneipsaal', '', 'Vollwichs', @kneipe, @kneipe + INTERVAL 4 HOUR, 0, 1, @ho,
+        CONCAT(DATE(@kneipe), '-weihnachtskneipe'), NULL, NULL, NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000002', 'Stammtisch', '', 'Zum Löwen', 'Marktplatz 1, 12345 Musterstadt', '', @stammtisch, @stammtisch + INTERVAL 3 HOUR, 0, 0, @io,
+        CONCAT(DATE(@stammtisch), '-stammtisch'), NULL, 'weekly', 1, CURDATE() + INTERVAL 8 WEEK, 1, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000003', 'Vortrag: Geschichte der Verbindung', 'Ein Alter Herr erzählt.', 'Bibliothek', '', '', @vortrag, @vortrag + INTERVAL 2 HOUR, 0, 1, @o,
+        CONCAT(DATE(@vortrag), '-vortrag-geschichte-der-verbindung'), NULL, NULL, NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000004', 'Convent', '', 'Conventsraum', '', 'Couleur', @convent, @convent + INTERVAL 2 HOUR, 0, 0, @ho,
+        CONCAT(DATE(@convent), '-convent'), @now, NULL, NULL, NULL, 1, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000005', 'Stiftungsfest', 'Drei Tage Fest.', '', '', '', CURDATE() + INTERVAL 30 DAY, CURDATE() + INTERVAL 32 DAY, 1, 1, @ho,
+        CONCAT(CURDATE() + INTERVAL 30 DAY, '-stiftungsfest'), NULL, NULL, NULL, NULL, 0, @now, @now),
+    ('5a3e0000-0000-4000-8002-000000000006', 'Wanderung', 'Treffpunkt am Haus.', '', '', 'Wanderschuhe', @ausflug, @ausflug + INTERVAL 6 HOUR, 0, 0, @io,
+        CONCAT(DATE(@ausflug), '-wanderung'), NULL, NULL, NULL, NULL, 0, @now, @now);
+
+-- The Stammtisch skips the coming week.
+INSERT IGNORE INTO events_skip (event_id, skipped_on) VALUES
+    ('5a3e0000-0000-4000-8002-000000000002', CURDATE() + INTERVAL 7 DAY);
+
+INSERT IGNORE INTO access_group_permission (group_ref, permission)
+SELECT CONCAT('members.status:', id), 'events.view' FROM members_status WHERE id IN (@fux, @bursch, @ib, @ah);
+INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'events.manage');
