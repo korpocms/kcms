@@ -37,15 +37,15 @@ const meta = preview.meta({
 
 export const Shown = meta.story({
   play: async ({ args, canvas }) => {
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Link kopieren" }),
-    );
+    const [copy] = canvas.getAllByRole("button", { name: "Link kopieren" });
+    await userEvent.click(copy);
     await expect(args.onCopy).toHaveBeenCalledWith(
       "https://verbindung.example/feeds/3q2-example-token.ics",
     );
-    await expect(
-      canvas.getByRole("link", { name: "In Kalender-App öffnen" }),
-    ).toHaveAttribute(
+    const [open] = canvas.getAllByRole("link", {
+      name: "In Kalender-App öffnen",
+    });
+    await expect(open).toHaveAttribute(
       "href",
       "webcal://verbindung.example/feeds/3q2-example-token.ics",
     );
