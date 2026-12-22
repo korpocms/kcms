@@ -79,7 +79,8 @@ Adopt option 2.
     as an upload takes `multipart/form-data` instead: a part `meta` with
     the JSON object of its request and a part `file` with the bytes,
     such as `files.upload` (ADR 040). Every other operation refuses
-    multipart bodies with `400`. A file larger than the host's limit
+    multipart bodies with `415`, and an upload refuses any other body
+    with `415`, before its controller runs. A file larger than the host's limit
     answers `413`. The response stays a JSON object.
 -   Feature and operation names are lower camel case, separated by dots.
 -   Plugin operations are mounted under the plugin's ID as ADR 011
@@ -111,12 +112,13 @@ HTTP status codes describe technical outcomes:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | The body is not valid JSON or does not match the request schema, or is multipart for an operation that is not an upload. |
+| `400` | The body is not valid JSON or does not match the request schema. |
 | `401` | The operation needs a session and there is none. |
 | `403` | The principal lacks the permission for the operation (ADR 027) or the `Origin` check fails (ADR 030). A record the caller may not see answers like a missing one instead (ADR 039). |
 | `404` | The operation or its version does not exist. |
 | `405` | The method is not `POST`. |
 | `413` | The body is too large. |
+| `415` | The body is multipart for an operation that is not an upload, or not multipart for an upload. |
 | `422` | A business error; see below. |
 | `429` | The request is throttled. |
 | `500` | An unexpected error. |
@@ -239,7 +241,9 @@ rendered by PHP without the API.
                           for operations marked
                           as uploads; deliver
                           files through
-                          /content/ (ADR 041)
+                          /content/ (ADR 041);
+                          answer a body of the
+                          wrong type with `415`
   2026-12-22              Answer hidden records   Project stakeholders
                           like missing ones (ADR
                           039)
