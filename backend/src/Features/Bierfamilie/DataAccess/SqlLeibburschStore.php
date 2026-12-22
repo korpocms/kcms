@@ -12,6 +12,7 @@ use Kcms\Features\Bierfamilie\Domain\Model\LeibburschLink;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteLinkFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteMemberLinksFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LeibburschStore;
+use Kcms\Features\Bierfamilie\Domain\Ports\LinksBetweenFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LinksOfFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\SaveLinkFailure;
 use Psr\Log\LoggerInterface;
@@ -41,6 +42,23 @@ final readonly class SqlLeibburschStore implements LeibburschStore
             $this->logger->error('Bierfamilie of a member not read', ['failure' => $rows]);
 
             return LinksOfFailure::DatabaseFailed;
+        }
+
+        return array_map(self::linkOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function linksBetween(string $from, string $to): array|LinksBetweenFailure
+    {
+        $rows = $this->persistence->fetchAll(
+            'SELECT member_ref, leibbursch_ref, since FROM bierfamilie_leibbursch
+            WHERE since >= ? AND since < ? ORDER BY since, member_ref',
+            [$from, $to],
+        );
+        if ($rows instanceof FetchAllFailure) {
+            $this->logger->error('Leibbursch links not read', ['failure' => $rows]);
+
+            return LinksBetweenFailure::DatabaseFailed;
         }
 
         return array_map(self::linkOf(...), $rows);

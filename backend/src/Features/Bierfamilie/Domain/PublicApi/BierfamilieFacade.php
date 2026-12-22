@@ -16,6 +16,7 @@ use Kcms\Features\Bierfamilie\Domain\Internal\Assembly\BierfamilieAssembly;
 use Kcms\Features\Bierfamilie\Domain\Internal\FamilyOfFailure;
 use Kcms\Features\Bierfamilie\Domain\Internal\ForgetFailure;
 use Kcms\Features\Bierfamilie\Domain\Internal\LinkFailure;
+use Kcms\Features\Bierfamilie\Domain\Internal\LinksBetweenFailure as ServiceLinksBetweenFailure;
 use Kcms\Features\Bierfamilie\Domain\Internal\OwnMember;
 use Psr\Log\LoggerInterface;
 
@@ -137,6 +138,46 @@ final class BierfamilieFacade
             static fn (DirectoryMember $member): LeibburschChoice => new LeibburschChoice($member->id, $member->name),
             $members,
         );
+    }
+
+    /**
+     * The links that began from from to before to, each YYYY-MM-DD,
+     * oldest first, such as for a timeline of the association. Needs
+     * bierfamilie.view. Links to members the directory does not name are
+     * left out (ADR 039).
+     *
+     * @return LinksBetweenFailure|list<LinkView>
+     */
+    #[\NoDiscard]
+    public function linksBetween(string $from, string $to): array|LinksBetweenFailure
+    {
+        $denied = $this->security->require(BierfamiliePermission::View);
+        if (null !== $denied) {
+            return new LinksBetweenDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new LinksBetweenDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => LinksBetweenUnavailable::MembersUnavailable,
+            };
+        }
+        $links = $this->assembly()->families()->linksBetween($from, $to);
+        if ($links instanceof ServiceLinksBetweenFailure) {
+            return LinksBetweenUnavailable::DatabaseFailed;
+        }
+        $names = [];
+        foreach ($members as $member) {
+            $names[$member->id] = $member->name;
+        }
+        $views = [];
+        foreach ($links as $link) {
+            if (isset($names[$link->memberRef], $names[$link->leibburschRef])) {
+                $views[] = new LinkView($link->memberRef, $names[$link->memberRef], $link->leibburschRef, $names[$link->leibburschRef], $link->since);
+            }
+        }
+
+        return $views;
     }
 
     /**

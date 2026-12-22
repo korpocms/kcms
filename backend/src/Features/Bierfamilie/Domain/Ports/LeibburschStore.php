@@ -17,6 +17,15 @@ interface LeibburschStore
     #[\NoDiscard]
     public function linksOf(string $memberRef): array|LinksOfFailure;
 
+    /**
+     * The links that began from from to before to, each YYYY-MM-DD,
+     * oldest first.
+     *
+     * @return LinksBetweenFailure|list<LeibburschLink>
+     */
+    #[\NoDiscard]
+    public function linksBetween(string $from, string $to): array|LinksBetweenFailure;
+
     #[\NoDiscard]
     public function save(LeibburschLink $link): ?SaveLinkFailure;
 

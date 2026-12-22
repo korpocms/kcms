@@ -14,6 +14,8 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieView;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\LeibburschChoice;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\LinksBetweenDenied;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\LinkView;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\RelativeView;
@@ -135,6 +137,20 @@ final class BierfamilieTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveDates($this->other, null, '2020-01-01'));
         self::assertSame(ProfileRefused::UnknownMember, $viewer->profile($this->other), 'Who died needs members.view.');
         self::assertInstanceOf(BierfamilieView::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view', 'members.view'], null)->profile($this->other));
+    }
+
+    public function testTheLinksOfARangeNameBothMembers(): void
+    {
+        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
+        self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->other, $this->leibbursch, '1900-11-11'));
+        self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->own, $this->leibbursch, '1901-05-01'));
+
+        self::assertEquals(
+            [new LinkView($this->own, 'Fritz Fux', $this->leibbursch, 'Bernd Bursch', '1901-05-01')],
+            $verwaltung->linksBetween('1901-04-01', '1901-10-01'),
+        );
+        self::assertSame([], $verwaltung->linksBetween('1901-05-02', '1901-10-01'), 'The range ends before to.');
+        self::assertInstanceOf(LinksBetweenDenied::class, $this->bierfamilie(['bierfamilie.own.view'], $this->own)->linksBetween('1901-04-01', '1901-10-01'));
     }
 
     public function testTheLinksFormNoCycle(): void

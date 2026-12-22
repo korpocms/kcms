@@ -91,6 +91,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+  /v1/bierfamilie.links.list:
+    post:
+      operationId: v1/bierfamilie.links.list
+      summary: List the Leibbursch links that began in a range.
+      description: >-
+        Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkRange"
+      responses:
+        "200":
+          description: The links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -211,6 +236,50 @@ components:
         - leibbursch
         - leibfuechse
         - canEditLeibbursch
+      additionalProperties: false
+    LinkRange:
+      type: object
+      description: The days from from to before to.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+      required:
+        - from
+        - to
+      additionalProperties: false
+    LinkList:
+      type: object
+      description: Leibfüchse and the Leibbursch each named, with the day the link began.
+      properties:
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              leibfuxId:
+                type: string
+              leibfuxName:
+                type: string
+              leibburschId:
+                type: string
+              leibburschName:
+                type: string
+              since:
+                type: string
+                format: date
+            required:
+              - leibfuxId
+              - leibfuxName
+              - leibburschId
+              - leibburschName
+              - since
+            additionalProperties: false
+      required:
+        - links
       additionalProperties: false
     LeibburschChoiceList:
       type: object

@@ -61,6 +61,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/bierfamilie.links.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the Leibbursch links that began in a range.
+     * @description Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.view.
+     */
+    readonly post: operations["v1/bierfamilie.links.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -105,6 +125,24 @@ export interface components {
        * @description The day the link began; required with a Leibbursch.
        */
       readonly since: string | null;
+    };
+    /** @description Leibfüchse and the Leibbursch each named, with the day the link began. */
+    readonly LinkList: {
+      readonly links: readonly {
+        readonly leibfuxId: string;
+        readonly leibfuxName: string;
+        readonly leibburschId: string;
+        readonly leibburschName: string;
+        /** Format: date */
+        readonly since: string;
+      }[];
+    };
+    /** @description The days from from to before to. */
+    readonly LinkRange: {
+      /** Format: date */
+      readonly from: string;
+      /** Format: date */
+      readonly to: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -255,6 +293,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["LeibburschChoiceList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["BierfamilieForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/bierfamilie.links.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LinkRange"];
+      };
+    };
+    readonly responses: {
+      /** @description The links. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LinkList"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

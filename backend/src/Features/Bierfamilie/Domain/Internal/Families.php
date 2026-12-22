@@ -9,6 +9,7 @@ use Kcms\Features\Bierfamilie\Domain\Model\LeibburschLink;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteLinkFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\DeleteMemberLinksFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LeibburschStore;
+use Kcms\Features\Bierfamilie\Domain\Ports\LinksBetweenFailure as StoreLinksBetweenFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\LinksOfFailure;
 use Kcms\Features\Bierfamilie\Domain\Ports\SaveLinkFailure;
 
@@ -41,6 +42,20 @@ final readonly class Families
         }
 
         return new Family($leibbursch, $leibfuechse);
+    }
+
+    /**
+     * The links that began from from to before to, each YYYY-MM-DD,
+     * oldest first.
+     *
+     * @return LinksBetweenFailure|list<LeibburschLink>
+     */
+    #[\NoDiscard]
+    public function linksBetween(string $from, string $to): array|LinksBetweenFailure
+    {
+        $links = $this->store->linksBetween($from, $to);
+
+        return $links instanceof StoreLinksBetweenFailure ? LinksBetweenFailure::DatabaseFailed : $links;
     }
 
     /**

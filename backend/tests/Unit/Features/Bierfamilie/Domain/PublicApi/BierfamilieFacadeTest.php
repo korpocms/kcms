@@ -17,6 +17,8 @@ use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ChoicesUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ForgetMemberDenied;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\LinksBetweenDenied;
+use Kcms\Features\Bierfamilie\Domain\PublicApi\LinksBetweenUnavailable;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileRefused;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\ProfileUnavailable;
@@ -71,6 +73,8 @@ final class BierfamilieFacadeTest extends TestCase
 
         yield 'choices' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->choices()) instanceof ChoicesDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'linksBetween' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->linksBetween('2024-04-01', '2024-10-01')) instanceof LinksBetweenDenied ? $denied->principalIsAnonymous : null];
+
         yield 'forgetMember' => [static fn (BierfamilieFacade $facade): ?bool => ($denied = $facade->forgetMember('m-1')) instanceof ForgetMemberDenied ? $denied->principalIsAnonymous : null];
     }
 
@@ -79,6 +83,7 @@ final class BierfamilieFacadeTest extends TestCase
         $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-1', 'Karl'), new DirectoryMember('m-2', 'Kurt')]);
 
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
+        self::assertSame(LinksBetweenUnavailable::DatabaseFailed, $facade->linksBetween('2024-04-01', '2024-10-01'));
         self::assertSame(SetLeibburschRefused::DatabaseFailed, $facade->setLeibbursch('m-1', 'm-2', '2024-05-01'));
         self::assertSame(SetLeibburschRefused::MissingSince, $facade->setLeibbursch('m-1', 'm-2', null), 'The input is checked before the database.');
         self::assertSame(SetLeibburschRefused::SelfAsLeibbursch, $facade->setLeibbursch('m-1', 'm-1', '2024-05-01'));
