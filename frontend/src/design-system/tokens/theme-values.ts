@@ -123,6 +123,8 @@ export type ThemeValues = {
     readonly interaction: {
       readonly compact: string;
       readonly regular: string;
+      /** The least height of a control pressed with a finger, such as on a phone. */
+      readonly touch: string;
     };
     readonly content: {
       /** The widest a block of running text should be, to stay readable. */
@@ -225,7 +227,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
   focus: { width: borderWidth[2], offset: borderWidth[2] },
   size: {
     icon: { s: size[16], m: size[20], l: size[24] },
-    interaction: { compact: size[32], regular: size[36] },
+    interaction: { compact: size[32], regular: size[36], touch: size[44] },
     content: {
       narrow: size[400],
       regular: size[768],
