@@ -44,7 +44,13 @@ export const appMessages = defineCatalog({
     },
     home: {
       title: (displayName: string): string => `Willkommen, ${displayName}`,
-      message: "Hier erscheinen bald die Bereiche deiner Verbindung.",
+      message: "Termine und Geburtstage deiner Verbindung im Semester.",
+      semester: "Semester",
+      timeline: "Termine und Geburtstage",
+      notRegistered: "nicht angemeldet",
+      subscribeBirthdays: "Geburtstage abonnieren",
+      birthday: (age: number, name: string): string =>
+        `${age}. Geburtstag von ${name}`,
     },
     failed: {
       title: "Das hat nicht geklappt",
