@@ -35,8 +35,7 @@ export type NavigationListGroup = {
 };
 
 /**
- * The links to the areas of an app: one below the other in a sidebar,
- * in a row that wraps when wider. The list is named by its label for
+ * The links to the areas of an app, one below the other. The list is named by its label for
  * assistive technology; the entry of the page shown now is marked as
  * current. A group opens its entries below itself.
  */
