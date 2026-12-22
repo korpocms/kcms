@@ -13,6 +13,7 @@ import type {
   FieldProblem,
   MemberDetailState,
   MemberDialogState,
+  MemberFilter,
   MembersState,
   StatusLabel,
 } from "../views/members-view";
@@ -81,6 +82,7 @@ export function useMembersViewModel(
   onDeselect: () => void,
 ) {
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
+  const [filter, setFilter] = useState<MemberFilter>(DEFAULT_FILTER);
   const change = useChange();
   const members = useQuery(membersQuery(facade));
   const statuses = useQuery(statusesQuery(facade));
@@ -115,12 +117,19 @@ export function useMembersViewModel(
           ? { kind: "empty" }
           : {
               kind: "loaded",
-              members: members.data.map((entry) => ({
-                id: entry.id,
-                name: `${entry.firstName} ${entry.lastName}`,
-                status: statusLabel(entry.statusId, statusList),
-              })),
+              members: filtered(members.data, filter, statusList).map(
+                (entry) => ({
+                  id: entry.id,
+                  name: `${entry.firstName} ${entry.lastName}`,
+                  status: statusLabel(entry.statusId, statusList),
+                }),
+              ),
             },
+    filter,
+    filterStatuses: statusList.map((status) => ({
+      id: status.id,
+      name: status.displayName,
+    })),
     selectedId,
     detail: detailState(
       selectedId,
@@ -150,6 +159,7 @@ export function useMembersViewModel(
       change.clearNotice();
       onSelect(id);
     },
+    onFilterChange: setFilter,
     onCreate: () =>
       open({ kind: "create", firstName: "", lastName: "", checked: false }),
     onEditNames: () =>
@@ -588,4 +598,49 @@ function statusLabel(
   return status === undefined
     ? { kind: "unknown" }
     : { kind: "status", name: status.displayName };
+}
+
+const DEFAULT_FILTER: MemberFilter = { status: { kind: "all" }, sort: "name" };
+
+/**
+ * The members the filter shows, in its order. The name order is the one
+ * they come in; the status order is that of the statuses, members without
+ * a known status last.
+ */
+function filtered<T extends { readonly statusId: string | null }>(
+  members: readonly T[],
+  filter: MemberFilter,
+  statuses: readonly MembershipStatus[],
+): readonly T[] {
+  const shown = members.filter((member) =>
+    matchesStatus(member.statusId, filter.status),
+  );
+  switch (filter.sort) {
+    case "name":
+      return shown;
+    case "status": {
+      const rank = (member: T): number => {
+        const index = statuses.findIndex(
+          (status) => status.id === member.statusId,
+        );
+        return index === -1 ? statuses.length : index;
+      };
+      // sort is stable, so members of one status keep the name order.
+      return [...shown].sort((a, b) => rank(a) - rank(b));
+    }
+  }
+}
+
+function matchesStatus(
+  statusId: string | null,
+  status: MemberFilter["status"],
+): boolean {
+  switch (status.kind) {
+    case "all":
+      return true;
+    case "none":
+      return statusId === null;
+    case "status":
+      return statusId === status.id;
+  }
 }

@@ -8,6 +8,7 @@ import type {
 import type {
   RequestDecision,
   RequestEntry,
+  RequestsFilter,
   RequestsShown,
   RequestsState,
   RequestsToast,
@@ -37,7 +38,8 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const [decision, setDecision] = useState<RequestDecision>("create");
   // null until someone is chosen; the first member is then preselected.
   const [memberChoice, setMemberChoice] = useState<string | null>(null);
-  const [shown, setShown] = useState<RequestsShown>("open");
+  const [filter, setFilter] = useState<RequestsFilter>(DEFAULT_FILTER);
+  const shown = filter.shown;
   const [confirmArchive, setConfirmArchive] =
     useState<RequestsState["confirmArchive"]>("closed");
   const [toast, setToast] = useState<RequestsToast>({ kind: "none" });
@@ -89,12 +91,15 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
   const memberId = memberChoice ?? members[0]?.id ?? "";
 
   const state: RequestsState = {
-    shown,
+    filter,
     list: requests.isPending
       ? { kind: "loading" }
       : requests.isError
         ? { kind: "failed" }
-        : { kind: "loaded", requests: requests.data.map(entry) },
+        : {
+            kind: "loaded",
+            requests: sorted(requests.data.map(entry), filter.order),
+          },
     selected:
       selected === undefined
         ? { kind: "none" }
@@ -128,8 +133,13 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
       setMemberChoice(null);
       setNotice("none");
     },
-    onShowChange: (value: string) => {
-      setShown(value === "archived" ? "archived" : "open");
+    onFilterChange: (value: RequestsFilter) => {
+      if (value.shown === shown) {
+        setFilter(value);
+        return;
+      }
+      // Each list has its own default order.
+      setFilter({ shown: value.shown, order: DEFAULT_ORDER[value.shown] });
       setSelectedId(undefined);
       setNotice("none");
     },
@@ -170,4 +180,28 @@ function entry(request: RegistrationRequest): RequestEntry {
         ? { kind: "open" }
         : { kind: "archived", archivedAt: new Date(request.archivedAt) },
   };
+}
+
+const DEFAULT_ORDER: Record<RequestsShown, RequestsFilter["order"]> = {
+  open: "oldest",
+  archived: "newest",
+};
+
+const DEFAULT_FILTER: RequestsFilter = { shown: "open", order: "oldest" };
+
+function sorted(
+  requests: readonly RequestEntry[],
+  order: RequestsFilter["order"],
+): readonly RequestEntry[] {
+  const sign = order === "oldest" ? 1 : -1;
+  return [...requests].sort(
+    (a, b) => sign * (shownDate(a).getTime() - shownDate(b).getTime()),
+  );
+}
+
+/** The date a row of the list shows. */
+function shownDate(request: RequestEntry): Date {
+  return request.status.kind === "archived"
+    ? request.status.archivedAt
+    : request.submittedAt;
 }

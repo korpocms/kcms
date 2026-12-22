@@ -94,8 +94,9 @@ current, and future semesters remain listed and can still be removed,
 they keep its permissions in the semester they hold it, a Charge can
 still be discharged, and its Kürzel is still written behind its
 holders' names. The list of positions hides archived ones
-unless "Archivierte anzeigen" is selected; they then follow the active
-ones, sorted by name, and take no part in the sort order.
+unless its filter menu shows them ("Mit archivierten"); they then
+follow the active ones, sorted by name, and take no part in the sort
+order.
 
 ### The Convent discharges Chargen
 
@@ -153,6 +154,25 @@ administration shows each account's resulting permissions.
 The app has a management area with a master-detail view each for
 members, semesters, and positions. Members show their status history;
 semesters show who holds which position.
+
+A filter icon above each list opens a menu that narrows or sorts the
+list. Each section of the menu has one choice, and its first option is
+the default; the icon is tinted while a choice differs from it, and
+"Filter zurücksetzen" goes back to the defaults. The filters are kept
+only while the page is open. The lists offer:
+
+- Mitglieder: by status, including "Ohne Status", and sorted by name or
+  by status.
+- Status: all, those that count as membership, or the others.
+- Semester: all, the running and upcoming ones, or the past ones,
+  newest or oldest first.
+- Funktionen: all, only Chargen, or only Ämter, without or with the
+  archived ones.
+- Benutzer: by standing: active, administrators, without a password
+  yet, or blocked.
+
+A list whose order can be changed by dragging, such as statuses and
+positions, can only be reordered while its filter is at the defaults.
 
 ### Members see their profile with sections of other features
 

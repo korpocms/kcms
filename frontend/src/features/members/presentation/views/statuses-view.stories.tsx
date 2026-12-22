@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type StatusesState, StatusesView } from "./statuses-view";
@@ -11,6 +11,7 @@ const loaded: StatusesState = {
       { id: "s-2", displayName: "Ausgetreten", isMember: false },
     ],
   },
+  filter: { membership: "all" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -49,6 +50,7 @@ const meta = preview.meta({
     onDelete: fn(),
     onDisplayNameChange: fn(),
     onIsMemberChange: fn(),
+    onFilterChange: fn(),
     onMove: fn(),
     permissionsSection: () => null,
     onDialogSubmit: fn(),
@@ -61,6 +63,16 @@ export const NothingSelected = meta.story({
     const [create] = canvas.getAllByRole("button", { name: "Status anlegen" });
     await userEvent.click(create as HTMLElement);
     await expect(args.onCreate).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", {
+        name: "Zählt nicht als Mitglied",
+      }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      membership: "not-member",
+    });
   },
 });
 

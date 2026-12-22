@@ -4,6 +4,7 @@ import type { SemestersFacade } from "../../domain/public-api/semesters-facade";
 import type {
   PositionDialogState,
   PositionForm,
+  PositionFilter,
   PositionsState,
 } from "../views/positions-view";
 import { positionsQuery } from "./semester-queries";
@@ -31,7 +32,10 @@ export function usePositionsViewModel(
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<PositionForm>(EMPTY_FORM);
-  const [showArchived, setShowArchived] = useState(false);
+  const [filter, setFilter] = useState<PositionFilter>(DEFAULT_FILTER);
+  const isFiltered =
+    filter.kind !== DEFAULT_FILTER.kind ||
+    filter.shown !== DEFAULT_FILTER.shown;
   const change = useChange();
   const queryClient = useQueryClient();
   const positions = useQuery(positionsQuery(facade));
@@ -61,11 +65,11 @@ export function usePositionsViewModel(
           ? { kind: "empty" }
           : {
               kind: "loaded",
-              positions: positions.data.filter(
-                (position) => showArchived || !position.isArchived,
+              positions: positions.data.filter((position) =>
+                matches(position, filter),
               ),
             },
-    showArchived,
+    filter,
     selectedId,
     detail:
       selected === undefined
@@ -94,7 +98,7 @@ export function usePositionsViewModel(
       open("duplicate", { ...selectedForm(), displayName }),
     onRename: () => open("rename", selectedForm()),
     onDelete: () => open("delete", form),
-    onShowArchivedChange: setShowArchived,
+    onFilterChange: setFilter,
     onArchive: () => {
       if (selected !== undefined) {
         const isArchived = !selected.isArchived;
@@ -113,7 +117,7 @@ export function usePositionsViewModel(
         kind: isCharge ? "charge" : "office",
         abbreviationProblem: "none",
       }),
-    onMove: showArchived
+    onMove: isFiltered
       ? undefined
       : (id: string, toIndex: number) => {
           // Archived positions take no part in the order.
@@ -238,4 +242,15 @@ function formProblems(
   return nameProblem === "none" && abbreviationProblem === "none"
     ? null
     : { nameProblem, abbreviationProblem };
+}
+
+const DEFAULT_FILTER: PositionFilter = { kind: "all", shown: "active" };
+
+function matches(
+  position: { readonly isCharge: boolean; readonly isArchived: boolean },
+  filter: PositionFilter,
+): boolean {
+  const kindMatches =
+    filter.kind === "all" || position.isCharge === (filter.kind === "charge");
+  return kindMatches && (filter.shown === "all" || !position.isArchived);
 }

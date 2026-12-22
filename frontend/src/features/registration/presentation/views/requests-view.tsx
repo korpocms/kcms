@@ -7,7 +7,6 @@ import {
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
-import { AtomMenu } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomPopover } from "../../../../design-system/atoms/popover/atom-popover.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -22,7 +21,10 @@ import {
   OrgDataSection,
 } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListFilter,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
@@ -46,6 +48,16 @@ export type RequestEntry = {
  * Which requests the list shows.
  */
 export type RequestsShown = "open" | "archived";
+
+/**
+ * Which requests the list shows, and in which order of the date each
+ * row shows: open ones by submission, oldest first by default; archived
+ * ones by archiving, newest first by default.
+ */
+export type RequestsFilter = {
+  readonly shown: RequestsShown;
+  readonly order: "oldest" | "newest";
+};
 
 /**
  * What deciding on an open request does: create an account with a new
@@ -85,7 +97,7 @@ export type RequestsToast =
  * for confirmation.
  */
 export type RequestsState = {
-  readonly shown: RequestsShown;
+  readonly filter: RequestsFilter;
   readonly list:
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
@@ -115,7 +127,7 @@ type Props = {
   state: RequestsState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
-  onShowChange: (shown: string) => void;
+  onFilterChange: (filter: RequestsFilter) => void;
   onReviewOpenChange: (isOpen: boolean) => void;
   onDecisionChange: (decision: string) => void;
   onMemberChange: (memberId: string) => void;
@@ -142,22 +154,7 @@ export function RequestsView(props: Props): ReactElement {
           <OrgPageHeader title={messages.title} description={messages.lead} />
         </>
       }
-      master={
-        <>
-          <AtomMenu
-            label={messages.showing(shownLabel(props.state.shown, messages))}
-            appearance="button"
-            groups={[
-              shownOptions(messages).map((option) => ({
-                id: option.value,
-                label: option.label,
-                onAction: () => props.onShowChange(option.value),
-              })),
-            ]}
-          />
-          {requestList(props.state, messages, format, props.onSelect)}
-        </>
-      }
+      master={requestList(props, messages, format)}
       detail={
         <>
           {notice(props.state.notice, messages)}
@@ -170,17 +167,17 @@ export function RequestsView(props: Props): ReactElement {
 }
 
 function requestList(
-  state: RequestsState,
+  props: Props,
   messages: Messages,
   format: Format,
-  onSelect: (id: string) => void,
 ): ReactNode {
+  const state = props.state;
   switch (state.list.kind) {
     case "loading":
       return (
         <OrgItemList
           label={messages.list}
-          emptyText={emptyTitle(state.shown, messages)}
+          emptyText={emptyTitle(state.filter.shown, messages)}
           items={[]}
           loadingLabel={messages.loading}
         />
@@ -191,14 +188,15 @@ function requestList(
       return (
         <OrgItemList
           label={messages.list}
-          emptyText={emptyTitle(state.shown, messages)}
+          emptyText={emptyTitle(state.filter.shown, messages)}
           items={state.list.requests.map((request) => ({
             id: request.id,
             label: request.name,
             detail: listDetail(request, messages, format),
           }))}
           selectedId={selectedId(state)}
-          onSelect={onSelect}
+          onSelect={props.onSelect}
+          filter={requestsFilter(props, messages)}
         />
       );
   }
@@ -260,8 +258,8 @@ function placeholder(state: RequestsState, messages: Messages): ReactNode {
           return (
             <OrgEmptyState
               glyph={glyphs.check}
-              title={emptyTitle(state.shown, messages)}
-              message={emptyMessage(state.shown, messages)}
+              title={emptyTitle(state.filter.shown, messages)}
+              message={emptyMessage(state.filter.shown, messages)}
             />
           );
       }
@@ -426,13 +424,60 @@ function doneMessage(
   }
 }
 
-function shownOptions(
+function requestsFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const shown = ["open", "archived"] as const;
+  return {
+    label: messages.filter,
+    sections: [
+      {
+        id: "shown",
+        title: messages.shown,
+        selectedId: filter.shown,
+        options: shown.map((value) => ({
+          id: value,
+          label: shownLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, shown: value }),
+        })),
+      },
+      {
+        id: "order",
+        title: messages.order,
+        selectedId: filter.order,
+        options: orders(filter.shown).map((order) => ({
+          id: order,
+          label: orderLabel(order, messages),
+          onSelect: () => props.onFilterChange({ ...filter, order }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.resetFilter,
+      onReset: () => props.onFilterChange({ shown: "open", order: "oldest" }),
+    },
+  };
+}
+
+/** The default order of the shown requests comes first. */
+function orders(shown: RequestsShown): readonly RequestsFilter["order"][] {
+  switch (shown) {
+    case "open":
+      return ["oldest", "newest"];
+    case "archived":
+      return ["newest", "oldest"];
+  }
+}
+
+function orderLabel(
+  order: RequestsFilter["order"],
   messages: Messages,
-): readonly { value: RequestsShown; label: string }[] {
-  return [
-    { value: "open", label: messages.showOpen },
-    { value: "archived", label: messages.showArchived },
-  ];
+): string {
+  switch (order) {
+    case "oldest":
+      return messages.oldestFirst;
+    case "newest":
+      return messages.newestFirst;
+  }
 }
 
 function shownLabel(shown: RequestsShown, messages: Messages): string {

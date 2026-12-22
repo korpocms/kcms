@@ -12,6 +12,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
+  type ItemListFilter,
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
@@ -88,12 +89,22 @@ export type PositionDialogState =
   | { readonly kind: "delete"; readonly name: string };
 
 /**
- * What the position administration shows. Archived positions are listed
- * only with showArchived, and the order can only change without them.
+ * Which positions the list shows: all, only Chargen, or only Ämter, and
+ * whether archived ones are among them. The first value of each is the
+ * default.
+ */
+export type PositionFilter = {
+  readonly kind: "all" | "charge" | "office";
+  readonly shown: "active" | "all";
+};
+
+/**
+ * What the position administration shows. The order can only change
+ * while the filter shows every active position and no archived one.
  */
 export type PositionsState = {
   readonly list: PositionListState;
-  readonly showArchived: boolean;
+  readonly filter: PositionFilter;
   readonly selectedId: string | undefined;
   readonly detail: PositionDetailState;
   readonly dialog: PositionDialogState;
@@ -113,10 +124,10 @@ type Props = {
   onDuplicate: (displayName: string) => void;
   onRename: () => void;
   onDelete: () => void;
-  onShowArchivedChange: (showArchived: boolean) => void;
+  onFilterChange: (filter: PositionFilter) => void;
   /** Archives the chosen position, or brings an archived one back. */
   onArchive: () => void;
-  /** Left out while archived positions are shown, which keep no order. */
+  /** Left out while the filter hides or adds positions to the order. */
   onMove?: (id: string, toIndex: number) => void;
   permissionsSection: (description: string) => ReactNode;
   onDisplayNameChange: (value: string) => void;
@@ -148,16 +159,7 @@ export function PositionsView(props: Props): ReactElement {
           />
         </>
       }
-      master={
-        <>
-          <MolCheckboxField
-            label={messages.positions.showArchived}
-            isSelected={props.state.showArchived}
-            onChange={props.onShowArchivedChange}
-          />
-          {positionList(props, messages)}
-        </>
-      }
+      master={positionList(props, messages)}
       detail={
         <>
           {pageNotice(props.state, messages)}
@@ -207,8 +209,70 @@ function positionList(props: Props, messages: Messages): ReactNode {
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
           onMove={props.onMove}
+          filter={positionFilter(props, messages)}
         />
       );
+  }
+}
+
+function positionFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const kinds = ["all", "charge", "office"] as const;
+  const shown = ["active", "all"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "kind",
+        title: messages.positions.kind,
+        selectedId: filter.kind,
+        options: kinds.map((kind) => ({
+          id: kind,
+          label: filterKindLabel(kind, messages),
+          onSelect: () => props.onFilterChange({ ...filter, kind }),
+        })),
+      },
+      {
+        id: "shown",
+        title: messages.common.shown,
+        selectedId: filter.shown,
+        options: shown.map((value) => ({
+          id: value,
+          label: shownLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, shown: value }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () => props.onFilterChange({ kind: "all", shown: "active" }),
+    },
+  };
+}
+
+function filterKindLabel(
+  kind: PositionFilter["kind"],
+  messages: Messages,
+): string {
+  switch (kind) {
+    case "all":
+      return messages.positions.allKinds;
+    case "charge":
+      return messages.positions.charges;
+    case "office":
+      return messages.positions.offices;
+  }
+}
+
+function shownLabel(
+  shown: PositionFilter["shown"],
+  messages: Messages,
+): string {
+  switch (shown) {
+    case "active":
+      return messages.positions.activeOnly;
+    case "all":
+      return messages.positions.withArchived;
   }
 }
 

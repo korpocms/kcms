@@ -15,7 +15,10 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import {
+  type ItemListFilter,
+  OrgItemList,
+} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
@@ -206,10 +209,29 @@ export type MemberDialogState =
     };
 
 /**
- * What the member administration shows.
+ * Which members the list shows and in which order: every status, members
+ * without one, or the members of one status; sorted by name or by status.
+ * The first value of each is the default.
+ */
+export type MemberFilter = {
+  readonly status:
+    | { readonly kind: "all" }
+    | { readonly kind: "none" }
+    | { readonly kind: "status"; readonly id: string };
+  readonly sort: "name" | "status";
+};
+
+/**
+ * What the member administration shows. filterStatuses are the statuses
+ * the filter offers, in their order.
  */
 export type MembersState = {
   readonly list: MemberListState;
+  readonly filter: MemberFilter;
+  readonly filterStatuses: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
   readonly selectedId: string | undefined;
   readonly detail: MemberDetailState;
   readonly dialog: MemberDialogState;
@@ -225,6 +247,7 @@ type Props = {
   state: MembersState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
+  onFilterChange: (filter: MemberFilter) => void;
   onCreate: () => void;
   onEditNames: () => void;
   onDelete: () => void;
@@ -315,8 +338,85 @@ function memberList(props: Props, messages: Messages): ReactNode {
           }))}
           selectedId={state.selectedId}
           onSelect={props.onSelect}
+          filter={memberFilter(props, messages)}
         />
       );
+  }
+}
+
+const ALL_STATUSES = "all";
+const NO_STATUS = "none";
+
+function memberFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const sorts = ["name", "status"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "status",
+        title: messages.members.status,
+        selectedId: statusOptionId(filter.status),
+        options: [
+          {
+            id: ALL_STATUSES,
+            label: messages.members.allStatuses,
+            onSelect: () =>
+              props.onFilterChange({ ...filter, status: { kind: "all" } }),
+          },
+          ...props.state.filterStatuses.map((status) => ({
+            id: status.id,
+            label: status.name,
+            onSelect: () =>
+              props.onFilterChange({
+                ...filter,
+                status: { kind: "status", id: status.id },
+              }),
+          })),
+          {
+            id: NO_STATUS,
+            label: messages.members.noStatus,
+            onSelect: () =>
+              props.onFilterChange({ ...filter, status: { kind: "none" } }),
+          },
+        ],
+      },
+      {
+        id: "sort",
+        title: messages.members.sort,
+        selectedId: filter.sort,
+        options: sorts.map((sort) => ({
+          id: sort,
+          label: sortLabel(sort, messages),
+          onSelect: () => props.onFilterChange({ ...filter, sort }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () =>
+        props.onFilterChange({ status: { kind: "all" }, sort: "name" }),
+    },
+  };
+}
+
+function statusOptionId(status: MemberFilter["status"]): string {
+  switch (status.kind) {
+    case "all":
+      return ALL_STATUSES;
+    case "none":
+      return NO_STATUS;
+    case "status":
+      return status.id;
+  }
+}
+
+function sortLabel(sort: MemberFilter["sort"], messages: Messages): string {
+  switch (sort) {
+    case "name":
+      return messages.members.byName;
+    case "status":
+      return messages.members.byStatus;
   }
 }
 

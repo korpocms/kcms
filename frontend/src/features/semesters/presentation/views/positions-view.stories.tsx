@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { type PositionsState, PositionsView } from "./positions-view";
@@ -23,7 +23,7 @@ const loaded: PositionsState = {
       },
     ],
   },
-  showArchived: false,
+  filter: { kind: "all", shown: "active" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -67,7 +67,7 @@ const meta = preview.meta({
     onDuplicate: fn(),
     onRename: fn(),
     onDelete: fn(),
-    onShowArchivedChange: fn(),
+    onFilterChange: fn(),
     onArchive: fn(),
     onMove: fn(),
     permissionsSection: () => null,
@@ -112,7 +112,7 @@ export const Archived = meta.story({
   args: {
     state: {
       ...existing,
-      showArchived: true,
+      filter: { kind: "all", shown: "all" },
       list: {
         kind: "loaded",
         positions: [
@@ -146,11 +146,15 @@ export const Archived = meta.story({
     });
     await userEvent.click(restore);
     await expect(args.onArchive).toHaveBeenCalledTimes(1);
-    const [showArchived] = canvas.getAllByRole("checkbox", {
-      name: "Archivierte anzeigen",
+    const [filter] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(filter);
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Ohne archivierte" }),
+    );
+    await expect(args.onFilterChange).toHaveBeenCalledWith({
+      kind: "all",
+      shown: "active",
     });
-    await userEvent.click(showArchived);
-    await expect(args.onShowArchivedChange).toHaveBeenCalledWith(false);
   },
 });
 

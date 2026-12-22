@@ -20,6 +20,7 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
+  type ItemListFilter,
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
@@ -161,10 +162,20 @@ export type SemesterDialogState =
     };
 
 /**
+ * Which semesters the list shows, by their period, and in which order.
+ * The first value of each is the default.
+ */
+export type SemesterFilter = {
+  readonly period: "all" | "upcoming" | "past";
+  readonly order: "newest" | "oldest";
+};
+
+/**
  * What the semester administration shows.
  */
 export type SemestersState = {
   readonly list: SemesterListState;
+  readonly filter: SemesterFilter;
   readonly selectedId: string | undefined;
   readonly detail: SemesterDetailState;
   readonly dialog: SemesterDialogState;
@@ -179,6 +190,7 @@ type Props = {
   state: SemestersState;
   navigation: ReactNode;
   onSelect: (id: string) => void;
+  onFilterChange: (filter: SemesterFilter) => void;
   onCreate: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -279,8 +291,70 @@ function semesterList(
           }))}
           selectedId={props.state.selectedId}
           onSelect={props.onSelect}
+          filter={semesterFilter(props, messages)}
         />
       );
+  }
+}
+
+function semesterFilter(props: Props, messages: Messages): ItemListFilter {
+  const filter = props.state.filter;
+  const periods = ["all", "upcoming", "past"] as const;
+  const orders = ["newest", "oldest"] as const;
+  return {
+    label: messages.common.filter,
+    sections: [
+      {
+        id: "period",
+        title: messages.semesters.period,
+        selectedId: filter.period,
+        options: periods.map((value) => ({
+          id: value,
+          label: periodLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, period: value }),
+        })),
+      },
+      {
+        id: "order",
+        title: messages.common.order,
+        selectedId: filter.order,
+        options: orders.map((value) => ({
+          id: value,
+          label: orderLabel(value, messages),
+          onSelect: () => props.onFilterChange({ ...filter, order: value }),
+        })),
+      },
+    ],
+    reset: {
+      label: messages.common.resetFilter,
+      onReset: () => props.onFilterChange({ period: "all", order: "newest" }),
+    },
+  };
+}
+
+function periodLabel(
+  period: SemesterFilter["period"],
+  messages: Messages,
+): string {
+  switch (period) {
+    case "all":
+      return messages.semesters.allPeriods;
+    case "upcoming":
+      return messages.semesters.upcoming;
+    case "past":
+      return messages.semesters.past;
+  }
+}
+
+function orderLabel(
+  order: SemesterFilter["order"],
+  messages: Messages,
+): string {
+  switch (order) {
+    case "newest":
+      return messages.semesters.newestFirst;
+    case "oldest":
+      return messages.semesters.oldestFirst;
   }
 }
 

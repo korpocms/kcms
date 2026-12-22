@@ -1,7 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MembersFacade } from "../../domain/public-api/members-facade";
-import type { StatusesState, StatusForm } from "../views/statuses-view";
+import type {
+  StatusesState,
+  StatusFilter,
+  StatusForm,
+} from "../views/statuses-view";
 import { statusesQuery } from "./member-queries";
 import { useChange } from "./use-change";
 
@@ -36,6 +40,7 @@ export function useStatusesViewModel(
 ) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
+  const [filter, setFilter] = useState<StatusFilter>(DEFAULT_FILTER);
   const change = useChange();
   const queryClient = useQueryClient();
   const statuses = useQuery(statusesQuery(facade));
@@ -91,7 +96,13 @@ export function useStatusesViewModel(
         ? { kind: "failed" }
         : statuses.data.length === 0
           ? { kind: "empty" }
-          : { kind: "loaded", statuses: statuses.data },
+          : {
+              kind: "loaded",
+              statuses: statuses.data.filter((status) =>
+                matches(status, filter),
+              ),
+            },
+    filter,
     selectedId,
     detail:
       selected === undefined
@@ -167,19 +178,35 @@ export function useStatusesViewModel(
       }
     },
     onDialogClose: close,
-    onMove: (id: string, toIndex: number) => {
-      const list = statuses.data ?? [];
-      const moved = list.find((status) => status.id === id);
-      if (moved === undefined) {
-        return;
-      }
-      const order = list.filter((status) => status.id !== id);
-      order.splice(toIndex, 0, moved);
-      // Shown at once; the reload after the change confirms it.
-      queryClient.setQueryData(statusesQuery(facade).queryKey, order);
-      change.run(() =>
-        facade.reorderStatuses(order.map((status) => status.id)),
-      );
-    },
+    onFilterChange: setFilter,
+    onMove:
+      filter.membership !== DEFAULT_FILTER.membership
+        ? undefined
+        : (id: string, toIndex: number) => {
+            const list = statuses.data ?? [];
+            const moved = list.find((status) => status.id === id);
+            if (moved === undefined) {
+              return;
+            }
+            const order = list.filter((status) => status.id !== id);
+            order.splice(toIndex, 0, moved);
+            // Shown at once; the reload after the change confirms it.
+            queryClient.setQueryData(statusesQuery(facade).queryKey, order);
+            change.run(() =>
+              facade.reorderStatuses(order.map((status) => status.id)),
+            );
+          },
   };
+}
+
+const DEFAULT_FILTER: StatusFilter = { membership: "all" };
+
+function matches(
+  status: { readonly isMember: boolean },
+  filter: StatusFilter,
+): boolean {
+  return (
+    filter.membership === "all" ||
+    status.isMember === (filter.membership === "member")
+  );
 }
