@@ -7,7 +7,85 @@ export type MemberProfile = {
   readonly name: string;
   readonly status: string | null;
   readonly isOwn: boolean;
+  /** The Spitzname, or null. */
+  readonly nickname: string | null;
+  /** YYYY-MM-DD, or null. */
+  readonly birthDate: string | null;
+  readonly birthPlace: string | null;
+  /** Markdown, or null. */
+  readonly vita: string | null;
+  readonly email: string | null;
+  readonly mobile: string | null;
+  readonly phone: string | null;
+  /** At most four, in their order. */
+  readonly addresses: readonly MemberAddress[];
+  /** The statuses with the day each began, YYYY-MM-DD, oldest first. */
+  readonly statusHistory: readonly {
+    readonly statusName: string;
+    readonly since: string;
+  }[];
+  readonly hasPhoto: boolean;
+  /** Whether the caller may change the profile data; for display only. */
+  readonly canEdit: boolean;
 };
+
+/**
+ * One of up to four addresses, split into the parts geocoders return;
+ * label is free text such as Heimatanschrift, countryCode ISO 3166-1
+ * alpha-2 such as DE.
+ */
+export type MemberAddress = {
+  readonly label: string;
+  readonly supplement: string | null;
+  readonly street: string;
+  readonly houseNumber: string | null;
+  readonly postcode: string;
+  readonly city: string;
+  readonly region: string | null;
+  readonly countryCode: string;
+  readonly latitude: number | null;
+  readonly longitude: number | null;
+};
+
+/**
+ * The profile data of a member as saved; empty texts clear a field.
+ */
+export type ProfileInput = {
+  readonly nickname: string | null;
+  readonly birthDate: string | null;
+  readonly birthPlace: string | null;
+  readonly vita: string | null;
+  readonly email: string | null;
+  readonly mobile: string | null;
+  readonly phone: string | null;
+  readonly addresses: readonly MemberAddress[];
+};
+
+/**
+ * How saving the profile data ended: saved with the new profile, or
+ * refused with the reason the server gave.
+ */
+export type SaveProfileOutcome =
+  | { readonly kind: "saved"; readonly profile: MemberProfile }
+  | {
+      readonly kind: "refused";
+      readonly reason:
+        | "unknown-member"
+        | "invalid-email"
+        | "invalid-birth-date"
+        | "too-many-addresses"
+        | "invalid-address"
+        | "too-long";
+    };
+
+/**
+ * How saving a photo ended.
+ */
+export type SavePhotoOutcome =
+  | "done"
+  | "unsupported-image"
+  | "too-large"
+  | "refused";
 
 /**
  * A profile, or that no member is linked to the caller's account.

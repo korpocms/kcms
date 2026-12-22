@@ -6,7 +6,10 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberSummary,
+  ProfileInput,
   ProfileOutcome,
+  SavePhotoOutcome,
+  SaveProfileOutcome,
   SaveOutcome,
 } from "../model/members";
 
@@ -25,6 +28,14 @@ export type MembersGateway = {
   ): Promise<ChangeOutcome>;
   /** The profile of the member, or with null of the caller's own member. */
   profile(id: string | null): Promise<ProfileOutcome>;
+  saveProfile(
+    memberId: string,
+    input: ProfileInput,
+  ): Promise<SaveProfileOutcome>;
+  /** The photo as a data URL, or null without one. */
+  photo(memberId: string): Promise<string | null>;
+  savePhoto(memberId: string, base64: string): Promise<SavePhotoOutcome>;
+  removePhoto(memberId: string): Promise<ChangeOutcome>;
   saveMember(
     id: string | null,
     firstName: string,

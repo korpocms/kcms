@@ -18,14 +18,17 @@ export type BierfamilieWerdegangEntry = {
  * The member's Bierfamilie as entries of the Werdegang: becoming the
  * Leibfux of the Leibbursch, and the Leibbursch of each Leibfux.
  * Undefined while loading, after a failure, or if the caller may not see
- * the Bierfamilie. It shares its query with the section, so the profile
+ * the Bierfamilie, or while the member is not known yet. It shares its query with the section, so the profile
  * loads it once.
  */
 export function useBierfamilieWerdegang(
-  memberId: string,
+  memberId: string | undefined,
 ): readonly BierfamilieWerdegangEntry[] | undefined {
   const titles = useWerdegangTitles();
-  const data = useQuery(profileQuery(useBierfamilieFacade(), memberId)).data;
+  const data = useQuery({
+    ...profileQuery(useBierfamilieFacade(), memberId ?? ""),
+    enabled: memberId !== undefined,
+  }).data;
   if (data?.kind !== "visible") {
     return undefined;
   }

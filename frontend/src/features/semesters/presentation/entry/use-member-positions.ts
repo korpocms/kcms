@@ -6,10 +6,13 @@ import { useSemestersFacade } from "./semesters-facade-context";
 /**
  * Every position the member held, ordered by the semester's start, for
  * the badges and the Werdegang of the profile page. Undefined while
- * loading or after a failure.
+ * loading, after a failure, or while the member is not known yet.
  */
 export function useMemberPositions(
-  memberId: string,
+  memberId: string | undefined,
 ): readonly MemberPositionEntry[] | undefined {
-  return useQuery(memberPositionsQuery(useSemestersFacade(), memberId)).data;
+  return useQuery({
+    ...memberPositionsQuery(useSemestersFacade(), memberId ?? ""),
+    enabled: memberId !== undefined,
+  }).data;
 }

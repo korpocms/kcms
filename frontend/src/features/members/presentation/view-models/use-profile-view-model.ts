@@ -1,40 +1,586 @@
-import { useQuery } from "@tanstack/react-query";
-import type { MembersFacade } from "../../domain/public-api/members-facade";
-import type { ProfileState } from "../views/profile-view";
-import { profileQuery } from "./member-queries";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type {
+  MemberAddressView,
+  MemberProfileView,
+  MembersFacade,
+} from "../../domain/public-api/members-facade";
+import type {
+  LoadedProfile,
+  OptionalText,
+  ProfileAddressField,
+  ProfileAddressForm,
+  ProfileDialog,
+  ProfileFieldProblem,
+  ProfileLifelineEntry,
+  ProfileNotice,
+  ProfileState,
+} from "../views/profile-view";
+import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
+import type { ProfileExtras } from "../../domain/public-api/profile-extras";
+import { shrinkPhoto } from "./shrink-photo";
+import { downloadVcard, vcardOf } from "./vcard";
+
+/** A member has at most this many addresses. */
+const MAX_ADDRESSES = 4;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const COUNTRY = /^[A-Za-z]{2}$/;
+
+type AddressDraft = Omit<
+  ProfileAddressForm,
+  | "title"
+  | "labelProblem"
+  | "streetProblem"
+  | "postcodeProblem"
+  | "cityProblem"
+  | "countryCodeProblem"
+> & { readonly latitude: number | null; readonly longitude: number | null };
 
 /**
- * The state of a member's profile page, or with an undefined ID of the
- * caller's own, and the ID of the member it shows once loaded.
+ * The side panel being edited, with what was typed so far; checked once
+ * saving was tried, so problems show only from then on.
+ */
+type Draft =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "personal";
+      readonly nickname: string;
+      readonly birthDate: string;
+      readonly birthPlace: string;
+      readonly checked: boolean;
+    }
+  | {
+      readonly kind: "contact";
+      readonly email: string;
+      readonly mobile: string;
+      readonly phone: string;
+      readonly checked: boolean;
+    }
+  | { readonly kind: "vita"; readonly vita: string }
+  | {
+      readonly kind: "addresses";
+      readonly addresses: readonly AddressDraft[];
+      readonly checked: boolean;
+    }
+  | { readonly kind: "photo" };
+
+const NONE: Draft = { kind: "none" };
+
+/**
+ * The state and actions of a member's profile page, or with an
+ * undefined ID of the caller's own. useExtras adds what other features
+ * know, such as offices and Bierfamilie; it gets the member's ID once
+ * known. The model only warns early about missing or malformed fields;
+ * the server decides.
  */
 export function useProfileViewModel(
   facade: MembersFacade,
   memberId: string | undefined,
-): { readonly state: ProfileState; readonly memberId: string | undefined } {
+  useExtras: (memberId: string | undefined) => ProfileExtras,
+) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<Draft>(NONE);
+  const [notice, setNotice] = useState<ProfileNotice>({ kind: "none" });
+  const [hidden, setHidden] = useState<readonly string[]>([]);
   const profile = useQuery(profileQuery(facade, memberId ?? null));
-  if (profile.isPending) {
-    return { state: { kind: "loading" }, memberId: undefined };
-  }
-  if (profile.isError) {
-    return { state: { kind: "failed" }, memberId: undefined };
-  }
-  const outcome = profile.data;
-  switch (outcome.kind) {
-    case "no-own-member":
-      return { state: { kind: "no-own-member" }, memberId: undefined };
-    case "not-found":
-      return { state: { kind: "not-found" }, memberId: undefined };
-    case "found":
-      return {
-        state: {
-          kind: "loaded",
-          name: outcome.profile.name,
-          status:
-            outcome.profile.status === null
-              ? { kind: "none" }
-              : { kind: "named", name: outcome.profile.status },
+  const found =
+    profile.data?.kind === "found" ? profile.data.profile : undefined;
+  const photo = useQuery({
+    ...photoQuery(facade, found?.id ?? ""),
+    enabled: found?.hasPhoto === true,
+  });
+  const extras = useExtras(found?.id);
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+  const save = useMutation({
+    mutationFn: (change: () => Promise<ProfileNotice>) => change(),
+    onSuccess: (outcome) => {
+      setNotice(outcome);
+      if (outcome.kind === "none") {
+        setDraft(NONE);
+      }
+    },
+    onError: () => setNotice({ kind: "failed" }),
+    onSettled: reload,
+  });
+  const open = (next: Draft): void => {
+    setNotice({ kind: "none" });
+    setDraft(next);
+  };
+  const close = (): void => {
+    setNotice({ kind: "none" });
+    setDraft(NONE);
+  };
+  const saveProfile = (current: MemberProfileView, input: Partial<Input>) =>
+    save.mutate(async () => {
+      const outcome = await facade.saveProfile(current.id, {
+        ...inputOf(current),
+        ...input,
+      });
+      switch (outcome.kind) {
+        case "saved":
+          return { kind: "none" };
+        case "refused":
+          return { kind: "refused", reason: outcome.reason };
+      }
+    });
+  const pictureUrl = photo.data ?? null;
+
+  const state = ((): ProfileState => {
+    if (profile.isPending) {
+      return { kind: "loading" };
+    }
+    if (profile.isError) {
+      return { kind: "failed" };
+    }
+    switch (profile.data.kind) {
+      case "no-own-member":
+        return { kind: "no-own-member" };
+      case "not-found":
+        return { kind: "not-found" };
+      case "found":
+        return loaded(
+          profile.data.profile,
+          pictureUrl,
+          extras,
+          hidden,
+          dialogOf(draft, profile.data.profile.hasPhoto),
+          notice,
+          save.isPending ? "pending" : "enabled",
+        );
+    }
+  })();
+
+  return {
+    state,
+    memberId: found?.id,
+    onSaveContact: () => {
+      if (found !== undefined) {
+        downloadVcard(found.name, vcardOf(found, pictureUrl));
+      }
+    },
+    onEdit: (kind: Exclude<ProfileDialog["kind"], "none">) => {
+      if (found === undefined) {
+        return;
+      }
+      switch (kind) {
+        case "personal":
+          return open({
+            kind,
+            nickname: found.nickname ?? "",
+            birthDate: found.birthDate ?? "",
+            birthPlace: found.birthPlace ?? "",
+            checked: false,
+          });
+        case "contact":
+          return open({
+            kind,
+            email: found.email ?? "",
+            mobile: found.mobile ?? "",
+            phone: found.phone ?? "",
+            checked: false,
+          });
+        case "vita":
+          return open({ kind, vita: found.vita ?? "" });
+        case "addresses":
+          return open({
+            kind,
+            addresses: found.addresses.map(draftOf),
+            checked: false,
+          });
+        case "photo":
+          return open({ kind });
+      }
+    },
+    onDialogClose: close,
+    onDialogSubmit: () => {
+      if (found === undefined || draft.kind === "none") {
+        return;
+      }
+      switch (draft.kind) {
+        case "personal": {
+          setDraft({ ...draft, checked: true });
+          if (birthDateProblem(draft.birthDate) !== "none") {
+            return;
+          }
+          return saveProfile(found, {
+            nickname: draft.nickname,
+            birthDate: optional(draft.birthDate),
+            birthPlace: draft.birthPlace,
+          });
+        }
+        case "contact": {
+          setDraft({ ...draft, checked: true });
+          if (emailProblem(draft.email) !== "none") {
+            return;
+          }
+          return saveProfile(found, {
+            email: draft.email,
+            mobile: draft.mobile,
+            phone: draft.phone,
+          });
+        }
+        case "vita":
+          return saveProfile(found, { vita: draft.vita });
+        case "addresses": {
+          setDraft({ ...draft, checked: true });
+          if (draft.addresses.some((address) => hasProblems(address))) {
+            return;
+          }
+          return saveProfile(found, {
+            addresses: draft.addresses.map(addressOf),
+          });
+        }
+        case "photo":
+          return close();
+      }
+    },
+    onPersonalChange: (
+      field: "nickname" | "birthDate" | "birthPlace",
+      value: string,
+    ) =>
+      setDraft((current) =>
+        current.kind === "personal" ? { ...current, [field]: value } : current,
+      ),
+    onContactChange: (field: "email" | "mobile" | "phone", value: string) =>
+      setDraft((current) =>
+        current.kind === "contact" ? { ...current, [field]: value } : current,
+      ),
+    onVitaChange: (vita: string) =>
+      setDraft((current) =>
+        current.kind === "vita" ? { ...current, vita } : current,
+      ),
+    onAddressChange: (
+      index: number,
+      field: ProfileAddressField,
+      value: string,
+    ) =>
+      setDraft((current) =>
+        current.kind === "addresses"
+          ? {
+              ...current,
+              addresses: current.addresses.map((address, at) =>
+                at === index ? { ...address, [field]: value } : address,
+              ),
+            }
+          : current,
+      ),
+    onAddAddress: () =>
+      setDraft((current) =>
+        current.kind === "addresses" && current.addresses.length < MAX_ADDRESSES
+          ? { ...current, addresses: [...current.addresses, EMPTY_ADDRESS] }
+          : current,
+      ),
+    onRemoveAddress: (index: number) =>
+      setDraft((current) =>
+        current.kind === "addresses"
+          ? {
+              ...current,
+              addresses: current.addresses.filter((_, at) => at !== index),
+            }
+          : current,
+      ),
+    onPhotoSelect: (file: File) => {
+      if (found === undefined) {
+        return;
+      }
+      save.mutate(async () => {
+        const base64 = await shrinkPhoto(file);
+        if (base64 === null) {
+          return { kind: "photo-unsupported" };
+        }
+        const outcome = await facade.savePhoto(found.id, base64);
+        switch (outcome) {
+          case "done":
+            return { kind: "none" };
+          case "unsupported-image":
+            return { kind: "photo-unsupported" };
+          case "too-large":
+            return { kind: "photo-too-large" };
+          case "refused":
+            return { kind: "failed" };
+        }
+      });
+    },
+    onRemovePhoto: () => {
+      if (found === undefined) {
+        return;
+      }
+      save.mutate(async () =>
+        (await facade.removePhoto(found.id)) === "done"
+          ? { kind: "none" }
+          : { kind: "failed" },
+      );
+    },
+    onFilterChange: (categoryId: string, isShown: boolean) =>
+      setHidden((current) =>
+        isShown
+          ? current.filter((id) => id !== categoryId)
+          : [...current.filter((id) => id !== categoryId), categoryId],
+      ),
+    onFilterReset: () => setHidden([]),
+  };
+}
+
+type Input = Parameters<MembersFacade["saveProfile"]>[1];
+
+const EMPTY_ADDRESS: AddressDraft = {
+  label: "",
+  supplement: "",
+  street: "",
+  houseNumber: "",
+  postcode: "",
+  city: "",
+  region: "",
+  countryCode: "DE",
+  latitude: null,
+  longitude: null,
+};
+
+function loaded(
+  profile: MemberProfileView,
+  pictureUrl: string | null,
+  extras: ProfileExtras,
+  hidden: readonly string[],
+  dialog: ProfileDialog,
+  notice: ProfileNotice,
+  busy: "pending" | "enabled",
+): LoadedProfile {
+  const lifeline = lifelineOf(profile, extras);
+  const categories = [
+    ...new Set(lifeline.map((entry) => categoryOf(entry.source))),
+  ];
+  return {
+    kind: "loaded",
+    name: profile.name,
+    nickname: textOf(profile.nickname),
+    picture: textOf(pictureUrl),
+    badges: [
+      ...(profile.status === null
+        ? []
+        : [{ label: profile.status, tone: "primary" as const }]),
+      ...extras.badges.map((label) => ({ label, tone: "success" as const })),
+    ],
+    email: textOf(profile.email),
+    mobile: textOf(profile.mobile),
+    phone: textOf(profile.phone),
+    canEdit: profile.canEdit,
+    vita: profile.vita ?? "",
+    birthDate:
+      profile.birthDate === null
+        ? { kind: "empty" }
+        : { kind: "day", day: profile.birthDate },
+    birthPlace: textOf(profile.birthPlace),
+    addresses: profile.addresses.map((address) => ({
+      label: address.label,
+      lines: [
+        ...(address.supplement === null
+          ? []
+          : [{ part: "supplement" as const, value: address.supplement }]),
+        {
+          part: "street" as const,
+          value: [address.street, address.houseNumber]
+            .filter((part) => part !== null)
+            .join(" "),
         },
-        memberId: outcome.profile.id,
+        {
+          part: "place" as const,
+          value: `${address.postcode} ${address.city}`,
+        },
+        ...(address.region === null
+          ? []
+          : [{ part: "region" as const, value: address.region }]),
+        { part: "country" as const, value: address.countryCode },
+      ],
+    })),
+    lifeline: lifeline.filter(
+      (entry) => !hidden.includes(categoryOf(entry.source)),
+    ),
+    filter: categories.map((id) => ({
+      id,
+      label:
+        id === "status"
+          ? { kind: "status" as const }
+          : { kind: "named" as const, text: id },
+      isShown: !hidden.includes(id),
+    })),
+    dialog,
+    notice,
+    busy,
+  };
+}
+
+/**
+ * The statuses and the steps of other features, ordered by day; on the
+ * same day the status comes first. The status in effect today is the
+ * current one.
+ */
+function lifelineOf(
+  profile: MemberProfileView,
+  extras: ProfileExtras,
+): readonly ProfileLifelineEntry[] {
+  const today = new Date().toISOString().slice(0, 10);
+  const effective = profile.statusHistory.filter(
+    (entry) => entry.since <= today,
+  );
+  const statuses = profile.statusHistory.map((entry, index) => ({
+    day: entry.since,
+    order: 0,
+    entry: {
+      id: `status-${entry.since}`,
+      date: { kind: "day" as const, day: entry.since },
+      title: entry.statusName,
+      detail: { kind: "empty" as const },
+      source: { kind: "status" as const },
+      glyph: index === 0 ? ("first-status" as const) : ("status" as const),
+      isCurrent: entry === effective.at(-1),
+    },
+  }));
+  const others = extras.werdegang.map((extra) => ({
+    day: extra.day,
+    order: 1,
+    entry: {
+      id: extra.id,
+      date:
+        extra.dateLabel === null
+          ? { kind: "day" as const, day: extra.day }
+          : { kind: "label" as const, text: extra.dateLabel },
+      title: extra.title,
+      detail: textOf(extra.detail),
+      source: { kind: "named" as const, text: extra.category },
+      glyph: extra.kind,
+      isCurrent: extra.isCurrent,
+    },
+  }));
+  return [...statuses, ...others]
+    .sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order)
+    .map((item) => item.entry);
+}
+
+function categoryOf(source: ProfileLifelineEntry["source"]): string {
+  return source.kind === "status" ? "status" : source.text;
+}
+
+function dialogOf(draft: Draft, hasPhoto: boolean): ProfileDialog {
+  switch (draft.kind) {
+    case "none":
+    case "vita":
+      return draft;
+    case "photo":
+      return { kind: "photo", hasPhoto };
+    case "personal":
+      return {
+        kind: "personal",
+        nickname: draft.nickname,
+        birthDate: draft.birthDate,
+        birthPlace: draft.birthPlace,
+        birthDateProblem: draft.checked
+          ? birthDateProblem(draft.birthDate)
+          : "none",
+      };
+    case "contact":
+      return {
+        kind: "contact",
+        email: draft.email,
+        mobile: draft.mobile,
+        phone: draft.phone,
+        emailProblem: draft.checked ? emailProblem(draft.email) : "none",
+      };
+    case "addresses":
+      return {
+        kind: "addresses",
+        canAdd: draft.addresses.length < MAX_ADDRESSES,
+        addresses: draft.addresses.map((address, index) => {
+          const check = (problem: ProfileFieldProblem): ProfileFieldProblem =>
+            draft.checked ? problem : "none";
+          return {
+            ...address,
+            title:
+              address.label.trim() === ""
+                ? { kind: "number" as const, number: index + 1 }
+                : { kind: "label" as const, text: address.label.trim() },
+            labelProblem: check(required(address.label)),
+            streetProblem: check(required(address.street)),
+            postcodeProblem: check(required(address.postcode)),
+            cityProblem: check(required(address.city)),
+            countryCodeProblem: check(
+              COUNTRY.test(address.countryCode.trim()) ? "none" : "invalid",
+            ),
+          };
+        }),
       };
   }
+}
+
+function hasProblems(address: AddressDraft): boolean {
+  return (
+    [address.label, address.street, address.postcode, address.city].some(
+      (value) => value.trim() === "",
+    ) || !COUNTRY.test(address.countryCode.trim())
+  );
+}
+
+function required(value: string): ProfileFieldProblem {
+  return value.trim() === "" ? "missing" : "none";
+}
+
+function birthDateProblem(value: string): ProfileFieldProblem {
+  return value.trim() === "" || DATE.test(value.trim()) ? "none" : "invalid";
+}
+
+function emailProblem(value: string): ProfileFieldProblem {
+  return value.trim() === "" || EMAIL.test(value.trim()) ? "none" : "invalid";
+}
+
+function inputOf(profile: MemberProfileView): Input {
+  return {
+    nickname: profile.nickname,
+    birthDate: profile.birthDate,
+    birthPlace: profile.birthPlace,
+    vita: profile.vita,
+    email: profile.email,
+    mobile: profile.mobile,
+    phone: profile.phone,
+    addresses: profile.addresses,
+  };
+}
+
+function draftOf(address: MemberAddressView): AddressDraft {
+  return {
+    label: address.label,
+    supplement: address.supplement ?? "",
+    street: address.street,
+    houseNumber: address.houseNumber ?? "",
+    postcode: address.postcode,
+    city: address.city,
+    region: address.region ?? "",
+    countryCode: address.countryCode,
+    latitude: address.latitude,
+    longitude: address.longitude,
+  };
+}
+
+function addressOf(address: AddressDraft): MemberAddressView {
+  return {
+    label: address.label.trim(),
+    supplement: optional(address.supplement),
+    street: address.street.trim(),
+    houseNumber: optional(address.houseNumber),
+    postcode: address.postcode.trim(),
+    city: address.city.trim(),
+    region: optional(address.region),
+    countryCode: address.countryCode.trim().toUpperCase(),
+    latitude: address.latitude,
+    longitude: address.longitude,
+  };
+}
+
+function optional(value: string): string | null {
+  return value.trim() === "" ? null : value.trim();
+}
+
+function textOf(value: string | null): OptionalText {
+  return value === null ? { kind: "empty" } : { kind: "text", text: value };
 }

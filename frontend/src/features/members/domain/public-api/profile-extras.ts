@@ -1,0 +1,31 @@
+/**
+ * A step of the Werdegang that another feature contributes, such as a
+ * Charge or a new Leibfux. day is YYYY-MM-DD and orders the steps;
+ * dateLabel, such as a semester, replaces the day in the display.
+ * category names the source, such as Chargen or Bierfamilie; the filter
+ * offers one choice per category.
+ */
+export type ProfileExtraEntry = {
+  readonly id: string;
+  readonly day: string;
+  readonly dateLabel: string | null;
+  readonly title: string;
+  readonly detail: string | null;
+  readonly category: string;
+  readonly kind: "charge" | "office" | "leib";
+  readonly isCurrent: boolean;
+};
+
+/**
+ * What other features add to a profile: badges in the header, such as
+ * the offices of the current semester, and steps of the Werdegang.
+ */
+export type ProfileExtras = {
+  readonly badges: readonly string[];
+  readonly werdegang: readonly ProfileExtraEntry[];
+};
+
+/**
+ * Nothing added, for profiles without other features.
+ */
+export const NO_PROFILE_EXTRAS: ProfileExtras = { badges: [], werdegang: [] };

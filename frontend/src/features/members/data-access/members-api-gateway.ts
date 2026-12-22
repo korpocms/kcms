@@ -9,6 +9,8 @@ import type {
   MemberStatus,
   MemberSummary,
   ProfileOutcome,
+  SavePhotoOutcome,
+  SaveProfileOutcome,
   SaveOutcome,
 } from "../domain/model/members";
 import type { MembersGateway } from "../domain/ports/members-gateway";
@@ -21,6 +23,21 @@ type Schemas = components["schemas"];
 const UNPROCESSABLE = 422;
 const UNKNOWN_MEMBER = 1;
 const NO_OWN_MEMBER = 10;
+
+/** The business error codes of saving profile data and photos. */
+const PROFILE_REFUSALS: Readonly<
+  Record<number, Extract<SaveProfileOutcome, { kind: "refused" }>["reason"]>
+> = {
+  1: "unknown-member",
+  11: "invalid-email",
+  12: "invalid-birth-date",
+  13: "too-many-addresses",
+  14: "invalid-address",
+  15: "too-long",
+};
+const NO_PHOTO = 16;
+const UNSUPPORTED_IMAGE = 17;
+const PHOTO_TOO_LARGE = 18;
 
 /**
  * The MembersGateway on the Members operations of the API (PRD 005).
@@ -60,6 +77,64 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     },
     saveDates(memberId, leftAt, diedAt) {
       return change("v1/members.dates.save", { memberId, leftAt, diedAt });
+    },
+    async saveProfile(memberId, input): Promise<SaveProfileOutcome> {
+      const body: Body<"v1/members.profile.save"> = {
+        memberId,
+        ...input,
+        addresses: [...input.addresses],
+      };
+      try {
+        return {
+          kind: "saved",
+          profile: await rpc.call<Schemas["MemberProfile"]>(
+            "v1/members.profile.save",
+            body,
+          ),
+        };
+      } catch (error) {
+        const reason =
+          error instanceof ApiProblem && error.code !== null
+            ? PROFILE_REFUSALS[error.code]
+            : undefined;
+        if (reason === undefined) {
+          throw error;
+        }
+        return { kind: "refused", reason };
+      }
+    },
+    async photo(memberId): Promise<string | null> {
+      const body: Body<"v1/members.photo.get"> = { id: memberId };
+      try {
+        const photo = await rpc.call<Schemas["Photo"]>(
+          "v1/members.photo.get",
+          body,
+        );
+        return `data:${photo.mediaType};base64,${photo.data}`;
+      } catch (error) {
+        if (error instanceof ApiProblem && error.code === NO_PHOTO) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async savePhoto(memberId, base64): Promise<SavePhotoOutcome> {
+      const body: Body<"v1/members.photo.save"> = { memberId, data: base64 };
+      try {
+        await rpc.call<unknown>("v1/members.photo.save", body);
+        return "done";
+      } catch (error) {
+        if (error instanceof ApiProblem && error.code === UNSUPPORTED_IMAGE) {
+          return "unsupported-image";
+        }
+        if (error instanceof ApiProblem && error.code === PHOTO_TOO_LARGE) {
+          return "too-large";
+        }
+        return refusal(error);
+      }
+    },
+    removePhoto(memberId) {
+      return change("v1/members.photo.remove", { id: memberId });
     },
     async profile(id): Promise<ProfileOutcome> {
       const body: Body<"v1/members.profile.get"> = { id };

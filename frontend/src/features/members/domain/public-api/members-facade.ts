@@ -44,7 +44,85 @@ export type MemberProfileView = {
   readonly name: string;
   readonly status: string | null;
   readonly isOwn: boolean;
+  /** The Spitzname, or null. */
+  readonly nickname: string | null;
+  /** YYYY-MM-DD, or null. */
+  readonly birthDate: string | null;
+  readonly birthPlace: string | null;
+  /** Markdown, or null. */
+  readonly vita: string | null;
+  readonly email: string | null;
+  readonly mobile: string | null;
+  readonly phone: string | null;
+  /** At most four, in their order. */
+  readonly addresses: readonly MemberAddressView[];
+  /** The statuses with the day each began, YYYY-MM-DD, oldest first. */
+  readonly statusHistory: readonly {
+    readonly statusName: string;
+    readonly since: string;
+  }[];
+  readonly hasPhoto: boolean;
+  /** Whether the caller may change the profile data; for display only. */
+  readonly canEdit: boolean;
 };
+
+/**
+ * One of up to four addresses, split into the parts geocoders return;
+ * label is free text such as Heimatanschrift, countryCode ISO 3166-1
+ * alpha-2 such as DE.
+ */
+export type MemberAddressView = {
+  readonly label: string;
+  readonly supplement: string | null;
+  readonly street: string;
+  readonly houseNumber: string | null;
+  readonly postcode: string;
+  readonly city: string;
+  readonly region: string | null;
+  readonly countryCode: string;
+  readonly latitude: number | null;
+  readonly longitude: number | null;
+};
+
+/**
+ * The profile data of a member as saved; empty texts clear a field.
+ */
+export type MemberProfileInput = {
+  readonly nickname: string | null;
+  readonly birthDate: string | null;
+  readonly birthPlace: string | null;
+  readonly vita: string | null;
+  readonly email: string | null;
+  readonly mobile: string | null;
+  readonly phone: string | null;
+  readonly addresses: readonly MemberAddressView[];
+};
+
+/**
+ * How saving the profile data ended: saved with the new profile, or
+ * refused with the reason the server gave.
+ */
+export type SaveMemberProfileOutcome =
+  | { readonly kind: "saved"; readonly profile: MemberProfileView }
+  | {
+      readonly kind: "refused";
+      readonly reason:
+        | "unknown-member"
+        | "invalid-email"
+        | "invalid-birth-date"
+        | "too-many-addresses"
+        | "invalid-address"
+        | "too-long";
+    };
+
+/**
+ * How saving a photo ended.
+ */
+export type SaveMemberPhotoOutcome =
+  | "done"
+  | "unsupported-image"
+  | "too-large"
+  | "refused";
 
 /**
  * A profile, or that no member is linked to the caller's account.
@@ -191,6 +269,16 @@ export type MembersFacade = {
   ): Promise<MembersChangeOutcome>;
   /** The profile of the member, or with null of the caller's own member. */
   profile(id: string | null): Promise<MemberProfileOutcome>;
+  /** Saves the profile data; empty texts clear a field. */
+  saveProfile(
+    memberId: string,
+    input: MemberProfileInput,
+  ): Promise<SaveMemberProfileOutcome>;
+  /** The member's photo as a data URL, or null without one. */
+  photo(memberId: string): Promise<string | null>;
+  /** Stores a JPEG, PNG, or WebP image given in base64. */
+  savePhoto(memberId: string, base64: string): Promise<SaveMemberPhotoOutcome>;
+  removePhoto(memberId: string): Promise<MembersChangeOutcome>;
   /** The fields other features keep about the member, one group each. */
   memberFields(memberId: string): Promise<readonly MemberFieldGroupView[]>;
   /** Saves the values of one group by field key; null clears a field. */
@@ -231,6 +319,10 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
     linkAccount: (memberId, accountId) =>
       gateway().linkAccount(memberId, accountId),
     profile: (id) => gateway().profile(id),
+    saveProfile: (memberId, input) => gateway().saveProfile(memberId, input),
+    photo: (memberId) => gateway().photo(memberId),
+    savePhoto: (memberId, base64) => gateway().savePhoto(memberId, base64),
+    removePhoto: (memberId) => gateway().removePhoto(memberId),
     memberFields: (memberId) => gateway().memberFields(memberId),
     saveMemberFields: (memberId, groupKey, values) =>
       gateway().saveMemberFields(memberId, groupKey, values),

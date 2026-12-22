@@ -13,11 +13,15 @@ import { EventsFacadeProvider } from "../../features/events/presentation/entry/e
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
+import { createBierfamilieFacade } from "../../features/bierfamilie/domain/public-api/bierfamilie-facade";
+import { BierfamilieFacadeProvider } from "../../features/bierfamilie/presentation/entry/bierfamilie-facade-context";
 import { createKartellverbandFacade } from "../../features/kartellverband/domain/public-api/kartellverband-facade";
 import { KartellverbandFacadeProvider } from "../../features/kartellverband/presentation/entry/kartellverband-facade-context";
 import { createMembersFacade } from "../../features/members/domain/public-api/members-facade";
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
+import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
+import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
 import { RegistrationFacadeProvider } from "../../features/registration/presentation/entry/registration-facade-context";
 import { createSemestersFacade } from "../../features/semesters/domain/public-api/semesters-facade";
@@ -36,6 +40,8 @@ export function composeApp(): ReactElement {
   const installationFacade = createInstallationFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
   const kartellverbandFacade = createKartellverbandFacade(rpc);
+  const bierfamilieFacade = createBierfamilieFacade(rpc);
+  const notfallkontakteFacade = createNotfallkontakteFacade(rpc);
   const semestersFacade = createSemestersFacade(rpc);
   const registrationFacade = createRegistrationFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
@@ -89,11 +95,17 @@ export function composeApp(): ReactElement {
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
                 <EventsFacadeProvider facade={eventsFacade}>
-                  <App
-                    router={router}
-                    queryClient={queryClient}
-                    colorScheme={colorScheme}
-                  />
+                  <BierfamilieFacadeProvider facade={bierfamilieFacade}>
+                    <NotfallkontakteFacadeProvider
+                      facade={notfallkontakteFacade}
+                    >
+                      <App
+                        router={router}
+                        queryClient={queryClient}
+                        colorScheme={colorScheme}
+                      />
+                    </NotfallkontakteFacadeProvider>
+                  </BierfamilieFacadeProvider>
                 </EventsFacadeProvider>
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>
