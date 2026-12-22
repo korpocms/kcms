@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Bierfamilie\Domain\PublicApi;
+
+enum ProfileUnavailable implements ProfileFailure
+{
+    /** The database could not be used; the error is logged. */
+    case DatabaseFailed;
+
+    /** The feature that owns members could not name them. */
+    case MembersUnavailable;
+}

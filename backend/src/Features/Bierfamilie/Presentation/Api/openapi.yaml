@@ -1,0 +1,225 @@
+# Operations and business error codes of the Bierfamilie feature: the
+# Leibbursch and the Leibfüchse on a member's profile page (ADR 036).
+paths:
+  /v1/bierfamilie.profile.get:
+    post:
+      operationId: v1/bierfamilie.profile.get
+      summary: Get the Bierfamilie section of a member's profile.
+      description: >-
+        The member's Leibbursch, the Leibfüchse who named the member as their Leibbursch, and whether the caller may change the Leibbursch. Needs bierfamilie.view, or bierfamilie.own.view for the caller's own member; without it the caller does not see the section.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BierfamilieReference"
+      responses:
+        "200":
+          description: The Bierfamilie section.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BierfamilieProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+  /v1/bierfamilie.leibbursch.set:
+    post:
+      operationId: v1/bierfamilie.leibbursch.set
+      summary: Set or remove a member's Leibbursch.
+      description: >-
+        Links the member to a Leibbursch since a date, or removes the link when leibburschId is null. Needs bierfamilie.manage, or bierfamilie.own.manage for the caller's own member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeibburschInput"
+      responses:
+        "200":
+          description: The Bierfamilie section with the saved Leibbursch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BierfamilieProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            BierfamilieErrorCode UnknownMember: the Leibbursch is not a member. SelfAsLeibbursch: the member would be their own Leibbursch. MissingSince: a Leibbursch needs the date since when.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/bierfamilie.choices.list:
+    post:
+      operationId: v1/bierfamilie.choices.list
+      summary: List the members to choose as Leibbursch.
+      description: >-
+        Every member with a display name. Needs bierfamilie.manage or bierfamilie.own.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeibburschChoiceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/BierfamilieForbiddenOrNotPermitted"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    BierfamilieForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    BierfamilieErrorCode:
+      type: integer
+      description: The business error codes of the Bierfamilie feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - UnknownMember
+        - SelfAsLeibbursch
+        - MissingSince
+    BierfamilieReference:
+      type: object
+      description: Names the member whose Bierfamilie section to load.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - memberId
+      additionalProperties: false
+    LeibburschInput:
+      type: object
+      description: The Leibbursch to save for a member.
+      properties:
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        leibburschId:
+          type:
+            - string
+            - "null"
+          description: The member who is the Leibbursch, or null to remove the link.
+          minLength: 1
+          maxLength: 36
+        since:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day the link began; required with a Leibbursch.
+      required:
+        - memberId
+        - leibburschId
+        - since
+      additionalProperties: false
+    BierfamilieProfile:
+      type: object
+      description: The Bierfamilie section of a member's profile.
+      properties:
+        leibbursch:
+          type:
+            - object
+            - "null"
+          description: The member's Leibbursch, or null without one.
+          properties:
+            memberId:
+              type: string
+            name:
+              type: string
+            since:
+              type: string
+              format: date
+          required:
+            - memberId
+            - name
+            - since
+          additionalProperties: false
+        leibfuechse:
+          type: array
+          description: The members who named this member as their Leibbursch, oldest link first.
+          items:
+            type: object
+            properties:
+              memberId:
+                type: string
+              name:
+                type: string
+              since:
+                type: string
+                format: date
+            required:
+              - memberId
+              - name
+              - since
+            additionalProperties: false
+        canEditLeibbursch:
+          type: boolean
+          description: Whether the caller may change the member's Leibbursch.
+      required:
+        - leibbursch
+        - leibfuechse
+        - canEditLeibbursch
+      additionalProperties: false
+    LeibburschChoiceList:
+      type: object
+      description: The members that can be chosen as Leibbursch.
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              memberId:
+                type: string
+              name:
+                type: string
+            required:
+              - memberId
+              - name
+            additionalProperties: false
+      required:
+        - members
+      additionalProperties: false

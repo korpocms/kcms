@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Bierfamilie\Domain\PublicApi;
+
+use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Security\PublicApi\Security;
+use Kcms\Features\Bierfamilie\Domain\Extensions\DirectoryMember;
+use Kcms\Features\Bierfamilie\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Bierfamilie\Domain\Extensions\MembersDenied;
+use Kcms\Features\Bierfamilie\Domain\Extensions\MembersFailure;
+use Kcms\Features\Bierfamilie\Domain\Extensions\MembersUnavailable;
+use Kcms\Features\Bierfamilie\Domain\Internal\Assembly\BierfamilieAssembly;
+use Kcms\Features\Bierfamilie\Domain\Internal\FamilyOfFailure;
+use Kcms\Features\Bierfamilie\Domain\Internal\LinkFailure;
+use Kcms\Features\Bierfamilie\Domain\Internal\OwnMember;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The Bierfamilie of members: each member's Leibbursch, and the
+ * Leibfüchse who named the member as theirs. Members are references to
+ * the feature that owns them, which names them through the member
+ * directory. Reading needs bierfamilie.view, changing the Leibbursch
+ * bierfamilie.manage; for the caller's own member, bierfamilie.own.view
+ * and bierfamilie.own.manage suffice. Links to members the directory
+ * does not name are left out, like missing ones (ADR 039).
+ */
+final class BierfamilieFacade
+{
+    private ?BierfamilieAssembly $assembly = null;
+
+    public function __construct(
+        private readonly Persistence $persistence,
+        private readonly Security $security,
+        private readonly LoggerInterface $logger,
+        private readonly MemberDirectory $members,
+    ) {}
+
+    /**
+     * The member's Bierfamilie section on the profile page, with whether
+     * the caller may change the Leibbursch.
+     */
+    #[\NoDiscard]
+    public function profile(string $memberRef): BierfamilieView|ProfileFailure
+    {
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnView, BierfamiliePermission::View));
+        if (null !== $denied) {
+            return new ProfileDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new ProfileDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => ProfileUnavailable::MembersUnavailable,
+            };
+        }
+        $view = $this->view($memberRef, $members);
+
+        return $view instanceof FamilyOfFailure ? ProfileUnavailable::DatabaseFailed : $view;
+    }
+
+    /**
+     * Links the member to the Leibbursch since the day of the form
+     * YYYY-MM-DD, or removes the link when leibburschRef is null. Nobody
+     * sets Leibfüchse: they name their Leibbursch themselves.
+     */
+    #[\NoDiscard]
+    public function setLeibbursch(string $memberRef, ?string $leibburschRef, ?string $since): BierfamilieView|SetLeibburschFailure
+    {
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::Manage));
+        if (null !== $denied) {
+            return new SetLeibburschDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new SetLeibburschDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => SetLeibburschRefused::MembersUnavailable,
+            };
+        }
+        $refused = $this->assembly()->families()->link(
+            $memberRef,
+            $leibburschRef,
+            $since,
+            array_map(static fn (DirectoryMember $member): string => $member->id, $members),
+        );
+        if (null !== $refused) {
+            return match ($refused) {
+                LinkFailure::UnknownMember => SetLeibburschRefused::UnknownMember,
+                LinkFailure::SelfAsLeibbursch => SetLeibburschRefused::SelfAsLeibbursch,
+                LinkFailure::MissingSince => SetLeibburschRefused::MissingSince,
+                LinkFailure::DatabaseFailed => SetLeibburschRefused::DatabaseFailed,
+            };
+        }
+        $view = $this->view($memberRef, $members);
+
+        return $view instanceof FamilyOfFailure ? SetLeibburschRefused::DatabaseFailed : $view;
+    }
+
+    /**
+     * The members that can be chosen as Leibbursch. Needs
+     * bierfamilie.own.manage, which bierfamilie.manage includes, and
+     * whatever the member directory needs.
+     *
+     * @return ChoicesFailure|list<LeibburschChoice>
+     */
+    #[\NoDiscard]
+    public function choices(): array|ChoicesFailure
+    {
+        $denied = $this->security->require(BierfamiliePermission::OwnManage);
+        if (null !== $denied) {
+            return new ChoicesDenied($denied->principalIsAnonymous);
+        }
+        $members = $this->members->members();
+        if ($members instanceof MembersFailure) {
+            return match (true) {
+                $members instanceof MembersDenied => new ChoicesDenied($members->principalIsAnonymous),
+                $members instanceof MembersUnavailable => ChoicesUnavailable::MembersUnavailable,
+            };
+        }
+
+        return array_map(
+            static fn (DirectoryMember $member): LeibburschChoice => new LeibburschChoice($member->id, $member->name),
+            $members,
+        );
+    }
+
+    /**
+     * The member's section with the names of the directory, for the
+     * public methods, which map the failure to their own.
+     *
+     * @param list<DirectoryMember> $members
+     */
+    #[\NoDiscard]
+    private function view(string $memberRef, array $members): BierfamilieView|FamilyOfFailure
+    {
+        $family = $this->assembly()->families()->familyOf($memberRef);
+        if ($family instanceof FamilyOfFailure) {
+            return $family;
+        }
+        $names = [];
+        foreach ($members as $member) {
+            $names[$member->id] = $member->name;
+        }
+        $link = $family->leibbursch;
+        $leibbursch = null !== $link && isset($names[$link->leibburschRef]) ? new RelativeView($link->leibburschRef, $names[$link->leibburschRef], $link->since) : null;
+        $leibfuechse = [];
+        foreach ($family->leibfuechse as $link) {
+            if (isset($names[$link->memberRef])) {
+                $leibfuechse[] = new RelativeView($link->memberRef, $names[$link->memberRef], $link->since);
+            }
+        }
+        $principal = $this->security->principal();
+
+        return new BierfamilieView(
+            $leibbursch,
+            $leibfuechse,
+            $principal->holds(OwnMember::required($principal, $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::Manage)),
+        );
+    }
+
+    private function assembly(): BierfamilieAssembly
+    {
+        return $this->assembly ??= new BierfamilieAssembly($this->persistence, $this->logger);
+    }
+}
