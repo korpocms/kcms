@@ -129,9 +129,10 @@ test("the setup creates the administrator, who logs in", async ({ page }) => {
   await logIn(page);
 
   await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
   await expect(
-    page.getByRole("heading", {
-      name: `Willkommen, ${ADMINISTRATOR.displayName}`,
+    page.getByRole("button", {
+      name: `${ADMINISTRATOR.displayName} Profil und Einstellungen`,
     }),
   ).toBeVisible();
   await expectAccessible(page);
@@ -246,8 +247,11 @@ test("an accepted request activates its account through the mailed link", async 
 
   await expect(applicantPage).toHaveURL(/\/app\/$/);
   await expect(
-    applicantPage.getByRole("heading", {
-      name: `Willkommen, ${applicant.firstName} ${applicant.lastName}`,
+    applicantPage.getByRole("heading", { name: "Übersicht" }),
+  ).toBeVisible();
+  await expect(
+    applicantPage.getByRole("button", {
+      name: `${applicant.firstName} ${applicant.lastName} Profil und Einstellungen`,
     }),
   ).toBeVisible();
   await applicantContext.close();
