@@ -16,6 +16,7 @@ import { directoryQuery, photoQuery } from "./member-queries";
 
 const DEFAULT_FILTER: DirectoryFilter = {
   scope: "members",
+  status: { kind: "all" },
   grouping: "status",
   sort: "lastName",
 };
@@ -53,6 +54,7 @@ export function useDirectoryViewModel(
         : {
             kind: "loaded",
             scopes: scopesOf(directory.data, today()),
+            statuses: statusesOf(directory.data, filter.scope, today()),
             groups: directoryGroups(
               directory.data,
               filter,
@@ -88,6 +90,33 @@ function scopesOf(
 }
 
 /**
+ * The statuses the filter offers in their order, each with how many
+ * people of the scope have it. Statuses nobody of the scope has are left
+ * out.
+ */
+function statusesOf(
+  directory: PersonDirectory,
+  scope: DirectoryScope,
+  day: string,
+): readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly count: number;
+}[] {
+  const inThisScope = directory.people.filter((person) =>
+    inScope(person, scope, day),
+  );
+  return directory.statuses
+    .map((status) => ({
+      id: status.id,
+      name: status.displayName,
+      count: inThisScope.filter((person) => person.statusId === status.id)
+        .length,
+    }))
+    .filter((status) => status.count > 0);
+}
+
+/**
  * The groups the filter shows, each sorted as the filter says. Grouped by
  * status, the groups follow the statuses' order, those without a known
  * status last, and empty groups are left out.
@@ -101,7 +130,10 @@ export function directoryGroups(
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
-    .filter((person) => inScope(person, filter.scope, day))
+    .filter(
+      (person) =>
+        inScope(person, filter.scope, day) && hasStatus(person, filter.status),
+    )
     .sort(compare(filter.sort));
   const entry = (person: Person) => ({
     id: person.id,
@@ -147,6 +179,15 @@ export function directoryGroups(
       .map(entry),
   });
   return groups.filter((group) => group.people.length > 0);
+}
+
+function hasStatus(person: Person, status: DirectoryFilter["status"]): boolean {
+  switch (status.kind) {
+    case "all":
+      return true;
+    case "one":
+      return person.statusId === status.id;
+  }
 }
 
 function inScope(person: Person, scope: DirectoryScope, day: string): boolean {

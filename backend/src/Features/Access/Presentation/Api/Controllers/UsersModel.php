@@ -72,6 +72,11 @@ final class UsersModel
         return Problem::businessError(AccessErrorCode::LastAdministrator->value, 'The last active administrator can be neither blocked nor lose administration.');
     }
 
+    public static function noMember(): Problem
+    {
+        return Problem::businessError(AccessErrorCode::NoMember->value, 'Only administrators may use the CMS without a member.');
+    }
+
     public static function ownAccount(): Problem
     {
         return Problem::businessError(AccessErrorCode::OwnAccount->value, 'Nobody changes the administration or block of their own account.');

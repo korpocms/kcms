@@ -25,7 +25,11 @@ export type Account = {
  * How a change of an account ended: done, refused because it is the last
  * active administrator, or refused for another reason.
  */
-export type AccountChangeOutcome = "done" | "last-administrator" | "refused";
+export type AccountChangeOutcome =
+  | "done"
+  | "last-administrator"
+  | "no-member"
+  | "refused";
 
 /**
  * Why a password link was not mailed (ADR 030): the instance lacks its

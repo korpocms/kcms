@@ -186,3 +186,42 @@ export const Plain: Story = {
     await expect(canvas.queryByText("Werdegang")).toBeNull();
   },
 };
+
+export const DateLinks: Story = {
+  args: {
+    filter: undefined,
+    entries: [
+      {
+        id: "discharged",
+        date: "SoSe 2025",
+        dateHref: "/app/semesters/sose-2025",
+        title: "Fuchsmajor",
+        detail: "Charge",
+        source: "Chargen",
+        glyph: glyphs.star,
+        tone: "success",
+        noteLabel: "dechargiert",
+      },
+      {
+        id: "current",
+        date: "WS 2026/27",
+        dateHref: "/app/semesters/ws-2026",
+        title: "Consenior",
+        detail: "Charge",
+        source: "Chargen",
+        glyph: glyphs.star,
+        tone: "success",
+        currentLabel: "aktuell",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "SoSe 2025" })[0],
+    ).toBeVisible();
+    await expect(
+      canvas.queryAllByRole("link", { name: "Fuchsmajor" }),
+    ).toHaveLength(0);
+    await expect(canvas.getAllByText("dechargiert")[0]).toBeVisible();
+  },
+};

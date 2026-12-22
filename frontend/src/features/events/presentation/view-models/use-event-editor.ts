@@ -7,7 +7,7 @@ import type {
   EventsFacade,
   EventsSaveOutcome,
 } from "../../domain/public-api/events-facade";
-import { dayOf, startOfDay } from "../views/event-time";
+import { dayOf, endOfDay, momentAt, startOfDay } from "../views/event-time";
 import type {
   Choice,
   DoneChange,
@@ -24,6 +24,9 @@ type Dialog = "none" | "create" | "edit" | "delete";
 
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
+
+/** When an event created on a calendar day starts. */
+const DEFAULT_START = "20:15";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -112,6 +115,20 @@ export function useEventEditor(
       setForm(emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""));
       open("create");
     },
+    /** Creates an event on a day, YYYY-MM-DD, starting at 20:15. */
+    createOn: (date: string) => {
+      const startsAt = momentAt(date, DEFAULT_START, options.timeZone);
+      setForm({
+        ...emptyForm(options.timeZone, obligations.data?.[0]?.id ?? ""),
+        startsAt,
+        endsAt: new Date(
+          Date.parse(startsAt) + DEFAULT_DURATION_MS,
+        ).toISOString(),
+        startsOn: date,
+        endsOn: date,
+      });
+      open("create");
+    },
     edit: (page: EventPageEntry) => {
       setForm(formOf(page));
       open("edit", page);
@@ -156,6 +173,7 @@ function emptyForm(timeZone: string, obligationId: string): EventForm {
   return {
     title: "",
     isAllDay: false,
+    isUntilEndOfDay: true,
     startsAt: "",
     endsAt: "",
     startsOn: "",
@@ -177,6 +195,10 @@ function formOf(page: EventPageEntry): EventForm {
     ...emptyForm(page.timeZone, page.obligation?.id ?? ""),
     title: page.title,
     isAllDay: page.isAllDay,
+    isUntilEndOfDay:
+      !page.isAllDay &&
+      page.endsAt ===
+        endOfDay(dayOf(page.startsAt, page.timeZone), page.timeZone),
     startsAt: page.startsAt,
     endsAt: page.endsAt,
     startsOn: dayOf(page.startsAt, page.timeZone),
@@ -235,7 +257,11 @@ function checkedForm(form: EventForm): {
         ? null
         : at;
   const start = moment(form.startsOn, form.startsAt);
-  const end = moment(form.endsOn, form.endsAt);
+  // Until the end of the day means the last second of the start's day.
+  const end =
+    !form.isAllDay && form.isUntilEndOfDay && start !== null
+      ? endOfDay(dayOf(start, form.timeZone), form.timeZone)
+      : moment(form.endsOn, form.endsAt);
   const problem = (isInvalid: boolean): FieldProblem =>
     isInvalid ? "invalid" : "none";
   const checked: EventForm = {

@@ -196,7 +196,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertIsArray($saved['fields']);
         self::assertIsArray($saved['fields'][0]);
         self::assertSame('K9999', $saved['fields'][0]['value']);
-        self::assertSame([['label' => 'Profil im KV-Intern', 'url' => 'https://kv-intern.example/bundesbrueder/K9999']], $saved['links']);
+        self::assertSame([], $saved['links']);
         self::assertSame(422, $this->call('v1/members.fields.save', ['memberId' => $member, 'groupKey' => 'unknown', 'values' => []], $this->token)->status);
     }
 
@@ -358,6 +358,25 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame($account, self::body($this->call('v1/members.account.set', ['memberId' => $first, 'accountId' => $account], $this->token))['accountId']);
         self::assertSame(self::problem(6, 'No account has this ID.'), self::body($this->call('v1/members.account.set', ['memberId' => $second, 'accountId' => self::UNKNOWN], $this->token)));
         self::assertSame(self::problem(7, 'The account is linked to another member.'), self::body($this->call('v1/members.account.set', ['memberId' => $second, 'accountId' => $account], $this->token)));
+    }
+
+    public function testOnlyAdministratorsLoseTheirMember(): void
+    {
+        $member = $this->newMember('Max', 'Muster');
+        $account = 'test-user-'.bin2hex(random_bytes(8));
+        $this->persistence->connection()->executeStatement(
+            'INSERT INTO access_user (id, email, display_name, created_at) VALUES (?, ?, ?, ?)',
+            [$account, 'max@verein.example', 'Max', gmdate('Y-m-d H:i:s')],
+        );
+        $this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => $account], $this->token);
+        $needsMember = self::problem(22, 'Only administrators may use the CMS without a member.');
+
+        self::assertSame($needsMember, self::body($this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => null], $this->token)));
+        self::assertSame($needsMember, self::body($this->call('v1/members.delete', ['id' => $member], $this->token)));
+
+        $this->call('v1/access.users.setBlocked', ['id' => $account, 'blocked' => true], $this->token);
+        self::assertNull(self::body($this->call('v1/members.account.set', ['memberId' => $member, 'accountId' => null], $this->token))['accountId']);
+        self::assertSame(422, $this->call('v1/access.users.setBlocked', ['id' => $account, 'blocked' => false], $this->token)->status);
     }
 
     public function testRefusedFieldsAnswerWithTheReasonOfTheirFeature(): void

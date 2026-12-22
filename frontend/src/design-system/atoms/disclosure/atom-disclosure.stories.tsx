@@ -25,6 +25,21 @@ export const Collapsed: Story = {
   },
 };
 
+export const Section: Story = {
+  args: { appearance: "section", label: "Fux (6)", defaultExpanded: true },
+  play: async ({ canvas }) => {
+    const [trigger] = canvas.getAllByRole("button", { name: "Fux (6)" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      canvas.getAllByRole("heading", { level: 2, name: "Fux (6)" })[0],
+    ).toBeVisible();
+  },
+};
+
+export const Navigation: Story = {
+  args: { appearance: "navigation" },
+};
+
 export const Expanded: Story = {
   args: { defaultExpanded: true },
   play: async ({ canvas }) => {

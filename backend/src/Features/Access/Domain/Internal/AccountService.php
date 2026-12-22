@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Access\Domain\Internal;
 
 use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Features\Access\Domain\Extensions\HasMemberFailure;
+use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Model\User;
 use Kcms\Features\Access\Domain\Ports\AddUserFailure;
 use Kcms\Features\Access\Domain\Ports\AdministratorsFailure;
@@ -31,6 +33,7 @@ final readonly class AccountService
         private PasswordHasher $hasher,
         private Clock $clock,
         private LastAdministratorRule $lastAdministrator,
+        private ?MemberLink $memberLink = null,
     ) {}
 
     #[\NoDiscard]
@@ -181,7 +184,8 @@ final readonly class AccountService
 
     /**
      * Makes the account an administrator or takes that away. Setting it
-     * again keeps the original time. Nobody changes their own.
+     * again keeps the original time. Nobody changes their own. An active
+     * account without a member stays an administrator (PRD 005).
      *
      * @param bool $own whether the account is the caller's
      */
@@ -209,6 +213,15 @@ final readonly class AccountService
             if (!$this->lastAdministrator->allowsLosingAdministration($userId, $administrators)) {
                 return SetAdministratorFailure::LastAdministrator;
             }
+            if (null === $user->blockedAt) {
+                $hasMember = $this->hasMember($userId);
+                if ($hasMember instanceof HasMemberFailure) {
+                    return SetAdministratorFailure::DatabaseFailed;
+                }
+                if (!$hasMember) {
+                    return SetAdministratorFailure::NoMember;
+                }
+            }
         }
 
         return $this->users->changeAdminAt($userId, $administrator ? $this->clock->now() : null) instanceof ChangeAdminAtFailure
@@ -218,7 +231,8 @@ final readonly class AccountService
 
     /**
      * Blocks or unblocks the account. A blocked account is anonymous from
-     * its next request on (ADR 030). Nobody changes their own.
+     * its next request on (ADR 030). Nobody changes their own. An account
+     * without a member is unblocked only as an administrator (PRD 005).
      *
      * @param bool $own whether the account is the caller's
      */
@@ -247,9 +261,28 @@ final readonly class AccountService
                 return SetBlockedFailure::LastAdministrator;
             }
         }
+        if (!$blocked && null === $user->adminAt) {
+            $hasMember = $this->hasMember($userId);
+            if ($hasMember instanceof HasMemberFailure) {
+                return SetBlockedFailure::DatabaseFailed;
+            }
+            if (!$hasMember) {
+                return SetBlockedFailure::NoMember;
+            }
+        }
 
         return $this->users->changeBlockedAt($userId, $blocked ? $this->clock->now() : null) instanceof ChangeBlockedAtFailure
             ? SetBlockedFailure::DatabaseFailed
             : null;
+    }
+
+    /**
+     * Whether a member is linked to the account. Without a feature that
+     * links them, no account has one.
+     */
+    #[\NoDiscard]
+    private function hasMember(string $userId): bool|HasMemberFailure
+    {
+        return $this->memberLink?->hasMember($userId) ?? false;
     }
 }

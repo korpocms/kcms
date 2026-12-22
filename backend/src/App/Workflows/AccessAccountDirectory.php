@@ -9,11 +9,13 @@ use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesFailure;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesUnavailable;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummary;
+use Kcms\Features\Access\Domain\PublicApi\NeedsMemberFailure as AccessNeedsMemberFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountDirectory;
 use Kcms\Features\Members\Domain\Extensions\AccountsDenied;
 use Kcms\Features\Members\Domain\Extensions\AccountsFailure;
 use Kcms\Features\Members\Domain\Extensions\AccountsUnavailable;
 use Kcms\Features\Members\Domain\Extensions\DirectoryAccount;
+use Kcms\Features\Members\Domain\Extensions\NeedsMemberFailure;
 
 /**
  * The accounts of the Access feature for the Members feature. Reading them
@@ -39,5 +41,13 @@ final readonly class AccessAccountDirectory implements AccountDirectory
             static fn (AccountSummary $account): DirectoryAccount => new DirectoryAccount($account->id, $account->displayName, $account->email),
             $accounts,
         );
+    }
+
+    #[\NoDiscard]
+    public function needsMember(string $accountId): bool|NeedsMemberFailure
+    {
+        $needs = $this->access->needsMember($accountId);
+
+        return $needs instanceof AccessNeedsMemberFailure ? NeedsMemberFailure::Unavailable : $needs;
     }
 }

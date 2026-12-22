@@ -6,6 +6,18 @@ import { vars } from "../../tokens/contract.css.ts";
 // reversed wrap puts the aside on top of the content. The reversed wrap
 // also turns flex-start into the bottom, which would park the aside at
 // the end of its content where it cannot stick; start means the top.
+/**
+ * Where the aside sticks: below what sticks above it, such as a sticky
+ * page header, set by the page around it. Unset, near the top.
+ */
+export const stickyTopProperty = "--sticky-aside-top";
+
+export const stack = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
+});
+
 export const layout = style({
   display: "flex",
   flexWrap: "wrap-reverse",
@@ -18,8 +30,12 @@ export const main = style({
   minInlineSize: 0,
 });
 
+// Several cards in the aside stack and stick together.
 export const aside = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.loose,
   flex: `0 1 ${vars.size.content.sidebar}`,
   position: "sticky",
-  insetBlockStart: vars.space.element.relaxed,
+  insetBlockStart: `var(${stickyTopProperty}, ${vars.space.element.relaxed})`,
 });

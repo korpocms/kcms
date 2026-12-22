@@ -651,7 +651,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. */
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. NoMember: the account is active and has no member, so it must stay an administrator. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -687,7 +687,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. */
+      /** @description AccessErrorCode UnknownUser: no account has this ID. LastAdministrator: it is the last active administrator. OwnAccount: it is the caller's own account. NoMember: the account has no member, so only an administrator is unblocked. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

@@ -8,7 +8,6 @@ const viewing: KvSectionState = {
     number: {
       kind: "set",
       kvNumber: "B1234",
-      link: "https://kv-intern.example/bundesbrueder/B1234",
     },
     isEditable: false,
   },
@@ -52,9 +51,6 @@ export const Viewing = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("B1234")[0]).toBeVisible();
     await expect(
-      canvas.getAllByRole("link", { name: "Profil im KV-Intern" })[0],
-    ).toBeVisible();
-    await expect(
       canvas.queryAllByRole("button", { name: "Bearbeiten" }),
     ).toHaveLength(0);
   },
@@ -78,9 +74,6 @@ export const NotGiven = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Nicht angegeben")[0]).toBeVisible();
-    await expect(
-      canvas.queryAllByRole("link", { name: "Profil im KV-Intern" }),
-    ).toHaveLength(0);
   },
 });
 

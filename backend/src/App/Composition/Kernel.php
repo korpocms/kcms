@@ -23,6 +23,7 @@ use Kcms\App\Workflows\MembersBirthdaysDirectory;
 use Kcms\App\Workflows\MembersCircularAudience;
 use Kcms\App\Workflows\MembersCircularSender;
 use Kcms\App\Workflows\MembersMemberDirectory;
+use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
@@ -563,6 +564,7 @@ final class Kernel implements Entry
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],
                 [new ArchivedPositionLock($semesters)],
+                new MembersMemberLink($members),
             );
             $this->accessResolved = true;
         }

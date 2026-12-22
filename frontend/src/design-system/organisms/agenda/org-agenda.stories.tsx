@@ -70,3 +70,7 @@ export const Empty: Story = {
     await expect(canvas.getAllByText("Keine Veranstaltungen.")).toHaveLength(2);
   },
 };
+
+export const Plain: Story = {
+  args: { appearance: "plain" },
+};

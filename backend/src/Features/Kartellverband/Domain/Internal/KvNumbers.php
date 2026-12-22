@@ -19,10 +19,6 @@ final readonly class KvNumbers
 {
     public const string PATTERN = '^[A-Z][0-9]{1,4}$';
 
-    // ponytail: a mocked address of the KV's internal area; make it
-    // configurable once the real one is known.
-    private const string LINK = 'https://kv-intern.example/bundesbrueder/%s';
-
     public function __construct(private KvMembershipStore $store) {}
 
     #[\NoDiscard]
@@ -37,11 +33,6 @@ final readonly class KvNumbers
         }
 
         return $membership->kvNumber;
-    }
-
-    public static function linkOf(string $kvNumber): string
-    {
-        return sprintf(self::LINK, rawurlencode($kvNumber));
     }
 
     /**

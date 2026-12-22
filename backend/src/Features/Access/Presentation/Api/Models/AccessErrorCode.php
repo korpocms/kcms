@@ -22,4 +22,5 @@ enum AccessErrorCode: int
     case MailUnavailable = 9;
     case AccountHasPassword = 10;
     case AccountBlocked = 11;
+    case NoMember = 12;
 }

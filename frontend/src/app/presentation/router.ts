@@ -31,6 +31,7 @@ import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
 import { RegisterRoute } from "./register-route";
 import { SettingsRoute } from "./settings-route";
+import { SemesterRoute } from "./semester-route";
 import { SetupRoute } from "./setup-route";
 import { ShellRoute } from "./shell-route";
 
@@ -236,6 +237,16 @@ const eventRoute = createRoute({
 });
 
 /**
+ * The page of one semester: its Chargen, Ämter, status changes and Leib
+ * relations.
+ */
+const semesterRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/semesters/$semesterId",
+  component: SemesterRoute,
+});
+
+/**
  * The page that writes a Rundbrief to the members of chosen statuses
  * (PRD 010).
  */
@@ -381,6 +392,7 @@ const routeTree = rootRoute.addChildren([
     directoryRoute,
     eventsRoute,
     eventRoute,
+    semesterRoute,
     circularsRoute,
     settingsRoute,
     manageRoute.addChildren([

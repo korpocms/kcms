@@ -79,6 +79,16 @@ const roleStyles: Record<LinkRole, StyleRule> = {
       "(pointer: coarse)": { minHeight: vars.size.interaction.touch },
     },
   },
+  quiet: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: vars.space.stack.tight,
+    color: "inherit",
+    textDecoration: "none",
+    selectors: {
+      "&[data-hovered]": { textDecoration: "underline" },
+    },
+  },
   card: {
     color: vars.color.onSurface,
     fontSize: vars.font.size.label,

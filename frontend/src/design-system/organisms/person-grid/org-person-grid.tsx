@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
+import { AtomDisclosure } from "../../atoms/disclosure/atom-disclosure.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
@@ -14,7 +15,9 @@ import {
   grid,
   group,
   highlight,
+  listRow,
   picture,
+  plainList,
   row,
   rows,
   rowText,
@@ -22,7 +25,7 @@ import {
 
 /**
  * One person of a grid: a picture, or the initials without one, the name
- * linking to the person's page, an optional nickname, an optional muted
+ * linking to the person's page from anywhere on the card or row, an optional nickname, an optional muted
  * detail below, highlights such as a Charge or a coming birthday, and an
  * optional
  * badge, such as a date the person left.
@@ -67,14 +70,15 @@ export type PersonGridGroup = {
  * given, or emptyText when no group has anyone. With loadingLabel, placeholder cards stand in
  * for the people and read the label to assistive technology. Layout row
  * shows each person as a compact row, small picture beside the name, for
- * a few people inside a section; card is the default.
+ * a few people inside a section; list shows the same rows without a
+ * frame each, for a card that already frames them; card is the default.
  */
 export function OrgPersonGrid(props: {
   label: string;
   groups: readonly PersonGridGroup[];
   emptyText: string;
   loadingLabel?: string;
-  layout?: "card" | "row";
+  layout?: PersonGridLayout;
 }): ReactElement {
   const layout = props.layout ?? "card";
   const shown = props.groups.filter((entry) => entry.people.length > 0);
@@ -109,69 +113,68 @@ export function OrgPersonGrid(props: {
   );
 }
 
+type PersonGridLayout = "card" | "row" | "list";
+
 function Group(props: {
   group: PersonGridGroup;
   label: string;
-  layout: "card" | "row";
+  layout: PersonGridLayout;
 }): ReactElement {
   const title = props.group.title;
-  return (
-    <div className={group}>
-      {title !== undefined && (
-        <AtomText
-          text={`${title} (${props.group.people.length})`}
-          font="title"
-          element="h2"
-        />
-      )}
-      <ul
-        className={props.layout === "row" ? rows : cards}
-        aria-label={title ?? props.label}
-      >
-        {props.group.people.map((person) =>
-          props.layout === "row" ? (
-            <li key={person.id} className={row}>
+  const list = (
+    <ul className={listClasses[props.layout]} aria-label={title ?? props.label}>
+      {props.group.people.map((person) =>
+        props.layout !== "card" ? (
+          <li
+            key={person.id}
+            className={props.layout === "row" ? row : listRow}
+          >
+            <AtomAvatar
+              name={person.name}
+              pictureUrl={person.pictureUrl}
+              size="s"
+            />
+            <div className={rowText}>
+              <Details person={person} />
+            </div>
+          </li>
+        ) : (
+          <li key={person.id} className={card}>
+            <div className={picture}>
               <AtomAvatar
                 name={person.name}
                 pictureUrl={person.pictureUrl}
-                size="s"
+                size="fill"
               />
-              <div className={rowText}>
-                <Details person={person} linkRole="inline" />
-              </div>
-            </li>
-          ) : (
-            <li key={person.id} className={card}>
-              <div className={picture}>
-                <AtomAvatar
-                  name={person.name}
-                  pictureUrl={person.pictureUrl}
-                  size="fill"
-                />
-              </div>
-              <div className={cardText}>
-                <Details person={person} linkRole="card" />
-              </div>
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
+            </div>
+            <div className={cardText}>
+              <Details person={person} />
+            </div>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+  // A titled group folds away under its heading, such as to skip a long
+  // status while scrolling.
+  return title === undefined ? (
+    <div className={group}>{list}</div>
+  ) : (
+    <AtomDisclosure
+      appearance="section"
+      label={`${title} (${props.group.people.length})`}
+      defaultExpanded
+    >
+      {list}
+    </AtomDisclosure>
   );
 }
 
-function Details(props: {
-  person: PersonGridPerson;
-  linkRole: "card" | "inline";
-}): ReactElement {
+function Details(props: { person: PersonGridPerson }): ReactElement {
   const person = props.person;
   return (
     <>
-      <AtomLink
-        label={person.name}
-        href={person.href}
-        appearance={props.linkRole}
-      />
+      <AtomLink label={person.name} href={person.href} appearance="card" />
       {person.nickname !== undefined && (
         <AtomText text={person.nickname} font="body" color="muted" />
       )}
@@ -201,3 +204,9 @@ function Details(props: {
 }
 
 const placeholders = [0, 1, 2, 3, 4, 5];
+
+const listClasses: Record<PersonGridLayout, string> = {
+  card: cards,
+  row: rows,
+  list: plainList,
+};

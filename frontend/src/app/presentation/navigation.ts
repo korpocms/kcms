@@ -82,6 +82,13 @@ export function profileHref(memberId: string): string {
 }
 
 /**
+ * The address of a semester's page.
+ */
+export function semesterHref(semesterId: string): string {
+  return `/app/semesters/${semesterId}`;
+}
+
+/**
  * The entry with a count of open items, named for assistive technology by
  * badgeLabel. The count is left out while it is unknown.
  */

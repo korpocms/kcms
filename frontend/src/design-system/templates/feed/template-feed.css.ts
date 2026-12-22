@@ -9,3 +9,12 @@ export const page = style({
   gap: vars.space.screen.regular,
   maxWidth: vars.size.content.wide,
 });
+
+// Keeps the header in view; the background hides what scrolls beneath it.
+export const stickyHeader = style({
+  position: "sticky",
+  insetBlockStart: 0,
+  zIndex: 1,
+  paddingBlock: vars.space.stack.regular,
+  backgroundColor: vars.color.background,
+});

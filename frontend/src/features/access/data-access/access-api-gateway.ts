@@ -43,6 +43,8 @@ const MAIL_UNAVAILABLE = 9;
 const ACCOUNT_HAS_PASSWORD = 10;
 /** AccessErrorCode AccountBlocked of the Access API spec. */
 const ACCOUNT_BLOCKED = 11;
+/** AccessErrorCode NoMember of the Access API spec. */
+const NO_MEMBER = 12;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
@@ -353,9 +355,14 @@ async function accountChange<Operation extends keyof operations>(
     return "done";
   } catch (error) {
     if (error instanceof ApiProblem && error.status === UNPROCESSABLE) {
-      return error.code === LAST_ADMINISTRATOR
-        ? "last-administrator"
-        : "refused";
+      switch (error.code) {
+        case LAST_ADMINISTRATOR:
+          return "last-administrator";
+        case NO_MEMBER:
+          return "no-member";
+        default:
+          return "refused";
+      }
     }
     throw error;
   }

@@ -24,6 +24,8 @@ type Schemas = components["schemas"];
 const UNPROCESSABLE = 422;
 const UNKNOWN_MEMBER = 1;
 const NO_OWN_MEMBER = 10;
+/** MembersErrorCode AccountNeedsMember of the Members API spec. */
+const ACCOUNT_NEEDS_MEMBER = 22;
 
 /** The business error codes of saving profile data and photos. */
 const PROFILE_REFUSALS: Readonly<
@@ -60,6 +62,13 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
       await rpc.call<unknown>(operation, body);
       return "done";
     } catch (error) {
+      if (
+        error instanceof ApiProblem &&
+        error.status === UNPROCESSABLE &&
+        error.code === ACCOUNT_NEEDS_MEMBER
+      ) {
+        return "account-needs-member";
+      }
       return refusal(error);
     }
   };

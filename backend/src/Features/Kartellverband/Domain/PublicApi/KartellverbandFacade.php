@@ -95,7 +95,7 @@ final class KartellverbandFacade
     }
 
     /**
-     * The member's number with its link, for the public methods, which
+     * The member's number, for the public methods, which
      * map the failure to their own. Only DatabaseFailed is returned: a
      * member without a number has a view without one.
      */
@@ -105,9 +105,9 @@ final class KartellverbandFacade
         $kvNumber = $this->assembly()->numbers()->numberOf($memberRef);
 
         return match ($kvNumber) {
-            NumberOfFailure::NoNumber => new KvNumberView(null, null),
+            NumberOfFailure::NoNumber => new KvNumberView(null),
             NumberOfFailure::DatabaseFailed => NumberOfFailure::DatabaseFailed,
-            default => new KvNumberView($kvNumber, KvNumbers::linkOf($kvNumber)),
+            default => new KvNumberView($kvNumber),
         };
     }
 

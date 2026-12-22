@@ -21,7 +21,6 @@ use Kcms\Features\Members\Domain\Extensions\GroupFailure;
 use Kcms\Features\Members\Domain\Extensions\GroupUnavailable;
 use Kcms\Features\Members\Domain\Extensions\MemberField;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldGroup;
-use Kcms\Features\Members\Domain\Extensions\MemberFieldLink;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldProvider;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldRejection;
 use Kcms\Features\Members\Domain\Extensions\MemberFieldType;
@@ -73,7 +72,7 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
             self::KEY,
             'Kartellverband',
             [self::kvNumberField($kv->kvNumber)],
-            null === $kv->link ? [] : [new MemberFieldLink('Profil im KV-Intern', $kv->link)],
+            [],
         );
     }
 

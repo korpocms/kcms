@@ -25,6 +25,15 @@ export const Inline: Story = {
   },
 };
 
+export const Quiet: Story = {
+  args: { appearance: "quiet", label: "WS 2026/27", href: "#ws-2026" },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", { name: "WS 2026/27" })) {
+      await expect(link).toHaveAttribute("href", "#ws-2026");
+    }
+  },
+};
+
 export const Navigation: Story = {
   args: { appearance: "navigation", label: "Übersicht", href: "#uebersicht" },
   play: async ({ canvas }) => {

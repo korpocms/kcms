@@ -143,7 +143,14 @@ export const body = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space.stack.tight,
-  paddingBlockEnd: vars.space.element.relaxed,
+  paddingBlockEnd: vars.space.element.spacious,
+});
+
+// The quiet date link takes the small muted type of the line it sits in.
+export const meta = style({
+  fontSize: vars.font.size.bodySmall,
+  lineHeight: vars.font.lineHeight.bodySmall,
+  color: vars.color.onSurfaceMuted,
 });
 
 export const titleRow = style({

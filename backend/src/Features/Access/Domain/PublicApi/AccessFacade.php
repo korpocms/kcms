@@ -15,6 +15,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Access\Domain\Extensions\GroupLock;
 use Kcms\Features\Access\Domain\Extensions\IsLockedFailure;
+use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountPrincipalFailure as ResolveAccountPrincipalFailure;
@@ -76,6 +77,7 @@ final class AccessFacade
      * @param list<Permission>          $alwaysGrantedPermissions those of them that every principal holds
      * @param list<PermissionSource>    $permissionSources        the features that grant users further permissions and groups
      * @param list<GroupLock>           $groupLocks               the features that keep the permissions of some groups unchanged
+     * @param ?MemberLink               $memberLink               the feature that links accounts to members; without it no account has one
      */
     public function __construct(
         private readonly Persistence $persistence,
@@ -88,6 +90,7 @@ final class AccessFacade
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources = [],
         private readonly array $groupLocks = [],
+        private readonly ?MemberLink $memberLink = null,
     ) {}
 
     /**
@@ -142,6 +145,28 @@ final class AccessFacade
         }
 
         return $principal;
+    }
+
+    /**
+     * Whether the account must keep its member: only administrators may
+     * use the CMS without one (PRD 005), and a blocked account uses
+     * nothing. An unknown account needs none. The feature that links
+     * members asks before it removes a link, whoever the caller is, so it
+     * checks no permission; it reveals only this.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function needsMember(string $userId): bool|NeedsMemberFailure
+    {
+        $user = $this->assembly()->accounts()->user($userId);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => false,
+                UserFailure::DatabaseFailed => NeedsMemberFailure::DatabaseFailed,
+            };
+        }
+
+        return null === $user->adminAt && null === $user->blockedAt;
     }
 
     /**
@@ -643,7 +668,8 @@ final class AccessFacade
     /**
      * Makes the account an administrator, who holds every permission, or
      * takes that away. Nobody changes their own, so no administrator
-     * locks themself out by mistake.
+     * locks themself out by mistake. Only administrators may use the CMS
+     * without a member (PRD 005).
      */
     #[\NoDiscard]
     public function setAdministrator(string $userId, bool $administrator): ?SetAdministratorFailure
@@ -658,6 +684,7 @@ final class AccessFacade
                 ChangeAdministratorFailure::UnknownUser => SetAdministratorRefused::UnknownUser,
                 ChangeAdministratorFailure::LastAdministrator => SetAdministratorRefused::LastAdministrator,
                 ChangeAdministratorFailure::OwnAccount => SetAdministratorRefused::OwnAccount,
+                ChangeAdministratorFailure::NoMember => SetAdministratorRefused::NoMember,
                 ChangeAdministratorFailure::DatabaseFailed => SetAdministratorRefused::DatabaseFailed,
             };
         }
@@ -669,6 +696,7 @@ final class AccessFacade
     /**
      * Blocks or unblocks the account. A blocked user is anonymous. Nobody
      * blocks their own account, so no administrator locks themself out.
+     * Only administrators may use the CMS without a member (PRD 005).
      */
     #[\NoDiscard]
     public function setBlocked(string $userId, bool $blocked): ?SetBlockedFailure
@@ -683,6 +711,7 @@ final class AccessFacade
                 ChangeBlockFailure::UnknownUser => SetBlockedRefused::UnknownUser,
                 ChangeBlockFailure::LastAdministrator => SetBlockedRefused::LastAdministrator,
                 ChangeBlockFailure::OwnAccount => SetBlockedRefused::OwnAccount,
+                ChangeBlockFailure::NoMember => SetBlockedRefused::NoMember,
                 ChangeBlockFailure::DatabaseFailed => SetBlockedRefused::DatabaseFailed,
             };
         }
@@ -821,6 +850,7 @@ final class AccessFacade
             $this->permissionSources,
             array_map(static fn (GrantablePermission $permission): string => $permission->name, $this->grantablePermissions()),
             $this->impliedPermissions(),
+            $this->memberLink,
         );
     }
 

@@ -3,7 +3,8 @@
  * Charge or a new Leibfux. day is YYYY-MM-DD and orders the steps;
  * dateLabel, such as a semester, replaces the day in the display.
  * category names the source, such as Chargen or Bierfamilie; the filter
- * offers one choice per category.
+ * offers one choice per category. isDischarged marks a Charge the member
+ * was discharged from.
  */
 export type ProfileExtraEntry = {
   readonly id: string;
@@ -14,18 +15,22 @@ export type ProfileExtraEntry = {
   readonly category: string;
   readonly kind: "charge" | "office" | "leib";
   readonly isCurrent: boolean;
+  readonly isDischarged: boolean;
 };
 
 /**
  * What other features add to a profile: badges in the header, such as
  * the offices of the current semester, and steps of the Werdegang.
- * semesterOf names the semester that contains a YYYY-MM-DD day, or null
- * if none is known; the Werdegang shows it instead of the day.
+ * semesterOf names the semester that contains a YYYY-MM-DD day, with the
+ * address of its page if it has one, or null if none is known; the
+ * Werdegang shows it instead of the day and links the step to it.
  */
 export type ProfileExtras = {
   readonly badges: readonly string[];
   readonly werdegang: readonly ProfileExtraEntry[];
-  readonly semesterOf: (day: string) => string | null;
+  readonly semesterOf: (
+    day: string,
+  ) => { readonly name: string; readonly href?: string } | null;
 };
 
 /**

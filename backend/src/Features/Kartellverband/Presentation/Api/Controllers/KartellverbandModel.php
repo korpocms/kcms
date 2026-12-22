@@ -18,7 +18,7 @@ final class KartellverbandModel
 
     public static function profile(KvProfileView $profile): KvProfile
     {
-        return new KvProfile($profile->number->kvNumber, $profile->number->link, $profile->canEdit);
+        return new KvProfile($profile->number->kvNumber, $profile->canEdit);
     }
 
     public static function malformed(): Problem

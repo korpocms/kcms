@@ -370,6 +370,8 @@ export interface components {
         readonly positionId: string;
         readonly positionName: string;
         readonly isCharge: boolean;
+        /** @description Whether the member was discharged from the position. */
+        readonly isDischarged: boolean;
         /** @description Whether the semester includes today. */
         readonly isCurrent: boolean;
       }[];

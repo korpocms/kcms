@@ -112,6 +112,8 @@ export type OccurrencesState = {
   readonly canSeeInternal: boolean;
   /** Whether the page offers to create, change, and delete events. */
   readonly canManage: boolean;
+  /** Creates an event on a day, YYYY-MM-DD; only for those who manage. */
+  readonly onDayOpen?: (date: string) => void;
   readonly editor: EventEditorState;
   readonly currentYear: number;
   readonly currentMonth: number;
@@ -208,7 +210,7 @@ export function OccurrencesView(props: Props): ReactElement {
                 monthNames={messages.time.monthsShort}
                 previousYearLabel={occurrences.previousYear}
                 nextYearLabel={occurrences.nextYear}
-                appearance={monthAppearance(props.state.isThisMonth)}
+                appearance="secondary"
                 first={props.state.firstMonth}
                 last={props.state.lastMonth}
                 onSelect={props.onPickMonth}
@@ -306,29 +308,23 @@ function editor(props: Props): ReactNode {
   }
 }
 
-/** "Heute" only shows while today's month is out of view. */
+/** "Heute" stands out only while today's month is out of view. */
 function todayButton(props: Props, messages: Messages): ReactNode {
-  switch (props.state.isThisMonth) {
-    case true:
-      return null;
-    case false:
-      return (
-        <AtomButton
-          label={messages.occurrences.today}
-          appearance="secondary"
-          onPress={props.onToday}
-        />
-      );
-  }
+  return (
+    <AtomButton
+      label={messages.occurrences.today}
+      appearance={todayAppearance(props.state.isThisMonth)}
+      onPress={props.onToday}
+    />
+  );
 }
 
-/** The month button stands out only while today's month is in view. */
-function monthAppearance(isThisMonth: boolean): "primary" | "secondary" {
+function todayAppearance(isThisMonth: boolean): "primary" | "secondary" {
   switch (isThisMonth) {
     case true:
-      return "primary";
-    case false:
       return "secondary";
+    case false:
+      return "primary";
   }
 }
 
@@ -635,6 +631,7 @@ function calendarContent(
           weekdayNames={messages.time.weekdaysFromMonday}
           today={state.today.date}
           holidays={holidayNames(month.year, messages)}
+          onDayOpen={state.onDayOpen}
           days={content.days.map((day) => ({
             date: day.date,
             chips: day.occurrences.map((occurrence) => ({

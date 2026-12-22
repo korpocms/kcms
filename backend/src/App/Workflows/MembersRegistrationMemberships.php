@@ -157,7 +157,8 @@ final readonly class MembersRegistrationMemberships implements Memberships
                     LinkAccountRefused::UnknownMember => LinkMemberRefused::UnknownMember,
                     LinkAccountRefused::UnknownAccount => LinkMemberRefused::UnknownAccount,
                     LinkAccountRefused::AccountLinked => LinkMemberRefused::AccountLinked,
-                    LinkAccountRefused::AccountsUnavailable, LinkAccountRefused::DatabaseFailed => LinkMemberRefused::Failed,
+                    // link() refuses a member with an account, so no account loses its member here.
+                    LinkAccountRefused::AccountNeedsMember, LinkAccountRefused::AccountsUnavailable, LinkAccountRefused::DatabaseFailed => LinkMemberRefused::Failed,
                 },
             };
         }

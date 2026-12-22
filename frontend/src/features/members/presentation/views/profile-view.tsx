@@ -68,6 +68,9 @@ export type ProfileLifelineEntry = {
     | { readonly kind: "named"; readonly text: string };
   readonly glyph: "first-status" | "status" | "charge" | "office" | "leib";
   readonly isCurrent: boolean;
+  readonly isDischarged: boolean;
+  /** The page of the semester the step falls in, such as its Chargen. */
+  readonly href?: string;
 };
 
 /**
@@ -172,6 +175,8 @@ export type LoadedProfile = {
     readonly label: string;
     readonly tone: "primary" | "success";
   }[];
+  /** Whether today is the member's birthday. */
+  readonly birthday: "today" | "none";
   readonly email: OptionalText;
   readonly mobile: OptionalText;
   readonly phone: OptionalText;
@@ -216,7 +221,8 @@ type Props = {
   sections: ReactNode;
   /** Goes back to the people of the association. */
   onBack: () => void;
-  onSaveContact: () => void;
+  /** Shares the member as a contact card. */
+  onShare: () => void;
   onEdit: (dialog: Exclude<ProfileDialog["kind"], "none">) => void;
   onDialogClose: () => void;
   onDialogSubmit: () => void;
@@ -422,17 +428,17 @@ function header(
       name={state.name}
       nickname={optional(state.nickname)}
       pictureUrl={optional(state.picture)}
-      badges={state.badges}
+      badges={[...state.badges, ...birthdayBadge(state.birthday, messages)]}
       links={[
         ...link(state.email, messages.writeEmail, MAILTO),
         ...link(state.mobile, messages.callMobile, TEL),
         ...link(state.phone, messages.callPhone, TEL),
       ]}
-      actions={[{ label: messages.saveContact, onPress: props.onSaveContact }]}
       pictureAction={photoAction(state.canEdit, messages, () =>
         props.onEdit("photo"),
       )}
       backAction={{ label: messages.back, onPress: props.onBack }}
+      shareAction={{ label: messages.share, onPress: props.onShare }}
     />
   );
 }
@@ -862,6 +868,18 @@ function link(
   }
 }
 
+function birthdayBadge(
+  birthday: LoadedProfile["birthday"],
+  messages: ProfileMessages,
+): readonly { readonly label: string; readonly tone: "warning" }[] {
+  switch (birthday) {
+    case "none":
+      return [];
+    case "today":
+      return [{ label: messages.birthdayToday, tone: "warning" }];
+  }
+}
+
 function birthDate(
   value: LoadedProfile["birthDate"],
   messages: ProfileMessages,
@@ -884,11 +902,13 @@ function lifelineEntry(
     id: entry.id,
     date: dateText(entry.date, format),
     title: entry.title,
+    dateHref: entry.href,
     detail: optional(entry.detail),
     source: categoryLabel(entry.source, messages.profile),
     glyph: glyphOf(entry.glyph),
     tone: toneOf(entry.glyph),
     currentLabel: current(entry.isCurrent, messages.profile),
+    noteLabel: discharged(entry.isDischarged, messages.profile),
   };
 }
 
@@ -920,6 +940,18 @@ function current(
   switch (isCurrent) {
     case true:
       return messages.current;
+    case false:
+      return undefined;
+  }
+}
+
+function discharged(
+  isDischarged: boolean,
+  messages: ProfileMessages,
+): string | undefined {
+  switch (isDischarged) {
+    case true:
+      return messages.discharged;
     case false:
       return undefined;
   }

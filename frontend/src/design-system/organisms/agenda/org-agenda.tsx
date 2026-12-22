@@ -15,6 +15,7 @@ import {
   markerLine,
   mutedEntry,
   openableEntry,
+  plain,
   titleLine,
 } from "./org-agenda.css.ts";
 
@@ -45,14 +46,17 @@ export type AgendaEntry = {
  * The dated entries of a period in order, such as a month of a program.
  * emptyText shows while there are none. With marker, a line with its
  * label, such as "Heute", stands before the entry at index, or after
- * the last one when index is the number of entries.
+ * the last one when index is the number of entries. The plain
+ * appearance drops the frame, for an agenda inside another card.
  */
 export function OrgAgenda(props: {
   label: string;
   entries: readonly AgendaEntry[];
   emptyText: string;
   marker?: { label: string; index: number };
+  appearance?: "card" | "plain";
 }): ReactElement {
+  const frame = props.appearance === "plain" ? plain : "";
   const markerRow = (index: number) =>
     props.marker?.index === index ? (
       <li className={marker}>
@@ -63,13 +67,13 @@ export function OrgAgenda(props: {
     ) : null;
   if (props.entries.length === 0 && props.marker === undefined) {
     return (
-      <div className={empty}>
+      <div className={`${empty} ${frame}`}>
         <AtomText text={props.emptyText} font="body" color="muted" />
       </div>
     );
   }
   return (
-    <ul className={agenda} aria-label={props.label}>
+    <ul className={`${agenda} ${frame}`} aria-label={props.label}>
       {props.entries.map((item, index) => (
         <Fragment key={item.id}>
           {markerRow(index)}

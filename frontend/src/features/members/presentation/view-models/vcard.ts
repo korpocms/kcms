@@ -57,16 +57,25 @@ export function vcardOf(
 }
 
 /**
- * Offers the vCard as a file named after the member, which phones and
- * computers open in their contacts app.
+ * Offers the vCard as a file named after the member: in the share sheet
+ * where the device can share files, such as phones, otherwise as a
+ * download, which computers open in their contacts app.
  */
-export function downloadVcard(name: string, vcard: string): void {
-  const url = URL.createObjectURL(
-    new Blob([vcard], { type: "text/vcard;charset=utf-8" }),
+export function shareVcard(name: string, vcard: string): void {
+  const file = new File(
+    [vcard],
+    `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Kontakt"}.vcf`,
+    { type: "text/vcard" },
   );
+  if (navigator.canShare?.({ files: [file] }) === true) {
+    // Rejects when the person closes the share sheet, which is no failure.
+    navigator.share({ files: [file] }).catch(() => undefined);
+    return;
+  }
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Kontakt"}.vcf`;
+  link.download = file.name;
   link.click();
   URL.revokeObjectURL(url);
 }

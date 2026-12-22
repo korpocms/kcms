@@ -52,6 +52,20 @@ export const blank = style([
 
 // Today stands out from the whole month: a tinted cell inside a frame
 // in the primary colour, drawn inside so the grid lines stay put.
+export const openableCell = style({
+  cursor: "pointer",
+  transition: `background-color ${vars.motion.duration.short} ${vars.motion.easing.standard}`,
+  selectors: {
+    // An entry under the pointer is the click target, not the day.
+    "&:hover:not(:has(a:hover, button:hover))": {
+      backgroundColor: vars.color.surfaceHover,
+    },
+  },
+  "@media": {
+    "(prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
 export const todayCell = style({
   backgroundColor: vars.color.selected,
   boxShadow: `inset 0 0 0 ${vars.border.width.strong} ${vars.color.primary}`,

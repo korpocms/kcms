@@ -99,6 +99,27 @@ export const Ungrouped: Story = {
   },
 };
 
+export const List: Story = {
+  args: {
+    layout: "list",
+    groups: [
+      {
+        id: "chargen",
+        people: [
+          { id: "1", name: "Anna Berg", href: "#anna", detail: "Senior" },
+          { id: "2", name: "Jonas Klein", href: "#jonas", detail: "Consenior" },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Jonas Klein" })[0],
+    ).toBeVisible();
+    await expect(canvas.getAllByText("Consenior")[0]).toBeVisible();
+  },
+};
+
 export const Empty: Story = {
   args: { groups: [] },
   play: async ({ canvas }) => {

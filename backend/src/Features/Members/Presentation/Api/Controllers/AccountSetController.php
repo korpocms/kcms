@@ -42,6 +42,7 @@ final readonly class AccountSetController implements OperationHandler
                     LinkAccountRefused::UnknownMember => MembersModel::unknownMember(),
                     LinkAccountRefused::UnknownAccount => MembersModel::unknownAccount(),
                     LinkAccountRefused::AccountLinked => MembersModel::accountLinked(),
+                    LinkAccountRefused::AccountNeedsMember => MembersModel::accountNeedsMember(),
                     LinkAccountRefused::AccountsUnavailable => Problem::internalError(),
                     LinkAccountRefused::DatabaseFailed => Problem::internalError(),
                 },

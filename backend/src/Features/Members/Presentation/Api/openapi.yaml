@@ -314,7 +314,7 @@ paths:
       operationId: v1/members.delete
       summary: Delete a member.
       description: >-
-        Deletes the member and its status changes. Needs members.manage.
+        Deletes the member and its status changes. Needs members.manage. The account of the member must not be left without one unless it is an administrator or blocked.
       requestBody:
         required: true
         content:
@@ -336,7 +336,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID.
+            MembersErrorCode UnknownMember: no member has this ID. AccountNeedsMember: the member's account is active and no administrator, so it must keep its member.
           content:
             application/problem+json:
               schema:
@@ -497,7 +497,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID. UnknownAccount: no account has this ID. AccountLinked: the account is linked to another member.
+            MembersErrorCode UnknownMember: no member has this ID. UnknownAccount: no account has this ID. AccountLinked: the account is linked to another member. AccountNeedsMember: the account linked so far is active and no administrator, so it must keep its member.
           content:
             application/problem+json:
               schema:
@@ -760,6 +760,10 @@ components:
                 type: string
               statusName:
                 type: string
+              statusRank:
+                type: integer
+                minimum: 0
+                description: The place of the status in the configured order, 0 first.
               since:
                 type: string
                 format: date
@@ -767,6 +771,7 @@ components:
               - memberId
               - memberName
               - statusName
+              - statusRank
               - since
             additionalProperties: false
       required:
@@ -797,6 +802,7 @@ components:
         - 19
         - 20
         - 21
+        - 22
       x-enum-varnames:
         - UnknownMember
         - UnknownStatus
@@ -819,6 +825,7 @@ components:
         - InvalidPhone
         - StatusRequired
         - LastStatusChange
+        - AccountNeedsMember
     MembersDone:
       type: object
       description: The operation succeeded.
