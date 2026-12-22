@@ -30,6 +30,8 @@ export const eventsMessages = defineCatalog({
       duplicated: "Dupliziert.",
       skipped: "Der Termin fällt aus.",
       unskipped: "Der Termin findet wieder statt.",
+      cancelledDate: "Der Termin ist abgesagt.",
+      uncancelled: "Die Absage ist zurückgenommen.",
       refused:
         "Das ging nicht: Der Eintrag existiert nicht mehr oder wurde geändert.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
@@ -147,6 +149,14 @@ export const eventsMessages = defineCatalog({
         "Der Termin fällt an diesem Tag aus; die übrige Serie bleibt.",
       skipDate: "Datum",
       skipSubmit: "Ausfallen lassen",
+      cancelDate: "Einzelnen Termin absagen",
+      cancelDateTitle: "Einzelnen Termin absagen",
+      cancelDateDescription:
+        "Der Termin bleibt an diesem Tag sichtbar und wird als abgesagt angezeigt; die übrige Serie bleibt.",
+      cancelDateSubmit: "Absagen",
+      cancelledTitle: "Abgesagte Termine",
+      cancelledDate: (date: string): string => `Abgesagt am ${date}`,
+      uncancel: "Absage zurücknehmen",
       deleteTitle: "Termin löschen?",
       deleteDescription: (title: string): string =>
         `„${title}“ wird mit allen Wiederholungen gelöscht. Das lässt sich nicht rückgängig machen. Um ihn sichtbar abzusagen, bearbeite ihn stattdessen.`,

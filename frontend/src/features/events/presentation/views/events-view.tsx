@@ -58,7 +58,9 @@ export type DoneChange =
   | "deleted"
   | "duplicated"
   | "skipped"
-  | "unskipped";
+  | "unskipped"
+  | "cancelledDate"
+  | "uncancelled";
 
 /**
  * The toast of the last change that was done; a new key shows it again.
@@ -110,6 +112,11 @@ export type Place =
  * An event of the list. Start and end are UTC timestamps, shown in
  * timeZone; texts that are empty are not shown.
  */
+/** Days of a series, YYYY-MM-DD, if it has any. */
+export type SeriesDays =
+  | { readonly kind: "none" }
+  | { readonly kind: "dates"; readonly dates: readonly string[] };
+
 export type EventItem = {
   readonly id: string;
   readonly title: string;
@@ -131,9 +138,9 @@ export type EventItem = {
   readonly pageHref: string;
   readonly repetition: Repetition;
   /** Days of the series that are skipped, YYYY-MM-DD. */
-  readonly skipped:
-    | { readonly kind: "none" }
-    | { readonly kind: "dates"; readonly dates: readonly string[] };
+  readonly skipped: SeriesDays;
+  /** Days of the series that are cancelled but still shown, YYYY-MM-DD. */
+  readonly cancelled: SeriesDays;
 };
 
 /**
@@ -203,7 +210,8 @@ export type EventForm = {
 
 /**
  * The open dialog: none, creating or editing an event, confirming that
- * it is deleted, or choosing the day of a series that is skipped.
+ * it is deleted, or choosing the day of a series that is skipped or
+ * cancelled.
  */
 export type EventDialogState =
   | { readonly kind: "none" }
@@ -214,7 +222,7 @@ export type EventDialogState =
     }
   | { readonly kind: "delete"; readonly title: string }
   | {
-      readonly kind: "skip";
+      readonly kind: "skip" | "cancelDate";
       readonly date: string;
       readonly dateProblem: FieldProblem;
     };
@@ -241,6 +249,7 @@ type Messages = (typeof eventsMessages)["de-DE"];
 const ACTIONS = {
   duplicate: "duplicate",
   skip: "skip",
+  cancelDate: "cancelDate",
   delete: "delete",
 } as const;
 
@@ -269,10 +278,12 @@ type Props = {
   onDelete: () => void;
   onSkip: () => void;
   onUnskip: (date: string) => void;
+  onCancelDate: () => void;
+  onUncancel: (date: string) => void;
   onFormChange: (form: EventForm) => void;
   onVisibilityChange: (visibility: string) => void;
   onFrequencyChange: (frequency: string) => void;
-  onSkipDateChange: (date: string) => void;
+  onDialogDateChange: (date: string) => void;
   onDialogSubmit: () => void;
   onDialogClose: () => void;
 };
@@ -522,7 +533,7 @@ function detail(props: Props, messages: Messages): ReactNode {
                       label: messages.events.duplicate,
                       onAction: props.onDuplicate,
                     },
-                    ...skipAction(event.repetition, props, messages),
+                    ...seriesActions(event.repetition, props, messages),
                   ],
                   [
                     {
@@ -548,47 +559,57 @@ function detail(props: Props, messages: Messages): ReactNode {
             ]}
             action={{ label: messages.common.edit, onPress: props.onEdit }}
           />
-          {skippedDates(event, props, messages)}
+          {seriesDays(
+            event.skipped,
+            messages.events.skippedTitle,
+            messages.events.skippedDate,
+            { label: messages.events.unskip, onPress: props.onUnskip },
+            messages,
+          )}
+          {seriesDays(
+            event.cancelled,
+            messages.events.cancelledTitle,
+            messages.events.cancelledDate,
+            { label: messages.events.uncancel, onPress: props.onUncancel },
+            messages,
+          )}
         </>
       );
     }
   }
 }
 
-/** The skipped days of a series, each with the action to take it back. */
-function skippedDates(
-  event: EventItem,
-  props: Props,
+/** Skipped or cancelled days of a series, each with the action to take it back. */
+function seriesDays(
+  days: SeriesDays,
+  title: string,
+  label: (date: string) => string,
+  action: { label: string; onPress: (date: string) => void },
   messages: Messages,
 ): ReactNode {
-  const skipped = event.skipped;
-  switch (skipped.kind) {
+  switch (days.kind) {
     case "none":
       return null;
     case "dates":
       return (
         <>
-          <AtomText
-            text={messages.events.skippedTitle}
-            font="label"
-            element="h3"
-          />
+          <AtomText text={title} font="label" element="h3" />
           <OrgItemList
-            label={messages.events.skippedTitle}
+            label={title}
             emptyText={messages.events.empty}
-            items={skipped.dates.map((date) => ({
+            items={days.dates.map((date) => ({
               id: date,
-              label: messages.events.skippedDate(dateText(date)),
+              label: label(dateText(date)),
             }))}
-            action={{ label: messages.events.unskip, onPress: props.onUnskip }}
+            action={action}
           />
         </>
       );
   }
 }
 
-/** Skipping a single day, which only a series offers. */
-function skipAction(
+/** Skipping or cancelling a single day, which only a series offers. */
+function seriesActions(
   repetition: Repetition,
   props: Props,
   messages: Messages,
@@ -602,6 +623,11 @@ function skipAction(
           id: ACTIONS.skip,
           label: messages.events.skip,
           onAction: props.onSkip,
+        },
+        {
+          id: ACTIONS.cancelDate,
+          label: messages.events.cancelDate,
+          onAction: props.onCancelDate,
         },
       ];
   }
@@ -665,7 +691,7 @@ function nothingSelected(messages: Messages): ReactNode {
 
 function dialog(props: Props, messages: Messages): ReactNode {
   const state = props.state;
-  const edit = {
+  const edit: DialogBase = {
     isOpen: true,
     notice: changeNotice(state.notice, messages),
     submitLabel: messages.common.save,
@@ -709,27 +735,66 @@ function dialog(props: Props, messages: Messages): ReactNode {
         />
       );
     case "skip":
-      return (
-        <OrgEditDialog
-          {...edit}
-          title={messages.events.skipTitle}
-          description={messages.events.skipDescription}
-          submitLabel={messages.events.skipSubmit}
-          fields={
-            <MolDateField
-              label={messages.events.skipDate}
-              value={state.dialog.date}
-              onChange={props.onSkipDateChange}
-              isRequired={true}
-              error={fieldError(
-                state.dialog.dateProblem,
-                messages.common.dateInvalid,
-              )}
-            />
-          }
-        />
+      return dateDialog(
+        state.dialog,
+        edit,
+        {
+          title: messages.events.skipTitle,
+          description: messages.events.skipDescription,
+          submitLabel: messages.events.skipSubmit,
+        },
+        props,
+        messages,
+      );
+    case "cancelDate":
+      return dateDialog(
+        state.dialog,
+        edit,
+        {
+          title: messages.events.cancelDateTitle,
+          description: messages.events.cancelDateDescription,
+          submitLabel: messages.events.cancelDateSubmit,
+        },
+        props,
+        messages,
       );
   }
+}
+
+/** What every edit dialog of the page shares. */
+type DialogBase = {
+  readonly isOpen: boolean;
+  readonly notice: ReactNode;
+  readonly submitLabel: string;
+  readonly cancelLabel: string;
+  readonly submitState: ButtonState;
+  readonly onSubmit: () => void;
+  readonly onClose: () => void;
+};
+
+/** The dialog that asks for the day of a series to skip or cancel. */
+function dateDialog(
+  dialog: Extract<EventDialogState, { kind: "skip" | "cancelDate" }>,
+  edit: DialogBase,
+  texts: { title: string; description: string; submitLabel: string },
+  props: Props,
+  messages: Messages,
+): ReactElement {
+  return (
+    <OrgEditDialog
+      {...edit}
+      {...texts}
+      fields={
+        <MolDateField
+          label={messages.events.skipDate}
+          value={dialog.date}
+          onChange={props.onDialogDateChange}
+          isRequired={true}
+          error={fieldError(dialog.dateProblem, messages.common.dateInvalid)}
+        />
+      }
+    />
+  );
 }
 
 function formFields(
@@ -933,6 +998,7 @@ function pageNotice(state: EventsState, messages: Messages): ReactNode {
     case "create":
     case "edit":
     case "skip":
+    case "cancelDate":
       return null;
   }
 }

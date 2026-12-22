@@ -33,6 +33,8 @@ export type EventPageItem = {
   readonly nextDates: readonly {
     readonly startsAt: string;
     readonly endsAt: string;
+    /** Cancelled by itself; a cancelled series says so once, above its dates. */
+    readonly status: "takesPlace" | "cancelled";
   }[];
 };
 
@@ -157,17 +159,7 @@ function rows(
     {
       label: messages.occurrences.nextDates,
       value: event.nextDates
-        .map((next) =>
-          whenText(
-            {
-              startsAt: next.startsAt,
-              endsAt: next.endsAt,
-              timeZone: event.timeZone,
-              isAllDay: event.isAllDay,
-            },
-            messages.time,
-          ),
-        )
+        .map((next) => nextDateText(next, event, messages))
         .join("; "),
     },
     { label: messages.events.location, value: event.locationName },
@@ -197,5 +189,28 @@ function placeText(place: Place, messages: Messages): string {
       return messages.events.house;
     case "address":
       return place.address;
+  }
+}
+
+/** A next date, marked when it is cancelled by itself. */
+function nextDateText(
+  next: EventPageItem["nextDates"][number],
+  event: EventPageItem,
+  messages: Messages,
+): string {
+  const when = whenText(
+    {
+      startsAt: next.startsAt,
+      endsAt: next.endsAt,
+      timeZone: event.timeZone,
+      isAllDay: event.isAllDay,
+    },
+    messages.time,
+  );
+  switch (next.status) {
+    case "takesPlace":
+      return when;
+    case "cancelled":
+      return `${when} (${messages.events.cancelledBadge})`;
   }
 }

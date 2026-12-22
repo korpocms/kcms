@@ -24,6 +24,7 @@ const kneipe: EventItem = {
   pageHref: "/app/events/2027-01-16-weihnachtskneipe",
   repetition: { kind: "none" },
   skipped: { kind: "none" },
+  cancelled: { kind: "none" },
 };
 
 const stammtisch: EventItem = {
@@ -142,10 +143,12 @@ const meta = preview.meta({
     onDelete: fn(),
     onSkip: fn(),
     onUnskip: fn(),
+    onCancelDate: fn(),
+    onUncancel: fn(),
     onFormChange: fn(),
     onVisibilityChange: fn(),
     onFrequencyChange: fn(),
-    onSkipDateChange: fn(),
+    onDialogDateChange: fn(),
     onDialogSubmit: fn(),
     onDialogClose: fn(),
   },
@@ -212,6 +215,13 @@ export const Existing = meta.story({
       }),
     );
     await expect(args.onSkip).toHaveBeenCalledTimes(1);
+    await userEvent.click(actions);
+    await userEvent.click(
+      within(
+        await screen.findByRole("menu", { name: "Aktionen für Stammtisch" }),
+      ).getByRole("menuitem", { name: "Einzelnen Termin absagen" }),
+    );
+    await expect(args.onCancelDate).toHaveBeenCalledTimes(1);
   },
 });
 

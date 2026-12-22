@@ -22,8 +22,16 @@ const stammtisch: EventPageItem = {
     until: "2027-03-31",
   },
   nextDates: [
-    { startsAt: "2026-12-29T19:00:00Z", endsAt: "2026-12-29T22:00:00Z" },
-    { startsAt: "2027-01-05T19:00:00Z", endsAt: "2027-01-05T22:00:00Z" },
+    {
+      startsAt: "2026-12-29T19:00:00Z",
+      endsAt: "2026-12-29T22:00:00Z",
+      status: "takesPlace",
+    },
+    {
+      startsAt: "2027-01-05T19:00:00Z",
+      endsAt: "2027-01-05T22:00:00Z",
+      status: "takesPlace",
+    },
   ],
 };
 

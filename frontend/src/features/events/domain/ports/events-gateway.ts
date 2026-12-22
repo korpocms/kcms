@@ -29,6 +29,11 @@ export type EventsGateway = {
     readonly date: string;
     readonly isSkipped: boolean;
   }): Promise<ChangeOutcome>;
+  cancelDate(cancellation: {
+    readonly eventId: string;
+    readonly date: string;
+    readonly isCancelled: boolean;
+  }): Promise<ChangeOutcome>;
   obligations(): Promise<readonly Obligation[]>;
   saveObligation(obligation: {
     readonly id: string | null;

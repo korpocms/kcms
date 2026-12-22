@@ -96,6 +96,7 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
           timeZone: page.timeZone,
           recurrence: page.recurrence,
           skippedDates: page.skippedDates,
+          cancelledDates: page.cancelledDates,
           nextOccurrences: page.nextOccurrences,
         };
       } catch (error) {
@@ -127,6 +128,13 @@ export function createEventsApiGateway(rpc: RpcClient): EventsGateway {
         eventId,
         date,
         skipped: isSkipped,
+      });
+    },
+    cancelDate({ eventId, date, isCancelled }) {
+      return change("v1/events.cancellations.set", {
+        eventId,
+        date,
+        cancelled: isCancelled,
       });
     },
     async obligations(): Promise<readonly Obligation[]> {

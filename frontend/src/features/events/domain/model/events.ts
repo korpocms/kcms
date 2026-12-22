@@ -48,6 +48,8 @@ export type CalendarEvent = {
   readonly recurrence: Recurrence | null;
   /** Days of the series that are skipped, YYYY-MM-DD, ascending. */
   readonly skippedDates: readonly string[];
+  /** Days of the series that are cancelled but still shown, YYYY-MM-DD, ascending. */
+  readonly cancelledDates: readonly string[];
 };
 
 /**
@@ -149,10 +151,13 @@ export type EventPage = VisibleEvent & {
   readonly timeZone: string;
   readonly recurrence: Recurrence | null;
   readonly skippedDates: readonly string[];
+  readonly cancelledDates: readonly string[];
   readonly nextOccurrences: readonly {
     readonly date: string;
     readonly startsAt: string;
     readonly endsAt: string;
+    /** Cancelled by itself or with the whole series. */
+    readonly cancelled: boolean;
   }[];
 };
 

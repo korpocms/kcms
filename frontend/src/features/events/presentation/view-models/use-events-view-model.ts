@@ -27,7 +27,7 @@ import {
 } from "./use-month-range";
 import { EVENT_PAGES } from "./use-occurrences-view-model";
 
-type Dialog = "none" | "create" | "edit" | "delete" | "skip";
+type Dialog = "none" | "create" | "edit" | "delete" | "skip" | "cancelDate";
 
 /** How long a new timed event lasts until its end is entered. */
 const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
@@ -52,8 +52,8 @@ export function useEventsViewModel(facade: EventsFacade) {
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<Dialog>("none");
   const [form, setForm] = useState<EventForm>(emptyForm("", ""));
-  const [skipDate, setSkipDate] = useState("");
-  const [skipProblem, setSkipProblem] = useState<FieldProblem>("none");
+  const [day, setDay] = useState("");
+  const [dayProblem, setDayProblem] = useState<FieldProblem>("none");
   const change = useChange<DoneChange>();
   const range = useMonthRange();
   const searched = useDeferredValue(search).trim();
@@ -143,7 +143,8 @@ export function useEventsViewModel(facade: EventsFacade) {
       case "delete":
         return { kind: "delete", title: selected?.title ?? "" };
       case "skip":
-        return { kind: "skip", date: skipDate, dateProblem: skipProblem };
+      case "cancelDate":
+        return { kind: dialog, date: day, dateProblem: dayProblem };
     }
   }
 
@@ -198,9 +199,14 @@ export function useEventsViewModel(facade: EventsFacade) {
     },
     onDelete: () => open("delete"),
     onSkip: () => {
-      setSkipDate("");
-      setSkipProblem("none");
+      setDay("");
+      setDayProblem("none");
       open("skip");
+    },
+    onCancelDate: () => {
+      setDay("");
+      setDayProblem("none");
+      open("cancelDate");
     },
     onFormChange: (next: EventForm) => setForm(completed(form, next)),
     onVisibilityChange: (value: string) =>
@@ -226,9 +232,18 @@ export function useEventsViewModel(facade: EventsFacade) {
         });
       }
     },
-    onSkipDateChange: (date: string) => {
-      setSkipDate(date);
-      setSkipProblem("none");
+    onUncancel: (date: string) => {
+      const id = selectedId;
+      if (id !== undefined) {
+        change.clearNotice();
+        change.run(() => facade.cancelDate(id, date, false), {
+          toast: "uncancelled",
+        });
+      }
+    },
+    onDialogDateChange: (date: string) => {
+      setDay(date);
+      setDayProblem("none");
     },
     onDialogSubmit: () => {
       const id = selectedId ?? "";
@@ -247,14 +262,21 @@ export function useEventsViewModel(facade: EventsFacade) {
           });
           return;
         case "skip":
-          if (!DATE.test(skipDate)) {
-            setSkipProblem("invalid");
+        case "cancelDate":
+          if (!DATE.test(day)) {
+            setDayProblem("invalid");
             return;
           }
-          change.run(() => facade.skipDate(id, skipDate, true), {
-            toast: "skipped",
-            onDone: close,
-          });
+          change.run(
+            () =>
+              dialog === "skip"
+                ? facade.skipDate(id, day, true)
+                : facade.cancelDate(id, day, true),
+            {
+              toast: dialog === "skip" ? "skipped" : "cancelledDate",
+              onDone: close,
+            },
+          );
           return;
       }
     },
@@ -275,6 +297,10 @@ function item(entry: EventEntry): EventItem {
       entry.skippedDates.length === 0
         ? { kind: "none" }
         : { kind: "dates", dates: entry.skippedDates },
+    cancelled:
+      entry.cancelledDates.length === 0
+        ? { kind: "none" }
+        : { kind: "dates", dates: entry.cancelledDates },
     repetition:
       entry.recurrence === null
         ? { kind: "none" }

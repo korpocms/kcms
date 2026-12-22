@@ -68,13 +68,19 @@ export type EventsFacade = {
   /** Creates an event when id is null, otherwise changes the whole series. */
   saveEvent(event: EventDraft): Promise<EventsSaveOutcome>;
   deleteEvent(id: string): Promise<EventsChangeOutcome>;
-  /** Creates a copy that is neither cancelled nor skips dates. */
+  /** Creates a copy that is neither cancelled nor skips or cancels dates. */
   duplicateEvent(id: string): Promise<EventsSaveOutcome>;
   /** Skips a day of a series, YYYY-MM-DD, or takes that back. */
   skipDate(
     eventId: string,
     date: string,
     isSkipped: boolean,
+  ): Promise<EventsChangeOutcome>;
+  /** Cancels a day of a series, YYYY-MM-DD, so it shows as cancelled, or takes that back. */
+  cancelDate(
+    eventId: string,
+    date: string,
+    isCancelled: boolean,
   ): Promise<EventsChangeOutcome>;
   obligations(): Promise<readonly ObligationEntry[]>;
   /** Creates a Verbindlichkeit at the end when id is null, otherwise changes it. */
@@ -120,6 +126,8 @@ export function createEventsFacade(rpc: RpcClient): EventsFacade {
     duplicateEvent: (id) => gateway().duplicateEvent(id),
     skipDate: (eventId, date, isSkipped) =>
       gateway().skipDate({ eventId, date, isSkipped }),
+    cancelDate: (eventId, date, isCancelled) =>
+      gateway().cancelDate({ eventId, date, isCancelled }),
     obligations: () => gateway().obligations(),
     saveObligation: (id, displayName, abbreviation) =>
       gateway().saveObligation({
