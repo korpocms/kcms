@@ -31,7 +31,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Filtern" }));
+    const [trigger] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(trigger);
     await expect(
       await screen.findByRole("menuitemradio", { name: "Offen" }),
     ).toHaveAttribute("aria-checked", "true");
@@ -60,7 +61,8 @@ export const Filtered: Story = {
     ],
   },
   play: async ({ args, canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Filtern" }));
+    const [trigger] = canvas.getAllByRole("button", { name: "Filtern" });
+    await userEvent.click(trigger);
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Filter zurücksetzen" }),
     );
