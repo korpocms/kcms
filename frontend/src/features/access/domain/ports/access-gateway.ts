@@ -3,6 +3,12 @@ import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
+import type {
+  LinkCheck,
+  LinkDelivery,
+  LinkIssueOutcome,
+  LinkUseOutcome,
+} from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 
 /**
@@ -19,6 +25,12 @@ export type AccessGateway = {
     administrator: boolean,
   ): Promise<AccountChangeOutcome>;
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeOutcome>;
+  issuePasswordLink(
+    id: string,
+    delivery: LinkDelivery,
+  ): Promise<LinkIssueOutcome>;
+  inspectPasswordLink(token: string): Promise<LinkCheck>;
+  setPasswordWithLink(token: string, password: string): Promise<LinkUseOutcome>;
   groupPermissions(group: string): Promise<GroupPermissions>;
   setGroupPermissions(
     group: string,

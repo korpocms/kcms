@@ -1,5 +1,6 @@
 import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createAccessAssembly } from "../internal/assembly/access-assembly";
+import type { LinkUseOutcome } from "../model/password-links";
 import type { LoginOutcome, Session } from "../model/session";
 import type { AccessSession, LoginResult } from "./access-session";
 
@@ -24,6 +25,21 @@ export type AccessFacade = {
   ): Promise<AccountChangeResult>;
   /** Blocks or unblocks an account. */
   setBlocked(id: string, blocked: boolean): Promise<AccountChangeResult>;
+  /**
+   * Issues a password link for an account and mails it or returns it
+   * once; needs access.passwordLinks.issue (ADR 030).
+   */
+  issuePasswordLink(
+    id: string,
+    delivery: "mail" | "show",
+  ): Promise<PasswordLinkIssueResult>;
+  /** The account of a password link, without using the link up. */
+  inspectPasswordLink(token: string): Promise<PasswordLinkCheckResult>;
+  /** Sets the password with a link and signs in with a new session. */
+  setPasswordWithLink(
+    token: string,
+    password: string,
+  ): Promise<PasswordLinkUseResult>;
   /** The permissions a group grants; needs access.groupPermissions.manage. */
   groupPermissions(group: string): Promise<AccessGroupPermissions>;
   /** Replaces the permissions a group grants. */
@@ -91,6 +107,55 @@ export type AccessAccount = {
 export type AccountChangeResult = "done" | "last-administrator" | "refused";
 
 /**
+ * What a password link is for: activation sets the first password of an
+ * account, reset replaces the password it has.
+ */
+export type PasswordLinkKind = "activation" | "reset";
+
+/**
+ * How issuing a password link ended: shown with its address, which is
+ * never available again, mailed, refused because the installation cannot
+ * send e-mail, or refused because the account no longer exists.
+ */
+export type PasswordLinkIssueResult =
+  | {
+      readonly kind: "shown";
+      readonly linkKind: PasswordLinkKind;
+      readonly url: string;
+      readonly expiresAt: Date;
+    }
+  | {
+      readonly kind: "mailed";
+      readonly linkKind: PasswordLinkKind;
+      readonly expiresAt: Date;
+    }
+  | { readonly kind: "mail-unavailable" }
+  | { readonly kind: "unknown-account" };
+
+/**
+ * Whether a password link can be used, and for which account. Unknown,
+ * expired, used, and replaced links are not told apart.
+ */
+export type PasswordLinkCheckResult =
+  | {
+      readonly kind: "valid";
+      readonly linkKind: PasswordLinkKind;
+      readonly displayName: string;
+      readonly email: string;
+    }
+  | { readonly kind: "invalid" };
+
+/**
+ * How setting a password with a link ended: signed in, the link is no
+ * longer valid, or the password breaks a rule. Other failures reject the
+ * promise.
+ */
+export type PasswordLinkUseResult =
+  | { readonly kind: "signed-in"; readonly session: AccessSession }
+  | { readonly kind: "invalid-link" }
+  | { readonly kind: "password-rejected" };
+
+/**
  * Creates the facade on the API client of the installation.
  */
 export function createAccessFacade(rpc: RpcClient): AccessFacade {
@@ -115,6 +180,17 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
     },
     setBlocked(id, blocked) {
       return assembly.accessService().setBlocked(id, blocked);
+    },
+    issuePasswordLink(id, delivery) {
+      return assembly.accessService().issuePasswordLink(id, delivery);
+    },
+    inspectPasswordLink(token) {
+      return assembly.accessService().inspectPasswordLink(token);
+    },
+    async setPasswordWithLink(token, password) {
+      return externalLinkUseResult(
+        await assembly.accessService().setPasswordWithLink(token, password),
+      );
     },
     groupPermissions(group) {
       return assembly.accessService().groupPermissions(group);
@@ -149,5 +225,16 @@ function externalLoginResult(outcome: LoginOutcome): LoginResult {
         kind: "throttled",
         retryAfterSeconds: outcome.retryAfterSeconds,
       };
+  }
+}
+
+function externalLinkUseResult(outcome: LinkUseOutcome): PasswordLinkUseResult {
+  switch (outcome.kind) {
+    case "signed-in":
+      return { kind: "signed-in", session: externalSession(outcome.session) };
+    case "invalid-link":
+      return { kind: "invalid-link" };
+    case "password-rejected":
+      return { kind: "password-rejected" };
   }
 }
