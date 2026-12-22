@@ -102,7 +102,7 @@ backend/src/                  PHP, namespace Kcms\, PascalCase
 └── Features/<Feature>/
     ├── Presentation/
     │   ├── Api/              <Feature>ApiEntry and openapi.yaml at the root (ADR 029)
-    │   ├── Media/            <Feature>MediaEntry at the root (only Files)
+    │   ├── Content/          <Feature>ContentEntry at the root (ADR 041)
     │   └── Html/             <Feature>HtmlEntry at the root,
     │       ├── ViewModels/       block renderers: facade → state
     │       └── Views/            state classes and Latte templates
@@ -182,8 +182,8 @@ are not listed: their dependencies are the core module tables.
 | `feature:presentation.api-entry` | `Features/{feature}/Presentation/Api`, files directly in it | `feature:presentation.api`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `feature:presentation.api` | `Features/{feature}/Presentation/Api` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `feature:presentation.html-entry` | `Features/{feature}/Presentation/Html`, files directly in it | `feature:presentation.html-view-models`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
-| `feature:presentation.media-entry` | `Features/{feature}/Presentation/Media`, files directly in it | `feature:presentation.media`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
-| `feature:presentation.media` | `Features/{feature}/Presentation/Media` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.content-entry` | `Features/{feature}/Presentation/Content`, files directly in it | `feature:presentation.content`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
+| `feature:presentation.content` | `Features/{feature}/Presentation/Content` | `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `feature:presentation.html-view-models` | `Features/{feature}/Presentation/Html/ViewModels` | `feature:presentation.html-views`, `feature:domain.public-api`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `feature:presentation.html-views` | `Features/{feature}/Presentation/Html/Views` | `core:Rendering`, `core:layer:foundation` |
 | `feature:domain.public-api` | `Features/{feature}/Domain/PublicApi` | `feature:domain.assembly`, `feature:domain.internal`, `feature:domain.extensions`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
@@ -193,7 +193,7 @@ are not listed: their dependencies are the core module tables.
 | `feature:domain.extensions` | `Features/{feature}/Domain/Extensions` | `core:layer:foundation` |
 | `feature:domain.model` | `Features/{feature}/Domain/Model` | `core:layer:foundation` |
 | `feature:data-access` | `Features/{feature}/DataAccess` | `feature:domain.ports`, `feature:domain.model`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation` |
-| `app:composition` | `App/Composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.api-entry`, `feature:presentation.html-entry`, `feature:presentation.media-entry`, `core:layer:presentation`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
+| `app:composition` | `App/Composition` | `app:presentation`, `app:workflows`, `app:plugins`, `feature:domain.public-api`, `feature:domain.extensions`, `feature:presentation.api-entry`, `feature:presentation.html-entry`, `feature:presentation.content-entry`, `core:layer:presentation`, `core:layer:data-access`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
 | `app:presentation` | `App/Presentation` | `app:workflows`, `core:layer:presentation`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `app:workflows` | `App/Workflows` | `feature:domain.public-api`, `feature:domain.extensions`, `core:layer:cross-cutting`, `core:layer:foundation` |
 | `app:plugins` | `App/Plugins` | `feature:domain.public-api`, `feature:domain.extensions`, `core:PluginDiscovery`, `core:layer:cross-cutting`, `core:layer:foundation`, `package:plugin-api` |
@@ -288,6 +288,9 @@ Features/Members/Presentation/
 -   An API entry implements a route registration interface of core
     `Http`. It registers the feature's API routes and creates each
     controller only when its route is hit.
+-   A content entry implements `ContentEntry` of core `Http`. It owns
+    one prefix below `/content/` and delivers that content, such as
+    files, through the feature's facade (ADR 041).
 -   Only the pages feature routes public URLs (ADR 021) and renders
     blocks (ADR 023); its HTML entry registers the public page route and
     receives plugin block renderers as core `Rendering` interfaces.
@@ -547,6 +550,10 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Rename the Media entry  Project stakeholders
+                          to Content for the
+                          /content/ entry (ADR
+                          041)
   2026-12-21              Add the Result core     Project stakeholders
                           module in a foundation
                           layer (ADR 037)
