@@ -31,6 +31,9 @@ services:
       DB_NAME: ${DB_NAME:-kcms}
       DB_USER: ${DB_USER:-kcms}
       DB_PASSWORD: ${DB_PASSWORD:-local-kcms-password}
+      # Without config/mail.php mail goes to Mailpit (ADR 031).
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
     volumes:
       - ./backend:/var/www/html/backend:ro
       # Writable, so the entrypoint can write the development paths file.
@@ -39,6 +42,13 @@ services:
     depends_on:
       database:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Catches the mail of the end-to-end tests (ADR 031); reachable only
+  # inside the compose network.
+  mailpit:
+    image: axllent/mailpit:v1.28.0
 
   web:
     build:

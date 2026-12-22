@@ -8,6 +8,7 @@ use Kcms\App\Presentation\ApiRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
+use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\ArchivedPositionLock;
@@ -41,9 +42,12 @@ use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Logging\PublicApi\ErrorLogSink;
 use Kcms\Core\Logging\PublicApi\Log;
 use Kcms\Core\Logging\PublicApi\OpenLogFailure;
+use Kcms\Core\Mail\PublicApi\Mailer;
+use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Network\PublicApi\ForInstallationFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
+use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
@@ -117,6 +121,12 @@ final class Kernel implements Entry
 
     private ?Security $security = null;
 
+    private ?MailSettingsStore $mailSettings = null;
+
+    private bool $mailerResolved = false;
+
+    private ?Mailer $mailer = null;
+
     private bool $accessResolved = false;
 
     private ?AccessFacade $access = null;
@@ -156,6 +166,7 @@ final class Kernel implements Entry
         private readonly Clock $clock,
         private readonly InstallationConfiguration $configuration,
         private readonly Log $log,
+        private readonly int $logRetentionDays,
         private readonly ?Persistence $persistence,
         private readonly array $instanceOrigins,
         private readonly HttpClient $http,
@@ -242,7 +253,7 @@ final class Kernel implements Entry
         }
         $log->flushOnShutdown();
 
-        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $persistence, $origins, $http);
+        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $retentionDays, $persistence, $origins, $http);
     }
 
     /**
@@ -414,6 +425,56 @@ final class Kernel implements Entry
     public function security(): Security
     {
         return $this->security ??= new Security($this->log()->channel('security'));
+    }
+
+    /**
+     * The renderer of text templates (ADR 028), such as the bodies of
+     * mails. Templates lie in backend/src; compiled ones in cache/latte of
+     * the data directory.
+     */
+    public function textRenderer(): TextRenderer
+    {
+        return new TextRenderer(
+            $this->paths->cacheDirectory().'/latte',
+            $this->paths->backendDirectory().'/src',
+            $this->log()->channel('rendering'),
+        );
+    }
+
+    /**
+     * The mail settings in config/mail.php (ADR 031).
+     */
+    public function mailSettings(): MailSettingsStore
+    {
+        return $this->mailSettings ??= new MailSettingsStore(
+            new ConfigurationStore($this->paths->configDirectory()),
+            $this->paths,
+            $this->log()->channel('mail'),
+            $this->environment,
+        );
+    }
+
+    /**
+     * The mailer (ADR 031), or null while no database is configured,
+     * which its send log needs.
+     */
+    public function mailer(): ?Mailer
+    {
+        if (!$this->mailerResolved) {
+            $persistence = $this->persistence();
+            $this->mailer = null === $persistence ? null : Mailer::forInstallation(
+                $this->mailSettings(),
+                $this->textRenderer(),
+                new UnnamedSender(),
+                $persistence,
+                $this->clock(),
+                $this->log()->channel('mail'),
+                $this->logRetentionDays,
+            );
+            $this->mailerResolved = true;
+        }
+
+        return $this->mailer;
     }
 
     /**
@@ -706,8 +767,18 @@ final class Kernel implements Entry
     private function system(): ?SystemFacade
     {
         $scheduler = $this->scheduler();
+        $mailer = $this->mailer();
 
-        return null === $scheduler ? null : new SystemFacade($scheduler, $this->security(), $this->paths);
+        return null === $scheduler || null === $mailer ? null : new SystemFacade(
+            $scheduler,
+            $this->security(),
+            $this->paths,
+            $this->mailSettings(),
+            $mailer,
+            // Lazy: the tick during an update pause never needs Access.
+            new AccessCallerContact($this->lazyAccess()),
+            $this->log()->channel('system'),
+        );
     }
 
     /**
@@ -755,14 +826,14 @@ final class Kernel implements Entry
 
     /**
      * The expiring tables of the core modules and features, whose expired
-     * rows the expiry job deletes (ADR 033): the log (ADR 035), sessions
-     * and login throttling records (ADR 030).
+     * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
+     * send log (ADR 031), sessions and login throttling records (ADR 030).
      *
      * @return list<ExpiringTable>
      */
     private function expiringTables(): array
     {
-        return [new ExpiringTable(DatabaseLogSink::TABLE), ...AccessFacade::expiringTables()];
+        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables()];
     }
 
     /**

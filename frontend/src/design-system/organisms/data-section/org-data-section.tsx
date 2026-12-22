@@ -1,8 +1,9 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
+  content,
   header,
   linkList,
   row,
@@ -32,7 +33,8 @@ export type DataSectionLink = {
 
 /**
  * A titled card that shows values read-only, as label and value, with
- * links below them. With action, a quiet button at the end of the title
+ * links below them and optional further content, such as a grid of
+ * people, at the end. With action, a quiet button at the end of the title
  * row starts editing, for example in a popup.
  */
 export function OrgDataSection(props: {
@@ -40,6 +42,7 @@ export function OrgDataSection(props: {
   rows: readonly DataSectionRow[];
   links?: readonly DataSectionLink[];
   action?: { label: string; onPress: () => void };
+  content?: ReactNode;
 }): ReactElement {
   const links = props.links ?? [];
   return (
@@ -80,6 +83,9 @@ export function OrgDataSection(props: {
             </li>
           ))}
         </ul>
+      )}
+      {props.content !== undefined && (
+        <div className={content}>{props.content}</div>
       )}
     </section>
   );

@@ -5,6 +5,9 @@
     bootstrap="vendor/autoload.php"
     cacheDirectory="var/phpunit"
     colors="true"
+    failOnWarning="true"
+    failOnNotice="true"
+    failOnDeprecation="true"
     defaultTestSuite="unit,architecture"
 >
     <testsuites>

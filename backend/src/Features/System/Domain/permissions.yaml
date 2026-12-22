@@ -10,3 +10,8 @@ ReadInfo:
   label: Systeminformationen lesen
   description: Version, Umgebung und Zustand der Installation lesen.
   adminOnly: true
+ManageMail:
+  name: system.mail.manage
+  label: E-Mail-Versand einrichten
+  description: Mailserver, Absenderadresse und zusätzliche Kopfzeilen festlegen und eine Testmail senden.
+  adminOnly: true

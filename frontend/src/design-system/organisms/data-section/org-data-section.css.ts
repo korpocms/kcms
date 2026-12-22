@@ -79,3 +79,9 @@ export const linkList = style({
     },
   },
 });
+
+// Further content, such as a grid of people, below the values.
+export const content = style({
+  paddingBlock: vars.space.element.regular,
+  paddingInline: vars.space.element.relaxed,
+});

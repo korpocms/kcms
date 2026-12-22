@@ -1,5 +1,11 @@
 import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
+import { useMessages } from "../../core/i18n/public-api/catalog";
+import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
+import {
+  TemplateSettings,
+  type TemplateSettingsSection,
+} from "../../design-system/templates/settings/template-settings.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
 import {
   GroupPermissionsSection,
@@ -13,6 +19,8 @@ import { MembersScreen } from "../../features/members/presentation/entry/members
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
+import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
+import { appMessages } from "./messages/app-messages";
 
 const shell = getRouteApi("/shell");
 
@@ -128,4 +136,38 @@ export function ManageUsersRoute(): ReactElement {
 /** The registration requests at /app/manage/registrations. */
 export function ManageRegistrationsRoute(): ReactElement {
   return <RequestsScreen />;
+}
+
+/**
+ * The configuration of the installation at /app/manage/configuration,
+ * apart from the settings of the user in this browser. Each section
+ * shows only for users who may change it.
+ */
+export function ManageConfigurationRoute(): ReactElement {
+  const messages = useMessages(appMessages).configuration;
+  const { user } = shell.useRouteContext();
+  const mail = useMailSettingsSection();
+  return (
+    <TemplateSettings
+      header={
+        <OrgPageHeader
+          title={messages.title}
+          description={messages.description}
+        />
+      }
+      sections={[...permitted(user.configures.mail, mail)]}
+    />
+  );
+}
+
+function permitted(
+  allowed: boolean,
+  section: TemplateSettingsSection,
+): readonly TemplateSettingsSection[] {
+  switch (allowed) {
+    case false:
+      return [];
+    case true:
+      return [section];
+  }
 }

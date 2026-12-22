@@ -64,3 +64,10 @@ export const LinkInNewTab: Story = {
     await expect(link).toHaveAttribute("target", "_blank");
   },
 };
+
+export const WithContent: Story = {
+  args: {
+    rows: [],
+    content: "Weiterer Inhalt, etwa ein Raster von Personen.",
+  },
+};

@@ -1,6 +1,6 @@
 # Operations of the System feature: the triggers of the
-# scheduled work of ADR 033 and information about the installation.
-# The feature has no frontend part yet (tools/openapi/features.json).
+# scheduled work of ADR 033, information about the installation, and
+# the mail settings of ADR 031.
 paths:
   /v1/system.tick:
     post:
@@ -123,6 +123,113 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/system.mail.get:
+    post:
+      operationId: v1/system.mail.get
+      summary: Read the mail settings.
+      description: >-
+        The SMTP server, sender address, and global headers that every
+        mail of the installation uses (ADR 031). The password is never
+        returned; passwordSet says whether one is stored. Needs
+        system.mail.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The mail settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MailForbidden"
+  /v1/system.mail.save:
+    post:
+      operationId: v1/system.mail.save
+      summary: Save the mail settings.
+      description: >-
+        Replaces the mail settings, including the list of global headers.
+        Without password the stored password stays; an empty password
+        removes it. A refused value, such as a reserved header name, is
+        reported like an invalid field: status 400 with the JSON pointer
+        of the field, such as /headers/2/name. Needs system.mail.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailSettingsInput"
+      responses:
+        "200":
+          description: The saved mail settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailSettings"
+        "400":
+          description: >-
+            The body does not match the schema, or a value is refused at
+            its field: an invalid host (/host), port (/port), user name
+            (/username), password (/password), or sender address
+            (/senderAddress), a header name that is malformed, reserved,
+            or repeated (/headers/<index>/name), a header value that is
+            not one line (/headers/<index>/value), or too many headers
+            (/headers).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MailForbidden"
+  /v1/system.mail.test:
+    post:
+      operationId: v1/system.mail.test
+      summary: Send a test mail to the caller.
+      description: >-
+        Sends a short mail with the stored settings to the caller's own
+        e-mail address. Needs system.mail.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The mail server accepted the test mail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestMailSent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MailForbidden"
+        "422":
+          description: >-
+            SystemErrorCode MailUnavailable: no mail server is configured.
+            MailFailed: the mail server could not be reached or refused
+            the mail; the detail names the step that failed and the
+            server's reply code. The server's own explanation is only in
+            the log (ADR 037).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   responses:
     BadRequest:
@@ -133,6 +240,14 @@ components:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
     Forbidden:
       description: The Origin header is missing or foreign (ADR 030).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    MailForbidden:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission system.mail.manage.
       content:
         application/problem+json:
           schema:
@@ -149,8 +264,12 @@ components:
       description: The business error codes of the System feature (ADR 032).
       enum:
         - 1
+        - 2
+        - 3
       x-enum-varnames:
         - UnknownJob
+        - MailUnavailable
+        - MailFailed
     JobsRun:
       type: object
       description: A run of the due or the listed jobs.
@@ -216,4 +335,127 @@ components:
           additionalProperties: false
       required:
         - kcms
+      additionalProperties: false
+    MailEncryption:
+      type: string
+      description: >-
+        none: a plain connection. starttls: upgraded with STARTTLS after
+        connecting, usually port 587. tls: TLS from the start, usually
+        port 465.
+      enum:
+        - none
+        - starttls
+        - tls
+    MailHeader:
+      type: object
+      description: >-
+        A header added to every mail, such as BIMI-Selector. The name has
+        letters, digits, and hyphens and is none of the headers the
+        installation sets itself, such as From or Subject; the value is
+        one line.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]+$"
+        value:
+          type: string
+          minLength: 1
+          maxLength: 998
+      required:
+        - name
+        - value
+      additionalProperties: false
+    MailSettings:
+      type: object
+      description: >-
+        The mail settings without the password. While no mail server is
+        configured, configured is false and the fields hold the defaults
+        of a new configuration.
+      properties:
+        configured:
+          type: boolean
+          description: Whether a mail server is configured, so mail can be sent.
+        host:
+          type: string
+        port:
+          type: integer
+        encryption:
+          $ref: "#/components/schemas/MailEncryption"
+        username:
+          type: string
+          description: The SMTP user name; empty for a server without authentication.
+        passwordSet:
+          type: boolean
+          description: Whether a password is stored.
+        senderAddress:
+          type: string
+          description: The address every mail comes from.
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MailHeader"
+      required:
+        - configured
+        - host
+        - port
+        - encryption
+        - username
+        - passwordSet
+        - senderAddress
+        - headers
+      additionalProperties: false
+    MailSettingsInput:
+      type: object
+      description: The mail settings to save.
+      properties:
+        host:
+          type: string
+          description: The host name or IP address of the SMTP server.
+          minLength: 1
+          maxLength: 253
+          pattern: "^[A-Za-z0-9.:\\[\\]-]+$"
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        encryption:
+          $ref: "#/components/schemas/MailEncryption"
+        username:
+          type: string
+          description: The SMTP user name; empty for a server without authentication.
+          maxLength: 254
+        password:
+          type: string
+          description: >-
+            The new SMTP password. Without it the stored password stays;
+            an empty one removes it.
+          maxLength: 254
+        senderAddress:
+          type: string
+          format: email
+          maxLength: 254
+        headers:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/MailHeader"
+      required:
+        - host
+        - port
+        - encryption
+        - username
+        - senderAddress
+        - headers
+      additionalProperties: false
+    TestMailSent:
+      type: object
+      description: The test mail the mail server accepted.
+      properties:
+        recipient:
+          type: string
+          description: The caller's address the test mail was sent to.
+      required:
+        - recipient
       additionalProperties: false

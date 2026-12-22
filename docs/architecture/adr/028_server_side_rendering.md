@@ -251,8 +251,18 @@ technical contract, not business behavior.
 
 ## Implementation Notes
 
--   Add `latte/latte` to the backend Composer dependencies when
-    `Rendering` is implemented.
+-   Core `Rendering` exists for text templates, which mail uses
+    (ADR 031): `TextRenderer` renders a template inside a configured
+    template root with Latte's text content type, passes the public
+    properties of the state object as variables, and returns failures
+    as its own `RenderFailure` cases after logging the engine's
+    explanation (ADR 037). Template paths are fixed by the code, so a
+    path outside the template root is a bug. `latte/latte` is a
+    backend Composer dependency. HTML rendering and the block renderer
+    interface follow with public pages.
+-   Until the cache is separated per code generation, `TextRenderer`
+    keeps automatic recompilation on, so compiled templates of an older
+    release are never used.
 -   Template files live next to their state class in `Views/`.
 -   Block render failures are caught at the block boundary as ADR 023
     requires; `Rendering` logs them through `Logging`.
@@ -306,6 +316,10 @@ technical contract, not business behavior.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Implement core          Project stakeholders
+                          Rendering for text
+                          templates used by mail
+
   2026-12-20              Refer to the single     Project stakeholders
                           installation layout
 

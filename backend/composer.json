@@ -21,7 +21,9 @@
     "ext-dom": "*",
     "ext-xmlreader": "*",
     "ext-xmlwriter": "*",
-    "sabre/vobject": "^5.0"
+    "sabre/vobject": "^5.0",
+    "latte/latte": "^3.1",
+    "phpmailer/phpmailer": "^7.5"
   },
   "require-dev": {
     "phpstan/phpstan": "^2.4",
