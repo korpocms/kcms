@@ -11,3 +11,9 @@ export const scroller = style({
 });
 
 export const sentinel = style({ blockSize: 1 });
+
+// A section scrolled to stops below a sticky toolbar of up to about two
+// rows of controls.
+export const section = style({
+  scrollMarginBlockStart: `calc(${vars.size.interaction.regular} + ${vars.size.interaction.regular} + ${vars.space.stack.loose})`,
+});

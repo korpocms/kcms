@@ -5,7 +5,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { scroller, sentinel } from "./org-endless-scroll.css.ts";
+import { scroller, section, sentinel } from "./org-endless-scroll.css.ts";
 
 /**
  * A section of an endless scroll, such as a month, with a key that is
@@ -24,7 +24,8 @@ const AHEAD = "800px 0px";
  * the start it calls onReachStart, near the end onReachEnd, so the
  * caller adds sections; without a callback that side ends. Sections
  * added or grown above the view keep what is in view in its place. Each
- * new count of scrollTo scrolls the section with its key to the top.
+ * new count of scrollTo scrolls the section with its key to the top,
+ * and keeps it there while sections load, until the user scrolls.
  */
 export function OrgEndlessScroll(props: {
   sections: readonly EndlessScrollSection[];
@@ -37,11 +38,22 @@ export function OrgEndlessScroll(props: {
   const end = useRef<HTMLDivElement>(null);
   // The section at the top of the view and where it was.
   const anchor = useRef<{ key: string; top: number } | null>(null);
+  // The section asked for by scrollTo, until the user scrolls themselves:
+  // sections that load later may let it reach the top only then.
+  const target = useRef<string | null>(null);
   const callbacks = useRef(props);
   callbacks.current = props;
 
   // Runs after every render, before paint, so nothing visibly jumps.
   useLayoutEffect(() => {
+    const wanted = sectionsOf(container.current).find(
+      (candidate) => candidate.dataset.section === target.current,
+    );
+    if (wanted !== undefined) {
+      wanted.scrollIntoView({ block: "start" });
+      anchor.current = anchorOf(container.current);
+      return;
+    }
     const last = anchor.current;
     const element = sectionsOf(container.current).find(
       (candidate) => candidate.dataset.section === last?.key,
@@ -56,8 +68,20 @@ export function OrgEndlessScroll(props: {
     const remember = (): void => {
       anchor.current = anchorOf(container.current);
     };
+    const release = (): void => {
+      target.current = null;
+    };
+    const userScrolls = ["wheel", "touchstart", "keydown"] as const;
     window.addEventListener("scroll", remember, { passive: true });
-    return () => window.removeEventListener("scroll", remember);
+    for (const name of userScrolls) {
+      window.addEventListener(name, release, { passive: true });
+    }
+    return () => {
+      window.removeEventListener("scroll", remember);
+      for (const name of userScrolls) {
+        window.removeEventListener(name, release);
+      }
+    };
   }, []);
 
   const scrollKey = props.scrollTo?.key;
@@ -66,6 +90,7 @@ export function OrgEndlessScroll(props: {
     if (scrollCount === undefined) {
       return;
     }
+    target.current = scrollKey ?? null;
     const element = sectionsOf(container.current).find(
       (candidate) => candidate.dataset.section === scrollKey,
     );
@@ -107,9 +132,9 @@ export function OrgEndlessScroll(props: {
   return (
     <div ref={container} className={scroller}>
       <div ref={start} className={sentinel} />
-      {props.sections.map((section) => (
-        <div key={section.key} data-section={section.key}>
-          {section.content}
+      {props.sections.map((entry) => (
+        <div key={entry.key} className={section} data-section={entry.key}>
+          {entry.content}
         </div>
       ))}
       <div ref={end} className={sentinel} />
