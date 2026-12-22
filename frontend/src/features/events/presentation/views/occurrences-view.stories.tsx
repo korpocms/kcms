@@ -88,7 +88,7 @@ const state: OccurrencesState = {
   canSeeInternal: true,
   currentYear: 2026,
   currentMonth: 12,
-  isThisMonth: true,
+  isThisMonth: false,
   scrollTo: { key: "2026-12", count: 1 },
   panel: { kind: "closed" },
   semester: { kind: "known", name: "WS 2026/27" },

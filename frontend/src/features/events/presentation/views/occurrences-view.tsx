@@ -163,11 +163,7 @@ export function OccurrencesView(props: Props): ReactElement {
           description={semesterLine(props.state, messages)}
           controls={
             <>
-              <AtomButton
-                label={occurrences.today}
-                appearance="secondary"
-                onPress={props.onToday}
-              />
+              {todayButton(props, messages)}
               <MolMonthPicker
                 label={messages.events.monthTitle(
                   props.state.currentMonth,
@@ -244,6 +240,22 @@ function semesterLine(state: OccurrencesState, messages: Messages): string {
       return `${messages.occurrences.noSemester}${SEPARATOR}${month}`;
     case "known":
       return `${state.semester.name}${SEPARATOR}${month}`;
+  }
+}
+
+/** "Heute" only shows while today's month is out of view. */
+function todayButton(props: Props, messages: Messages): ReactNode {
+  switch (props.state.isThisMonth) {
+    case true:
+      return null;
+    case false:
+      return (
+        <AtomButton
+          label={messages.occurrences.today}
+          appearance="secondary"
+          onPress={props.onToday}
+        />
+      );
   }
 }
 
