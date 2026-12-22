@@ -760,6 +760,10 @@ components:
                 type: string
               statusName:
                 type: string
+              statusRank:
+                type: integer
+                minimum: 0
+                description: The place of the status in the configured order, 0 first.
               since:
                 type: string
                 format: date
@@ -767,6 +771,7 @@ components:
               - memberId
               - memberName
               - statusName
+              - statusRank
               - since
             additionalProperties: false
       required:

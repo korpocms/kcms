@@ -143,12 +143,14 @@ export type Directory = {
 };
 
 /**
- * A member got a status on a day of the form YYYY-MM-DD.
+ * A member got a status on a day of the form YYYY-MM-DD. statusRank is
+ * the place of the status in the configured order, 0 first.
  */
 export type MemberStatusChange = {
   readonly memberId: string;
   readonly memberName: string;
   readonly statusName: string;
+  readonly statusRank: number;
   readonly since: string;
 };
 

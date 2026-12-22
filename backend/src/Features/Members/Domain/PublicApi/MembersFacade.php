@@ -279,13 +279,15 @@ final class MembersFacade
             }
         }
         $statusNames = [];
-        foreach ($statuses as $status) {
+        $statusRanks = [];
+        foreach ($statuses as $rank => $status) {
             $statusNames[$status->id] = $status->displayName;
+            $statusRanks[$status->id] = $rank;
         }
         $entries = [];
         foreach ($changes as [$memberId, $change]) {
             if (isset($names[$memberId], $statusNames[$change->statusId])) {
-                $entries[] = new MemberStatusChange($memberId, $names[$memberId], $statusNames[$change->statusId], $change->since);
+                $entries[] = new MemberStatusChange($memberId, $names[$memberId], $statusNames[$change->statusId], $statusRanks[$change->statusId], $change->since);
             }
         }
 

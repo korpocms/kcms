@@ -22,12 +22,14 @@ export type MemberListEntry = {
  * the day of the first status change, YYYY-MM-DD.
  */
 /**
- * A member got a status on a day of the form YYYY-MM-DD.
+ * A member got a status on a day of the form YYYY-MM-DD. statusRank is
+ * the place of the status in the configured order, 0 first.
  */
 export type StatusChangeEntry = {
   readonly memberId: string;
   readonly memberName: string;
   readonly statusName: string;
+  readonly statusRank: number;
   readonly since: string;
 };
 

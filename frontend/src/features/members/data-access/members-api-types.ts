@@ -705,6 +705,8 @@ export interface components {
         readonly memberId: string;
         readonly memberName: string;
         readonly statusName: string;
+        /** @description The place of the status in the configured order, 0 first. */
+        readonly statusRank: number;
         /** Format: date */
         readonly since: string;
       }[];
