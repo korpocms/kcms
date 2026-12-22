@@ -9,13 +9,19 @@ use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Mail\PublicApi\MailEncryption;
+use Kcms\Core\Mail\PublicApi\MailSettings;
+use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Security\PublicApi\Principal;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
+use Kcms\Features\Access\Domain\PublicApi\InvitationOutcome;
+use Kcms\Features\Access\Domain\PublicApi\InvitationStatus;
 use Kcms\Features\Access\Domain\PublicApi\IssuedPasswordLink;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
+use Kcms\Features\Access\Domain\PublicApi\LinkMailProblem;
 use Kcms\Features\Access\Domain\PublicApi\PasswordLinkPurpose;
 use Kcms\Tests\Integration\ApiSpecification;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
@@ -44,10 +50,14 @@ final class AccessApiTest extends DatabaseTestCase
     /** @var list<Kernel> */
     private array $kernels = [];
 
+    private int $lastSendLogId = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->migrateCore();
+        $lastSendLogId = $this->persistence->connection()->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
+        $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-access-'.bin2hex(random_bytes(4));
         // A finished setup (ADR 025): only then are the Access operations routed.
@@ -58,6 +68,7 @@ final class AccessApiTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         $connection = $this->persistence->connection();
+        $connection->executeStatement('DELETE FROM core_mail_send_log WHERE id > ?', [$this->lastSendLogId]);
         $this->restoreAccessRows();
         foreach ($this->kernels as $kernel) {
             $kernel->log()->flush();
@@ -68,7 +79,7 @@ final class AccessApiTest extends DatabaseTestCase
         }
         @unlink($this->dataDirectory.'/config/installation.php');
         @unlink($this->dataDirectory.'/config/instance.php');
-        @unlink($this->dataDirectory.'/config/instance.php');
+        @unlink($this->dataDirectory.'/config/mail.php');
         @rmdir($this->dataDirectory.'/config');
         @rmdir($this->dataDirectory);
         parent::tearDown();
@@ -205,7 +216,7 @@ final class AccessApiTest extends DatabaseTestCase
         $issued = $this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'show'], $admin);
 
         self::assertSame(200, $issued->status);
-        self::assertSame('show', self::body($issued)['delivery']);
+        self::assertSame('shown', self::body($issued)['outcome']);
         self::assertSame('activation', self::body($issued)['kind']);
         $url = self::body($issued)['url'];
         self::assertIsString($url);
@@ -266,7 +277,7 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(2, self::body($this->call('v1/access.passwordLinks.issue', ['id' => 'nobody', 'delivery' => 'show'], $admin))['code']);
         $mail = $this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'mail'], $admin);
         self::assertSame(422, $mail->status);
-        self::assertSame(9, self::body($mail)['code'], 'Until mail is set up, no link can be mailed.');
+        self::assertSame(9, self::body($mail)['code'], 'Without a mail server, no link can be mailed.');
         self::assertSame(401, $this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'show'])->status);
         self::assertSame(7, self::body($this->call('v1/access.passwordLink.use', ['token' => str_repeat('A', 43), 'password' => 'a new passphrase for ben']))['code']);
     }
@@ -297,6 +308,156 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertMatchesRegularExpression('/^https:\/\/verein\.example\/app\/password#[A-Za-z0-9_-]{43}$/', $issued->url ?? '');
     }
 
+    public function testWithoutAMailServerNoLinkIsMailedAndTheOlderOneStaysValid(): void
+    {
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $older = $this->issueLink($benId, $admin);
+
+        self::assertSame(['available' => false, 'reason' => 'mailNotConfigured'], self::body($this->call('v1/access.users.list', [], $admin))['linkMail']);
+        $mail = $this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'mail'], $admin);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'No mail server is configured.', 'code' => 9], self::body($mail));
+        self::assertSame(200, $this->call('v1/access.passwordLink.inspect', ['token' => $older])->status);
+    }
+
+    public function testWithoutAMainAddressNoLinkIsMailedAndTheOlderOneStaysValid(): void
+    {
+        $this->configureMail(self::mailpit());
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $older = $this->issueLink($benId, $admin);
+
+        self::assertSame(['available' => false, 'reason' => 'mainAddressMissing'], self::body($this->call('v1/access.users.list', [], $admin))['linkMail']);
+        $mail = $this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'mail'], $admin);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The instance has no main address, which links in mails need.', 'code' => 9], self::body($mail));
+        self::assertSame(200, $this->call('v1/access.passwordLink.inspect', ['token' => $older])->status);
+    }
+
+    public function testAMailedLinkIsNotShownAndReplacesTheOlderOne(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $older = $this->issueLink($benId, $admin);
+
+        self::assertSame(['available' => true], self::body($this->call('v1/access.users.list', [], $admin))['linkMail']);
+        $mailed = self::body($this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'mail'], $admin));
+
+        self::assertSame(['mailed', 'activation', null], [$mailed['outcome'], $mailed['kind'], $mailed['url']]);
+        self::assertArrayNotHasKey('reason', $mailed);
+        self::assertSame(7, self::body($this->call('v1/access.passwordLink.inspect', ['token' => $older]))['code']);
+        self::assertSame([['access', 'Dein Konto bei KCMS', '["ben@verein.example"]', 'sent']], $this->sendLog());
+    }
+
+    public function testWhenTheMailFailsTheLinkIsShownInstead(): void
+    {
+        // Nothing listens on the discard port of the container itself.
+        $this->configureMail('127.0.0.1', 9);
+        $this->writeMainAddress();
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+
+        $failed = self::body($this->call('v1/access.passwordLinks.issue', ['id' => $benId, 'delivery' => 'mail'], $admin));
+
+        self::assertSame(['mailFailed', 'notDelivered'], [$failed['outcome'], $failed['reason']]);
+        self::assertIsString($failed['url']);
+        self::assertSame(1, preg_match('/^https:\/\/kcms\.test\/app\/password#([A-Za-z0-9_-]{43})$/', $failed['url'], $match));
+        self::assertSame(200, $this->call('v1/access.passwordLink.inspect', ['token' => $match[1]])->status);
+        self::assertSame([['access', 'Dein Konto bei KCMS', '["ben@verein.example"]', 'failed']], $this->sendLog());
+    }
+
+    public function testAShownResetLinkIsAnnouncedToTheAccountHolder(): void
+    {
+        $this->configureMail(self::mailpit());
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $this->usePasswordLink($this->issueLink($benId, $admin), 'the first passphrase');
+        self::assertSame([], $this->sendLog(), 'An activation link that is shown is not announced.');
+
+        $this->issueLink($benId, $admin);
+
+        self::assertSame([['access', 'Ein Link für dein Konto wurde erstellt', '["ben@verein.example"]', 'sent']], $this->sendLog());
+    }
+
+    public function testAnInvitationIsMailedWithoutItsLink(): void
+    {
+        $this->configureMail(self::mailpit());
+        $this->writeMainAddress();
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+
+        $invitation = self::body($this->call('v1/access.users.sendInvitation', ['userId' => $benId], $admin))['invitation'];
+
+        self::assertIsArray($invitation);
+        self::assertSame(['status', 'expiresAt'], array_keys($invitation));
+        self::assertSame('sent', $invitation['status']);
+        self::assertSame([['access', 'Dein Konto bei KCMS', '["ben@verein.example"]', 'sent']], $this->sendLog());
+    }
+
+    public function testAFailedInvitationCarriesTheLinkForThoseWhoIssueLinks(): void
+    {
+        $this->configureMail('127.0.0.1', 9);
+        $this->writeMainAddress();
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+
+        $invitation = self::body($this->call('v1/access.users.sendInvitation', ['userId' => $benId], $admin))['invitation'];
+
+        self::assertIsArray($invitation);
+        self::assertSame(['failed', 'notDelivered'], [$invitation['status'], $invitation['reason']]);
+        self::assertMatchesRegularExpression('/^https:\/\/kcms\.test\/app\/password#[A-Za-z0-9_-]{43}$/', is_string($invitation['link']) ? $invitation['link'] : '');
+        self::assertArrayHasKey('expiresAt', $invitation);
+    }
+
+    public function testWithoutMailAnInvitationIssuesALinkOnlyForThoseWhoIssueLinks(): void
+    {
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $older = $this->issueLink($benId, $admin);
+
+        $manager = $this->facade([AccessPermission::ManageUsers->value])->sendInvitation($benId);
+        self::assertEquals(new InvitationOutcome(InvitationStatus::Unavailable, LinkMailProblem::MailNotConfigured, null, null), $manager);
+        self::assertSame(200, $this->call('v1/access.passwordLink.inspect', ['token' => $older])->status, 'Nothing changed, so the older link stays valid.');
+
+        $invitation = self::body($this->call('v1/access.users.sendInvitation', ['userId' => $benId], $admin))['invitation'];
+        self::assertIsArray($invitation);
+        self::assertSame(['unavailable', 'mailNotConfigured'], [$invitation['status'], $invitation['reason']]);
+        self::assertMatchesRegularExpression('/^\/app\/password#[A-Za-z0-9_-]{43}$/', is_string($invitation['link']) ? $invitation['link'] : '');
+        self::assertSame(7, self::body($this->call('v1/access.passwordLink.inspect', ['token' => $older]))['code']);
+    }
+
+    public function testADelegatedInvitationNeverCarriesTheLink(): void
+    {
+        $this->configureMail('127.0.0.1', 9);
+        $this->writeMainAddress();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $security = new Security(new NullLogger());
+        $security->authenticate(Principal::user(TestUserReference::of('u-handler'), ['access.users.view']));
+        $access = $this->facade([], $security);
+
+        $outcome = $security->delegate(AccessPermission::ViewUsers, [AccessPermission::ManageUsers], static fn (): mixed => $access->sendInvitation($benId));
+
+        self::assertInstanceOf(InvitationOutcome::class, $outcome);
+        self::assertSame([InvitationStatus::Failed, LinkMailProblem::NotDelivered, null, null], [$outcome->status, $outcome->problem, $outcome->url, $outcome->expiresAt]);
+    }
+
+    public function testOnlyAccountsWithoutAPasswordAreInvited(): void
+    {
+        $admin = $this->login();
+        $benId = $this->createUser('ben@verein.example', 'Ben');
+        $this->usePasswordLink($this->issueLink($benId, $admin), 'the first passphrase');
+        $caraId = $this->createUser('cara@verein.example', 'Cara');
+        self::assertSame(200, $this->call('v1/access.users.setBlocked', ['id' => $caraId, 'blocked' => true], $admin)->status);
+
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The account has a password already.', 'code' => 10], self::body($this->call('v1/access.users.sendInvitation', ['userId' => $benId], $admin)));
+        self::assertSame(['type' => 'about:blank', 'title' => 'Unprocessable Content', 'status' => 422, 'detail' => 'The account is blocked.', 'code' => 11], self::body($this->call('v1/access.users.sendInvitation', ['userId' => $caraId], $admin)));
+        self::assertSame(2, self::body($this->call('v1/access.users.sendInvitation', ['userId' => 'nobody'], $admin))['code']);
+        self::assertSame(401, $this->call('v1/access.users.sendInvitation', ['userId' => $benId])->status);
+    }
+
     private function login(): string
     {
         return self::token($this->call('v1/access.login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->header('Set-Cookie') ?? '');
@@ -320,17 +481,23 @@ final class AccessApiTest extends DatabaseTestCase
     }
 
     /**
-     * The Access facade of a user who holds exactly these permissions.
+     * The Access facade of a user who holds exactly these permissions,
+     * or of the principal of the given security.
      *
      * @param list<string> $permissions
      */
-    private function facade(array $permissions): AccessFacade
+    private function facade(array $permissions, ?Security $security = null): AccessFacade
     {
         $kernel = $this->kernel();
-        $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-issuer'), $permissions));
+        if (null === $security) {
+            $security = new Security(new NullLogger());
+            $security->authenticate(Principal::user(TestUserReference::of('u-issuer'), $permissions));
+        }
 
-        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), AccessPermission::cases(), []);
+        $mailer = $kernel->mailer();
+        self::assertNotNull($mailer);
+
+        return new AccessFacade($this->persistence, $kernel->clock(), $security, new NullLogger(), $kernel->configuration(), $mailer, AccessPermission::cases(), []);
     }
 
     private function createUser(string $email, string $displayName): string
@@ -362,12 +529,53 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(200, $this->call('v1/access.passwordLink.use', ['token' => $token, 'password' => $password])->status);
     }
 
+    /**
+     * The Mailpit of the compose environment, which accepts every mail.
+     */
+    private static function mailpit(): string
+    {
+        $host = getenv('MAIL_HOST');
+
+        return is_string($host) && '' !== $host ? $host : 'mailpit';
+    }
+
+    private function configureMail(string $host, int $port = 1025): void
+    {
+        $settings = MailSettings::parse($host, $port, MailEncryption::None, '', '', 'kcms@verein.example', []);
+        self::assertInstanceOf(MailSettings::class, $settings);
+        $store = new MailSettingsStore(new ConfigurationStore($this->dataDirectory.'/config'), $this->paths(), new NullLogger());
+        self::assertInstanceOf(MailSettings::class, $store->save($settings));
+    }
+
+    /**
+     * The main address is the origin the tests' requests come from, so
+     * the strict origin check still accepts them.
+     */
+    private function writeMainAddress(): void
+    {
+        self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('instance', ['origins' => ['https://kcms.test']]));
+    }
+
+    /**
+     * @return list<list<mixed>> feature, subject, recipients, and outcome of the mails this test sent
+     */
+    private function sendLog(): array
+    {
+        return array_map(array_values(...), $this->persistence->connection()->fetchAllAssociative('SELECT feature, subject, recipients, outcome FROM core_mail_send_log WHERE id > ? ORDER BY id', [$this->lastSendLogId]));
+    }
+
+    private function paths(): InstallationPaths
+    {
+        return ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE);
+    }
+
     private function kernel(): Kernel
     {
-        $kernel = Kernel::open(
-            ConfigurationFixtures::paths(dirname(__DIR__, 4), $this->dataDirectory, InstallationPaths::DEVELOPMENT_RELEASE),
-            array_filter(getenv(), is_string(...)),
-        );
+        // Without MAIL_HOST, so the development fallback to Mailpit does
+        // not configure mail behind the tests' back.
+        $environment = array_filter(getenv(), is_string(...));
+        unset($environment['MAIL_HOST'], $environment['MAIL_PORT']);
+        $kernel = Kernel::open($this->paths(), $environment);
         self::assertInstanceOf(Kernel::class, $kernel);
         // Its log is flushed and removed in tearDown(), before shutdown.
         $this->kernels[] = $kernel;

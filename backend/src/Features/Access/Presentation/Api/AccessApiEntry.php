@@ -18,6 +18,7 @@ use Kcms\Features\Access\Presentation\Api\Controllers\PasswordLinkUseController;
 use Kcms\Features\Access\Presentation\Api\Controllers\SessionCookie;
 use Kcms\Features\Access\Presentation\Api\Controllers\SessionGetController;
 use Kcms\Features\Access\Presentation\Api\Controllers\UsersListController;
+use Kcms\Features\Access\Presentation\Api\Controllers\UsersSendInvitationController;
 use Kcms\Features\Access\Presentation\Api\Controllers\UsersSetAdministratorController;
 use Kcms\Features\Access\Presentation\Api\Controllers\UsersSetBlockedController;
 
@@ -42,6 +43,7 @@ final readonly class AccessApiEntry implements ApiRoutes
         $operations->register('v1/access.users.list', fn (): OperationHandler => new UsersListController($this->access));
         $operations->register('v1/access.users.setAdministrator', fn (): OperationHandler => new UsersSetAdministratorController($this->access));
         $operations->register('v1/access.users.setBlocked', fn (): OperationHandler => new UsersSetBlockedController($this->access));
+        $operations->register('v1/access.users.sendInvitation', fn (): OperationHandler => new UsersSendInvitationController($this->access));
         $operations->register('v1/access.passwordLinks.issue', fn (): OperationHandler => new PasswordLinksIssueController($this->access));
         $operations->register('v1/access.passwordLink.inspect', fn (): OperationHandler => new PasswordLinkInspectController($this->access));
         $operations->register('v1/access.passwordLink.use', fn (): OperationHandler => new PasswordLinkUseController($this->access));

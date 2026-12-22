@@ -216,6 +216,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.users.sendInvitation:
+    post:
+      operationId: v1/access.users.sendInvitation
+      summary: Send an account a new invitation.
+      description: >-
+        Mails an account without a password a new activation link, valid
+        for 7 days, which cancels every older link of the account. Needs
+        access.users.manage. The response carries the link only if it was
+        not mailed and the caller holds access.passwordLinks.issue, for an
+        administrator's account also access.users.administer. When links
+        cannot be mailed, a link is issued only for such a caller.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
+      responses:
+        "200":
+          description: What became of the invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AccessForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            AccessErrorCode UnknownUser: no account has this ID.
+            AccountHasPassword: the account has a password already.
+            AccountBlocked: the account is blocked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/access.groupPermissions.get:
     post:
       operationId: v1/access.groupPermissions.get
@@ -290,9 +329,12 @@ paths:
         password gets an activation link, any other a reset link; its
         current password stays valid until the link is used. With
         delivery show, the response carries the link, once: only its hash
-        is stored. With delivery mail, the link is sent to the account's
-        e-mail address. Needs access.passwordLinks.issue; a link for an
-        administrator also needs access.users.administer.
+        is stored, and the holder of an account with a password is told
+        by mail that a link was created. With delivery mail, the link is
+        sent to the account's e-mail address; if that mail fails, the
+        response carries the link instead. Needs
+        access.passwordLinks.issue; a link for an administrator also needs
+        access.users.administer.
       requestBody:
         required: true
         content:
@@ -315,8 +357,9 @@ paths:
         "422":
           description: >-
             AccessErrorCode UnknownUser: no account has this ID.
-            MailUnavailable: the installation cannot send e-mail, so no
-            link was issued.
+            MailUnavailable: the link was to be mailed, but no mail server
+            is configured or the instance has no main address, so no link
+            was issued and an older one stays valid.
           content:
             application/problem+json:
               schema:
@@ -446,6 +489,8 @@ components:
         - 7
         - 8
         - 9
+        - 10
+        - 11
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
@@ -456,6 +501,8 @@ components:
         - InvalidLink
         - PasswordRejected
         - MailUnavailable
+        - AccountHasPassword
+        - AccountBlocked
     Session:
       type: object
       description: The caller of the request.
@@ -493,9 +540,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UserAccount"
+        linkMail:
+          $ref: "#/components/schemas/LinkMail"
       required:
         - users
+        - linkMail
       additionalProperties: false
+    LinkMail:
+      type: object
+      description: >-
+        Whether password links and invitations can be mailed now (ADR 030).
+      properties:
+        available:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
+      required:
+        - available
+      additionalProperties: false
+    LinkMailProblem:
+      type: string
+      description: >-
+        Why a password link was not mailed. mainAddressMissing: the
+        instance has no main address, which links in mails need.
+        mailNotConfigured: no mail server is configured. notDelivered: the
+        mail server could not be reached or refused the mail. Only the
+        first two make mailing unavailable.
+      enum:
+        - mainAddressMissing
+        - mailNotConfigured
+        - notDelivered
     UserAccount:
       type: object
       description: An account.
@@ -669,6 +743,55 @@ components:
         - source
         - implies
       additionalProperties: false
+    InvitationRequest:
+      type: object
+      description: The account to invite again.
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - userId
+      additionalProperties: false
+    InvitationResult:
+      type: object
+      description: What became of an invitation.
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+      required:
+        - invitation
+      additionalProperties: false
+    Invitation:
+      type: object
+      description: >-
+        An invitation: sent, failed after the link was issued, or
+        unavailable because links cannot be mailed now.
+      properties:
+        status:
+          type: string
+          enum:
+            - sent
+            - failed
+            - unavailable
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
+        link:
+          type: string
+          description: >-
+            The activation link, only if it was not mailed and the caller
+            may see links. It is never shown again; without a main address
+            it is a path below the instance's origin.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the link stops working, in UTC; with the status sent and
+            whenever the response carries the link.
+      required:
+        - status
+      additionalProperties: false
     PasswordLinkRequest:
       type: object
       description: The account to issue a password link for, and how it is delivered.
@@ -693,11 +816,18 @@ components:
       type: object
       description: A password link that was issued.
       properties:
-        delivery:
+        outcome:
           type: string
+          description: >-
+            mailed: the link was mailed to the account's address. mailFailed:
+            the link was issued, but its mail failed; the response carries
+            the link. shown: the response carries the link.
           enum:
-            - mail
-            - show
+            - mailed
+            - mailFailed
+            - shown
+        reason:
+          $ref: "#/components/schemas/LinkMailProblem"
         kind:
           $ref: "#/components/schemas/PasswordLinkKind"
         expiresAt:
@@ -709,11 +839,12 @@ components:
             - string
             - "null"
           description: >-
-            The link, only with delivery show, else null. It is never
-            shown again. It is absolute when the installation knows its
-            first origin, else a path below the instance's origin.
+            The link with the outcomes shown and mailFailed, else null. It
+            is never shown again. It is absolute when the installation
+            knows its main address, else a path below the instance's
+            origin.
       required:
-        - delivery
+        - outcome
         - kind
         - expiresAt
         - url

@@ -20,4 +20,6 @@ enum AccessErrorCode: int
     case InvalidLink = 7;
     case PasswordRejected = 8;
     case MailUnavailable = 9;
+    case AccountHasPassword = 10;
+    case AccountBlocked = 11;
 }

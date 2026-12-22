@@ -7,6 +7,7 @@ namespace Kcms\Features\Access\Domain\Internal\Assembly;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Database\PublicApi\Persistence;
+use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Features\Access\DataAccess\ConfiguredLinkAddress;
 use Kcms\Features\Access\DataAccess\DoctrineGroupPermissionRepository;
@@ -18,10 +19,12 @@ use Kcms\Features\Access\DataAccess\DoctrineWork;
 use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
 use Kcms\Features\Access\DataAccess\Entities\PasswordLinkEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
+use Kcms\Features\Access\DataAccess\Mail\SmtpPasswordLinkMailer;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountService;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
+use Kcms\Features\Access\Domain\Internal\LinkMailing;
 use Kcms\Features\Access\Domain\Internal\LoginService;
 use Kcms\Features\Access\Domain\Internal\LoginThrottle;
 use Kcms\Features\Access\Domain\Internal\PasswordHasher;
@@ -63,6 +66,7 @@ final class AccessAssembly
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
         private readonly InstallationConfiguration $configuration,
+        private readonly Mailer $mailer,
         private readonly array $registeredPermissions,
         private readonly array $alwaysGrantedPermissions,
         private readonly array $permissionSources,
@@ -134,6 +138,11 @@ final class AccessAssembly
             new ConfiguredLinkAddress($this->configuration, $this->logger),
             $this->clock,
         );
+    }
+
+    public function linkMailing(): LinkMailing
+    {
+        return new LinkMailing(new SmtpPasswordLinkMailer($this->mailer, $this->configuration, $this->logger), $this->clock, $this->logger);
     }
 
     private function users(): UserRepository

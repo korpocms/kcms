@@ -121,6 +121,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/access.users.sendInvitation": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Send an account a new invitation.
+     * @description Mails an account without a password a new activation link, valid for 7 days, which cancels every older link of the account. Needs access.users.manage. The response carries the link only if it was not mailed and the caller holds access.passwordLinks.issue, for an administrator's account also access.users.administer. When links cannot be mailed, a link is issued only for such a caller.
+     */
+    readonly post: operations["v1/access.users.sendInvitation"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/access.groupPermissions.get": {
     readonly parameters: {
       readonly query?: never;
@@ -172,7 +192,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Issue a link that sets the password of an account.
-     * @description Issues a single-use link for the account, valid for 7 days, and cancels every older link of the account. An account without a password gets an activation link, any other a reset link; its current password stays valid until the link is used. With delivery show, the response carries the link, once: only its hash is stored. With delivery mail, the link is sent to the account's e-mail address. Needs access.passwordLinks.issue; a link for an administrator also needs access.users.administer.
+     * @description Issues a single-use link for the account, valid for 7 days, and cancels every older link of the account. An account without a password gets an activation link, any other a reset link; its current password stays valid until the link is used. With delivery show, the response carries the link, once: only its hash is stored, and the holder of an account with a password is told by mail that a link was created. With delivery mail, the link is sent to the account's e-mail address; if that mail fails, the response carries the link instead. Needs access.passwordLinks.issue; a link for an administrator also needs access.users.administer.
      */
     readonly post: operations["v1/access.passwordLinks.issue"];
     readonly delete?: never;
@@ -264,19 +284,57 @@ export interface components {
       /** @description The stable reference in the form <feature>.<kind>:<id>. */
       readonly group: string;
     };
+    /** @description An invitation: sent, failed after the link was issued, or unavailable because links cannot be mailed now. */
+    readonly Invitation: {
+      /** @enum {string} */
+      readonly status: "sent" | "failed" | "unavailable";
+      readonly reason?: components["schemas"]["LinkMailProblem"];
+      /** @description The activation link, only if it was not mailed and the caller may see links. It is never shown again; without a main address it is a path below the instance's origin. */
+      readonly link?: string;
+      /**
+       * Format: date-time
+       * @description When the link stops working, in UTC; with the status sent and whenever the response carries the link.
+       */
+      readonly expiresAt?: string;
+    };
+    /** @description The account to invite again. */
+    readonly InvitationRequest: {
+      readonly userId: string;
+    };
+    /** @description What became of an invitation. */
+    readonly InvitationResult: {
+      readonly invitation: components["schemas"]["Invitation"];
+    };
     /** @description A password link that was issued. */
     readonly IssuedPasswordLink: {
-      /** @enum {string} */
-      readonly delivery: "mail" | "show";
+      /**
+       * @description mailed: the link was mailed to the account's address. mailFailed: the link was issued, but its mail failed; the response carries the link. shown: the response carries the link.
+       * @enum {string}
+       */
+      readonly outcome: "mailed" | "mailFailed" | "shown";
+      readonly reason?: components["schemas"]["LinkMailProblem"];
       readonly kind: components["schemas"]["PasswordLinkKind"];
       /**
        * Format: date-time
        * @description When the link stops working, in UTC.
        */
       readonly expiresAt: string;
-      /** @description The link, only with delivery show, else null. It is never shown again. It is absolute when the installation knows its first origin, else a path below the instance's origin. */
+      /** @description The link with the outcomes shown and mailFailed, else null. It is never shown again. It is absolute when the installation knows its main address, else a path below the instance's origin. */
       readonly url: string | null;
     };
+    /** @description Whether password links and invitations can be mailed now (ADR 030). */
+    readonly LinkMail: {
+      readonly available: boolean;
+      readonly reason?: components["schemas"]["LinkMailProblem"];
+    };
+    /**
+     * @description Why a password link was not mailed. mainAddressMissing: the instance has no main address, which links in mails need. mailNotConfigured: no mail server is configured. notDelivered: the mail server could not be reached or refused the mail. Only the first two make mailing unavailable.
+     * @enum {string}
+     */
+    readonly LinkMailProblem:
+      | "mainAddressMissing"
+      | "mailNotConfigured"
+      | "notDelivered";
     /** @description The account a password link belongs to. */
     readonly PasswordLinkAccount: {
       readonly kind: components["schemas"]["PasswordLinkKind"];
@@ -364,6 +422,7 @@ export interface components {
     /** @description The accounts. */
     readonly UserList: {
       readonly users: readonly components["schemas"]["UserAccount"][];
+      readonly linkMail: components["schemas"]["LinkMail"];
     };
   };
   responses: {
@@ -615,6 +674,42 @@ export interface operations {
       };
     };
   };
+  readonly "v1/access.users.sendInvitation": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["InvitationRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description What became of the invitation. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["InvitationResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
+      /** @description AccessErrorCode UnknownUser: no account has this ID. AccountHasPassword: the account has a password already. AccountBlocked: the account is blocked. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
   readonly "v1/access.groupPermissions.get": {
     readonly parameters: {
       readonly query?: never;
@@ -703,7 +798,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["AccessForbiddenOrNotPermitted"];
-      /** @description AccessErrorCode UnknownUser: no account has this ID. MailUnavailable: the installation cannot send e-mail, so no link was issued. */
+      /** @description AccessErrorCode UnknownUser: no account has this ID. MailUnavailable: the link was to be mailed, but no mail server is configured or the instance has no main address, so no link was issued and an older one stays valid. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

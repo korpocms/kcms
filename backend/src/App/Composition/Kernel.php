@@ -501,12 +501,14 @@ final class Kernel implements Entry
             $persistence = $this->persistence();
             $members = $this->members();
             $semesters = $this->semesters();
-            $this->access = null === $persistence || null === $members || null === $semesters ? null : new AccessFacade(
+            $mailer = $this->mailer();
+            $this->access = null === $persistence || null === $members || null === $semesters || null === $mailer ? null : new AccessFacade(
                 $persistence,
                 $this->clock(),
                 $this->security(),
                 $this->log()->channel('access'),
                 $this->configuration(),
+                $mailer,
                 $this->permissions(),
                 $this->alwaysGrantedPermissions(),
                 [new MemberPermissionSource($members, $semesters, $this->clock())],

@@ -16,12 +16,14 @@ final readonly class UserList implements \JsonSerializable
      */
     public function __construct(
         public array $users,
+        public LinkMail $linkMail,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
         $data->users = $this->users;
+        $data->linkMail = $this->linkMail;
 
         return $data;
     }

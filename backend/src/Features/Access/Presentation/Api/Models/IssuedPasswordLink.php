@@ -12,19 +12,23 @@ namespace Kcms\Features\Access\Presentation\Api\Models;
 final readonly class IssuedPasswordLink implements \JsonSerializable
 {
     public function __construct(
-        public string $delivery,
+        public string $outcome,
         public string $kind,
         public string $expiresAt,
         public ?string $url,
+        public ?string $reason = null,
     ) {}
 
     public function jsonSerialize(): \stdClass
     {
         $data = new \stdClass();
-        $data->delivery = $this->delivery;
+        $data->outcome = $this->outcome;
         $data->kind = $this->kind;
         $data->expiresAt = $this->expiresAt;
         $data->url = $this->url;
+        if (null !== $this->reason) {
+            $data->reason = $this->reason;
+        }
 
         return $data;
     }

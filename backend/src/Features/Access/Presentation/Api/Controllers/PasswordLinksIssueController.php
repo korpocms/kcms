@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Domain\PublicApi\IssuedLinkOutcome;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkFailure;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkRefused;
@@ -21,7 +22,7 @@ use Kcms\Features\Access\Presentation\Api\Models\PasswordLinkRequestHydrator;
 
 /**
  * v1/access.passwordLinks.issue: issues a password link for an account
- * and mails it or returns it once.
+ * and mails it or returns it once, also when its mail failed.
  */
 final readonly class PasswordLinksIssueController implements OperationHandler
 {
@@ -44,7 +45,8 @@ final readonly class PasswordLinksIssueController implements OperationHandler
                 $link instanceof IssuePasswordLinkDenied => Problem::permissionDenied($link->principalIsAnonymous),
                 $link instanceof IssuePasswordLinkRefused => match ($link) {
                     IssuePasswordLinkRefused::UnknownUser => UsersModel::unknownUser(),
-                    IssuePasswordLinkRefused::MailUnavailable => Problem::businessError(AccessErrorCode::MailUnavailable->value, 'The installation cannot send e-mail.'),
+                    IssuePasswordLinkRefused::MainAddressMissing => Problem::businessError(AccessErrorCode::MailUnavailable->value, 'The instance has no main address, which links in mails need.'),
+                    IssuePasswordLinkRefused::MailNotConfigured => Problem::businessError(AccessErrorCode::MailUnavailable->value, 'No mail server is configured.'),
                     IssuePasswordLinkRefused::RandomnessFailed,
                     IssuePasswordLinkRefused::ConfigurationFailed,
                     IssuePasswordLinkRefused::DatabaseFailed => Problem::internalError(),
@@ -55,10 +57,15 @@ final readonly class PasswordLinksIssueController implements OperationHandler
         }
 
         return Response::model(new IssuedPasswordLink(
-            strtolower($link->delivery->name),
+            match ($link->outcome) {
+                IssuedLinkOutcome::Mailed => 'mailed',
+                IssuedLinkOutcome::MailFailed => 'mailFailed',
+                IssuedLinkOutcome::Shown => 'shown',
+            },
             PasswordLinkModel::kind($link->purpose),
-            $link->expiresAt->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
+            PasswordLinkModel::time($link->expiresAt),
             $link->url,
+            null === $link->mailProblem ? null : PasswordLinkModel::mailProblem($link->mailProblem),
         ));
     }
 }

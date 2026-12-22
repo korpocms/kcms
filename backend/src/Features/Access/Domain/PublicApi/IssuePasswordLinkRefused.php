@@ -9,10 +9,17 @@ enum IssuePasswordLinkRefused implements IssuePasswordLinkFailure
     case UnknownUser;
 
     /**
-     * The link was to be sent by e-mail, but the installation cannot send
-     * e-mail. No link was issued, so an older one stays valid.
+     * The link was to be sent by e-mail, but the instance has no main
+     * address, which links in mails need. No link was issued, so an older
+     * one stays valid.
      */
-    case MailUnavailable;
+    case MainAddressMissing;
+
+    /**
+     * The link was to be sent by e-mail, but no mail server is
+     * configured. No link was issued, so an older one stays valid.
+     */
+    case MailNotConfigured;
 
     /** The system could not provide random bytes. */
     case RandomnessFailed;
