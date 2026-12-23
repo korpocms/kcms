@@ -11,13 +11,13 @@ recipients from each other. Addresses go missing or are exposed, and
 whoever writes depends on someone who has the list.
 
 The previous version of the product had a "Rundbrief" page for this.
-Its recipient selection does not fit the association's needs well and
-will be redesigned; this PRD sets the initial baseline.
+Its recipient selection did not fit the association's needs well;
+recipients are now chosen from Verteiler (PRD 012).
 
 ## Success
 
 A member with the permission writes a plain text Rundbrief with
-attachments, picks the statuses it goes to, sees a plausible number of
+attachments, picks the Verteiler it goes to, sees a plausible number of
 recipients before sending, and sends it in one step. Recipients get it
 from the association's address with the writer's name, can reply to
 the writer, and never see each other's addresses. If sending stops
@@ -27,7 +27,7 @@ halfway, the writer knows who did not get it and can send to them.
 
 A top-level page "Rundbrief" lets whoever holds the permission
 "Rundbriefe senden" write a subject, a plain text message, and up to
-10 attachments, and choose member statuses as recipients. A
+10 attachments, and choose Verteiler as recipients (PRD 012). A
 confirmation names the number of people. KCMS sends the Rundbrief
 through the association's mail server in BCC batches, from the
 association's address under the writer's name, with replies going to
@@ -35,15 +35,15 @@ the writer. Nothing but the send log is kept.
 
 ## Solution Details
 
-### One permission allows writing to every status
+### One permission allows writing to every Verteiler
 
 The permission "Rundbriefe senden" (`circulars.send`) allows sending a
-Rundbrief to members of any status. Its description in the rights
-dialog says so: "Erlaubt, Rundbriefe per E-Mail an Mitglieder
-ausgewählter Status zu senden." Administrators grant it to statuses
-and positions like any other permission (PRD 005), for example to
-every Bursch. There are no permissions per recipient status; this is
-the intended final model, not a first step.
+Rundbrief to every Verteiler, statuses included. Its description in the
+rights dialog says so: "Erlaubt, Rundbriefe per E-Mail an ausgewählte
+Verteiler zu senden." Administrators grant it to statuses and positions
+like any other permission (PRD 005), for example to every Bursch. There
+are no permissions per Verteiler; this is the intended final model, not
+a first step.
 
 Whoever lacks the permission does not see the navigation entry, and
 the server refuses sending.
@@ -55,9 +55,10 @@ the server refuses sending.
 something members do, not maintenance of data. The page shows, from
 top to bottom:
 
-- **Empfänger:** a checkbox per member status, in the order of the
-  statuses, each with the number of its members, such as
-  "17 Bursch aktiv".
+- **Empfänger:** a checkbox per Verteiler, each with the number of its
+  members: first the statuses in their order, such as
+  "17 Bursch aktiv", then the configured Verteiler by name, such as
+  "90 Bierkasse".
 - **Absender:** "Max Muster via Corps Example · Antworten an
   max@example.org", so the writer sees in advance how the mail
   appears and where replies go.
@@ -70,24 +71,25 @@ top to bottom:
 The Rundbrief exists only in the open page until it is sent. There is
 no draft on the server; closing the page loses what was written.
 
-### Recipients are chosen by status
+### Recipients are chosen by Verteiler
 
-A member receives the Rundbrief when their current status, the one in
-effect on the day of sending, is among the chosen ones. A status change
-entered for a later date does not count yet. Members who have left or
-died never receive it, whatever their status. Members without a status
-cannot be chosen.
+A member receives the Rundbrief when they are on at least one of the
+chosen Verteiler on the day of sending (PRD 012). Every status is a
+Verteiler, so a Rundbrief to "Bursch aktiv" reaches every current
+Bursch, whatever lists he left. A status change entered for a later
+date does not count yet. Members who have left or died never receive
+it.
 
 People who are not members of the association, such as partners or
 friends of the association, are reached by giving them a status
 without permissions, as PRD 005 already does with "Damenflor" and
 "Verkehrsgast".
 
-The number next to each status counts its current members who have
-neither left nor died. A member has exactly one current status, so the
-numbers add up without counting anyone twice. The number is meant to
-be plausible, not exact: members without an address are included, and
-it is not checked again when sending.
+The number next to each Verteiler counts its current members. Members
+can be on several Verteiler, so the numbers do not add up; the
+confirmation counts every person once. The number is meant to be
+plausible, not exact: members without an address are included, and it
+is not checked again when sending.
 
 ### Each recipient gets the mail at one address
 
@@ -96,8 +98,8 @@ their profile, or, without one, the login address of the account linked
 to them. Members with neither are skipped and named in the result. An
 address that two members share receives the Rundbrief once.
 
-The writer receives the Rundbrief only if their own status is among the
-chosen ones, like every other member. There is no extra copy.
+The writer receives the Rundbrief only if they are on one of the chosen
+Verteiler, like every other member. There is no extra copy.
 
 ### The mail comes from the association under the writer's name
 
@@ -139,16 +141,16 @@ it exists.
 "Rundbrief senden" opens a confirmation that repeats the essentials:
 
 > **Rundbrief senden?**
-> An 69 Personen (Bursch aktiv, Alter Herr).
+> An 69 Personen (Bursch aktiv, Aktivenpost).
 > Absender: Max Muster via Corps Example · Antworten an max@example.org
 > Betreff: Einladung zum Stiftungsfest · 2 Anhänge (3,2 MB)
 >
 > [Abbrechen] [An 69 Personen senden]
 
-The number is the sum of the numbers of the chosen statuses. The button
+The number counts every person on the chosen Verteiler once. The button
 repeats it instead of a plain "OK".
 
-Sending is not possible without a chosen status, a subject, or a
+Sending is not possible without a chosen Verteiler, a subject, or a
 message; the button says what is missing. While mail sending is not set
 up, the page says so, as the registration requests do (PRD 006), and
 does not offer sending.
@@ -192,7 +194,7 @@ recipients.
 -   **The writer's own address as sender.** Rejected: SPF, DKIM, and
     DMARC make mail providers reject or junk it, and many SMTP providers
     refuse a sender other than the mailbox.
--   **A permission per recipient status.** Rejected: one permission is
+-   **A permission per Verteiler.** Rejected: one permission is
     enough for the association's trust model and keeps the rights
     dialog simple.
 -   **A draft on the server with attachments uploaded at once.**
@@ -212,27 +214,25 @@ recipients.
 ## Scope
 
 -   In scope: the page "Rundbrief", the permission, recipients by
-    current status, attachments up to 10 MB, the confirmation, BCC
-    batches with the configurable batch size, and sending the rest
-    after a failed batch.
--   Deferred, expected with the redesign of the recipient selection:
-    -   opt-in groups, such as Alte Herren who want every Rundbrief
-    -   letting members opt out of Rundbriefe
-    -   selection by region from the members' addresses
-    -   selection by position, such as the Fuchsmajor with the Füchse
-    -   selection by other properties, such as living in the house
--   Deferred otherwise:
+    Verteiler, attachments up to 10 MB, the confirmation, BCC batches
+    with the configurable batch size, and sending the rest after a
+    failed batch.
+-   Defined in PRD 012: Verteiler, their rules, and how members join
+    and leave them.
+-   Deferred:
     -   Markdown in the message, and HTML mail
     -   drafts on the server
     -   a list or archive of sent Rundbriefe
     -   links to files in the file storage instead of attachments
+    -   personalized mails, such as a drinks bill per person
 
 ## Deferred to TDD
 
 -   Sender, reply address, batches, attachments, and the send log are
     recorded in [ADR 031](../architecture/adr/031_mail.md).
--   The feature cut: the circulars feature needs members by status and
-    their addresses from the members and accounts features, which it
-    may not use directly (ADR 001, ADR 027).
+-   The feature cut: the circulars feature needs the members of
+    Verteiler and their addresses from the Verteiler, members, and
+    accounts features, which it may not use directly (ADR 001,
+    ADR 027).
 -   The permission and its grant through statuses and positions:
     [ADR 027](../architecture/adr/027_identity_and_permissions.md).
