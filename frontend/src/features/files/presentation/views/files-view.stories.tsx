@@ -110,6 +110,7 @@ const found: readonly FoundRowItem[] = [
     updatedAt: "2026-03-01T18:00:00Z",
     updatedBy: "Anna Schulz",
     highlights: [[0, 9]],
+    isGuess: false,
     location: "Bierwart / 2026",
     hasFolder: true,
   },
@@ -122,6 +123,7 @@ const found: readonly FoundRowItem[] = [
     size: 92_160,
     isViewable: true,
     highlights: [[0, 9]],
+    isGuess: false,
     location: "Bierwart / 2026 / Protokolle",
     hasFolder: true,
   },
@@ -725,6 +727,7 @@ export const SearchResults = meta.story({
     state: searching("Protokoll", {
       kind: "loaded",
       rows: found,
+      guesses: "none",
       more: "available",
     }),
   },
@@ -759,12 +762,47 @@ export const SearchResults = meta.story({
   },
 });
 
+export const SearchGuesses = meta.story({
+  args: {
+    state: searching("Haushlt", {
+      kind: "loaded",
+      rows: [
+        {
+          kind: "file",
+          id: "f-7",
+          name: "Haushaltsplan_2026.pdf",
+          updatedAt: "2026-10-02T09:15:00Z",
+          updatedBy: "Anna Schulz",
+          size: 48_640,
+          isViewable: true,
+          highlights: [[0, 8]],
+          isGuess: true,
+          location: "Kasse / 2026",
+          hasFolder: true,
+        },
+      ],
+      guesses: "some",
+      more: "none",
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen")[0],
+    ).toBeVisible();
+    const [table] = canvas.getAllByRole("grid", { name: "Suchergebnisse" });
+    await expect(
+      within(table as HTMLElement).getByText("Haushalt").tagName,
+    ).toBe("MARK");
+  },
+});
+
 export const SearchRoots = meta.story({
   args: {
     state: {
       ...searching("Protokoll", {
         kind: "loaded",
         rows: found,
+        guesses: "none",
         more: "none",
       }),
       page: { kind: "roots", list: "loaded", rows: roots, create: "denied" },
@@ -815,6 +853,7 @@ export const LoadMoreFailed = meta.story({
     state: searching("Protokoll", {
       kind: "loaded",
       rows: found,
+      guesses: "none",
       more: "failed",
     }),
   },
@@ -852,6 +891,7 @@ export const FilterMenu = meta.story({
     state: searching("Protokoll", {
       kind: "loaded",
       rows: found,
+      guesses: "none",
       more: "none",
     }),
   },
@@ -872,6 +912,7 @@ export const CustomFilter = meta.story({
       ...searching("Protokoll -format:pdf sort:name-ab", {
         kind: "loaded",
         rows: found,
+        guesses: "none",
         more: "none",
       }),
       filter: {
