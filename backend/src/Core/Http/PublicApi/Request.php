@@ -58,6 +58,11 @@ final readonly class Request
             }
         }
 
+        $authorization = self::authorizationOf($server);
+        if (null !== $authorization) {
+            $headers['authorization'] = $authorization;
+        }
+
         $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
         $path = parse_url($uri, PHP_URL_PATH);
         $query = parse_url($uri, PHP_URL_QUERY);
@@ -194,6 +199,23 @@ final readonly class Request
     }
 
     /**
+     * The password of a Basic Authorization header (RFC 7617), or null if
+     * the header is missing or malformed. It is a secret: never log it or
+     * the header.
+     */
+    public function basicPassword(): ?string
+    {
+        if (1 !== preg_match('/^Basic +([^ ]+)$/Di', trim($this->header('authorization') ?? ''), $match)) {
+            return null;
+        }
+        $credentials = base64_decode($match[1], true);
+        // A username has no colon, a password may have several.
+        $parts = false === $credentials ? [] : explode(':', $credentials, 2);
+
+        return $parts[1] ?? null;
+    }
+
+    /**
      * The origin this request was sent to, such as "https://verein.example",
      * built from the scheme and the Host header.
      */
@@ -272,6 +294,28 @@ final readonly class Request
         }
 
         return $object;
+    }
+
+    /**
+     * The Authorization header under the names servers give it: Apache
+     * prefixes the variable of a rewrite rule with REDIRECT_ on every
+     * internal redirect, and PHP as an Apache module may offer only the
+     * parts of a Basic login.
+     *
+     * @param array<mixed> $server
+     */
+    private static function authorizationOf(#[\SensitiveParameter] array $server): ?string
+    {
+        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'REDIRECT_REDIRECT_HTTP_AUTHORIZATION'] as $name) {
+            $value = $server[$name] ?? null;
+            if (is_string($value) && '' !== $value) {
+                return $value;
+            }
+        }
+        $user = $server['PHP_AUTH_USER'] ?? null;
+        $password = $server['PHP_AUTH_PW'] ?? null;
+
+        return is_string($user) && is_string($password) ? 'Basic '.base64_encode($user.':'.$password) : null;
     }
 
     private static function isMultipartType(string $contentType): bool
