@@ -9,6 +9,7 @@ import { validateLogSearch } from "../../features/activity/presentation/entry/lo
 import { returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
+import { ChargenRoute } from "./chargen-route";
 import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
@@ -258,6 +259,19 @@ const semesterRoute = createRoute({
 });
 
 /**
+ * The table of every Charge and Amt ever held, with its search query in
+ * the address as ?q=… (PRD 011). It has no navigation entry; the global
+ * search links to it with chargenHref. The static path wins over
+ * /semesters/$semesterId.
+ */
+const chargenRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/semesters/chargen",
+  validateSearch: validateQuerySearch,
+  component: ChargenRoute,
+});
+
+/**
  * The page that writes a Rundbrief to the members of chosen statuses
  * (PRD 010).
  */
@@ -336,9 +350,14 @@ const manageMemberRoute = createRoute({
   component: ManageMembersRoute,
 });
 
+/**
+ * The semester list, with its search query in the address as ?q=…
+ * (PRD 011).
+ */
 const manageSemestersRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/semesters",
+  validateSearch: validateQuerySearch,
   component: ManageSemestersRoute,
 });
 
@@ -427,6 +446,7 @@ const routeTree = rootRoute.addChildren([
     eventsRoute,
     eventRoute,
     semesterRoute,
+    chargenRoute,
     circularsRoute,
     filesRoute,
     filesDirectoryRoute,
