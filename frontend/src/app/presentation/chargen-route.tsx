@@ -1,7 +1,12 @@
-import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  useLocation,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { ChargenScreen } from "../../features/semesters/presentation/entry/chargen-screen";
-import { globalSearchHref, showsPage } from "./navigation";
+import { globalSearchHrefOver, showsPage } from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
@@ -15,12 +20,13 @@ const shell = getRouteApi("/shell");
 export function ChargenRoute(): ReactElement {
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = shell.useRouteContext();
   const managesMembers = showsPage(user, "/manage/members");
   return (
     <ChargenScreen
       query={query}
-      globalSearchHref={globalSearchHref}
+      globalSearchHref={globalSearchHrefOver(location)}
       onQueryChange={(changed, change) => {
         void navigate({
           to: ".",

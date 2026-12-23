@@ -1,5 +1,6 @@
 import {
   getRouteApi,
+  useLocation,
   useNavigate,
   useParams,
   useSearch,
@@ -29,7 +30,7 @@ import { PositionsScreen } from "../../features/semesters/presentation/entry/pos
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
-import { globalSearchHref, profileHref } from "./navigation";
+import { globalSearchHrefOver, profileHref } from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
@@ -44,12 +45,13 @@ export function ManageMembersRoute(): ReactElement {
   const { memberId } = useParams({ strict: false });
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <MembersScreen
       selectedId={memberId}
       query={query}
       profileHref={profileHref}
-      globalSearchHref={globalSearchHref}
+      globalSearchHref={globalSearchHrefOver(location)}
       onSelect={(id) => {
         void navigate({
           to: "/manage/members/$memberId",
@@ -133,10 +135,11 @@ export function ManageStatusesRoute(): ReactElement {
 export function ManageSemestersRoute(): ReactElement {
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <SemestersScreen
       query={query}
-      globalSearchHref={globalSearchHref}
+      globalSearchHref={globalSearchHrefOver(location)}
       onQueryChange={(changed, change) => {
         void navigate({
           to: ".",

@@ -1,8 +1,8 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { DirectoryScreen } from "../../features/members/presentation/entry/directory-screen";
 import { useCurrentChargen } from "../../features/semesters/presentation/entry/use-current-chargen";
-import { globalSearchHref, profileHref } from "./navigation";
+import { globalSearchHrefOver, profileHref } from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 /**
@@ -13,12 +13,13 @@ import { queryOf, querySearch, replacesHistory } from "./query-search";
 export function DirectoryRoute(): ReactElement {
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <DirectoryScreen
       profileHref={profileHref}
       chargen={useCurrentChargen()}
       query={query}
-      globalSearchHref={globalSearchHref}
+      globalSearchHref={globalSearchHrefOver(location)}
       onQueryChange={(changed, change) => {
         void navigate({
           to: ".",

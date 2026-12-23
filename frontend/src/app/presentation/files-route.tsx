@@ -1,12 +1,13 @@
 import {
   getRouteApi,
+  useLocation,
   useNavigate,
   useParams,
   useSearch,
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { FilesScreen } from "../../features/files/presentation/entry/files-screen";
-import { filesHref, globalSearchHref } from "./navigation";
+import { filesHref, globalSearchHrefOver } from "./navigation";
 import { ProblemPage } from "./problem-page";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
@@ -25,6 +26,7 @@ export function FilesRoute(): ReactElement {
   const { directoryId } = useParams({ strict: false });
   const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <FilesScreen
       directoryId={directoryId}
@@ -48,7 +50,7 @@ export function FilesRoute(): ReactElement {
         searchEverywhere: (changed) => {
           void navigate({ to: "/dateiablage", search: querySearch(changed) });
         },
-        globalSearchHref,
+        globalSearchHref: globalSearchHrefOver(location),
       }}
       missing={
         <ProblemPage

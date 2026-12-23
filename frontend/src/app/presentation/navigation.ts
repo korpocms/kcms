@@ -84,13 +84,22 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
 export const homeHref = "/app/";
 
 /**
- * The address of the global search with a query, for the hint of a view
- * whose query has a part only the global search understands (PRD 011).
- * The shell opens the omnibox with the query of ?suche=… over the start
- * page.
+ * The address of the global search with a query over the page at here,
+ * its path and address search, for the hint of a view whose query has a
+ * part only the global search understands (PRD 011). The shell opens the
+ * omnibox with the query of ?suche=… on that page, and closing it leaves
+ * the page with its own query.
  */
-export function globalSearchHref(query: string): string {
-  return `/app/?suche=${encodeURIComponent(query)}`;
+export function globalSearchHrefOver(here: {
+  readonly pathname: string;
+  readonly searchStr: string;
+}): (query: string) => string {
+  return (query) => {
+    const search = new URLSearchParams(here.searchStr);
+    search.set("suche", query);
+    const path = here.pathname.replace(/^\/app(?=\/|$)/, "");
+    return `/app${path === "" ? "/" : path}?${search.toString()}`;
+  };
 }
 
 /**

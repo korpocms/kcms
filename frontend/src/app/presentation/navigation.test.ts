@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ResultTarget } from "../../features/omnisearch/presentation/entry/omnibox";
 import { validateGlobalSearch, withoutGlobalSearch } from "./global-search";
-import { type NavigationUser, resultHref, searchViewHref } from "./navigation";
+import {
+  globalSearchHrefOver,
+  type NavigationUser,
+  resultHref,
+  searchViewHref,
+} from "./navigation";
 
 const MEMBER: NavigationUser = {
   managesMembers: false,
@@ -110,5 +115,26 @@ describe("validateGlobalSearch", () => {
 
   it("leaves the rest of the address search when it is removed", () => {
     expect(withoutGlobalSearch({ suche: "Weber", q: "x" })).toEqual({ q: "x" });
+  });
+});
+
+describe("globalSearchHrefOver", () => {
+  it("opens the global search over the current page, keeping its query", () => {
+    const href = globalSearchHrefOver({
+      pathname: "/people",
+      searchStr: "?q=jonny",
+    });
+    expect(href("jonny semester:WS")).toBe(
+      "/app/people?q=jonny&suche=jonny+semester%3AWS",
+    );
+  });
+
+  it("keeps a path that already names /app once", () => {
+    expect(
+      globalSearchHrefOver({ pathname: "/app/people", searchStr: "" })("x"),
+    ).toBe("/app/people?suche=x");
+    expect(globalSearchHrefOver({ pathname: "/", searchStr: "" })("x")).toBe(
+      "/app/?suche=x",
+    );
   });
 });
