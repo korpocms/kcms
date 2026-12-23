@@ -9,6 +9,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\AssignmentView;
 use Kcms\Features\Semesters\Domain\PublicApi\PositionView;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterDetails;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterView;
+use Kcms\Features\Semesters\Domain\PublicApi\SortDirection;
 use Kcms\Features\Semesters\Presentation\Api\Models\Assignment;
 use Kcms\Features\Semesters\Presentation\Api\Models\Position;
 use Kcms\Features\Semesters\Presentation\Api\Models\Semester;
@@ -38,6 +39,26 @@ final class SemestersModel
     public static function position(PositionView $position): Position
     {
         return new Position($position->id, $position->displayName, $position->sortOrder, $position->abbreviation, $position->isCharge, $position->isArchived);
+    }
+
+    /**
+     * The direction of a search's sort; the spec allows only asc and desc.
+     */
+    public static function direction(string $direction): SortDirection
+    {
+        return 'asc' === $direction ? SortDirection::Ascending : SortDirection::Descending;
+    }
+
+    /**
+     * Highlight ranges as the API lists them.
+     *
+     * @param list<array{int, int}> $ranges
+     *
+     * @return list<list<int>>
+     */
+    public static function highlights(array $ranges): array
+    {
+        return array_map(static fn (array $range): array => [$range[0], $range[1]], $ranges);
     }
 
     public static function unknownSemester(): Problem

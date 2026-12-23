@@ -11,6 +11,7 @@ use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsAddController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsDischargeController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsRemoveController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\AssignmentsSearchController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsArchiveController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\PositionsDeleteController;
@@ -22,6 +23,7 @@ use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersDeleteControll
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersGetController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersListController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersSaveController;
+use Kcms\Features\Semesters\Presentation\Api\Controllers\SemestersSearchController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SettingsGetController;
 use Kcms\Features\Semesters\Presentation\Api\Controllers\SettingsSaveController;
 
@@ -35,6 +37,7 @@ final readonly class SemestersApiEntry implements ApiRoutes
     public function registerRoutes(OperationRegistry $operations): void
     {
         $operations->register('v1/semesters.list', fn (): OperationHandler => new SemestersListController($this->semesters));
+        $operations->register('v1/semesters.search', fn (): OperationHandler => new SemestersSearchController($this->semesters));
         $operations->register('v1/semesters.get', fn (): OperationHandler => new SemestersGetController($this->semesters));
         $operations->register('v1/semesters.save', fn (): OperationHandler => new SemestersSaveController($this->semesters));
         $operations->register('v1/semesters.delete', fn (): OperationHandler => new SemestersDeleteController($this->semesters));
@@ -46,6 +49,7 @@ final readonly class SemestersApiEntry implements ApiRoutes
         $operations->register('v1/semesters.positions.delete', fn (): OperationHandler => new PositionsDeleteController($this->semesters));
         $operations->register('v1/semesters.assignments.add', fn (): OperationHandler => new AssignmentsAddController($this->semesters));
         $operations->register('v1/semesters.assignments.remove', fn (): OperationHandler => new AssignmentsRemoveController($this->semesters));
+        $operations->register('v1/semesters.assignments.search', fn (): OperationHandler => new AssignmentsSearchController($this->semesters));
         $operations->register('v1/semesters.assignments.discharge', fn (): OperationHandler => new AssignmentsDischargeController($this->semesters));
         $operations->register('v1/semesters.settings.get', fn (): OperationHandler => new SettingsGetController($this->semesters));
         $operations->register('v1/semesters.settings.save', fn (): OperationHandler => new SettingsSaveController($this->semesters));

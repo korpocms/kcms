@@ -321,6 +321,46 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/semesters.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Search the semesters.
+     * @description The semesters whose name matches every word and phrase and none of the excluded ones, whose start lies in every start range and whose end in every end range (PRD 011). A semester ends the day before the next one starts; the newest has no end and counts as not ended, so an end range with only from includes it and one with to does not. Sorted by relevance, the best match comes first, ties newest first; only the newest 200 matches are ranked (ADR 044). Without words, or sorted by start, semesters are paged by their start. When fewer than 3 match and there is no phrase, names close to the words are added as guesses. Needs semesters.view.
+     */
+    readonly post: operations["v1/semesters.search"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/semesters.assignments.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Search who held which position.
+     * @description The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen that are or are not discharged, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When fewer than 3 match and there is no phrase, close names are added as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
+     */
+    readonly post: operations["v1/semesters.assignments.search"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -341,6 +381,78 @@ export interface components {
       readonly semesterId: string;
       readonly positionId: string;
       readonly memberId: string;
+    };
+    /** @description A filter such as mitglied:Weber. It holds when any of the values matches, or, if negated, none. */
+    readonly AssignmentNameFilter: {
+      readonly values: readonly string[];
+      readonly negated: boolean;
+    };
+    /** @description A search for who held which position in which semester. */
+    readonly AssignmentSearchRequest: {
+      /** @description Each must occur in the position's, the semester's, or the member's name, or be the Kürzel. */
+      readonly words: readonly string[];
+      /** @description Each must occur in one of the names as a whole, in this order. */
+      readonly phrases: readonly string[];
+      /** @description Words and phrases that may not start a word of the names or be the Kürzel. */
+      readonly excluded: readonly string[];
+      /** @description Filters by the member's name. */
+      readonly members: readonly components["schemas"]["AssignmentNameFilter"][];
+      /** @description Filters by the semester's name. */
+      readonly semesters: readonly components["schemas"]["AssignmentNameFilter"][];
+      /** @description Filters by the position's name or Kürzel. */
+      readonly positions: readonly components["schemas"]["AssignmentNameFilter"][];
+      /** @description Only Chargen, only Ämter, or both when empty or both are listed. */
+      readonly kinds: readonly ("charge" | "office")[];
+      /** @description Only Chargen that are (true) or are not (false) discharged, or any assignment (null). */
+      readonly discharged: boolean | null;
+      /** @description The semester's start lies in every range. */
+      readonly starts: readonly components["schemas"]["SemesterDateRange"][];
+      readonly sort: {
+        /** @enum {string} */
+        readonly field: "relevance" | "semester" | "position" | "member";
+        /**
+         * @description Applies to the fields only; relevance always ranks the best match first.
+         * @enum {string}
+         */
+        readonly direction: "asc" | "desc";
+      };
+      readonly offset: number;
+      readonly limit: number;
+    };
+    /** @description One page of the assignments found, and how many were found. */
+    readonly AssignmentSearchResult: {
+      readonly assignments: readonly {
+        readonly semesterId: string;
+        readonly semesterName: string;
+        /**
+         * Format: date
+         * @description The semester's start.
+         */
+        readonly startsOn: string;
+        readonly positionId: string;
+        readonly positionName: string;
+        /** @description The Kürzel of a Charge; null for an Amt. */
+        readonly abbreviation: string | null;
+        readonly isCharge: boolean;
+        readonly memberId: string;
+        /** @description The member's name, or an empty string if it is gone. */
+        readonly memberName: string;
+        /** @description Whether the Convent discharged this Charge. Always false for an Amt. */
+        readonly isDischarged: boolean;
+        /** @description How well the names matched the words, higher is better (ADR 044), on the scale of semesters.search. Null without words. */
+        readonly score: number | null;
+        /** @description The parts of each name that matched the words. */
+        readonly highlights: {
+          /** @description The parts of the position name that matched the words, as [start, end) in UTF-16 code units. */
+          readonly positionName: readonly (readonly number[])[];
+          /** @description The parts of the semester name that matched the words, as [start, end) in UTF-16 code units. */
+          readonly semesterName: readonly (readonly number[])[];
+          /** @description The parts of the member name that matched the words, as [start, end) in UTF-16 code units. */
+          readonly memberName: readonly (readonly number[])[];
+        };
+      }[];
+      /** @description How many assignments were found in all pages. */
+      readonly total: number;
     };
     /** @description A Charge held in a semester, and whether it is discharged. */
     readonly DischargeInput: {
@@ -369,6 +481,8 @@ export interface components {
         readonly endsOn: string | null;
         readonly positionId: string;
         readonly positionName: string;
+        /** @description The Kürzel of a Charge; null for an Amt. */
+        readonly abbreviation: string | null;
         readonly isCharge: boolean;
         /** @description Whether the member was discharged from the position. */
         readonly isDischarged: boolean;
@@ -445,6 +559,13 @@ export interface components {
        */
       readonly endsOn: string | null;
     };
+    /** @description The days from one to another, both included. Either may be left out for an open end. */
+    readonly SemesterDateRange: {
+      /** Format: date */
+      readonly from?: string;
+      /** Format: date */
+      readonly to?: string;
+    };
     /** @description A semester with who holds which position. */
     readonly SemesterDetails: {
       readonly semester: components["schemas"]["Semester"];
@@ -465,6 +586,50 @@ export interface components {
     /** @description Names one semester. */
     readonly SemesterReference: {
       readonly id: string;
+    };
+    /** @description A search for semesters. */
+    readonly SemesterSearchRequest: {
+      /** @description Each must start a word of the name or occur inside one. */
+      readonly words: readonly string[];
+      /** @description Each must occur in the name as a whole, in this order. */
+      readonly phrases: readonly string[];
+      /** @description Words and phrases that may not start a word of the name. */
+      readonly excluded: readonly string[];
+      /** @description The start lies in every range. */
+      readonly starts: readonly components["schemas"]["SemesterDateRange"][];
+      /** @description The end lies in every range; the newest semester has no end. */
+      readonly ends: readonly components["schemas"]["SemesterDateRange"][];
+      readonly sort: {
+        /** @enum {string} */
+        readonly field: "relevance" | "start";
+        /**
+         * @description Applies to the start only; relevance always ranks the best match first.
+         * @enum {string}
+         */
+        readonly direction: "asc" | "desc";
+      };
+      readonly offset: number;
+      readonly limit: number;
+    };
+    /** @description One page of the semesters found, and how many were found. */
+    readonly SemesterSearchResult: {
+      readonly semesters: readonly {
+        readonly id: string;
+        readonly displayName: string;
+        /** Format: date */
+        readonly startsOn: string;
+        /**
+         * Format: date
+         * @description The day before the next semester starts, or null for the newest semester, which is open.
+         */
+        readonly endsOn: string | null;
+        /** @description How well the name matched the words, higher is better (ADR 044); 5 exact, 4 every word starts a word, 3 every word occurs inside one, 1 minus the edit distance in hundredths a guess. Null without words. */
+        readonly score: number | null;
+        /** @description The parts of the display name that matched the words, as [start, end) in UTF-16 code units. */
+        readonly highlights: readonly (readonly number[])[];
+      }[];
+      /** @description How many semesters were found in all pages. */
+      readonly total: number;
     };
     /** @description The operation succeeded. */
     readonly SemestersDone: Record<string, never>;
@@ -1037,6 +1202,60 @@ export interface operations {
           readonly "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/semesters.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["SemesterSearchRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description One page of the semesters found. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SemesterSearchResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/semesters.assignments.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AssignmentSearchRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description One page of the assignments found. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AssignmentSearchResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["SemestersForbiddenOrNotPermitted"];
     };
