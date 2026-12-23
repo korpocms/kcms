@@ -121,6 +121,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/files.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Search files and directories.
+     * @description The files and directories that match every word, phrase, and filter, among those the caller may read along their whole path; holders of files.manage search everything (PRD 011, ADR 044). A word matches when it starts a word in or occurs inside the name, or starts a word in a folder name on the path, ignoring case and accents. By relevance, the newest 200 matches are ranked: the whole name first, then every word starting a word, then every word inside the name, then files that match only through their folders; equal matches newest first. When fewer than 3 match and there is no phrase, guesses that tolerate typos among the newest 5,000 names are added. Sorted by a field, every match can be paged through. Filters of one kind combine with AND, the values of one filter with OR. Needs a session.
+     */
+    readonly post: operations["v1/files.search"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/files.rename": {
     readonly parameters: {
       readonly query?: never;
@@ -531,6 +551,84 @@ export interface components {
       readonly name: string;
       readonly size: number;
     };
+    /** @description Days from the first to the last, both included, in the time zone of the instance; a missing side is open. */
+    readonly FilesSearchDateRange: {
+      /** Format: date */
+      readonly from?: string;
+      /** Format: date */
+      readonly to?: string;
+    };
+    /** @description A directory or a file the search found, with where it lies and how well it matched. */
+    readonly FilesSearchEntry: {
+      readonly id: string;
+      /** @enum {string} */
+      readonly kind: "directory" | "file";
+      readonly name: string;
+      /** @description The media type detected from the content; null for a directory. */
+      readonly mediaType: string | null;
+      /** @description The size in bytes; null for a directory. */
+      readonly size: number | null;
+      /** Format: date-time */
+      readonly updatedAt: string;
+      /** @description The name of the person who changed it last. */
+      readonly updatedBy: string;
+      /** @description The directory it lies in; null for a root. */
+      readonly directoryId: string | null;
+      /** @description The names of the directories from the root down to the one it lies in; empty for a root. */
+      readonly path: readonly string[];
+      /** @description How well it matched, higher is better, on the scale all kinds of search results share (ADR 044). */
+      readonly score: number;
+      /** @description The parts of the name that matched, as [start, end) in UTF-16 code units. */
+      readonly highlights: readonly (readonly number[])[];
+    };
+    /** @description One filter; a node matches one of the values, or, negated, none of them. */
+    readonly FilesSearchFilter: {
+      readonly values: readonly string[];
+      readonly negated: boolean;
+    };
+    /** @description What to search for. Every word, phrase, and filter must hold. */
+    readonly FilesSearchRequest: {
+      /** @description Each must start a word in or occur inside the name, or start a word in a folder name on the path. */
+      readonly words: readonly string[];
+      /** @description Like words, but as a whole. */
+      readonly phrases: readonly string[];
+      /** @description Words and phrases the name must not contain. */
+      readonly excluded: readonly string[];
+      /** @description Folder names, or paths such as Vorstand/Protokolle, that the nodes lie below at any depth. A name matches every readable folder of that name; a path every folder whose path ends with it. */
+      readonly folders: readonly components["schemas"]["FilesSearchFilter"][];
+      /** @description Names of people who uploaded the file or created the directory; every word of a value must match the name. */
+      readonly uploadedBy: readonly components["schemas"]["FilesSearchFilter"][];
+      /** @description Names of people who changed it last, as the explorer shows under Geändert von. */
+      readonly changedBy: readonly components["schemas"]["FilesSearchFilter"][];
+      /** @description File extensions without the dot, such as pdf. Only files match. */
+      readonly formats: readonly components["schemas"]["FilesSearchFilter"][];
+      /** @description Days of the upload or creation. */
+      readonly uploaded: readonly components["schemas"]["FilesSearchDateRange"][];
+      /** @description Days of the last change. */
+      readonly changed: readonly components["schemas"]["FilesSearchDateRange"][];
+      /** @description The order; relevance when left out. Sorted by name, directories come first; by size, directories come last. */
+      readonly sort?: {
+        /** @enum {string} */
+        readonly field:
+          | "relevance"
+          | "name"
+          | "changed"
+          | "changedBy"
+          | "by"
+          | "size"
+          | "uploaded";
+        /** @enum {string} */
+        readonly direction: "asc" | "desc";
+      };
+      readonly offset: number;
+      readonly limit: number;
+    };
+    /** @description A page of what the search found. */
+    readonly FilesSearchResult: {
+      readonly entries: readonly components["schemas"]["FilesSearchEntry"][];
+      /** @description How many match in all, guesses included. */
+      readonly total: number;
+    };
     /** @description The settings of the Dateiablage. */
     readonly FilesSettings: {
       /** @description How many months entries of the activity log are kept. */
@@ -831,6 +929,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["FilesGroupsSearchResult"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["FilesForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/files.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["FilesSearchRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The result. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["FilesSearchResult"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

@@ -19,6 +19,7 @@ use Kcms\Features\Files\Presentation\Api\Controllers\FilesListController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesMoveController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesMovePreviewController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesRenameController;
+use Kcms\Features\Files\Presentation\Api\Controllers\FilesSearchController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesSettingsGetController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesSettingsSaveController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesUploadController;
@@ -47,6 +48,7 @@ final readonly class FilesApiEntry implements ApiRoutes
         $operations->register('v1/files.usage', fn (): OperationHandler => new FilesUsageController($this->files));
         $operations->register('v1/files.settings.get', fn (): OperationHandler => new FilesSettingsGetController($this->files));
         $operations->register('v1/files.settings.save', fn (): OperationHandler => new FilesSettingsSaveController($this->files));
+        $operations->register('v1/files.search', fn (): OperationHandler => new FilesSearchController($this->files));
         $operations->register('v1/files.groups.search', fn (): OperationHandler => new FilesGroupsSearchController($this->files));
     }
 }

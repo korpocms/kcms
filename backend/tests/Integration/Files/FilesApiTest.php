@@ -244,6 +244,33 @@ final class FilesApiTest extends DatabaseTestCase
         self::assertSame(400, $this->call('v1/files.settings.save', ['activityRetentionMonths' => 0], $this->token)->status);
     }
 
+    public function testFilesAreSearchedWithinAFolder(): void
+    {
+        $root = $this->createRoot('Protokollarchiv');
+        $file = self::body($this->upload($root, 'Convent 2026.pdf', self::PDF));
+        self::assertIsString($file['id']);
+        $this->created[] = $file['id'];
+        $empty = ['words' => [], 'phrases' => [], 'excluded' => [], 'folders' => [], 'uploadedBy' => [], 'changedBy' => [], 'formats' => [], 'uploaded' => [], 'changed' => [], 'offset' => 0, 'limit' => 20];
+
+        $found = self::body($this->call('v1/files.search', [
+            ...$empty,
+            'words' => ['convent'],
+            'folders' => [['values' => ['Protokollarchiv'.$this->suffix], 'negated' => false]],
+            'formats' => [['values' => ['pdf'], 'negated' => false]],
+            'uploaded' => [['from' => '2000-01-01']],
+            'sort' => ['field' => 'relevance', 'direction' => 'desc'],
+        ], $this->token));
+        self::assertSame(1, $found['total']);
+        $entry = self::list($found['entries'])[0] ?? null;
+        self::assertIsArray($entry);
+        self::assertSame(
+            [$file['id'], 'file', 'Convent 2026.pdf', $root, ['Protokollarchiv'.$this->suffix], 'Admin', [[0, 7]]],
+            [$entry['id'], $entry['kind'], $entry['name'], $entry['directoryId'], $entry['path'], $entry['updatedBy'], $entry['highlights']],
+        );
+        self::assertSame(400, $this->call('v1/files.search', [...$empty, 'uploaded' => [['from' => '2026-02-30']]], $this->token)->status);
+        self::assertSame(401, $this->call('v1/files.search', $empty)->status);
+    }
+
     /**
      * @return list<mixed>
      */
