@@ -8,29 +8,35 @@ use Kcms\Core\TextMatching\Internal\FoldedText;
 
 /**
  * How the query words match the fields of one record (ADR 044), with the
- * parts of the first field to highlight.
+ * parts of each field to highlight.
  *
  * Fields are raw texts, such as a member's full name, first name, last
  * name, and nickname; the first field is the one shown as the result's
  * title. Query words are raw too; a phrase is passed as one word with
  * spaces and must then occur as a whole. Both are normalized here.
  *
- * Highlights are `[start, end]` ranges in the original first field, `end`
+ * Highlights are `[start, end]` ranges in the original field, `end`
  * exclusive, counted in UTF-16 code units as JavaScript indexes strings,
  * sorted and without overlap: `text.slice(start, end)` in the frontend
- * gives the highlighted part.
+ * gives the highlighted part. `highlights` holds the first field's ranges,
+ * `fieldHighlights` the ranges of every field in the order given.
  */
 final readonly class WordMatch
 {
+    /** @var list<array{int, int}> the first field's ranges */
+    public array $highlights;
+
     /**
-     * @param int                   $distance   the summed edit distance of a guess; 0 otherwise
-     * @param list<array{int, int}> $highlights
+     * @param int                         $distance        the summed edit distance of a guess; 0 otherwise
+     * @param list<list<array{int, int}>> $fieldHighlights one list of ranges per field
      */
     private function __construct(
         public MatchKind $kind,
         public int $distance,
-        public array $highlights,
-    ) {}
+        public array $fieldHighlights,
+    ) {
+        $this->highlights = $fieldHighlights[0] ?? [];
+    }
 
     /**
      * The match of the SQL pass: Exact if the first field equals the query
@@ -48,12 +54,16 @@ final readonly class WordMatch
         if ([] === $query) {
             return null;
         }
-        $title = FoldedText::of($fields[0] ?? '');
+        $folded = self::folded($fields);
+        $title = $folded[0];
         if ($title->text === implode(' ', $query)) {
-            return new self(MatchKind::Exact, 0, [$title->originalRange(0, mb_strlen($title->text, 'UTF-8'))]);
+            $highlights = self::highlightsOf($folded, $query, false);
+            $highlights[0] = [$title->originalRange(0, mb_strlen($title->text, 'UTF-8'))];
+
+            return new self(MatchKind::Exact, 0, $highlights);
         }
 
-        $texts = [$title->text, ...array_map(TextNormalizer::normalize(...), array_slice($fields, 1))];
+        $texts = array_map(static fn (FoldedText $field): string => $field->text, $folded);
         $kind = MatchKind::AllWordStarts;
         foreach ($query as $word) {
             if (self::startsAWord($texts, $word)) {
@@ -65,18 +75,7 @@ final readonly class WordMatch
             $kind = MatchKind::AllContained;
         }
 
-        $ranges = [];
-        foreach ($query as $word) {
-            $found = $title->occurrences($word, true);
-            if ([] === $found && MatchKind::AllContained === $kind) {
-                $found = $title->occurrences($word, false);
-            }
-            foreach ($found as [$start, $end]) {
-                $ranges[] = $title->originalRange($start, $end);
-            }
-        }
-
-        return new self($kind, 0, self::merged($ranges));
+        return new self($kind, 0, self::highlightsOf($folded, $query, MatchKind::AllContained === $kind));
     }
 
     /**
@@ -101,15 +100,14 @@ final readonly class WordMatch
             return null;
         }
 
-        $title = FoldedText::of($fields[0] ?? '');
-        $titleRanges = $title->wordRanges();
-        $fieldWords = [
-            '' === $title->text ? [] : explode(' ', $title->text),
-            ...array_map(TextNormalizer::words(...), array_slice($fields, 1)),
-        ];
+        $folded = self::folded($fields);
+        $fieldWords = array_map(
+            static fn (FoldedText $field): array => '' === $field->text ? [] : explode(' ', $field->text),
+            $folded,
+        );
 
         $total = 0;
-        $ranges = [];
+        $ranges = array_fill(0, count($folded), []);
         foreach ($query as $word) {
             $best = self::closest($word, $fieldWords, $phonetic);
             if (null === $best) {
@@ -117,12 +115,10 @@ final readonly class WordMatch
             }
             [$distance, $field, $index] = $best;
             $total += $distance;
-            if (0 === $field) {
-                $ranges[] = $title->originalRange(...$titleRanges[$index]);
-            }
+            $ranges[$field][] = $folded[$field]->originalRange(...$folded[$field]->wordRanges()[$index]);
         }
 
-        return new self(MatchKind::Guess, $total, self::merged($ranges));
+        return new self(MatchKind::Guess, $total, array_map(self::merged(...), $ranges));
     }
 
     /**
@@ -131,6 +127,49 @@ final readonly class WordMatch
     public function score(?string $recency = null): Score
     {
         return new Score($this->kind, $this->distance, $recency);
+    }
+
+    /**
+     * The fields folded; at least one, so a record without fields has an
+     * empty title.
+     *
+     * @param list<string> $fields
+     *
+     * @return non-empty-list<FoldedText>
+     */
+    private static function folded(array $fields): array
+    {
+        return array_map(FoldedText::of(...), [] === $fields ? [''] : $fields);
+    }
+
+    /**
+     * The ranges per field where a query word starts a word; with
+     * $contained, a word that starts no word of a field is highlighted
+     * where it occurs inside one.
+     *
+     * @param non-empty-list<FoldedText> $folded
+     * @param list<string>               $query
+     *
+     * @return list<list<array{int, int}>>
+     */
+    private static function highlightsOf(array $folded, array $query, bool $contained): array
+    {
+        $highlights = [];
+        foreach ($folded as $field) {
+            $ranges = [];
+            foreach ($query as $word) {
+                $found = $field->occurrences($word, true);
+                if ([] === $found && $contained) {
+                    $found = $field->occurrences($word, false);
+                }
+                foreach ($found as [$start, $end]) {
+                    $ranges[] = $field->originalRange($start, $end);
+                }
+            }
+            $highlights[] = self::merged($ranges);
+        }
+
+        return $highlights;
     }
 
     /**

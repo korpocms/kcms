@@ -154,7 +154,8 @@ final class WordMatchTest extends TestCase
         $match = WordMatch::guess(['Protokoll Sitzung', 'Vorstand'], ['prodokoll', 'vorstnd']);
         self::assertNotNull($match);
         self::assertSame(2, $match->distance);
-        self::assertSame([[0, 9]], $match->highlights, 'Only matches in the first field are highlighted.');
+        self::assertSame([[0, 9]], $match->highlights, 'highlights holds only the first field.');
+        self::assertSame([[[0, 9]], [[0, 8]]], $match->fieldHighlights);
     }
 
     public function testAGuessNeedsEveryWord(): void
@@ -189,5 +190,53 @@ final class WordMatchTest extends TestCase
         self::assertSame(MatchKind::Guess, $score->kind);
         self::assertSame(1, $score->distance);
         self::assertSame('2024-10-01', $score->recency);
+    }
+
+    public function testHighlightsEveryField(): void
+    {
+        $match = WordMatch::of(['Max Müller', 'Rex'], ['max', 're']);
+        self::assertNotNull($match);
+        self::assertSame([[[0, 3]], [[0, 2]]], $match->fieldHighlights);
+        self::assertSame($match->fieldHighlights[0], $match->highlights);
+    }
+
+    public function testAFieldWithoutAMatchHasNoHighlights(): void
+    {
+        $match = WordMatch::of(['Max Müller', ''], ['müll']);
+        self::assertNotNull($match);
+        self::assertSame([[[4, 8]], []], $match->fieldHighlights);
+    }
+
+    public function testAnExactMatchAlsoHighlightsTheOtherFields(): void
+    {
+        $match = WordMatch::of(['Max Müller', 'Max'], ['max', 'muller']);
+        self::assertNotNull($match);
+        self::assertSame(MatchKind::Exact, $match->kind);
+        self::assertSame([[[0, 10]], [[0, 3]]], $match->fieldHighlights);
+    }
+
+    public function testFieldHighlightsFoldAccentsInTheOriginal(): void
+    {
+        $match = WordMatch::of(['Hans Meier', 'Tröte-Fuß'], ['trote', 'fuss']);
+        self::assertNotNull($match);
+        self::assertSame(MatchKind::AllWordStarts, $match->kind);
+        self::assertSame([[], [[0, 5], [6, 9]]], $match->fieldHighlights);
+
+        $match = WordMatch::of(['Hans Meier', 'Kampfhähnchen'], ['hahn']);
+        self::assertNotNull($match);
+        self::assertSame(MatchKind::AllContained, $match->kind);
+        self::assertSame([[], [[5, 9]]], $match->fieldHighlights);
+    }
+
+    public function testGuessesHighlightTheFieldTheyMatch(): void
+    {
+        $match = WordMatch::guess(['Hans Meier', 'Tröte'], ['Trotte'], phonetic: true);
+        self::assertNotNull($match);
+        self::assertSame([[], [[0, 5]]], $match->fieldHighlights);
+        self::assertSame([], $match->highlights);
+
+        $match = WordMatch::guess(['Hans Meier', 'Schmalhans'], ['Mayr'], phonetic: true);
+        self::assertNotNull($match);
+        self::assertSame([[[5, 10]], []], $match->fieldHighlights);
     }
 }
