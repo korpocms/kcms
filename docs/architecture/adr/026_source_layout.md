@@ -243,6 +243,7 @@ are not listed: their dependencies are the core module tables.
 | `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security`, `Result` |
 | `Rendering` | presentation | | `Logging`, `Result` |
 | `Result` | foundation | | nothing |
+| `TextMatching` | foundation | | nothing |
 
 **TypeScript core modules:**
 
