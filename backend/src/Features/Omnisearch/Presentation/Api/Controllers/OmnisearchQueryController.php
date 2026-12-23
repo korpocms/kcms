@@ -10,6 +10,7 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\TextMatching\PublicApi\MatchKind;
 use Kcms\Features\Omnisearch\Domain\PublicApi\KindAnswer;
 use Kcms\Features\Omnisearch\Domain\PublicApi\KindQuery;
 use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
@@ -110,9 +111,10 @@ final readonly class OmnisearchQueryController implements OperationHandler
 
     /**
      * The arguments of a result model, the same for the best result and
-     * the others.
+     * the others. A result is guessed when its name is only written or
+     * sounds similar to the words.
      *
-     * @return array{string, string, list<OmnisearchDetail>, list<list<int>>, float, OmnisearchTarget}
+     * @return array{string, string, list<OmnisearchDetail>, list<list<int>>, float, OmnisearchTarget, bool}
      */
     private static function result(ResultView $result): array
     {
@@ -127,6 +129,7 @@ final readonly class OmnisearchQueryController implements OperationHandler
             array_map(static fn (array $range): array => [$range[0], $range[1]], $result->highlights),
             $result->score->value(),
             new OmnisearchTarget($result->target->type->value, $result->target->id, $result->target->directoryId, $result->target->semesterId, $result->target->positionId, $result->target->memberId),
+            MatchKind::Guess === $result->score->kind,
         ];
     }
 }

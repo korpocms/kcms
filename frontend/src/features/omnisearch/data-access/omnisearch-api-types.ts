@@ -36,6 +36,7 @@ export interface components {
         /** @description How well it matched; higher is better, on one scale for every kind (ADR 044). */
         readonly score: number;
         readonly target: components["schemas"]["OmnisearchTarget"];
+        readonly guessed: components["schemas"]["OmnisearchGuessed"];
       } | null;
       /** @description The requested kinds, ordered by their best result; kinds without results follow in the requested order. */
       readonly kinds: readonly components["schemas"]["OmnisearchKindAnswer"][];
@@ -75,6 +76,8 @@ export interface components {
       readonly values: readonly string[];
       readonly negated: boolean;
     };
+    /** @description True if the result was found only because its name is written or sounds similar to the words, not because it contains them. */
+    readonly OmnisearchGuessed: boolean;
     /** @description The matched parts of the title, or of a text detail such as a nickname (empty for the other details), as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap. */
     readonly OmnisearchHighlights: readonly (readonly number[])[];
     /**
@@ -115,6 +118,7 @@ export interface components {
       /** @description How well it matched; higher is better, on one scale for every kind (ADR 044). */
       readonly score: number;
       readonly target: components["schemas"]["OmnisearchTarget"];
+      readonly guessed: components["schemas"]["OmnisearchGuessed"];
     };
     /** @description A field sort by its canonical English name, such as name or semester; a kind that does not have the field sorts by relevance. Without a sort, the best match comes first. */
     readonly OmnisearchSort: {
