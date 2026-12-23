@@ -97,8 +97,9 @@ export type FieldValue =
  * The member list: loading, failed, empty while the association has no
  * members, nothing found for the query, invalid while the query has
  * problems (PRD 011 shows them instead of results), or the members found
- * with their status and the parts of the name that matched. more says
- * whether further members can be loaded.
+ * with their status and the parts of the name that matched; guesses is
+ * "some" when any of them is only written or sounds like the query.
+ * more says whether further members can be loaded.
  */
 export type MemberListState =
   | { readonly kind: "loading" }
@@ -108,14 +109,28 @@ export type MemberListState =
   | { readonly kind: "invalid" }
   | {
       readonly kind: "loaded";
-      readonly members: readonly {
-        readonly id: string;
-        readonly name: string;
-        readonly highlights: readonly HighlightRange[];
-        readonly status: StatusLabel;
-      }[];
+      readonly members: readonly FoundMemberItem[];
+      readonly guesses: Guesses;
       readonly more: MoreMembers;
     };
+
+/**
+ * Whether the list holds members found only because their names are
+ * written or sound like the query, which it then says once.
+ */
+export type Guesses = "none" | "some";
+
+/**
+ * A member in the list: the full name with the parts that matched, which
+ * are only a guess with isGuess, and the status today.
+ */
+export type FoundMemberItem = {
+  readonly id: string;
+  readonly name: string;
+  readonly highlights: readonly HighlightRange[];
+  readonly isGuess: boolean;
+  readonly status: StatusLabel;
+};
 
 /**
  * Whether the list can load further members: none, available, loading,
@@ -463,6 +478,7 @@ function memberList(props: Props, messages: Messages): ReactNode {
     case "loaded":
       return (
         <>
+          {guessesNotice(state.list.guesses, messages)}
           <OrgItemList
             label={messages.members.list}
             emptyText={messages.members.nothingFound}
@@ -470,6 +486,7 @@ function memberList(props: Props, messages: Messages): ReactNode {
               id: member.id,
               label: member.name,
               highlights: member.highlights,
+              isGuess: member.isGuess,
               badges: [statusBadge(member.status, messages)],
             }))}
             selectedId={state.selectedId}
@@ -479,6 +496,18 @@ function memberList(props: Props, messages: Messages): ReactNode {
           {moreControls(state.list.more, messages, props.onLoadMore)}
         </>
       );
+  }
+}
+
+function guessesNotice(
+  guesses: Guesses,
+  messages: Messages,
+): ReactElement | undefined {
+  switch (guesses) {
+    case "none":
+      return undefined;
+    case "some":
+      return <MolNotice tone="info" text={messages.members.guessesFound} />;
   }
 }
 

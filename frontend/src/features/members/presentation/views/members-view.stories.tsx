@@ -15,15 +15,18 @@ const loaded: MembersState = {
         id: "m-1",
         name: "Max Muster",
         highlights: [],
+        isGuess: false,
         status: { kind: "status", name: "Bursch" },
       },
       {
         id: "m-2",
         name: "Erika Beispiel",
         highlights: [],
+        isGuess: false,
         status: { kind: "none" },
       },
     ],
+    guesses: "none",
     more: "none",
   },
   filter: { status: { kind: "all" }, sort: "name" },
@@ -167,15 +170,18 @@ export const Searched = meta.story({
             id: "m-1",
             name: "Max Muster",
             highlights: [[4, 6]],
+            isGuess: false,
             status: { kind: "status", name: "Bursch" },
           },
           {
             id: "m-3",
             name: "Moritz Mustermann",
             highlights: [[7, 9]],
+            isGuess: false,
             status: { kind: "status", name: "Bursch" },
           },
         ],
+        guesses: "none",
         more: "available",
       },
       filter: { status: { kind: "status", id: "s-2" }, sort: "name" },
@@ -194,6 +200,49 @@ export const Searched = meta.story({
       await screen.findByRole("menuitem", { name: "Filter zurücksetzen" }),
     );
     await expect(args.onFilterReset).toHaveBeenCalledTimes(1);
+  },
+});
+
+/**
+ * Members found only because their names are written or sound like the
+ * query: the list says so once and marks the guessed parts with the
+ * guess look instead of the tint (PRD 011).
+ */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "Mayr", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        members: [
+          {
+            id: "m-4",
+            name: "Fritz Meyer",
+            highlights: [[6, 11]],
+            isGuess: true,
+            status: { kind: "status", name: "Bursch" },
+          },
+          {
+            id: "m-5",
+            name: "Hans Maier",
+            highlights: [[5, 10]],
+            isGuess: true,
+            status: { kind: "status", name: "Fux" },
+          },
+        ],
+        guesses: "some",
+        more: "none",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen").length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText("Meyer", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
   },
 });
 

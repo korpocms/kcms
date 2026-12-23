@@ -164,6 +164,7 @@ export const membersMessages = defineCatalog({
       search: "Mitglieder durchsuchen",
       searchExample: "z. B. Weber status:Fux",
       nothingFound: "Keine Mitglieder gefunden.",
+      guessesFound: "Ähnlich geschrieben oder gesprochen",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
       outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
       invalidHint: "Suche unklar – in der globalen Suche erklären lassen",

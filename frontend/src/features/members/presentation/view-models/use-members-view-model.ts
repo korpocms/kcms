@@ -34,7 +34,6 @@ import type {
   MemberStatusForm,
   MembersState,
   MoreMembers,
-  StatusLabel,
 } from "../views/members-view";
 import {
   accountChoicesQuery,
@@ -43,6 +42,7 @@ import {
   memberSearchQuery,
   statusesQuery,
 } from "./member-queries";
+import { foundMemberItems, statusLabel } from "./member-list";
 import {
   type MemberCriteria,
   memberCriteriaOf,
@@ -798,19 +798,6 @@ function statusFormHasProblems(form: MemberStatusForm): boolean {
   return form.sinceProblem !== "none" || form.statusId === "";
 }
 
-function statusLabel(
-  statusId: string | null,
-  statuses: readonly MembershipStatus[],
-): StatusLabel {
-  if (statusId === null) {
-    return { kind: "none" };
-  }
-  const status = statuses.find((candidate) => candidate.id === statusId);
-  return status === undefined
-    ? { kind: "unknown" }
-    : { kind: "status", name: status.displayName };
-}
-
 /** Criteria for the disabled search when no member can match. */
 const NO_ONE: MemberCriteria = {
   words: [],
@@ -847,7 +834,8 @@ function searchField(
 /**
  * The list for the settled query: invalid while it has problems, nothing
  * found when no member can match, empty when the association has no
- * members at all, else the members found with their highlights.
+ * members at all, else the members found with their highlights and
+ * whether any of them is a guess.
  */
 function listState(
   isInvalid: boolean,
@@ -876,12 +864,7 @@ function listState(
   }
   return {
     kind: "loaded",
-    members: members.map((member) => ({
-      id: member.id,
-      name: `${member.firstName} ${member.lastName}`,
-      highlights: member.highlights,
-      status: statusLabel(member.statusId, statuses),
-    })),
+    ...foundMemberItems(members, statuses),
     more: moreOf(pages),
   };
 }
