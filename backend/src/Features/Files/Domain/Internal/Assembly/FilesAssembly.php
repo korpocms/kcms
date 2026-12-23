@@ -10,8 +10,10 @@ use Kcms\Core\Security\PublicApi\GroupDirectory;
 use Kcms\Features\Files\DataAccess\ShardedFileBytes;
 use Kcms\Features\Files\DataAccess\SqlNodeStore;
 use Kcms\Features\Files\Domain\Extensions\MaintenanceLock;
+use Kcms\Features\Files\Domain\Extensions\PersonNames;
 use Kcms\Features\Files\Domain\Internal\ActivityService;
 use Kcms\Features\Files\Domain\Internal\ChangeService;
+use Kcms\Features\Files\Domain\Internal\FileSearch;
 use Kcms\Features\Files\Domain\Internal\GrantService;
 use Kcms\Features\Files\Domain\Internal\NodeService;
 use Kcms\Features\Files\Domain\Internal\OperationsService;
@@ -40,7 +42,13 @@ final class FilesAssembly
         private readonly string $storageDirectory,
         private readonly MaintenanceLock $maintenanceLock,
         private readonly GroupDirectory $groups,
+        private readonly PersonNames $personNames,
     ) {}
+
+    public function search(): FileSearch
+    {
+        return new FileSearch(new SqlNodeStore($this->persistence, $this->logger), $this->personNames, $this->logger);
+    }
 
     public function nodes(): NodeService
     {
