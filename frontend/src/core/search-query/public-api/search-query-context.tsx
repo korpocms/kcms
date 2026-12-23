@@ -9,8 +9,8 @@ import { dayIn } from "../internal/today";
 /**
  * What reading a search query needs to know about the instance: its time
  * zone, an IANA name such as Europe/Berlin, and today's date in that zone
- * as YYYY-MM-DD. Relative date words such as "gestern" and plain dates in
- * a query are days in this zone (ADR 042).
+ * as YYYY-MM-DD. The date word "heute" and plain dates in a query are
+ * days in this zone (ADR 042).
  */
 export type SearchQuerySettings = {
   readonly timeZone: string;
