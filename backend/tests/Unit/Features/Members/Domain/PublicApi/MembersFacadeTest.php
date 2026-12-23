@@ -29,6 +29,7 @@ use Kcms\Features\Members\Domain\PublicApi\MemberFieldsDenied;
 use Kcms\Features\Members\Domain\PublicApi\MemberFieldsRefused;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\MemberQuery;
 use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
@@ -49,6 +50,8 @@ use Kcms\Features\Members\Domain\PublicApi\SavePhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
+use Kcms\Features\Members\Domain\PublicApi\SearchMembersDenied;
+use Kcms\Features\Members\Domain\PublicApi\SearchMembersUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
 use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\StatusGroupsDenied;
@@ -168,6 +171,20 @@ final class MembersFacadeTest extends TestCase
         self::assertTrue($denied->principalIsAnonymous);
     }
 
+    public function testEveryLoggedInUserSearchesMembers(): void
+    {
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+        $user = new Security(new NullLogger());
+        $user->authenticate(Principal::user(TestUserReference::of('u-1'), []));
+        $visitor = new Security(new NullLogger());
+        $visitor->authenticate(Principal::anonymous());
+
+        self::assertSame(SearchMembersUnavailable::DatabaseFailed, new MembersFacade($persistence, new SystemClock(), $user, new NullLogger())->search(new MemberQuery(['Weber'])), 'Past the check, the database fails.');
+        $denied = new MembersFacade($persistence, new SystemClock(), $visitor, new NullLogger())->search(new MemberQuery(['Weber']));
+        self::assertInstanceOf(SearchMembersDenied::class, $denied);
+        self::assertTrue($denied->principalIsAnonymous);
+    }
+
     public function testAnUnreachableDatabaseIsAFailureOfEveryMethod(): void
     {
         $security = new Security(new NullLogger());
@@ -184,6 +201,7 @@ final class MembersFacadeTest extends TestCase
         self::assertSame(MembersUnavailable::DatabaseFailed, $facade->members());
         self::assertSame(MemberNamesUnavailable::DatabaseFailed, $facade->memberNames());
         self::assertSame(DirectoryUnavailable::DatabaseFailed, $facade->directory());
+        self::assertSame(SearchMembersUnavailable::DatabaseFailed, $facade->search(new MemberQuery()));
         self::assertSame(SaveDatesRefused::DatabaseFailed, $facade->saveDates('m-1', '2026-01-01', null));
         self::assertSame(AccountChoicesUnavailable::DatabaseFailed, $facade->accountChoices());
         self::assertSame(MemberRefused::DatabaseFailed, $facade->member('m-1'));

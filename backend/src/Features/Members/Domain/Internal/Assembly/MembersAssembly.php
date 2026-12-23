@@ -10,6 +10,7 @@ use Kcms\Features\Members\DataAccess\DirectoryPhotoFiles;
 use Kcms\Features\Members\DataAccess\DoctrineTransaction;
 use Kcms\Features\Members\DataAccess\SqlMemberStore;
 use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
+use Kcms\Features\Members\Domain\Internal\MemberSearch;
 use Kcms\Features\Members\Domain\Internal\MemberService;
 use Kcms\Features\Members\Domain\Internal\Photos;
 use Psr\Log\LoggerInterface;
@@ -22,6 +23,8 @@ final class MembersAssembly
     private ?MemberService $members = null;
 
     private ?Photos $photos = null;
+
+    private ?MemberSearch $search = null;
 
     /**
      * @param string                       $photoDirectory          where the photos of members are stored
@@ -44,6 +47,11 @@ final class MembersAssembly
             $this->logger,
             $this->statusDeletionListeners,
         );
+    }
+
+    public function search(): MemberSearch
+    {
+        return $this->search ??= new MemberSearch(new SqlMemberStore($this->persistence, $this->logger), $this->clock);
     }
 
     public function photos(): Photos

@@ -9,13 +9,16 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\TextMatching\PublicApi\LikePatterns;
 use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
+use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\CountMembersFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure;
@@ -25,6 +28,8 @@ use Kcms\Features\Members\Domain\Ports\FindStatusFailure;
 use Kcms\Features\Members\Domain\Ports\HasStatusChangeOnFailure;
 use Kcms\Features\Members\Domain\Ports\IsStatusUsedFailure;
 use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
+use Kcms\Features\Members\Domain\Ports\MemberFilter;
+use Kcms\Features\Members\Domain\Ports\MemberNamesFailure;
 use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
@@ -37,6 +42,7 @@ use Kcms\Features\Members\Domain\Ports\SaveMemberFailure;
 use Kcms\Features\Members\Domain\Ports\SavePhotoTypeFailure;
 use Kcms\Features\Members\Domain\Ports\SaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Ports\SaveStatusFailure;
+use Kcms\Features\Members\Domain\Ports\SearchMembersFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Ports\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Ports\StatusesFailure;
@@ -63,6 +69,12 @@ final readonly class SqlMemberStore implements MemberStore
     private const string COLUMNS = 'm.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at, m.nickname, m.photo_type, (
             SELECT MIN(j.since) FROM members_member_status j WHERE j.member_id = m.id
         ) AS joined_on';
+
+    /** The columns the guess pass of search needs. */
+    private const string NAME_COLUMNS = 'm.id, m.first_name, m.last_name, m.left_at, m.died_at, m.nickname';
+
+    /** The texts search words are matched against: the full name and the nickname. */
+    private const array SEARCHED_TEXTS = ["CONCAT(m.first_name, ' ', m.last_name)", "COALESCE(m.nickname, '')"];
 
     /** The address slots of a member, each a fixed group of columns. */
     private const int ADDRESS_SLOTS = 4;
@@ -115,6 +127,44 @@ final readonly class SqlMemberStore implements MemberStore
             [] === $rows => MemberOfUserWithStatusOnFailure::NotFound,
             default => self::withStatusOf($rows[0]),
         };
+    }
+
+    #[\NoDiscard]
+    public function searchMembers(MemberFilter $filter, MemberOrder $order, int $offset, int $limit): array|SearchMembersFailure
+    {
+        [$sql, $parameters] = self::searchSql($filter, self::COLUMNS, MemberOrder::Relevance === $order);
+        $orderBy = match ($order) {
+            MemberOrder::Relevance => 't.word_rank, t.last_name, t.first_name, t.id',
+            MemberOrder::Name => 't.last_name, t.first_name, t.id',
+            MemberOrder::NameDescending => 't.last_name DESC, t.first_name DESC, t.id DESC',
+            MemberOrder::Status => 's.sort_order IS NULL, s.sort_order, s.display_name, t.last_name, t.first_name, t.id',
+            MemberOrder::StatusDescending => 's.sort_order IS NULL, s.sort_order DESC, s.display_name DESC, t.last_name, t.first_name, t.id',
+        };
+        $rows = $this->fetchAll(
+            'Members not searched',
+            sprintf('SELECT t.* FROM (%s) t LEFT JOIN members_status s ON s.id = t.status_id ORDER BY %s LIMIT %d OFFSET %d', $sql, $orderBy, max(0, $limit), max(0, $offset)),
+            $parameters,
+        );
+
+        return null === $rows ? SearchMembersFailure::DatabaseFailed : array_map(self::withStatusOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function countMembers(MemberFilter $filter): CountMembersFailure|int
+    {
+        [$sql, $parameters] = self::searchSql($filter, 'm.id', false);
+        $rows = $this->fetchAll('Members not counted', 'SELECT COUNT(*) AS found FROM ('.$sql.') t', $parameters);
+
+        return null === $rows ? CountMembersFailure::DatabaseFailed : (int) self::string($rows[0] ?? [], 'found');
+    }
+
+    #[\NoDiscard]
+    public function memberNames(MemberFilter $filter): array|MemberNamesFailure
+    {
+        [$sql, $parameters] = self::searchSql($filter->withoutWords(), self::NAME_COLUMNS, false);
+        $rows = $this->fetchAll('Member names not read', 'SELECT t.* FROM ('.$sql.') t ORDER BY t.last_name, t.first_name, t.id', $parameters);
+
+        return null === $rows ? MemberNamesFailure::DatabaseFailed : array_map(self::withStatusOf(...), $rows);
     }
 
     #[\NoDiscard]
@@ -444,6 +494,96 @@ final readonly class SqlMemberStore implements MemberStore
     public function deleteStatus(string $id): ?DeleteStatusFailure
     {
         return $this->execute('Status not deleted', 'DELETE FROM members_status WHERE id = ?', [$id]) ? null : DeleteStatusFailure::DatabaseFailed;
+    }
+
+    /**
+     * The query of the members the filter finds, with the columns, the ID
+     * of the status today as status_id, and with withRank word_rank: 0
+     * if every word starts a word of a searched text, 1 otherwise. The
+     * status condition needs status_id, so the query is a derived table:
+     * select from it as t.
+     *
+     * Each word occurs in one of the searched texts (ADR 044); how well it
+     * matches is decided in PHP. `LIKE` with the column collation ignores
+     * case and accents; LikePatterns adds the other ß/ss spelling.
+     *
+     * @return array{string, list<string>}
+     */
+    private static function searchSql(MemberFilter $filter, string $columns, bool $withRank): array
+    {
+        $parameters = [$filter->today];
+        $rank = '';
+        if ($withRank) {
+            $starts = ['1 = 1'];
+            foreach ($filter->words as $word) {
+                $starts[] = self::anyTextLike(LikePatterns::wordStart($word), $parameters);
+            }
+            $rank = ', CASE WHEN '.implode(' AND ', $starts).' THEN 0 ELSE 1 END AS word_rank';
+        }
+
+        $conditions = ['1 = 1'];
+        if (!$filter->includesFormer) {
+            $conditions[] = '(m.left_at IS NULL OR m.left_at > ?) AND (m.died_at IS NULL OR m.died_at > ?)';
+            array_push($parameters, $filter->today, $filter->today);
+        }
+        foreach ($filter->words as $word) {
+            $conditions[] = self::anyTextLike(LikePatterns::contains($word), $parameters);
+        }
+        foreach ($filter->excluded as $word) {
+            $conditions[] = 'NOT '.self::anyTextLike(LikePatterns::contains($word), $parameters);
+        }
+
+        $status = $filter->status;
+        $statusCondition = '1 = 1';
+        if (null !== $status) {
+            $options = [];
+            if ([] !== $status->ids) {
+                // Without IS NOT NULL, IN yields NULL for members without a
+                // status, which NOT would not turn into true.
+                $options[] = '(c.status_id IS NOT NULL AND c.status_id IN ('.implode(', ', array_fill(0, count($status->ids), '?')).'))';
+                array_push($parameters, ...$status->ids);
+            }
+            if ($status->none) {
+                $options[] = 'c.status_id IS NULL';
+            }
+            $statusCondition = [] === $options ? '1 = 0' : '('.implode(' OR ', $options).')';
+            if ($status->negated) {
+                $statusCondition = 'NOT '.$statusCondition;
+            }
+        }
+
+        $sql = 'SELECT c.* FROM (
+                SELECT '.$columns.', (
+                    SELECT h.status_id FROM members_member_status h
+                    WHERE h.member_id = m.id AND h.since <= ?
+                    ORDER BY h.since DESC LIMIT 1
+                ) AS status_id'.$rank.'
+                FROM members_member m
+                WHERE '.implode(' AND ', $conditions).'
+            ) c
+            WHERE '.$statusCondition;
+
+        return [$sql, $parameters];
+    }
+
+    /**
+     * A condition that holds if one of the searched texts matches one of
+     * the patterns, with the patterns appended to the parameters.
+     *
+     * @param list<string> $patterns
+     * @param list<string> $parameters
+     */
+    private static function anyTextLike(array $patterns, array &$parameters): string
+    {
+        $alternatives = [];
+        foreach (self::SEARCHED_TEXTS as $text) {
+            foreach ($patterns as $pattern) {
+                $alternatives[] = $text.' LIKE ?';
+                $parameters[] = $pattern;
+            }
+        }
+
+        return '('.implode(' OR ', $alternatives).')';
     }
 
     /**
