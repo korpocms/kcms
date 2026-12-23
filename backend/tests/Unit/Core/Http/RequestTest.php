@@ -24,6 +24,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class RequestTest extends TestCase
 {
+    public function testIfNoneMatchNamesTheEntityTag(): void
+    {
+        foreach (['"a"' => true, 'W/"a"' => true, '"b", "a"' => true, '*' => true, '"b"' => false, 'a' => false, '' => false] as $header => $matches) {
+            self::assertSame($matches, new Request('GET', '/', ['if-none-match' => $header])->matchesEntityTag('"a"'), $header);
+        }
+        self::assertFalse(new Request('GET', '/')->matchesEntityTag('"a"'));
+    }
+
     public function testLinksThatNeedHttpsKeepPlainHttpOnlyOnTheOwnMachine(): void
     {
         $cases = [

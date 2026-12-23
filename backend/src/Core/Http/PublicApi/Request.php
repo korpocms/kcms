@@ -183,6 +183,23 @@ final readonly class Request
     }
 
     /**
+     * Whether the If-None-Match header names the entity tag, given with
+     * its quotes, so the client has the content already. The comparison
+     * is weak (RFC 9110, section 13.1.2): "W/" prefixes are ignored.
+     */
+    public function matchesEntityTag(string $tag): bool
+    {
+        foreach (explode(',', $this->header('if-none-match') ?? '') as $candidate) {
+            $candidate = trim($candidate);
+            if ('*' === $candidate || $tag === (str_starts_with($candidate, 'W/') ? substr($candidate, 2) : $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * A cookie from the Cookie header. Names are read as sent: PHP's
      * $_COOKIE would turn the dots and spaces of a name into underscores.
      */

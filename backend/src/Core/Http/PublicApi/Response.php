@@ -86,7 +86,7 @@ final readonly class Response
 
         $validators = [['ETag', $tag], ['Cache-Control', 'private'], ['X-Content-Type-Options', 'nosniff']];
         $conditional = in_array($request->method, ['GET', 'HEAD'], true);
-        if ($conditional && self::matchesAny($request->header('if-none-match'), $tag)) {
+        if ($conditional && $request->matchesEntityTag($tag)) {
             return new self(304, $validators);
         }
 
@@ -162,25 +162,6 @@ final readonly class Response
         } else {
             echo $this->body;
         }
-    }
-
-    /**
-     * Whether an If-None-Match header names the entity tag. The comparison
-     * is weak (RFC 9110, section 13.1.2): "W/" prefixes are ignored.
-     */
-    private static function matchesAny(?string $header, string $tag): bool
-    {
-        if (null === $header) {
-            return false;
-        }
-        foreach (explode(',', $header) as $candidate) {
-            $candidate = trim($candidate);
-            if ('*' === $candidate || $tag === (str_starts_with($candidate, 'W/') ? substr($candidate, 2) : $candidate)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
