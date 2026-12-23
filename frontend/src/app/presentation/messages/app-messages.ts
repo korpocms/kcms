@@ -48,6 +48,11 @@ export const appMessages = defineCatalog({
         description:
           "Deine Termine in Apple Kalender, Google Kalender oder Outlook. Änderungen kommen beim nächsten Abruf an.",
       },
+      contacts: {
+        title: "Kontakte",
+        description:
+          "Namen, Telefonnummern, E-Mail-Adressen und Anschriften der Mitglieder in der Kontakte-App deiner Geräte. Änderungen kommen beim nächsten Abgleich an.",
+      },
     },
     manage: {
       members: "Mitglieder",

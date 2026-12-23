@@ -132,6 +132,9 @@ export function composeApp(): ReactElement {
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
             ),
+            syncsContacts: session.permissions.includes(
+              MembersPermission.SyncContacts,
+            ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
             configures: {
               association: session.permissions.includes(

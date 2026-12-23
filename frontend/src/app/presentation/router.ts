@@ -75,6 +75,8 @@ export type AppUser = {
   readonly managesHealth: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
+  /** Whether they may sync contacts to their devices: members.contacts.sync. */
+  readonly syncsContacts: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */
   readonly managesFiles: boolean;
   /**
