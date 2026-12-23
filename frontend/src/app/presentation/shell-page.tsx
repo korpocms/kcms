@@ -17,8 +17,10 @@ import { homeHref } from "./navigation";
  * leading to the app's start page, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
- * content. On a phone the navigation and the account sit in a menu;
- * menuBadgeLabel names its button while something waits in it.
+ * content. search, the global search, sits in the sidebar between the
+ * name and the navigation, and in the top bar on a phone. On a phone the
+ * navigation and the account sit in a menu; menuBadgeLabel names its
+ * button while something waits in it.
  */
 export function ShellPage(props: {
   brandName: string;
@@ -30,6 +32,7 @@ export function ShellPage(props: {
   onProfile: () => void;
   onSettings: () => void;
   onSignOut: () => void;
+  search: ReactNode;
   content: ReactNode;
 }): ReactElement {
   const messages = useMessages(appMessages).shell;
@@ -47,6 +50,7 @@ export function ShellPage(props: {
       brand={
         <AtomLink label={props.brandName} href={homeHref} appearance="brand" />
       }
+      search={props.search}
       navigation={
         <OrgNavigationList
           label={messages.navigationLabel}

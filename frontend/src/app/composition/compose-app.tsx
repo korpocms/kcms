@@ -36,6 +36,8 @@ import { createMembersFacade } from "../../features/members/domain/public-api/me
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
+import { createOmnisearchFacade } from "../../features/omnisearch/domain/public-api/omnisearch-facade";
+import { OmnisearchFacadeProvider } from "../../features/omnisearch/presentation/entry/omnisearch-facade-context";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
@@ -72,6 +74,7 @@ export function composeApp(): ReactElement {
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
   const circularsFacade = createCircularsFacade(rpc);
+  const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -171,11 +174,15 @@ export function composeApp(): ReactElement {
                                 <CircularsFacadeProvider
                                   facade={circularsFacade}
                                 >
-                                  <App
-                                    router={router}
-                                    queryClient={queryClient}
-                                    colorScheme={colorScheme}
-                                  />
+                                  <OmnisearchFacadeProvider
+                                    facade={omnisearchFacade}
+                                  >
+                                    <App
+                                      router={router}
+                                      queryClient={queryClient}
+                                      colorScheme={colorScheme}
+                                    />
+                                  </OmnisearchFacadeProvider>
                                 </CircularsFacadeProvider>
                               </ActivityFacadeProvider>
                             </AssociationFacadeProvider>

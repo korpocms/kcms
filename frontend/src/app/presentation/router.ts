@@ -28,6 +28,7 @@ import {
   ManageStatusesRoute,
   ManageUsersRoute,
 } from "./manage-routes";
+import { validateGlobalSearch } from "./global-search";
 import { NotFoundRoute } from "./not-found-route";
 import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
@@ -193,6 +194,7 @@ const forgotPasswordRoute = createRoute({
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
+  validateSearch: validateGlobalSearch,
   beforeLoad: async ({ context, location }) => {
     const user = await context.currentUser();
     if (user === null) {

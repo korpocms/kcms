@@ -1,5 +1,9 @@
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
+  OmnisearchKind,
+  ResultTarget,
+} from "../../features/omnisearch/presentation/entry/omnibox";
+import type {
   NavigationListGroup,
   NavigationListItem,
 } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
@@ -82,8 +86,8 @@ export const homeHref = "/app/";
 /**
  * The address of the global search with a query, for the hint of a view
  * whose query has a part only the global search understands (PRD 011).
- * The shell opens the global search for ?suche=…; until the omnibox
- * reads it, the link leads to the start page.
+ * The shell opens the omnibox with the query of ?suche=… over the start
+ * page.
  */
 export function globalSearchHref(query: string): string {
   return `/app/?suche=${encodeURIComponent(query)}`;
@@ -112,6 +116,60 @@ export function filesHref(directoryId: string | null): string {
   return directoryId === null
     ? "/app/dateiablage"
     : `/app/dateiablage/${encodeURIComponent(directoryId)}`;
+}
+
+/**
+ * The page a result of the global search opens (PRD 011): a member their
+ * record in the member administration for those who may use it, else
+ * their profile; a semester and a Charge or Amt the semester's page; a
+ * folder itself, and a file the folder it lies in.
+ */
+export function resultHref(target: ResultTarget, user: NavigationUser): string {
+  switch (target.type) {
+    case "member": {
+      const id = target.id ?? target.memberId ?? "";
+      return showsPage(user, "/manage/members")
+        ? `/app/manage/members/${encodeURIComponent(id)}`
+        : profileHref(encodeURIComponent(id));
+    }
+    case "semester":
+    case "assignment":
+      return semesterHref(
+        encodeURIComponent(target.semesterId ?? target.id ?? ""),
+      );
+    case "directory":
+      return filesHref(target.id);
+    case "file":
+      return filesHref(target.directoryId);
+  }
+}
+
+/**
+ * The view that lists every result of a kind for a query, the target of
+ * "Alle anzeigen" in the global search (PRD 011), or null where the user
+ * cannot use that view. Chargen und Ämter lead to the semester list until
+ * the table of Chargen und Ämter exists.
+ */
+export function searchViewHref(
+  kind: OmnisearchKind,
+  query: string,
+  user: NavigationUser,
+): string | null {
+  const search = query === "" ? "" : `?q=${encodeURIComponent(query)}`;
+  switch (kind) {
+    case "member":
+      return showsPage(user, "/manage/members")
+        ? `/app/manage/members${search}`
+        : null;
+    case "semester":
+    case "charge":
+    case "office":
+      return showsPage(user, "/manage/semesters")
+        ? `/app/manage/semesters${search}`
+        : null;
+    case "file":
+      return `/app/dateiablage${search}`;
+  }
 }
 
 /**
