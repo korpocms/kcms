@@ -46,3 +46,20 @@ export const WithHighlightsAndDetail: Story = {
     }
   },
 };
+
+export const WithGuessedHighlights: Story = {
+  args: {
+    glyph: glyphs.document,
+    label: "Protokoll Konvent.pdf",
+    iconLabel: "Datei",
+    highlights: [[0, 9]],
+    isGuess: true,
+    detail: "Vorstand / Protokolle",
+  },
+  play: async ({ canvas }) => {
+    for (const mark of canvas.getAllByText("Protokoll")) {
+      await expect(mark.tagName).toBe("MARK");
+      await expect(getComputedStyle(mark).textDecorationStyle).toBe("dotted");
+    }
+  },
+};

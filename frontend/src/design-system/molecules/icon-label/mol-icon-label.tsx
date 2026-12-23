@@ -12,8 +12,9 @@ import { highlightedLabel, iconLabel, lines } from "./mol-icon-label.css.ts";
  * A label with an icon before it on one line, such as a name with an icon
  * for the kind of thing it names. With iconLabel the icon says what it shows to
  * assistive technology, such as "Ordner"; without, it is decoration.
- * highlights emphasise the parts of the label that matched a search, and
- * detail adds a muted second line under the label, such as where a
+ * highlights emphasise the parts of the label that matched a search, in
+ * the guess look when isGuess says the match is only a guess, and detail
+ * adds a muted second line under the label, such as where a
  * search result lies.
  */
 export function MolIconLabel(props: {
@@ -21,6 +22,7 @@ export function MolIconLabel(props: {
   label: string;
   iconLabel?: string;
   highlights?: readonly HighlightRange[];
+  isGuess?: boolean;
   detail?: string;
 }): ReactElement {
   const label =
@@ -28,7 +30,11 @@ export function MolIconLabel(props: {
       <AtomText text={props.label} font="body" />
     ) : (
       <div className={highlightedLabel}>
-        <AtomHighlightedText text={props.label} highlights={props.highlights} />
+        <AtomHighlightedText
+          text={props.label}
+          highlights={props.highlights}
+          look={props.isGuess === true ? "guess" : "match"}
+        />
       </div>
     );
   return (
