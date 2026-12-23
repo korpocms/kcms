@@ -141,7 +141,7 @@ final readonly class MembersSearchSource implements SearchSource
     }
 
     /**
-     * The nickname, the status today, and whether the member died or left.
+     * The nickname with its matched parts, the status today, and whether the member died or left.
      *
      * @param array<string, string> $statusNames
      *
@@ -151,7 +151,7 @@ final readonly class MembersSearchSource implements SearchSource
     {
         $details = [];
         if (null !== $member->nickname && '' !== $member->nickname) {
-            $details[] = SearchDetail::text($member->nickname);
+            $details[] = SearchDetail::text($member->nickname, $member->nicknameHighlights);
         }
         if (null !== $member->currentStatusId && isset($statusNames[$member->currentStatusId])) {
             $details[] = SearchDetail::text($statusNames[$member->currentStatusId]);

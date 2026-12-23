@@ -7,7 +7,8 @@ namespace Kcms\Features\Omnisearch\Domain\Extensions;
 /**
  * A line under a result's title, as data the app formats in the user's
  * language: a text such as a name, a day, a period of two days, or a
- * flag.
+ * flag. A text can carry highlights: `[start, end)` ranges of it in UTF-16
+ * code units, sorted and without overlap.
  */
 final readonly class SearchDetail
 {
@@ -18,11 +19,16 @@ final readonly class SearchDetail
          * whose end is empty while open; or the flag's value.
          */
         public string $value,
+        /** @var list<array{int, int}> */
+        public array $highlights = [],
     ) {}
 
-    public static function text(string $text): self
+    /**
+     * @param list<array{int, int}> $highlights the matched parts of the text
+     */
+    public static function text(string $text, array $highlights = []): self
     {
-        return new self(DetailType::Text, $text);
+        return new self(DetailType::Text, $text, $highlights);
     }
 
     /** A day of the form YYYY-MM-DD. */

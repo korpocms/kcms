@@ -119,7 +119,11 @@ final readonly class OmnisearchQueryController implements OperationHandler
         return [
             $result->kind->value,
             $result->title,
-            array_map(static fn (ResultDetail $detail): OmnisearchDetail => new OmnisearchDetail($detail->type->value, $detail->value), $result->details),
+            array_map(static fn (ResultDetail $detail): OmnisearchDetail => new OmnisearchDetail(
+                $detail->type->value,
+                $detail->value,
+                array_map(static fn (array $range): array => [$range[0], $range[1]], $detail->highlights),
+            ), $result->details),
             array_map(static fn (array $range): array => [$range[0], $range[1]], $result->highlights),
             $result->score->value(),
             new OmnisearchTarget($result->target->type->value, $result->target->id, $result->target->directoryId, $result->target->semesterId, $result->target->positionId, $result->target->memberId),

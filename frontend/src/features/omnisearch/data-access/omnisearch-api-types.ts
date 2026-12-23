@@ -60,11 +60,12 @@ export interface components {
       /** Format: date */
       readonly to?: string;
     };
-    /** @description A line under the title. text: a text such as a nickname, status, member name, path, or name of who changed a file; date: a day YYYY-MM-DD; period: "YYYY-MM-DD/YYYY-MM-DD", the end empty while open; flag: left, died, or discharged. */
+    /** @description A line under the title. text: a text such as a nickname, status, member name, path, or name of who changed a file; date: a day YYYY-MM-DD; period: "YYYY-MM-DD/YYYY-MM-DD", the end empty while open; flag: left, died, or discharged. highlights: the matched parts of a text, empty for the other types. */
     readonly OmnisearchDetail: {
       /** @enum {string} */
       readonly type: "text" | "date" | "period" | "flag";
       readonly value: string;
+      readonly highlights: components["schemas"]["OmnisearchHighlights"];
     };
     /** @description The lines under the title, as data the app formats. */
     readonly OmnisearchDetails: readonly components["schemas"]["OmnisearchDetail"][];
@@ -74,7 +75,7 @@ export interface components {
       readonly values: readonly string[];
       readonly negated: boolean;
     };
-    /** @description The matched parts of the title as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap. */
+    /** @description The matched parts of the title, or of a text detail such as a nickname (empty for the other details), as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap. */
     readonly OmnisearchHighlights: readonly (readonly number[])[];
     /**
      * @description A kind of result; charge and office are the Chargen and the Ämter.
