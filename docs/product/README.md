@@ -42,3 +42,4 @@ technical choices and their consequences.
 - [008 — Passwort-Links und Zugangshilfe](008_password_links.md)
 - [009 — Dateiablage](009_file_sharing.md)
 - [010 — Rundbrief](010_circulars.md)
+- [011 — Suche](011_search.md)

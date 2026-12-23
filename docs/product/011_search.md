@@ -1,0 +1,355 @@
+# Suche
+
+## Problem to Solve
+
+An association's data grows over generations. A Verbindung keeps
+hundreds of members, current and former, semesters back to its
+founding, the Chargen and Ämter of each semester, and, with the
+Dateiablage (PRD 009), the files of every office. The people who look
+something up are rarely the ones who entered it.
+
+Today KCMS answers only questions that follow its pages:
+
+- **Finding a member** means opening the member list and scrolling or
+  filtering by status. A member remembered by their Biername, or with
+  a name spelled differently than remembered, is hard to find.
+- **Finding who held a Charge** means opening semesters one by one.
+  "Who was Senior in WS 2025/26" takes a few clicks; "every Senior
+  before 1900" or "every Charge of this member" has no answer short of
+  opening every semester. The member profile lists a member's own
+  positions, but nothing lists the holders of a position across
+  semesters.
+- **Finding a file** means knowing its folder. Whoever looks for last
+  year's Getränkerechnung has to guess which office filed it and click
+  through folders; PRD 009 left search out of its first
+  version.
+
+Each page has its own filters, such as status for members and period
+for semesters, but they cannot be combined with text, shared as a link,
+or used across pages. Users need one way to ask "where is X" from
+anywhere in the app, and a way to narrow down the list they are looking
+at with the same words.
+
+## Success
+
+Not yet agreed.
+
+## Proposed Solution
+
+A global search in the app shell, like Spotlight, finds members,
+semesters, Chargen and Ämter, and files and folders from anywhere in
+the app. The member list, the semester list, the file explorer, and a
+new table of all Chargen and Ämter each have a search field that
+searches only what that view shows.
+
+Both use one query language modelled on the GitHub search: free text,
+a type that says what to find, and filters, each in English and
+German. Typing a few words is enough; keywords sharpen a query but are
+rarely required, because the search infers what it can. The filter and
+sort controls of a view only write this query, and the query is part
+of the URL.
+
+Every search covers only what the caller may see. Results that are
+hidden by permissions look exactly like no results.
+
+The full set of agreed example queries, with their parsed meaning and
+expected results, is in the research note
+[Omni Search Queries](../research/omni-search-queries.md).
+
+## Solution Details
+
+### Search finds four kinds of results
+
+- **Mitglieder:** members, current, former, and deceased.
+- **Semester.**
+- **Chargen und Ämter:** who held which position in which semester.
+- **Dateien und Ordner** in the Dateiablage.
+
+A member found by name also brings up to three of their Chargen and
+Ämter as related results. A Charge or Amt opens its semester, a member
+their page, a file or folder the folder it lies in, or the folder
+itself.
+
+### Global search shows the best matches of every kind
+
+The global search opens from the app shell. Opened without a query, it
+shows no results, only help for writing one: the type keywords and the
+filters as chips, which insert themselves into the query when chosen,
+and an example such as `charge:Senior semester:"WS 2025/26"`. It shows
+no recent searches and no recently opened items. While the user types,
+it shows:
+
+- the single best match of all kinds on top,
+- below it up to 5 results per kind, kinds ordered by their best
+  match,
+- with a single type in the query, up to 10 results of that kind.
+
+The list fits on one screen without scrolling. Each kind has an "Alle
+anzeigen" link that opens the view of that kind with the same query:
+
+| Kind | "Alle anzeigen" opens |
+|---|---|
+| Mitglieder | the member list |
+| Semester | the semester list |
+| Chargen und Ämter | the new table of Chargen und Ämter |
+| Dateien und Ordner | the file explorer |
+
+Open: where the entry to the global search sits in the shell, its
+keyboard shortcut, and how it looks on a phone.
+
+### A table lists every Charge and Amt
+
+A new view lists every assignment with semester, position, member, and
+for a Charge whether it is discharged, newest semester first, with
+paging. Its search field searches only Chargen and Ämter, so the
+history of one position is the query `charge:Senior`. The view needs
+`semesters.view`, like the semester page that shows the same
+assignments. For now it has no navigation entry and is reachable only
+from the search.
+
+### Words match without exact spelling
+
+Every word typed must match somewhere in a result, in any order, as the
+start of a word, ignoring case and accents: `domenik web` finds Domenik
+Weber, and `Getranke` finds `Getränkerechnung.pdf`. What words match
+depends on the kind:
+
+| Kind | Words match |
+|---|---|
+| Mitglieder | first and last name, Biername |
+| Semester | name |
+| Chargen und Ämter | member name, position name and Kürzel, semester name |
+| Dateien und Ordner | name, and the names of the folders on its path |
+
+- A file whose own name matches ranks above one that matches only
+  through its folders.
+- Academic titles such as `Dr.` and `Prof.` are ignored for members.
+- A hyphen inside a word is a word boundary: `Lüdenscheidt` finds
+  Müller-Lüdenscheidt.
+- Text in quotes is a phrase and matches only these words in this
+  order.
+
+When exact matching finds little, the search adds guesses that tolerate
+typos, such as Domenik Weber for `Domnik Webr`, marked as "Meinten Sie
+…". Members are also found by how their name sounds, so `Mayer` finds
+Meier, Maier, and Meyer. Phrases are never guessed.
+
+### A type says what to find, filters narrow it down
+
+`typ:` sets the kind of result. Every other keyword is a filter. Each
+keyword exists in English and German; autocomplete and help show both.
+
+| Type (English / German) | Finds |
+|---|---|
+| `type:member` / `typ:mitglied` | members |
+| `type:semester` / `typ:semester` | semesters |
+| `type:position` / `typ:position` | Chargen and Ämter |
+| `type:charge` / `typ:charge` | Chargen |
+| `type:office` / `typ:amt` | Ämter |
+| `type:file` / `typ:datei` | files and folders |
+
+| Filter (English / German) | Kinds | Narrows to |
+|---|---|---|
+| `status:` | members | members with that current status; `status:keiner` for none |
+| `member:` / `mitglied:` | Chargen und Ämter | those of the member |
+| `semester:` | Chargen und Ämter | those of the semester |
+| `position:`, `charge:`, `office:` / `amt:` | Chargen und Ämter | those of the position; a Kürzel matches exactly, ignoring case |
+| `discharged:` / `dechargiert:` | Chargen | discharged (`ja`) or not (`nein`) |
+| `folder:` / `ordner:` | files | below every readable folder of that name, or one path such as `Vorstand/Protokolle` |
+| `by:` / `von:` | files | uploaded by the member |
+| `format:` | files | an extension such as `pdf`, or a group such as `bild`, `dokument`, `tabelle` |
+
+Without `typ:`, the search covers every kind that understands all
+filters in the query. `semester:"WS 2025/26" charge:Senior` therefore
+finds who was Senior in WS 2025/26 without naming a type, and
+`ordner:Vorstand Protokoll` searches only files. A filter value with
+spaces needs quotes; autocomplete inserts filters as chips, so users
+rarely type them.
+
+### Dates filter by the date that matters for each kind
+
+| English | German | Includes the date | `…:2025` means |
+|---|---|---|---|
+| `after:` | `nach:` | no | from 01.01.2026 |
+| `before:` | `vor:` | no | up to 31.12.2024 |
+| `since:` | `ab:` | yes | from 01.01.2025 |
+| `until:` | `bis:` | yes | up to 31.12.2025 |
+| `in:` | `in:` | yes | 01.01.–31.12.2025 |
+
+Dates are written German (`01.12.2025`) or ISO (`2025-12-01`), whole or
+partial (`2025`, `12.2025`), or as `heute` / `today`. The search shows
+the range it used, such as "hochgeladen ab 01.01.2026".
+
+- For **Chargen und Ämter** and **semesters**, dates compare the start
+  of the semester.
+- For **files**, dates compare the upload; `geändert-nach:` /
+  `changed-after:` and its four siblings compare the last change.
+- For **semesters**, `endet-nach:` / `ends-after:` and its four
+  siblings compare the end. The newest semester, which has no end yet,
+  counts as not ended.
+- **Members** have no date filters.
+
+### Words combine with AND, alternatives need OR
+
+- Words and filters combine with AND.
+- `OR` in capitals joins its two neighbours as alternatives.
+  Lowercase `or`, `und`, and `oder` are words to search for.
+- The same filter or type twice means OR: `charge:x charge:xx` finds
+  Seniors and Conseniors.
+- A leading `-` excludes a word, phrase, filter, or type:
+  `Weber -typ:datei`, `charge:x -mitglied:Weber`.
+
+### Results can be sorted
+
+`sort:` takes a field and an optional direction, `-auf` / `-asc` or
+`-ab` / `-desc`, such as `sort:größe-ab`. Without a direction, names
+sort A to Z, dates newest first, and sizes biggest first.
+
+| Kind | Fields | Default |
+|---|---|---|
+| Mitglieder | `name`, `status` | name |
+| Semester | `start` | newest first |
+| Chargen und Ämter | `semester`, `position`, `mitglied` | newest semester first |
+| Dateien und Ordner | `name`, `geändert`, `von`, `größe`, `hochgeladen` | name, folders first |
+
+`sort:` needs a single kind. In global search without one, it gets a
+hint. With free text, a view keeps its sort order; the global search
+ranks by relevance.
+
+### Each view searches only its own kind
+
+The member list, the semester list, the Chargen table, and the file
+explorer each fix the type, and the file explorer also fixes the open
+folder. These fixed parts are not in the field; the open folder shows
+as a chip, and a typed `ordner:` replaces it, so a query finds the same
+results in a view as in the global search.
+
+A view allows only the keywords its kind needs, and no `OR`:
+
+| View | Allowed |
+|---|---|
+| Mitglieder | words, phrases, `-`, `status:`, `sort:` |
+| Semester | words, phrases, `-`, date and end-date filters, `sort:` |
+| Chargen und Ämter | words, phrases, `-`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
+| Dateiablage | words, phrases, `-`, `format:`, `von:`, `ordner:`, date and change-date filters, `sort:` |
+
+Autocomplete offers only these keywords. The empty field shows an
+example, such as "Mitglieder suchen, z. B. Weber status:Fux". Anything
+else is invalid and links to the same query in the global search.
+
+### Filter controls write the query
+
+The filter menus and sortable columns of a view only edit the query in
+its search field, as on GitHub. Choosing "Status: Fux" writes
+`status:Fux`; typing `status:Fux` sets the menu.
+
+- Defaults are not written; an empty field means the view's default
+  filter and sort.
+- A control replaces its own keyword, or appends it.
+- A query a control cannot show, such as `-status:Fux`, still works;
+  the control shows "Benutzerdefiniert".
+
+The existing controls keep their meaning:
+
+| View | Control | Query |
+|---|---|---|
+| Mitglieder | a status | `status:Fux` |
+| Mitglieder | ohne Status | `status:keiner` |
+| Mitglieder | nach Status sortieren | `sort:status` |
+| Semester | Laufende und kommende | `endet-ab:heute` |
+| Semester | Vergangene | `endet-vor:heute` |
+| Semester | älteste zuerst | `sort:start-auf` |
+| Dateiablage | a column header | `sort:` with that column |
+
+### The query is part of the URL
+
+The query of the global search and of every view is part of the URL, as
+on GitHub (`/issues?q=…`). Back and forward restore it, a filtered
+list can be shared as a link, and "Alle anzeigen" is such a link.
+
+### Invalid queries say how to fix them
+
+Only what is clearly meant as a keyword can be invalid; everything else
+is searched as text, even if that finds nothing.
+
+- A known keyword with a wrong or missing value is invalid and says
+  what it expects: `mitglied:` alone, `typ:foo`,
+  `dechargiert:vielleicht`, `nach:01-12-2025`.
+- An unknown keyword close to a known one is invalid and offers the
+  fix: `mitlgied:Weber` → "Meinten Sie mitglied:?".
+- A filter the chosen type does not understand says so: "Dateien kennen
+  keinen Filter semester:".
+- Any other word with a colon, such as `12:30` or `Notiz:Kasse`, is
+  text.
+
+### Search shows only what the caller may see
+
+Every result passes the same permission checks as the page it opens:
+members need `members.view`, semesters and Chargen `semesters.view`,
+and files the read rule of the Dateiablage along their whole path
+(PRD 009). A result hidden by permissions looks exactly like no result:
+no hint, no "keine Berechtigung", and autocomplete offers every keyword
+to everyone (ADR 039).
+
+## Alternative Solutions Considered
+
+- **A search server such as Meilisearch or Elasticsearch.** Rejected:
+  shared hosting allows no long-running process (ADR 005). The data of
+  an association is small enough for the database and PHP.
+- **The database's full-text index.** Rejected: it matches only whole
+  words, so `Rechnung` would not find `Getränkerechnung`, and its
+  settings cannot be changed on shared hosting.
+- **A type prefix that takes the rest of the query**, such as
+  `member:Domenik Weber`. Rejected: the same keyword would have to mean
+  "find this kind" alone and "filter by this" next to another, as in
+  `semester:"WS 2025/26" charge:Senior`. A separate `typ:` with filters
+  has one meaning per keyword.
+- **`is:member` instead of `typ:mitglied`.** Rejected: `ist:mitglied`
+  reads badly in German.
+- **Inclusive `after:` and `before:`.** Rejected: excluding the date
+  keeps full and partial dates consistent, as in Slack; `ab:` and
+  `bis:` cover the inclusive reading.
+- **A generic results page for "Alle anzeigen".** Rejected: every kind
+  should have one view whose search is the same query. The Chargen
+  table covers the only kind without one.
+- **Semester period by start date.** Rejected: "Laufende und kommende"
+  would lose the running semester; end-date filters keep today's
+  meaning.
+- **`ordner:` relative to the folder open in the file explorer.**
+  Rejected: the same query would find different results in a view and
+  in the global search.
+- **Hiding keywords or saying "keine Berechtigung" for kinds the caller
+  may not see.** Rejected: both reveal missing permissions; silence
+  treats them like an empty result.
+
+## Scope
+
+- In scope for the first version: global search, search in the member
+  list, the semester list, the file explorer, and the new Chargen
+  table, the query language above, typo-tolerant and phonetic
+  matching, filter controls that write the query, and the query in the
+  URL.
+- Out of scope for now:
+  - other kinds, such as events, Rundbriefe, accounts, positions
+    themselves, and public pages
+  - the contents of files
+  - semester spellings such as `WS25` or `WiSe 25` that find a
+    semester by its dates rather than its name
+  - a member's status at a date, such as "who was a Fux in 2020"
+  - end-date filters for Chargen und Ämter
+  - parentheses in queries
+  - recent searches, saved searches, and recently opened items
+  - a navigation entry for the Chargen table
+
+## Deferred to TDD
+
+- The query language is parsed in the frontend and sent as typed
+  criteria (ADR 042).
+- The global search is one operation of a Search feature, fed by one
+  source per kind that `app` provides; views use operations of their
+  own features (ADR 043).
+- Matching uses `LIKE` and guesses in PHP at query time, one scoring
+  scale for every kind, and the access rule of the Dateiablage once
+  per search (ADR 044).
+- Search must answer within 300 ms for 95% of requests; measurements
+  decide when the planned next steps of ADR 044 are needed (ADR 045).

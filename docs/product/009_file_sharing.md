@@ -249,7 +249,8 @@ out asks to log in.
 - Out of scope for now:
   - uploading whole folders
   - downloading a directory as ZIP
-  - search
+  - search, which PRD 011 adds for names and paths; the contents of
+    files stay out of scope
   - versions
   - a trash
   - quotas
