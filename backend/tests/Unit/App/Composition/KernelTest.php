@@ -136,6 +136,89 @@ final class KernelTest extends TestCase
         self::assertSame([], $entry->rests);
     }
 
+    public function testContactsSyncIsOnlyServedOverHttps(): void
+    {
+        $this->markInstalled();
+        $answer = fn (string $host, string $scheme): int => $this->kernel()->respondToDav(new Request('OPTIONS', '/dav/', ['host' => $host], scheme: $scheme))->status;
+
+        self::assertSame(403, $answer('kcms.test', 'http'));
+        self::assertSame(200, $answer('kcms.test', 'https'));
+        self::assertSame(200, $answer('localhost:5173', 'http'), 'Local development may use plain HTTP.');
+    }
+
+    public function testContactsSyncIsUnavailableUntilTheSetupIsFinished(): void
+    {
+        foreach (['OPTIONS', 'PROPFIND'] as $method) {
+            self::assertSame(503, $this->kernel()->respondToDav(new Request($method, '/dav/'))->status);
+        }
+    }
+
+    public function testContactsSyncIsUnavailableDuringTheUpdatePause(): void
+    {
+        $this->markInstalled();
+        $kernel = $this->kernel();
+        self::assertNull($kernel->configuration()->writeUpdatePause(5));
+
+        foreach (['OPTIONS', 'PROPFIND'] as $method) {
+            $response = $kernel->respondToDav(new Request($method, '/dav/books/members/', self::login('u:secret')));
+
+            self::assertSame(503, $response->status);
+            self::assertSame('5', $response->header('Retry-After'));
+        }
+    }
+
+    public function testAnUnreadableUpdatePauseFailsContactsSync(): void
+    {
+        $this->markInstalled();
+        mkdir($this->data->path.'/tmp');
+        file_put_contents($this->data->path.'/tmp/update-pause.php', 'not a configuration file');
+
+        self::assertSame(500, $this->kernel()->respondToDav(new Request('PROPFIND', '/dav/books/members/'))->status);
+    }
+
+    public function testContactsSyncTellsWhatItOffersWithoutALogin(): void
+    {
+        $this->markInstalled();
+
+        $response = $this->kernel()->respondToDav(new Request('OPTIONS', '/dav/'));
+
+        self::assertSame(200, $response->status);
+        self::assertSame('1, 3, addressbook', $response->header('DAV'));
+        self::assertSame('OPTIONS, GET, HEAD, PROPFIND, REPORT', $response->header('Allow'));
+        self::assertSame('', $response->body);
+    }
+
+    public function testContactsSyncAsksForADevicePassword(): void
+    {
+        $this->markInstalled();
+
+        foreach (['GET', 'PROPFIND', 'REPORT', 'PUT'] as $method) {
+            $missing = $this->kernel()->respondToDav(new Request($method, '/dav/books/members/'));
+            $unknown = $this->kernel()->respondToDav(new Request($method, '/dav/books/members/', self::login('u:secret')));
+
+            foreach ([$missing, $unknown] as $response) {
+                self::assertSame(401, $response->status);
+                self::assertSame('Basic realm="KCMS", charset="UTF-8"', $response->header('WWW-Authenticate'));
+            }
+            self::assertStringContainsString('No device password was sent.', $missing->body);
+            self::assertStringContainsString('The device password is unknown.', $unknown->body, 'The texts tell whether the login header reached PHP.');
+        }
+    }
+
+    public function testTheDevicePasswordIsNeverLogged(): void
+    {
+        $this->markInstalled();
+        $login = self::login('u:secret-password');
+
+        $this->kernel()->serveDav(new Request('PROPFIND', '/dav/books/members/', $login), static function (): void {});
+
+        self::assertSame([['info', 'request', ['method' => 'PROPFIND', 'operation' => 'dav', 'status' => 401]]], $this->requestEntries());
+        $log = (string) file_get_contents($this->errorLog);
+        self::assertStringNotContainsString('secret-password', $log);
+        self::assertStringNotContainsString(substr($login['authorization'], 6), $log);
+        self::assertStringNotContainsString('/dav/books', $log);
+    }
+
     public function testEachEntryPointWritesOneRequestEntryWithItsOperation(): void
     {
         $sent = [];
@@ -205,12 +288,13 @@ final class KernelTest extends TestCase
         $this->kernel()->servePublicPage(new Request('GET', '/'), $send);
         $this->kernel()->servePublicPage(new Request('GET', '/'), $send, $slow);
         $this->kernel()->serveFeed(new Request('GET', '/feeds/token.ics'), $send, $slow);
+        $this->kernel()->serveDav(new Request('PROPFIND', '/dav/'), $send, $slow);
         $this->kernel()->serveContent(new Request('GET', '/content/stub/Protokoll.pdf'), $send, $stub, $slow);
 
         self::assertSame(
-            ['info', 'warning', 'info', 'info'],
+            ['info', 'warning', 'info', 'info', 'info'],
             array_column($this->requestEntries(), 0),
-            'Pages have the default budget of 1000 ms; feeds and content have none.',
+            'Pages have the default budget of 1000 ms; feeds, contacts sync, and content have none.',
         );
     }
 
@@ -256,6 +340,19 @@ final class KernelTest extends TestCase
         self::assertSame([null, null], array_slice($headers, 0, 2));
         self::assertIsString($headers[2], 'Readers of the Health page see the same figures there (ADR 045).');
         self::assertMatchesRegularExpression('/^app;dur=\d+, db;dur=0;desc="0 queries"$/', $headers[2]);
+    }
+
+    private function markInstalled(): void
+    {
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+    }
+
+    /**
+     * @return array{authorization: string}
+     */
+    private static function login(string $credentials): array
+    {
+        return ['authorization' => 'Basic '.base64_encode($credentials)];
     }
 
     /**

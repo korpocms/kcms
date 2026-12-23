@@ -24,6 +24,7 @@ marked as proposed. Do not work around them; propose an ADR change instead.
   `/content/` delivers files through owner prefixes that features
   register ([ADR 041](docs/architecture/adr/041_content_delivery_entry.md)),
   `/feeds/` delivers calendar feeds ([ADR 038](docs/architecture/adr/038_events_and_calendar_feeds.md)),
+  `/dav/` answers contacts apps ([ADR 046](docs/architecture/adr/046_contacts_sync.md)),
   and every other path is a public page rendered by PHP. Features never
   add top-level routes, and plugins never own public
   routes ([ADR 021](docs/architecture/adr/021_public_page_rendering_and_seo.md)).

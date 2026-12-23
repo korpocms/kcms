@@ -165,6 +165,7 @@ data:
     unknown operations.
 -   Public pages: `page`.
 -   Calendar feeds: `feed`.
+-   Contacts sync: `dav` (ADR 046).
 -   Content delivery: `content:<owner prefix>` (ADR 041), or
     `content:unknown` when no feature registered the prefix, so clients
     cannot create rows with keys of their choice.
@@ -277,11 +278,11 @@ Server-Timing: app;dur=184.2, db;dur=61.5;desc="14 queries"
 -   An API entry may declare its budget next to its operation; every
     other operation key has the default budget of **1000 ms**.
 -   `v1/omnisearch.query` has a budget of **300 ms**.
--   Uploads (`v1/files.upload`), content delivery (`content:*`), and
-    calendar feeds (`feed`) have no budget: they take as long as the
-    file or feed is large. Their figures are still recorded, they are
-    never written at `warning`, and the checks have no budget row for
-    them.
+-   Uploads (`v1/files.upload`), content delivery (`content:*`),
+    calendar feeds (`feed`), and contacts sync (`dav`) have no budget:
+    they take as long as the file, feed, or address book is large. Their
+    figures are still recorded, they are never written at `warning`, and
+    the checks have no budget row for them.
 -   No other operation has its own budget yet; one is added when the
     figures show the need.
 -   **Production check:** a scheduled job (ADR 033) of the `System`
@@ -509,6 +510,10 @@ Decided when the draft was discussed:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Add the key `dav` for   Project stakeholders
+                          contacts sync, without
+                          a budget
+
   2026-12-23              Write no aggregate      Project stakeholders
                           during the update
                           pause; name the

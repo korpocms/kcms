@@ -169,6 +169,9 @@ final class Kernel implements Entry
 
     private const string SERVER_TIMING_HEADER = 'Server-Timing';
 
+    /** The methods contacts sync answers; it is read-only (ADR 046). */
+    private const array DAV_METHODS = ['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'REPORT'];
+
     private ?Security $security = null;
 
     private ?MailSettingsStore $mailSettings = null;
@@ -504,6 +507,70 @@ final class Kernel implements Entry
         }
 
         return new Response(200, [['Content-Type', 'text/calendar; charset=utf-8'], ['Cache-Control', 'private']], $feed);
+    }
+
+    /**
+     * Handles a request of a contacts app below /dav/ (ADR 046).
+     */
+    public function handleDav(): void
+    {
+        $this->serveDav(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request of a contacts app as handleDav() does, but with the
+     * given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveDav(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToDav(...), static fn (): string => 'dav', $send, $start);
+    }
+
+    /**
+     * The response to a request of a contacts app (ADR 046). Contacts apps
+     * send no session but the password of a device with every request, so
+     * plain HTTP answers 403 except on the developer's own machine. No
+     * cookie is read, so no Origin check is needed. OPTIONS tells what the
+     * address offers and needs no login.
+     *
+     * An app deletes its copies when the address book is empty, so a
+     * failure or an update pause answers 500 or 503, never an empty book.
+     */
+    public function respondToDav(Request $request): Response
+    {
+        if ('https' !== $request->scheme && !$request->isLocalHost()) {
+            return Problem::forbidden('Contacts are only served over HTTPS.')->toResponse();
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        if (null !== $pause->retryAfter) {
+            return Problem::maintenance($pause->retryAfter)->toResponse();
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
+        if (!$installed) {
+            return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
+        }
+        if ('OPTIONS' === $request->method) {
+            return new Response(200, [['DAV', '1, 3, addressbook'], ['Allow', implode(', ', self::DAV_METHODS)]]);
+        }
+        // The two details differ on purpose: they show whether the web
+        // server passes the Authorization header on to PHP.
+        $password = $request->basicPassword();
+        if (null === $password) {
+            return self::davUnauthorized('No device password was sent.');
+        }
+
+        // No devices exist yet, so every password is unknown. The Access
+        // facade will look up the device of $password here.
+        return self::davUnauthorized('The device password is unknown.');
     }
 
     /**
@@ -1300,6 +1367,15 @@ final class Kernel implements Entry
         return $entries;
     }
 
+    /**
+     * A 401 that makes contacts apps ask for the username and the device
+     * password (RFC 7617).
+     */
+    private static function davUnauthorized(string $detail): Response
+    {
+        return Problem::unauthorized($detail)->toResponse()->withHeader('WWW-Authenticate', 'Basic realm="KCMS", charset="UTF-8"');
+    }
+
     private static function feedNotFound(): Response
     {
         return new Response(404, [['Content-Type', 'text/plain; charset=utf-8']], "Not found.\n");
@@ -1493,14 +1569,14 @@ final class Kernel implements Entry
 
     /**
      * The budget of an operation key (ADR 045): content delivery and
-     * calendar feeds take as long as their file or feed is large and have
-     * none; an API operation has the budget it registered; every other
-     * key has the default.
+     * calendar feeds take as long as their file or feed is large, contacts
+     * sync as long as the address book is, and have none; an API operation
+     * has the budget it registered; every other key has the default.
      */
     private function budget(string $operation): Budget
     {
         return match (true) {
-            str_starts_with($operation, 'content:'), 'feed' === $operation => Budget::none(),
+            str_starts_with($operation, 'content:'), in_array($operation, ['feed', 'dav'], true) => Budget::none(),
             str_contains($operation, '/') => $this->operations(true)->budget($operation),
             default => Budget::default(),
         };
