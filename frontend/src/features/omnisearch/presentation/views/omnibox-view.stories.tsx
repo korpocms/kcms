@@ -8,6 +8,7 @@ const DOMENIK: ResultItem = {
   title: "Domenik Weber",
   details: [{ type: "text", value: "Bursch aktiv", highlights: [] }],
   highlights: [[8, 13]],
+  isGuess: false,
   href: "#member-domenik",
 };
 
@@ -19,6 +20,7 @@ const HANS: ResultItem = {
     { type: "flag", value: "left", highlights: [] },
   ],
   highlights: [[5, 10]],
+  isGuess: false,
   href: "#member-hans",
 };
 
@@ -27,6 +29,7 @@ const SENIOR: ResultItem = {
   title: "Senior WS 2025/26",
   details: [{ type: "text", value: "Domenik Weber", highlights: [] }],
   highlights: [],
+  isGuess: false,
   href: "#semester-ws25",
 };
 
@@ -38,6 +41,7 @@ const KASSENWART: ResultItem = {
     { type: "flag", value: "discharged", highlights: [] },
   ],
   highlights: [],
+  isGuess: false,
   href: "#semester-ss98",
 };
 
@@ -50,6 +54,7 @@ const ANTRAG: ResultItem = {
     { type: "date", value: "2025-03-12", highlights: [] },
   ],
   highlights: [[7, 12]],
+  isGuess: false,
   href: "#directory-antraege",
 };
 

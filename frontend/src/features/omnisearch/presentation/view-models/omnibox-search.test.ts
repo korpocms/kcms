@@ -58,6 +58,7 @@ function member(id: string, title: string): OmnisearchResult {
     details: [{ type: "text", value: "Bursch", highlights: [] }],
     highlights: [[0, 3]],
     score: 4,
+    guessed: false,
     target: { ...NO_TARGET, id },
   };
 }
@@ -69,6 +70,7 @@ function charge(semesterId: string, title: string): OmnisearchResult {
     details: [{ type: "flag", value: "discharged", highlights: [] }],
     highlights: [],
     score: 3,
+    guessed: false,
     target: {
       ...NO_TARGET,
       type: "assignment",
@@ -274,6 +276,38 @@ describe("resultGroups", () => {
       allHref: "/all/charge?q=Weber typ:charge",
     });
     expect(files).toMatchObject({ items: [], isUnavailable: true });
+  });
+
+  it("marks a guessed result, the best one too, and keeps detail highlights", () => {
+    const guessed: OmnisearchResult = {
+      ...DOMENIK,
+      details: [{ type: "text", value: "Fuxmajor", highlights: [[0, 3]] }],
+      guessed: true,
+    };
+    const { groups } = resultGroups(
+      {
+        kind: "found",
+        best: guessed,
+        kinds: [
+          {
+            kind: "member",
+            results: [HANS, guessed],
+            total: 2,
+            isUnavailable: false,
+          },
+        ],
+        related: [],
+      },
+      "Webr",
+      LINKS,
+    );
+    expect(groups[0]?.items.map((item) => [item.title, item.isGuess])).toEqual([
+      ["Domenik Weber", true],
+      ["Hans Weber", false],
+    ]);
+    expect(groups[0]?.items[0]?.details).toEqual([
+      { type: "text", value: "Fuxmajor", highlights: [[0, 3]] },
+    ]);
   });
 });
 

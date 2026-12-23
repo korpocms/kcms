@@ -57,12 +57,16 @@ export type ResultDetail = {
   readonly highlights: readonly HighlightRange[];
 };
 
-/** A result with the page it opens. */
+/**
+ * A result with the page it opens. isGuess says it was found only
+ * because its name is written or sounds similar to the words.
+ */
 export type ResultItem = {
   readonly id: string;
   readonly title: string;
   readonly details: readonly ResultDetail[];
   readonly highlights: readonly HighlightRange[];
+  readonly isGuess: boolean;
   readonly href: string;
 };
 

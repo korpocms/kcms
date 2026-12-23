@@ -55,6 +55,10 @@ export const omnisearchMessages = defineCatalog({
       `Alle ${count} ${kind} anzeigen`,
     related: (name: string): string => `Chargen und Ämter von ${name}`,
     unavailable: "Konnte gerade nicht durchsucht werden.",
+    /** The note of a section that shows a guessed result. */
+    guessed: "Ähnlich geschrieben oder gesprochen",
+    /** Joins the notes of one section. */
+    notes: (notes: readonly string[]): string => notes.join(" · "),
     flags: {
       left: "ausgetreten",
       died: "verstorben",

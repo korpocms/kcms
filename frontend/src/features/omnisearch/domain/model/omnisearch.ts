@@ -72,8 +72,9 @@ export type ResultTarget = {
 
 /**
  * A result: its title, the parts of the title that matched as
- * [start, end) in UTF-16 code units, its details, its score, and the
- * page it opens.
+ * [start, end) in UTF-16 code units, its details, its score, the page
+ * it opens, and whether it was guessed: found only because its name is
+ * written or sounds similar to the words.
  */
 export type OmnisearchResult = {
   readonly kind: OmnisearchKind;
@@ -82,6 +83,7 @@ export type OmnisearchResult = {
   readonly highlights: readonly (readonly [number, number])[];
   readonly score: number;
   readonly target: ResultTarget;
+  readonly guessed: boolean;
 };
 
 /**

@@ -20,6 +20,7 @@ const SENIOR: ResultItem = {
     { type: "flag", value: "discharged", highlights: [] },
   ],
   highlights: [],
+  isGuess: false,
   href: "/semester/s-1",
 };
 
@@ -74,7 +75,7 @@ describe("omniboxSection", () => {
     });
   });
 
-  it("shows a matched Biername", () => {
+  it("notes a guessed result and shows a matched Biername", () => {
     const paula: ResultItem = {
       id: "paula",
       title: "Paula Weber",
@@ -83,6 +84,7 @@ describe("omniboxSection", () => {
         { type: "text", value: "Bursch", highlights: [] },
       ],
       highlights: [[6, 11]],
+      isGuess: true,
       href: "/member/m-1",
     };
     expect(
@@ -110,7 +112,28 @@ describe("omniboxSection", () => {
           details: [{ text: "Fuxmajor", highlights: [[0, 3]] }, "Bursch"],
         },
       ],
+      note: "Ähnlich geschrieben oder gesprochen",
     });
+  });
+
+  it("joins the guess note to the note that a kind could not be searched", () => {
+    expect(
+      omniboxSection(
+        {
+          kind: "kind",
+          of: "file",
+          total: 1,
+          items: [{ ...SENIOR, isGuess: true }],
+          allHref: null,
+          isUnavailable: true,
+        },
+        messages,
+        day,
+        count,
+      ).note,
+    ).toBe(
+      "Konnte gerade nicht durchsucht werden. · Ähnlich geschrieben oder gesprochen",
+    );
   });
 
   it("names related results after the best one", () => {
