@@ -70,18 +70,18 @@ merges the results.
     host.
 -   Related Chargen of the best member need a second round trip.
 
-### Option 2: A Search feature with sources provided by `app`
+### Option 2: An Omnisearch feature with sources provided by `app`
 
-A new feature `Search` owns the operation `search.query`. Its domain
-declares an extension `SearchSource`; `app` implements one source per
-kind on top of the feature facades.
+A new feature `Omnisearch` owns the operation `omnisearch.query`. Its
+domain declares an extension `SearchSource`; `app` implements one
+source per kind on top of the feature facades.
 
 **Advantages:**
 
 -   One request per refresh.
 -   Follows the existing pattern of extensions implemented in `app`,
     such as `MemberFieldProvider` by `KartellverbandMemberFields`.
--   Features stay independent; `Search` knows only the interface.
+-   Features stay independent; `Omnisearch` knows only the interface.
 
 **Disadvantages:**
 
@@ -89,7 +89,7 @@ kind on top of the feature facades.
 
 ### Option 3: An operation owned by `app`
 
-`app` registers `search.query` itself and calls the facades directly.
+`app` registers `omnisearch.query` itself and calls the facades directly.
 
 **Advantages:**
 
@@ -122,10 +122,10 @@ views.
 -   Filtering in the views moves from the browser to these operations,
     since matching (ADR 044) exists only in the backend.
 
-### The Search feature combines them
+### The Omnisearch feature combines them
 
--   The feature `Search` owns `POST /api/v1/search.query`. The request
-    holds the criteria per kind and the kinds to search (ADR 042); the
+-   The feature `Omnisearch` owns `POST /api/v1/omnisearch.query`. The
+    request holds the criteria per kind and the kinds to search (ADR 042); the
     response holds the best match, the results per kind up to the
     limits of PRD 011, the count per kind, and related results.
 -   Its domain declares the extension `SearchSource`. A source names
@@ -138,12 +138,15 @@ views.
 -   The Chargen source returns related results for a member: their
     latest Chargen und Ämter, through the Semesters facade, in the same
     process (ADR 024).
--   `Search` picks the best match by score, cuts each kind to its limit,
-    and asks for related results of the best match.
+-   `Omnisearch` picks the best match by score, cuts each kind to its
+    limit, and asks for related results of the best match. Recency only
+    breaks ties within one kind; equal matches of different kinds rank
+    in the order of the kinds of PRD 011, so a member found by name
+    ranks before their Chargen.
 
 ### Permissions and failures
 
--   `search.query` needs a session and no permission of its own. Each
+-   `omnisearch.query` needs a session and no permission of its own. Each
     source returns only what the caller may see through its feature.
 -   A kind the caller may not see at all, such as Chargen without
     `semesters.view`, comes back empty, not denied, so the response does
@@ -153,14 +156,15 @@ views.
 -   A source that fails, such as on a database error, marks its kind as
     unavailable in the response; the other kinds still answer.
 -   A filter that a source does not understand, which the frontend
-    would have refused, is a `422` with the code
-    `search.unknownFilter`.
+    would have refused, is a `422` with the business error code
+    `UnknownFilter` of `OmnisearchErrorCode` (ADR 032).
 
 ### The frontend
 
--   A frontend feature `search` holds the gateway for `search.query`
-    and the omnibox. `app` places the omnibox in the shell and turns a
-    result's kind and id into the address of its page.
+-   A frontend feature `omnisearch` holds the gateway for
+    `omnisearch.query` and the omnibox. `app` places the omnibox in the
+    shell and turns a result's kind and id into the address of its
+    page.
 -   The omnibox sends a query after 250 ms without typing, only from two
     characters on, keeps at most one request open, and keeps results of
     earlier queries in the query cache, so going back sends nothing.
@@ -182,7 +186,7 @@ same facade method, so they cannot disagree.
 -   One request per refresh of the global search.
 -   Permission checks stay in the features.
 -   A new kind of result is one more source in `app` and one facade
-    method, without changing `Search`.
+    method, without changing `Omnisearch`.
 
 ### Negative Consequences / Trade-offs
 
@@ -198,23 +202,38 @@ same facade method, so they cannot disagree.
 
 ## Implementation Notes
 
--   `Search` follows the three layers of every feature; its DataAccess
-    layer stays empty.
+-   The feature is named `Omnisearch`, not `Search`: the design system
+    must not use a feature's name (ARCH-22), and it has components such
+    as its search field and search trigger. The operation and the
+    frontend feature follow the name.
+-   `Omnisearch` has the Presentation and Domain layers of a feature;
+    it stores nothing and has no DataAccess layer.
 -   Sources are registered in the composition like other extensions.
--   The architecture rules already forbid `Search` from importing other
-    features; the sources live in `App/Workflows`.
--   `search.query` runs every source to the end. Stopping early when a
-    time budget is used up, and marking the remaining kinds unavailable,
+-   The architecture rules already forbid `Omnisearch` from importing
+    other features; the sources live in `App/Workflows`.
+-   A source searches one kind with one criteria. `Omnisearch` runs OR
+    groups one by one, combines their results by what they open,
+    keeping the better score, and answers as total the larger of the
+    largest total of a group and the number of combined results, since
+    the overlap is not counted.
+-   A result's details are data, not text: a text such as a name, a
+    day, a period, or a flag such as discharged. The app formats them
+    in the user's language.
+-   Related Chargen und Ämter come from `positionsOfMember` of the
+    Semesters facade and appear only for callers with `semesters.view`,
+    like the Chargen kind itself.
+-   `omnisearch.query` runs every source to the end. Stopping early
+    when a time budget is used up, and marking the remaining kinds unavailable,
     is the planned next step if the measurements of ADR 045 show that
     the slowest kind keeps the search above its budget.
--   Response times of `search.query` are measured as planned in
+-   Response times of `omnisearch.query` are measured as planned in
     [ADR 045](./045_performance_measurement.md), with a budget of
     300 ms for 95% of requests.
 
 ## Security Considerations
 
-Each source applies its feature's permissions, so `search.query` cannot
-show more than the feature's own pages. Empty kinds instead of denials
+Each source applies its feature's permissions, so `omnisearch.query`
+cannot show more than the feature's own pages. Empty kinds instead of denials
 avoid revealing which permissions a caller lacks; counts include only
 visible records. Response times may differ slightly with hidden
 records; this is accepted as in ADR 039. Criteria are validated as
@@ -234,6 +253,18 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Name the feature        Project stakeholders
+                          `Omnisearch` and the
+                          operation
+                          `omnisearch.query`,
+                          since ARCH-22 keeps
+                          feature names out of
+                          the design system;
+                          integer error code;
+                          ranking across kinds,
+                          OR groups, and details
+                          as data
+
   2026-12-23              Run every source to     Project stakeholders
                           the end; an early stop
                           is the next step
