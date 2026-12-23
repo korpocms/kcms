@@ -8,6 +8,9 @@ use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
+use Kcms\Features\Access\Presentation\Api\Controllers\DevicesCreateController;
+use Kcms\Features\Access\Presentation\Api\Controllers\DevicesListController;
+use Kcms\Features\Access\Presentation\Api\Controllers\DevicesRevokeController;
 use Kcms\Features\Access\Presentation\Api\Controllers\GroupPermissionsGetController;
 use Kcms\Features\Access\Presentation\Api\Controllers\GroupPermissionsSetController;
 use Kcms\Features\Access\Presentation\Api\Controllers\LoginController;
@@ -51,5 +54,8 @@ final readonly class AccessApiEntry implements ApiRoutes
         $operations->register('v1/access.passwordLink.use', fn (): OperationHandler => new PasswordLinkUseController($this->access));
         $operations->register('v1/access.groupPermissions.get', fn (): OperationHandler => new GroupPermissionsGetController($this->access));
         $operations->register('v1/access.groupPermissions.set', fn (): OperationHandler => new GroupPermissionsSetController($this->access));
+        $operations->register('v1/access.devices.list', fn (): OperationHandler => new DevicesListController($this->access));
+        $operations->register('v1/access.devices.create', fn (): OperationHandler => new DevicesCreateController($this->access));
+        $operations->register('v1/access.devices.revoke', fn (): OperationHandler => new DevicesRevokeController($this->access));
     }
 }

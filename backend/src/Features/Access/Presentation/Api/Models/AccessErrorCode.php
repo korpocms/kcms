@@ -23,4 +23,7 @@ enum AccessErrorCode: int
     case AccountHasPassword = 10;
     case AccountBlocked = 11;
     case NoMember = 12;
+    case InvalidDeviceName = 13;
+    case TooManyDevices = 14;
+    case UnknownDevice = 15;
 }

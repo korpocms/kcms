@@ -496,6 +496,111 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.devices.list:
+    post:
+      operationId: v1/access.devices.list
+      summary: List the caller's devices.
+      description: >-
+        The devices of the caller's account that sync contacts (ADR 046),
+        newest first, without revoked ones. Needs a session and no
+        permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NeedsSession"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/access.devices.create:
+    post:
+      operationId: v1/access.devices.create
+      summary: Add a device.
+      description: >-
+        Adds a device to the caller's account and returns the password that
+        its contacts app logs in with (ADR 046), once: only its hash is
+        stored. Needs a session and no permission; a device gets no more
+        than its account may see.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDevice"
+      responses:
+        "200":
+          description: The device and its password.
+          headers:
+            Cache-Control:
+              description: Always no-store, because the response holds a password.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedDevice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NeedsSession"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode InvalidDeviceName: the name has not 1 to 100
+            characters. TooManyDevices: the account already has 10 devices.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/access.devices.revoke:
+    post:
+      operationId: v1/access.devices.revoke
+      summary: Revoke a device.
+      description: >-
+        Ends the access of one of the caller's devices. For 90 days its app
+        still gets an empty address book, so it removes the contacts; then
+        the password is unknown (ADR 046). Needs a session and no
+        permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceReference"
+      responses:
+        "200":
+          description: The devices after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NeedsSession"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: >-
+            AccessErrorCode UnknownDevice: the account has no device with
+            this ID, or it is revoked already.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
 components:
   securitySchemes:
     sessionCookie:
@@ -531,6 +636,12 @@ components:
         application/problem+json:
           schema:
             $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    NeedsSession:
+      description: The operation needs a session.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   schemas:
     AccessErrorCode:
       type: integer
@@ -548,6 +659,9 @@ components:
         - 10
         - 11
         - 12
+        - 13
+        - 14
+        - 15
       x-enum-varnames:
         - InvalidCredentials
         - UnknownUser
@@ -561,6 +675,9 @@ components:
         - AccountHasPassword
         - AccountBlocked
         - NoMember
+        - InvalidDeviceName
+        - TooManyDevices
+        - UnknownDevice
     Session:
       type: object
       description: The caller of the request.
@@ -972,5 +1089,87 @@ components:
           maxLength: 1024
       required:
         - token
+        - password
+      additionalProperties: false
+    DeviceReference:
+      type: object
+      description: A device of the caller.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - id
+      additionalProperties: false
+    NewDevice:
+      type: object
+      description: The device to add.
+      properties:
+        name:
+          type: string
+          description: >-
+            What the member calls it, such as "iPhone". Surrounding spaces
+            are dropped; 1 to 100 characters remain.
+          maxLength: 200
+      required:
+        - name
+      additionalProperties: false
+    DeviceList:
+      type: object
+      description: The caller's devices, newest first.
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+      required:
+        - devices
+      additionalProperties: false
+    Device:
+      type: object
+      description: A device that syncs contacts with a password of its own.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was added, in UTC.
+        lastUsedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: >-
+            When it last logged in, in UTC, up to 15 minutes late; null if
+            it never did.
+      required:
+        - id
+        - name
+        - createdAt
+        - lastUsedAt
+      additionalProperties: false
+    CreatedDevice:
+      type: object
+      description: A device that was just added, with what its app asks for.
+      properties:
+        device:
+          $ref: "#/components/schemas/Device"
+        username:
+          type: string
+          description: >-
+            The e-mail address of the account. Apps ask for a username; the
+            server does not check it.
+        password:
+          type: string
+          description: >-
+            The password of the device in six groups of four characters. It
+            is never shown again.
+      required:
+        - device
+        - username
         - password
       additionalProperties: false
