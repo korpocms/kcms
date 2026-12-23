@@ -11,12 +11,10 @@ import {
 } from "../../../../core/search-query/public-api/view-query";
 import type {
   AssignmentPage,
-  FoundAssignment,
   SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
   ChargenColumn,
-  ChargenRow,
   ChargenState,
   ChargenTableState,
 } from "../views/chargen-view";
@@ -25,6 +23,8 @@ import {
   type AssignmentCriteria,
   assignmentCriteriaOf,
   assignmentSortOf,
+  chargenRowOf,
+  rowIdOf,
   dischargedChoiceOf,
   narrowsAssignments,
   typeChoiceOf,
@@ -34,6 +34,7 @@ import {
   withoutFilters,
 } from "./assignment-search";
 import { assignmentSearchQuery } from "./semester-queries";
+import { guessesOf } from "./semester-search";
 import type { QueryChange } from "./use-semesters-view-model";
 
 /**
@@ -198,47 +199,10 @@ function tableState(
   }
   return {
     kind: "loaded",
-    rows: assignments.map(row),
+    rows: assignments.map(chargenRowOf),
+    guesses: guessesOf(assignments),
     total: loaded.at(-1)?.total ?? assignments.length,
     more: moreOf(pages),
-  };
-}
-
-/** A row's ID: who held which position in which semester. */
-function rowIdOf(assignment: FoundAssignment): string {
-  return `${assignment.semesterId}|${assignment.positionId}|${assignment.memberId}`;
-}
-
-function row(assignment: FoundAssignment): ChargenRow {
-  const highlights = assignment.highlights;
-  return {
-    id: rowIdOf(assignment),
-    semester: {
-      name: assignment.semesterName,
-      highlights: highlights.semesterName,
-    },
-    position: {
-      name: assignment.positionName,
-      abbreviation:
-        assignment.abbreviation === null
-          ? { kind: "none" }
-          : { kind: "abbreviation", text: assignment.abbreviation },
-      highlights: highlights.positionName,
-    },
-    member:
-      assignment.memberName === ""
-        ? { kind: "unknown" }
-        : {
-            kind: "known",
-            id: assignment.memberId,
-            name: assignment.memberName,
-            highlights: highlights.memberName,
-          },
-    discharged: !assignment.isCharge
-      ? "office"
-      : assignment.isDischarged
-        ? "yes"
-        : "no",
   };
 }
 

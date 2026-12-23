@@ -10,8 +10,10 @@ import {
 } from "../../../../core/search-query/public-api/search-query";
 import type {
   AssignmentSearch,
+  FoundAssignment,
   NameFilter,
 } from "../../domain/public-api/semesters-facade";
+import type { ChargenRow } from "../views/chargen-view";
 
 /** An assignment search without its page. */
 export type AssignmentCriteria = Omit<AssignmentSearch, "offset" | "limit">;
@@ -268,4 +270,48 @@ export function withAssignmentSort(text: string, sort: AssignmentSort): string {
 /** The query without the keywords of the filter menu, for its reset. */
 export function withoutFilters(text: string): string {
   return withKeyword(withKeyword(text, "type", null), "discharged", null);
+}
+
+/** A row's ID: who held which position in which semester. */
+export function rowIdOf(assignment: FoundAssignment): string {
+  return `${assignment.semesterId}|${assignment.positionId}|${assignment.memberId}`;
+}
+
+/**
+ * A row of the table for an assignment found, with the parts of each
+ * name that matched, in the guess look when the names only resemble the
+ * words.
+ */
+export function chargenRowOf(assignment: FoundAssignment): ChargenRow {
+  const highlights = assignment.highlights;
+  return {
+    id: rowIdOf(assignment),
+    look: assignment.guessed ? "guess" : "match",
+    semester: {
+      name: assignment.semesterName,
+      highlights: highlights.semesterName,
+    },
+    position: {
+      name: assignment.positionName,
+      abbreviation:
+        assignment.abbreviation === null
+          ? { kind: "none" }
+          : { kind: "abbreviation", text: assignment.abbreviation },
+      highlights: highlights.positionName,
+    },
+    member:
+      assignment.memberName === ""
+        ? { kind: "unknown" }
+        : {
+            kind: "known",
+            id: assignment.memberId,
+            name: assignment.memberName,
+            highlights: highlights.memberName,
+          },
+    discharged: !assignment.isCharge
+      ? "office"
+      : assignment.isDischarged
+        ? "yes"
+        : "no",
+  };
 }

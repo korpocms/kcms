@@ -6,6 +6,7 @@ import {
 import {
   assignmentCriteriaOf,
   assignmentSortOf,
+  chargenRowOf,
   dischargedChoiceOf,
   narrowsAssignments,
   typeChoiceOf,
@@ -177,5 +178,51 @@ describe("withoutFilters", () => {
     expect(
       withoutFilters("typ:charge Senior dechargiert:ja sort:mitglied"),
     ).toBe("Senior sort:mitglied");
+  });
+});
+
+describe("chargenRowOf", () => {
+  const assignment = {
+    semesterId: "sem-1",
+    semesterName: "SS 2026",
+    startsOn: "2026-04-01",
+    positionId: "p-4",
+    positionName: "Kassenwart",
+    abbreviation: null,
+    isCharge: false,
+    memberId: "m-1",
+    memberName: "Max Muster",
+    isDischarged: false,
+    guessed: false,
+    highlights: {
+      positionName: [[0, 10] as const],
+      semesterName: [],
+      memberName: [],
+    },
+  };
+
+  it("shows a match in the match look", () => {
+    expect(chargenRowOf(assignment)).toEqual({
+      id: "sem-1|p-4|m-1",
+      look: "match",
+      semester: { name: "SS 2026", highlights: [] },
+      position: {
+        name: "Kassenwart",
+        abbreviation: { kind: "none" },
+        highlights: [[0, 10]],
+      },
+      member: { kind: "known", id: "m-1", name: "Max Muster", highlights: [] },
+      discharged: "office",
+    });
+  });
+
+  it("shows a guess in the guess look", () => {
+    expect(chargenRowOf({ ...assignment, guessed: true }).look).toBe("guess");
+  });
+
+  it("shows a member who is gone as unknown", () => {
+    expect(chargenRowOf({ ...assignment, memberName: "" }).member).toEqual({
+      kind: "unknown",
+    });
   });
 });
