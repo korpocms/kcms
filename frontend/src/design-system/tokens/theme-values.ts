@@ -68,6 +68,12 @@ export type ThemeValues = {
     readonly focusRing: string;
     /** The translucent backdrop behind a dialog or side panel. */
     readonly scrim: string;
+    /**
+     * The dark squares of a QR code and the light area behind them. They
+     * are the same in every theme: many scanners fail on inverted codes.
+     */
+    readonly qrModule: string;
+    readonly qrBackground: string;
   };
   /** The colours of the marks of charts (chart-colors.ts). */
   readonly chart: ChartColorValues;
@@ -162,6 +168,8 @@ export type ThemeValues = {
      * place; labels that do not fit, such as long row names, are cut.
      */
     readonly plotAxis: string;
+    /** The width of a QR code, large enough to scan it from a screen. */
+    readonly qrCode: string;
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -263,6 +271,7 @@ export const themeIndependentValues: Omit<
     plot: size[240],
     plotRow: size[32],
     plotAxis: size[96],
+    qrCode: size[240],
     page: { minHeight: viewport.fullHeight },
   },
   motion: {

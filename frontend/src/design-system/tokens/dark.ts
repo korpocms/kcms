@@ -49,6 +49,8 @@ export const dark: ThemeValues = {
     onWarningContainer: amber[200],
     focusRing: purple[300],
     scrim: scrim.strong,
+    qrModule: neutral[950],
+    qrBackground: neutral[0],
   },
   chart: chartColorsDark,
   shadow: {

@@ -49,6 +49,8 @@ export const vars = createThemeContract({
     onWarningContainer: null,
     focusRing: null,
     scrim: null,
+    qrModule: null,
+    qrBackground: null,
   },
   chart: {
     series1: null,
@@ -94,6 +96,7 @@ export const vars = createThemeContract({
     plot: null,
     plotRow: null,
     plotAxis: null,
+    qrCode: null,
     page: { minHeight: null },
   },
   motion: {
