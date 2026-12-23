@@ -141,10 +141,11 @@ depends on the kind:
 - Text in quotes is a phrase and matches only these words in this
   order.
 
-When exact matching finds little, the search adds guesses that tolerate
-typos, such as Domenik Weber for `Domnik Webr`. Members are also found
+When exact matching finds nothing, the search offers guesses that
+tolerate typos, such as Domenik Weber for `Domnik Webr`. Members are also found
 by how their name sounds, so `Mayer` finds Meier, Maier, and Meyer.
-Phrases are never guessed.
+Phrases are never guessed. A search that finds anything exactly shows
+no guesses, so a list never mixes certain and uncertain results.
 
 - A guess underlines the guessed part with a dotted line instead of the
   tint of a match.

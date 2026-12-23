@@ -17,9 +17,9 @@ use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 /**
  * Searches semesters by name and dates (PRD 011, ADR 044). SQL filters;
  * the scores and highlights come from WordMatch. Sorted by relevance,
- * only the newest RELEVANCE_ROWS matches are ranked. When fewer than
- * GUESS_BELOW semesters match and the query has no phrase, names close
- * to the words are added as guesses.
+ * only the newest RELEVANCE_ROWS matches are ranked. When no semester
+ * matches and the query has no phrase, names close to the words are
+ * offered as guesses.
  */
 final readonly class SemesterSearch
 {
@@ -27,7 +27,7 @@ final readonly class SemesterSearch
     public const int RELEVANCE_ROWS = 200;
 
     /** Fewer matches than this add guesses (ADR 044). */
-    public const int GUESS_BELOW = 3;
+    public const int GUESS_BELOW = 1;
 
     /** The largest page. */
     public const int MAX_LIMIT = 100;

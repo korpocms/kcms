@@ -142,7 +142,7 @@ final class FilesFacade implements GroupGrants
      * principal may read along their whole path: all of them for a
      * manager (PRD 011, ADR 044). By relevance it ranks the newest 200
      * matches, a match through the folders on the path below one in the
-     * name, and adds guesses when fewer than 3 match; sorted by a field it
+     * name, and offers guesses when nothing matches; sorted by a field it
      * pages through every match.
      */
     #[Unprotected]

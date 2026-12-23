@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Search the people of the association.
-     * @description A page of the people whose first name, last name, or nickname contain every word and phrase and none of the excluded ones, ignoring case and accents, filtered by their status today and sorted by relevance, name, or status (PRD 011). With fewer than three matches, words without a phrase also find guesses by spelling and sound. Needs a session; those who left or died by today are included only with members.view.
+     * @description A page of the people whose first name, last name, or nickname contain every word and phrase and none of the excluded ones, ignoring case and accents, filtered by their status today and sorted by relevance, name, or status (PRD 011). Without any match, words without a phrase find guesses by spelling and sound. Needs a session; those who left or died by today are included only with members.view.
      */
     readonly post: operations["v1/members.search"];
     readonly delete?: never;

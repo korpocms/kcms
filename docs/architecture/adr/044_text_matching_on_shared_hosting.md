@@ -119,7 +119,9 @@ all kinds match and score alike:
     spelling, since `LIKE` does not equate them.
 -   **Edit distance** on normalized text, with a threshold by word
     length: none up to 4 letters, 1 up to 8, 2 beyond.
--   **Kölner Phonetik** for person names.
+-   **Kölner Phonetik** for person names, only for words whose code
+    has at least two consonant sounds: shorter codes, such as `06` for
+    Jonny, Heini, and Anna, would call too many names alike.
 -   **The scoring scale**, shared by all kinds, from best to worst: the
     whole text equals the query; every word starts a word; every word
     occurs inside a word; a file matches only through its folders; a
@@ -140,7 +142,7 @@ all kinds match and score alike:
     computes their highlights, so scoring is written once instead of in
     every feature's SQL. The views of a kind, sorted by a field, sort
     and page in SQL instead and score nothing.
-2.  **Guess pass:** only when the SQL pass finds fewer than 3 results
+2.  **Guess pass:** only when the SQL pass finds no result
     and the query has no phrase. The feature loads the normalized names
     of its kind and compares them by edit distance and, for members,
     Kölner Phonetik. For files it loads only the names of the newest
@@ -258,6 +260,11 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Guess only when nothing Project stakeholders
+                          matches; no sound match
+                          on codes with fewer
+                          than two consonants
+
   2026-12-23              WordMatch returns       Project stakeholders
                           highlights for every
                           field; search answers

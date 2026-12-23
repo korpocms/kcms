@@ -41,7 +41,7 @@ use Psr\Log\LoggerInterface;
  * the name or a folder name on the path, plus the filters. For relevance
  * it fetches the newest 200 matches and scores them here; a file found
  * only through its folders ranks below one whose own name matches. When
- * fewer than 3 match and there is no phrase, it guesses among the names
+ * nothing matches and there is no phrase, it guesses among the names
  * of the newest files. Sorted by a field, it sorts and pages in SQL.
  */
 final readonly class FileSearch
@@ -52,8 +52,8 @@ final readonly class FileSearch
     /** How many newest names the guess pass compares (ADR 044). */
     public const int GUESS_NAMES = 5000;
 
-    /** Below this many matches, the guess pass runs. */
-    private const int FEW_MATCHES = 3;
+    /** Below this many matches, the guess pass runs: only when nothing matches. */
+    private const int FEW_MATCHES = 1;
 
     private const string UNKNOWN_PERSON = 'Unbekannt';
 

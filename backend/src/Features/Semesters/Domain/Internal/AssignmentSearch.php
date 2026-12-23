@@ -36,9 +36,9 @@ use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
  *
  * SQL filters; the scores and highlights come from WordMatch. Sorted by
  * relevance, only the newest RELEVANCE_ROWS matches are ranked; sorted by
- * member, only the newest MEMBER_ROWS. When fewer than GUESS_BELOW
- * assignments match and the query has no phrase, close names are added
- * as guesses; member names also by how they sound.
+ * member, only the newest MEMBER_ROWS. When no assignment matches and
+ * the query has no phrase, close names are offered as guesses; member
+ * names also by how they sound.
  */
 final readonly class AssignmentSearch
 {
@@ -49,7 +49,7 @@ final readonly class AssignmentSearch
     private const int MEMBER_ROWS = 5000;
 
     /** Fewer matches than this add guesses (ADR 044). */
-    private const int GUESS_BELOW = 3;
+    private const int GUESS_BELOW = 1;
 
     /** The most assignments the guess pass compares, newest first. */
     private const int GUESS_CANDIDATES = 1000;

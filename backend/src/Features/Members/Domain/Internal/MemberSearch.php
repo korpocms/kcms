@@ -24,8 +24,8 @@ use Kcms\Features\Members\Domain\Ports\StatusesFailure as StoreStatusesFailure;
  * Finds members by their names and nickname (PRD 011, ADR 044).
  *
  * The database filters with `LIKE`; how well a member matches, and what
- * to highlight, is computed here. When fewer than three members match
- * and the query has words but no phrase, guesses by edit distance and
+ * to highlight, is computed here. When no member matches and the
+ * query has words but no phrase, guesses by edit distance and
  * Kölner Phonetik are added from the names of every member the caller
  * may see.
  *
@@ -38,7 +38,7 @@ final readonly class MemberSearch
     public const int MAX_ROWS = 200;
 
     /** Fewer exact matches than this add guesses. */
-    private const int GUESS_BELOW = 3;
+    private const int GUESS_BELOW = 1;
 
     /** The status names that mean "without a status" unless a status has that name. */
     private const array NO_STATUS = ['keiner', 'none'];

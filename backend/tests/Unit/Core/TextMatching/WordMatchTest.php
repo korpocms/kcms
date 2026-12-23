@@ -182,6 +182,12 @@ final class WordMatchTest extends TestCase
         self::assertSame(1, $match->distance);
     }
 
+    public function testASoundCodeWithOneConsonantGuessesNothing(): void
+    {
+        self::assertNull(WordMatch::guess(['Heiner Niehaus', 'Heini'], ['jonny'], phonetic: true));
+        self::assertNull(WordMatch::guess(['Anna Vogt'], ['jonny'], phonetic: true));
+    }
+
     public function testAMatchGivesItsScore(): void
     {
         $match = WordMatch::guess(['Max Müller'], ['Müler']);

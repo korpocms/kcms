@@ -181,7 +181,7 @@ final readonly class WordMatch
     {
         $allowed = EditDistance::allowed($word);
         $length = mb_strlen($word, 'UTF-8');
-        $code = $phonetic ? KoelnerPhonetik::code($word) : '';
+        $code = $phonetic ? self::distinctiveCode($word) : '';
         $best = null;
         foreach ($fieldWords as $field => $candidates) {
             foreach ($candidates as $index => $candidate) {
@@ -198,6 +198,18 @@ final readonly class WordMatch
         }
 
         return $best;
+    }
+
+    /**
+     * The word's sound code, or '' when it has fewer than two consonant
+     * sounds: short codes such as "06" for Jonny, Heini, and Anna say too
+     * little to call two names alike.
+     */
+    private static function distinctiveCode(string $word): string
+    {
+        $code = KoelnerPhonetik::code($word);
+
+        return strlen(str_replace('0', '', $code)) < 2 ? '' : $code;
     }
 
     private static function distance(string $word, int $length, string $candidate): int

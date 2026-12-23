@@ -108,14 +108,14 @@ final class MemberSearchTest extends TestCase
         self::assertSame(['m-2'], self::ids($sound), 'Maier and Meyer sound alike.');
     }
 
-    public function testGuessesFollowTheExactMatches(): void
+    public function testAnExactMatchLeavesNoRoomForGuesses(): void
     {
         $names = [self::member('m-1', 'Anna', 'Weber'), self::member('m-2', 'Ben', 'Schulz'), self::member('m-3', 'Cara', 'Wiber')];
 
         $found = $this->search([self::member('m-1', 'Anna', 'Weber')], ['Weber'], names: $names, order: MemberOrder::Relevance);
 
-        self::assertSame(['m-1', 'm-3'], self::ids($found), 'Anna Weber is not guessed again.');
-        self::assertSame(2, $found->total);
+        self::assertSame(['m-1'], self::ids($found), 'Cara Wiber is only a guess.');
+        self::assertSame(1, $found->total);
     }
 
     public function testPhrasesAreNeverGuessed(): void

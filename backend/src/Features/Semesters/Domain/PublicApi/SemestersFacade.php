@@ -151,8 +151,8 @@ final class SemestersFacade
      * first and ties go to the newer semester; only the newest 200 matches
      * are ranked (ADR 044). Without words it sorts like the Semester sort,
      * newest first. The Member sort orders the newest 5000 matches. When
-     * fewer than 3 assignments match and the query has no phrase, names
-     * close to the words are added as guesses, member names also by how
+     * no assignment matches and the query has no phrase, names close to
+     * the words are offered as guesses, member names also by how
      * they sound.
      */
     #[\NoDiscard]
