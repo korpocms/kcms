@@ -17,8 +17,7 @@
 ## Context
 
 PRD 011 asks search to match words as the start of a word, ignoring
-case and accents; to treat a hyphen as a word boundary; to ignore
-academic titles in member names; to match a file through the folders on
+case and accents; to treat a hyphen as a word boundary; to match a file through the folders on
 its path; to add guesses that tolerate typos; and to find members by
 how their name sounds (Meier, Maier, Mayer, Meyer). Results of
 different kinds are ranked against each other to pick the best match
@@ -110,8 +109,9 @@ A backend core module `TextMatching` holds what every feature needs, so
 all kinds match and score alike:
 
 -   **Normalization:** lowercase, accents folded, `ß` as `ss`, hyphens
-    and underscores as word boundaries, and, for person names, academic
-    titles such as `Dr.` and `Prof.` removed.
+    and underscores as word boundaries. Academic titles are not handled:
+    members have none yet, and they are to be modelled in member
+    administration first.
 -   **`LIKE` patterns:** for a word, the patterns for "starts the text"
     and "starts a word inside the text", with `%`, `_`, and `\` escaped.
     A word containing `ss` or `ß` also gets the pattern of the other
@@ -216,8 +216,7 @@ guesses stay in the request and are not cached.
 
 ## Open Questions
 
--   [ ] Which academic titles besides `Dr.` and `Prof.` are removed, and
-    is the list a constant or a setting?
+None at the moment.
 
 ## References
 
@@ -230,6 +229,10 @@ guesses stay in the request and are not cached.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Leave academic titles   Project stakeholders
+                          out until members have
+                          them
+
   2026-12-23              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

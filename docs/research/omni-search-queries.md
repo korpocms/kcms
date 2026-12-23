@@ -106,7 +106,7 @@ searched as text, even if that finds nothing.
 
 | Kind | Free text matches |
 |---|---|
-| Members | first and last name, Biername; academic titles such as `Dr.` and `Prof.` in the query are ignored |
+| Members | first and last name, Biername |
 | Semesters | name |
 | Chargen and Ämter | member name, position name and Kürzel, semester name |
 | Files and folders | name, and below it the names of the folders on its path |
@@ -522,8 +522,6 @@ inclusive ranges.
 | `von Bülow` | Text; only `von:` with a colon is the uploader filter |
 | `von:Bülow` | Files uploaded by Bülow; the filter chip "hochgeladen von: Bülow" shows how the query was read |
 | `Cerevis` (a Biername) | The member with that Biername |
-| `Dr. Weber` | Member Weber; academic titles are ignored for members |
-| `Prof. Dr. Weber` | Same as above |
 | `semester:"SS 2025"` | Matches the semester name |
 | `TYP:DATEI Protokoll` | Same as `typ:datei Protokoll` |
 | `charge:XX` | Consenior; a Kürzel matches exactly but ignores case |
@@ -549,6 +547,9 @@ so it reveals nothing either.
   summer: 1 June). Until then, `semester:` matches the name.
 - **Status at a date:** `status:` with a date, such as "who was a Fux
   in 2020".
+- **Academic titles:** `Dr. Weber` finds Weber once members have an
+  academic title. Members have none yet; the title has to be modelled
+  in member administration first.
 
 ## Open Questions
 

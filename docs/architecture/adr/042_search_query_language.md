@@ -198,7 +198,9 @@ is every grammar change made twice.
 -   The catalogue is a TypeScript constant, not a generated file; it has
     no backend counterpart.
 -   Date resolution needs "today" in the instance's time zone, not the
-    browser's (open question).
+    browser's. The session the app loads at startup carries the
+    instance's time zone, such as `Europe/Berlin`; the parser takes it
+    from there and sends no request of its own.
 -   Generated TypeScript types of the criteria come from the OpenAPI
     spec as for every request (ADR 029); the parser produces values of
     those types.
@@ -214,9 +216,7 @@ backend, which only sees criteria.
 
 ## Open Questions
 
--   [ ] How does the frontend learn the instance's time zone for
-    `heute` and date resolution: from the session, or a setting the app
-    already loads?
+None at the moment.
 
 ## References
 
@@ -229,6 +229,9 @@ backend, which only sees criteria.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Take the time zone for  Project stakeholders
+                          dates from the session
+
   2026-12-23              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

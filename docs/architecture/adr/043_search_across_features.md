@@ -203,6 +203,10 @@ same facade method, so they cannot disagree.
 -   Sources are registered in the composition like other extensions.
 -   The architecture rules already forbid `Search` from importing other
     features; the sources live in `App/Workflows`.
+-   `search.query` runs every source to the end. Stopping early when a
+    time budget is used up, and marking the remaining kinds unavailable,
+    is the planned next step if the measurements of ADR 045 show that
+    the slowest kind keeps the search above its budget.
 -   Response times of `search.query` are measured as planned in
     [ADR 045](./045_performance_measurement.md), with a budget of
     300 ms for 95% of requests.
@@ -218,8 +222,7 @@ described in ADR 042.
 
 ## Open Questions
 
--   [ ] Should `search.query` run sources in a fixed order and stop
-    early when a time budget is used up, marking the rest unavailable?
+None at the moment.
 
 ## References
 
@@ -231,6 +234,10 @@ described in ADR 042.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Run every source to     Project stakeholders
+                          the end; an early stop
+                          is the next step
+
   2026-12-23              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

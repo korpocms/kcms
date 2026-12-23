@@ -32,7 +32,16 @@ at with the same words.
 
 ## Success
 
-Not yet agreed.
+- `search.query` answers within 300 ms for 95% of requests
+  (ADR 045).
+- Every example in the research note
+  [Omni Search Queries](../research/omni-search-queries.md) returns its
+  expected result in the tests.
+- After one semester, the hourly request counts of ADR 045 show that
+  the search is used.
+
+KCMS does not track what people search for, so success is not measured
+by individual searches.
 
 ## Proposed Solution
 
@@ -94,8 +103,12 @@ anzeigen" link that opens the view of that kind with the same query:
 | Chargen und Ämter | the new table of Chargen und Ämter |
 | Dateien und Ordner | the file explorer |
 
-Open: where the entry to the global search sits in the shell, its
-keyboard shortcut, and how it looks on a phone.
+On a computer, a search field sits in the sidebar of the shell,
+between the name of the association and the navigation, and shows its
+shortcut. Choosing it opens the global search over the current page.
+`⌘K` on a Mac and `Strg+K` elsewhere open it from anywhere, and so does
+`/` while no text field has the focus. On a phone, a search button in
+the top bar opens the global search over the whole screen.
 
 ### A table lists every Charge and Amt
 
@@ -123,7 +136,6 @@ depends on the kind:
 
 - A file whose own name matches ranks above one that matches only
   through its folders.
-- Academic titles such as `Dr.` and `Prof.` are ignored for members.
 - A hyphen inside a word is a word boundary: `Lüdenscheidt` finds
   Müller-Lüdenscheidt.
 - Text in quotes is a phrase and matches only these words in this
@@ -336,6 +348,8 @@ to everyone (ADR 039).
   - semester spellings such as `WS25` or `WiSe 25` that find a
     semester by its dates rather than its name
   - a member's status at a date, such as "who was a Fux in 2020"
+  - academic titles, which members do not have yet; they need to be
+    modelled in member administration first
   - end-date filters for Chargen und Ämter
   - parentheses in queries
   - recent searches, saved searches, and recently opened items
