@@ -126,9 +126,26 @@ export function ManageStatusesRoute(): ReactElement {
   );
 }
 
-/** The semesters at /app/manage/semesters. */
+/**
+ * The semesters at /app/manage/semesters, with the list's query as
+ * ?q=….
+ */
 export function ManageSemestersRoute(): ReactElement {
-  return <SemestersScreen />;
+  const query = queryOf(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  return (
+    <SemestersScreen
+      query={query}
+      globalSearchHref={globalSearchHref}
+      onQueryChange={(changed, change) => {
+        void navigate({
+          to: ".",
+          search: querySearch(changed),
+          replace: replacesHistory(change),
+        });
+      }}
+    />
+  );
 }
 
 /** The positions at /app/configuration/positions. */
