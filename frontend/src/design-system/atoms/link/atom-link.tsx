@@ -6,7 +6,8 @@ import { base, leading, roles, struck } from "./atom-link.css.ts";
 import type { LinkRole } from "./roles/link-role.ts";
 
 /**
- * A link to another page. The current page's link in a navigation tells
+ * A link to another page, labelled with a text or, such as for a name
+ * with the parts that matched a search emphasised, richer content. The current page's link in a navigation tells
  * assistive technology that it is the current page and is highlighted.
  * accessibleLabel replaces the name assistive technology reads; it must
  * contain the visible label. glyph, such as the icon of an area in a
@@ -16,7 +17,7 @@ import type { LinkRole } from "./roles/link-role.ts";
  * for something called off.
  */
 export function AtomLink(props: {
-  label: string;
+  label: ReactNode;
   href: string;
   appearance?: LinkRole;
   glyph?: IconGlyph;
