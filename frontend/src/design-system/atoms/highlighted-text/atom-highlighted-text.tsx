@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { highlight, text } from "./atom-highlighted-text.css.ts";
+import { guess, highlight, text } from "./atom-highlighted-text.css.ts";
 
 /**
  * A part of a text to emphasise: from start up to, not including, end,
@@ -12,17 +12,21 @@ export type HighlightRange = readonly [start: number, end: number];
  * in a list of results. The parts are set in a heavier weight on a tinted
  * background, so they stand out without relying on colour. The text takes
  * its font from where it is placed. Ranges may come in any order and
- * overlap; those outside the text are cut to it.
+ * overlap; those outside the text are cut to it. With look "guess", the
+ * parts matched only by a guess, such as a word spelled or sounding alike,
+ * keep the heavier weight but are underlined with dots instead of tinted.
  */
 export function AtomHighlightedText(props: {
   text: string;
   highlights: readonly HighlightRange[];
+  look?: "match" | "guess";
 }): ReactElement {
+  const markClass = props.look === "guess" ? guess : highlight;
   return (
     <span className={text}>
       {segmentsOf(props.text, props.highlights).map((segment) =>
         segment.isHighlighted ? (
-          <mark key={segment.start} className={highlight}>
+          <mark key={segment.start} className={markClass}>
             {segment.text}
           </mark>
         ) : (

@@ -17,3 +17,17 @@ export const highlight = style({
   boxDecorationBreak: "clone",
   WebkitBoxDecorationBreak: "clone",
 });
+
+// A guessed match, such as a word spelled or sounding alike, keeps the
+// heavier weight but trades the tint for a dotted underline in the accent
+// colour, so it reads as less certain without relying on colour alone.
+export const guess = style({
+  backgroundColor: "transparent",
+  color: "inherit",
+  fontWeight: vars.font.weight.title,
+  textDecorationLine: "underline",
+  textDecorationStyle: "dotted",
+  textDecorationColor: vars.color.primary,
+  textDecorationThickness: vars.border.width.strong,
+  textUnderlineOffset: vars.border.width.strong,
+});

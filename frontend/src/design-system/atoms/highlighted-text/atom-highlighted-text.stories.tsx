@@ -55,3 +55,18 @@ export const NoMatch: Story = {
     await expect(canvasElement.querySelectorAll("mark")).toHaveLength(0);
   },
 };
+
+// A guessed match is underlined with dots instead of tinted.
+export const Guess: Story = {
+  args: { text: "Domenik Weber", highlights: [[8, 13]], look: "guess" },
+  play: async ({ canvasElement }) => {
+    const marks = [...canvasElement.querySelectorAll("mark")];
+    await expect(marks.map((mark) => mark.textContent)).toEqual([
+      "Weber",
+      "Weber",
+    ]);
+    for (const mark of marks) {
+      await expect(getComputedStyle(mark).textDecorationStyle).toBe("dotted");
+    }
+  },
+};
