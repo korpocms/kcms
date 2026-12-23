@@ -76,7 +76,7 @@ final class MemberProfileTest extends DatabaseTestCase
         $connection->executeStatement('DELETE FROM kartellverband_member WHERE member_ref IN (?, ?)', [$this->own, $this->other]);
         $connection->executeStatement('DELETE FROM members_member_status WHERE member_id IN (?, ?)', [$this->own, $this->other]);
         $connection->executeStatement('DELETE FROM members_member WHERE id IN (?, ?)', [$this->own, $this->other]);
-        $connection->executeStatement('DELETE FROM members_status WHERE id = ?', [$this->status]);
+        $connection->executeStatement('DELETE FROM members_status WHERE id = ? OR display_name = ?', [$this->status, 'Zukunftsstatus']);
         parent::tearDown();
     }
 
@@ -88,6 +88,20 @@ final class MemberProfileTest extends DatabaseTestCase
 
         self::assertInstanceOf(MemberProfile::class, $profile);
         self::assertSame([$this->own, 'Karl Profil', 'Profilstatus', true], [$profile->id, $profile->name, $profile->status, $profile->isOwn]);
+    }
+
+    public function testTheProfileShowsTheStatusInEffectToday(): void
+    {
+        $manager = $this->members($this->caller(['members.manage', 'members.statusChanges.manage']));
+        $future = $manager->saveStatus(null, 'Zukunftsstatus');
+        self::assertInstanceOf(StatusView::class, $future);
+        self::assertInstanceOf(MemberDetails::class, $manager->addStatusChange($this->own, $future->id, '2999-01-01'));
+
+        $profile = $this->members($this->caller([]))->profile(null);
+
+        self::assertInstanceOf(MemberProfile::class, $profile);
+        self::assertSame('Profilstatus', $profile->status);
+        self::assertSame(['Profilstatus', 'Zukunftsstatus'], array_map(static fn (StatusHistoryEntry $entry): string => $entry->statusName, $profile->statusHistory));
     }
 
     public function testOthersNeedASession(): void

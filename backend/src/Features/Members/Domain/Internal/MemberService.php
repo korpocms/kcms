@@ -157,6 +157,25 @@ final readonly class MemberService
     }
 
     /**
+     * The ID of the status in effect today: the latest of the changes on
+     * or before it, or null if none is.
+     *
+     * @param list<StatusChange> $changes a member's changes, oldest first
+     */
+    public function statusToday(array $changes): ?string
+    {
+        $today = $this->today();
+        $statusId = null;
+        foreach ($changes as $change) {
+            if ($change->since <= $today) {
+                $statusId = $change->statusId;
+            }
+        }
+
+        return $statusId;
+    }
+
+    /**
      * @return list<array{string, StatusChange}>|StatusChangesBetweenFailure the member ID and the change, oldest first
      */
     #[\NoDiscard]

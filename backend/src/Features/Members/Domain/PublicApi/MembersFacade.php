@@ -614,18 +614,13 @@ final class MembersFacade
         if (!$isOwn && $members->isFormer($member) && !$principal->holds(MembersPermission::View)) {
             return ProfileRefused::UnknownMember;
         }
-        // ponytail: scans every member and status; add a single-member query if lists grow large.
-        $current = $members->membersWithCurrentStatus();
         $statuses = $members->statuses();
-        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure) {
+        $data = $members->profileData($id);
+        $changes = $members->statusChanges($id);
+        if ($statuses instanceof ServiceStatusesFailure || $data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
             return ProfileRefused::DatabaseFailed;
         }
-        $statusId = null;
-        foreach ($current as [$entry, $currentStatus]) {
-            if ($entry->id === $id) {
-                $statusId = $currentStatus;
-            }
-        }
+        $statusId = $members->statusToday($changes);
         $status = null;
         $names = [];
         foreach ($statuses as $candidate) {
@@ -633,11 +628,6 @@ final class MembersFacade
             if ($candidate->id === $statusId) {
                 $status = $candidate->displayName;
             }
-        }
-        $data = $members->profileData($id);
-        $changes = $members->statusChanges($id);
-        if ($data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
-            return ProfileRefused::DatabaseFailed;
         }
 
         return new MemberProfile(
