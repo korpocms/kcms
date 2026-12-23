@@ -311,6 +311,57 @@ export const SectionNote: Story = {
   },
 };
 
+// A matched nickname is emphasised in its detail; a result found only by
+// a guess, such as Weyber for Weber, shows its parts in the guess look.
+export const Guesses: Story = {
+  args: {
+    query: "Weber",
+    best: "domenik",
+    sections: [
+      {
+        id: "people",
+        title: "Mitglieder",
+        total: 2,
+        glyph: glyphs.people,
+        note: "Ähnlich geschrieben oder gesprochen",
+        items: [
+          {
+            id: "domenik",
+            title: "Domenik Weber",
+            details: [
+              "Bursch aktiv",
+              { text: "Biername Weberknecht", highlights: [[9, 14]] },
+            ],
+            highlights: [[8, 13]],
+            href: "#domenik",
+          },
+          {
+            id: "jonas",
+            title: "Jonas Weyber",
+            details: ["Fux", { text: "Biername Wäber", highlights: [[9, 14]] }],
+            highlights: [[6, 12]],
+            isGuess: true,
+            href: "#jonas",
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await openDialog(canvasElement);
+    const inDialog = within(dialog);
+    const [nickname] = inDialog.getAllByText("Weber", { selector: "mark" });
+    await expect(nickname).toBeVisible();
+    for (const text of ["Weyber", "Wäber"]) {
+      const mark = inDialog.getByText(text, { selector: "mark" });
+      await expect(getComputedStyle(mark).textDecorationStyle).toBe("dotted");
+    }
+    await expect(
+      inDialog.getByRole("group", { name: "Mitglieder 2" }),
+    ).toHaveTextContent("Ähnlich geschrieben oder gesprochen");
+  },
+};
+
 // A misspelt keyword, marked in the query, with a fix.
 export const Problem: Story = {
   args: {

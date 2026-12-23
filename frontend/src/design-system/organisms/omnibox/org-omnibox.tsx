@@ -44,14 +44,25 @@ import {
 import type { OmniboxState } from "./state/omnibox-state.ts";
 
 /**
+ * A detail of a result, such as its kind or date: a text, or a text with
+ * the parts that matched emphasised, such as a nickname.
+ */
+export type OmniboxDetail =
+  | string
+  | { readonly text: string; readonly highlights: readonly HighlightRange[] };
+
+/**
  * A result: its title with the parts that matched emphasised, details
- * such as its kind and date, and the page it opens.
+ * such as its kind and date, and the page it opens. isGuess says that the
+ * result matched only by a guess, such as a word spelled or sounding
+ * alike; its highlights then show in the guess look.
  */
 export type OmniboxItem = {
   readonly id: string;
   readonly title: string;
-  readonly details: readonly string[];
+  readonly details: readonly OmniboxDetail[];
   readonly highlights: readonly HighlightRange[];
+  readonly isGuess?: boolean;
   readonly href: string;
 };
 
@@ -402,6 +413,7 @@ function ResultList(props: {
           )}
           {section.items.map((item) => {
             const key = optionKey(section.id, item.id);
+            const look = item.isGuess === true ? "guess" : "match";
             return (
               <AtomResultOption
                 key={item.id}
@@ -411,9 +423,21 @@ function ResultList(props: {
                   <AtomHighlightedText
                     text={item.title}
                     highlights={item.highlights}
+                    look={look}
                   />
                 }
-                details={item.details}
+                details={item.details.map((detail) =>
+                  typeof detail === "string" ? (
+                    detail
+                  ) : (
+                    <AtomHighlightedText
+                      key={detail.text}
+                      text={detail.text}
+                      highlights={detail.highlights}
+                      look={look}
+                    />
+                  ),
+                )}
                 glyph={section.glyph}
                 appearance={item.id === props.best ? "best" : "result"}
                 isActive={key === props.activeKey}
