@@ -13,7 +13,8 @@
     [036_groups_and_object_access.md](./036_groups_and_object_access.md);
     [037_typed_failures_instead_of_exceptions.md](./037_typed_failures_instead_of_exceptions.md);
     [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
-    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md);
+    [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md)
 
 ## Context
 
@@ -457,5 +458,11 @@ to missing files.
                           activity paging, the
                           retention range, and
                           the orphan sweep
+
+  2026-12-23              Link the search of      Project stakeholders
+                          files, which applies
+                          PathAccess to all
+                          folders once per
+                          search (ADR 044)
 
   -----------------------------------------------------------------------

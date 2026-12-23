@@ -1,0 +1,235 @@
+# ADR 044: Text Matching on Shared Hosting
+
+-   **Number:** 044
+-   **Status:** Proposed
+-   **Date:** 2026-12-23
+-   **Decision makers:** Project stakeholders
+-   **Related ADRs:**
+    [005_shared_hosting_deployment_architecture.md](./005_shared_hosting_deployment_architecture.md);
+    [006_database_abstraction_and_orm.md](./006_database_abstraction_and_orm.md);
+    [007_database_schema_and_migrations.md](./007_database_schema_and_migrations.md);
+    [019_persistent_installation_storage.md](./019_persistent_installation_storage.md);
+    [040_file_sharing_and_directory_access.md](./040_file_sharing_and_directory_access.md);
+    [042_search_query_language.md](./042_search_query_language.md);
+    [043_search_across_features.md](./043_search_across_features.md);
+    [045_performance_measurement.md](./045_performance_measurement.md)
+
+## Context
+
+PRD 011 asks search to match words as the start of a word, ignoring
+case and accents; to treat a hyphen as a word boundary; to ignore
+academic titles in member names; to match a file through the folders on
+its path; to add guesses that tolerate typos; and to find members by
+how their name sounds (Meier, Maier, Mayer, Meyer). Results of
+different kinds are ranked against each other to pick the best match
+(ADR 043).
+
+Production runs on shared hosting with MariaDB or MySQL and no
+long-running process (ADR 005). Tables use `utf8mb4_unicode_ci`, which
+compares `ä` equal to `a` and ignores case. `LIKE` compares letter by
+letter, so `ß` does not match `ss` there. Files already use recursive
+queries to compute paths (ADR 040).
+
+The data of an association is small: hundreds to a few thousand
+members, a few hundred semesters, a few thousand Chargen und Ämter,
+and, after years of use, up to a few thousand folders and tens of
+thousands of files.
+
+## Decision Drivers
+
+-   Runs on any shared host: no search server, no server settings.
+-   German compound words: `Rechnung` finds `Getränkerechnung`.
+-   Scores comparable across kinds.
+-   No schema change until measurements show the need.
+-   File access along the path stays decided in one place (ADR 040).
+
+## Considered Options
+
+### Option 1: A search server
+
+Meilisearch, Elasticsearch, or Typesense indexes the data.
+
+**Advantages:**
+
+-   Typo tolerance and ranking out of the box.
+
+**Disadvantages:**
+
+-   Needs a long-running process, which ADR 005 excludes.
+
+### Option 2: The database's full-text index
+
+`FULLTEXT` indexes with `MATCH … AGAINST`.
+
+**Advantages:**
+
+-   Built into MariaDB and MySQL.
+
+**Disadvantages:**
+
+-   Matches whole words only, so German compound words fail.
+-   No typo tolerance; minimum word length and stop words are server
+    settings that shared hosting does not allow to change.
+
+### Option 3: Index tables maintained on write
+
+Trigram or word tables, written whenever a record changes.
+
+**Advantages:**
+
+-   Fast typo-tolerant matching at any data size.
+
+**Disadvantages:**
+
+-   Every write path of three features must keep the index current,
+    plus a migration to fill it.
+-   Not needed at today's data sizes.
+
+### Option 4: `LIKE` in SQL, guesses in PHP at query time
+
+SQL finds exact and word-start matches; PHP adds guesses over the names
+of a kind when SQL finds little.
+
+**Advantages:**
+
+-   No schema change, no index to maintain, works on every host.
+-   Handles compound words, since `LIKE` matches inside words.
+
+**Disadvantages:**
+
+-   The cost of a guess pass grows with the number of names.
+
+## Decision
+
+Option 4, with option 3 as the planned next step if measurements show
+the need.
+
+### A core module for matching
+
+A backend core module `TextMatching` holds what every feature needs, so
+all kinds match and score alike:
+
+-   **Normalization:** lowercase, accents folded, `ß` as `ss`, hyphens
+    and underscores as word boundaries, and, for person names, academic
+    titles such as `Dr.` and `Prof.` removed.
+-   **`LIKE` patterns:** for a word, the patterns for "starts the text"
+    and "starts a word inside the text", with `%`, `_`, and `\` escaped.
+    A word containing `ss` or `ß` also gets the pattern of the other
+    spelling, since `LIKE` does not equate them.
+-   **Edit distance** on normalized text, with a threshold by word
+    length: none up to 4 letters, 1 up to 8, 2 beyond.
+-   **Kölner Phonetik** for person names.
+-   **The scoring scale**, shared by all kinds, from best to worst: the
+    whole text equals the query; every word starts a word; every word
+    occurs inside a word; a file matches only through its folders; a
+    guess, lower the larger its distance. Among equal scores, the newer
+    record ranks first.
+
+### Matching in two passes
+
+1.  **SQL pass:** each feature's DataAccess layer builds one query with
+    the patterns of every word on the fields PRD 011 names for its kind,
+    plus its filters, and computes the score from which pattern matched.
+2.  **Guess pass:** only when the SQL pass finds fewer than 3 results
+    and the query has no phrase. The feature loads the normalized names
+    of its kind and compares them by edit distance and, for members,
+    Kölner Phonetik. For files it loads only the names of the newest
+    5,000 files in folders the caller may read, so the cost stays fixed
+    however large the Dateiablage grows; older files are still found by
+    the SQL pass.
+
+### Files along their path
+
+-   Once per search, Files loads all folders with their grants and
+    decides with `PathAccess` which folders the caller may read.
+    Managers (`files.manage`) skip this.
+-   In the same pass it builds each readable folder's path names and,
+    per word, the set of readable folders whose path contains the word.
+-   One SQL query then finds files and folders whose parent is readable
+    and where every word matches the name or the parent is in that
+    word's folder set. A match only through the path scores lower.
+
+### Planned next steps
+
+Each is taken only when the measurements of [ADR 045](./045_performance_measurement.md)
+show the need:
+
+-   **Cache the readable folders** per caller's groups and a version
+    counter of the Dateiablage, which every change of folders or grants
+    increases, in the installation's cache directory (ADR 019).
+-   **Pass long lists of folder ids** through a temporary table instead
+    of `IN (…)`.
+-   **A trigram table** per kind (option 3) to replace the guess pass.
+
+## Rationale
+
+The data sizes allow matching at query time, and `LIKE` is the only
+built-in mechanism that handles German compound words. Doing guesses in
+PHP keeps the schema unchanged and puts typo tolerance and phonetics in
+one module instead of in SQL dialects. One scoring scale is required by
+ADR 043's best match. Limiting the guess pass for files by count, not by
+age, keeps its cost fixed while the SQL pass still searches every file.
+Computing file access once per search reuses `PathAccess`, the only
+place that decides access in the Dateiablage, instead of a second rule
+in SQL.
+
+## Consequences
+
+### Positive Consequences
+
+-   No migration, no index, nothing to keep current on write.
+-   All kinds match and score the same way.
+-   Works on every supported database and host.
+
+### Negative Consequences / Trade-offs
+
+-   Every search on files loads all folders, so its cost grows with the
+    number of folders.
+-   Path matching is done in PHP and name matching in SQL; where PHP's
+    normalization and the database collation differ, results may differ
+    slightly.
+-   Guesses for files cover only the newest 5,000 files.
+-   `LIKE '%word%'` cannot use an index, so the SQL pass reads whole
+    tables; fine at today's sizes.
+
+### Neutral Consequences
+
+-   The thresholds (3 results, 5,000 files, distance by length) are
+    constants in code and can change without a migration.
+
+## Implementation Notes
+
+-   `TextMatching` is pure PHP without database access; features call
+    it from their Domain and DataAccess layers.
+-   Expected results of the research note's examples become integration
+    tests per feature with seeded data.
+-   Ranking among equal scores uses the semester start for semesters and
+    Chargen, the upload for files, and the name for members.
+
+## Security Considerations
+
+Words reach SQL only as bound parameters inside escaped `LIKE`
+patterns. The guess pass for files loads names only from folders the
+caller may read, and the SQL pass filters by the same readable folders,
+so neither reveals files outside the caller's access. Names loaded for
+guesses stay in the request and are not cached.
+
+## Open Questions
+
+-   [ ] Which academic titles besides `Dr.` and `Prof.` are removed, and
+    is the list a constant or a setting?
+
+## References
+
+-   PRD 011, Suche
+-   Kölner Phonetik (Hans Joachim Postel, 1969)
+-   MariaDB and MySQL documentation on `utf8mb4_unicode_ci` and `LIKE`
+
+## Revision History
+
+  -----------------------------------------------------------------------
+  Date                    Change                  Author
+  ----------------------- ----------------------- -----------------------
+  2026-12-23              Initial proposal        Project stakeholders
+
+  -----------------------------------------------------------------------
