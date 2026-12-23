@@ -11,9 +11,13 @@ namespace Kcms\Features\Omnisearch\Presentation\Api\Models;
  */
 final readonly class OmnisearchDetail implements \JsonSerializable
 {
+    /**
+     * @param list<list<int>> $highlights
+     */
     public function __construct(
         public string $type,
         public string $value,
+        public array $highlights,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +25,7 @@ final readonly class OmnisearchDetail implements \JsonSerializable
         $data = new \stdClass();
         $data->type = $this->type;
         $data->value = $this->value;
+        $data->highlights = $this->highlights;
 
         return $data;
     }

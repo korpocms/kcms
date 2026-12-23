@@ -22,6 +22,7 @@ final readonly class OmnisearchAnswerBest implements \JsonSerializable
         public array $highlights,
         public float $score,
         public OmnisearchTarget $target,
+        public bool $guessed,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -33,6 +34,7 @@ final readonly class OmnisearchAnswerBest implements \JsonSerializable
         $data->highlights = $this->highlights;
         $data->score = $this->score;
         $data->target = $this->target;
+        $data->guessed = $this->guessed;
 
         return $data;
     }

@@ -1,6 +1,7 @@
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import type {
+  OmniboxDetail,
   OmniboxHints,
   OmniboxItem,
   OmniboxProblem,
@@ -151,7 +152,9 @@ function kindNames(
 /**
  * A group as a section of the omnibox: a kind with its title, the link
  * to all its results, and a note when it could not be searched; related
- * results under the name of the best result.
+ * results under the name of the best result. A section that shows a
+ * guessed result says so in its note, after the note that it could not
+ * be searched, if there is one.
  */
 export function omniboxSection(
   group: ResultGroup,
@@ -160,9 +163,16 @@ export function omniboxSection(
   count: CountFormat,
 ): OmniboxSection {
   const items = group.items.map((item) => omniboxItem(item, messages, day));
+  const guessed = group.items.some((item) => item.isGuess)
+    ? [messages.guessed]
+    : [];
   switch (group.kind) {
     case "kind": {
       const title = messages.kinds[group.of];
+      const notes = [
+        ...(group.isUnavailable ? [messages.unavailable] : []),
+        ...guessed,
+      ];
       return {
         id: group.of,
         title,
@@ -177,7 +187,7 @@ export function omniboxSection(
                 href: group.allHref,
               },
             }),
-        ...(group.isUnavailable ? { note: messages.unavailable } : {}),
+        ...(notes.length === 0 ? {} : { note: messages.notes(notes) }),
       };
     }
     case "related":
@@ -187,6 +197,7 @@ export function omniboxSection(
         total: group.items.length,
         glyph: glyphs.star,
         items,
+        ...(guessed.length === 0 ? {} : { note: messages.notes(guessed) }),
       };
   }
 }
@@ -198,8 +209,23 @@ function omniboxItem(
 ): OmniboxItem {
   return {
     ...item,
-    details: item.details.map((detail) => detailText(detail, messages, day)),
+    details: item.details.map((detail) => omniboxDetail(detail, messages, day)),
   };
+}
+
+/**
+ * A detail of a result as the omnibox shows it: in words, with the parts
+ * of a text that matched, such as of a Biername.
+ */
+export function omniboxDetail(
+  detail: ResultDetail,
+  messages: OmnisearchMessages,
+  day: DayFormat,
+): OmniboxDetail {
+  const text = detailText(detail, messages, day);
+  return detail.type === "text" && detail.highlights.length > 0
+    ? { text, highlights: detail.highlights }
+    : text;
 }
 
 /**

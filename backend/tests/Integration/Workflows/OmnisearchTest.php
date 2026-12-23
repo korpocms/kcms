@@ -40,7 +40,7 @@ use Psr\Log\NullLogger;
  *
  * @coversNothing
  *
- * @phpstan-type Result array{kind: string, title: string, details: list<array{type: string, value: string}>, highlights: list<list<int>>, score: float|int, target: array<string, null|string>}
+ * @phpstan-type Result array{kind: string, title: string, details: list<array{type: string, value: string, highlights: list<list<int>>}>, highlights: list<list<int>>, score: float|int, target: array<string, null|string>, guessed: bool}
  * @phpstan-type Answer array{best: null|Result, kinds: list<array{kind: string, results: list<Result>, total: int, isUnavailable: bool}>, related: list<Result>}
  */
 final class OmnisearchTest extends DatabaseTestCase
@@ -60,6 +60,7 @@ final class OmnisearchTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->member = $member->id;
         $connection = $this->persistence->connection();
+        $connection->executeStatement("UPDATE members_member SET nickname = 'Omnifux' WHERE id = ?", [$this->member]);
         $connection->executeStatement("INSERT INTO semesters_semester (id, display_name, starts_on) VALUES ('os-test-ws', 'WS 2331/32', '2331-10-01'), ('os-test-ss', 'SS 2332', '2332-04-01')");
         $connection->executeStatement("INSERT INTO semesters_position (id, display_name, sort_order, abbreviation, is_charge) VALUES ('os-test-senior', 'Omnisenior', 0, 'x', 1), ('os-test-kassenwart', 'Omnikassenwart', 1, NULL, 0)");
         $connection->executeStatement(
@@ -85,20 +86,46 @@ final class OmnisearchTest extends DatabaseTestCase
         self::assertSame('Paula Omniweber', $best['title']);
         self::assertSame([[6, 15]], $best['highlights']);
         self::assertSame(['type' => 'member', 'id' => $this->member, 'directoryId' => null, 'semesterId' => null, 'positionId' => null, 'memberId' => null], $best['target']);
-        self::assertContains(['type' => 'text', 'value' => 'Teststatus'], $best['details']);
+        self::assertSame(['type' => 'text', 'value' => 'Omnifux', 'highlights' => []], $best['details'][0], 'The Biername did not match.');
+        self::assertContains(['type' => 'text', 'value' => 'Teststatus', 'highlights' => []], $best['details']);
+        self::assertFalse($best['guessed']);
         self::assertSame(['Omnikassenwart SS 2332', 'Omnisenior WS 2331/32'], array_column($body['related'], 'title'), 'Newest first.');
         self::assertSame(['office', 'charge'], array_column($body['related'], 'kind'));
         self::assertSame(
             ['type' => 'assignment', 'id' => null, 'directoryId' => null, 'semesterId' => 'os-test-ws', 'positionId' => 'os-test-senior', 'memberId' => $this->member],
             $body['related'][1]['target'],
         );
-        self::assertSame([['type' => 'text', 'value' => 'Paula Omniweber'], ['type' => 'flag', 'value' => 'discharged']], $body['related'][1]['details']);
+        self::assertSame([['type' => 'text', 'value' => 'Paula Omniweber', 'highlights' => []], ['type' => 'flag', 'value' => 'discharged', 'highlights' => []]], $body['related'][1]['details']);
+        self::assertSame([false, false], array_column($body['related'], 'guessed'));
         $kinds = array_column($body['kinds'], null, 'kind');
         self::assertSame('member', $body['kinds'][0]['kind']);
         self::assertSame(1, $kinds['member']['total']);
         self::assertSame(['Omnisenior WS 2331/32'], array_column($kinds['charge']['results'], 'title'));
         self::assertSame(0, $kinds['file']['total']);
         self::assertFalse($kinds['file']['isUnavailable']);
+    }
+
+    public function testAMatchedBiernameIsHighlighted(): void
+    {
+        $body = self::body($this->query([['kind' => 'member', 'criteria' => [self::criteria(['words' => ['Omnifu'], 'filters' => [['name' => 'status', 'values' => ['Teststatus'], 'negated' => false]]])]]], ['members.view']));
+
+        $best = $body['best'];
+        self::assertNotNull($best);
+        self::assertSame('Paula Omniweber', $best['title']);
+        self::assertSame([], $best['highlights']);
+        self::assertSame(['type' => 'text', 'value' => 'Omnifux', 'highlights' => [[0, 6]]], $best['details'][0]);
+        self::assertFalse($best['guessed']);
+    }
+
+    public function testATypoInTheNameIsAGuess(): void
+    {
+        $body = self::body($this->query([['kind' => 'member', 'criteria' => [self::criteria(['words' => ['Omniwebr'], 'filters' => [['name' => 'status', 'values' => ['Teststatus'], 'negated' => false]]])]]], ['members.view']));
+
+        $best = $body['best'];
+        self::assertNotNull($best);
+        self::assertSame('Paula Omniweber', $best['title']);
+        self::assertTrue($best['guessed']);
+        self::assertTrue($body['kinds'][0]['results'][0]['guessed']);
     }
 
     public function testAChargeFilterFindsOnlyChargen(): void

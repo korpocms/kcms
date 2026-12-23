@@ -16,10 +16,11 @@ const SENIOR: ResultItem = {
   id: "senior",
   title: "Senior WS 2025/26",
   details: [
-    { type: "text", value: "Domenik Weber" },
-    { type: "flag", value: "discharged" },
+    { type: "text", value: "Domenik Weber", highlights: [] },
+    { type: "flag", value: "discharged", highlights: [] },
   ],
   highlights: [],
+  isGuess: false,
   href: "/semester/s-1",
 };
 
@@ -74,6 +75,67 @@ describe("omniboxSection", () => {
     });
   });
 
+  it("notes a guessed result and shows a matched Biername", () => {
+    const paula: ResultItem = {
+      id: "paula",
+      title: "Paula Weber",
+      details: [
+        { type: "text", value: "Fuxmajor", highlights: [[0, 3]] },
+        { type: "text", value: "Bursch", highlights: [] },
+      ],
+      highlights: [[6, 11]],
+      isGuess: true,
+      href: "/member/m-1",
+    };
+    expect(
+      omniboxSection(
+        {
+          kind: "kind",
+          of: "member",
+          total: 1,
+          items: [paula],
+          allHref: null,
+          isUnavailable: false,
+        },
+        messages,
+        day,
+        count,
+      ),
+    ).toEqual({
+      id: "member",
+      title: "Mitglieder",
+      total: 1,
+      glyph: expect.anything(),
+      items: [
+        {
+          ...paula,
+          details: [{ text: "Fuxmajor", highlights: [[0, 3]] }, "Bursch"],
+        },
+      ],
+      note: "Ähnlich geschrieben oder gesprochen",
+    });
+  });
+
+  it("joins the guess note to the note that a kind could not be searched", () => {
+    expect(
+      omniboxSection(
+        {
+          kind: "kind",
+          of: "file",
+          total: 1,
+          items: [{ ...SENIOR, isGuess: true }],
+          allHref: null,
+          isUnavailable: true,
+        },
+        messages,
+        day,
+        count,
+      ).note,
+    ).toBe(
+      "Konnte gerade nicht durchsucht werden. · Ähnlich geschrieben oder gesprochen",
+    );
+  });
+
   it("names related results after the best one", () => {
     expect(
       omniboxSection(
@@ -93,24 +155,40 @@ describe("omniboxSection", () => {
 describe("detailText", () => {
   it("writes days, periods, and flags in words", () => {
     expect(
-      detailText({ type: "date", value: "2025-03-12" }, messages, day),
+      detailText(
+        { type: "date", value: "2025-03-12", highlights: [] },
+        messages,
+        day,
+      ),
     ).toBe("[2025-03-12]");
     expect(
       detailText(
-        { type: "period", value: "2025-04-01/2025-09-30" },
+        { type: "period", value: "2025-04-01/2025-09-30", highlights: [] },
         messages,
         day,
       ),
     ).toBe("[2025-04-01] – [2025-09-30]");
     expect(
-      detailText({ type: "period", value: "2025-10-01/" }, messages, day),
+      detailText(
+        { type: "period", value: "2025-10-01/", highlights: [] },
+        messages,
+        day,
+      ),
     ).toBe("seit [2025-10-01]");
-    expect(detailText({ type: "flag", value: "left" }, messages, day)).toBe(
-      "ausgetreten",
-    );
-    expect(detailText({ type: "flag", value: "died" }, messages, day)).toBe(
-      "verstorben",
-    );
+    expect(
+      detailText(
+        { type: "flag", value: "left", highlights: [] },
+        messages,
+        day,
+      ),
+    ).toBe("ausgetreten");
+    expect(
+      detailText(
+        { type: "flag", value: "died", highlights: [] },
+        messages,
+        day,
+      ),
+    ).toBe("verstorben");
   });
 });
 

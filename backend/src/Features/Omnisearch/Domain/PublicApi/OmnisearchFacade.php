@@ -300,7 +300,7 @@ final readonly class OmnisearchFacade
                 DetailType::Date => ResultDetailType::Date,
                 DetailType::Period => ResultDetailType::Period,
                 DetailType::Flag => ResultDetailType::Flag,
-            }, $detail->value), $hit->details),
+            }, $detail->value, $detail->highlights), $hit->details),
             $hit->highlights,
             $hit->score,
             new ResultTarget(match ($hit->target->type) {

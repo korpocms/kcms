@@ -222,6 +222,8 @@ components:
               description: How well it matched; higher is better, on one scale for every kind (ADR 044).
             target:
               $ref: "#/components/schemas/OmnisearchTarget"
+            guessed:
+              $ref: "#/components/schemas/OmnisearchGuessed"
           required:
             - kind
             - title
@@ -229,6 +231,7 @@ components:
             - highlights
             - score
             - target
+            - guessed
           additionalProperties: false
         kinds:
           type: array
@@ -287,6 +290,8 @@ components:
           description: How well it matched; higher is better, on one scale for every kind (ADR 044).
         target:
           $ref: "#/components/schemas/OmnisearchTarget"
+        guessed:
+          $ref: "#/components/schemas/OmnisearchGuessed"
       required:
         - kind
         - title
@@ -294,6 +299,7 @@ components:
         - highlights
         - score
         - target
+        - guessed
       additionalProperties: false
     OmnisearchDetails:
       type: array
@@ -303,7 +309,7 @@ components:
     OmnisearchDetail:
       type: object
       description: >-
-        A line under the title. text: a text such as a nickname, status, member name, path, or name of who changed a file; date: a day YYYY-MM-DD; period: "YYYY-MM-DD/YYYY-MM-DD", the end empty while open; flag: left, died, or discharged.
+        A line under the title. text: a text such as a nickname, status, member name, path, or name of who changed a file; date: a day YYYY-MM-DD; period: "YYYY-MM-DD/YYYY-MM-DD", the end empty while open; flag: left, died, or discharged. highlights: the matched parts of a text, empty for the other types.
       properties:
         type:
           type: string
@@ -314,13 +320,20 @@ components:
             - flag
         value:
           type: string
+        highlights:
+          $ref: "#/components/schemas/OmnisearchHighlights"
       required:
         - type
         - value
+        - highlights
       additionalProperties: false
+    OmnisearchGuessed:
+      type: boolean
+      description: >-
+        True if the result was found only because its name is written or sounds similar to the words, not because it contains them.
     OmnisearchHighlights:
       type: array
-      description: The matched parts of the title as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap.
+      description: The matched parts of the title, or of a text detail such as a nickname (empty for the other details), as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap.
       items:
         type: array
         minItems: 2

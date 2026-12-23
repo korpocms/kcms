@@ -29,6 +29,7 @@ use Kcms\Features\Omnisearch\Domain\PublicApi\QueryDenied;
 use Kcms\Features\Omnisearch\Domain\PublicApi\QueryFilter;
 use Kcms\Features\Omnisearch\Domain\PublicApi\QueryRefused;
 use Kcms\Features\Omnisearch\Domain\PublicApi\QueryUnknownFilter;
+use Kcms\Features\Omnisearch\Domain\PublicApi\ResultDetail;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultDetailType;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultKind;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultTargetType;
@@ -61,6 +62,18 @@ final class OmnisearchFacadeTest extends TestCase
         self::assertSame(ResultTargetType::File, $answer->best->target->type);
         self::assertSame('f-1', $answer->best->target->id);
         self::assertSame(ResultDetailType::Text, $answer->best->details[0]->type);
+    }
+
+    public function testATextDetailKeepsItsHighlights(): void
+    {
+        $hit = new SearchHit(Kind::Member, 'Paula Weber', [SearchDetail::text('Fuxmajor', [[0, 3]]), SearchDetail::date('2026-01-01')], [], new Score(MatchKind::AllWordStarts), Target::member('m-1'));
+
+        $details = $this->query([new FakeSource([Kind::Member], [$hit], 1)], [Kind::Member])->best?->details;
+
+        self::assertSame([[ResultDetailType::Text, 'Fuxmajor', [[0, 3]]], [ResultDetailType::Date, '2026-01-01', []]], array_map(
+            static fn (ResultDetail $detail): array => [$detail->type, $detail->value, $detail->highlights],
+            $details ?? [],
+        ));
     }
 
     public function testEqualMatchesOfDifferentKindsRankInTheOrderOfTheKinds(): void

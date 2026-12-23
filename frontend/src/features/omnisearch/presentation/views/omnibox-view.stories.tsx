@@ -6,8 +6,9 @@ import { OmniboxView } from "./omnibox-view";
 const DOMENIK: ResultItem = {
   id: "domenik",
   title: "Domenik Weber",
-  details: [{ type: "text", value: "Bursch aktiv" }],
+  details: [{ type: "text", value: "Bursch aktiv", highlights: [] }],
   highlights: [[8, 13]],
+  isGuess: false,
   href: "#member-domenik",
 };
 
@@ -15,18 +16,20 @@ const HANS: ResultItem = {
   id: "hans",
   title: "Hans Weber",
   details: [
-    { type: "text", value: "Alter Herr" },
-    { type: "flag", value: "left" },
+    { type: "text", value: "Alter Herr", highlights: [] },
+    { type: "flag", value: "left", highlights: [] },
   ],
   highlights: [[5, 10]],
+  isGuess: false,
   href: "#member-hans",
 };
 
 const SENIOR: ResultItem = {
   id: "senior",
   title: "Senior WS 2025/26",
-  details: [{ type: "text", value: "Domenik Weber" }],
+  details: [{ type: "text", value: "Domenik Weber", highlights: [] }],
   highlights: [],
+  isGuess: false,
   href: "#semester-ws25",
 };
 
@@ -34,10 +37,11 @@ const KASSENWART: ResultItem = {
   id: "kassenwart",
   title: "Kassenwart SS 1998",
   details: [
-    { type: "text", value: "Hans Weber" },
-    { type: "flag", value: "discharged" },
+    { type: "text", value: "Hans Weber", highlights: [] },
+    { type: "flag", value: "discharged", highlights: [] },
   ],
   highlights: [],
+  isGuess: false,
   href: "#semester-ss98",
 };
 
@@ -45,11 +49,12 @@ const ANTRAG: ResultItem = {
   id: "antrag",
   title: "Antrag_Weber.pdf",
   details: [
-    { type: "text", value: "Vorstand / Anträge" },
-    { type: "text", value: "Anna Schmidt" },
-    { type: "date", value: "2025-03-12" },
+    { type: "text", value: "Vorstand / Anträge", highlights: [] },
+    { type: "text", value: "Anna Schmidt", highlights: [] },
+    { type: "date", value: "2025-03-12", highlights: [] },
   ],
   highlights: [[7, 12]],
+  isGuess: false,
   href: "#directory-antraege",
 };
 

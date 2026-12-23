@@ -165,6 +165,7 @@ export function resultGroups(
     title: result.title,
     details: result.details,
     highlights: result.highlights,
+    isGuess: result.guessed,
     href: links.result(result.target),
   });
   const groups = answer.kinds.flatMap((kind): ResultGroup[] => {

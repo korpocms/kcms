@@ -55,8 +55,16 @@ export function createOmnisearchApiGateway(rpc: RpcClient): OmnisearchGateway {
 function resultOf(result: Schemas["OmnisearchResult"]): OmnisearchResult {
   return {
     ...result,
-    highlights: result.highlights.map(
-      ([start = 0, end = 0]) => [start, end] as const,
-    ),
+    details: result.details.map((detail) => ({
+      ...detail,
+      highlights: rangesOf(detail.highlights),
+    })),
+    highlights: rangesOf(result.highlights),
   };
+}
+
+function rangesOf(
+  ranges: Schemas["OmnisearchHighlights"],
+): readonly (readonly [number, number])[] {
+  return ranges.map(([start = 0, end = 0]) => [start, end] as const);
 }
