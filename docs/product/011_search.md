@@ -32,7 +32,7 @@ at with the same words.
 
 ## Success
 
-- `search.query` answers within 300 ms for 95% of requests
+- `omnisearch.query` answers within 300 ms for 95% of requests
   (ADR 045).
 - Every example in the research note
   [Omni Search Queries](../research/omni-search-queries.md) returns its
@@ -362,7 +362,7 @@ to everyone (ADR 039).
 
 - The query language is parsed in the frontend and sent as typed
   criteria (ADR 042).
-- The global search is one operation of a Search feature, fed by one
+- The global search is one operation of an Omnisearch feature, fed by one
   source per kind that `app` provides; views use operations of their
   own features (ADR 043).
 - Matching uses `LIKE` and guesses in PHP at query time, one scoring

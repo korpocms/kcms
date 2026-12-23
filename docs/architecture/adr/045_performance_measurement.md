@@ -25,10 +25,10 @@ KCMS has no performance figures. Whether a request is slow is a guess,
 both on a developer's machine and on an association's shared host.
 
 The global search of PRD 011 makes this pressing. It sends one
-`search.query` request per debounced keystroke, and ADR 044 matches
+`omnisearch.query` request per debounced keystroke, and ADR 044 matches
 text in PHP at query time. ADR 044 takes its next steps, such as a
 cache of readable folders or a trigram table, only when measurements
-show the need. ADR 043 defers measuring `search.query` to this ADR.
+show the need. ADR 043 defers measuring `omnisearch.query` to this ADR.
 
 The constraints:
 
@@ -157,7 +157,7 @@ Aggregates are grouped by a fixed key, never by a path or a value from
 the request, so their number stays small and they hold no personal
 data:
 
--   API: the operation ID, such as `v1/search.query`.
+-   API: the operation ID, such as `v1/omnisearch.query`.
 -   An API request that names no registered operation: `api:unknown`.
 -   Public pages: `page`.
 -   Calendar feeds: `feed`.
@@ -234,7 +234,7 @@ Server-Timing: app;dur=184.2, db;dur=61.5;desc="14 queries"
 -   A budget is a p95 of the total duration in milliseconds.
 -   An API entry may declare its budget next to its operation; every
     other operation key has the default budget of **1000 ms**.
--   `v1/search.query` has a budget of **300 ms**.
+-   `v1/omnisearch.query` has a budget of **300 ms**.
 -   Uploads (`v1/files.upload`), content delivery (`content:*`), and
     calendar feeds (`feed`) have no budget: they take as long as the
     file or feed is large. Their figures are still recorded.
@@ -295,7 +295,7 @@ Server-Timing: app;dur=184.2, db;dur=61.5;desc="14 queries"
 ## Rationale
 
 Option 1 for storage is the only one that answers both questions the
-search design raises: "how slow is `search.query` on this host over a
+search design raises: "how slow is `omnisearch.query` on this host over a
 week" (aggregates) and "why was this one request slow" (the log entry
 with its correlation ID). The extra write happens after the response,
 so the user does not wait for it, and it touches one small row.
@@ -379,7 +379,7 @@ None at the moment. Decided when the draft was discussed:
     results; it would need an operation that receives figures from
     browsers. The server's figures and the `Server-Timing` header are
     enough for now.
--   Only `v1/search.query` has its own budget; uploads, content
+-   Only `v1/omnisearch.query` has its own budget; uploads, content
     delivery, and feeds have none.
 
 ## References
@@ -394,6 +394,11 @@ None at the moment. Decided when the draft was discussed:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Name the search         Project stakeholders
+                          operation
+                          `omnisearch.query`
+                          (ADR 043)
+
   2026-12-23              Keep aggregates 90      Project stakeholders
                           days; exempt uploads,
                           content, and feeds

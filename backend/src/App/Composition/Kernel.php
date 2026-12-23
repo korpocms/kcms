@@ -15,9 +15,11 @@ use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
+use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
 use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
+use Kcms\App\Workflows\FilesSearchSource;
 use Kcms\App\Workflows\FilesStatusDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
@@ -29,8 +31,10 @@ use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
+use Kcms\App\Workflows\MembersSearchSource;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
 use Kcms\App\Workflows\SemestersMembersGroupDirectory;
+use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -117,6 +121,8 @@ use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
+use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
+use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
@@ -870,6 +876,25 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Omnisearch facade, the global search, or null while no database
+     * is configured. Its sources search through the Members, Semesters,
+     * and Files facades, which check their own permissions (ADR 043).
+     */
+    public function omnisearch(): ?OmnisearchFacade
+    {
+        $members = $this->members();
+        $semesters = $this->semesters();
+        $files = $this->files();
+
+        return null === $members || null === $semesters || null === $files ? null : new OmnisearchFacade($this->security(), [
+            new MembersSearchSource($members),
+            new SemestersSearchSource($semesters),
+            new AssignmentsSearchSource($semesters, $this->security()),
+            new FilesSearchSource($files),
+        ]);
+    }
+
+    /**
      * The Packages facade, or null while no database is configured.
      */
     public function packages(): ?PackagesFacade
@@ -1250,6 +1275,10 @@ final class Kernel implements Entry
         $files = $installed ? $this->files() : null;
         if (null !== $files) {
             $entries[] = new FilesApiEntry($files);
+        }
+        $omnisearch = $installed ? $this->omnisearch() : null;
+        if (null !== $omnisearch) {
+            $entries[] = new OmnisearchApiEntry($omnisearch);
         }
 
         return $entries;
