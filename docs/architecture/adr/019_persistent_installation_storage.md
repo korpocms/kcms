@@ -204,8 +204,9 @@ Proposed overnight, pending review:
     and the updater never replaces it. Without a paths file, the front
     controllers answer `503`.
 -   **Files:** `config/database.php` holds the database connection,
-    `config/instance.php` the instance's origins, debug mode, and log
-    retention, `config/cache.php` the cache generation, and
+    `config/instance.php` the instance's origins, debug mode, log
+    retention, and performance retention (ADR 045), `config/cache.php`
+    the cache generation, and
     `config/installation.php` the progress and claim of the setup
     (ADR 025). While no
     generation is recorded, the release ID is the generation. The update
@@ -269,6 +270,9 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Keep the performance    Project stakeholders
+                          retention in
+                          `config/instance.php`
   2026-12-22              Rename the planned      Project stakeholders
                           media feature to
                           `Media`; let features
