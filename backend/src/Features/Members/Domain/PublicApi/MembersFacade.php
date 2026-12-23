@@ -34,6 +34,7 @@ use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMe
 use Kcms\Features\Members\Domain\Internal\CurrentMembersFailure as ServiceCurrentMembersFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
+use Kcms\Features\Members\Domain\Internal\FoundMember;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
 use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
 use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
@@ -48,12 +49,15 @@ use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMember
 use Kcms\Features\Members\Domain\Internal\SavePhotoFailure as ServiceSavePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\SaveProfileDataFailure as ServiceSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
+use Kcms\Features\Members\Domain\Internal\SearchMembersFailure as ServiceSearchMembersFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesBetweenFailure as ServiceStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Internal\StatusesFailure as ServiceStatusesFailure;
+use Kcms\Features\Members\Domain\Internal\StatusSelection;
 use Kcms\Features\Members\Domain\Internal\UpdateStatusChangeFailure as ServiceUpdateStatusChangeFailure;
 use Kcms\Features\Members\Domain\Model\Address;
 use Kcms\Features\Members\Domain\Model\Member;
+use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
@@ -269,6 +273,51 @@ final class MembersFacade
         }
 
         return new Directory($people, array_map(self::statusView(...), $statuses), $includesFormer);
+    }
+
+    /**
+     * Searches the people of the association by name and nickname
+     * (PRD 011), for every logged-in user, like the directory: those who
+     * left or died by today are found only if the caller may view
+     * members. Both the member list and the global search use it.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function search(MemberQuery $query): MemberPage|SearchMembersFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new SearchMembersDenied($denied->principalIsAnonymous);
+            }
+        }
+        $found = $this->assembly()->search()->search(
+            $query->words,
+            $query->phrases,
+            $query->excluded,
+            new StatusSelection($query->statuses->names, $query->statuses->none, $query->statuses->negated),
+            match ($query->sort) {
+                MemberSortField::Relevance => MemberOrder::Relevance,
+                MemberSortField::Name => $query->descending ? MemberOrder::NameDescending : MemberOrder::Name,
+                MemberSortField::Status => $query->descending ? MemberOrder::StatusDescending : MemberOrder::Status,
+            },
+            max(0, $query->offset),
+            max(0, min($query->limit, MemberQuery::MAX_RESULTS)),
+            $principal->holds(MembersPermission::View),
+        );
+        if ($found instanceof ServiceSearchMembersFailure) {
+            return SearchMembersUnavailable::DatabaseFailed;
+        }
+
+        return new MemberPage(
+            array_map(
+                static fn (FoundMember $hit): MemberHit => new MemberHit($hit->member->id, $hit->member->firstName, $hit->member->lastName, $hit->member->nickname, $hit->statusId, $hit->member->leftAt, $hit->member->diedAt, $hit->score, $hit->highlights),
+                $found->members,
+            ),
+            $found->total,
+        );
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Domain\Ports;
 
 use Kcms\Features\Members\Domain\Model\Member;
+use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
@@ -37,6 +38,31 @@ interface MemberStore
      */
     #[\NoDiscard]
     public function memberOfUserWithStatusOn(string $userRef, string $day): array|MemberOfUserWithStatusOnFailure;
+
+    /**
+     * A page of the members the filter finds, each with the ID of its
+     * status today, or null.
+     *
+     * @return list<array{Member, ?string}>|SearchMembersFailure
+     */
+    #[\NoDiscard]
+    public function searchMembers(MemberFilter $filter, MemberOrder $order, int $offset, int $limit): array|SearchMembersFailure;
+
+    /**
+     * How many members the filter finds.
+     */
+    #[\NoDiscard]
+    public function countMembers(MemberFilter $filter): CountMembersFailure|int;
+
+    /**
+     * The names, nickname, and days left and died of every member the
+     * filter finds, each with the ID of its status today, or null, for
+     * matching in PHP. The members carry no account, join day, or photo.
+     *
+     * @return list<array{Member, ?string}>|MemberNamesFailure ordered by last and first name
+     */
+    #[\NoDiscard]
+    public function memberNames(MemberFilter $filter): array|MemberNamesFailure;
 
     #[\NoDiscard]
     public function findMember(string $id): FindMemberFailure|Member;
