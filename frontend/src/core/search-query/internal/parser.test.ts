@@ -330,6 +330,43 @@ describe("views", () => {
     ]);
   });
 
+  it("narrow the Chargen table to the typed type", () => {
+    expect(parse("typ:amt", viewScope("assignments")).kinds).toEqual([
+      "office",
+    ]);
+    expect(parse("-typ:charge", viewScope("assignments")).kinds).toEqual([
+      "office",
+    ]);
+    expect(parse("typ:position", viewScope("assignments")).kinds).toEqual([
+      "charge",
+      "office",
+    ]);
+  });
+
+  it("refuse a type outside the Chargen table", () => {
+    expect(parse("typ:mitglied", viewScope("assignments")).problems).toEqual([
+      {
+        start: 0,
+        end: 12,
+        code: "notAllowedInView",
+        keyword: "type",
+        kinds: ["charge", "office"],
+      },
+    ]);
+  });
+
+  it("refuse a filter the type in the Chargen table does not know", () => {
+    expect(
+      codes(parse("typ:amt dechargiert:ja", viewScope("assignments"))),
+    ).toEqual(["filterNotForType"]);
+  });
+
+  it("refuse a type in the other views", () => {
+    expect(codes(parse("typ:semester", viewScope("semesters")))).toEqual([
+      "notAllowedInView",
+    ]);
+  });
+
   it("narrow the Chargen table to Chargen for charge:", () => {
     expect(parse("charge:x", viewScope("assignments")).kinds).toEqual([
       "charge",

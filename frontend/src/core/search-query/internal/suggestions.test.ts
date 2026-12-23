@@ -54,6 +54,17 @@ describe("keywordsFor", () => {
     ]);
   });
 
+  it("offers the Chargen table only the types within it", () => {
+    const type = keywordsFor(viewScope("assignments")).find(
+      (keyword) => keyword.keyword === "type",
+    );
+    expect(type?.values?.map((value) => value.value)).toEqual([
+      "position",
+      "charge",
+      "office",
+    ]);
+  });
+
   it("lists the format groups with their extensions", () => {
     const format = keywordsFor(viewScope("files")).find(
       (keyword) => keyword.keyword === "format",
