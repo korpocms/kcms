@@ -6,10 +6,14 @@ namespace Kcms\Features\Files\Domain\Ports;
 
 use Kcms\Features\Files\Domain\Model\ActivityCursor;
 use Kcms\Features\Files\Domain\Model\ActivityEntry;
+use Kcms\Features\Files\Domain\Model\DirectoryWithGrants;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
+use Kcms\Features\Files\Domain\Model\NodeOrder;
 use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Model\NodeSearch;
+use Kcms\Features\Files\Domain\Model\NodeSearchPage;
 use Kcms\Features\Files\Domain\Model\RootSize;
 use Kcms\Features\Files\Domain\Model\SubtreeNode;
 
@@ -159,4 +163,38 @@ interface NodeStore
      */
     #[\NoDiscard]
     public function existingIds(array $ids): array|ExistingIdsFailure;
+
+    /**
+     * Every directory with its parent, name, and grants, for deciding
+     * access along all paths at once in a search (ADR 044).
+     *
+     * @return DirectoriesWithGrantsFailure|list<DirectoryWithGrants>
+     */
+    #[\NoDiscard]
+    public function directoriesWithGrants(): array|DirectoriesWithGrantsFailure;
+
+    /**
+     * A page of the nodes that match the search in the order, and how
+     * many match in all (ADR 044).
+     */
+    #[\NoDiscard]
+    public function searchNodes(NodeSearch $search, NodeOrder $order, int $offset, int $limit): NodeSearchPage|SearchNodesFailure;
+
+    /**
+     * The names of the most recently changed nodes that match the search,
+     * newest first, for the guess pass of search (ADR 044).
+     *
+     * @return array<string, string>|NewestFileNamesFailure the name by node ID
+     */
+    #[\NoDiscard]
+    public function newestFileNames(NodeSearch $search, int $limit): array|NewestFileNamesFailure;
+
+    /**
+     * Every account that created or last changed a node, for filtering by
+     * person (ADR 044).
+     *
+     * @return AuthorRefsFailure|list<string>
+     */
+    #[\NoDiscard]
+    public function authorRefs(): array|AuthorRefsFailure;
 }
