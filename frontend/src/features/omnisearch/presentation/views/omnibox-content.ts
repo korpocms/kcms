@@ -1,7 +1,3 @@
-import {
-  type KeywordSuggestion,
-  withKeyword,
-} from "../../../../core/search-query/public-api/search-query";
 import type {
   OmniboxHints,
   OmniboxItem,
@@ -10,30 +6,24 @@ import type {
 } from "../../../../design-system/organisms/omnibox/org-omnibox.tsx";
 import type { OmniboxState as OmniboxStatus } from "../../../../design-system/organisms/omnibox/state/omnibox-state.ts";
 import type {
-  OmnisearchAnswer,
-  OmnisearchKind,
-  OmnisearchResult,
+  OmnisearchMessages,
+  ProblemParts,
+} from "../messages/omnisearch-messages";
+import type {
+  OmniboxContent,
+  QueryProblem,
+  QueryProblemCode,
   ResultDetail,
-  ResultTarget,
-} from "../../domain/public-api/omnisearch-facade";
-import type { OmnisearchMessages } from "../messages/omnisearch-messages";
-import type { OmniboxContent, QueryProblem } from "./omnibox-view";
-
-/**
- * Where results lead, which the app knows: the page a result opens, and
- * the view that lists all results of a kind for a query, or null where
- * the user cannot use that view.
- */
-export type OmniboxLinks = {
-  readonly result: (target: ResultTarget) => string;
-  readonly all: (kind: OmnisearchKind, query: string) => string | null;
-};
+  ResultGroup,
+  ResultItem,
+  ResultKind,
+} from "./omnibox-state";
 
 /** Formats a day YYYY-MM-DD for a detail of a result. */
 export type DayFormat = (day: string) => string;
 
-/** The answer of a search that found results. */
-type FoundAnswer = Extract<OmnisearchAnswer, { readonly kind: "found" }>;
+/** Formats a count for a link to all results. */
+export type CountFormat = (count: number) => string;
 
 /**
  * The parts of the omnibox that change with what it shows: its status,
@@ -50,15 +40,14 @@ export type OmniboxShown = {
 };
 
 /**
- * What the omnibox shows for its content. Help shows the keywords of the
- * global search as chips; a problem leaves out results and help.
+ * What the omnibox shows for its content, in words. A problem leaves out
+ * results and help; onFix gets the fixed query.
  */
 export function omniboxShown(
   content: OmniboxContent,
-  keywords: readonly KeywordSuggestion[],
   messages: OmnisearchMessages,
   day: DayFormat,
-  links: OmniboxLinks,
+  count: CountFormat,
   onFix: (fixed: string) => void,
 ): OmniboxShown {
   switch (content.kind) {
@@ -66,7 +55,10 @@ export function omniboxShown(
       return {
         status: "idle",
         sections: [],
-        hints: omniboxHints(keywords, messages),
+        hints: [
+          { title: messages.hints.types, chips: content.types },
+          { title: messages.hints.filters, chips: content.filters },
+        ],
         example: messages.example,
       };
     case "problem":
@@ -86,50 +78,22 @@ export function omniboxShown(
     case "failed":
       return { status: "failed", sections: [] };
     case "results": {
-      const found = omniboxSections(
-        content.answer,
-        content.text,
-        messages,
-        day,
-        links,
+      const sections = content.groups.map((group) =>
+        omniboxSection(group, messages, day, count),
       );
       return {
         status: content.isRefreshing ? "loading" : "ready",
-        ...found,
+        sections,
+        ...(content.best === null ? {} : { best: content.best }),
       };
     }
   }
 }
 
-/**
- * The chips of the empty omnibox: every type to search for, then the
- * filters, the plain date keywords, and sort:, each in German.
- */
-export function omniboxHints(
-  keywords: readonly KeywordSuggestion[],
-  messages: OmnisearchMessages,
-): readonly OmniboxHints[] {
-  const type = keywords.find((keyword) => keyword.keyword === "type");
-  const types = (type?.values ?? []).map((value) => ({
-    label: `${type?.de ?? "typ"}:${value.de}`,
-    insert: `${type?.de ?? "typ"}:${value.de} `,
-  }));
-  const filters = keywords
-    .filter(
-      (keyword) =>
-        keyword.keyword !== "type" &&
-        !keyword.keyword.startsWith("changed-") &&
-        !keyword.keyword.startsWith("ends-"),
-    )
-    .map((keyword) => ({
-      label: `${keyword.de}:`,
-      insert: `${keyword.de}:`,
-    }));
-  return [
-    { title: messages.hints.types, chips: types },
-    { title: messages.hints.filters, chips: filters },
-  ];
-}
+/** The problem texts, one for every code. */
+type ProblemTexts = Readonly<
+  Record<QueryProblemCode, (parts: ProblemParts) => string>
+>;
 
 /**
  * The problem as the omnibox explains it: what is wrong, and with a fix,
@@ -140,7 +104,8 @@ export function omniboxProblem(
   messages: OmnisearchMessages,
   onFix: (fixed: string) => void,
 ): OmniboxProblem {
-  const title = messages.problems[problem.code]({
+  const texts: ProblemTexts = messages.problems;
+  const title = texts[problem.code]({
     part: problem.part,
     keyword: problem.keyword,
     value: problem.value,
@@ -159,98 +124,69 @@ export function omniboxProblem(
 
 /** Kinds as a problem names them, such as "Mitglieder und Dateien". */
 function kindNames(
-  kinds: readonly OmnisearchKind[],
+  kinds: readonly ResultKind[],
   messages: OmnisearchMessages,
 ): string {
   const names = kinds.map((kind) => messages.kindNames[kind]);
   const last = names.pop();
-  return last === undefined
-    ? ""
-    : names.length === 0
-      ? last
-      : `${names.join(", ")} ${messages.and} ${last}`;
+  if (last === undefined) {
+    return "";
+  }
+  return names.length === 0
+    ? last
+    : `${names.join(", ")} ${messages.and} ${last}`;
 }
 
 /**
- * The sections of a found answer (PRD 011): one per kind in the order of
- * the answer, the best result first in its section and set apart, and
- * the results related to the best one in a section right after it. A
- * kind without results is left out, so a kind the user may not see looks
- * like one without results; a kind that could not be searched says so.
- * Each section links to all results of its kind where the user can open
- * that view, with the query without its types, which the view fixes.
+ * A group as a section of the omnibox: a kind with its title, the link
+ * to all its results, and a note when it could not be searched; related
+ * results under the name of the best result.
  */
-export function omniboxSections(
-  answer: FoundAnswer,
-  text: string,
+export function omniboxSection(
+  group: ResultGroup,
   messages: OmnisearchMessages,
   day: DayFormat,
-  links: OmniboxLinks,
-): { readonly sections: readonly OmniboxSection[]; readonly best?: string } {
-  const best = answer.best;
-  const bestId = best === null ? undefined : resultId(best);
-  const viewQuery = withKeyword(text, "type", null).trim();
-  const item = (result: OmnisearchResult): OmniboxItem => ({
-    id: resultId(result),
-    title: result.title,
-    details: result.details.map((detail) => detailText(detail, messages, day)),
-    highlights: result.highlights,
-    href: links.result(result.target),
-  });
-  const sections = answer.kinds.flatMap((kind): OmniboxSection[] => {
-    if (kind.results.length === 0 && !kind.isUnavailable) {
-      return [];
+  count: CountFormat,
+): OmniboxSection {
+  const items = group.items.map((item) => omniboxItem(item, messages, day));
+  switch (group.kind) {
+    case "kind": {
+      const title = messages.kinds[group.of];
+      return {
+        id: group.of,
+        title,
+        total: group.total,
+        items,
+        ...(group.allHref === null || group.total === 0
+          ? {}
+          : {
+              more: {
+                label: messages.more(count(group.total), title),
+                href: group.allHref,
+              },
+            }),
+        ...(group.isUnavailable ? { note: messages.unavailable } : {}),
+      };
     }
-    const holdsBest =
-      best !== null && bestId !== undefined && best.kind === kind.kind;
-    const results = holdsBest
-      ? [best, ...kind.results.filter((result) => resultId(result) !== bestId)]
-      : kind.results;
-    const href = links.all(kind.kind, viewQuery);
-    const title = messages.kinds[kind.kind];
-    const section: OmniboxSection = {
-      id: kind.kind,
-      title,
-      total: kind.total,
-      items: results.map(item),
-      ...(href === null || kind.total === 0
-        ? {}
-        : { more: { label: messages.more(String(kind.total), title), href } }),
-      ...(kind.isUnavailable ? { note: messages.unavailable } : {}),
-    };
-    if (!holdsBest || answer.related.length === 0) {
-      return [section];
-    }
-    return [
-      section,
-      {
+    case "related":
+      return {
         id: "related",
-        title: messages.related(best.title),
-        total: answer.related.length,
-        items: answer.related.map(item),
-      },
-    ];
-  });
-  return bestId === undefined ? { sections } : { sections, best: bestId };
+        title: messages.related(group.to),
+        total: group.items.length,
+        items,
+      };
+  }
 }
 
-/**
- * The identity of a result within the answer: its kind and everything
- * its target names.
- */
-export function resultId(result: OmnisearchResult): string {
-  const target = result.target;
-  return [
-    result.kind,
-    target.type,
-    target.id,
-    target.directoryId,
-    target.semesterId,
-    target.positionId,
-    target.memberId,
-  ]
-    .map((part) => part ?? "")
-    .join(":");
+function omniboxItem(
+  item: ResultItem,
+  messages: OmnisearchMessages,
+  day: DayFormat,
+): OmniboxItem {
+  return {
+    ...item,
+    details: item.details.map((detail) => detailText(detail, messages, day)),
+  };
 }
 
 /**

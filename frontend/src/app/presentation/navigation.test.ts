@@ -82,11 +82,14 @@ describe("searchViewHref", () => {
       "/app/manage/semesters?q=WS",
     );
     expect(searchViewHref("file", "", MEMBER)).toBe("/app/dateiablage");
+    expect(searchViewHref("charge", "typ:charge Senior", MEMBER)).toBe(
+      "/app/semesters/chargen?q=typ%3Acharge%20Senior",
+    );
   });
 
   it("leads nowhere for a view the user cannot use", () => {
     expect(searchViewHref("member", "Weber", MEMBER)).toBeNull();
-    expect(searchViewHref("charge", "Senior", MEMBER)).toBeNull();
+    expect(searchViewHref("semester", "WS", MEMBER)).toBeNull();
   });
 });
 

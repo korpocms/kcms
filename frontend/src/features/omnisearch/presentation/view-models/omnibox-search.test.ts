@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   GLOBAL_SCOPE,
+  keywordsFor,
   parseQuery,
 } from "../../../../core/search-query/public-api/search-query";
-import type { OmnisearchAnswer } from "../../domain/public-api/omnisearch-facade";
+import type {
+  OmnisearchAnswer,
+  OmnisearchResult,
+  ResultTarget,
+} from "../../domain/public-api/omnisearch-facade";
 import {
+  hintChips,
+  type OmniboxLinks,
+  type RequestProgress,
   omniboxContentOf,
   omnisearchRequestOf,
   queryProblemOf,
+  resultGroups,
+  viewQueryOf,
   withInserted,
 } from "./omnibox-search";
 
@@ -17,6 +27,60 @@ const parsed = (text: string) =>
     timeZone: "Europe/Berlin",
     today: "2026-12-23",
   });
+
+const NO_TARGET: ResultTarget = {
+  type: "member",
+  id: null,
+  directoryId: null,
+  semesterId: null,
+  positionId: null,
+  memberId: null,
+};
+
+const LINKS: OmniboxLinks = {
+  result: (target) => `/${target.type}/${target.id ?? target.semesterId}`,
+  all: (kind, query) =>
+    kind === "semester" ? null : `/all/${kind}?q=${query}`,
+};
+
+const KEYWORDS = keywordsFor(GLOBAL_SCOPE);
+
+const contentOf = (
+  typed: ReturnType<typeof parsed>,
+  settled: ReturnType<typeof parsed>,
+  progress: RequestProgress,
+) => omniboxContentOf(typed, settled, progress, KEYWORDS, LINKS);
+
+function member(id: string, title: string): OmnisearchResult {
+  return {
+    kind: "member",
+    title,
+    details: [{ type: "text", value: "Bursch" }],
+    highlights: [[0, 3]],
+    score: 4,
+    target: { ...NO_TARGET, id },
+  };
+}
+
+function charge(semesterId: string, title: string): OmnisearchResult {
+  return {
+    kind: "charge",
+    title,
+    details: [{ type: "flag", value: "discharged" }],
+    highlights: [],
+    score: 3,
+    target: {
+      ...NO_TARGET,
+      type: "assignment",
+      semesterId,
+      positionId: "p",
+      memberId: "m-1",
+    },
+  };
+}
+
+const DOMENIK = member("m-1", "Domenik Weber");
+const HANS = member("m-2", "Hans Weber");
 
 const FOUND: OmnisearchAnswer = {
   kind: "found",
@@ -56,18 +120,18 @@ describe("omnisearchRequestOf", () => {
 describe("omniboxContentOf", () => {
   it("shows help while the field is empty, even before the query settled", () => {
     expect(
-      omniboxContentOf(parsed(""), parsed("Weber"), { kind: "waiting" }),
-    ).toEqual({ kind: "hints" });
+      contentOf(parsed(""), parsed("Weber"), { kind: "waiting" }),
+    ).toMatchObject({ kind: "hints" });
   });
 
   it("shows help for a single letter", () => {
     expect(
-      omniboxContentOf(parsed("W"), parsed("W"), { kind: "waiting" }),
-    ).toEqual({ kind: "hints" });
+      contentOf(parsed("W"), parsed("W"), { kind: "waiting" }),
+    ).toMatchObject({ kind: "hints" });
   });
 
   it("shows the first problem with its fix instead of results", () => {
-    const content = omniboxContentOf(
+    const content = contentOf(
       parsed("mitlgied:Weber"),
       parsed("mitlgied:Weber"),
       { kind: "waiting" },
@@ -88,11 +152,11 @@ describe("omniboxContentOf", () => {
 
   it("is loading until the first answer, then shows it", () => {
     const query = parsed("Weber");
-    expect(omniboxContentOf(query, query, { kind: "waiting" })).toEqual({
+    expect(contentOf(query, query, { kind: "waiting" })).toEqual({
       kind: "loading",
     });
     expect(
-      omniboxContentOf(query, query, {
+      contentOf(query, query, {
         kind: "answered",
         text: "Weber",
         answer: FOUND,
@@ -100,15 +164,15 @@ describe("omniboxContentOf", () => {
       }),
     ).toEqual({
       kind: "results",
-      text: "Weber",
-      answer: FOUND,
+      groups: [],
+      best: null,
       isRefreshing: true,
     });
   });
 
   it("reports a failed search", () => {
     const query = parsed("Weber");
-    expect(omniboxContentOf(query, query, { kind: "failed" })).toEqual({
+    expect(contentOf(query, query, { kind: "failed" })).toEqual({
       kind: "failed",
     });
   });
@@ -116,7 +180,7 @@ describe("omniboxContentOf", () => {
   it("explains a filter the server does not know", () => {
     const query = parsed("Weber");
     expect(
-      omniboxContentOf(query, query, {
+      contentOf(query, query, {
         kind: "answered",
         text: "Weber",
         answer: { kind: "unknown-filter" },
@@ -163,5 +227,78 @@ describe("withInserted", () => {
     expect(withInserted("", "typ:mitglied ")).toBe("typ:mitglied ");
     expect(withInserted("Weber", "ordner:")).toBe("Weber ordner:");
     expect(withInserted("Weber ", "ordner:")).toBe("Weber ordner:");
+  });
+});
+
+describe("resultGroups", () => {
+  it("puts the best result first in its group, then what relates to it", () => {
+    const { groups, best } = resultGroups(
+      {
+        kind: "found",
+        best: DOMENIK,
+        kinds: [
+          {
+            kind: "member",
+            results: [HANS, DOMENIK],
+            total: 7,
+            isUnavailable: false,
+          },
+          {
+            kind: "charge",
+            results: [charge("s-1", "Senior WS 2025/26")],
+            total: 1,
+            isUnavailable: false,
+          },
+          // Hidden by permissions: empty, so no group.
+          { kind: "semester", results: [], total: 0, isUnavailable: false },
+          { kind: "file", results: [], total: 0, isUnavailable: true },
+        ],
+        related: [charge("s-1", "Senior WS 2025/26")],
+      },
+      "Weber",
+      LINKS,
+    );
+    expect(
+      groups.map((group) => (group.kind === "kind" ? group.of : "related")),
+    ).toEqual(["member", "related", "charge", "file"]);
+    const [members, related, charges, files] = groups;
+    expect(members?.items.map((item) => item.title)).toEqual([
+      "Domenik Weber",
+      "Hans Weber",
+    ]);
+    expect(best).toBe(members?.items[0]?.id);
+    expect(members?.items[0]?.href).toBe("/member/m-1");
+    expect(members).toMatchObject({ total: 7, allHref: "/all/member?q=Weber" });
+    expect(related).toMatchObject({ kind: "related", to: "Domenik Weber" });
+    expect(charges).toMatchObject({
+      allHref: "/all/charge?q=Weber typ:charge",
+    });
+    expect(files).toMatchObject({ items: [], isUnavailable: true });
+  });
+});
+
+describe("viewQueryOf", () => {
+  it("drops the type for views of one kind, names it for the Chargen table", () => {
+    expect(viewQueryOf("typ:mitglied Weber", "member")).toBe("Weber");
+    expect(viewQueryOf("typ:amt Weber", "office")).toBe("typ:amt Weber");
+    expect(viewQueryOf("Senior", "charge")).toBe("Senior typ:charge");
+  });
+});
+
+describe("hintChips", () => {
+  it("offers every type and the plain filters in German", () => {
+    const { types, filters } = hintChips(KEYWORDS);
+    expect(types.map((chip) => chip.label)).toEqual([
+      "typ:mitglied",
+      "typ:semester",
+      "typ:position",
+      "typ:charge",
+      "typ:amt",
+      "typ:datei",
+    ]);
+    const labels = filters.map((chip) => chip.label);
+    expect(labels).toContain("mitglied:");
+    expect(labels).toContain("nach:");
+    expect(labels).not.toContain("geändert-nach:");
   });
 });

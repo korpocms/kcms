@@ -1,77 +1,48 @@
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import {
-  GLOBAL_SCOPE,
-  keywordsFor,
-} from "../../../../core/search-query/public-api/search-query";
 import preview from "../../../../../.storybook/preview";
-import type {
-  OmnisearchResult,
-  ResultTarget,
-} from "../../domain/public-api/omnisearch-facade";
-import { type OmniboxContent, OmniboxView } from "./omnibox-view";
+import type { HintChip, OmniboxContent, ResultItem } from "./omnibox-state";
+import { OmniboxView } from "./omnibox-view";
 
-const NO_TARGET: ResultTarget = {
-  type: "member",
-  id: null,
-  directoryId: null,
-  semesterId: null,
-  positionId: null,
-  memberId: null,
-};
-
-const DOMENIK: OmnisearchResult = {
-  kind: "member",
+const DOMENIK: ResultItem = {
+  id: "domenik",
   title: "Domenik Weber",
   details: [{ type: "text", value: "Bursch aktiv" }],
   highlights: [[8, 13]],
-  score: 4,
-  target: { ...NO_TARGET, id: "domenik" },
+  href: "#member-domenik",
 };
 
-const HANS: OmnisearchResult = {
-  kind: "member",
+const HANS: ResultItem = {
+  id: "hans",
   title: "Hans Weber",
   details: [
     { type: "text", value: "Alter Herr" },
     { type: "flag", value: "left" },
   ],
   highlights: [[5, 10]],
-  score: 4,
-  target: { ...NO_TARGET, id: "hans" },
+  href: "#member-hans",
 };
 
-const SENIOR: OmnisearchResult = {
-  kind: "charge",
+const SENIOR: ResultItem = {
+  id: "senior",
   title: "Senior WS 2025/26",
   details: [{ type: "text", value: "Domenik Weber" }],
   highlights: [],
-  score: 4,
-  target: {
-    ...NO_TARGET,
-    type: "assignment",
-    semesterId: "ws25",
-    positionId: "senior",
-    memberId: "domenik",
-  },
+  href: "#semester-ws25",
 };
 
-const KASSENWART: OmnisearchResult = {
-  kind: "office",
+const KASSENWART: ResultItem = {
+  id: "kassenwart",
   title: "Kassenwart SS 1998",
-  details: [{ type: "text", value: "Hans Weber" }],
+  details: [
+    { type: "text", value: "Hans Weber" },
+    { type: "flag", value: "discharged" },
+  ],
   highlights: [],
-  score: 4,
-  target: {
-    ...NO_TARGET,
-    type: "assignment",
-    semesterId: "ss98",
-    positionId: "kassenwart",
-    memberId: "hans",
-  },
+  href: "#semester-ss98",
 };
 
-const ANTRAG: OmnisearchResult = {
-  kind: "file",
+const ANTRAG: ResultItem = {
+  id: "antrag",
   title: "Antrag_Weber.pdf",
   details: [
     { type: "text", value: "Vorstand / Anträge" },
@@ -79,32 +50,46 @@ const ANTRAG: OmnisearchResult = {
     { type: "date", value: "2025-03-12" },
   ],
   highlights: [[7, 12]],
-  score: 3,
-  target: { ...NO_TARGET, type: "file", id: "antrag", directoryId: "antraege" },
+  href: "#directory-antraege",
 };
 
 const RESULTS: OmniboxContent = {
   kind: "results",
-  text: "Weber",
-  answer: {
-    kind: "found",
-    best: DOMENIK,
-    kinds: [
-      {
-        kind: "member",
-        results: [DOMENIK, HANS],
-        total: 3,
-        isUnavailable: false,
-      },
-      { kind: "office", results: [KASSENWART], total: 1, isUnavailable: false },
-      { kind: "file", results: [ANTRAG], total: 5, isUnavailable: false },
-      // Hidden by permissions: empty, so no section.
-      { kind: "semester", results: [], total: 0, isUnavailable: false },
-    ],
-    related: [SENIOR],
-  },
+  groups: [
+    {
+      kind: "kind",
+      of: "member",
+      total: 3,
+      items: [DOMENIK, HANS],
+      allHref: "#alle-member-Weber",
+      isUnavailable: false,
+    },
+    { kind: "related", to: "Domenik Weber", items: [SENIOR] },
+    {
+      kind: "kind",
+      of: "office",
+      total: 1,
+      items: [KASSENWART],
+      allHref: "#alle-office-Weber",
+      isUnavailable: false,
+    },
+    {
+      kind: "kind",
+      of: "file",
+      total: 5,
+      items: [ANTRAG],
+      allHref: "#alle-file-Weber",
+      isUnavailable: false,
+    },
+  ],
+  best: "domenik",
   isRefreshing: false,
 };
+
+const chip = (label: string, insert: string = label): HintChip => ({
+  label,
+  insert,
+});
 
 const meta = preview.meta({
   title: "Features/Omnisearch/Omnibox",
@@ -134,11 +119,6 @@ const meta = preview.meta({
       query: "Weber",
       marks: [],
       content: RESULTS,
-      keywords: keywordsFor(GLOBAL_SCOPE),
-    },
-    links: {
-      result: (target) => `#${target.type}-${target.id ?? target.semesterId}`,
-      all: (kind, query) => `#alle-${kind}-${query}`,
     },
     onOpen: fn(),
     onOpenChange: fn(),
@@ -164,8 +144,7 @@ export const Closed = meta.story({
       isOpen: false,
       query: "",
       marks: [],
-      content: { kind: "hints" },
-      keywords: keywordsFor(GLOBAL_SCOPE),
+      content: { kind: "hints", types: [], filters: [] },
     },
   },
   play: async ({ args, canvas }) => {
@@ -184,8 +163,26 @@ export const Hints = meta.story({
       isOpen: true,
       query: "",
       marks: [],
-      content: { kind: "hints" },
-      keywords: keywordsFor(GLOBAL_SCOPE),
+      content: {
+        kind: "hints",
+        types: [
+          chip("typ:mitglied", "typ:mitglied "),
+          chip("typ:semester", "typ:semester "),
+          chip("typ:charge", "typ:charge "),
+          chip("typ:amt", "typ:amt "),
+          chip("typ:datei", "typ:datei "),
+        ],
+        filters: [
+          chip("mitglied:"),
+          chip("semester:"),
+          chip("ordner:"),
+          chip("von:"),
+          chip("format:"),
+          chip("nach:"),
+          chip("vor:"),
+          chip("sort:"),
+        ],
+      },
     },
   },
   play: async ({ args, canvasElement }) => {
@@ -212,11 +209,10 @@ export const Results = meta.story({
         name: "Chargen und Ämter von Domenik Weber 1",
       }),
     ).toBeVisible();
+    // A flag reads as a word.
+    await expect(inDialog.getByText("Alter Herr · ausgetreten")).toBeVisible();
     await expect(
-      inDialog.getByRole("link", { name: /Hans Weber/ }),
-    ).toHaveTextContent("ausgetreten");
-    await expect(
-      inDialog.getByRole("link", {
+      inDialog.getByRole("option", {
         name: "Alle 5 Dateien und Ordner anzeigen",
       }),
     ).toHaveAttribute("href", "#alle-file-Weber");
@@ -233,7 +229,6 @@ export const Refreshing = meta.story({
       query: "Weber D",
       marks: [],
       content: { ...RESULTS, isRefreshing: true },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {
@@ -252,7 +247,6 @@ export const Loading = meta.story({
       query: "Weber",
       marks: [],
       content: { kind: "loading" },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {
@@ -269,24 +263,27 @@ export const Unavailable = meta.story({
       marks: [],
       content: {
         kind: "results",
-        text: "Weber",
-        answer: {
-          kind: "found",
-          best: DOMENIK,
-          kinds: [
-            {
-              kind: "member",
-              results: [DOMENIK],
-              total: 1,
-              isUnavailable: false,
-            },
-            { kind: "file", results: [], total: 0, isUnavailable: true },
-          ],
-          related: [],
-        },
+        groups: [
+          {
+            kind: "kind",
+            of: "member",
+            total: 1,
+            items: [DOMENIK],
+            allHref: null,
+            isUnavailable: false,
+          },
+          {
+            kind: "kind",
+            of: "file",
+            total: 0,
+            items: [],
+            allHref: "#alle-file-Weber",
+            isUnavailable: true,
+          },
+        ],
+        best: "domenik",
         isRefreshing: false,
       },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {
@@ -303,13 +300,7 @@ export const NothingFound = meta.story({
       isOpen: true,
       query: "Wbrx",
       marks: [],
-      content: {
-        kind: "results",
-        text: "Wbrx",
-        answer: { kind: "found", best: null, kinds: [], related: [] },
-        isRefreshing: false,
-      },
-      keywords: [],
+      content: { kind: "results", groups: [], best: null, isRefreshing: false },
     },
   },
   play: async ({ canvasElement }) => {
@@ -327,7 +318,6 @@ export const Failed = meta.story({
       query: "Weber",
       marks: [],
       content: { kind: "failed" },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {
@@ -359,7 +349,6 @@ export const Problem = meta.story({
           fixed: "mitglied:Weber",
         },
       },
-      keywords: [],
     },
   },
   play: async ({ args, canvasElement }) => {
@@ -391,7 +380,6 @@ export const FilterNotForType = meta.story({
           kinds: ["file"],
         },
       },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {
@@ -409,7 +397,6 @@ export const UnknownFilter = meta.story({
       query: "Weber",
       marks: [],
       content: { kind: "unknown-filter" },
-      keywords: [],
     },
   },
   play: async ({ canvasElement }) => {

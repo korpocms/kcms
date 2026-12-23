@@ -11,8 +11,9 @@ import type {
   OmnisearchFacade,
   OmnisearchRequest,
 } from "../../domain/public-api/omnisearch-facade";
-import type { OmniboxViewState } from "../views/omnibox-view";
+import type { OmniboxViewState } from "../views/omnibox-state";
 import {
+  type OmniboxLinks,
   omniboxContentOf,
   omnisearchRequestOf,
   type RequestProgress,
@@ -31,13 +32,14 @@ const NOTHING: OmnisearchRequest = { kinds: [] };
 
 /**
  * What the global search takes from the app: whether it is open and the
- * query, with the actions that change them.
+ * query, with the actions that change them, and where results lead.
  */
 export type OmniboxAddress = {
   readonly isOpen: boolean;
   readonly query: string;
   readonly onOpenChange: (isOpen: boolean) => void;
   readonly onQueryChange: (query: string) => void;
+  readonly links: OmniboxLinks;
 };
 
 /**
@@ -75,8 +77,13 @@ export function useOmniboxViewModel(
     isOpen: address.isOpen,
     query: address.query,
     marks: queryMarks(typed),
-    content: omniboxContentOf(typed, settled, progress),
-    keywords: keywordsFor(GLOBAL_SCOPE),
+    content: omniboxContentOf(
+      typed,
+      settled,
+      progress,
+      keywordsFor(GLOBAL_SCOPE),
+      address.links,
+    ),
   };
   return {
     state,

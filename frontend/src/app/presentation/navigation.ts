@@ -158,8 +158,8 @@ export function resultHref(target: ResultTarget, user: NavigationUser): string {
 /**
  * The view that lists every result of a kind for a query, the target of
  * "Alle anzeigen" in the global search (PRD 011), or null where the user
- * cannot use that view. Chargen und Ämter lead to the semester list until
- * the table of Chargen und Ämter exists.
+ * cannot use that view. Chargen und Ämter lead to their table, which
+ * anyone who finds them may use.
  */
 export function searchViewHref(
   kind: OmnisearchKind,
@@ -173,11 +173,12 @@ export function searchViewHref(
         ? `/app/manage/members${search}`
         : null;
     case "semester":
-    case "charge":
-    case "office":
       return showsPage(user, "/manage/semesters")
         ? `/app/manage/semesters${search}`
         : null;
+    case "charge":
+    case "office":
+      return chargenHref(query);
     case "file":
       return `/app/dateiablage${search}`;
   }
