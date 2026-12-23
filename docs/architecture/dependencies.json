@@ -225,6 +225,7 @@
         "clock": { "layer": "cross-cutting", "uses": [] },
         "i18n": { "layer": "cross-cutting", "restricted": true, "uses": [] },
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
+        "search-query": { "layer": "cross-cutting", "uses": [] },
         "network": { "layer": "data-access", "uses": ["logging"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
         "plugin-loader": {

@@ -251,6 +251,7 @@ are not listed: their dependencies are the core module tables.
 | `clock` | cross-cutting | | nothing |
 | `i18n` | cross-cutting | yes | nothing |
 | `logging` | cross-cutting | | `clock` |
+| `search-query` | cross-cutting | | nothing |
 | `network` | data-access | | `logging` |
 | `storage` | data-access | | `logging` |
 | `plugin-loader` | data-access | yes | `network`, `logging`, `package:plugin-api` |
@@ -550,6 +551,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Add the search-query    Project stakeholders
+                          core module (ADR 042)
   2026-12-22              Rename the Media entry  Project stakeholders
                           to Content for the
                           /content/ entry (ADR

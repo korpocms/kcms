@@ -144,6 +144,7 @@ describe("allowedTargets", () => {
       "core:public-api (storage)",
       "core:public-api (clock)",
       "core:public-api (logging)",
+      "core:public-api (search-query)",
     ]);
   });
 
