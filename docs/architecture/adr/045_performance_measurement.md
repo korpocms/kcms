@@ -194,6 +194,14 @@ A table holds one row per hour (UTC) and operation key:
 -   **Write:** one `INSERT … ON DUPLICATE KEY UPDATE` per request, which
     both MariaDB and MySQL support. It runs after the response has been
     sent, next to the log flush, outside any transaction.
+-   **Row creation:** requests create the rows themselves; nothing runs
+    between requests. The first request of an operation in an hour
+    inserts the row, and every later one in that hour adds to it. A row
+    is never closed: the next hour's first request starts a new row.
+    The hour is the hour in which the request started.
+-   **Hours without requests:** have no row. A missing row means zero
+    requests, which is correct, so the figures never depend on a
+    steady stream of visitors.
 -   **Failure:** a failed write is logged as a warning and never changes
     the response. Without a configured or reachable database, such as
     during installation (ADR 025), no aggregate is written.
@@ -227,12 +235,32 @@ Server-Timing: app;dur=184.2, db;dur=61.5;desc="14 queries"
 -   An API entry may declare its budget next to its operation; every
     other operation key has the default budget of **1000 ms**.
 -   `v1/search.query` has a budget of **300 ms**.
--   **Production check:** a scheduled job (ADR 033) reads the aggregates
-    of the last complete hours. For every operation whose p95 in an
+-   Uploads (`v1/files.upload`), content delivery (`content:*`), and
+    calendar feeds (`feed`) have no budget: they take as long as the
+    file or feed is large. Their figures are still recorded.
+-   No other operation has its own budget yet; one is added when the
+    figures show the need.
+-   **Production check:** a scheduled job (ADR 033) compares the
+    aggregates with the budgets. For every operation whose p95 in an
     hour exceeds its budget, with at least **20** requests in that hour,
     it logs one `warning` on the channel `performance` with the
     operation, hour, p95, budget, and request count. It is not an
     activity event; it is for those who read the technical view.
+-   **Checked-hour marker:** the job does not assume that it runs every
+    hour. On a quiet site without cron it may not run for days.
+    `Performance` stores the last hour already checked in the database
+    next to the aggregates. Each run checks every complete hour after
+    the marker that has rows, oldest first, and moves the marker forward
+    after each hour. A late run catches up; no hour is checked twice,
+    and a run stopped by its time budget continues from the marker.
+-   **Complete hour:** an hour counts as complete 5 minutes after it
+    ends, so requests that started in it and write after the full hour
+    are included.
+-   **Missed hours:** hours whose rows expired before any run checked
+    them are skipped without a warning; the marker moves past them.
+-   **First run:** without a marker, the job starts with the hour before
+    the current one, so a new installation does not warn about hours
+    before it ran.
 -   **Benchmark:** a CLI script in the code directory, run by hand in
     the PHP container. It seeds a fixture installation at the size of a
     large association, calls the operations in-process through the
@@ -322,8 +350,9 @@ same figures, so it reveals nothing new to them.
 -   **Budget declaration:** the API entry of an operation (ADR 032)
     carries an optional budget; the benchmark and the production check
     read the same declaration.
--   **Migration:** the aggregate table comes with a versioned migration
-    (ADR 007) and is declared as an expiring table (ADR 033).
+-   **Migration:** the aggregate table and the checked-hour marker come
+    with a versioned migration (ADR 007). The aggregate table is
+    declared as an expiring table (ADR 033).
 -   **Benchmark fixture:** its size is defined once, for example 1,500
     members, 60 semesters, and 20,000 files and folders, and grows when
     PRDs describe larger associations.
@@ -342,14 +371,16 @@ same figures, so it reveals nothing new to them.
 
 ## Open Questions
 
--   [ ] Should aggregates be kept longer than the log, for example 13
-    months, to compare figures across updates? They hold no personal
-    data.
--   [ ] Should the frontend measure the time from keystroke to rendered
-    search results and send it, for a figure that includes network and
-    rendering?
--   [ ] Which other operations get their own budget besides
-    `v1/search.query`?
+None at the moment. Decided when the draft was discussed:
+
+-   Aggregates are kept for 90 days. No screen or check uses older
+    figures, and a slowdown after an update shows within days.
+-   The frontend does not measure the time from keystroke to rendered
+    results; it would need an operation that receives figures from
+    browsers. The server's figures and the `Server-Timing` header are
+    enough for now.
+-   Only `v1/search.query` has its own budget; uploads, content
+    delivery, and feeds have none.
 
 ## References
 
@@ -363,6 +394,18 @@ same figures, so it reveals nothing new to them.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Keep aggregates 90      Project stakeholders
+                          days; exempt uploads,
+                          content, and feeds
+                          from budgets; no
+                          browser figures
+
+  2026-12-23              Create aggregate rows   Project stakeholders
+                          from requests only;
+                          check budgets from a
+                          checked-hour marker so
+                          late runs catch up
+
   2026-12-23              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
