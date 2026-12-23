@@ -194,15 +194,21 @@ final class KernelTest extends TestCase
 
         foreach (['GET', 'PROPFIND', 'REPORT', 'PUT'] as $method) {
             $missing = $this->kernel()->respondToDav(new Request($method, '/dav/books/members/'));
-            $unknown = $this->kernel()->respondToDav(new Request($method, '/dav/books/members/', self::login('u:secret')));
 
-            foreach ([$missing, $unknown] as $response) {
-                self::assertSame(401, $response->status);
-                self::assertSame('Basic realm="KCMS", charset="UTF-8"', $response->header('WWW-Authenticate'));
-            }
+            self::assertSame(401, $missing->status);
+            self::assertSame('Basic realm="KCMS", charset="UTF-8"', $missing->header('WWW-Authenticate'));
             self::assertStringContainsString('No device password was sent.', $missing->body);
-            self::assertStringContainsString('The device password is unknown.', $unknown->body, 'The texts tell whether the login header reached PHP.');
         }
+    }
+
+    public function testWithoutADatabaseADevicePasswordIsAFailureAndNotUnknown(): void
+    {
+        $this->markInstalled();
+
+        $response = $this->kernel()->respondToDav(new Request('PROPFIND', '/dav/books/members/', self::login('u:secret')));
+
+        self::assertSame(500, $response->status);
+        self::assertNull($response->header('WWW-Authenticate'));
     }
 
     public function testTheDevicePasswordIsNeverLogged(): void
@@ -212,7 +218,7 @@ final class KernelTest extends TestCase
 
         $this->kernel()->serveDav(new Request('PROPFIND', '/dav/books/members/', $login), static function (): void {});
 
-        self::assertSame([['info', 'request', ['method' => 'PROPFIND', 'operation' => 'dav', 'status' => 401]]], $this->requestEntries());
+        self::assertSame([['info', 'request', ['method' => 'PROPFIND', 'operation' => 'dav', 'status' => 500]]], $this->requestEntries());
         $log = (string) file_get_contents($this->errorLog);
         self::assertStringNotContainsString('secret-password', $log);
         self::assertStringNotContainsString(substr($login['authorization'], 6), $log);

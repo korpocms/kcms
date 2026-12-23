@@ -89,6 +89,7 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
+use Kcms\Features\Access\Domain\PublicApi\DevicePrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
 use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
@@ -567,10 +568,20 @@ final class Kernel implements Entry
         if (null === $password) {
             return self::davUnauthorized('No device password was sent.');
         }
+        // Without a configured database there is no facade: a finished
+        // setup has lost its configuration, which is a failure like any
+        // other, never an unknown password.
+        $principal = $this->access()?->devicePrincipal($password) ?? DevicePrincipalFailure::DatabaseFailed;
+        if (DevicePrincipalFailure::UnknownDevice === $principal) {
+            return self::davUnauthorized('The device password is unknown.');
+        }
+        if ($principal instanceof DevicePrincipalFailure) {
+            return $this->requestFailed($principal);
+        }
+        $this->security()->authenticate($principal);
+        $this->log->setActor($principal->user?->value);
 
-        // No devices exist yet, so every password is unknown. The Access
-        // facade will look up the device of $password here.
-        return self::davUnauthorized('The device password is unknown.');
+        return $this->contactsResponse();
     }
 
     /**
@@ -1365,6 +1376,17 @@ final class Kernel implements Entry
         }
 
         return $entries;
+    }
+
+    /**
+     * The answer to a contacts app whose principal is authenticated. The
+     * entry of Members will answer here (ADR 046). Until it exists the
+     * answer is an error, because an app deletes its copies when it takes
+     * the address book for empty.
+     */
+    private function contactsResponse(): Response
+    {
+        return new Problem(501, 'Not Implemented', 'Contacts sync is not available yet.')->toResponse();
     }
 
     /**
