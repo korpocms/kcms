@@ -146,7 +146,8 @@ all kinds match and score alike:
     Kölner Phonetik. For files it loads only the names of the newest
     5,000 files in folders the caller may read, so the cost stays fixed
     however large the Dateiablage grows; older files are still found by
-    the SQL pass.
+    the SQL pass. Guesses obey every other filter of the query, such as
+    folder, format, people, and dates, like the SQL pass.
 
 ### Files along their path
 
@@ -158,6 +159,10 @@ all kinds match and score alike:
 -   One SQL query then finds files and folders whose parent is readable
     and where every word matches the name or the parent is in that
     word's folder set. A match only through the path scores lower.
+    A folder is a result only if the caller may read the folder itself,
+    not just its parent.
+-   Every file filter can be negated, such as `-format:pdf` or
+    `-ordner:Archiv`.
 -   **People of a file:** `von:` matches who uploaded a file or created a
     folder, `geändert-von:` who changed it last (PRD 011). Files reads
     the distinct people referenced as creator or last changer of any
@@ -253,6 +258,13 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              File filters can be     Project stakeholders
+                          negated; guesses obey
+                          the other filters; a
+                          folder is a result
+                          only if it is readable
+                          itself
+
   2026-12-23              Filter in SQL, score    Project stakeholders
                           and highlight the
                           newest 200 matches in

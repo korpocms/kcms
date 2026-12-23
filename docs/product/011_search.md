@@ -117,8 +117,8 @@ for a Charge whether it is discharged, newest semester first, with
 paging. Its search field searches only Chargen and Ämter, so the
 history of one position is the query `charge:Senior`. The view needs
 `semesters.view`, like the semester page that shows the same
-assignments. For now it has no navigation entry and is reachable only
-from the search.
+assignments, and lies at `/app/semesters/chargen`. For now it has no
+navigation entry and is reachable only from the search.
 
 ### Words match without exact spelling
 
@@ -286,6 +286,10 @@ The query of the global search and of every view is part of the URL, as
 on GitHub (`/issues?q=…`). Back and forward restore it, a filtered
 list can be shared as a link, and "Alle anzeigen" is such a link.
 
+A view's link to the global search is `/app/?suche=…`: any page of the
+app with `suche` in its URL opens the global search with that query.
+Closing the global search removes `suche` from the URL.
+
 ### Invalid queries say how to fix them
 
 Only what is clearly meant as a keyword can be invalid; everything else
@@ -304,8 +308,11 @@ is searched as text, even if that finds nothing.
 ### Search shows only what the caller may see
 
 Every result passes the same permission checks as the page it opens:
-members need `members.view`, semesters and Chargen `semesters.view`,
-and files the read rule of the Dateiablage along their whole path
+every signed-in user finds current members, as in the member
+directory, and former and deceased members only with `members.view`;
+semesters need `semesters.view`; Chargen und Ämter need
+`semesters.view` and `members.view`, because they name members; and
+files the read rule of the Dateiablage along their whole path
 (PRD 009). A result hidden by permissions looks exactly like no result:
 no hint, no "keine Berechtigung", and autocomplete offers every keyword
 to everyone (ADR 039).

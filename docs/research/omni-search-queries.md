@@ -545,7 +545,7 @@ so it reveals nothing either.
 |---|---|
 | Without `semesters.view`, `charge:x` | "Nichts gefunden", as for a search that matches nothing |
 | Without `semesters.view`, `Weber` | Members and files only |
-| Without `members.view`, `typ:mitglied Weber` | "Nichts gefunden" |
+| Without `members.view`, `typ:mitglied Weber` | Current members only; for a former or deceased Weber "Nichts gefunden" |
 
 ## Later
 
