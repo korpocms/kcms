@@ -39,6 +39,11 @@ export type ItemListItem = {
    * entries that can be chosen.
    */
   readonly highlights?: readonly HighlightRange[];
+  /**
+   * Whether the highlights are only a guess, such as a word spelled or
+   * sounding alike; they then show in the guess look.
+   */
+  readonly isGuess?: boolean;
   /** Whether the label is crossed out, such as for something called off. */
   readonly isStruck?: boolean;
   /** Short status marks, such as Gesperrt, shown at the end of the first line. */
@@ -195,6 +200,7 @@ function Entries(props: Parameters<typeof OrgItemList>[0]): ReactElement {
                   <AtomHighlightedText
                     text={listItem.label}
                     highlights={listItem.highlights}
+                    look={listItem.isGuess === true ? "guess" : "match"}
                   />
                 )
               }
