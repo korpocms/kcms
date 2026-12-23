@@ -10,6 +10,17 @@ namespace Kcms\Core\TextMatching\PublicApi;
  */
 final class KoelnerPhonetik
 {
+    /** The most codes remembered; beyond, the memory starts over. */
+    private const int MAX_REMEMBERED = 10_000;
+
+    /**
+     * The code of each text seen: the guess pass codes the same names
+     * many times (ADR 045 benchmark).
+     *
+     * @var array<string, string>
+     */
+    private static array $codes = [];
+
     private function __construct() {}
 
     /**
@@ -21,6 +32,15 @@ final class KoelnerPhonetik
      * such letters.
      */
     public static function code(string $text): string
+    {
+        if (!isset(self::$codes[$text]) && count(self::$codes) >= self::MAX_REMEMBERED) {
+            self::$codes = [];
+        }
+
+        return self::$codes[$text] ??= self::computed($text);
+    }
+
+    private static function computed(string $text): string
     {
         $plain = preg_replace('/[^a-z]/', '', TextNormalizer::normalize($text)) ?? '';
         if ('' === $plain) {

@@ -34,12 +34,11 @@ final readonly class FoldedText
         $offset = 0;
         $pendingSpace = null;
         foreach ($matches[0] as $cluster) {
-            $length = self::utf16Length($cluster);
+            [$characters, $length] = Folding::cluster($cluster);
             $span = [$offset, $offset + $length];
             $offset += $length;
 
-            $folded = Folding::normalize($cluster);
-            if ('' === $folded) {
+            if ([] === $characters) {
                 $pendingSpace ??= $span;
 
                 continue;
@@ -49,7 +48,7 @@ final readonly class FoldedText
                 $spans[] = $pendingSpace;
             }
             $pendingSpace = null;
-            foreach (mb_str_split($folded, 1, 'UTF-8') as $character) {
+            foreach ($characters as $character) {
                 $text .= $character;
                 $spans[] = $span;
             }
@@ -112,10 +111,5 @@ final readonly class FoldedText
         }
 
         return $ranges;
-    }
-
-    private static function utf16Length(string $text): int
-    {
-        return intdiv(strlen(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 2);
     }
 }

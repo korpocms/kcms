@@ -22,6 +22,10 @@ final class EditDistance
         if ($a === $b) {
             return 0;
         }
+        if (self::isAscii($a) && self::isAscii($b)) {
+            // One byte per character: PHP's levenshtein() counts the same, many times faster.
+            return levenshtein($a, $b);
+        }
         $from = mb_str_split($a, 1, 'UTF-8');
         $to = mb_str_split($b, 1, 'UTF-8');
         if ([] === $from) {
@@ -60,5 +64,10 @@ final class EditDistance
             $length <= 8 => 1,
             default => 2,
         };
+    }
+
+    private static function isAscii(string $text): bool
+    {
+        return !preg_match('/[\x80-\xFF]/', $text);
     }
 }
