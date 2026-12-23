@@ -1,10 +1,14 @@
 import type {
+  AssignmentPage,
+  AssignmentSearch,
   ChangeOutcome,
   MemberChoice,
   MemberPosition,
   Position,
   SaveOutcome,
   Semester,
+  SemesterPage,
+  SemesterSearch,
   SemestersSettings,
   SemesterWithAssignments,
   SettingsSaveOutcome,
@@ -17,6 +21,8 @@ import type {
 export type SemestersGateway = {
   semesters(): Promise<readonly Semester[]>;
   semester(id: string): Promise<SemesterWithAssignments>;
+  searchSemesters(search: SemesterSearch): Promise<SemesterPage>;
+  searchAssignments(search: AssignmentSearch): Promise<AssignmentPage>;
   saveSemester(semester: {
     readonly id: string | null;
     readonly displayName: string;
