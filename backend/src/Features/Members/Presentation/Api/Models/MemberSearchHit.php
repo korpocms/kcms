@@ -13,6 +13,7 @@ final readonly class MemberSearchHit implements \JsonSerializable
 {
     /**
      * @param list<list<int>> $highlights
+     * @param list<list<int>> $nicknameHighlights
      */
     public function __construct(
         public string $id,
@@ -23,6 +24,8 @@ final readonly class MemberSearchHit implements \JsonSerializable
         public ?string $leftAt,
         public ?string $diedAt,
         public array $highlights,
+        public array $nicknameHighlights,
+        public bool $guessed,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -36,6 +39,8 @@ final readonly class MemberSearchHit implements \JsonSerializable
         $data->leftAt = $this->leftAt;
         $data->diedAt = $this->diedAt;
         $data->highlights = $this->highlights;
+        $data->nicknameHighlights = $this->nicknameHighlights;
+        $data->guessed = $this->guessed;
 
         return $data;
     }

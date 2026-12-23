@@ -664,6 +664,10 @@ export interface components {
       readonly diedAt: components["schemas"]["OptionalDate"];
       /** @description The matched parts of the full name "firstName lastName" as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap. */
       readonly highlights: readonly (readonly number[])[];
+      /** @description The matched parts of the nickname as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap; empty without a nickname. */
+      readonly nicknameHighlights: readonly (readonly number[])[];
+      /** @description True if the person was found only because the name is written or sounds similar to the words, not because it contains them. */
+      readonly guessed: boolean;
     };
     /** @description What to search: every word and phrase must occur in the first name, last name, or nickname, a word as the start of a word or inside one, a phrase as a whole; no excluded word or phrase may occur. */
     readonly MemberSearchRequest: {

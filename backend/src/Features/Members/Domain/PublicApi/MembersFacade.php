@@ -313,7 +313,7 @@ final class MembersFacade
 
         return new MemberPage(
             array_map(
-                static fn (FoundMember $hit): MemberHit => new MemberHit($hit->member->id, $hit->member->firstName, $hit->member->lastName, $hit->member->nickname, $hit->statusId, $hit->member->leftAt, $hit->member->diedAt, $hit->score, $hit->highlights),
+                static fn (FoundMember $hit): MemberHit => new MemberHit($hit->member->id, $hit->member->firstName, $hit->member->lastName, $hit->member->nickname, $hit->statusId, $hit->member->leftAt, $hit->member->diedAt, $hit->score, $hit->highlights, $hit->nicknameHighlights),
                 $found->members,
             ),
             $found->total,

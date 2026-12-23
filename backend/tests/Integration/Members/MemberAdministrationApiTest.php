@@ -299,10 +299,13 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         ];
 
         self::assertSame(
-            ['members' => [['id' => $member, 'firstName' => 'Domenik', 'lastName' => 'Suchweber', 'nickname' => null, 'statusId' => $status, 'leftAt' => null, 'diedAt' => null, 'highlights' => [[0, 3], [8, 15]]]], 'total' => 1],
+            ['members' => [['id' => $member, 'firstName' => 'Domenik', 'lastName' => 'Suchweber', 'nickname' => null, 'statusId' => $status, 'leftAt' => null, 'diedAt' => null, 'highlights' => [[0, 3], [8, 15]], 'nicknameHighlights' => [], 'guessed' => false]], 'total' => 1],
             self::body($this->call('v1/members.search', $request, $this->token)),
             'Anna has no status yet, so the status filter leaves her out.',
         );
+        $guessed = self::entries($this->call('v1/members.search', ['words' => ['Suchwebr'], 'statuses' => ['names' => [], 'none' => false, 'negated' => false]] + $request, $this->token), 'members');
+        self::assertContains($member, array_column($guessed, 'id'));
+        self::assertNotContains(false, array_column($guessed, 'guessed'), 'Suchwebr is only written like Suchweber.');
         self::assertSame(400, $this->call('v1/members.search', ['limit' => 201] + $request, $this->token)->status);
         self::assertSame(400, $this->call('v1/members.search', ['sort' => ['field' => 'joined', 'direction' => 'asc']] + $request, $this->token)->status);
     }

@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\TextMatching\PublicApi\MatchKind;
 use Kcms\Features\Members\Domain\PublicApi\MemberHit;
 use Kcms\Features\Members\Domain\PublicApi\MemberQuery;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
@@ -72,6 +73,8 @@ final readonly class MembersSearchController implements OperationHandler
                     $hit->leftAt,
                     $hit->diedAt,
                     $hit->highlights,
+                    $hit->nicknameHighlights,
+                    MatchKind::Guess === $hit->score->kind,
                 ),
                 $page->members,
             ),

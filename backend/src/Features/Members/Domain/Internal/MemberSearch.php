@@ -106,7 +106,7 @@ final readonly class MemberSearch
             foreach ($candidates as [$member, $statusId]) {
                 $guess = isset($seen[$member->id]) ? null : WordMatch::guess(self::texts($member), $words, true);
                 if (null !== $guess) {
-                    $found[] = new FoundMember($member, $statusId, $guess->score(), $guess->highlights);
+                    $found[] = new FoundMember($member, $statusId, $guess->score(), $guess->highlights, $guess->fieldHighlights[1] ?? []);
                     ++$total;
                 }
             }
@@ -157,16 +157,16 @@ final readonly class MemberSearch
     {
         if ([] === $terms) {
             // Only filters: every member found matches them alike.
-            return new FoundMember($member, $statusId, new Score(MatchKind::AllWordStarts), []);
+            return new FoundMember($member, $statusId, new Score(MatchKind::AllWordStarts), [], []);
         }
         $match = WordMatch::of(self::texts($member), $terms);
         if (null === $match) {
             // The database matched where the normalized texts do not, such
             // as across the space between first and last name.
-            return new FoundMember($member, $statusId, new Score(MatchKind::AllContained), []);
+            return new FoundMember($member, $statusId, new Score(MatchKind::AllContained), [], []);
         }
 
-        return new FoundMember($member, $statusId, $match->score(), $match->highlights);
+        return new FoundMember($member, $statusId, $match->score(), $match->highlights, $match->fieldHighlights[1] ?? []);
     }
 
     /**

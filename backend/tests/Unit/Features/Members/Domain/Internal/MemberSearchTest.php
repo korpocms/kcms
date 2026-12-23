@@ -133,6 +133,30 @@ final class MemberSearchTest extends TestCase
         self::assertSame(['Weber'], $this->counted[0]->words);
     }
 
+    public function testTheNicknameIsHighlightedApart(): void
+    {
+        $rows = [self::member('m-1', 'Domenik', 'Weber', 'Tröte'), self::member('m-2', 'Anna', 'Trotzki')];
+
+        $found = $this->search($rows, ['trot'], order: MemberOrder::Relevance);
+
+        self::assertSame(['m-2', 'm-1'], self::ids($found), 'Both start a word, so by last name.');
+        self::assertSame([[5, 9]], $found->members[0]->highlights);
+        self::assertSame([], $found->members[0]->nicknameHighlights, 'Anna has no nickname.');
+        self::assertSame([], $found->members[1]->highlights);
+        self::assertSame([[0, 4]], $found->members[1]->nicknameHighlights, 'The umlaut is folded and highlighted in the original.');
+    }
+
+    public function testAGuessedNicknameIsHighlighted(): void
+    {
+        $names = [self::member('m-1', 'Domenik', 'Weber', 'Kampfhahn')];
+
+        $found = $this->search([], ['Kampfhan'], names: $names);
+
+        self::assertSame(MatchKind::Guess, $found->members[0]->score->kind);
+        self::assertSame([], $found->members[0]->highlights);
+        self::assertSame([[0, 9]], $found->members[0]->nicknameHighlights);
+    }
+
     public function testStatusSortPutsMembersWithoutStatusLast(): void
     {
         $rows = [self::member('m-1', 'Anna', 'Weber'), self::member('m-2', 'Ben', 'Weber'), self::member('m-3', 'Cara', 'Weber')];
@@ -191,9 +215,9 @@ final class MemberSearchTest extends TestCase
         return $found;
     }
 
-    private static function member(string $id, string $firstName, string $lastName): Member
+    private static function member(string $id, string $firstName, string $lastName, ?string $nickname = null): Member
     {
-        return new Member($id, $firstName, $lastName);
+        return new Member($id, $firstName, $lastName, nickname: $nickname);
     }
 
     /**
