@@ -305,6 +305,7 @@ const filesDirectoryRoute = createRoute({
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
+  validateSearch: validateQuerySearch,
   component: DirectoryRoute,
 });
 
