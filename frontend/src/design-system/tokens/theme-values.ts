@@ -1,4 +1,5 @@
 import { borderWidth } from "../primitives/border.ts";
+import type { ChartColorValues } from "./chart-colors.ts";
 import { duration, easing } from "../primitives/motion.ts";
 import { radius } from "../primitives/radius.ts";
 import { size, viewport } from "../primitives/size.ts";
@@ -68,6 +69,8 @@ export type ThemeValues = {
     /** The translucent backdrop behind a dialog or side panel. */
     readonly scrim: string;
   };
+  /** The colours of the marks of charts (chart-colors.ts). */
+  readonly chart: ChartColorValues;
   /**
    * Elevations: s for controls and cards, m for menus and popovers, l for
    * dialogs and side panels.
@@ -146,6 +149,19 @@ export type ThemeValues = {
     readonly avatar: string;
     /** The picture of the person a page is about, such as a profile. */
     readonly avatarLarge: string;
+    /** The height of the drawing area of a chart. */
+    readonly plot: string;
+    /**
+     * The height of a row of a chart drawn in rows, such as a state
+     * timeline, which grows with its rows.
+     */
+    readonly plotRow: string;
+    /**
+     * The width of the value axis of a chart, the same for every chart,
+     * so charts stacked above each other put the same time at the same
+     * place; labels that do not fit, such as long row names, are cut.
+     */
+    readonly plotAxis: string;
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -183,7 +199,10 @@ type FontRoleValues = {
 /**
  * The tokens that do not depend on the theme.
  */
-export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
+export const themeIndependentValues: Omit<
+  ThemeValues,
+  "color" | "chart" | "shadow"
+> = {
   font: {
     family: { text: fontStacks.inter, mono: fontStacks.mono },
     size: {
@@ -241,6 +260,9 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     menu: { minWidth: size[160] },
     avatar: size[64],
     avatarLarge: size[128],
+    plot: size[240],
+    plotRow: size[32],
+    plotAxis: size[96],
     page: { minHeight: viewport.fullHeight },
   },
   motion: {

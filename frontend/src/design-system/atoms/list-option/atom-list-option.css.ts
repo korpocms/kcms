@@ -1,5 +1,6 @@
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { colorTokens } from "../plot/atom-plot.css.ts";
 
 export const option = style({
   display: "flex",
@@ -42,6 +43,25 @@ export const selected = style({
   },
 });
 
+// A tinted entry, such as the series of a chart, shows a dimmed version
+// of its colour while the pointer rests on it or it has the keyboard
+// focus, unless it is selected, which keeps its own tint. Forced colours
+// modes drop the background, so the edge shows it there.
+export const tints = styleVariants(colorTokens, (color) => ({
+  selectors: {
+    "&:not([aria-current]):hover, &:not([aria-current]):focus-visible": {
+      backgroundColor: `color-mix(in oklab, ${color} 20%, ${vars.color.surfaceHover})`,
+    },
+  },
+  "@media": {
+    "(forced-colors: active)": {
+      selectors: {
+        "&:hover, &:focus-visible": { borderColor: "Highlight" },
+      },
+    },
+  },
+}));
+
 export const label = style({
   maxWidth: "100%",
   overflow: "hidden",
@@ -74,6 +94,19 @@ export const text = style({
   alignItems: "flex-start",
   flex: 1,
   minWidth: 0,
+});
+
+// As tall as the first line, so a mark such as a swatch stands centred
+// beside it: an empty character gives the line its height.
+export const start = style({
+  display: "flex",
+  alignItems: "center",
+  flexShrink: 0,
+  fontSize: vars.font.size.label,
+  lineHeight: vars.font.lineHeight.label,
+  selectors: {
+    "&::before": { content: '"\\200b"' },
+  },
 });
 
 export const end = style({

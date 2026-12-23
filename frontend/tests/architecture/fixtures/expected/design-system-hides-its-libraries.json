@@ -20,6 +20,10 @@
     "detail": "line 5: imports lucide-react outside icons/glyphs.ts"
   },
   {
+    "file": "design-system/icons/check/icon-check.tsx",
+    "detail": "line 7: imports uplot outside atoms/plot/plot.ts"
+  },
+  {
     "file": "design-system/molecules/chip-button/mol-chip-button.tsx",
     "detail": "line 4: imports Button from react-aria-components, which molecules may not use"
   },

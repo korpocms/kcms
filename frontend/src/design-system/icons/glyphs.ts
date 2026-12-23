@@ -2,6 +2,7 @@ import {
   Cake,
   BriefcaseBusiness,
   Calendar,
+  ChartLine,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -30,6 +31,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Star,
+  Table,
   Upload,
   UserPlus,
   Users,
@@ -91,6 +93,8 @@ export const glyphs: {
   readonly document: IconGlyph;
   readonly upload: IconGlyph;
   readonly lock: IconGlyph;
+  readonly chart: IconGlyph;
+  readonly table: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -127,6 +131,8 @@ export const glyphs: {
   document: glyph("document", File),
   upload: glyph("upload", Upload),
   lock: glyph("lock", Lock),
+  chart: glyph("chart", ChartLine),
+  table: glyph("table", Table),
 };
 
 /**

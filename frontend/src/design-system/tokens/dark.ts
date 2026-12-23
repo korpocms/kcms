@@ -7,6 +7,7 @@ import {
   scrim,
 } from "../primitives/color.ts";
 import { shadowDark } from "../primitives/shadow.ts";
+import { chartColorsDark } from "./chart-colors.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
 
 /**
@@ -49,6 +50,7 @@ export const dark: ThemeValues = {
     focusRing: purple[300],
     scrim: scrim.strong,
   },
+  chart: chartColorsDark,
   shadow: {
     s: shadowDark.small,
     m: shadowDark.medium,
