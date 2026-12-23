@@ -205,11 +205,6 @@ permission, or the shown fields would have to keep correct.
 
 ## Implementation Notes
 
--   The contacts sync is built in steps. Until the handler of the
-    address book exists, the entry answers `501` to every request with a
-    known device password, also of a revoked device or a blocked account.
-    It never answers with a success, which an app could take for an empty
-    address book.
 -   **Devices:** the table `access_device` of `Access`. `revoked_at` and
     `expires_at` are NULL while a device is active. Revoking sets both,
     and the expiry job of ADR 033 deletes the row 90 days later. It never
@@ -241,8 +236,33 @@ permission, or the shown fields would have to keep correct.
 -   The `401` for a request without a password and the `401` for an
     unknown password have different texts. They show whether a host
     passes the header on.
--   `sabre/xml` is installed as a dependency of `sabre/vobject`. Declare
-    it in `composer.json` when the handler uses it directly.
+-   **Handler:** `DavEntry` in `Features/Members/Presentation/Dav`
+    (`feature:presentation.dav-entry`, ADR 026) reaches the contacts only
+    through the Members facade. The XML goes through `sabre/xml`, which
+    was installed for `sabre/vobject` already.
+-   **`PROPFIND`** needs `Depth: 0` or `1`; `infinity` or no header is
+    refused with `propfind-finite-depth`. Requested properties a resource
+    does not have are listed with `404`.
+-   **`REPORT`** knows `addressbook-multiget` and `addressbook-query`, on
+    the address book only. The `Depth` header, a limit, and a requested
+    version or part of the `address-data` are ignored: every card is a
+    complete vCard 3.0, which its `VERSION` tells.
+-   **`GET`** delivers single cards. Collections answer `405`.
+-   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
+    and `REPORT` answers `403` with `need-privileges`, whatever the path.
+-   **XML input:** a body with a document type or that is not
+    well-formed answers `400`, so no entity is ever resolved.
+-   **vCard:** the UID is the member ID. The label of an address is free
+    text, so it is an `X-ABLabel` next to the address and not a `TYPE`.
+    Control characters are removed, because one of them would make the
+    XML with all contacts invalid. The card has no `REV`: its bytes depend
+    on the contact alone, and so does its `ETag`.
+-   **Version of the address book:** the property `getctag`, a hash of the
+    member IDs and `ETag`s. There is no `sync-token`.
+-   **Duration:** with 500 members, listing or loading all cards takes
+    about 35 ms on a developer's machine.
+-   `vdirsyncer` 0.21 finds, loads, and updates the contacts. When the
+    address book is empty it asks for `--force-delete` before it deletes.
 
 ## Security Considerations
 
@@ -278,6 +298,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Describe the handler    Project stakeholders
+                          of the address book
   2026-12-24              Describe the devices;   Project stakeholders
                           confirm the header on
                           the shared host
