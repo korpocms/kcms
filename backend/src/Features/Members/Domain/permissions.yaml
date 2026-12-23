@@ -29,3 +29,11 @@ OwnManage:
   name: members.own.manage
   label: Eigenes Profil bearbeiten
   description: Spitzname, Geburt, Vita, Kontaktdaten, Adressen und Foto des eigenen Mitglieds ändern.
+# Copying the contacts of all current members to the caller's own devices.
+# No other permission implies it: a bulk copy that leaves the CMS is
+# riskier than viewing single profiles, so administrators grant it on
+# its own.
+SyncContacts:
+  name: members.contacts.sync
+  label: Kontakte synchronisieren
+  description: Namen, Telefonnummern, E-Mail-Adressen und Adressen aller aktuellen Mitglieder auf eigene Geräte übertragen.

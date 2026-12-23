@@ -18,6 +18,7 @@ enum MembersPermission: string implements Permission
     case Create = 'members.create';
     case ManageStatusChanges = 'members.statusChanges.manage';
     case OwnManage = 'members.own.manage';
+    case SyncContacts = 'members.contacts.sync';
 
     public function permissionName(): string
     {
@@ -51,6 +52,7 @@ enum MembersPermission: string implements Permission
             self::Create => 'Mitglieder anlegen',
             self::ManageStatusChanges => 'Statuswechsel verwalten',
             self::OwnManage => 'Eigenes Profil bearbeiten',
+            self::SyncContacts => 'Kontakte synchronisieren',
         };
     }
 
@@ -65,6 +67,7 @@ enum MembersPermission: string implements Permission
             self::Create => 'Neue Mitglieder anlegen.',
             self::ManageStatusChanges => 'Statuswechsel eintragen, korrigieren und entfernen.',
             self::OwnManage => 'Spitzname, Geburt, Vita, Kontaktdaten, Adressen und Foto des eigenen Mitglieds ändern.',
+            self::SyncContacts => 'Namen, Telefonnummern, E-Mail-Adressen und Adressen aller aktuellen Mitglieder auf eigene Geräte übertragen.',
         };
     }
 
