@@ -53,21 +53,24 @@ use Psr\Log\LoggerInterface;
  * out.
  *
  * A semester stores only its start; it lasts until the next semester
- * starts, which the unique index on starts_on finds with one seek.
+ * starts. For one semester the unique index on starts_on finds that start
+ * with one seek; for many, LEAD() finds it in one pass, since MariaDB runs
+ * a subquery per row as an index scan (ADR 045 benchmark).
  */
 final readonly class SqlSemesterStore implements SemesterStore
 {
-    /** The columns of a semester with the start of the next one, for semesterOf(). */
+    /** The columns of one semester with the start of the next one, for semesterOf(). */
     private const string SEMESTER_COLUMNS = 's.id, s.display_name, s.starts_on,
         (SELECT MIN(n.starts_on) FROM semesters_semester n WHERE n.starts_on > s.starts_on) AS next_starts_on';
 
-    /** Every semester with the start of the next one, as a table to filter by its end. */
-    private const string SEMESTERS_WITH_NEXT = 'SELECT '.self::SEMESTER_COLUMNS.' FROM semesters_semester s';
+    /** Every semester with the start of the next one, as a table to filter by its end or join. */
+    private const string SEMESTERS_WITH_NEXT = 'SELECT id, display_name, starts_on,
+        LEAD(starts_on) OVER (ORDER BY starts_on) AS next_starts_on FROM semesters_semester';
 
-    /** The tables of an assignment search: s, p, and a. */
+    /** The tables of an assignment search: s, with next_starts_on, p, and a. */
     private const string ASSIGNMENT_TABLES = 'FROM semesters_assignment a
         JOIN semesters_position p ON p.id = a.position_id
-        JOIN semesters_semester s ON s.id = a.semester_id';
+        JOIN ('.self::SEMESTERS_WITH_NEXT.') s ON s.id = a.semester_id';
 
     public function __construct(
         private Persistence $persistence,
@@ -77,7 +80,7 @@ final readonly class SqlSemesterStore implements SemesterStore
     #[\NoDiscard]
     public function semesters(): array|SemestersFailure
     {
-        $rows = $this->fetchAll('Semesters not read', 'SELECT '.self::SEMESTER_COLUMNS.' FROM semesters_semester s ORDER BY s.starts_on DESC');
+        $rows = $this->fetchAll('Semesters not read', 'SELECT * FROM ('.self::SEMESTERS_WITH_NEXT.') s ORDER BY s.starts_on DESC');
 
         return null === $rows ? SemestersFailure::DatabaseFailed : array_map(self::semesterOf(...), $rows);
     }
@@ -176,11 +179,8 @@ final readonly class SqlSemesterStore implements SemesterStore
     {
         $rows = $this->fetchAll(
             'Positions of the member not read',
-            'SELECT p.*, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on,
-            (SELECT MIN(n.starts_on) FROM semesters_semester n WHERE n.starts_on > s.starts_on) AS next_starts_on
-            FROM semesters_assignment a
-            JOIN semesters_position p ON p.id = a.position_id
-            JOIN semesters_semester s ON s.id = a.semester_id
+            'SELECT p.*, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on, s.next_starts_on
+            '.self::ASSIGNMENT_TABLES.'
             WHERE a.member_ref = ?
             ORDER BY s.starts_on, p.sort_order, p.display_name, p.id',
             [$memberRef],
@@ -239,8 +239,7 @@ final readonly class SqlSemesterStore implements SemesterStore
         };
         $rows = $this->fetchAll(
             'Assignments not searched',
-            'SELECT p.*, a.member_ref, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on,
-            (SELECT MIN(n.starts_on) FROM semesters_semester n WHERE n.starts_on > s.starts_on) AS next_starts_on
+            'SELECT p.*, a.member_ref, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on, s.next_starts_on
             '.self::ASSIGNMENT_TABLES.' WHERE '.$where.' ORDER BY '.$orderBy.', p.id'.self::page($offset, $limit),
             $parameters,
         );
