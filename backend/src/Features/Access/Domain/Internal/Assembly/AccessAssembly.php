@@ -10,12 +10,14 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Scheduler\PublicApi\ExpiringTable;
 use Kcms\Features\Access\DataAccess\ConfiguredLinkAddress;
+use Kcms\Features\Access\DataAccess\DoctrineDeviceRepository;
 use Kcms\Features\Access\DataAccess\DoctrineGroupPermissionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineLoginAttemptRepository;
 use Kcms\Features\Access\DataAccess\DoctrinePasswordLinkRepository;
 use Kcms\Features\Access\DataAccess\DoctrineSessionRepository;
 use Kcms\Features\Access\DataAccess\DoctrineUserRepository;
 use Kcms\Features\Access\DataAccess\DoctrineWork;
+use Kcms\Features\Access\DataAccess\Entities\DeviceEntity;
 use Kcms\Features\Access\DataAccess\Entities\LoginAttemptEntity;
 use Kcms\Features\Access\DataAccess\Entities\PasswordLinkEntity;
 use Kcms\Features\Access\DataAccess\Entities\SessionEntity;
@@ -23,6 +25,7 @@ use Kcms\Features\Access\DataAccess\Mail\SmtpPasswordLinkMailer;
 use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountService;
+use Kcms\Features\Access\Domain\Internal\DeviceService;
 use Kcms\Features\Access\Domain\Internal\GroupPermissionService;
 use Kcms\Features\Access\Domain\Internal\LastAdministratorRule;
 use Kcms\Features\Access\Domain\Internal\LinkMailing;
@@ -80,14 +83,14 @@ final class AccessAssembly
 
     /**
      * The expiring tables of the feature (ADR 033): sessions, login
-     * throttling records, and password links. Their reads already ignore
-     * expired rows.
+     * throttling records, password links, and revoked devices. Their
+     * reads already ignore expired rows.
      *
      * @return list<ExpiringTable>
      */
     public static function expiringTables(): array
     {
-        return [new ExpiringTable(SessionEntity::TABLE), new ExpiringTable(LoginAttemptEntity::TABLE), new ExpiringTable(PasswordLinkEntity::TABLE)];
+        return [new ExpiringTable(SessionEntity::TABLE), new ExpiringTable(LoginAttemptEntity::TABLE), new ExpiringTable(PasswordLinkEntity::TABLE), new ExpiringTable(DeviceEntity::TABLE)];
     }
 
     public function sessions(): SessionService
@@ -142,6 +145,11 @@ final class AccessAssembly
             new ConfiguredLinkAddress($this->configuration, $this->logger),
             $this->clock,
         );
+    }
+
+    public function devices(): DeviceService
+    {
+        return new DeviceService(new DoctrineDeviceRepository($this->doctrine()), $this->clock, $this->logger);
     }
 
     public function passwordResets(): PasswordResetService
