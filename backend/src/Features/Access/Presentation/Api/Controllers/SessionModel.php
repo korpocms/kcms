@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Access\Presentation\Api\Controllers;
 
+use Kcms\Core\Clock\PublicApi\InstanceTimeZone;
 use Kcms\Features\Access\Domain\PublicApi\CurrentSession;
 use Kcms\Features\Access\Presentation\Api\Models\Session;
 use Kcms\Features\Access\Presentation\Api\Models\SessionUser;
@@ -18,6 +19,7 @@ final class SessionModel
         return new Session(
             null === $session->user ? null : new SessionUser($session->user->displayName, $session->user->email),
             $session->permissionNames,
+            InstanceTimeZone::NAME,
         );
     }
 }

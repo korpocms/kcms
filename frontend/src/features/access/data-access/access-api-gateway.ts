@@ -342,6 +342,7 @@ function sessionOf(session: ApiSession): Session {
             email: session.user.email,
           },
     permissions: [...session.permissions],
+    timeZone: session.timeZone,
   };
 }
 

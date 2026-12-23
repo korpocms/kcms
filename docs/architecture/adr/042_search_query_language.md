@@ -159,8 +159,9 @@ parses it again.
 
 The examples of the research note become fixtures of the parser: query,
 view or global search, expected criteria or problems. They run in a new
-Vitest project for plain TypeScript logic, next to the existing
-Storybook and architecture projects. Expected results with data are
+Vitest project `unit` for plain TypeScript logic (`*.test.ts` files next
+to the code, `npm run test:unit`), next to the existing Storybook and
+architecture projects. Expected results with data are
 tested in the backend per feature (ADR 044).
 
 ## Rationale
@@ -198,9 +199,12 @@ is every grammar change made twice.
 -   The catalogue is a TypeScript constant, not a generated file; it has
     no backend counterpart.
 -   Date resolution needs "today" in the instance's time zone, not the
-    browser's. The session the app loads at startup carries the
-    instance's time zone, such as `Europe/Berlin`; the parser takes it
-    from there and sends no request of its own.
+    browser's. The session the app loads at startup,
+    `v1/access.session.get`, carries the instance's time zone as
+    `timeZone`, such as `Europe/Berlin`. `app` hands it to
+    `core/search-query` through `SearchQueryProvider`, whose
+    `useSearchQuery()` returns the time zone and today's date in it for
+    the parser; the module sends no request of its own.
 -   Generated TypeScript types of the criteria come from the OpenAPI
     spec as for every request (ADR 029); the parser produces values of
     those types.
@@ -229,6 +233,12 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Name the session field  Project stakeholders
+                          and the provider that
+                          carry the time zone;
+                          name the unit test
+                          project
+
   2026-12-23              Take the time zone for  Project stakeholders
                           dates from the session
 

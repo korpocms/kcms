@@ -17,6 +17,7 @@ final readonly class Session implements \JsonSerializable
     public function __construct(
         public ?SessionUser $user,
         public array $permissions,
+        public string $timeZone,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -24,6 +25,7 @@ final readonly class Session implements \JsonSerializable
         $data = new \stdClass();
         $data->user = $this->user;
         $data->permissions = $this->permissions;
+        $data->timeZone = $this->timeZone;
 
         return $data;
     }

@@ -41,6 +41,11 @@ import { ShellRoute } from "./shell-route";
  */
 export type AppUser = {
   readonly displayName: string;
+  /**
+   * The instance's time zone from the session, such as Europe/Berlin, in
+   * which search queries read dates (ADR 042).
+   */
+  readonly timeZone: string;
   /** Whether they may change members and their statuses. */
   readonly managesMembers: boolean;
   /** Whether they may create members or record status changes. */

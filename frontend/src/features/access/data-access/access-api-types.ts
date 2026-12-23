@@ -417,6 +417,8 @@ export interface components {
       } | null;
       /** @description The granted permission names, including the always-granted ones. */
       readonly permissions: readonly string[];
+      /** @description The IANA time zone of the instance, such as Europe/Berlin. The app turns dates and relative date words into days in this zone (ADR 042). */
+      readonly timeZone: string;
     };
     /** @description An account. */
     readonly UserAccount: {

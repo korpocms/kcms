@@ -299,6 +299,7 @@ function externalSession(session: Session): AccessSession {
             email: session.user.email,
           },
     permissions: session.permissions,
+    timeZone: session.timeZone,
   };
 }
 

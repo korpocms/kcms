@@ -586,9 +586,16 @@ components:
             ones.
           items:
             type: string
+        timeZone:
+          type: string
+          description: >-
+            The IANA time zone of the instance, such as Europe/Berlin. The
+            app turns dates and relative date words into days in this zone
+            (ADR 042).
       required:
         - user
         - permissions
+        - timeZone
       additionalProperties: false
     UserList:
       type: object

@@ -9,11 +9,13 @@ export type User = {
 /**
  * Who sends the requests of this browser: a user, or nobody without a
  * valid session, and the permission names they hold. The names control
- * what the UI shows, never what is allowed (ADR 027).
+ * what the UI shows, never what is allowed (ADR 027). The time zone is
+ * the instance's, such as Europe/Berlin.
  */
 export type Session = {
   readonly user: User | null;
   readonly permissions: readonly string[];
+  readonly timeZone: string;
 };
 
 /**
