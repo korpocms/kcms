@@ -2,17 +2,54 @@ import type { RpcClient } from "../../../../core/network/public-api/rpc-client";
 import { createMembersAssembly } from "../internal/assembly/members-assembly";
 
 /**
- * A member in the list, with the ID of the status in effect today.
+ * What to search members for (PRD 011, "Each view searches only its own
+ * kind"): every word and phrase must occur in the first name, last name,
+ * or nickname, no excluded one may. statuses filters by the status in
+ * effect today, by display name as the query language writes it; none
+ * adds members without a status, negated keeps those with none of them.
+ * Without names and none the status does not matter. offset and limit
+ * (at most 200) choose the page.
  */
-export type MemberListEntry = {
+export type MemberSearch = {
+  readonly words: readonly string[];
+  readonly phrases: readonly string[];
+  readonly excluded: readonly string[];
+  readonly statuses: {
+    readonly names: readonly string[];
+    readonly none: boolean;
+    readonly negated: boolean;
+  };
+  readonly sort: {
+    readonly field: "relevance" | "name" | "status";
+    readonly direction: "asc" | "desc";
+  };
+  readonly offset: number;
+  readonly limit: number;
+};
+
+/**
+ * A member found, with the ID of the status in effect today. highlights
+ * are the parts of "firstName lastName" that matched, as [start, end)
+ * ranges in UTF-16 code units.
+ */
+export type FoundMember = {
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
+  /** The Biername, or null. */
+  readonly nickname: string | null;
   readonly statusId: string | null;
   /** The day the member left, YYYY-MM-DD, or null. */
   readonly leftAt: string | null;
   /** The day the member died, YYYY-MM-DD, or null. */
   readonly diedAt: string | null;
+  readonly highlights: readonly (readonly [start: number, end: number])[];
+};
+
+/** A page of the members found, with how many were found in all. */
+export type FoundMembers = {
+  readonly members: readonly FoundMember[];
+  readonly total: number;
 };
 
 /**
@@ -246,7 +283,8 @@ export type MembersSaveOutcome =
  * creates it and passes it to the feature's screens.
  */
 export type MembersFacade = {
-  members(): Promise<readonly MemberListEntry[]>;
+  /** A page of the members a search finds, in the order it asks for. */
+  searchMembers(search: MemberSearch): Promise<FoundMembers>;
   member(id: string): Promise<MemberDetails>;
   directory(): Promise<PersonDirectory>;
   /**
@@ -336,7 +374,7 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
   const assembly = createMembersAssembly(rpc);
   const gateway = () => assembly.gateway();
   return {
-    members: () => gateway().members(),
+    searchMembers: (search) => gateway().searchMembers(search),
     member: (id) => gateway().member(id),
     directory: () => gateway().directory(),
     statusChanges: (from, to) => gateway().statusChanges(from, to),

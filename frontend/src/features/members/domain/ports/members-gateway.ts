@@ -7,7 +7,8 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberStatusChange,
-  MemberSummary,
+  MemberPage,
+  MemberSearch,
   ProfileInput,
   ProfileOutcome,
   SavePhotoOutcome,
@@ -20,7 +21,7 @@ import type {
  * implements.
  */
 export type MembersGateway = {
-  members(): Promise<readonly MemberSummary[]>;
+  searchMembers(search: MemberSearch): Promise<MemberPage>;
   member(id: string): Promise<Member>;
   directory(): Promise<Directory>;
   /** The status changes of all members from from to before to, oldest first. */

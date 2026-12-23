@@ -1,12 +1,16 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
+import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -90,21 +94,48 @@ export type FieldValue =
   | { readonly kind: "value"; readonly text: string };
 
 /**
- * The member list: loading, failed, empty, or the members with their
- * status.
+ * The member list: loading, failed, empty while the association has no
+ * members, nothing found for the query, invalid while the query has
+ * problems (PRD 011 shows them instead of results), or the members found
+ * with their status and the parts of the name that matched. more says
+ * whether further members can be loaded.
  */
 export type MemberListState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
   | { readonly kind: "empty" }
+  | { readonly kind: "nothing-found" }
+  | { readonly kind: "invalid" }
   | {
       readonly kind: "loaded";
       readonly members: readonly {
         readonly id: string;
         readonly name: string;
+        readonly highlights: readonly HighlightRange[];
         readonly status: StatusLabel;
       }[];
+      readonly more: MoreMembers;
     };
+
+/**
+ * Whether the list can load further members: none, available, loading,
+ * or failed, which offers to try again.
+ */
+export type MoreMembers = "none" | "available" | "loading" | "failed";
+
+/**
+ * The search field above the list: the query as typed, its marks, and
+ * the general hint with the address of the same query in the global
+ * search, for a part the view does not allow or a problem.
+ */
+export type MemberSearchField = {
+  readonly query: string;
+  readonly marks: readonly QueryMark[];
+  readonly hint:
+    | { readonly kind: "none" }
+    | { readonly kind: "outside-view"; readonly href: string }
+    | { readonly kind: "invalid"; readonly href: string };
+};
 
 /**
  * The fields other features keep about the member, one group each.
@@ -244,23 +275,32 @@ export type MemberDialogState =
     };
 
 /**
- * Which members the list shows and in which order: every status, members
- * without one, or the members of one status; sorted by name or by status.
- * The first value of each is the default.
+ * What the filter menu shows, as read from the query: every status,
+ * members without one, the members of one status, or custom for a
+ * status filter the menu cannot show, such as -status:Fux; sorted by
+ * name, by status, or custom. The first value of each is the default.
  */
 export type MemberFilter = {
   readonly status:
     | { readonly kind: "all" }
     | { readonly kind: "none" }
-    | { readonly kind: "status"; readonly id: string };
-  readonly sort: "name" | "status";
+    | { readonly kind: "status"; readonly id: string }
+    | { readonly kind: "custom" };
+  readonly sort: "name" | "status" | "custom";
 };
+
+/** A status the filter menu chooses; it writes the query. */
+export type MemberStatusChoice =
+  | { readonly kind: "all" }
+  | { readonly kind: "none" }
+  | { readonly kind: "status"; readonly id: string };
 
 /**
  * What the member administration shows. filterStatuses are the statuses
  * the filter offers, in their order.
  */
 export type MembersState = {
+  readonly search: MemberSearchField;
   readonly list: MemberListState;
   readonly filter: MemberFilter;
   readonly filterStatuses: readonly {
@@ -284,7 +324,12 @@ type Props = {
   profileHref: (memberId: string) => string;
   onSelect: (id: string) => void;
   onDetailClose: () => void;
-  onFilterChange: (filter: MemberFilter) => void;
+  /** The query as typed; the address keeps it. */
+  onQueryChange: (query: string) => void;
+  onStatusFilter: (status: MemberStatusChoice) => void;
+  onSortChange: (sort: "name" | "status") => void;
+  onFilterReset: () => void;
+  onLoadMore: () => void;
   onCreate: () => void;
   onEditNames: () => void;
   onDelete: () => void;
@@ -327,6 +372,16 @@ export function MembersView(props: Props): ReactElement {
           }}
         />
       }
+      masterToolbar={
+        <MolQueryField
+          label={messages.members.search}
+          placeholder={messages.members.searchExample}
+          query={props.state.search.query}
+          onQueryChange={props.onQueryChange}
+          marks={props.state.search.marks}
+          hint={searchHint(props.state.search, messages)}
+        />
+      }
       master={memberList(props, messages)}
       detail={
         <>
@@ -348,6 +403,20 @@ export function MembersView(props: Props): ReactElement {
       }
     />
   );
+}
+
+function searchHint(
+  search: MemberSearchField,
+  messages: Messages,
+): { text: string; href: string } | undefined {
+  switch (search.hint.kind) {
+    case "none":
+      return undefined;
+    case "outside-view":
+      return { text: messages.members.outsideViewHint, href: search.hint.href };
+    case "invalid":
+      return { text: messages.members.invalidHint, href: search.hint.href };
+  }
 }
 
 function memberList(props: Props, messages: Messages): ReactNode {
@@ -373,26 +442,79 @@ function memberList(props: Props, messages: Messages): ReactNode {
           action={{ label: messages.members.create, onPress: props.onCreate }}
         />
       );
-    case "loaded":
+    case "nothing-found":
       return (
         <OrgItemList
           label={messages.members.list}
-          emptyText={messages.members.empty}
-          items={state.list.members.map((member) => ({
-            id: member.id,
-            label: member.name,
-            badges: [statusBadge(member.status, messages)],
-          }))}
-          selectedId={state.selectedId}
-          onSelect={props.onSelect}
+          emptyText={messages.members.nothingFound}
+          items={[]}
           filter={memberFilter(props, messages)}
         />
+      );
+    case "invalid":
+      return (
+        <OrgItemList
+          label={messages.members.list}
+          emptyText={messages.members.queryInvalid}
+          items={[]}
+          filter={memberFilter(props, messages)}
+        />
+      );
+    case "loaded":
+      return (
+        <>
+          <OrgItemList
+            label={messages.members.list}
+            emptyText={messages.members.nothingFound}
+            items={state.list.members.map((member) => ({
+              id: member.id,
+              label: member.name,
+              highlights: member.highlights,
+              badges: [statusBadge(member.status, messages)],
+            }))}
+            selectedId={state.selectedId}
+            onSelect={props.onSelect}
+            filter={memberFilter(props, messages)}
+          />
+          {moreControls(state.list.more, messages, props.onLoadMore)}
+        </>
+      );
+  }
+}
+
+function moreControls(
+  more: MoreMembers,
+  messages: Messages,
+  onLoadMore: () => void,
+): ReactElement | undefined {
+  const button = (state: ButtonState): ReactElement => (
+    <AtomButton
+      label={messages.members.loadMore}
+      appearance="secondary"
+      state={state}
+      onPress={onLoadMore}
+    />
+  );
+  switch (more) {
+    case "none":
+      return undefined;
+    case "available":
+      return button("enabled");
+    case "loading":
+      return button("pending");
+    case "failed":
+      return (
+        <>
+          <MolNotice tone="danger" text={messages.members.loadMoreFailed} />
+          {button("enabled")}
+        </>
       );
   }
 }
 
 const ALL_STATUSES = "all";
 const NO_STATUS = "none";
+const CUSTOM = "custom";
 
 function memberFilter(props: Props, messages: Messages): ItemListFilter {
   const filter = props.state.filter;
@@ -404,48 +526,87 @@ function memberFilter(props: Props, messages: Messages): ItemListFilter {
         id: "status",
         title: messages.members.status,
         selectedId: statusOptionId(filter.status),
+        defaultId: ALL_STATUSES,
         options: [
           {
             id: ALL_STATUSES,
             label: messages.members.allStatuses,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, status: { kind: "all" } }),
+            onSelect: () => props.onStatusFilter({ kind: "all" }),
           },
           ...props.state.filterStatuses.map((status) => ({
             id: status.id,
             label: status.name,
             onSelect: () =>
-              props.onFilterChange({
-                ...filter,
-                status: { kind: "status", id: status.id },
-              }),
+              props.onStatusFilter({ kind: "status", id: status.id }),
           })),
           {
             id: NO_STATUS,
             label: messages.members.noStatus,
-            onSelect: () =>
-              props.onFilterChange({ ...filter, status: { kind: "none" } }),
+            onSelect: () => props.onStatusFilter({ kind: "none" }),
           },
+          ...customStatusOption(filter.status, messages),
         ],
       },
       {
         id: "sort",
         title: messages.members.sort,
         selectedId: filter.sort,
-        options: sorts.map((sort) => ({
-          id: sort,
-          label: sortLabel(sort, messages),
-          onSelect: () => props.onFilterChange({ ...filter, sort }),
-        })),
+        defaultId: "name",
+        options: [
+          ...sorts.map((sort) => ({
+            id: sort,
+            label: sortLabel(sort, messages),
+            onSelect: () => props.onSortChange(sort),
+          })),
+          ...customSortOption(filter.sort, messages),
+        ],
       },
     ],
     reset: {
       label: messages.common.resetFilter,
-      onReset: () =>
-        props.onFilterChange({ status: { kind: "all" }, sort: "name" }),
+      onReset: props.onFilterReset,
     },
   };
 }
+
+type MenuOption = { id: string; label: string; onSelect: () => void };
+
+/**
+ * The option a menu shows while the query holds what it cannot show,
+ * such as -status:Fux; choosing it changes nothing.
+ */
+function customOption(messages: Messages): readonly MenuOption[] {
+  return [{ id: CUSTOM, label: messages.members.custom, onSelect: noop }];
+}
+
+function customStatusOption(
+  status: MemberFilter["status"],
+  messages: Messages,
+): readonly MenuOption[] {
+  switch (status.kind) {
+    case "all":
+    case "none":
+    case "status":
+      return [];
+    case "custom":
+      return customOption(messages);
+  }
+}
+
+function customSortOption(
+  sort: MemberFilter["sort"],
+  messages: Messages,
+): readonly MenuOption[] {
+  switch (sort) {
+    case "name":
+    case "status":
+      return [];
+    case "custom":
+      return customOption(messages);
+  }
+}
+
+function noop(): void {}
 
 function statusOptionId(status: MemberFilter["status"]): string {
   switch (status.kind) {
@@ -455,10 +616,12 @@ function statusOptionId(status: MemberFilter["status"]): string {
       return NO_STATUS;
     case "status":
       return status.id;
+    case "custom":
+      return CUSTOM;
   }
 }
 
-function sortLabel(sort: MemberFilter["sort"], messages: Messages): string {
+function sortLabel(sort: "name" | "status", messages: Messages): string {
   switch (sort) {
     case "name":
       return messages.members.byName;

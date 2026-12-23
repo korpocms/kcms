@@ -1,4 +1,9 @@
-import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
@@ -24,7 +29,8 @@ import { PositionsScreen } from "../../features/semesters/presentation/entry/pos
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
-import { profileHref } from "./navigation";
+import { globalSearchHref, profileHref } from "./navigation";
+import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
 
@@ -32,23 +38,34 @@ const manageLog = getRouteApi("/shell/manage/log");
 
 /**
  * The members at /app/manage/members, and the data record of one member
- * at /app/manage/members/<id>.
+ * at /app/manage/members/<id>, each with the list's query as ?q=….
  */
 export function ManageMembersRoute(): ReactElement {
   const { memberId } = useParams({ strict: false });
+  const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
   return (
     <MembersScreen
       selectedId={memberId}
+      query={query}
       profileHref={profileHref}
+      globalSearchHref={globalSearchHref}
       onSelect={(id) => {
         void navigate({
           to: "/manage/members/$memberId",
           params: { memberId: id },
+          search: querySearch(query),
         });
       }}
       onDeselect={() => {
-        void navigate({ to: "/manage/members" });
+        void navigate({ to: "/manage/members", search: querySearch(query) });
+      }}
+      onQueryChange={(changed, change) => {
+        void navigate({
+          to: ".",
+          search: querySearch(changed),
+          replace: replacesHistory(change),
+        });
       }}
     />
   );

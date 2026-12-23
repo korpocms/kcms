@@ -1,5 +1,10 @@
-import { queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { MembersFacade } from "../../domain/public-api/members-facade";
+import type { MemberCriteria } from "./member-search";
 
 /**
  * Every query of the feature starts with this key, so a change can
@@ -7,10 +12,33 @@ import type { MembersFacade } from "../../domain/public-api/members-facade";
  */
 export const MEMBERS_QUERY_KEY = ["members"] as const;
 
-export function membersQuery(facade: MembersFacade) {
-  return queryOptions({
-    queryKey: [...MEMBERS_QUERY_KEY, "list"],
-    queryFn: () => facade.members(),
+/** How many members one page of the member list holds. */
+export const MEMBERS_PAGE_SIZE = 100;
+
+/**
+ * The members a search of the member list finds, page by page. While a
+ * changed search loads, the list keeps the members of the previous one.
+ */
+export function memberSearchQuery(
+  facade: MembersFacade,
+  criteria: MemberCriteria,
+) {
+  return infiniteQueryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "search", criteria],
+    queryFn: ({ pageParam }) =>
+      facade.searchMembers({
+        ...criteria,
+        offset: pageParam,
+        limit: MEMBERS_PAGE_SIZE,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.members.length, 0);
+      return last.members.length > 0 && loaded < last.total
+        ? loaded
+        : undefined;
+    },
+    placeholderData: keepPreviousData,
   });
 }
 
