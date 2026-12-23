@@ -258,6 +258,11 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              WordMatch returns       Project stakeholders
+                          highlights for every
+                          field; search answers
+                          carry `guessed`
+
   2026-12-23              File filters can be     Project stakeholders
                           negated; guesses obey
                           the other filters; a
