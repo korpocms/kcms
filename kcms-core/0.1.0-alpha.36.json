@@ -1,0 +1,11 @@
+{
+    "id": "kcms-core",
+    "type": "core",
+    "version": "0.1.0-alpha.36",
+    "requires": {
+        "php": ">=8.5"
+    },
+    "location": "packages/kcms-core/kcms-core-0.1.0-alpha.36.zip",
+    "size": 5367525,
+    "sha256": "60038e8e446dfa0553d2436a10539ef1dd1c5f8cbae81771ff91b0fe3d340efd"
+}
