@@ -86,6 +86,9 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
           highlights: member.highlights.map(
             ([start = 0, end = 0]) => [start, end] as const,
           ),
+          nicknameHighlights: member.nicknameHighlights.map(
+            ([start = 0, end = 0]) => [start, end] as const,
+          ),
         })),
         total: result.total,
       };

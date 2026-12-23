@@ -30,7 +30,9 @@ export type MemberSearch = {
 /**
  * A member found, with the ID of the status in effect today. highlights
  * are the parts of "firstName lastName" that matched, as [start, end)
- * ranges in UTF-16 code units.
+ * ranges in UTF-16 code units, nicknameHighlights the same in the
+ * Biername. guessed is true when the name is only written or sounds like
+ * the words.
  */
 export type FoundMember = {
   readonly id: string;
@@ -44,6 +46,11 @@ export type FoundMember = {
   /** The day the member died, YYYY-MM-DD, or null. */
   readonly diedAt: string | null;
   readonly highlights: readonly (readonly [start: number, end: number])[];
+  readonly nicknameHighlights: readonly (readonly [
+    start: number,
+    end: number,
+  ])[];
+  readonly guessed: boolean;
 };
 
 /** A page of the members found, with how many were found in all. */
