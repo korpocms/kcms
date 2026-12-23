@@ -133,3 +133,48 @@ export const Loading: Story = {
     await expect(canvas.getAllByText("Wird geladen …")[0]).toBeInTheDocument();
   },
 };
+
+// People found by a search: the matched parts of the name and nickname
+// stand out, and a person found only by a guess, such as Weyber for
+// Weber, shows them in the guess look.
+export const Matched: Story = {
+  args: {
+    groups: [
+      {
+        id: "aktive",
+        title: "Aktive",
+        people: [
+          {
+            id: "1",
+            name: "Anna Weber",
+            nickname: "„Weberknecht“",
+            href: "#anna",
+            detail: "Aktive",
+            match: { name: [[5, 10]], nickname: [[1, 6]], isGuess: false },
+          },
+          {
+            id: "2",
+            name: "Jonas Weyber",
+            nickname: "„Bergziege“",
+            href: "#jonas",
+            detail: "Fux",
+            match: { name: [[6, 12]], nickname: [], isGuess: true },
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Anna Weber" })[0],
+    ).toHaveAttribute("href", "#anna");
+    const [name, nickname] = canvas.getAllByText("Weber", {
+      selector: "mark",
+    });
+    await expect(name).toBeVisible();
+    await expect(nickname).toBeVisible();
+    for (const guess of canvas.getAllByText("Weyber", { selector: "mark" })) {
+      await expect(getComputedStyle(guess).textDecorationStyle).toBe("dotted");
+    }
+  },
+};

@@ -126,3 +126,13 @@ export const listRow = style({
   alignItems: "center",
   gap: vars.space.element.regular,
 });
+
+// A nickname with matched parts takes the muted body text style that a
+// plain nickname gets from its text atom.
+export const highlightedNickname = style({
+  fontFamily: vars.font.family.text,
+  fontSize: vars.font.size.body,
+  fontWeight: vars.font.weight.body,
+  lineHeight: vars.font.lineHeight.body,
+  color: vars.color.onSurfaceMuted,
+});
