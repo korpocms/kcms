@@ -97,3 +97,5 @@ and link to its replacement.
     --- Search Across Features
 -   [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md)
     --- Text Matching on Shared Hosting
+-   [045_performance_measurement.md](./045_performance_measurement.md)
+    --- Performance Measurement
