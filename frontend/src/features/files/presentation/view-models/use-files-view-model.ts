@@ -1,27 +1,62 @@
 import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  keepPreviousData,
   queryOptions,
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import {
+  queryMarks,
+  useViewQuery,
+  viewQueryHint,
+} from "../../../../core/search-query/public-api/view-query";
 import type {
   FileConflictChoice,
   FileCreateOutcome,
   FileEntry,
   FileListing,
+  FileSearchHit,
   FilesFacade,
   FileUploadOutcome,
+  FoundFiles,
 } from "../../domain/public-api/files-facade";
 import type {
   ConflictDecision,
   FileRowItem,
+  FilesFilter,
+  FilesSearchField,
+  FilesSearchResults,
   FilesSort,
   FilesState,
+  FoundRowItem,
+  MoreResults,
   NameProblem,
   UploadItem,
   UploadProblem,
 } from "../views/files-view";
+import {
+  type FileCriteria,
+  type FileFormat,
+  type FileSortField,
+  fileCriteriaOf,
+  folderValueOf,
+  formatChoiceOf,
+  isFileSearch,
+  locationOf,
+  replacesFolder,
+  sortChoiceOf,
+  tableSortOf,
+  withFormatChoice,
+  withSortChoice,
+  withTableSort,
+  withoutFilters,
+} from "./file-search";
 import { pickFile } from "./pick-file";
 
 /**
@@ -37,13 +72,55 @@ export function listingQuery(facade: FilesFacade, directoryId: string | null) {
   });
 }
 
+/** How many entries one page of search results holds. */
+export const FILES_SEARCH_PAGE_SIZE = 100;
+
 /**
- * Where the Dateiablage leads: the address of a directory's list, or of
- * the top for null, and the move to a directory.
+ * The directories and files a search of the Dateiablage finds, page by
+ * page. While a changed search loads, the results of the previous one
+ * stay.
+ */
+export function fileSearchQuery(facade: FilesFacade, criteria: FileCriteria) {
+  return infiniteQueryOptions({
+    queryKey: [...FILES_QUERY_KEY, "search", criteria],
+    queryFn: ({ pageParam }) =>
+      facade.search({
+        ...criteria,
+        offset: pageParam,
+        limit: FILES_SEARCH_PAGE_SIZE,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.entries.length, 0);
+      return last.entries.length > 0 && loaded < last.total
+        ? loaded
+        : undefined;
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * How a change of the query came about: typing, which replaces the
+ * address, or a control, which adds a history entry (PRD 011, "The
+ * query is part of the URL").
+ */
+export type FilesQueryChange = "typing" | "control";
+
+/**
+ * Where the Dateiablage leads and what it takes from its address: the
+ * address of a directory's list, or of the top for null, the move to a
+ * directory, the query of the search field with its change, the search
+ * of every readable file for a query, which leaves the open folder, and
+ * the address of a query in the global search.
  */
 export type FilesNavigation = {
   readonly href: (directoryId: string | null) => string;
   readonly openDirectory: (directoryId: string) => void;
+  readonly query: string;
+  readonly onQueryChange: (query: string, change: FilesQueryChange) => void;
+  readonly searchEverywhere: (query: string) => void;
+  readonly globalSearchHref: (query: string) => string;
 };
 
 type Dialog = FilesState["dialog"];
@@ -78,6 +155,13 @@ export function useFilesViewModel(
   | {
       readonly state: FilesState;
       readonly onSortChange: (sort: FilesSort) => void;
+      readonly onQueryChange: (query: string) => void;
+      readonly onRemoveFolder: () => void;
+      readonly onSortChoice: (field: FileSortField) => void;
+      readonly onFormatChoice: (format: "all" | FileFormat) => void;
+      readonly onFilterReset: () => void;
+      readonly onLoadMore: () => void;
+      readonly onShowInFolder: (id: string) => void;
       readonly onOpenDirectory: (id: string) => void;
       readonly onViewFile: (id: string) => void;
       readonly onDownloadFile: (id: string) => void;
@@ -93,10 +177,25 @@ export function useFilesViewModel(
   | "missing" {
   const queryClient = useQueryClient();
   const listing = useQuery(listingQuery(facade, directoryId));
-  const [sort, setSort] = useState<FilesSort>({
-    column: "name",
-    direction: "ascending",
+  const directory = listing.data?.directory ?? null;
+  // The open folder limits the search once its path is known (PRD 011).
+  const folder =
+    directory === null
+      ? undefined
+      : folderValueOf(directory.path, directory.name);
+  const query = useViewQuery("files", navigation.query, folder);
+  const typed = query.parsed;
+  const settled = query.settled;
+  const searching = isFileSearch(settled);
+  const criteria = fileCriteriaOf(settled);
+  const pages = useInfiniteQuery({
+    ...fileSearchQuery(facade, criteria),
+    enabled:
+      searching &&
+      settled.problems.length === 0 &&
+      (directoryId === null || folder !== undefined),
   });
+  const sort = tableSortOf(typed) ?? undefined;
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [uploads, setUploads] = useState<readonly UploadItem[]>([]);
   const [unfinished, setUnfinished] = useState<readonly PendingUpload[]>([]);
@@ -118,8 +217,15 @@ export function useFilesViewModel(
   }
   const data = listing.data ?? undefined;
   const entries = data?.entries ?? [];
+  const hits = pages.data?.pages.flatMap((page) => page.entries) ?? [];
   const find = (id: string): FileEntry | undefined =>
-    entries.find((entry) => entry.id === id);
+    entries.find((entry) => entry.id === id) ??
+    hits.find((hit) => hit.id === id);
+  // A control writes the query and searches for it at once.
+  const writeQuery = (text: string): void => {
+    query.settle(text);
+    navigation.onQueryChange(text, "control");
+  };
 
   const setStatus = (id: string, status: UploadItem["status"]): void =>
     setUploads((current) =>
@@ -292,18 +398,41 @@ export function useFilesViewModel(
       page: page(
         listing,
         data,
-        sort,
+        sort ?? BY_NAME,
         uploads,
         canCreateRoot,
         facade,
         navigation,
       ),
       sort,
+      search: searchField(typed, directory?.name ?? null, navigation),
+      results: searching
+        ? resultsState(settled.problems.length > 0, pages, facade)
+        : { kind: "none" },
+      filter: filterState(typed, searching ? SEARCH_SORTS : LIST_SORTS),
       dialog,
       conflict: conflictState(conflicts, unfinished, applyToAll, entries),
       busy: create.isPending ? "pending" : "enabled",
     },
-    onSortChange: setSort,
+    onSortChange: (next) => writeQuery(withTableSort(typed.text, next)),
+    onQueryChange: (text) => {
+      query.type(text);
+      navigation.onQueryChange(text, "typing");
+    },
+    onRemoveFolder: () => navigation.searchEverywhere(typed.text),
+    onSortChoice: (field) => writeQuery(withSortChoice(typed.text, field)),
+    onFormatChoice: (format) =>
+      writeQuery(withFormatChoice(typed.text, format)),
+    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+    onLoadMore: () => {
+      void pages.fetchNextPage();
+    },
+    onShowInFolder: (id) => {
+      const hit = hits.find((candidate) => candidate.id === id);
+      if (hit?.directoryId != null) {
+        navigation.openDirectory(hit.directoryId);
+      }
+    },
     onOpenDirectory: navigation.openDirectory,
     onViewFile: (id) => openFile(id, "open"),
     onDownloadFile: (id) => openFile(id, "download"),
@@ -329,6 +458,122 @@ export function useFilesViewModel(
       }
     },
   };
+}
+
+const BY_NAME: FilesSort = { column: "name", direction: "ascending" };
+
+/**
+ * The fields the sort menu offers: a listed folder holds only what its
+ * table shows; search results also know who uploaded them and when.
+ */
+const LIST_SORTS: readonly FileSortField[] = [
+  "name",
+  "changed",
+  "changed-by",
+  "size",
+];
+const SEARCH_SORTS: readonly FileSortField[] = [
+  "name",
+  "changed",
+  "changed-by",
+  "by",
+  "size",
+  "uploaded",
+];
+
+/**
+ * The filter menu for a query: the format, and the sort, custom also
+ * for one the menu does not offer here, such as sort:von in a listed
+ * folder.
+ */
+function filterState(
+  query: ParsedQuery,
+  sorts: readonly FileSortField[],
+): FilesFilter {
+  const sort = sortChoiceOf(query);
+  return {
+    format: formatChoiceOf(query),
+    sort: sort !== "custom" && sorts.includes(sort) ? sort : "custom",
+    sorts,
+  };
+}
+
+type FilePages = UseInfiniteQueryResult<
+  InfiniteData<FoundFiles, number>,
+  Error
+>;
+
+/**
+ * The search field: the query as typed with its marks, the open folder
+ * as a chip unless a typed ordner: replaces it, and the general hint
+ * with the same query in the global search while it has problems.
+ */
+function searchField(
+  parsed: ParsedQuery,
+  folder: string | null,
+  navigation: FilesNavigation,
+): FilesSearchField {
+  const hint = viewQueryHint(parsed);
+  return {
+    query: parsed.text,
+    marks: queryMarks(parsed),
+    folder:
+      folder === null || replacesFolder(parsed)
+        ? { kind: "none" }
+        : { kind: "open", name: folder },
+    hint:
+      hint === "none"
+        ? { kind: "none" }
+        : { kind: hint, href: navigation.globalSearchHref(parsed.text) },
+  };
+}
+
+/**
+ * The results for the settled query: invalid while it has problems,
+ * else what the server found with the parts of the names that matched.
+ */
+function resultsState(
+  isInvalid: boolean,
+  pages: FilePages,
+  facade: FilesFacade,
+): FilesSearchResults {
+  if (isInvalid) {
+    return { kind: "invalid" };
+  }
+  if (pages.isPending) {
+    return { kind: "loading" };
+  }
+  if (pages.isError && pages.data === undefined) {
+    return { kind: "failed" };
+  }
+  const found = pages.data?.pages.flatMap((page) => page.entries) ?? [];
+  if (found.length === 0) {
+    return { kind: "nothing-found" };
+  }
+  return {
+    kind: "loaded",
+    rows: found.map((hit) => foundRow(hit, facade)),
+    more: moreOf(pages),
+  };
+}
+
+function foundRow(hit: FileSearchHit, facade: FilesFacade): FoundRowItem {
+  return {
+    ...row(hit, facade),
+    highlights: hit.highlights,
+    location: locationOf(hit) ?? undefined,
+    hasFolder: hit.directoryId !== null,
+  };
+}
+
+function moreOf(pages: FilePages): MoreResults {
+  if (pages.isFetchNextPageError) {
+    return "failed";
+  }
+  if (pages.isFetchingNextPage) {
+    return "loading";
+  }
+  return pages.hasNextPage ? "available" : "none";
 }
 
 /**

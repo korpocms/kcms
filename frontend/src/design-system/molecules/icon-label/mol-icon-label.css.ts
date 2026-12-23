@@ -10,3 +10,20 @@ export const iconLabel = style({
   minWidth: 0,
   verticalAlign: "middle",
 });
+
+// A label with a detail under it: two lines beside the icon.
+export const lines = style({
+  display: "flex",
+  flexDirection: "column",
+  minWidth: 0,
+});
+
+// A highlighted label takes the body text style that a plain label gets
+// from its text atom.
+export const highlightedLabel = style({
+  fontFamily: vars.font.family.text,
+  fontSize: vars.font.size.body,
+  fontWeight: vars.font.weight.body,
+  lineHeight: vars.font.lineHeight.body,
+  color: vars.color.onSurface,
+});

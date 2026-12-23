@@ -34,6 +34,12 @@ export const semestersMessages = defineCatalog({
         "Wähle links einen Eintrag oder lege einen neuen an.",
       displayName: "Bezeichnung",
       nameMissing: "Bitte gib eine Bezeichnung an.",
+      custom: "Benutzerdefiniert",
+      queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
+      outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
+      invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
+      loadMore: "Weitere laden",
+      loadMoreFailed: "Weitere Einträge konnten nicht geladen werden.",
     },
     semesters: {
       title: "Semester",
@@ -70,6 +76,9 @@ export const semestersMessages = defineCatalog({
       past: "Vergangene",
       newestFirst: "Neueste zuerst",
       oldestFirst: "Älteste zuerst",
+      search: "Semester durchsuchen",
+      searchExample: "z. B. WS 2025 endet-ab:heute",
+      nothingFound: "Keine Semester gefunden.",
       charges: "Chargen",
       chargesEmpty: "In diesem Semester ist noch keine Charge besetzt.",
       offices: "Ämter",
@@ -90,6 +99,41 @@ export const semestersMessages = defineCatalog({
       removeTitle: "Besetzung entfernen?",
       removeDescription: (position: string, member: string): string =>
         `${member} hält „${position}“ in diesem Semester dann nicht mehr.`,
+    },
+    chargen: {
+      title: "Chargen und Ämter",
+      description:
+        "Wer in welchem Semester welche Charge oder welches Amt innehatte, das neueste Semester zuerst.",
+      table: "Chargen und Ämter",
+      search: "Chargen und Ämter durchsuchen",
+      searchExample: "z. B. charge:Senior mitglied:Weber",
+      semester: "Semester",
+      position: "Charge/Amt",
+      member: "Mitglied",
+      discharged: "Dechargiert",
+      yes: "Ja",
+      no: "Nein",
+      office: "Amt",
+      unknown: "Unbekannt",
+      abbreviationSuffix: (abbreviation: string): string =>
+        ` (${abbreviation})`,
+      kind: "Art",
+      both: "Chargen und Ämter",
+      chargesOnly: "Nur Chargen",
+      officesOnly: "Nur Ämter",
+      anyDischarged: "Egal",
+      dischargedOnly: "Dechargiert",
+      notDischargedOnly: "Nicht dechargiert",
+      emptyTitle: "Noch keine Chargen oder Ämter",
+      emptyMessage:
+        "Sobald in einem Semester eine Funktion besetzt ist, steht sie hier.",
+      nothingFound: "Keine Chargen oder Ämter gefunden",
+      nothingFoundMessage:
+        "Ändere die Suche oder setze den Filter zurück, um mehr zu sehen.",
+      invalidMessage:
+        "Der Hinweis unter dem Suchfeld öffnet die globale Suche, die erklärt, was nicht stimmt.",
+      shown: (shown: number, total: number): string =>
+        `${shown} von ${total} angezeigt`,
     },
     positions: {
       title: "Funktionen",

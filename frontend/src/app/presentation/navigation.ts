@@ -108,6 +108,17 @@ export function semesterHref(semesterId: string): string {
 }
 
 /**
+ * The address of the table of every Charge and Amt with a query, for the
+ * global search's "Alle anzeigen" (PRD 011). The table has no navigation
+ * entry.
+ */
+export function chargenHref(query: string): string {
+  return query === ""
+    ? "/app/semesters/chargen"
+    : `/app/semesters/chargen?q=${encodeURIComponent(query)}`;
+}
+
+/**
  * The address of a directory of the Dateiablage, or of its top for null.
  * The links load the page anew until design system links can use the
  * router.

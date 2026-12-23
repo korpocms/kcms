@@ -453,6 +453,7 @@ export const VIEWS: Readonly<
   assignments: {
     types: ASSIGNMENTS,
     allowed: [
+      "type",
       "member",
       "semester",
       "position",

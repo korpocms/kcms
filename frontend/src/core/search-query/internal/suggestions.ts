@@ -10,7 +10,8 @@ import type { Kind, KeywordSuggestion, Scope, Sort } from "./model";
 /**
  * The keywords a scope offers, for the empty state and autocomplete:
  * every keyword in the global search, only the allowed ones in a view.
- * Sort fields are limited to the kinds of a view.
+ * Sort fields are limited to the kinds of a view, types to those within
+ * them.
  */
 export function keywordsFor(scope: Scope): KeywordSuggestion[] {
   return KEYWORDS.filter(
@@ -19,8 +20,10 @@ export function keywordsFor(scope: Scope): KeywordSuggestion[] {
     const values = valueSuggestionsOf(spec)?.filter(
       (value) =>
         scope.kind === "global" ||
-        spec.value !== "sort" ||
-        scope.types.some((kind) => value.kinds?.includes(kind)),
+        (spec.value === "sort"
+          ? scope.types.some((kind) => value.kinds?.includes(kind))
+          : spec.value !== "type" ||
+            (value.kinds ?? []).every((kind) => scope.types.includes(kind))),
     );
     return {
       keyword: spec.name,
