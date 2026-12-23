@@ -304,6 +304,57 @@ test("the administrator shares a PDF in the Dateiablage", async ({ page }) => {
   expect((await download).suggestedFilename()).toBe("Convent.pdf");
 });
 
+test("the global search opens a member, explaining a mistyped query", async ({
+  page,
+}) => {
+  await page.goto("/app/login");
+  await logIn(page);
+  await expect(
+    page.getByRole("button", { name: /Profil und Einstellungen/ }),
+  ).toBeVisible();
+
+  // ⌘K on a Mac, Ctrl+K elsewhere opens the global search from anywhere.
+  await page.keyboard.press("ControlOrMeta+K");
+  const search = page.getByRole("dialog", { name: "Suche" });
+  await expect(search.getByRole("combobox", { name: "Suche" })).toBeFocused();
+  await expect(
+    search.getByRole("button", { name: "typ:mitglied" }),
+  ).toBeVisible();
+  await page.keyboard.type("Beispiel");
+  // The best result comes first and is chosen at once.
+  const best = search.getByRole("option").first();
+  await expect(best).toContainText("Bea Beispiel");
+  await expect(best).toHaveAttribute("aria-selected", "true");
+  await expectAccessible(page);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/app\/(manage\/members|profile)\/[^/?]+$/);
+
+  await expect(
+    page.getByRole("heading", { name: "Bea Beispiel" }),
+  ).toBeVisible();
+
+  // A mistyped type is explained with its fix instead of results.
+  await page.keyboard.press("ControlOrMeta+K");
+  await expect(search.getByRole("combobox", { name: "Suche" })).toBeFocused();
+  await page.keyboard.type("Convent typ:dattei");
+  await expect(search.getByText(/„dattei“ ist keine Art/)).toBeVisible();
+  await expect(search.getByText("Meinten Sie „typ:datei“?")).toBeVisible();
+  await search.getByRole("button", { name: "Korrigieren" }).click();
+  await expect(
+    search.getByRole("option").filter({ hasText: "Convent.pdf" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+
+  // A view's link to the global search opens it with the query.
+  await page.goto("/app/?suche=Beispiel");
+  await expect(
+    search.getByRole("option").filter({ hasText: "Bea Beispiel" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/app\/$/);
+});
+
 /**
  * The code of the setup code file, which the first status request of the
  * setup writes. An administrator reads it through FTP.
