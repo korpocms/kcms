@@ -29,6 +29,19 @@ export const Empty: Story = {
   },
 };
 
+export const WithPlaceholder: Story = {
+  args: { placeholder: "z. B. Protokoll format:pdf" },
+  play: async ({ canvas }) => {
+    const [input] = canvas.getAllByRole("searchbox", {
+      name: "Dateien durchsuchen",
+    });
+    await expect(input).toHaveAttribute(
+      "placeholder",
+      "z. B. Protokoll format:pdf",
+    );
+  },
+};
+
 export const WithKeywords: Story = {
   args: {
     query: "Protokoll von:Weber format:pdf",

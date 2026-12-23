@@ -18,7 +18,8 @@ import { field, hint as hintRow } from "./mol-query-field.css.ts";
  * be understood. fixedChip, such as the folder that is open, shows as a
  * chip before the query; its button, or Backspace at the start of an
  * empty query, removes it. hint shows below the field as a link, such as
- * to open the same query where more of it is understood. Escape clears
+ * to open the same query where more of it is understood. placeholder
+ * shows in the empty field, such as an example query. Escape clears
  * the query. Every change calls onQueryChange at once; waiting for the
  * user to stop typing is up to the caller.
  */
@@ -27,6 +28,7 @@ export function MolQueryField(props: {
   query: string;
   onQueryChange: (query: string) => void;
   marks: readonly QueryMark[];
+  placeholder?: string;
   fixedChip?: {
     readonly label: string;
     readonly removeLabel: string;
@@ -46,6 +48,7 @@ export function MolQueryField(props: {
         <AtomQueryInput
           value={props.query}
           marks={props.marks}
+          placeholder={props.placeholder}
           start={
             fixedChip === undefined ? undefined : (
               <AtomRemovableChip
