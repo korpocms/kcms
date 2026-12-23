@@ -28,14 +28,27 @@ import { StatusesScreen } from "../../features/members/presentation/entry/status
 import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
 import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
+import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
-import { globalSearchHrefOver, profileHref } from "./navigation";
+import {
+  globalSearchHrefOver,
+  profileHref,
+  technicalLogHref,
+} from "./navigation";
 import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
 
 const manageLog = getRouteApi("/shell/manage/log");
+
+const manageHealth = getRouteApi("/shell/manage/health");
+
+/**
+ * The operation of the global search, whose p95 the Health page shows as
+ * a headline figure (ADR 045).
+ */
+const SEARCH_OPERATION = "v1/omnisearch.query";
 
 /**
  * The members at /app/manage/members, and the data record of one member
@@ -195,6 +208,27 @@ export function ManageLogRoute(): ReactElement {
       onSearchChange={(changed) => {
         void navigate({ to: "/manage/log", search: changed });
       }}
+    />
+  );
+}
+
+/**
+ * The Health page at /app/manage/health, with its range in the address.
+ * A slow request leads to every entry of it in the technical log.
+ */
+export function ManageHealthRoute(): ReactElement {
+  const search = manageHealth.useSearch();
+  const navigate = useNavigate();
+  const { user } = shell.useRouteContext();
+  return (
+    <HealthScreen
+      search={search}
+      onSearchChange={(changed) => {
+        void navigate({ to: "/manage/health", search: changed });
+      }}
+      manages={user.managesHealth}
+      searchOperation={SEARCH_OPERATION}
+      logHref={technicalLogHref}
     />
   );
 }

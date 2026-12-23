@@ -1,6 +1,10 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
+  HealthReport,
+  WorkerLimitSaveOutcome,
+} from "../domain/model/health";
+import type {
   MailSaveOutcome,
   MailSettings,
   MailSettingsProblem,
@@ -86,6 +90,66 @@ export function createSystemApiGateway(rpc: RpcClient): SystemGateway {
         throw error;
       }
     },
+    async health(from, to): Promise<HealthReport> {
+      const body: Body<"v1/system.health.get"> = {
+        from: from.toISOString(),
+        to: to.toISOString(),
+      };
+      return reportOf(
+        await rpc.call<Schemas["HealthReport"]>("v1/system.health.get", body),
+      );
+    },
+    async saveWorkerLimit(workerLimit): Promise<WorkerLimitSaveOutcome> {
+      const body: Body<"v1/system.health.workerLimit.save"> = { workerLimit };
+      try {
+        const saved = await rpc.call<Schemas["WorkerLimitSetting"]>(
+          "v1/system.health.workerLimit.save",
+          body,
+        );
+        return { kind: "saved", workerLimit: saved.workerLimit };
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === BAD_REQUEST) {
+          return { kind: "rejected" };
+        }
+        throw error;
+      }
+    },
+  };
+}
+
+/** The health figures with their times as dates. */
+function reportOf(report: Schemas["HealthReport"]): HealthReport {
+  return {
+    totals: report.totals.map((total) => ({
+      hour: new Date(total.hour),
+      requests: total.requests,
+      status: total.status,
+      buckets: total.buckets,
+      durationSumMs: total.durationSumMs,
+      parallelPeak: total.parallelPeak,
+    })),
+    operations: report.operations.map((operation) => ({
+      ...operation,
+      hours: operation.hours.map((hour) => ({
+        hour: new Date(hour.hour),
+        requests: hour.requests,
+        p95Ms: hour.p95Ms,
+      })),
+    })),
+    checks: report.checks.map((check) => ({
+      check: check.check,
+      operation: check.operation,
+      runs: check.runs.map((run) => ({
+        from: new Date(run.from),
+        to: new Date(run.to),
+        state: run.state,
+      })),
+    })),
+    workerLimit: report.workerLimit,
+    slowest: report.slowest.map((request) => ({
+      ...request,
+      time: new Date(request.time),
+    })),
   };
 }
 

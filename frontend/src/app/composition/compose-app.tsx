@@ -123,6 +123,12 @@ export function composeApp(): ReactElement {
             readsTechnicalLog: session.permissions.includes(
               ActivityPermission.ReadLog,
             ),
+            readsHealth: session.permissions.includes(
+              SystemPermission.ReadHealth,
+            ),
+            managesHealth: session.permissions.includes(
+              SystemPermission.ManageHealth,
+            ),
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
             ),

@@ -19,6 +19,7 @@ const MEMBER: NavigationUser = {
   managesUsers: false,
   administersUsers: false,
   readsTechnicalLog: false,
+  readsHealth: false,
   configures: {},
 };
 

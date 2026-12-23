@@ -1,20 +1,7 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import { stickyTop } from "../../tokens/sticky-top.css.ts";
-import { themeIndependentValues } from "../../tokens/theme-values.ts";
-
-// Container queries accept neither CSS variables nor calc() in
-// vanilla-extract, so the width below which the aside no longer fits
-// beside the content is computed here: the content's and the aside's
-// widths and the gap between them, which share one unit.
-const { content } = themeIndependentValues.size;
-const widths = [
-  content.narrow,
-  content.sidebar,
-  themeIndependentValues.space.stack.loose,
-];
-const unit = content.narrow.replace(/^[\d.]+/, "");
-const sideBySide = `${widths.reduce((sum, width) => sum + Number.parseFloat(width), 0)}${unit}`;
+import { sideBySideWidth } from "../../tokens/side-by-side.ts";
 
 // The aside sticks within its own layout, so the next layout's aside
 // pushes it up as it arrives. Once both no longer fit side by side, the
@@ -59,6 +46,6 @@ export const aside = style({
   // Above the content, such as on a phone, it scrolls away with the page;
   // sticking there, it would cover the content scrolling beneath it.
   "@container": {
-    [`(width < ${sideBySide})`]: { position: "static" },
+    [`(width < ${sideBySideWidth})`]: { position: "static" },
   },
 });

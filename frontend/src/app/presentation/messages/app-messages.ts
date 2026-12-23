@@ -56,6 +56,7 @@ export const appMessages = defineCatalog({
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
       log: "Protokoll",
+      health: "Systemzustand",
     },
     configure: {
       statuses: "Mitgliedsstatus",

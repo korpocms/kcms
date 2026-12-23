@@ -1,3 +1,4 @@
+import type { HealthReport, WorkerLimitSaveOutcome } from "../model/health";
 import type {
   MailSaveOutcome,
   MailSettings,
@@ -13,4 +14,6 @@ export type SystemGateway = {
   mailSettings(): Promise<MailSettings>;
   saveMailSettings(draft: MailSettingsDraft): Promise<MailSaveOutcome>;
   sendTestMail(): Promise<TestMailOutcome>;
+  health(from: Date, to: Date): Promise<HealthReport>;
+  saveWorkerLimit(workerLimit: number | null): Promise<WorkerLimitSaveOutcome>;
 };

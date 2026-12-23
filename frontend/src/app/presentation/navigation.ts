@@ -22,6 +22,7 @@ export type NavigationPath =
   | "/manage/semesters"
   | "/manage/registrations"
   | "/manage/log"
+  | "/manage/health"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
@@ -43,6 +44,7 @@ export type NavigationUser = {
   readonly managesUsers: boolean;
   readonly administersUsers: boolean;
   readonly readsTechnicalLog: boolean;
+  readonly readsHealth: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
@@ -69,6 +71,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesRegistrations;
     case "/manage/log":
       return user.readsTechnicalLog;
+    case "/manage/health":
+      return user.readsHealth;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
     case "/configuration/positions":
@@ -107,6 +111,19 @@ export function globalSearchHrefOver(here: {
  */
 export function profileHref(memberId: string): string {
   return `/app/profile/${memberId}`;
+}
+
+/**
+ * The address of every entry of a request in the technical log: all
+ * levels, every stored time, every channel.
+ */
+export function technicalLogHref(correlation: string): string {
+  const search = new URLSearchParams({
+    correlation,
+    minLevel: "debug",
+    range: "all",
+  });
+  return `/app/manage/log?${search.toString()}`;
 }
 
 /**
@@ -250,6 +267,7 @@ export function appNavigation(
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
     readonly log: string;
+    readonly health: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -273,6 +291,7 @@ export function appNavigation(
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),
     ...page(manageLabels.log, "/manage/log"),
+    ...page(manageLabels.health, "/manage/health"),
   ];
   const configureItems = [
     ...page(configureLabels.general, "/configuration/general"),

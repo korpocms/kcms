@@ -6,6 +6,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
+import { validateHealthSearch } from "../../features/system/presentation/entry/health-search";
 import { returnAddress } from "./addresses";
 import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
@@ -20,6 +21,7 @@ import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
+  ManageHealthRoute,
   ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
@@ -67,6 +69,10 @@ export type AppUser = {
   readonly managesEvents: boolean;
   /** Whether they may read the technical log: activity.log.read. */
   readonly readsTechnicalLog: boolean;
+  /** Whether they may see the Health page: system.health.read. */
+  readonly readsHealth: boolean;
+  /** Whether they may change the worker limit: system.health.manage. */
+  readonly managesHealth: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */
@@ -320,8 +326,8 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, registration requests, and the
- * technical log (PRD 005, 006, 007, ADR 035). Its start page is the
+ * their Funktionsträger, events, registration requests, the technical
+ * log, and the Health page (PRD 005, 006, 007, ADR 035, ADR 045). Its start page is the
  * member list.
  */
 const manageRoute = createRoute({
@@ -384,6 +390,18 @@ const manageLogRoute = createRoute({
   path: "/log",
   validateSearch: validateLogSearch,
   component: ManageLogRoute,
+});
+
+/**
+ * The Health page (ADR 045). The API checks system.health.read; the
+ * navigation only hides the entry from users without it. The range is in
+ * the address as ?range=…, so a reload keeps it.
+ */
+const manageHealthRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/health",
+  validateSearch: validateHealthSearch,
+  component: ManageHealthRoute,
 });
 
 /**
@@ -464,6 +482,7 @@ const routeTree = rootRoute.addChildren([
       manageSemestersRoute,
       manageRegistrationsRoute,
       manageLogRoute,
+      manageHealthRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,
