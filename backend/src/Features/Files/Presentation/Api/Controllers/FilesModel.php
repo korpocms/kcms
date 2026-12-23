@@ -11,6 +11,8 @@ use Kcms\Features\Files\Domain\PublicApi\ActivityPageView;
 use Kcms\Features\Files\Domain\PublicApi\CrumbView;
 use Kcms\Features\Files\Domain\PublicApi\DirectoryInfoView;
 use Kcms\Features\Files\Domain\PublicApi\EntryView;
+use Kcms\Features\Files\Domain\PublicApi\FileHit;
+use Kcms\Features\Files\Domain\PublicApi\FilePage;
 use Kcms\Features\Files\Domain\PublicApi\GrantView;
 use Kcms\Features\Files\Domain\PublicApi\ListingView;
 use Kcms\Features\Files\Presentation\Api\Models\FilesActivityDetail;
@@ -25,6 +27,8 @@ use Kcms\Features\Files\Presentation\Api\Models\FilesGrant;
 use Kcms\Features\Files\Presentation\Api\Models\FilesGrantedGroup;
 use Kcms\Features\Files\Presentation\Api\Models\FilesListing;
 use Kcms\Features\Files\Presentation\Api\Models\FilesListingDirectory;
+use Kcms\Features\Files\Presentation\Api\Models\FilesSearchEntry;
+use Kcms\Features\Files\Presentation\Api\Models\FilesSearchResult;
 
 /**
  * Maps directories, files, and refused changes of the Dateiablage to the
@@ -63,6 +67,26 @@ final class FilesModel
             $entry->size,
             self::time($entry->updatedAt),
             $entry->updatedBy,
+        );
+    }
+
+    public static function searchResult(FilePage $page): FilesSearchResult
+    {
+        return new FilesSearchResult(
+            array_map(static fn (FileHit $hit): FilesSearchEntry => new FilesSearchEntry(
+                $hit->id,
+                $hit->kind,
+                $hit->name,
+                $hit->mediaType,
+                $hit->size,
+                self::time($hit->updatedAt),
+                $hit->updatedBy,
+                $hit->directoryId,
+                $hit->path,
+                $hit->score->value(),
+                array_map(static fn (array $range): array => [$range[0], $range[1]], $hit->highlights),
+            ), $page->entries),
+            $page->total,
         );
     }
 

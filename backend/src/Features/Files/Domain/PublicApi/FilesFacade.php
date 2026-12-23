@@ -25,10 +25,14 @@ use Kcms\Features\Files\Domain\Internal\ActivityFailure as ServiceActivityFailur
 use Kcms\Features\Files\Domain\Internal\Assembly\FilesAssembly;
 use Kcms\Features\Files\Domain\Internal\CreateDirectoryNameTaken as ServiceCreateDirectoryNameTaken;
 use Kcms\Features\Files\Domain\Internal\CreateDirectoryRefused as ServiceCreateDirectoryRefused;
+use Kcms\Features\Files\Domain\Internal\DayRange;
 use Kcms\Features\Files\Domain\Internal\DeleteFailure as ServiceDeleteFailure;
 use Kcms\Features\Files\Domain\Internal\DescribedGrant;
 use Kcms\Features\Files\Domain\Internal\DirectoryInfoFailure as ServiceDirectoryInfoFailure;
 use Kcms\Features\Files\Domain\Internal\DownloadFailure as ServiceDownloadFailure;
+use Kcms\Features\Files\Domain\Internal\FileCriteria;
+use Kcms\Features\Files\Domain\Internal\FileSearchHit;
+use Kcms\Features\Files\Domain\Internal\FilterTerm;
 use Kcms\Features\Files\Domain\Internal\GrantedDirectory;
 use Kcms\Features\Files\Domain\Internal\GrantsOfFailure as ServiceGrantsOfFailure;
 use Kcms\Features\Files\Domain\Internal\ListFailure as ServiceListFailure;
@@ -37,6 +41,7 @@ use Kcms\Features\Files\Domain\Internal\MoveFailure as ServiceMoveFailure;
 use Kcms\Features\Files\Domain\Internal\PreviewDeleteFailure as ServicePreviewDeleteFailure;
 use Kcms\Features\Files\Domain\Internal\PreviewMoveFailure as ServicePreviewMoveFailure;
 use Kcms\Features\Files\Domain\Internal\RenameFailure as ServiceRenameFailure;
+use Kcms\Features\Files\Domain\Internal\SearchFilesFailure as ServiceSearchFilesFailure;
 use Kcms\Features\Files\Domain\Internal\SetGrantsFailure as ServiceSetGrantsFailure;
 use Kcms\Features\Files\Domain\Internal\UploadNameTaken as ServiceUploadNameTaken;
 use Kcms\Features\Files\Domain\Internal\UploadRefused as ServiceUploadRefused;
@@ -45,6 +50,7 @@ use Kcms\Features\Files\Domain\Model\ActivityEntry;
 use Kcms\Features\Files\Domain\Model\ConflictChoice;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
+use Kcms\Features\Files\Domain\Model\NodeSortField;
 use Kcms\Features\Files\Domain\Model\RootSize;
 use Psr\Log\LoggerInterface;
 
@@ -129,6 +135,71 @@ final class FilesFacade implements GroupGrants
         }
 
         return new ListingView($directory, $entries);
+    }
+
+    /**
+     * The files and directories that match the query, among those the
+     * principal may read along their whole path: all of them for a
+     * manager (PRD 011, ADR 044). By relevance it ranks the newest 200
+     * matches, a match through the folders on the path below one in the
+     * name, and adds guesses when fewer than 3 match; sorted by a field it
+     * pages through every match.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function search(FileQuery $query): FilePage|SearchFilesFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            return new SearchFilesDenied(true);
+        }
+        $result = $this->assembly()->search()->search(new FileCriteria(
+            $query->words,
+            $query->phrases,
+            $query->excluded,
+            self::terms($query->folders),
+            self::terms($query->uploadedBy),
+            self::terms($query->changedBy),
+            self::terms($query->formats),
+            self::days($query->uploaded),
+            self::days($query->changed),
+            match ($query->sort) {
+                FileSortField::Relevance => null,
+                FileSortField::Name => NodeSortField::Name,
+                FileSortField::Changed => NodeSortField::Updated,
+                FileSortField::ChangedBy => NodeSortField::Changer,
+                FileSortField::By => NodeSortField::Creator,
+                FileSortField::Size => NodeSortField::Size,
+                FileSortField::Uploaded => NodeSortField::Created,
+            },
+            $query->descending,
+            max(0, $query->offset),
+            max(0, $query->limit),
+        ), $principal, $this->isManager());
+        if ($result instanceof ServiceSearchFilesFailure) {
+            return match ($result) {
+                ServiceSearchFilesFailure::InvalidDate => SearchFilesRefused::InvalidDate,
+                ServiceSearchFilesFailure::NamesFailed => SearchFilesRefused::Unavailable,
+                ServiceSearchFilesFailure::DatabaseFailed => SearchFilesRefused::DatabaseFailed,
+            };
+        }
+
+        return new FilePage(
+            array_map(static fn (FileSearchHit $hit): FileHit => new FileHit(
+                $hit->node->id,
+                $hit->node->kind->value,
+                $hit->node->name->value(),
+                $hit->node->mediaType,
+                $hit->node->size,
+                $hit->node->updatedAt,
+                $hit->updatedBy,
+                $hit->node->parentId,
+                $hit->path,
+                $hit->score,
+                $hit->highlights,
+            ), $result->hits),
+            $result->total,
+        );
     }
 
     /**
@@ -759,6 +830,26 @@ final class FilesFacade implements GroupGrants
     }
 
     /**
+     * @param list<FileFilter> $filters
+     *
+     * @return list<FilterTerm>
+     */
+    private static function terms(array $filters): array
+    {
+        return array_map(static fn (FileFilter $filter): FilterTerm => new FilterTerm($filter->values, $filter->negated), $filters);
+    }
+
+    /**
+     * @param list<FileDateRange> $ranges
+     *
+     * @return list<DayRange>
+     */
+    private static function days(array $ranges): array
+    {
+        return array_map(static fn (FileDateRange $range): DayRange => new DayRange($range->from, $range->to), $ranges);
+    }
+
+    /**
      * @param list<DescribedGrant> $grants
      *
      * @return list<GrantView>
@@ -817,6 +908,6 @@ final class FilesFacade implements GroupGrants
 
     private function assembly(): FilesAssembly
     {
-        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory, $this->maintenanceLock, $this->groups);
+        return $this->assembly ??= new FilesAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory, $this->maintenanceLock, $this->groups, $this->personNames);
     }
 }

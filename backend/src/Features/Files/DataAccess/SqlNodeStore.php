@@ -12,22 +12,32 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Files\Domain\Model\ActivityAction;
 use Kcms\Features\Files\Domain\Model\ActivityCursor;
 use Kcms\Features\Files\Domain\Model\ActivityEntry;
+use Kcms\Features\Files\Domain\Model\AuthorField;
+use Kcms\Features\Files\Domain\Model\DirectoryWithGrants;
 use Kcms\Features\Files\Domain\Model\Grant;
 use Kcms\Features\Files\Domain\Model\Level;
 use Kcms\Features\Files\Domain\Model\Node;
 use Kcms\Features\Files\Domain\Model\NodeKind;
 use Kcms\Features\Files\Domain\Model\NodeName;
+use Kcms\Features\Files\Domain\Model\NodeOrder;
 use Kcms\Features\Files\Domain\Model\NodePath;
+use Kcms\Features\Files\Domain\Model\NodeSearch;
+use Kcms\Features\Files\Domain\Model\NodeSearchPage;
+use Kcms\Features\Files\Domain\Model\NodeSortField;
 use Kcms\Features\Files\Domain\Model\RootSize;
 use Kcms\Features\Files\Domain\Model\SubtreeNode;
+use Kcms\Features\Files\Domain\Model\TimeField;
 use Kcms\Features\Files\Domain\Ports\ActivityRetentionFailure;
+use Kcms\Features\Files\Domain\Ports\AuthorRefsFailure;
 use Kcms\Features\Files\Domain\Ports\ChildByKeyFailure;
 use Kcms\Features\Files\Domain\Ports\ChildrenFailure;
 use Kcms\Features\Files\Domain\Ports\DeleteNodesFailure;
+use Kcms\Features\Files\Domain\Ports\DirectoriesWithGrantsFailure;
 use Kcms\Features\Files\Domain\Ports\ExistingIdsFailure;
 use Kcms\Features\Files\Domain\Ports\GrantedDirectoriesFailure;
 use Kcms\Features\Files\Domain\Ports\GrantsOfFailure;
 use Kcms\Features\Files\Domain\Ports\InsertNodeFailure;
+use Kcms\Features\Files\Domain\Ports\NewestFileNamesFailure;
 use Kcms\Features\Files\Domain\Ports\NodeStore;
 use Kcms\Features\Files\Domain\Ports\PathFailure;
 use Kcms\Features\Files\Domain\Ports\ReadActivityFailure;
@@ -35,6 +45,7 @@ use Kcms\Features\Files\Domain\Ports\ReplaceGrantsFailure;
 use Kcms\Features\Files\Domain\Ports\RevokeGroupFailure;
 use Kcms\Features\Files\Domain\Ports\RootSizesFailure;
 use Kcms\Features\Files\Domain\Ports\SaveRetentionFailure;
+use Kcms\Features\Files\Domain\Ports\SearchNodesFailure;
 use Kcms\Features\Files\Domain\Ports\SubtreeFailure;
 use Kcms\Features\Files\Domain\Ports\UpdateNodeFailure;
 use Psr\Log\LoggerInterface;
@@ -58,6 +69,9 @@ final readonly class SqlNodeStore implements NodeStore
      * which no operation creates, and the query stops instead of looping.
      */
     private const int MAX_DEPTH = 500;
+
+    /** The most values in one `IN (…)` list; longer lists are split. */
+    private const int IN_CHUNK = 1000;
 
     public function __construct(
         private Persistence $persistence,
@@ -516,6 +530,109 @@ final readonly class SqlNodeStore implements NodeStore
         return $existing;
     }
 
+    #[\NoDiscard]
+    public function directoriesWithGrants(): array|DirectoriesWithGrantsFailure
+    {
+        $rows = $this->fetchAll(
+            'Directories with grants not read',
+            'SELECT n.id, n.parent_id, n.name, g.group_ref, g.level FROM files_node n
+            LEFT JOIN files_grant g ON g.directory_id = n.id
+            WHERE n.kind = \'directory\'',
+        );
+        if (null === $rows) {
+            return DirectoriesWithGrantsFailure::DatabaseFailed;
+        }
+        $directories = [];
+        $grants = [];
+        foreach ($rows as $row) {
+            $id = self::string($row, 'id');
+            $parentId = $row['parent_id'] ?? null;
+            if (null !== $parentId && !is_string($parentId)) {
+                $this->logger->error('Node record corrupt', ['node' => $id]);
+
+                return DirectoriesWithGrantsFailure::DatabaseFailed;
+            }
+            $directories[$id] ??= [$parentId, self::string($row, 'name')];
+            $grants[$id] ??= [];
+            if (null !== ($row['group_ref'] ?? null)) {
+                $level = $this->levelOf($row);
+                if (null === $level) {
+                    return DirectoriesWithGrantsFailure::DatabaseFailed;
+                }
+                $grants[$id][self::string($row, 'group_ref')] = $level;
+            }
+        }
+        $result = [];
+        foreach ($directories as $id => [$parentId, $name]) {
+            $result[] = new DirectoryWithGrants((string) $id, $parentId, $name, $grants[$id] ?? []);
+        }
+
+        return $result;
+    }
+
+    #[\NoDiscard]
+    public function searchNodes(NodeSearch $search, NodeOrder $order, int $offset, int $limit): NodeSearchPage|SearchNodesFailure
+    {
+        $parameters = [];
+        $where = self::searchConditions($search, $parameters);
+        $orderParameters = [];
+        $orderBy = self::orderBy($order, $orderParameters);
+        $rows = $this->fetchAll(
+            'Nodes not searched',
+            'SELECT '.self::COLUMNS.' FROM files_node WHERE '.$where.' ORDER BY '.$orderBy.' LIMIT '.max(0, $limit).' OFFSET '.max(0, $offset),
+            [...$parameters, ...$orderParameters],
+        );
+        if (null === $rows) {
+            return SearchNodesFailure::DatabaseFailed;
+        }
+        $count = $this->fetchAll('Nodes not counted', 'SELECT COUNT(*) AS total FROM files_node WHERE '.$where, $parameters);
+        if (null === $count) {
+            return SearchNodesFailure::DatabaseFailed;
+        }
+        $nodes = [];
+        foreach ($rows as $row) {
+            $node = $this->nodeOf($row);
+            if (null === $node) {
+                return SearchNodesFailure::DatabaseFailed;
+            }
+            $nodes[] = $node;
+        }
+
+        return new NodeSearchPage($nodes, (int) self::string($count[0] ?? [], 'total'));
+    }
+
+    #[\NoDiscard]
+    public function newestFileNames(NodeSearch $search, int $limit): array|NewestFileNamesFailure
+    {
+        $parameters = [];
+        $where = self::searchConditions($search, $parameters);
+        $rows = $this->fetchAll(
+            'Newest names not read',
+            'SELECT id, name FROM files_node WHERE '.$where.' ORDER BY updated_at DESC, id LIMIT '.max(0, $limit),
+            $parameters,
+        );
+        if (null === $rows) {
+            return NewestFileNamesFailure::DatabaseFailed;
+        }
+        $names = [];
+        foreach ($rows as $row) {
+            $names[self::string($row, 'id')] = self::string($row, 'name');
+        }
+
+        return $names;
+    }
+
+    #[\NoDiscard]
+    public function authorRefs(): array|AuthorRefsFailure
+    {
+        $rows = $this->fetchAll('Authors not read', 'SELECT created_by AS ref FROM files_node UNION SELECT updated_by FROM files_node');
+        if (null === $rows) {
+            return AuthorRefsFailure::DatabaseFailed;
+        }
+
+        return array_values(array_unique(array_map(static fn (array $row): string => self::string($row, 'ref'), $rows)));
+    }
+
     /**
      * Runs the work in a transaction, committed if it returns true and
      * rolled back otherwise. Inside an open transaction it becomes a
@@ -579,6 +696,131 @@ final readonly class SqlNodeStore implements NodeStore
                 $entry->expiresAt->format(self::DATE_TIME),
             ],
         );
+    }
+
+    /**
+     * The WHERE clause of a search, with its parameters appended. Every
+     * value is a bound parameter.
+     *
+     * @param list<null|int|string> $parameters
+     */
+    private static function searchConditions(NodeSearch $search, array &$parameters): string
+    {
+        $conditions = [];
+        if (null !== $search->parentIds) {
+            $conditions[] = '((kind = \'file\' AND '.self::in('parent_id', $search->parentIds, $parameters)
+                .') OR (kind = \'directory\' AND '.self::in('id', $search->directoryIds, $parameters).'))';
+        }
+        if (null !== $search->ids) {
+            $conditions[] = self::in('id', $search->ids, $parameters);
+        }
+        if (null !== $search->kind) {
+            $conditions[] = 'kind = ?';
+            $parameters[] = $search->kind->value;
+        }
+        foreach ($search->words as $word) {
+            $alternatives = [];
+            foreach ($word->patterns as $pattern) {
+                $alternatives[] = 'name LIKE ?';
+                $parameters[] = $pattern;
+            }
+            if ([] !== $word->parentIds) {
+                $alternatives[] = self::in('parent_id', $word->parentIds, $parameters);
+            }
+            $conditions[] = [] === $alternatives ? '1 = 0' : '('.implode(' OR ', $alternatives).')';
+        }
+        foreach ($search->names as $name) {
+            $alternatives = [];
+            foreach ($name->patterns as $pattern) {
+                $alternatives[] = 'name LIKE ?';
+                $parameters[] = $pattern;
+            }
+            $any = [] === $alternatives ? '1 = 0' : '('.implode(' OR ', $alternatives).')';
+            $conditions[] = $name->negated ? 'NOT '.$any : $any;
+        }
+        foreach ($search->authors as $author) {
+            $any = self::in(AuthorField::Creator === $author->field ? 'created_by' : 'updated_by', $author->userRefs, $parameters);
+            $conditions[] = $author->negated ? 'NOT '.$any : $any;
+        }
+        foreach ($search->times as $time) {
+            $column = TimeField::Created === $time->field ? 'created_at' : 'updated_at';
+            if (null !== $time->from) {
+                $conditions[] = $column.' >= ?';
+                $parameters[] = $time->from->setTimezone(new \DateTimeZone('UTC'))->format(self::DATE_TIME);
+            }
+            if (null !== $time->before) {
+                $conditions[] = $column.' < ?';
+                $parameters[] = $time->before->setTimezone(new \DateTimeZone('UTC'))->format(self::DATE_TIME);
+            }
+        }
+
+        return [] === $conditions ? '1 = 1' : implode(' AND ', $conditions);
+    }
+
+    /**
+     * The ORDER BY clause of a search, with its parameters appended; the
+     * ID breaks ties, so pages do not overlap.
+     *
+     * @param list<null|int|string> $parameters
+     */
+    private static function orderBy(NodeOrder $order, array &$parameters): string
+    {
+        $direction = $order->descending ? 'DESC' : 'ASC';
+        $byName = 'name '.$direction;
+        $directoriesFirst = 'CASE WHEN kind = \'directory\' THEN 0 ELSE 1 END';
+        $sort = match ($order->field) {
+            null => 'updated_at DESC',
+            NodeSortField::Name => $directoriesFirst.', '.$byName,
+            NodeSortField::Updated => 'updated_at '.$direction.', name',
+            NodeSortField::Created => 'created_at '.$direction.', name',
+            NodeSortField::Size => 'size IS NULL, size '.$direction.', name',
+            NodeSortField::Changer => self::personRank('updated_by', $order->userRefsByName, $parameters).' '.$direction.', name',
+            NodeSortField::Creator => self::personRank('created_by', $order->userRefsByName, $parameters).' '.$direction.', name',
+        };
+
+        return $sort.', id';
+    }
+
+    /**
+     * The position of a node's person among the accounts ordered by name;
+     * unknown accounts come after all of them.
+     *
+     * @param list<string>          $userRefs
+     * @param list<null|int|string> $parameters
+     */
+    private static function personRank(string $column, array $userRefs, array &$parameters): string
+    {
+        if ([] === $userRefs) {
+            return '0';
+        }
+        $cases = [];
+        foreach ($userRefs as $rank => $ref) {
+            $cases[] = 'WHEN ? THEN '.$rank;
+            $parameters[] = $ref;
+        }
+
+        return 'CASE '.$column.' '.implode(' ', $cases).' ELSE '.count($userRefs).' END';
+    }
+
+    /**
+     * `column IN (…)` with bound parameters, split into several lists for
+     * very long ones; false for no values.
+     *
+     * @param list<string>          $values
+     * @param list<null|int|string> $parameters
+     */
+    private static function in(string $column, array $values, array &$parameters): string
+    {
+        if ([] === $values) {
+            return '1 = 0';
+        }
+        $lists = [];
+        foreach (array_chunk($values, self::IN_CHUNK) as $chunk) {
+            $lists[] = $column.' IN ('.implode(', ', array_fill(0, count($chunk), '?')).')';
+            array_push($parameters, ...$chunk);
+        }
+
+        return 1 === count($lists) ? $lists[0] : '('.implode(' OR ', $lists).')';
     }
 
     private function rollBack(): void
