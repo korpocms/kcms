@@ -48,11 +48,13 @@ export type QueryProblem = {
 /**
  * A line under a result's title, as data the view formats: a text, a day
  * YYYY-MM-DD, a period "YYYY-MM-DD/YYYY-MM-DD" whose end is empty while
- * open, or a flag such as left.
+ * open, or a flag such as left. A text carries the parts that matched,
+ * such as of a Biername; the other types carry none.
  */
 export type ResultDetail = {
   readonly type: "text" | "date" | "period" | "flag";
   readonly value: string;
+  readonly highlights: readonly HighlightRange[];
 };
 
 /** A result with the page it opens. */

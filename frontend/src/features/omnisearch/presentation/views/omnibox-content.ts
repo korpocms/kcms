@@ -1,6 +1,7 @@
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import type {
+  OmniboxDetail,
   OmniboxHints,
   OmniboxItem,
   OmniboxProblem,
@@ -198,8 +199,23 @@ function omniboxItem(
 ): OmniboxItem {
   return {
     ...item,
-    details: item.details.map((detail) => detailText(detail, messages, day)),
+    details: item.details.map((detail) => omniboxDetail(detail, messages, day)),
   };
+}
+
+/**
+ * A detail of a result as the omnibox shows it: in words, with the parts
+ * of a text that matched, such as of a Biername.
+ */
+export function omniboxDetail(
+  detail: ResultDetail,
+  messages: OmnisearchMessages,
+  day: DayFormat,
+): OmniboxDetail {
+  const text = detailText(detail, messages, day);
+  return detail.type === "text" && detail.highlights.length > 0
+    ? { text, highlights: detail.highlights }
+    : text;
 }
 
 /**

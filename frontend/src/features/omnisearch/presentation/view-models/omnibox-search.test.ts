@@ -55,7 +55,7 @@ function member(id: string, title: string): OmnisearchResult {
   return {
     kind: "member",
     title,
-    details: [{ type: "text", value: "Bursch" }],
+    details: [{ type: "text", value: "Bursch", highlights: [] }],
     highlights: [[0, 3]],
     score: 4,
     target: { ...NO_TARGET, id },
@@ -66,7 +66,7 @@ function charge(semesterId: string, title: string): OmnisearchResult {
   return {
     kind: "charge",
     title,
-    details: [{ type: "flag", value: "discharged" }],
+    details: [{ type: "flag", value: "discharged", highlights: [] }],
     highlights: [],
     score: 3,
     target: {

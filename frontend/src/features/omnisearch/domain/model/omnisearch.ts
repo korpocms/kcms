@@ -46,11 +46,14 @@ export type OmnisearchRequest = {
 /**
  * A line under a result's title, as data: a text such as a name, a day
  * YYYY-MM-DD, a period "YYYY-MM-DD/YYYY-MM-DD" whose end is empty while
- * open, or a flag: left, died, or discharged.
+ * open, or a flag: left, died, or discharged. A text carries the parts
+ * that matched as [start, end) in UTF-16 code units, such as of a
+ * Biername; the other types carry none.
  */
 export type ResultDetail = {
   readonly type: "text" | "date" | "period" | "flag";
   readonly value: string;
+  readonly highlights: readonly (readonly [number, number])[];
 };
 
 /**
