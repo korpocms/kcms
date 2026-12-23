@@ -20,6 +20,7 @@ final readonly class SemesterSearchResultSemestersItem implements \JsonSerializa
         public string $startsOn,
         public ?string $endsOn,
         public ?float $score,
+        public bool $guessed,
         public array $highlights,
     ) {}
 
@@ -31,6 +32,7 @@ final readonly class SemesterSearchResultSemestersItem implements \JsonSerializa
         $data->startsOn = $this->startsOn;
         $data->endsOn = $this->endsOn;
         $data->score = $this->score;
+        $data->guessed = $this->guessed;
         $data->highlights = $this->highlights;
 
         return $data;

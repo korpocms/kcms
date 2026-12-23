@@ -8,6 +8,7 @@ import {
 
 const discharged: ChargenRow = {
   id: "sem-2|p-1|m-2",
+  look: "match",
   semester: { name: "SS 2026", highlights: [] },
   position: {
     name: "Senior",
@@ -26,6 +27,7 @@ const discharged: ChargenRow = {
 const rows: readonly ChargenRow[] = [
   {
     id: "sem-1|p-1|m-1",
+    look: "match",
     semester: { name: "WS 2026/27", highlights: [] },
     position: {
       name: "Senior",
@@ -38,6 +40,7 @@ const rows: readonly ChargenRow[] = [
   discharged,
   {
     id: "sem-2|p-4|m-3",
+    look: "match",
     semester: { name: "SS 2026", highlights: [] },
     position: {
       name: "Kassenwart",
@@ -53,7 +56,13 @@ const loaded: ChargenState = {
   search: { query: "", marks: [], hint: { kind: "none" } },
   filter: { type: "both", discharged: "any" },
   sort: { column: "semester", direction: "descending" },
-  table: { kind: "loaded", rows, total: 3, more: "none" },
+  table: {
+    kind: "loaded",
+    rows,
+    guesses: "none",
+    total: 3,
+    more: "none",
+  },
 };
 
 const meta = preview.meta({
@@ -129,6 +138,7 @@ export const Searched = meta.story({
             },
           },
         ],
+        guesses: "none",
         total: 140,
         more: "available",
       },
@@ -153,12 +163,56 @@ export const Searched = meta.story({
   },
 });
 
+/** A typo finds a guess, in the guess look under a notice. */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "Kassenwrt", marks: [], hint: { kind: "none" } },
+      table: {
+        kind: "loaded",
+        rows: [
+          {
+            id: "sem-2|p-4|m-3",
+            look: "guess",
+            semester: { name: "SS 2026", highlights: [] },
+            position: {
+              name: "Kassenwart",
+              abbreviation: { kind: "none" },
+              highlights: [[0, 10]],
+            },
+            member: { kind: "unknown" },
+            discharged: "office",
+          },
+        ],
+        guesses: "some",
+        total: 1,
+        more: "none",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen").length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText("Kassenwart", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+  },
+});
+
 /** Loading further rows failed; the button tries again. */
 export const LoadMoreFailed = meta.story({
   args: {
     state: {
       ...loaded,
-      table: { kind: "loaded", rows, total: 300, more: "failed" },
+      table: {
+        kind: "loaded",
+        rows,
+        guesses: "none",
+        total: 300,
+        more: "failed",
+      },
     },
   },
   play: async ({ canvas }) => {

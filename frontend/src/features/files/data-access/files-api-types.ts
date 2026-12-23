@@ -578,6 +578,8 @@ export interface components {
       readonly path: readonly string[];
       /** @description How well it matched, higher is better, on the scale all kinds of search results share (ADR 044). */
       readonly score: number;
+      /** @description Whether the name only resembles the words in spelling or sound (a guess, ADR 044). */
+      readonly guessed: boolean;
       /** @description The parts of the name that matched, as [start, end) in UTF-16 code units. */
       readonly highlights: readonly (readonly number[])[];
     };

@@ -7,7 +7,9 @@ import {
   narrowsSemesters,
   orderChoiceOf,
   periodChoiceOf,
+  guessesOf,
   semesterCriteriaOf,
+  semesterMatchOf,
   withOrderChoice,
   withPeriodChoice,
   withoutFilters,
@@ -103,5 +105,32 @@ describe("withoutFilters", () => {
     expect(withoutFilters("WS endet-vor:heute ab:2020 sort:start-auf")).toBe(
       "WS ab:2020",
     );
+  });
+});
+
+describe("semesterMatchOf", () => {
+  const semester = {
+    id: "sem-1",
+    displayName: "WS 2026/27",
+    startsOn: "2026-10-01",
+    endsOn: null,
+    highlights: [[3, 7] as const],
+    guessed: false,
+  };
+
+  it("shows a match in the match look", () => {
+    expect(semesterMatchOf(semester)).toEqual({
+      highlights: [[3, 7]],
+      isGuess: false,
+    });
+  });
+
+  it("shows a guess in the guess look", () => {
+    expect(semesterMatchOf({ ...semester, guessed: true }).isGuess).toBe(true);
+  });
+
+  it("tells whether some results are guesses", () => {
+    expect(guessesOf([semester])).toBe("none");
+    expect(guessesOf([semester, { ...semester, guessed: true }])).toBe("some");
   });
 });

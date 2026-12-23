@@ -103,6 +103,7 @@ export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
           highlights: entry.highlights.map(
             ([start = 0, end = 0]) => [start, end] as const,
           ),
+          guessed: entry.guessed,
         })),
         total: result.total,
       };

@@ -21,6 +21,8 @@ import { semestersMessages } from "../messages/semesters-messages";
 import {
   customOption,
   type Messages,
+  type Guesses,
+  guessNotice,
   type MoreEntries,
   moreControls,
   type SearchFieldState,
@@ -35,10 +37,12 @@ export type FoundName = {
 
 /**
  * One row of the table: who held which position in which semester. The
- * member is unknown if they are gone. An Amt is never discharged.
+ * member is unknown if they are gone. An Amt is never discharged. look
+ * shows the matched parts as a match or, for a guess, in the guess look.
  */
 export type ChargenRow = {
   readonly id: string;
+  readonly look: "match" | "guess";
   readonly semester: FoundName;
   /** The Kürzel of a Charge, written behind its name; an Amt has none. */
   readonly position: FoundName & {
@@ -70,6 +74,8 @@ export type ChargenTableState =
   | {
       readonly kind: "loaded";
       readonly rows: readonly ChargenRow[];
+      /** Whether some rows are guesses, which a notice above them says. */
+      readonly guesses: Guesses;
       readonly total: number;
       readonly more: MoreEntries;
     };
@@ -204,25 +210,29 @@ function table(props: Props, messages: Messages): ReactNode {
       );
     case "loaded":
       return (
-        <OrgDataTable
-          {...shared}
-          state="loaded"
-          rows={state.rows.map((row) => ({
-            id: row.id,
-            cells: [
-              <AtomHighlightedText
-                key={row.id}
-                text={row.semester.name}
-                highlights={row.semester.highlights}
-              />,
-              positionCell(row, messages),
-              memberCell(row, messages),
-              dischargedText(row, messages),
-            ],
-          }))}
-          onRowAction={props.onRowAction}
-          empty={null}
-        />
+        <>
+          {guessNotice(state.guesses, messages)}
+          <OrgDataTable
+            {...shared}
+            state="loaded"
+            rows={state.rows.map((row) => ({
+              id: row.id,
+              cells: [
+                <AtomHighlightedText
+                  key={row.id}
+                  text={row.semester.name}
+                  highlights={row.semester.highlights}
+                  look={row.look}
+                />,
+                positionCell(row, messages),
+                memberCell(row, messages),
+                dischargedText(row, messages),
+              ],
+            }))}
+            onRowAction={props.onRowAction}
+            empty={null}
+          />
+        </>
       );
   }
 }
@@ -232,6 +242,7 @@ function positionCell(row: ChargenRow, messages: Messages): ReactElement {
     <AtomHighlightedText
       text={row.position.name}
       highlights={row.position.highlights}
+      look={row.look}
     />
   );
   const abbreviation = row.position.abbreviation;
@@ -258,6 +269,7 @@ function memberCell(row: ChargenRow, messages: Messages): ReactNode {
           key={row.id}
           text={row.member.name}
           highlights={row.member.highlights}
+          look={row.look}
         />
       );
   }

@@ -41,6 +41,7 @@ export const filesMessages = defineCatalog({
       removeFolder: (name: string) => `Suche nicht auf „${name}“ beschränken`,
       results: "Suchergebnisse",
       nothingFound: "Keine Dateien oder Ordner gefunden.",
+      guessed: "Ähnlich geschrieben oder gesprochen",
       queryInvalid: "Diese Suche lässt sich hier nicht ausführen.",
       outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
       invalidHint: "Suche unklar – in der globalen Suche erklären lassen",

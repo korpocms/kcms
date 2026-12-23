@@ -347,12 +347,14 @@ export type FileSearch = {
  * A directory or a file a search found: the entry, the directory it lies
  * in (null for an Ablage), the names of the directories from the Ablage
  * down to that one, and the parts of the name that matched as
- * [start, end) ranges in UTF-16 code units.
+ * [start, end) ranges in UTF-16 code units; guessed when the name only
+ * resembles the words in spelling or sound.
  */
 export type SearchHit = Entry & {
   readonly directoryId: string | null;
   readonly path: readonly string[];
   readonly highlights: readonly (readonly [number, number])[];
+  readonly guessed: boolean;
 };
 
 /** A page of what a file search found, and how many match in all. */

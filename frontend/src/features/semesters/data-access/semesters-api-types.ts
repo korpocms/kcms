@@ -441,6 +441,8 @@ export interface components {
         readonly isDischarged: boolean;
         /** @description How well the names matched the words, higher is better (ADR 044), on the scale of semesters.search. Null without words. */
         readonly score: number | null;
+        /** @description Whether the names only resemble the words in spelling or sound (a guess, ADR 044). False without words. */
+        readonly guessed: boolean;
         /** @description The parts of each name that matched the words. */
         readonly highlights: {
           /** @description The parts of the position name that matched the words, as [start, end) in UTF-16 code units. */
@@ -625,6 +627,8 @@ export interface components {
         readonly endsOn: string | null;
         /** @description How well the name matched the words, higher is better (ADR 044); 5 exact, 4 every word starts a word, 3 every word occurs inside one, 1 minus the edit distance in hundredths a guess. Null without words. */
         readonly score: number | null;
+        /** @description Whether the name only resembles the words in spelling or sound (a guess, ADR 044). False without words. */
+        readonly guessed: boolean;
         /** @description The parts of the display name that matched the words, as [start, end) in UTF-16 code units. */
         readonly highlights: readonly (readonly number[])[];
       }[];

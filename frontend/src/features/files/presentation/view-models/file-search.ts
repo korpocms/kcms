@@ -20,6 +20,8 @@ import type {
   FileSortChoice,
   FileSortField,
   FilesSort,
+  FoundRowItem,
+  Guesses,
 } from "../views/files-view";
 
 export type { FileFormat, FileSortField };
@@ -282,6 +284,22 @@ export function locationOf(hit: FileSearchHit): string | null {
 }
 
 /**
+ * How a search result shows what it matched: the parts of its name, in
+ * the guess look when the name only resembles the words, where it lies,
+ * and whether it lies in a folder that can be opened.
+ */
+export function foundMatchOf(
+  hit: FileSearchHit,
+): Pick<FoundRowItem, "highlights" | "isGuess" | "location" | "hasFolder"> {
+  return {
+    highlights: hit.highlights,
+    isGuess: hit.guessed,
+    location: locationOf(hit) ?? undefined,
+    hasFolder: hit.directoryId !== null,
+  };
+}
+
+/**
  * The spellings of a format, German first: those of its group in the
  * query language, or the extension itself.
  */
@@ -299,4 +317,9 @@ function folded(value: string): string {
     .replace(/\p{M}/gu, "")
     .replace(/ß/gu, "ss")
     .toLowerCase();
+}
+
+/** Whether some of the results found are only guesses. */
+export function guessesOf(hits: readonly FileSearchHit[]): Guesses {
+  return hits.some((hit) => hit.guessed) ? "some" : "none";
 }

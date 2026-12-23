@@ -26,6 +26,7 @@ final readonly class FilesSearchEntry implements \JsonSerializable
         public ?string $directoryId,
         public array $path,
         public float $score,
+        public bool $guessed,
         public array $highlights,
     ) {}
 
@@ -42,6 +43,7 @@ final readonly class FilesSearchEntry implements \JsonSerializable
         $data->directoryId = $this->directoryId;
         $data->path = $this->path;
         $data->score = $this->score;
+        $data->guessed = $this->guessed;
         $data->highlights = $this->highlights;
 
         return $data;

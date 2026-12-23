@@ -23,6 +23,7 @@ final readonly class AssignmentSearchResultAssignmentsItem implements \JsonSeria
         public string $memberName,
         public bool $isDischarged,
         public ?float $score,
+        public bool $guessed,
         public AssignmentSearchResultAssignmentsItemHighlights $highlights,
     ) {}
 
@@ -40,6 +41,7 @@ final readonly class AssignmentSearchResultAssignmentsItem implements \JsonSeria
         $data->memberName = $this->memberName;
         $data->isDischarged = $this->isDischarged;
         $data->score = $this->score;
+        $data->guessed = $this->guessed;
         $data->highlights = $this->highlights;
 
         return $data;

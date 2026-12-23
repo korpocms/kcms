@@ -82,10 +82,15 @@ final class SemestersSearchApiTest extends DatabaseTestCase
                 'startsOn' => '2321-10-01',
                 'endsOn' => '2322-03-31',
                 'score' => 4,
+                'guessed' => false,
                 'highlights' => [[3, 7]],
             ]],
             'total' => 1,
         ], self::body($response));
+        $guessed = self::body($this->call('v1/semesters.search', ['words' => ['2321/23']] + $body, ['semesters.view']));
+        self::assertIsArray($guessed['semesters']);
+        self::assertIsArray($guessed['semesters'][0]);
+        self::assertSame(['sa-test-ws', true], [$guessed['semesters'][0]['id'], $guessed['semesters'][0]['guessed']], 'A typo is a guess.');
         self::assertSame(403, $this->call('v1/semesters.search', $body, ['members.view'])->status);
         self::assertSame(400, $this->call('v1/semesters.search', ['limit' => 0] + $body, ['semesters.view'])->status);
     }
@@ -123,6 +128,7 @@ final class SemestersSearchApiTest extends DatabaseTestCase
                 'memberName' => 'Paula Suchtest',
                 'isDischarged' => true,
                 'score' => null,
+                'guessed' => false,
                 'highlights' => ['positionName' => [], 'semesterName' => [], 'memberName' => []],
             ]],
             'total' => 1,
@@ -131,6 +137,11 @@ final class SemestersSearchApiTest extends DatabaseTestCase
         self::assertIsArray($found['assignments']);
         self::assertIsArray($found['assignments'][0]);
         self::assertSame(['positionName' => [], 'semesterName' => [], 'memberName' => [[6, 14]]], $found['assignments'][0]['highlights']);
+        self::assertFalse($found['assignments'][0]['guessed']);
+        $guessed = self::body($this->call('v1/semesters.assignments.search', ['words' => ['Suchtst'], 'members' => []] + $body, ['semesters.view', 'members.view']));
+        self::assertIsArray($guessed['assignments']);
+        self::assertIsArray($guessed['assignments'][0]);
+        self::assertTrue($guessed['assignments'][0]['guessed'], 'A typo is a guess.');
         self::assertSame(403, $this->call('v1/semesters.assignments.search', $body, ['semesters.view'])->status, 'Member names need members.view.');
         self::assertSame(400, $this->call('v1/semesters.assignments.search', ['kinds' => ['amt']] + $body, ['semesters.view', 'members.view'])->status);
     }

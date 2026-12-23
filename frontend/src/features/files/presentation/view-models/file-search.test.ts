@@ -7,6 +7,8 @@ import {
   fileCriteriaOf,
   folderValueOf,
   formatChoiceOf,
+  foundMatchOf,
+  guessesOf,
   isFileSearch,
   locationOf,
   replacesFolder,
@@ -328,6 +330,7 @@ describe("locationOf", () => {
     updatedBy: "Max",
     directoryId: "d-2",
     highlights: [],
+    guessed: false,
   };
 
   it("joins the folders on the path", () => {
@@ -338,5 +341,53 @@ describe("locationOf", () => {
 
   it("is null for an Ablage", () => {
     expect(locationOf({ ...hit, kind: "directory", path: [] })).toBeNull();
+  });
+});
+
+describe("foundMatchOf", () => {
+  const hit = {
+    id: "f-1",
+    kind: "file" as const,
+    name: "Haushalt.pdf",
+    mediaType: "application/pdf",
+    size: 1,
+    updatedAt: "2026-01-01T00:00:00Z",
+    updatedBy: "Max",
+    directoryId: "d-2",
+    path: ["Kasse"],
+    highlights: [[0, 8] as const],
+    guessed: false,
+  };
+
+  it("shows a match in the match look", () => {
+    expect(foundMatchOf(hit)).toEqual({
+      highlights: [[0, 8]],
+      isGuess: false,
+      location: "Kasse",
+      hasFolder: true,
+    });
+  });
+
+  it("shows a guess in the guess look", () => {
+    expect(foundMatchOf({ ...hit, guessed: true }).isGuess).toBe(true);
+  });
+
+  it("tells whether some results are guesses", () => {
+    expect(guessesOf([hit, hit])).toBe("none");
+    expect(guessesOf([hit, { ...hit, guessed: true }])).toBe("some");
+    expect(guessesOf([])).toBe("none");
+  });
+
+  it("has no location or folder for an Ablage", () => {
+    const root = {
+      ...hit,
+      kind: "directory" as const,
+      directoryId: null,
+      path: [],
+    };
+    expect(foundMatchOf(root)).toMatchObject({
+      location: undefined,
+      hasFolder: false,
+    });
   });
 });

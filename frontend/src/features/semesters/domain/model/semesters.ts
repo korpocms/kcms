@@ -139,9 +139,13 @@ export type SemesterSearch = {
   readonly limit: number;
 };
 
-/** A semester found, with the parts of its name that matched. */
+/**
+ * A semester found, with the parts of its name that matched; guessed
+ * when the name only resembles the words in spelling or sound.
+ */
 export type FoundSemester = Semester & {
   readonly highlights: readonly MatchedPart[];
+  readonly guessed: boolean;
 };
 
 /** One page of the semesters found, and how many were found in all. */
@@ -175,7 +179,9 @@ export type AssignmentSearch = {
 
 /**
  * A member held a position in a semester, as found, with the parts of
- * each name that matched. The member's name is empty if they are gone.
+ * each name that matched; guessed when the names only resemble the
+ * words in spelling or sound. The member's name is empty if they are
+ * gone.
  */
 export type FoundAssignment = {
   readonly semesterId: string;
@@ -189,6 +195,7 @@ export type FoundAssignment = {
   readonly memberId: string;
   readonly memberName: string;
   readonly isDischarged: boolean;
+  readonly guessed: boolean;
   readonly highlights: {
     readonly positionName: readonly MatchedPart[];
     readonly semesterName: readonly MatchedPart[];

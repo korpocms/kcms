@@ -107,14 +107,19 @@ export type FileFormatChoice = "all" | FileFormat | "custom";
 
 /**
  * A directory or a file a search found, with the parts of its name that
- * matched, the folders it lies in (none for an Ablage), and whether it
- * lies in a folder that can be opened.
+ * matched (a guess when the name only resembles the words), the folders
+ * it lies in (none for an Ablage), and whether it lies in a folder that
+ * can be opened.
  */
 export type FoundRowItem = FileRowItem & {
   readonly highlights: readonly HighlightRange[];
+  readonly isGuess: boolean;
   readonly location: string | undefined;
   readonly hasFolder: boolean;
 };
+
+/** Whether no result or some results are only guesses. */
+export type Guesses = "none" | "some";
 
 /** Whether more results can be loaded, are loading, or failed to. */
 export type MoreResults = "none" | "available" | "loading" | "failed";
@@ -133,6 +138,8 @@ export type FilesSearchResults =
   | {
       readonly kind: "loaded";
       readonly rows: readonly FoundRowItem[];
+      /** Whether some rows are guesses, which a notice above them says. */
+      readonly guesses: Guesses;
       readonly more: MoreResults;
     };
 
@@ -773,10 +780,21 @@ function results(
     case "loaded":
       return (
         <>
+          {guessNotice(found.guesses, messages)}
           {resultTable("loaded", found.rows, messages.search.nothingFound)}
           {moreControls(found.more, messages, props.onLoadMore)}
         </>
       );
+  }
+}
+
+/** The notice above results of which some are only guesses. */
+function guessNotice(guesses: Guesses, messages: Messages): ReactNode {
+  switch (guesses) {
+    case "none":
+      return null;
+    case "some":
+      return <MolNotice tone="info" text={messages.search.guessed} />;
   }
 }
 
@@ -803,6 +821,7 @@ function foundRow(
         label={row.name}
         iconLabel={kindLabel(row, messages)}
         highlights={row.highlights}
+        isGuess={row.isGuess}
         detail={row.location}
       />,
       ...cells.slice(0, -1),

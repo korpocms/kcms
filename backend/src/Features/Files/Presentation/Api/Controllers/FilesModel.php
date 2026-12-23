@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Files\Presentation\Api\Controllers;
 
 use Kcms\Core\Http\PublicApi\Problem;
+use Kcms\Core\TextMatching\PublicApi\MatchKind;
 use Kcms\Features\Files\Domain\PublicApi\ActivityEntryView;
 use Kcms\Features\Files\Domain\PublicApi\ActivityGroupChangeView;
 use Kcms\Features\Files\Domain\PublicApi\ActivityPageView;
@@ -84,6 +85,7 @@ final class FilesModel
                 $hit->directoryId,
                 $hit->path,
                 $hit->score->value(),
+                MatchKind::Guess === $hit->score->kind,
                 array_map(static fn (array $range): array => [$range[0], $range[1]], $hit->highlights),
             ), $page->entries),
             $page->total,

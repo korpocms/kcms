@@ -1002,6 +1002,9 @@ components:
                   - number
                   - "null"
                 description: How well the name matched the words, higher is better (ADR 044); 5 exact, 4 every word starts a word, 3 every word occurs inside one, 1 minus the edit distance in hundredths a guess. Null without words.
+              guessed:
+                type: boolean
+                description: Whether the name only resembles the words in spelling or sound (a guess, ADR 044). False without words.
               highlights:
                 type: array
                 description: The parts of the display name that matched the words, as [start, end) in UTF-16 code units.
@@ -1018,6 +1021,7 @@ components:
               - startsOn
               - endsOn
               - score
+              - guessed
               - highlights
             additionalProperties: false
         total:
@@ -1195,6 +1199,9 @@ components:
                   - number
                   - "null"
                 description: How well the names matched the words, higher is better (ADR 044), on the scale of semesters.search. Null without words.
+              guessed:
+                type: boolean
+                description: Whether the names only resemble the words in spelling or sound (a guess, ADR 044). False without words.
               highlights:
                 type: object
                 description: The parts of each name that matched the words.
@@ -1246,6 +1253,7 @@ components:
               - memberName
               - isDischarged
               - score
+              - guessed
               - highlights
             additionalProperties: false
         total:

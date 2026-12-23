@@ -48,7 +48,8 @@ import {
   folderValueOf,
   formatChoiceOf,
   isFileSearch,
-  locationOf,
+  foundMatchOf,
+  guessesOf,
   replacesFolder,
   sortChoiceOf,
   tableSortOf,
@@ -553,17 +554,13 @@ function resultsState(
   return {
     kind: "loaded",
     rows: found.map((hit) => foundRow(hit, facade)),
+    guesses: guessesOf(found),
     more: moreOf(pages),
   };
 }
 
 function foundRow(hit: FileSearchHit, facade: FilesFacade): FoundRowItem {
-  return {
-    ...row(hit, facade),
-    highlights: hit.highlights,
-    location: locationOf(hit) ?? undefined,
-    hasFolder: hit.directoryId !== null,
-  };
+  return { ...row(hit, facade), ...foundMatchOf(hit) };
 }
 
 function moreOf(pages: FilePages): MoreResults {

@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\TextMatching\PublicApi\MatchKind;
 use Kcms\Features\Semesters\Domain\PublicApi\AssignmentHit;
 use Kcms\Features\Semesters\Domain\PublicApi\AssignmentQuery;
 use Kcms\Features\Semesters\Domain\PublicApi\AssignmentSort;
@@ -90,6 +91,7 @@ final readonly class AssignmentsSearchController implements OperationHandler
                 $hit->memberName,
                 $hit->isDischarged,
                 $hit->score?->value(),
+                MatchKind::Guess === $hit->score?->kind,
                 new AssignmentSearchResultAssignmentsItemHighlights(
                     SemestersModel::highlights($hit->highlights->positionName),
                     SemestersModel::highlights($hit->highlights->semesterName),
