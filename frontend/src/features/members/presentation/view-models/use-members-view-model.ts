@@ -1,6 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
+import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
+import {
+  queryMarks,
+  useViewQuery,
+  viewQueryHint,
+} from "../../../../core/search-query/public-api/view-query";
 import type {
+  FoundMembers,
   MemberAccountChoice,
   MemberDetails,
   MemberFieldGroupView,
@@ -15,18 +28,31 @@ import type {
   MemberDetailState,
   MemberDialogState,
   MemberNameForm,
+  MemberListState,
+  MemberSearchField,
+  MemberStatusChoice,
   MemberStatusForm,
-  MemberFilter,
   MembersState,
+  MoreMembers,
   StatusLabel,
 } from "../views/members-view";
 import {
   accountChoicesQuery,
   memberFieldsQuery,
   memberQuery,
-  membersQuery,
+  memberSearchQuery,
   statusesQuery,
 } from "./member-queries";
+import {
+  type MemberCriteria,
+  memberCriteriaOf,
+  narrowsMembers,
+  sortChoiceOf,
+  statusChoiceOf,
+  withSortChoice,
+  withStatusChoice,
+  withoutFilters,
+} from "./member-search";
 import { useChange } from "./use-change";
 
 /**
@@ -85,23 +111,49 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const NO_ACCOUNT = "";
 
 /**
+ * How a change of the query came about: typing, which replaces the
+ * address, or a filter control, which adds a history entry (PRD 011,
+ * "The query is part of the URL").
+ */
+export type QueryChange = "typing" | "control";
+
+/**
+ * What the member administration takes from its address: the chosen
+ * member and the query, with the actions that change them, and the
+ * address of a query in the global search.
+ */
+export type MembersAddress = {
+  readonly selectedId: string | undefined;
+  readonly query: string;
+  readonly onSelect: (id: string) => void;
+  readonly onDeselect: () => void;
+  readonly onQueryChange: (query: string, change: QueryChange) => void;
+  readonly globalSearchHref: (query: string) => string;
+};
+
+/**
  * The state and actions of the member administration: the list, the
  * chosen member's data record, and the popups that change it. The chosen
- * member comes from the address; onSelect changes it, and onDeselect
- * leaves the details. The model only
+ * member and the query come from the address. The server searches the
+ * members for the query once typing pauses (PRD 011); the filter menu
+ * reads its choice from the query and writes it there. The model only
  * warns early about empty, too long, or malformed fields; the server
  * decides.
  */
 export function useMembersViewModel(
   facade: MembersFacade,
-  selectedId: string | undefined,
-  onSelect: (id: string) => void,
-  onDeselect: () => void,
+  address: MembersAddress,
 ) {
+  const { selectedId, onSelect, onDeselect } = address;
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
-  const [filter, setFilter] = useState<MemberFilter>(DEFAULT_FILTER);
   const change = useChange();
-  const members = useQuery(membersQuery(facade));
+  const query = useViewQuery("members", address.query);
+  const { today } = useSearchQuery();
+  const criteria = memberCriteriaOf(query.settled);
+  const pages = useInfiniteQuery({
+    ...memberSearchQuery(facade, criteria ?? NO_ONE),
+    enabled: criteria !== null && query.settled.problems.length === 0,
+  });
   const statuses = useQuery(statusesQuery(facade));
   const member = useQuery({
     ...memberQuery(facade, selectedId ?? ""),
@@ -119,6 +171,17 @@ export function useMembersViewModel(
   const groups = fields.data ?? [];
   const accountList = accounts.data ?? [];
 
+  const statusNames = statusList.map((status) => ({
+    id: status.id,
+    displayName: status.displayName,
+  }));
+  const typed = query.parsed;
+  // A control writes the query and searches for it at once.
+  const writeQuery = (text: string): void => {
+    query.settle(text);
+    address.onQueryChange(text, "control");
+  };
+
   const open = (next: Dialog): void => {
     change.clearNotice();
     setDialog(next);
@@ -126,23 +189,17 @@ export function useMembersViewModel(
   const close = (): void => setDialog(NO_DIALOG);
 
   const state: MembersState = {
-    list: members.isPending
-      ? { kind: "loading" }
-      : members.isError
-        ? { kind: "failed" }
-        : members.data.length === 0
-          ? { kind: "empty" }
-          : {
-              kind: "loaded",
-              members: filtered(members.data, filter, statusList).map(
-                (entry) => ({
-                  id: entry.id,
-                  name: `${entry.firstName} ${entry.lastName}`,
-                  status: statusLabel(entry.statusId, statusList),
-                }),
-              ),
-            },
-    filter,
+    search: searchField(typed, address.globalSearchHref),
+    list: listState(
+      query.settled.problems.length > 0,
+      criteria,
+      pages,
+      statusList,
+    ),
+    filter: {
+      status: statusChoiceOf(typed, statusNames),
+      sort: sortChoiceOf(typed),
+    },
     filterStatuses: statusList.map((status) => ({
       id: status.id,
       name: status.displayName,
@@ -151,7 +208,7 @@ export function useMembersViewModel(
     detail: detailState(
       selectedId,
       member,
-      members.data?.find((entry) => entry.id === selectedId)?.statusId ?? null,
+      today,
       fieldGroupsState(fields),
       statusList,
       accountList,
@@ -181,7 +238,38 @@ export function useMembersViewModel(
       change.clearNotice();
       onDeselect();
     },
-    onFilterChange: setFilter,
+    onQueryChange: (text: string) => {
+      query.type(text);
+      address.onQueryChange(text, "typing");
+    },
+    onStatusFilter: (choice: MemberStatusChoice) => {
+      switch (choice.kind) {
+        case "all":
+        case "none":
+          writeQuery(withStatusChoice(typed.text, choice));
+          return;
+        case "status": {
+          const status = statusList.find(
+            (candidate) => candidate.id === choice.id,
+          );
+          if (status !== undefined) {
+            writeQuery(
+              withStatusChoice(typed.text, {
+                kind: "status",
+                name: status.displayName,
+              }),
+            );
+          }
+          return;
+        }
+      }
+    },
+    onSortChange: (sort: "name" | "status") =>
+      writeQuery(withSortChoice(typed.text, sort)),
+    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+    onLoadMore: () => {
+      void pages.fetchNextPage();
+    },
     onCreate: () =>
       open({
         kind: "create",
@@ -445,7 +533,7 @@ function update(
 function detailState(
   selectedId: string | undefined,
   member: ReturnType<typeof useQuery<MemberDetails>>,
-  statusId: string | null,
+  today: string,
   fieldGroups: FieldGroupsState,
   statuses: readonly MembershipStatus[],
   accounts: readonly MemberAccountChoice[],
@@ -465,7 +553,7 @@ function detailState(
     title: `${member.data.firstName} ${member.data.lastName}`,
     firstName: member.data.firstName,
     lastName: member.data.lastName,
-    status: statusLabel(statusId, statuses),
+    status: statusLabel(currentStatusId(member.data, today), statuses),
     history: member.data.statusChanges.map((statusChange) => ({
       id: statusChange.id,
       status: statusLabel(statusChange.statusId, statuses),
@@ -723,47 +811,103 @@ function statusLabel(
     : { kind: "status", name: status.displayName };
 }
 
-const DEFAULT_FILTER: MemberFilter = { status: { kind: "all" }, sort: "name" };
+/** Criteria for the disabled search when no member can match. */
+const NO_ONE: MemberCriteria = {
+  words: [],
+  phrases: [],
+  excluded: [],
+  statuses: { names: [], none: false, negated: false },
+  sort: { field: "name", direction: "asc" },
+};
+
+type MemberPages = UseInfiniteQueryResult<
+  InfiniteData<FoundMembers, number>,
+  Error
+>;
 
 /**
- * The members the filter shows, in its order. The name order is the one
- * they come in; the status order is that of the statuses, members without
- * a known status last.
+ * The search field: the query as typed with its marks, and the general
+ * hint with the same query in the global search while it has problems.
  */
-function filtered<T extends { readonly statusId: string | null }>(
-  members: readonly T[],
-  filter: MemberFilter,
-  statuses: readonly MembershipStatus[],
-): readonly T[] {
-  const shown = members.filter((member) =>
-    matchesStatus(member.statusId, filter.status),
-  );
-  switch (filter.sort) {
-    case "name":
-      return shown;
-    case "status": {
-      const rank = (member: T): number => {
-        const index = statuses.findIndex(
-          (status) => status.id === member.statusId,
-        );
-        return index === -1 ? statuses.length : index;
-      };
-      // sort is stable, so members of one status keep the name order.
-      return [...shown].sort((a, b) => rank(a) - rank(b));
-    }
-  }
+function searchField(
+  parsed: ParsedQuery,
+  globalSearchHref: (query: string) => string,
+): MemberSearchField {
+  const hint = viewQueryHint(parsed);
+  return {
+    query: parsed.text,
+    marks: queryMarks(parsed),
+    hint:
+      hint === "none"
+        ? { kind: "none" }
+        : { kind: hint, href: globalSearchHref(parsed.text) },
+  };
 }
 
-function matchesStatus(
-  statusId: string | null,
-  status: MemberFilter["status"],
-): boolean {
-  switch (status.kind) {
-    case "all":
-      return true;
-    case "none":
-      return statusId === null;
-    case "status":
-      return statusId === status.id;
+/**
+ * The list for the settled query: invalid while it has problems, nothing
+ * found when no member can match, empty when the association has no
+ * members at all, else the members found with their highlights.
+ */
+function listState(
+  isInvalid: boolean,
+  criteria: MemberCriteria | null,
+  pages: MemberPages,
+  statuses: readonly MembershipStatus[],
+): MemberListState {
+  if (isInvalid) {
+    return { kind: "invalid" };
   }
+  if (criteria === null) {
+    return { kind: "nothing-found" };
+  }
+  if (pages.isPending) {
+    return { kind: "loading" };
+  }
+  if (pages.isError && pages.data === undefined) {
+    return { kind: "failed" };
+  }
+  const loaded = pages.data?.pages ?? [];
+  const members = loaded.flatMap((page) => page.members);
+  if (members.length === 0) {
+    return narrowsMembers(criteria)
+      ? { kind: "nothing-found" }
+      : { kind: "empty" };
+  }
+  return {
+    kind: "loaded",
+    members: members.map((member) => ({
+      id: member.id,
+      name: `${member.firstName} ${member.lastName}`,
+      highlights: member.highlights,
+      status: statusLabel(member.statusId, statuses),
+    })),
+    more: moreOf(pages),
+  };
+}
+
+function moreOf(pages: MemberPages): MoreMembers {
+  if (pages.isFetchNextPageError) {
+    return "failed";
+  }
+  if (pages.isFetchingNextPage) {
+    return "loading";
+  }
+  return pages.hasNextPage ? "available" : "none";
+}
+
+/**
+ * The status the member has today, YYYY-MM-DD in the instance's time
+ * zone: that of the latest status change that has begun, or null. Dates
+ * of that form compare as text.
+ */
+function currentStatusId(member: MemberDetails, today: string): string | null {
+  const begun = member.statusChanges.filter((change) => change.since <= today);
+  return (
+    begun.reduce<(typeof begun)[number] | null>(
+      (latest, change) =>
+        latest === null || change.since >= latest.since ? change : latest,
+      null,
+    )?.statusId ?? null
+  );
 }

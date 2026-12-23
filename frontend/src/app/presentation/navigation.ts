@@ -80,6 +80,16 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
 export const homeHref = "/app/";
 
 /**
+ * The address of the global search with a query, for the hint of a view
+ * whose query has a part only the global search understands (PRD 011).
+ * The shell opens the global search for ?suche=…; until the omnibox
+ * reads it, the link leads to the start page.
+ */
+export function globalSearchHref(query: string): string {
+  return `/app/?suche=${encodeURIComponent(query)}`;
+}
+
+/**
  * The address of a member's profile page.
  */
 export function profileHref(memberId: string): string {

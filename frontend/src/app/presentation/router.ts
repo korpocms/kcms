@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { returnAddress } from "./addresses";
+import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
 import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
@@ -316,15 +317,22 @@ const manageIndexRoute = createRoute({
   },
 });
 
+/**
+ * The member list, and with /<id> the data record of one member. The
+ * search query of the list is in the address as ?q=… (PRD 011) and stays
+ * there while a member is chosen.
+ */
 const manageMembersRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/members",
+  validateSearch: validateQuerySearch,
   component: ManageMembersRoute,
 });
 
 const manageMemberRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/members/$memberId",
+  validateSearch: validateQuerySearch,
   component: ManageMembersRoute,
 });
 

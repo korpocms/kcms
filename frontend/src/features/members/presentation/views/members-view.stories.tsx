@@ -7,16 +7,24 @@ import {
 } from "./members-view";
 
 const loaded: MembersState = {
+  search: { query: "", marks: [], hint: { kind: "none" } },
   list: {
     kind: "loaded",
     members: [
       {
         id: "m-1",
         name: "Max Muster",
+        highlights: [],
         status: { kind: "status", name: "Bursch" },
       },
-      { id: "m-2", name: "Erika Beispiel", status: { kind: "none" } },
+      {
+        id: "m-2",
+        name: "Erika Beispiel",
+        highlights: [],
+        status: { kind: "none" },
+      },
     ],
+    more: "none",
   },
   filter: { status: { kind: "all" }, sort: "name" },
   filterStatuses: [
@@ -86,7 +94,11 @@ const meta = preview.meta({
     profileHref: (memberId: string) => `/app/profile/${memberId}`,
     onSelect: fn(),
     onDetailClose: fn(),
-    onFilterChange: fn(),
+    onQueryChange: fn(),
+    onStatusFilter: fn(),
+    onSortChange: fn(),
+    onFilterReset: fn(),
+    onLoadMore: fn(),
     onCreate: fn(),
     onEditNames: fn(),
     onDelete: fn(),
@@ -120,10 +132,139 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("menuitemradio", { name: "Bursch" }),
     );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      status: { kind: "status", id: "s-2" },
-      sort: "name",
+    await expect(args.onStatusFilter).toHaveBeenCalledWith({
+      kind: "status",
+      id: "s-2",
     });
+    const [field] = canvas.getAllByRole("searchbox", {
+      name: "Mitglieder durchsuchen",
+    });
+    await userEvent.type(field as HTMLElement, "W");
+    await expect(args.onQueryChange).toHaveBeenCalledWith("W");
+  },
+});
+
+/**
+ * A query that the filter menu shows, with the matched parts of the
+ * names emphasised and more members to load.
+ */
+export const Searched = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Mu status:Bursch",
+        marks: [
+          { start: 3, end: 10, kind: "keyword" },
+          { start: 10, end: 16, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: {
+        kind: "loaded",
+        members: [
+          {
+            id: "m-1",
+            name: "Max Muster",
+            highlights: [[4, 6]],
+            status: { kind: "status", name: "Bursch" },
+          },
+          {
+            id: "m-3",
+            name: "Moritz Mustermann",
+            highlights: [[7, 9]],
+            status: { kind: "status", name: "Bursch" },
+          },
+        ],
+        more: "available",
+      },
+      filter: { status: { kind: "status", id: "s-2" }, sort: "name" },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByText("Mu", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+    const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
+    await userEvent.click(more as HTMLElement);
+    await expect(args.onLoadMore).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Filter zurücksetzen" }),
+    );
+    await expect(args.onFilterReset).toHaveBeenCalledTimes(1);
+  },
+});
+
+/**
+ * A query with a keyword the member list does not allow: it is marked,
+ * the list shows no results, and the hint links to the global search.
+ */
+export const QueryOutsideView = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Weber semester:WS24",
+        marks: [
+          { start: 6, end: 19, kind: "problem" },
+          { start: 6, end: 15, kind: "keyword" },
+          { start: 15, end: 19, kind: "value" },
+        ],
+        hint: {
+          kind: "outside-view",
+          href: "/app/?suche=Weber%20semester%3AWS24",
+        },
+      },
+      list: { kind: "invalid" },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link", {
+      name: "Geht nur in der globalen Suche – dort öffnen",
+    });
+    await expect(link).toHaveAttribute(
+      "href",
+      "/app/?suche=Weber%20semester%3AWS24",
+    );
+    await expect(
+      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
+        .length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query no member matches; a status filter the menu cannot show,
+ * such as -status:Fux, shows as Benutzerdefiniert.
+ */
+export const NothingFound = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Zebra -status:Fux",
+        marks: [
+          { start: 6, end: 14, kind: "keyword" },
+          { start: 14, end: 17, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: { kind: "nothing-found" },
+      filter: { status: { kind: "custom" }, sort: "name" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine Mitglieder gefunden.").length,
+    ).toBeGreaterThan(0);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("menuitemradio", { name: "Benutzerdefiniert" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await userEvent.keyboard("{Escape}");
   },
 });
 

@@ -16,9 +16,11 @@ import {
  * a list that can be reordered by dragging works by keyboard too. `end`
  * shows inside the entry, at the end of its first line, such as badges.
  * isStruck crosses the label out, such as for something called off.
+ * The label may be marked up, such as with the parts that matched a
+ * search emphasised; its text is the entry's name.
  */
 export function AtomListOption(props: {
-  label: string;
+  label: ReactNode;
   detail?: string;
   end?: ReactNode;
   isSelected: boolean;

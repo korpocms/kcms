@@ -98,17 +98,51 @@ export type ProfileOutcome =
   | { readonly kind: "not-found" };
 
 /**
- * A member with the ID of the status in effect today, or null.
+ * What to search members for (PRD 011): every word and phrase must occur
+ * in a name, no excluded one may. statuses filters by the status today:
+ * by display name, none for members without one, negated for members
+ * with none of them; without names and none the status does not matter.
+ * The page starts at offset and holds at most limit members.
  */
-export type MemberSummary = {
+export type MemberSearch = {
+  readonly words: readonly string[];
+  readonly phrases: readonly string[];
+  readonly excluded: readonly string[];
+  readonly statuses: {
+    readonly names: readonly string[];
+    readonly none: boolean;
+    readonly negated: boolean;
+  };
+  readonly sort: {
+    readonly field: "relevance" | "name" | "status";
+    readonly direction: "asc" | "desc";
+  };
+  readonly offset: number;
+  readonly limit: number;
+};
+
+/**
+ * A member found, with the ID of the status in effect today, or null,
+ * and the parts of "firstName lastName" that matched as [start, end)
+ * ranges in UTF-16 code units.
+ */
+export type MemberHit = {
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
+  readonly nickname: string | null;
   readonly statusId: string | null;
   /** The day the member left, YYYY-MM-DD, or null. */
   readonly leftAt: string | null;
   /** The day the member died, YYYY-MM-DD, or null. */
   readonly diedAt: string | null;
+  readonly highlights: readonly (readonly [number, number])[];
+};
+
+/** A page of the members found, with how many were found in all. */
+export type MemberPage = {
+  readonly members: readonly MemberHit[];
+  readonly total: number;
 };
 
 /**
