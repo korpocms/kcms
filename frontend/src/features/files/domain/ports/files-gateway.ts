@@ -13,7 +13,9 @@ import type {
   MoveOutcome,
   MovePreviewOutcome,
   RenameOutcome,
+  SearchPage,
   SetGrantsOutcome,
+  FileSearch,
   FilesSettings,
   SettingsSaveOutcome,
   UploadOutcome,
@@ -30,6 +32,8 @@ export type FilesGateway = {
    * is missing or the caller may not read it, which look the same.
    */
   list(directoryId: string | null): Promise<Listing | null>;
+  /** A page of the directories and files the search finds. */
+  search(search: FileSearch): Promise<SearchPage>;
   createDirectory(
     parentId: string | null,
     name: string,

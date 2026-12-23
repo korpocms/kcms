@@ -17,6 +17,7 @@ import type {
   GrantChange,
   GrantLevel,
   GroupOption,
+  FileSearch as FileSearchModel,
   FilesSettings,
   Listing,
   MoveOutcome,
@@ -24,6 +25,8 @@ import type {
   MovePreviewOutcome,
   RefusalReason,
   RenameOutcome,
+  SearchHit,
+  SearchPage,
   SetGrantsOutcome,
   SettingsSaveOutcome,
   UploadOutcome,
@@ -32,6 +35,15 @@ import type {
 
 /** A directory or a file. */
 export type FileEntry = Entry;
+
+/** A search of the directories and files the caller may read. */
+export type FileSearch = FileSearchModel;
+
+/** A directory or a file a search found, with where it lies. */
+export type FileSearchHit = SearchHit;
+
+/** A page of what a file search found. */
+export type FoundFiles = SearchPage;
 
 /** A directory above the listed one. */
 export type FileCrumb = Crumb;
@@ -153,6 +165,11 @@ export type FilesFacade = {
    * missing or the caller may not read it, which look the same.
    */
   list(directoryId: string | null): Promise<FileListing | null>;
+  /**
+   * A page of the directories and files the search finds among those
+   * the caller may read along their whole path (PRD 011).
+   */
+  search(search: FileSearch): Promise<FoundFiles>;
   /** Creates a directory in the parent, or a root for null. */
   createDirectory(
     parentId: string | null,
@@ -216,6 +233,7 @@ export function createFilesFacade(rpc: RpcClient): FilesFacade {
   const gateway = () => assembly.gateway();
   return {
     list: (directoryId) => gateway().list(directoryId),
+    search: (search) => gateway().search(search),
     createDirectory: (parentId, name) =>
       gateway().createDirectory(parentId, name.trim()),
     upload: (directoryId, file, onConflict, onProgress) =>

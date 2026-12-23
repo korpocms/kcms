@@ -288,3 +288,75 @@ export type FilesSettings = {
  * How saving the settings ended: saved, or rejected as out of range.
  */
 export type SettingsSaveOutcome = "saved" | "rejected";
+
+/**
+ * One filter of a file search: a node matches one of the values, or,
+ * negated, none of them.
+ */
+export type SearchFilter = {
+  readonly values: readonly string[];
+  readonly negated: boolean;
+};
+
+/**
+ * Days from the first to the last, both included, YYYY-MM-DD in the
+ * time zone of the instance; a missing side is open.
+ */
+export type SearchDateRange = {
+  readonly from?: string;
+  readonly to?: string;
+};
+
+/** What a file search can be sorted by. */
+export type SearchSortField =
+  | "relevance"
+  | "name"
+  | "changed"
+  | "changedBy"
+  | "by"
+  | "size"
+  | "uploaded";
+
+/**
+ * A search of the directories and files the caller may read (PRD 011):
+ * every word, phrase, filter, and date must hold, no excluded word may.
+ * Filters of one kind combine with AND, the values of one filter with
+ * OR. folders are names or paths such as Vorstand/Protokolle the nodes
+ * lie below, formats file extensions without the dot. The page starts
+ * at offset and holds at most limit entries.
+ */
+export type FileSearch = {
+  readonly words: readonly string[];
+  readonly phrases: readonly string[];
+  readonly excluded: readonly string[];
+  readonly folders: readonly SearchFilter[];
+  readonly uploadedBy: readonly SearchFilter[];
+  readonly changedBy: readonly SearchFilter[];
+  readonly formats: readonly SearchFilter[];
+  readonly uploaded: readonly SearchDateRange[];
+  readonly changed: readonly SearchDateRange[];
+  readonly sort: {
+    readonly field: SearchSortField;
+    readonly direction: "asc" | "desc";
+  };
+  readonly offset: number;
+  readonly limit: number;
+};
+
+/**
+ * A directory or a file a search found: the entry, the directory it lies
+ * in (null for an Ablage), the names of the directories from the Ablage
+ * down to that one, and the parts of the name that matched as
+ * [start, end) ranges in UTF-16 code units.
+ */
+export type SearchHit = Entry & {
+  readonly directoryId: string | null;
+  readonly path: readonly string[];
+  readonly highlights: readonly (readonly [number, number])[];
+};
+
+/** A page of what a file search found, and how many match in all. */
+export type SearchPage = {
+  readonly entries: readonly SearchHit[];
+  readonly total: number;
+};
