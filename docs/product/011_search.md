@@ -98,7 +98,7 @@ anzeigen" link that opens the view of that kind with the same query:
 
 | Kind | "Alle anzeigen" opens |
 |---|---|
-| Mitglieder | the member list |
+| Mitglieder | the member list, or the people page for users who may not open the member list |
 | Semester | the semester list |
 | Chargen und Ämter | the new table of Chargen und Ämter |
 | Dateien und Ordner | the file explorer |
@@ -233,8 +233,8 @@ ranks by relevance.
 
 ### Each view searches only its own kind
 
-The member list, the semester list, the Chargen table, and the file
-explorer each fix the type, and the file explorer also fixes the open
+The people page, the member list, the semester list, the Chargen table,
+and the file explorer each fix the type, and the file explorer also fixes the open
 folder. The Chargen table holds two kinds, so `typ:charge` and
 `typ:amt` narrow it to one of them. These fixed parts are not in the field; the open folder shows
 as a chip, and a typed `ordner:` replaces it, so a query finds the same
@@ -244,6 +244,7 @@ A view allows only the keywords its kind needs, and no `OR`:
 
 | View | Allowed |
 |---|---|
+| Personen | words, phrases, `-`, `status:`, `sort:` |
 | Mitglieder | words, phrases, `-`, `status:`, `sort:` |
 | Semester | words, phrases, `-`, date and end-date filters, `sort:` |
 | Chargen und Ämter | words, phrases, `-`, `typ:charge`, `typ:amt`, `typ:position`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
@@ -279,6 +280,35 @@ The existing controls keep their meaning:
 | Chargen und Ämter | dechargiert ja, nein | `dechargiert:ja`, `dechargiert:nein` |
 | Chargen und Ämter | a column header | `sort:` with that column |
 | Dateiablage | a column header | `sort:` with that column |
+
+### The people page searches the people it shows
+
+The people page at `/app/people` is where most users look for someone,
+and most users may not open the member list. Its search field sits
+under the heading, next to the Filter button, with the example "Name
+oder Biername, z. B. Weber status:Fux".
+
+- **Same grid:** a query keeps the page's grouping and sort and shows
+  only the people who match, with the matching words highlighted. A
+  status whose people all fail to match disappears. Above the grid, a
+  count and a link to the same query in the global search ("Auch in
+  Semestern, Chargen und Dateien suchen").
+- **Widening to former members:** by default the page shows people who
+  have neither left nor died. When none of them matches but people who
+  left or died do, the page shows those instead, grouped under
+  "Ausgetreten" and "Verstorben", with a note saying why. The filter is
+  not changed.
+- **Guesses:** when nobody matches at all, the page shows the names
+  spelled or sounding alike, as the global search does, marked as
+  guesses.
+- **Filter:** status and sort write `status:` and `sort:` as in the
+  member list. The filter's choice between current, former, and
+  deceased people and its grouping stay settings of the page outside
+  the query for now.
+- **Permissions:** the page searches whom it may list, which today
+  includes people who left or died for every signed-in user. The
+  global search finds those only with `members.view` (see below); the
+  page keeps its own, older rule.
 
 ### The query is part of the URL
 
@@ -350,8 +380,8 @@ to everyone (ADR 039).
 
 ## Scope
 
-- In scope for the first version: global search, search in the member
-  list, the semester list, the file explorer, and the new Chargen
+- In scope for the first version: global search, search in the people
+  page, the member list, the semester list, the file explorer, and the new Chargen
   table, the query language above, typo-tolerant and phonetic
   matching, filter controls that write the query, and the query in the
   URL.
