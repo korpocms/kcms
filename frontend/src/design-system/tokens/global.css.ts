@@ -11,6 +11,9 @@ import { light } from "./light.ts";
 globalStyle(":root", {
   vars: assignVars(vars, light),
   colorScheme: "light dark",
+  // No rubber-band bounce: it would reveal the document behind the root
+  // element, which follows the system theme rather than the app's theme.
+  overscrollBehavior: "none",
   "@media": {
     "(prefers-color-scheme: dark)": { vars: assignVars(vars, dark) },
   },
@@ -22,6 +25,7 @@ globalStyle("*, *::before, *::after", {
 
 globalStyle("body", {
   margin: 0,
+  overscrollBehavior: "none",
   fontFamily: vars.font.family.text,
   backgroundColor: vars.color.background,
   color: vars.color.onSurface,
