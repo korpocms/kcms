@@ -142,9 +142,14 @@ depends on the kind:
   order.
 
 When exact matching finds little, the search adds guesses that tolerate
-typos, such as Domenik Weber for `Domnik Webr`, marked as "Meinten Sie
-…". Members are also found by how their name sounds, so `Mayer` finds
-Meier, Maier, and Meyer. Phrases are never guessed.
+typos, such as Domenik Weber for `Domnik Webr`. Members are also found
+by how their name sounds, so `Mayer` finds Meier, Maier, and Meyer.
+Phrases are never guessed.
+
+- A guess underlines the guessed part with a dotted line instead of the
+  tint of a match.
+- A list that shows guesses says once above its results: "Ähnlich
+  geschrieben oder gesprochen".
 
 ### A type says what to find, filters narrow it down
 
