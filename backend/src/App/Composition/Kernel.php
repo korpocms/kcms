@@ -123,9 +123,11 @@ use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
 use Kcms\Features\Kartellverband\Presentation\Api\KartellverbandApiEntry;
+use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
+use Kcms\Features\Members\Presentation\Dav\DavEntry;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
@@ -169,9 +171,6 @@ final class Kernel implements Entry
     private const string CORRELATION_HEADER = 'X-Correlation-Id';
 
     private const string SERVER_TIMING_HEADER = 'Server-Timing';
-
-    /** The methods contacts sync answers; it is read-only (ADR 046). */
-    private const array DAV_METHODS = ['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'REPORT'];
 
     private ?Security $security = null;
 
@@ -560,7 +559,7 @@ final class Kernel implements Entry
             return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
         }
         if ('OPTIONS' === $request->method) {
-            return new Response(200, [['DAV', '1, 3, addressbook'], ['Allow', implode(', ', self::DAV_METHODS)]]);
+            return DavEntry::options();
         }
         // The two details differ on purpose: they show whether the web
         // server passes the Authorization header on to PHP.
@@ -581,7 +580,7 @@ final class Kernel implements Entry
         $this->security()->authenticate($principal);
         $this->log->setActor($principal->user?->value);
 
-        return $this->contactsResponse();
+        return $this->contactsResponse($request);
     }
 
     /**
@@ -1379,14 +1378,15 @@ final class Kernel implements Entry
     }
 
     /**
-     * The answer to a contacts app whose principal is authenticated. The
-     * entry of Members will answer here (ADR 046). Until it exists the
-     * answer is an error, because an app deletes its copies when it takes
-     * the address book for empty.
+     * The answer to a contacts app whose principal is authenticated.
+     * Without a configured database it is a failure, because an app
+     * deletes its copies when it takes the address book for empty.
      */
-    private function contactsResponse(): Response
+    private function contactsResponse(Request $request): Response
     {
-        return new Problem(501, 'Not Implemented', 'Contacts sync is not available yet.')->toResponse();
+        $members = $this->members();
+
+        return null === $members ? $this->requestFailed(ContactsUnavailable::DatabaseFailed) : new DavEntry($members)->respond($request);
     }
 
     /**

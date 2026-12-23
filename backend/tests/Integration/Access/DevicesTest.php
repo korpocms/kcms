@@ -227,30 +227,19 @@ final class DevicesTest extends DatabaseTestCase
         self::assertSame(DevicePrincipalFailure::UnknownDevice, $ben->devicePrincipal($password));
     }
 
-    public function testContactsSyncLogsInWithTheDevicePasswordButOffersNothingYet(): void
+    public function testContactsSyncLogsInWithTheDevicePassword(): void
     {
         $benId = $this->createUser('ben@verein.example', 'Ben');
-        $password = $this->create($this->facadeOf($benId))->password;
-
-        foreach (['PROPFIND', 'REPORT', 'GET'] as $method) {
-            $kernel = $this->kernel();
-            $response = $kernel->respondToDav(self::sync($method, $password));
-
-            // Never a success: an app would take it for an empty address book.
-            self::assertSame(501, $response->status);
-            self::assertStringContainsString('Contacts sync is not available yet.', $response->body);
-            self::assertSame($benId, $kernel->security()->principal()->user?->value);
-        }
-    }
-
-    public function testContactsSyncOfARevokedDeviceIsAnonymous(): void
-    {
-        $ben = $this->facadeOf($this->createUser('ben@verein.example', 'Ben'));
+        $ben = $this->facadeOf($benId);
         $created = $this->create($ben);
+
+        $kernel = $this->kernel();
+        self::assertSame(207, $kernel->respondToDav(self::sync('PROPFIND', $created->password))->status);
+        self::assertSame($benId, $kernel->security()->principal()->user?->value);
+
         self::assertNull($ben->revokeDevice($created->device->id));
         $kernel = $this->kernel();
-
-        self::assertSame(501, $kernel->respondToDav(self::sync('PROPFIND', $created->password))->status);
+        self::assertSame(207, $kernel->respondToDav(self::sync('PROPFIND', $created->password))->status, 'A revoked device is answered, so that it empties its address book.');
         self::assertTrue($kernel->security()->principal()->isAnonymous());
     }
 
@@ -327,7 +316,7 @@ final class DevicesTest extends DatabaseTestCase
 
     private static function sync(string $method, string $password): Request
     {
-        return new Request($method, '/dav/books/members/', ['authorization' => 'Basic '.base64_encode(self::EMAIL.':'.$password)]);
+        return new Request($method, '/dav/books/members/', ['authorization' => 'Basic '.base64_encode(self::EMAIL.':'.$password), 'depth' => '0']);
     }
 
     private function create(AccessFacade $access, string $name = 'iPhone'): CreatedDevice
