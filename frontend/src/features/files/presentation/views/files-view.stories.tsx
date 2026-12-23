@@ -1,7 +1,12 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import type { ChangesProps, ChangesState } from "./entry-changes";
-import { type FileRowItem, type FilesState, FilesView } from "./files-view";
+import {
+  type FileRowItem,
+  type FilesState,
+  FilesView,
+  type FoundRowItem,
+} from "./files-view";
 
 const rows: readonly FileRowItem[] = [
   {
@@ -80,10 +85,64 @@ const directory: FilesState = {
     uploads: [],
   },
   sort: { column: "name", direction: "ascending" },
+  search: {
+    query: "",
+    marks: [],
+    folder: { kind: "open", name: "2026" },
+    hint: { kind: "none" },
+  },
+  results: { kind: "none" },
+  filter: {
+    format: "all",
+    sort: "name",
+    sorts: ["name", "changed", "changed-by", "size"],
+  },
   dialog: { kind: "none" },
   conflict: { kind: "none" },
   busy: "enabled",
 };
+
+const found: readonly FoundRowItem[] = [
+  {
+    kind: "directory",
+    id: "d-9",
+    name: "Protokolle",
+    updatedAt: "2026-03-01T18:00:00Z",
+    updatedBy: "Anna Schulz",
+    highlights: [[0, 9]],
+    location: "Bierwart / 2026",
+    hasFolder: true,
+  },
+  {
+    kind: "file",
+    id: "f-9",
+    name: "Protokoll_Kellerinventur.pdf",
+    updatedAt: "2026-11-20T19:30:00Z",
+    updatedBy: "Jonas Keller",
+    size: 92_160,
+    isViewable: true,
+    highlights: [[0, 9]],
+    location: "Bierwart / 2026 / Protokolle",
+    hasFolder: true,
+  },
+];
+
+/** The directory while searching for the query, with the results. */
+function searching(
+  query: string,
+  results: FilesState["results"],
+  search: Partial<FilesState["search"]> = {},
+): FilesState {
+  return {
+    ...directory,
+    search: { ...directory.search, query, ...search },
+    results,
+    filter: {
+      ...directory.filter,
+      sorts: ["name", "changed", "changed-by", "by", "size", "uploaded"],
+    },
+  };
+}
 
 const noChanges: ChangesState = {
   selected: [],
@@ -125,6 +184,13 @@ const meta = preview.meta({
   args: {
     state: directory,
     onSortChange: fn(),
+    onQueryChange: fn(),
+    onRemoveFolder: fn(),
+    onSortChoice: fn(),
+    onFormatChoice: fn(),
+    onFilterReset: fn(),
+    onLoadMore: fn(),
+    onShowInFolder: fn(),
     onOpenDirectory: fn(),
     onViewFile: fn(),
     onDownloadFile: fn(),
@@ -638,3 +704,193 @@ function lastDialog(canvasElement: HTMLElement): HTMLElement {
   }
   return dialog;
 }
+
+export const SearchField = meta.story({
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("searchbox", {
+      name: "Dateien durchsuchen",
+    });
+    await userEvent.type(field as HTMLElement, "P");
+    await expect(args.onQueryChange).toHaveBeenCalledWith("P");
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Suche nicht auf „2026“ beschränken",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(args.onRemoveFolder).toHaveBeenCalled();
+  },
+});
+
+export const SearchResults = meta.story({
+  args: {
+    state: searching("Protokoll", {
+      kind: "loaded",
+      rows: found,
+      more: "available",
+    }),
+  },
+  play: async ({ args, canvas }) => {
+    const [table] = canvas.getAllByRole("grid", { name: "Suchergebnisse" });
+    const results = within(table as HTMLElement);
+    await expect(
+      results.getByText("Bierwart / 2026 / Protokolle"),
+    ).toBeVisible();
+    await expect(results.getAllByText("Protokoll")[0]?.tagName).toBe("MARK");
+    await expect(canvas.queryAllByText("Hochladen")).toEqual([]);
+    const [file] = results.getAllByRole("row", {
+      name: /Protokoll_Kellerinventur/,
+    });
+    await userEvent.click(file as HTMLElement);
+    await expect(args.onViewFile).toHaveBeenCalledWith("f-9");
+    const [actions] = canvas.getAllByRole("button", {
+      name: "Aktionen für Protokolle",
+    });
+    await userEvent.click(actions as HTMLElement);
+    const menu = within(canvas.getAllByRole("menu")[0] ?? actions);
+    await expect(menu.queryByRole("menuitem", { name: "Ordnerinfo" })).toBe(
+      null,
+    );
+    await userEvent.click(
+      menu.getByRole("menuitem", { name: "Im Ordner zeigen" }),
+    );
+    await expect(args.onShowInFolder).toHaveBeenCalledWith("d-9");
+    const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
+    await userEvent.click(more as HTMLElement);
+    await expect(args.onLoadMore).toHaveBeenCalled();
+  },
+});
+
+export const SearchRoots = meta.story({
+  args: {
+    state: {
+      ...searching("Protokoll", {
+        kind: "loaded",
+        rows: found,
+        more: "none",
+      }),
+      page: { kind: "roots", list: "loaded", rows: roots, create: "denied" },
+      search: {
+        query: "Protokoll",
+        marks: [],
+        folder: { kind: "none" },
+        hint: { kind: "none" },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: /Suche nicht auf/ }),
+    ).toEqual([]);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Weitere laden" }),
+    ).toEqual([]);
+  },
+});
+
+export const SearchLoading = meta.story({
+  args: { state: searching("Protokoll", { kind: "loading" }) },
+});
+
+export const SearchFailed = meta.story({
+  args: { state: searching("Protokoll", { kind: "failed" }) },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Die Suche hat nicht geklappt. Bitte versuche es erneut.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+export const NothingFound = meta.story({
+  args: { state: searching("Quittung", { kind: "nothing-found" }) },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine Dateien oder Ordner gefunden.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const LoadMoreFailed = meta.story({
+  args: {
+    state: searching("Protokoll", {
+      kind: "loaded",
+      rows: found,
+      more: "failed",
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Weitere Treffer konnten nicht geladen werden.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const InvalidQuery = meta.story({
+  args: {
+    state: searching(
+      "status:Fux",
+      { kind: "invalid" },
+      {
+        marks: [{ start: 0, end: 10, kind: "problem" }],
+        hint: { kind: "outside-view", href: "/app/?suche=status%3AFux" },
+      },
+    ),
+  },
+  play: async ({ canvas }) => {
+    const [hint] = canvas.getAllByRole("link", {
+      name: "Geht nur in der globalen Suche – dort öffnen",
+    });
+    await expect(hint).toHaveAttribute("href", "/app/?suche=status%3AFux");
+    await expect(
+      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")[0],
+    ).toBeVisible();
+  },
+});
+
+export const FilterMenu = meta.story({
+  args: {
+    state: searching("Protokoll", {
+      kind: "loaded",
+      rows: found,
+      more: "none",
+    }),
+  },
+  play: async ({ args, canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter/ });
+    await userEvent.click(filter as HTMLElement);
+    const menu = within(canvas.getAllByRole("menu")[0] ?? filter);
+    await userEvent.click(
+      menu.getByRole("menuitemradio", { name: "Dokumente" }),
+    );
+    await expect(args.onFormatChoice).toHaveBeenCalledWith("document");
+  },
+});
+
+export const CustomFilter = meta.story({
+  args: {
+    state: {
+      ...searching("Protokoll -format:pdf sort:name-ab", {
+        kind: "loaded",
+        rows: found,
+        more: "none",
+      }),
+      filter: {
+        format: "custom",
+        sort: "custom",
+        sorts: ["name", "changed", "changed-by", "by", "size", "uploaded"],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: "Filter (2)" });
+    await userEvent.click(filter as HTMLElement);
+    const menu = within(canvas.getAllByRole("menu")[0] ?? filter);
+    const custom = menu.getAllByRole("menuitemradio", {
+      name: "Benutzerdefiniert",
+    });
+    await expect(custom).toHaveLength(2);
+    for (const option of custom) {
+      await expect(option).toHaveAttribute("aria-checked", "true");
+    }
+  },
+});

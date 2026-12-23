@@ -6,12 +6,18 @@ import {
 } from "../../../../core/i18n/public-api/format";
 import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import {
+  AtomFilterMenu,
+  type FilterMenuSection,
+} from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import {
   AtomMenu,
   type MenuAction,
 } from "../../../../design-system/atoms/menu/atom-menu.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
 import type {
   TableColumn,
   TableRow,
@@ -27,6 +33,7 @@ import type { UploadAreaUploadState } from "../../../../design-system/molecules/
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
 import { MolIconLabel } from "../../../../design-system/molecules/icon-label/mol-icon-label.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
@@ -66,6 +73,95 @@ export type FileRowItem =
       readonly size: number;
       readonly isViewable: boolean;
     };
+
+/** The fields the Dateiablage sorts by, as sort: names them. */
+export type FileSortField =
+  | "name"
+  | "changed"
+  | "changed-by"
+  | "by"
+  | "size"
+  | "uploaded";
+
+/** What the sort menu shows for a query; custom for a sort it lacks. */
+export type FileSortChoice = FileSortField | "custom";
+
+/** The formats the format menu offers: the groups of format: and PDF. */
+export type FileFormat =
+  | "image"
+  | "document"
+  | "spreadsheet"
+  | "presentation"
+  | "pdf"
+  | "audio"
+  | "video"
+  | "archive";
+
+/**
+ * What the format menu shows for a query: every format, one format, or
+ * custom for a format filter the menu cannot show, such as -format:pdf,
+ * format:docx, or two formats (PRD 011, "Filter controls write the
+ * query").
+ */
+export type FileFormatChoice = "all" | FileFormat | "custom";
+
+/**
+ * A directory or a file a search found, with the parts of its name that
+ * matched, the folders it lies in (none for an Ablage), and whether it
+ * lies in a folder that can be opened.
+ */
+export type FoundRowItem = FileRowItem & {
+  readonly highlights: readonly HighlightRange[];
+  readonly location: string | undefined;
+  readonly hasFolder: boolean;
+};
+
+/** Whether more results can be loaded, are loading, or failed to. */
+export type MoreResults = "none" | "available" | "loading" | "failed";
+
+/**
+ * What a search shows instead of the folder's list: nothing while the
+ * query does not search, else the results of the query once typing has
+ * paused, nothing found, or invalid while the query has problems.
+ */
+export type FilesSearchResults =
+  | { readonly kind: "none" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "nothing-found" }
+  | {
+      readonly kind: "loaded";
+      readonly rows: readonly FoundRowItem[];
+      readonly more: MoreResults;
+    };
+
+/**
+ * The search field above the list: the query as typed, its marks, the
+ * open folder the search is limited to, shown as a chip, and the general hint with the address of the same query in the
+ * global search, for a part the view does not allow or a problem.
+ */
+export type FilesSearchField = {
+  readonly query: string;
+  readonly marks: readonly QueryMark[];
+  readonly folder:
+    | { readonly kind: "none" }
+    | { readonly kind: "open"; readonly name: string };
+  readonly hint:
+    | { readonly kind: "none" }
+    | { readonly kind: "outside-view"; readonly href: string }
+    | { readonly kind: "invalid"; readonly href: string };
+};
+
+/**
+ * What the filter menu shows, as read from the query, and the sort
+ * fields it offers; custom also for a sort it does not offer.
+ */
+export type FilesFilter = {
+  readonly format: FileFormatChoice;
+  readonly sort: FileSortChoice;
+  readonly sorts: readonly FileSortField[];
+};
 
 /**
  * A directory on the path to the listed one, with the address of its list.
@@ -162,7 +258,11 @@ export type FilesState = {
         readonly rows: readonly FileRowItem[];
         readonly uploads: readonly UploadItem[];
       };
-  readonly sort: FilesSort;
+  /** The order of the table, undefined for one without a column. */
+  readonly sort: FilesSort | undefined;
+  readonly search: FilesSearchField;
+  readonly results: FilesSearchResults;
+  readonly filter: FilesFilter;
   readonly dialog:
     | { readonly kind: "none" }
     | {
@@ -209,6 +309,13 @@ type Messages = (typeof filesMessages)["de-DE"];
 type Props = {
   state: FilesState;
   onSortChange: (sort: FilesSort) => void;
+  onQueryChange: (query: string) => void;
+  onRemoveFolder: () => void;
+  onSortChoice: (field: FileSortField) => void;
+  onFormatChoice: (format: "all" | FileFormat) => void;
+  onFilterReset: () => void;
+  onLoadMore: () => void;
+  onShowInFolder: (id: string) => void;
   onOpenDirectory: (id: string) => void;
   onViewFile: (id: string) => void;
   onDownloadFile: (id: string) => void;
@@ -278,18 +385,24 @@ export function FilesView(props: Props): ReactElement {
               primaryAction={rootAction(page.create, props, messages)}
             />
           }
+          toolbar={searchBar(props, messages)}
           content={
             <>
-              {table(
-                messages.title,
-                null,
-                page.list,
-                page.rows,
-                rootsEmpty(page.create, props, messages),
-                "read",
-                props,
-                messages,
-                format,
+              {whileListing(
+                props.state.results,
+                () =>
+                  table(
+                    messages.title,
+                    null,
+                    page.list,
+                    page.rows,
+                    rootsEmpty(page.create, props, messages),
+                    "read",
+                    props,
+                    messages,
+                    format,
+                  ),
+                (found) => results(found, props, messages, format),
               )}
               {dialog(props, messages)}
               {infoPanel(props.info)}
@@ -321,40 +434,55 @@ export function FilesView(props: Props): ReactElement {
               ]}
             />
           }
-          toolbar={selectionToolbar(page.access, props.changes)}
+          toolbar={
+            <>
+              {searchBar(props, messages)}
+              {whileListing(
+                props.state.results,
+                () => selectionToolbar(page.access, props.changes),
+                () => undefined,
+              )}
+            </>
+          }
           content={
             <>
-              <MolUploadArea
-                uploadLabel={messages.upload.button}
-                prompt={messages.upload.prompt}
-                dropPrompt={messages.upload.dropPrompt}
-                hint={messages.upload.limit(limit)}
-                disabledHint={messages.directory.readOnly}
-                uploadsLabel={messages.upload.list}
-                state={dropZoneState(page.access)}
-                onAdd={props.onUpload}
-                actions={[
-                  {
-                    label: messages.directory.create,
-                    onPress: props.onCreate,
-                  },
-                ]}
-                uploads={page.uploads.map((upload) =>
-                  uploadEntry(upload, limit, messages),
-                )}
-              >
-                {table(
-                  messages.contents(page.name),
-                  page.name,
-                  page.list,
-                  page.rows,
-                  directoryEmpty(page.access, messages),
-                  page.access,
-                  props,
-                  messages,
-                  format,
-                )}
-              </MolUploadArea>
+              {whileListing(
+                props.state.results,
+                () => (
+                  <MolUploadArea
+                    uploadLabel={messages.upload.button}
+                    prompt={messages.upload.prompt}
+                    dropPrompt={messages.upload.dropPrompt}
+                    hint={messages.upload.limit(limit)}
+                    disabledHint={messages.directory.readOnly}
+                    uploadsLabel={messages.upload.list}
+                    state={dropZoneState(page.access)}
+                    onAdd={props.onUpload}
+                    actions={[
+                      {
+                        label: messages.directory.create,
+                        onPress: props.onCreate,
+                      },
+                    ]}
+                    uploads={page.uploads.map((upload) =>
+                      uploadEntry(upload, limit, messages),
+                    )}
+                  >
+                    {table(
+                      messages.contents(page.name),
+                      page.name,
+                      page.list,
+                      page.rows,
+                      directoryEmpty(page.access, messages),
+                      page.access,
+                      props,
+                      messages,
+                      format,
+                    )}
+                  </MolUploadArea>
+                ),
+                (found) => results(found, props, messages, format),
+              )}
               {dialog(props, messages)}
               {conflictDialog(props, messages)}
               <ChangeDialog {...props.changes} />
@@ -414,6 +542,346 @@ function table(
       {...selection(access, props.changes)}
     />
   );
+}
+
+/**
+ * The search field with the open folder as a chip, and the filter menu
+ * whose format and sort write the query.
+ */
+function searchBar(props: Props, messages: Messages): ReactElement {
+  const search = props.state.search;
+  return (
+    <>
+      <MolQueryField
+        label={messages.search.label}
+        placeholder={messages.search.example}
+        query={search.query}
+        onQueryChange={props.onQueryChange}
+        marks={search.marks}
+        fixedChip={fixedChip(search.folder, props, messages)}
+        hint={searchHint(search, messages)}
+      />
+      <AtomFilterMenu
+        label={messages.filter.label}
+        sections={filterSections(props, messages)}
+        reset={{ label: messages.filter.reset, onReset: props.onFilterReset }}
+      />
+    </>
+  );
+}
+
+/**
+ * What a search shows in place of the list: the list while the query
+ * does not search, else the results.
+ */
+function whileListing<Shown>(
+  found: FilesSearchResults,
+  listing: () => Shown,
+  searching: (found: Exclude<FilesSearchResults, { kind: "none" }>) => Shown,
+): Shown {
+  switch (found.kind) {
+    case "none":
+      return listing();
+    case "loading":
+    case "failed":
+    case "invalid":
+    case "nothing-found":
+    case "loaded":
+      return searching(found);
+  }
+}
+
+/** The open folder the search is limited to, as a removable chip. */
+function fixedChip(
+  folder: FilesSearchField["folder"],
+  props: Props,
+  messages: Messages,
+): { label: string; removeLabel: string; onRemove: () => void } | undefined {
+  switch (folder.kind) {
+    case "none":
+      return undefined;
+    case "open":
+      return {
+        label: folder.name,
+        removeLabel: messages.search.removeFolder(folder.name),
+        onRemove: props.onRemoveFolder,
+      };
+  }
+}
+
+function searchHint(
+  search: FilesSearchField,
+  messages: Messages,
+): { text: string; href: string } | undefined {
+  switch (search.hint.kind) {
+    case "none":
+      return undefined;
+    case "outside-view":
+      return { text: messages.search.outsideViewHint, href: search.hint.href };
+    case "invalid":
+      return { text: messages.search.invalidHint, href: search.hint.href };
+  }
+}
+
+const ALL_FORMATS = "all";
+const CUSTOM = "custom";
+
+const FORMATS: readonly FileFormat[] = [
+  "image",
+  "document",
+  "spreadsheet",
+  "presentation",
+  "pdf",
+  "audio",
+  "video",
+  "archive",
+];
+
+type MenuOption = FilterMenuSection["options"][number];
+
+function filterSections(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  const filter = props.state.filter;
+  return [
+    {
+      id: "format",
+      title: messages.filter.format,
+      selectedId: filter.format,
+      defaultId: ALL_FORMATS,
+      options: [
+        {
+          id: ALL_FORMATS,
+          label: messages.filter.formats.all,
+          onSelect: () => props.onFormatChoice("all"),
+        },
+        ...FORMATS.map((format) => ({
+          id: format,
+          label: messages.filter.formats[format],
+          onSelect: () => props.onFormatChoice(format),
+        })),
+        ...customFormatOption(filter.format, messages),
+      ],
+    },
+    {
+      id: "sort",
+      title: messages.filter.sort,
+      selectedId: filter.sort,
+      defaultId: "name",
+      options: [
+        ...filter.sorts.map((field) => ({
+          id: field,
+          label: messages.filter.sorts[field],
+          onSelect: () => props.onSortChoice(field),
+        })),
+        ...customSortOption(filter.sort, messages),
+      ],
+    },
+  ];
+}
+
+/**
+ * The option a menu shows while the query holds what it cannot show,
+ * such as -format:pdf; choosing it changes nothing.
+ */
+function customOption(messages: Messages): readonly MenuOption[] {
+  return [{ id: CUSTOM, label: messages.filter.custom, onSelect: noop }];
+}
+
+function customFormatOption(
+  format: FileFormatChoice,
+  messages: Messages,
+): readonly MenuOption[] {
+  switch (format) {
+    case "custom":
+      return customOption(messages);
+    case "all":
+    case "image":
+    case "document":
+    case "spreadsheet":
+    case "presentation":
+    case "pdf":
+    case "audio":
+    case "video":
+    case "archive":
+      return [];
+  }
+}
+
+function customSortOption(
+  sort: FileSortChoice,
+  messages: Messages,
+): readonly MenuOption[] {
+  switch (sort) {
+    case "custom":
+      return customOption(messages);
+    case "name":
+    case "changed":
+    case "changed-by":
+    case "by":
+    case "size":
+    case "uploaded":
+      return [];
+  }
+}
+
+function noop(): void {}
+
+/**
+ * The results of a search instead of the folder's list: a table like
+ * the list, with the matched parts of each name and where it lies, and
+ * "Weitere laden" while more match.
+ */
+function results(
+  found: Exclude<FilesSearchResults, { kind: "none" }>,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): ReactElement {
+  const resultTable = (
+    state: "loading" | "empty" | "loaded",
+    rows: readonly FoundRowItem[],
+    empty: string,
+  ): ReactElement => (
+    <OrgDataTable
+      label={messages.search.results}
+      columns={columns(messages)}
+      rows={rows.map((row) => foundRow(row, props, messages, format))}
+      state={state}
+      loadingLabel={messages.loading}
+      empty={<AtomText text={empty} font="body" color="muted" />}
+      sort={props.state.sort}
+      onSortChange={(sort) =>
+        props.onSortChange({
+          column: sortColumn(sort.column),
+          direction: sort.direction,
+        })
+      }
+      onRowAction={(id) => rowAction(rows, id, props)}
+    />
+  );
+  switch (found.kind) {
+    case "loading":
+      return resultTable("loading", [], messages.search.nothingFound);
+    case "failed":
+      return <MolNotice tone="danger" text={messages.search.failed} />;
+    case "invalid":
+      return resultTable("empty", [], messages.search.queryInvalid);
+    case "nothing-found":
+      return resultTable("empty", [], messages.search.nothingFound);
+    case "loaded":
+      return (
+        <>
+          {resultTable("loaded", found.rows, messages.search.nothingFound)}
+          {moreControls(found.more, messages, props.onLoadMore)}
+        </>
+      );
+  }
+}
+
+function foundRow(
+  row: FoundRowItem,
+  props: Props,
+  messages: Messages,
+  format: Format,
+): TableRow {
+  const [, ...cells] = tableRow(
+    row,
+    null,
+    "read",
+    props,
+    messages,
+    format,
+  ).cells;
+  return {
+    id: row.id,
+    cells: [
+      <MolIconLabel
+        key={CELLS.name}
+        glyph={glyph(row)}
+        label={row.name}
+        iconLabel={kindLabel(row, messages)}
+        highlights={row.highlights}
+        detail={row.location}
+      />,
+      ...cells.slice(0, -1),
+      <AtomMenu
+        key={CELLS.actions}
+        label={messages.rowActions(row.name)}
+        groups={[
+          foundActions(row, props, messages),
+          ...folderActions(row, props, messages),
+        ]}
+      />,
+    ],
+  };
+}
+
+/** "Im Ordner zeigen" for a result that lies in a folder. */
+function folderActions(
+  row: FoundRowItem,
+  props: Props,
+  messages: Messages,
+): readonly (readonly MenuAction[])[] {
+  switch (row.hasFolder) {
+    case true:
+      return [
+        [
+          {
+            id: "showInFolder",
+            label: messages.search.showInFolder,
+            onAction: () => props.onShowInFolder(row.id),
+          },
+        ],
+      ];
+    case false:
+      return [];
+  }
+}
+
+/**
+ * Opening a found directory or file, as in the list; a found directory
+ * has no "Ordnerinfo", which names the parent the list knows.
+ */
+function foundActions(
+  row: FoundRowItem,
+  props: Props,
+  messages: Messages,
+): readonly MenuAction[] {
+  return menuActions(row, null, props, messages).filter(
+    (action) => action.id !== "info",
+  );
+}
+
+function moreControls(
+  more: MoreResults,
+  messages: Messages,
+  onLoadMore: () => void,
+): ReactElement | undefined {
+  const button = (state: ButtonState): ReactElement => (
+    <AtomButton
+      label={messages.search.loadMore}
+      appearance="secondary"
+      state={state}
+      onPress={onLoadMore}
+    />
+  );
+  switch (more) {
+    case "none":
+      return undefined;
+    case "available":
+      return button("enabled");
+    case "loading":
+      return button("pending");
+    case "failed":
+      return (
+        <>
+          <MolNotice tone="danger" text={messages.search.loadMoreFailed} />
+          {button("enabled")}
+        </>
+      );
+  }
 }
 
 function sortColumn(column: string): FilesSort["column"] {

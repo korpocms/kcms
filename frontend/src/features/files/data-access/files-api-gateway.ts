@@ -13,6 +13,7 @@ import type {
   MovePreviewOutcome,
   RefusalReason,
   RenameOutcome,
+  SearchPage,
   SetGrantsOutcome,
   SettingsSaveOutcome,
   UploadOutcome,
@@ -24,6 +25,7 @@ import type { components, operations } from "./files-api-types";
 /** The operations that take JSON; an upload takes multipart/form-data. */
 type JsonOperation =
   | "v1/files.list"
+  | "v1/files.search"
   | "v1/files.directory.create"
   | "v1/files.directory.info"
   | "v1/files.grants.set"
@@ -80,6 +82,30 @@ export function createFilesApiGateway(rpc: RpcClient): FilesGateway {
         }
         throw error;
       }
+    },
+    async search(search): Promise<SearchPage> {
+      const body: Body<"v1/files.search"> = search;
+      const result = await rpc.call<Schemas["FilesSearchResult"]>(
+        "v1/files.search",
+        body,
+      );
+      return {
+        entries: result.entries.map((entry) => ({
+          id: entry.id,
+          kind: entry.kind,
+          name: entry.name,
+          mediaType: entry.mediaType,
+          size: entry.size,
+          updatedAt: entry.updatedAt,
+          updatedBy: entry.updatedBy,
+          directoryId: entry.directoryId,
+          path: entry.path,
+          highlights: entry.highlights.map(
+            ([start = 0, end = 0]) => [start, end] as const,
+          ),
+        })),
+        total: result.total,
+      };
     },
     async createDirectory(parentId, name): Promise<CreateOutcome> {
       const body: Body<"v1/files.directory.create"> = { parentId, name };

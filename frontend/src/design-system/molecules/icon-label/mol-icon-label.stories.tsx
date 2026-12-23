@@ -28,3 +28,21 @@ export const Labelled: Story = {
     await expect(canvas.getAllByRole("img", { name: "Datei" })).toHaveLength(2);
   },
 };
+
+export const WithHighlightsAndDetail: Story = {
+  args: {
+    glyph: glyphs.document,
+    label: "Protokoll Konvent.pdf",
+    iconLabel: "Datei",
+    highlights: [[0, 9]],
+    detail: "Vorstand / Protokolle",
+  },
+  play: async ({ canvas }) => {
+    for (const mark of canvas.getAllByText("Protokoll")) {
+      await expect(mark.tagName).toBe("MARK");
+    }
+    for (const detail of canvas.getAllByText("Vorstand / Protokolle")) {
+      await expect(detail).toBeVisible();
+    }
+  },
+};
