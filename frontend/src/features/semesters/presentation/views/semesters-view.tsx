@@ -299,6 +299,7 @@ export function SemestersView(props: Props): ReactElement {
           }}
         />
       }
+      masterFilter={semesterFilter(props, messages)}
       masterToolbar={
         <MolQueryField
           label={messages.semesters.search}
@@ -370,7 +371,6 @@ function semesterList(
           label={messages.semesters.list}
           emptyText={messages.semesters.nothingFound}
           items={[]}
-          filter={semesterFilter(props, messages)}
         />
       );
     case "invalid":
@@ -379,7 +379,6 @@ function semesterList(
           label={messages.semesters.list}
           emptyText={messages.common.queryInvalid}
           items={[]}
-          filter={semesterFilter(props, messages)}
         />
       );
     case "loaded":
@@ -399,7 +398,6 @@ function semesterList(
             }))}
             selectedId={props.state.selectedId}
             onSelect={props.onSelect}
-            filter={semesterFilter(props, messages)}
           />
           {moreControls(list.more, messages, props.onLoadMore)}
         </>

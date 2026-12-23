@@ -34,7 +34,8 @@ export const columns = style({
 export const master = style({
   display: "flex",
   flexDirection: "column",
-  flex: `1 1 calc(${vars.size.content.sidebar} * 4 / 3)`,
+  // Wide enough for the search and the filter in one row.
+  flex: `1 1 calc(${vars.size.content.sidebar} * 7 / 4)`,
   gap: vars.space.stack.loose,
   minWidth: 0,
   selectors: {
@@ -66,10 +67,18 @@ export const masterToolbar = style({
   insetBlockStart: stickyTop,
   zIndex: 1,
   display: "flex",
-  flexDirection: "column",
+  flexWrap: "wrap",
+  alignItems: "flex-end",
   gap: vars.space.stack.regular,
   paddingBlock: vars.space.stack.regular,
   backgroundColor: vars.color.background,
+});
+
+// The search takes the row; the filter keeps its own width at the end
+// and wraps below the search only when the list is too narrow for both.
+export const masterSearch = style({
+  flex: `1 1 ${vars.size.content.sidebar}`,
+  minWidth: 0,
 });
 
 // Beside an endless list the details stay in view and scroll on their

@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -7,12 +8,14 @@ import {
   useState,
 } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import {
   backAction,
   columns,
   detail,
   hiddenMaster,
   master,
+  masterSearch,
   masterToolbar,
   page,
   stickyDetail,
@@ -24,6 +27,8 @@ import {
  * details follow the list. With masterToolbar, such as a search above
  * a list that grows without end, the toolbar stays at the top of the
  * screen while the list scrolls, and beside the list so do the details.
+ * masterFilter, the filter menu of the list, sits in one row with the
+ * toolbar.
  * With narrowPanel, narrow screens show either the list or, while isOpen,
  * the details on their own with a button back to the list above them,
  * which calls onClose; an endless list needs this, since nothing below
@@ -35,6 +40,7 @@ export function TemplateMasterDetail(props: {
   master: ReactNode;
   detail: ReactNode;
   masterToolbar?: ReactNode;
+  masterFilter?: ComponentProps<typeof AtomFilterMenu>;
   overlays?: ReactNode;
   narrowPanel?: {
     isOpen: boolean;
@@ -61,7 +67,10 @@ export function TemplateMasterDetail(props: {
           aria-hidden={showsDetailOnly || undefined}
         >
           {hasToolbar && (
-            <div className={masterToolbar}>{props.masterToolbar}</div>
+            <div className={masterToolbar}>
+              <div className={masterSearch}>{props.masterToolbar}</div>
+              {props.masterFilter && <AtomFilterMenu {...props.masterFilter} />}
+            </div>
           )}
           {props.master}
         </div>

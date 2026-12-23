@@ -387,6 +387,7 @@ export function MembersView(props: Props): ReactElement {
           }}
         />
       }
+      masterFilter={memberFilter(props, messages)}
       masterToolbar={
         <MolQueryField
           label={messages.members.search}
@@ -463,7 +464,6 @@ function memberList(props: Props, messages: Messages): ReactNode {
           label={messages.members.list}
           emptyText={messages.members.nothingFound}
           items={[]}
-          filter={memberFilter(props, messages)}
         />
       );
     case "invalid":
@@ -472,7 +472,6 @@ function memberList(props: Props, messages: Messages): ReactNode {
           label={messages.members.list}
           emptyText={messages.members.queryInvalid}
           items={[]}
-          filter={memberFilter(props, messages)}
         />
       );
     case "loaded":
@@ -491,7 +490,6 @@ function memberList(props: Props, messages: Messages): ReactNode {
             }))}
             selectedId={state.selectedId}
             onSelect={props.onSelect}
-            filter={memberFilter(props, messages)}
           />
           {moreControls(state.list.more, messages, props.onLoadMore)}
         </>

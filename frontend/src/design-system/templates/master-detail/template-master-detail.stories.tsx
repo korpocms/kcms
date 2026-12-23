@@ -67,9 +67,27 @@ export const WithContent: Story = {
 export const WithMasterToolbar: Story = {
   args: {
     masterToolbar: <AtomText text="Suche und Filter" font="label" />,
+    masterFilter: {
+      label: "Filter",
+      sections: [
+        {
+          id: "status",
+          title: "Status",
+          selectedId: "all",
+          options: [
+            { id: "all", label: "Alle", onSelect: fn() },
+            { id: "fux", label: "Fux", onSelect: fn() },
+          ],
+        },
+      ],
+      reset: { label: "Filter zurücksetzen", onReset: fn() },
+    },
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Suche und Filter")).toHaveLength(2);
+    // The filter shares the toolbar's row with the search.
+    const filters = canvas.getAllByRole("button", { name: /Filter/ });
+    await expect(filters.length).toBeGreaterThan(0);
   },
 };
 
