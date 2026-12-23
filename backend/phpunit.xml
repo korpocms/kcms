@@ -22,6 +22,10 @@
         <testsuite name="integration">
             <directory>tests/Integration</directory>
         </testsuite>
+        <!-- Seeds a large installation in a database of its own and times operations against their budgets (ADR 045): composer benchmark -->
+        <testsuite name="benchmark">
+            <directory>tests/Benchmark</directory>
+        </testsuite>
         <testsuite name="architecture">
             <directory suffix=".php">tests/Architecture</directory>
             <exclude>tests/Architecture/Fixtures</exclude>

@@ -121,3 +121,13 @@ docker compose run --rm php composer test:integration
 The public root, the API, and the calendar feeds use separate entry points at `public/index.php`, `public/api/index.php`, and `public/feeds/index.php`. They read `public/kcms-paths.php`, which names the code and data directories (ADR 019), and hand the request to the application kernel in `backend/src/App/Composition`. In Docker, the PHP container writes this file on startup if it is missing; it points at the checkout and is not committed. Without it, the entry points answer `503`. The public feed of events is at [http://localhost:5173/feeds/events.ics](http://localhost:5173/feeds/events.ics). Routing rules live in `.htaccess`, which works within the controls available on shared hosting; the Apache virtual host in Docker only supplies the local document root and PHP-FPM handler.
 
 Return to Vite development mode with `docker compose up --build`. Set `PHP_VERSION` in `.env` to select the local PHP image tag. The production package will contain PHP code and the built frontend assets; it will not require a Node.js process on the hosting provider.
+
+## Performance Benchmark
+
+Run the benchmark of ADR 045 before a release and when you change search or another operation with a budget:
+
+```sh
+docker compose run --rm php composer benchmark
+```
+
+It seeds an installation at the size of the oldest associations, with the sizes in `backend/tests/Benchmark/BenchmarkFixture.php`, in a database of its own that root creates through `DB_ROOT_PASSWORD` and drops afterwards, so the development database stays untouched. It then calls the main read operations in-process through the kernel, 30 times each after 3 warm-ups, and prints p50, p95, maximum, average queries, and database time per case. It fails when a p95 exceeds the budget of its operation. Timings depend on the machine, so compare runs on the same one. The benchmark is not part of `composer test`, `composer test:integration`, or CI.
