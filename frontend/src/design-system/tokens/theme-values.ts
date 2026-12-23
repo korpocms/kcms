@@ -235,7 +235,7 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     content: {
       narrow: size[400],
       regular: size[768],
-      wide: size[1280],
+      wide: size[1536],
       sidebar: size[240],
     },
     menu: { minWidth: size[160] },

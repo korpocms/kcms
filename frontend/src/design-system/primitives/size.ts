@@ -16,6 +16,7 @@ export const size = {
   400: "25rem",
   768: "48rem",
   1280: "80rem",
+  1536: "96rem",
 } as const;
 
 /**
