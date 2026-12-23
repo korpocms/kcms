@@ -46,6 +46,7 @@ import { foundMemberItems, statusLabel } from "./member-list";
 import {
   type MemberCriteria,
   memberCriteriaOf,
+  NO_ONE,
   narrowsMembers,
   sortChoiceOf,
   statusChoiceOf,
@@ -798,15 +799,6 @@ function statusFormHasProblems(form: MemberStatusForm): boolean {
   return form.sinceProblem !== "none" || form.statusId === "";
 }
 
-/** Criteria for the disabled search when no member can match. */
-const NO_ONE: MemberCriteria = {
-  words: [],
-  phrases: [],
-  excluded: [],
-  statuses: { names: [], none: false, negated: false },
-  sort: { field: "name", direction: "asc" },
-};
-
 type MemberPages = UseInfiniteQueryResult<
   InfiniteData<FoundMembers, number>,
   Error
@@ -816,7 +808,7 @@ type MemberPages = UseInfiniteQueryResult<
  * The search field: the query as typed with its marks, and the general
  * hint with the same query in the global search while it has problems.
  */
-function searchField(
+export function searchField(
   parsed: ParsedQuery,
   globalSearchHref: (query: string) => string,
 ): MemberSearchField {

@@ -29,6 +29,15 @@ export type SortChoice = "name" | "status" | "custom";
 /** A status the menu offers: its ID and the name the query writes. */
 export type StatusName = { readonly id: string; readonly displayName: string };
 
+/** Criteria for a disabled search when no member can match. */
+export const NO_ONE: MemberCriteria = {
+  words: [],
+  phrases: [],
+  excluded: [],
+  statuses: { names: [], none: false, negated: false },
+  sort: { field: "name", direction: "asc" },
+};
+
 /** The canonical value of status:keiner in the criteria. */
 const NO_STATUS = "none";
 
