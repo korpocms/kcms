@@ -203,19 +203,17 @@ export function DirectoryView(props: Props): ReactElement {
           )}
         />
       }
-      toolbar={
-        <>
-          <MolQueryField
-            label={messages.directory.search}
-            placeholder={messages.directory.searchExample}
-            query={props.state.search.query}
-            onQueryChange={props.onQueryChange}
-            marks={props.state.search.marks}
-            hint={searchHint(props.state.search, messages.directory)}
-          />
-          {controls(props, messages.directory)}
-        </>
+      toolbarSearch={
+        <MolQueryField
+          label={messages.directory.search}
+          placeholder={messages.directory.searchExample}
+          query={props.state.search.query}
+          onQueryChange={props.onQueryChange}
+          marks={props.state.search.marks}
+          hint={searchHint(props.state.search, messages.directory)}
+        />
       }
+      toolbar={controls(props, messages.directory)}
       content={content(
         props,
         messages.directory,

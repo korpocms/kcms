@@ -29,6 +29,14 @@ export const toolbar = style({
   gap: vars.space.stack.regular,
 });
 
+// The search shrinks to leave room for a filter beside it on a phone and
+// stops growing at a readable width on a wide screen.
+export const search = style({
+  flex: `1 1 calc(${vars.size.content.sidebar} / 2)`,
+  maxWidth: vars.size.content.narrow,
+  minWidth: 0,
+});
+
 // A wide table scrolls within its own box, so the page never scrolls
 // sideways.
 export const content = style({
@@ -44,4 +52,15 @@ export const stickyToolbar = style({
   zIndex: 1,
   paddingBlock: vars.space.stack.regular,
   backgroundColor: vars.color.background,
+});
+
+// Controls beside a search line up with its input, not with the label
+// above it or a hint below it.
+export const besideSearch = style({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.stack.regular,
+  alignSelf: "flex-start",
+  // The label's line is its font size times its unitless line height.
+  marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });

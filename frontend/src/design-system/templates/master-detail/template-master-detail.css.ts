@@ -74,10 +74,11 @@ export const masterToolbar = style({
   backgroundColor: vars.color.background,
 });
 
-// The search takes the row; the filter keeps its own width at the end
-// and wraps below the search only when the list is too narrow for both.
+// The search takes the row; the filter keeps its own width at the end,
+// also on a phone, and wraps below the search only when even a short
+// search would not fit beside it.
 export const masterSearch = style({
-  flex: `1 1 ${vars.size.content.sidebar}`,
+  flex: `1 1 calc(${vars.size.content.sidebar} / 2)`,
   minWidth: 0,
 });
 
@@ -101,4 +102,15 @@ export const hiddenMaster = style({
 
 export const backAction = style({
   display: "flex",
+});
+
+// Controls beside a search line up with its input, not with the label
+// above it or a hint below it.
+export const besideSearch = style({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.stack.regular,
+  alignSelf: "flex-start",
+  // The label's line is its font size times its unitless line height.
+  marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });

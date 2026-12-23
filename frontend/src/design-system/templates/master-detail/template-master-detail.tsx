@@ -11,6 +11,7 @@ import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import {
   backAction,
+  besideSearch,
   columns,
   detail,
   hiddenMaster,
@@ -69,7 +70,11 @@ export function TemplateMasterDetail(props: {
           {hasToolbar && (
             <div className={masterToolbar}>
               <div className={masterSearch}>{props.masterToolbar}</div>
-              {props.masterFilter && <AtomFilterMenu {...props.masterFilter} />}
+              {props.masterFilter && (
+                <div className={besideSearch}>
+                  <AtomFilterMenu {...props.masterFilter} />
+                </div>
+              )}
             </div>
           )}
           {props.master}
