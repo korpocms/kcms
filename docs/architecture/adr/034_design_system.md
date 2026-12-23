@@ -623,6 +623,9 @@ The shadcn/ui counterparts that reviews compare against:
     repository path of the stories file, so no image is inside a package
     or its exports. Any changed pixel fails; `npm run test:visual` runs
     them in the `visual` service of `compose.e2e.yaml`.
+-   `AtomQrCode` draws a QR code dark on white in both themes, because
+    many scanners fail on inverted codes. Its colours are the tokens
+    `qrModule` and `qrBackground`.
 -   `KcmsUiRoot` uses `UNSAFE_PortalProvider` from `react-aria`, which
     `react-aria-components` does not re-export; `react-aria` is a direct
     dependency of the frontend.
@@ -658,6 +661,8 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Add the QR code         Project stakeholders
+                          component
   2026-12-22              Centre master-detail    Project stakeholders
                           pages; open records on
                           their own on phones

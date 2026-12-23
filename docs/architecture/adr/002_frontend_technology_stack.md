@@ -137,6 +137,12 @@ application to create their initial page content.
     -   Canvas charts are invisible to screen readers, so each chart
         component also offers its values as a table.
 
+-   **QR codes: uqr, only inside the design system.** The QR code that
+    sets up contacts sync holds a password (ADR 046), so the browser
+    computes it itself. uqr is maintained, MIT-licensed, has no
+    dependencies, and returns the plain grid of modules, which a design
+    system component draws as SVG.
+
 -   **UI libraries: only inside the design system.** Code outside
     `frontend/src/design-system/` imports only `react`, `react-dom`,
     `@tanstack/react-query`, `@tanstack/react-router`, and
@@ -210,12 +216,16 @@ evaluation.
 -   [TanStack Router code-based routing](https://tanstack.com/router/v1/docs/framework/react/routing/code-based-routing)
 -   [TanStack Query](https://tanstack.com/query/v5)
 -   [uPlot](https://github.com/leeoniya/uPlot)
+-   [uqr](https://github.com/unjs/uqr)
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Choose uqr for QR codes Project stakeholders
+                          inside the design
+                          system
   2026-12-23              Choose uPlot for charts Project stakeholders
                           inside the design
                           system

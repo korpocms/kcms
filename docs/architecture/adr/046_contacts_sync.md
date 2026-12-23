@@ -205,8 +205,32 @@ permission, or the shown fields would have to keep correct.
 
 ## Implementation Notes
 
--   The contacts sync is built in steps. The entry comes first and
-    answers `401` to every password until devices exist.
+-   The contacts sync is built in steps. Until the handler of the
+    address book exists, the entry answers `501` to every request with a
+    known device password, also of a revoked device or a blocked account.
+    It never answers with a success, which an app could take for an empty
+    address book.
+-   **Devices:** the table `access_device` of `Access`. `revoked_at` and
+    `expires_at` are NULL while a device is active. Revoking sets both,
+    and the expiry job of ADR 033 deletes the row 90 days later. It never
+    deletes a row whose `expires_at` is NULL.
+-   **Password format:** 24 characters of the 32 digits and lower-case
+    letters without `i`, `l`, `o`, and `u`, each from 5 bits of a random
+    byte. Dashes, whitespace, and upper case make no difference when it
+    is typed. Anything else is unknown without asking the database.
+-   **Limit:** adding a device locks the row of the account, so parallel
+    requests cannot exceed the 10 devices.
+-   **Last use:** when it cannot be written, a warning is logged and the
+    sync goes on. The use of a revoked device is not recorded.
+-   **Operations:** `v1/access.devices.list`, `.create`, and `.revoke` need
+    only a login and act on the caller's own account. The app shows them
+    to holders of `members.contacts.sync`. The response of `.create`
+    carries `Cache-Control: no-store`.
+-   **In the browser:** the password lives only in the state of the open
+    dialog, neither in the query cache nor in browser storage. The
+    address of the QR code is
+    `davx5://<username>:<password>@<host>/dav/`, with the username and
+    the password percent-encoded.
 -   Apache withholds the `Authorization` header from PHP under FastCGI.
     `public/dav/.htaccess` hands it over as a variable of its rewrite
     rule. `CGIPassAuth` is not used: a host that does not allow it in
@@ -235,7 +259,9 @@ permission, or the shown fields would have to keep correct.
 
 ## Open Questions
 
--   [ ] Does the shared host pass the `Authorization` header to PHP?
+-   [x] Does the shared host pass the `Authorization` header to PHP? Yes:
+    on 2026-12-23 a `PROPFIND` with a login reached PHP on the shared
+    host of the demo.
 -   [ ] Do the contacts apps delete their contacts when the address book
     is empty?
 
@@ -252,6 +278,9 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Describe the devices;   Project stakeholders
+                          confirm the header on
+                          the shared host
   2026-12-23              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------
