@@ -17,6 +17,7 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
         public ?string $endsOn,
         public string $positionId,
         public string $positionName,
+        public ?string $abbreviation,
         public bool $isCharge,
         public bool $isDischarged,
         public bool $isCurrent,
@@ -30,6 +31,7 @@ final readonly class MemberPositionListPositionsItem implements \JsonSerializabl
         $data->endsOn = $this->endsOn;
         $data->positionId = $this->positionId;
         $data->positionName = $this->positionName;
+        $data->abbreviation = $this->abbreviation;
         $data->isCharge = $this->isCharge;
         $data->isDischarged = $this->isDischarged;
         $data->isCurrent = $this->isCurrent;

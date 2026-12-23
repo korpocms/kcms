@@ -25,6 +25,8 @@ use Kcms\Features\Semesters\Domain\Internal\AssignmentsFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeletePositionFailure as ServiceDeletePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\DeleteSemesterFailure as ServiceDeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\DischargeFailure as ServiceDischargeFailure;
+use Kcms\Features\Semesters\Domain\Internal\FoundAssignment;
+use Kcms\Features\Semesters\Domain\Internal\FoundSemester;
 use Kcms\Features\Semesters\Domain\Internal\IsArchivedFailure as ServiceIsArchivedFailure;
 use Kcms\Features\Semesters\Domain\Internal\OwnMember;
 use Kcms\Features\Semesters\Domain\Internal\PositionsFailure as ServicePositionsFailure;
@@ -35,12 +37,21 @@ use Kcms\Features\Semesters\Domain\Internal\ReorderPositionsFailure as ServiceRe
 use Kcms\Features\Semesters\Domain\Internal\SavePositionFailure as ServiceSavePositionFailure;
 use Kcms\Features\Semesters\Domain\Internal\SaveSemesterFailure as ServiceSaveSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\SaveSettingsFailure as ServiceSaveSettingsFailure;
+use Kcms\Features\Semesters\Domain\Internal\SearchAssignmentsDenied as ServiceSearchAssignmentsDenied;
+use Kcms\Features\Semesters\Domain\Internal\SearchAssignmentsFailure as ServiceSearchAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Internal\SearchAssignmentsUnavailable as ServiceSearchAssignmentsUnavailable;
+use Kcms\Features\Semesters\Domain\Internal\SearchSemestersFailure as ServiceSearchSemestersFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemesterFailure as ServiceSemesterFailure;
 use Kcms\Features\Semesters\Domain\Internal\SemestersFailure as ServiceSemestersFailure;
 use Kcms\Features\Semesters\Domain\Internal\SettingsFailure as ServiceSettingsFailure;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\AssignmentOrder;
+use Kcms\Features\Semesters\Domain\Model\AssignmentSearchQuery;
+use Kcms\Features\Semesters\Domain\Model\DayRange;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
+use Kcms\Features\Semesters\Domain\Model\SemesterSearchQuery;
+use Kcms\Features\Semesters\Domain\Model\ValueFilter;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -88,6 +99,118 @@ final class SemestersFacade
         }
 
         return $this->details($id);
+    }
+
+    /**
+     * Searches semesters by name and dates (PRD 011). Sorted by relevance,
+     * the best match comes first and ties go to the newer semester; only
+     * the newest 200 matches are ranked (ADR 044). Without words, and with
+     * the Start sort, semesters are paged by their start. When fewer than
+     * 3 semesters match and the query has no phrase, names close to the
+     * words are added as guesses.
+     */
+    #[\NoDiscard]
+    public function searchSemesters(SemesterQuery $query): SearchSemestersFailure|SemesterPage
+    {
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new SearchSemestersDenied($denied->principalIsAnonymous);
+        }
+        $found = $this->assembly()->semesterSearch()->search(new SemesterSearchQuery(
+            $query->words,
+            $query->phrases,
+            $query->excluded,
+            array_map(self::dayRange(...), $query->starts),
+            array_map(self::dayRange(...), $query->ends),
+            SemesterSort::Relevance === $query->sort,
+            SortDirection::Descending === $query->direction,
+            $query->offset,
+            $query->limit,
+        ));
+        if ($found instanceof ServiceSearchSemestersFailure) {
+            return SearchSemestersUnavailable::DatabaseFailed;
+        }
+
+        return new SemesterPage(array_map(
+            static fn (FoundSemester $hit): SemesterHit => new SemesterHit(
+                $hit->semester->id,
+                $hit->semester->displayName,
+                $hit->semester->startsOn,
+                $hit->semester->endsOn(),
+                $hit->score,
+                $hit->highlights,
+            ),
+            $found->semesters,
+        ), $found->total);
+    }
+
+    /**
+     * Searches who held which position in which semester (PRD 011), with
+     * the members' names from the member directory, which may check
+     * permissions of its own. Sorted by relevance, the best match comes
+     * first and ties go to the newer semester; only the newest 200 matches
+     * are ranked (ADR 044). Without words it sorts like the Semester sort,
+     * newest first. The Member sort orders the newest 5000 matches. When
+     * fewer than 3 assignments match and the query has no phrase, names
+     * close to the words are added as guesses, member names also by how
+     * they sound.
+     */
+    #[\NoDiscard]
+    public function searchAssignments(AssignmentQuery $query): AssignmentPage|SearchAssignmentsFailure
+    {
+        $denied = $this->security->require(SemestersPermission::View);
+        if (null !== $denied) {
+            return new SearchAssignmentsDenied($denied->principalIsAnonymous);
+        }
+        $charges = in_array(PositionKind::Charge, $query->kinds, true);
+        $offices = in_array(PositionKind::Office, $query->kinds, true);
+        $found = $this->assembly()->assignmentSearch()->search(new AssignmentSearchQuery(
+            $query->words,
+            $query->phrases,
+            $query->excluded,
+            array_map(self::valueFilter(...), $query->members),
+            array_map(self::valueFilter(...), $query->semesters),
+            array_map(self::valueFilter(...), $query->positions),
+            $charges === $offices ? null : $charges,
+            $query->discharged,
+            array_map(self::dayRange(...), $query->starts),
+            match ($query->sort) {
+                AssignmentSort::Relevance => AssignmentOrder::Relevance,
+                AssignmentSort::Semester => AssignmentOrder::Semester,
+                AssignmentSort::Position => AssignmentOrder::Position,
+                AssignmentSort::Member => AssignmentOrder::Member,
+            },
+            SortDirection::Descending === $query->direction,
+            $query->offset,
+            $query->limit,
+        ));
+        if ($found instanceof ServiceSearchAssignmentsFailure) {
+            return match (true) {
+                $found instanceof ServiceSearchAssignmentsDenied => new SearchAssignmentsDenied($found->principalIsAnonymous),
+                $found instanceof ServiceSearchAssignmentsUnavailable => match ($found) {
+                    ServiceSearchAssignmentsUnavailable::MembersUnavailable => SearchAssignmentsUnavailable::MembersUnavailable,
+                    ServiceSearchAssignmentsUnavailable::DatabaseFailed => SearchAssignmentsUnavailable::DatabaseFailed,
+                },
+            };
+        }
+
+        return new AssignmentPage(array_map(
+            static fn (FoundAssignment $hit): AssignmentHit => new AssignmentHit(
+                $hit->semester->id,
+                $hit->semester->displayName,
+                $hit->semester->startsOn,
+                $hit->position->id,
+                $hit->position->displayName,
+                $hit->position->abbreviation,
+                $hit->position->isCharge,
+                $hit->assignment->memberId,
+                $hit->memberName,
+                $hit->assignment->isDischarged,
+                $hit->score,
+                new AssignmentHighlights($hit->positionHighlights, $hit->semesterHighlights, $hit->memberHighlights),
+            ),
+            $found->assignments,
+        ), $found->total);
     }
 
     /**
@@ -261,6 +384,7 @@ final class SemestersFacade
                 $entry[0]->endsOn(),
                 $entry[1]->id,
                 $entry[1]->displayName,
+                $entry[1]->abbreviation,
                 $entry[1]->isCharge,
                 $entry[2],
                 $entry[0]->includes($today),
@@ -561,6 +685,16 @@ final class SemestersFacade
     private static function semesterView(Semester $semester): SemesterView
     {
         return new SemesterView($semester->id, $semester->displayName, $semester->startsOn, $semester->endsOn());
+    }
+
+    private static function dayRange(DateRange $range): DayRange
+    {
+        return new DayRange($range->from, $range->to);
+    }
+
+    private static function valueFilter(NameFilter $filter): ValueFilter
+    {
+        return new ValueFilter($filter->values, $filter->negated);
     }
 
     private static function positionView(Position $position): PositionView

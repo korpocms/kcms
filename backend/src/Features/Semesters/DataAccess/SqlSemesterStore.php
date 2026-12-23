@@ -8,13 +8,21 @@ use Kcms\Core\Database\PublicApi\ExecuteStatementFailure;
 use Kcms\Core\Database\PublicApi\FetchAllFailure;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
+use Kcms\Core\TextMatching\PublicApi\LikePatterns;
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\AssignmentCriteria;
+use Kcms\Features\Semesters\Domain\Model\AssignmentOrder;
+use Kcms\Features\Semesters\Domain\Model\AssignmentText;
+use Kcms\Features\Semesters\Domain\Model\DayRange;
 use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
 use Kcms\Features\Semesters\Domain\Model\ParseHandoverPeriodFailure;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
+use Kcms\Features\Semesters\Domain\Model\SemesterCriteria;
 use Kcms\Features\Semesters\Domain\Ports\AddAssignmentFailure;
 use Kcms\Features\Semesters\Domain\Ports\AssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\CountAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\CountSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\DeletePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\DeleteSemesterFailure;
 use Kcms\Features\Semesters\Domain\Ports\FindPositionFailure;
@@ -31,6 +39,8 @@ use Kcms\Features\Semesters\Domain\Ports\ReorderPositionsFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveHandoverDaysFailure;
 use Kcms\Features\Semesters\Domain\Ports\SavePositionFailure;
 use Kcms\Features\Semesters\Domain\Ports\SaveSemesterFailure;
+use Kcms\Features\Semesters\Domain\Ports\SearchAssignmentsFailure;
+use Kcms\Features\Semesters\Domain\Ports\SearchSemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemestersFailure;
 use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 use Kcms\Features\Semesters\Domain\Ports\SetDischargedFailure;
@@ -50,6 +60,14 @@ final readonly class SqlSemesterStore implements SemesterStore
     /** The columns of a semester with the start of the next one, for semesterOf(). */
     private const string SEMESTER_COLUMNS = 's.id, s.display_name, s.starts_on,
         (SELECT MIN(n.starts_on) FROM semesters_semester n WHERE n.starts_on > s.starts_on) AS next_starts_on';
+
+    /** Every semester with the start of the next one, as a table to filter by its end. */
+    private const string SEMESTERS_WITH_NEXT = 'SELECT '.self::SEMESTER_COLUMNS.' FROM semesters_semester s';
+
+    /** The tables of an assignment search: s, p, and a. */
+    private const string ASSIGNMENT_TABLES = 'FROM semesters_assignment a
+        JOIN semesters_position p ON p.id = a.position_id
+        JOIN semesters_semester s ON s.id = a.semester_id';
 
     public function __construct(
         private Persistence $persistence,
@@ -173,6 +191,65 @@ final readonly class SqlSemesterStore implements SemesterStore
                 new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::nullableString($row, 'next_starts_on')),
                 self::positionOf($row),
                 '1' === self::string($row, 'is_discharged'),
+            ],
+            $rows,
+        );
+    }
+
+    #[\NoDiscard]
+    public function countSemesters(SemesterCriteria $criteria): CountSemestersFailure|int
+    {
+        [$where, $parameters] = self::semesterConditions($criteria);
+        $rows = $this->fetchAll('Semesters not counted', 'SELECT COUNT(*) AS total FROM ('.self::SEMESTERS_WITH_NEXT.') s WHERE '.$where, $parameters);
+
+        return null === $rows ? CountSemestersFailure::DatabaseFailed : self::total($rows);
+    }
+
+    #[\NoDiscard]
+    public function searchSemesters(SemesterCriteria $criteria, bool $newestFirst, int $offset, int $limit): array|SearchSemestersFailure
+    {
+        [$where, $parameters] = self::semesterConditions($criteria);
+        $rows = $this->fetchAll(
+            'Semesters not searched',
+            'SELECT * FROM ('.self::SEMESTERS_WITH_NEXT.') s WHERE '.$where
+            .' ORDER BY s.starts_on '.($newestFirst ? 'DESC' : 'ASC').self::page($offset, $limit),
+            $parameters,
+        );
+
+        return null === $rows ? SearchSemestersFailure::DatabaseFailed : array_map(self::semesterOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function countAssignments(AssignmentCriteria $criteria): CountAssignmentsFailure|int
+    {
+        [$where, $parameters] = self::assignmentConditions($criteria);
+        $rows = $this->fetchAll('Assignments not counted', 'SELECT COUNT(*) AS total '.self::ASSIGNMENT_TABLES.' WHERE '.$where, $parameters);
+
+        return null === $rows ? CountAssignmentsFailure::DatabaseFailed : self::total($rows);
+    }
+
+    #[\NoDiscard]
+    public function searchAssignments(AssignmentCriteria $criteria, AssignmentOrder $order, bool $descending, int $offset, int $limit): array|SearchAssignmentsFailure
+    {
+        [$where, $parameters] = self::assignmentConditions($criteria);
+        $direction = $descending ? 'DESC' : 'ASC';
+        $orderBy = match ($order) {
+            AssignmentOrder::Position => "p.sort_order {$direction}, p.display_name {$direction}, s.starts_on DESC, a.member_ref",
+            AssignmentOrder::Relevance, AssignmentOrder::Semester, AssignmentOrder::Member => "s.starts_on {$direction}, p.sort_order, p.display_name, a.member_ref",
+        };
+        $rows = $this->fetchAll(
+            'Assignments not searched',
+            'SELECT p.*, a.member_ref, a.is_discharged, s.id AS semester_id, s.display_name AS semester_name, s.starts_on,
+            (SELECT MIN(n.starts_on) FROM semesters_semester n WHERE n.starts_on > s.starts_on) AS next_starts_on
+            '.self::ASSIGNMENT_TABLES.' WHERE '.$where.' ORDER BY '.$orderBy.', p.id'.self::page($offset, $limit),
+            $parameters,
+        );
+
+        return null === $rows ? SearchAssignmentsFailure::DatabaseFailed : array_map(
+            static fn (array $row): array => [
+                new Semester(self::string($row, 'semester_id'), self::string($row, 'semester_name'), self::string($row, 'starts_on'), self::nullableString($row, 'next_starts_on')),
+                self::positionOf($row),
+                new Assignment(self::string($row, 'id'), self::string($row, 'member_ref'), '1' === self::string($row, 'is_discharged')),
             ],
             $rows,
         );
@@ -315,6 +392,179 @@ final readonly class SqlSemesterStore implements SemesterStore
         );
 
         return $saved ? null : SaveHandoverDaysFailure::DatabaseFailed;
+    }
+
+    /**
+     * The WHERE clause of a semester search over SEMESTERS_WITH_NEXT. A
+     * semester ends the day before the next one starts; the newest has no
+     * end, so it ends after every day and before none.
+     *
+     * @return array{string, list<string>}
+     */
+    private static function semesterConditions(SemesterCriteria $criteria): array
+    {
+        $conditions = ['1 = 1'];
+        $parameters = [];
+        foreach ($criteria->texts as $text) {
+            $conditions[] = self::anyLike('s.display_name', LikePatterns::contains($text), $parameters);
+        }
+        foreach ($criteria->excluded as $text) {
+            $conditions[] = 'NOT '.self::anyLike('s.display_name', LikePatterns::wordStart($text), $parameters);
+        }
+        foreach ($criteria->starts as $range) {
+            $conditions[] = self::inRange('s.starts_on', $range, $parameters);
+        }
+        foreach ($criteria->ends as $range) {
+            if (null !== $range->from) {
+                $conditions[] = '(s.next_starts_on IS NULL OR DATE_SUB(s.next_starts_on, INTERVAL 1 DAY) >= ?)';
+                $parameters[] = $range->from;
+            }
+            if (null !== $range->to) {
+                $conditions[] = '(s.next_starts_on IS NOT NULL AND DATE_SUB(s.next_starts_on, INTERVAL 1 DAY) <= ?)';
+                $parameters[] = $range->to;
+            }
+        }
+
+        return [implode(' AND ', $conditions), $parameters];
+    }
+
+    /**
+     * The WHERE clause of an assignment search over ASSIGNMENT_TABLES.
+     * Kürzel are compared with `=`, which ignores case in the column's
+     * collation; an Amt has none, so COALESCE keeps NOT from seeing NULL.
+     *
+     * @return array{string, list<string>}
+     */
+    private static function assignmentConditions(AssignmentCriteria $criteria): array
+    {
+        $conditions = ['1 = 1'];
+        $parameters = [];
+        foreach ($criteria->texts as $text) {
+            $conditions[] = self::assignmentText($text, LikePatterns::contains($text->text), $parameters);
+        }
+        foreach ($criteria->excluded as $text) {
+            $conditions[] = 'NOT '.self::assignmentText($text, LikePatterns::wordStart($text->text), $parameters);
+        }
+        foreach ($criteria->memberRefs as $filter) {
+            if ([] === $filter->values) {
+                if (!$filter->negated) {
+                    $conditions[] = '1 = 0';
+                }
+
+                continue;
+            }
+            $conditions[] = 'a.member_ref '.($filter->negated ? 'NOT IN' : 'IN').' ('.self::placeholders($filter->values).')';
+            array_push($parameters, ...$filter->values);
+        }
+        foreach ($criteria->semesters as $filter) {
+            $alternatives = [];
+            foreach ($filter->values as $value) {
+                $alternatives[] = self::anyLike('s.display_name', LikePatterns::wordStart($value), $parameters);
+            }
+            $conditions[] = self::filterCondition($alternatives, $filter->negated);
+        }
+        foreach ($criteria->positions as $filter) {
+            $alternatives = [];
+            foreach ($filter->values as $value) {
+                $alternatives[] = self::anyLike('p.display_name', LikePatterns::wordStart($value), $parameters);
+                $alternatives[] = "COALESCE(p.abbreviation, '') = ?";
+                $parameters[] = $value;
+            }
+            $conditions[] = self::filterCondition($alternatives, $filter->negated);
+        }
+        if (null !== $criteria->isCharge) {
+            $conditions[] = 'p.is_charge = '.($criteria->isCharge ? '1' : '0');
+        }
+        if (null !== $criteria->discharged) {
+            $conditions[] = 'p.is_charge = 1 AND a.is_discharged = '.($criteria->discharged ? '1' : '0');
+        }
+        foreach ($criteria->starts as $range) {
+            $conditions[] = self::inRange('s.starts_on', $range, $parameters);
+        }
+
+        return [implode(' AND ', $conditions), $parameters];
+    }
+
+    /**
+     * @param list<string> $patterns
+     * @param list<string> $parameters
+     */
+    private static function assignmentText(AssignmentText $text, array $patterns, array &$parameters): string
+    {
+        $alternatives = [
+            self::anyLike('p.display_name', $patterns, $parameters),
+            self::anyLike('s.display_name', $patterns, $parameters),
+            "COALESCE(p.abbreviation, '') = ?",
+        ];
+        $parameters[] = $text->text;
+        if ([] !== $text->memberRefs) {
+            $alternatives[] = 'a.member_ref IN ('.self::placeholders($text->memberRefs).')';
+            array_push($parameters, ...$text->memberRefs);
+        }
+
+        return '('.implode(' OR ', $alternatives).')';
+    }
+
+    /**
+     * @param list<string> $alternatives
+     */
+    private static function filterCondition(array $alternatives, bool $negated): string
+    {
+        if ([] === $alternatives) {
+            return $negated ? '1 = 1' : '1 = 0';
+        }
+
+        return ($negated ? 'NOT ' : '').'('.implode(' OR ', $alternatives).')';
+    }
+
+    /**
+     * @param list<string> $patterns
+     * @param list<string> $parameters
+     */
+    private static function anyLike(string $column, array $patterns, array &$parameters): string
+    {
+        array_push($parameters, ...$patterns);
+
+        return '('.implode(' OR ', array_fill(0, count($patterns), "{$column} LIKE ?")).')';
+    }
+
+    /**
+     * @param list<string> $parameters
+     */
+    private static function inRange(string $column, DayRange $range, array &$parameters): string
+    {
+        $conditions = ['1 = 1'];
+        if (null !== $range->from) {
+            $conditions[] = "{$column} >= ?";
+            $parameters[] = $range->from;
+        }
+        if (null !== $range->to) {
+            $conditions[] = "{$column} <= ?";
+            $parameters[] = $range->to;
+        }
+
+        return '('.implode(' AND ', $conditions).')';
+    }
+
+    /**
+     * @param non-empty-list<string> $values
+     */
+    private static function placeholders(array $values): string
+    {
+        return implode(', ', array_fill(0, count($values), '?'));
+    }
+
+    private static function page(int $offset, int $limit): string
+    {
+        return ' LIMIT '.max(0, $limit).' OFFSET '.max(0, $offset);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     */
+    private static function total(array $rows): int
+    {
+        return (int) self::string($rows[0] ?? throw new Unrecoverable('an aggregate query without GROUP BY returns one row'), 'total');
     }
 
     /**

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Kcms\Features\Semesters\Domain\Ports;
 
 use Kcms\Features\Semesters\Domain\Model\Assignment;
+use Kcms\Features\Semesters\Domain\Model\AssignmentCriteria;
+use Kcms\Features\Semesters\Domain\Model\AssignmentOrder;
 use Kcms\Features\Semesters\Domain\Model\HandoverPeriod;
 use Kcms\Features\Semesters\Domain\Model\Position;
 use Kcms\Features\Semesters\Domain\Model\Semester;
+use Kcms\Features\Semesters\Domain\Model\SemesterCriteria;
 
 interface SemesterStore
 {
@@ -65,6 +68,36 @@ interface SemesterStore
      */
     #[\NoDiscard]
     public function positionsOfMember(string $memberRef): array|PositionsOfMemberFailure;
+
+    /**
+     * How many semesters match the criteria.
+     */
+    #[\NoDiscard]
+    public function countSemesters(SemesterCriteria $criteria): CountSemestersFailure|int;
+
+    /**
+     * The semesters that match the criteria, ordered by their start.
+     *
+     * @return list<Semester>|SearchSemestersFailure
+     */
+    #[\NoDiscard]
+    public function searchSemesters(SemesterCriteria $criteria, bool $newestFirst, int $offset, int $limit): array|SearchSemestersFailure;
+
+    /**
+     * How many assignments match the criteria.
+     */
+    #[\NoDiscard]
+    public function countAssignments(AssignmentCriteria $criteria): CountAssignmentsFailure|int;
+
+    /**
+     * The assignments that match the criteria, each with its semester and
+     * position. Relevance and Member order as Semester; ties fall back to
+     * the newest semester, the position's sort order, and the member.
+     *
+     * @return list<array{Semester, Position, Assignment}>|SearchAssignmentsFailure
+     */
+    #[\NoDiscard]
+    public function searchAssignments(AssignmentCriteria $criteria, AssignmentOrder $order, bool $descending, int $offset, int $limit): array|SearchAssignmentsFailure;
 
     #[\NoDiscard]
     public function savePosition(Position $position): ?SavePositionFailure;
