@@ -44,6 +44,7 @@
       },
       "core": {
         "Result": { "layer": "foundation", "uses": [] },
+        "TextMatching": { "layer": "foundation", "uses": [] },
         "Clock": { "layer": "cross-cutting", "uses": ["Result"] },
         "Configuration": { "layer": "data-access", "uses": ["Result"] },
         "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration", "Result"] },
