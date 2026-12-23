@@ -108,6 +108,18 @@ export type SemesterItem = {
   readonly isCurrent: boolean;
 };
 
+/** Whether no result or some results are only guesses. */
+export type Guesses = "none" | "some";
+
+/**
+ * A semester found, with the parts of its name that matched, in the
+ * guess look when the name only resembles the words.
+ */
+export type FoundSemesterItem = SemesterItem & {
+  readonly highlights: readonly HighlightRange[];
+  readonly isGuess: boolean;
+};
+
 /**
  * The semester list: loading, failed, empty while there are no
  * semesters at all, nothing found for the query, invalid while the query
@@ -123,9 +135,9 @@ export type SemesterListState =
   | { readonly kind: "invalid" }
   | {
       readonly kind: "loaded";
-      readonly semesters: readonly (SemesterItem & {
-        readonly highlights: readonly HighlightRange[];
-      })[];
+      readonly semesters: readonly FoundSemesterItem[];
+      /** Whether some semesters are guesses, which a notice above them says. */
+      readonly guesses: Guesses;
       readonly more: MoreEntries;
     };
 
@@ -373,6 +385,7 @@ function semesterList(
     case "loaded":
       return (
         <>
+          {guessNotice(list.guesses, messages)}
           <OrgItemList
             label={messages.semesters.list}
             emptyText={messages.semesters.nothingFound}
@@ -380,6 +393,7 @@ function semesterList(
               id: semester.id,
               label: semester.displayName,
               highlights: semester.highlights,
+              isGuess: semester.isGuess,
               detail: period(semester),
               badges: currentBadges(semester, messages.semesters.currentShort),
             }))}
@@ -408,6 +422,16 @@ export function searchHint(
       return { text: messages.common.outsideViewHint, href: search.hint.href };
     case "invalid":
       return { text: messages.common.invalidHint, href: search.hint.href };
+  }
+}
+
+/** The notice above results of which some are only guesses. */
+export function guessNotice(guesses: Guesses, messages: Messages): ReactNode {
+  switch (guesses) {
+    case "none":
+      return null;
+    case "some":
+      return <MolNotice tone="info" text={messages.common.guessed} />;
   }
 }
 

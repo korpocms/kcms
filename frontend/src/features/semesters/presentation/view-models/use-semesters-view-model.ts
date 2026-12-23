@@ -43,6 +43,8 @@ import {
   periodChoiceOf,
   type SemesterCriteria,
   semesterCriteriaOf,
+  guessesOf,
+  semesterMatchOf,
   withOrderChoice,
   withPeriodChoice,
   withoutFilters,
@@ -443,8 +445,9 @@ function listState(
     kind: "loaded",
     semesters: semesters.map((entry) => ({
       ...item(entry, today),
-      highlights: entry.highlights,
+      ...semesterMatchOf(entry),
     })),
+    guesses: guessesOf(semesters),
     more: moreOf(pages),
   };
 }

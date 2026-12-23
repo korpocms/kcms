@@ -8,6 +8,7 @@ export const semestersMessages = defineCatalog({
     common: {
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
+      guessed: "Ähnlich geschrieben oder gesprochen",
       saved: "Gespeichert.",
       archived: "Archiviert.",
       restored: "Wiederhergestellt.",

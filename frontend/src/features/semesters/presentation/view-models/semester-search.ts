@@ -9,8 +9,10 @@ import {
 } from "../../../../core/search-query/public-api/search-query";
 import type {
   DayRange,
+  FoundSemester,
   SemesterSearch,
 } from "../../domain/public-api/semesters-facade";
+import type { FoundSemesterItem, Guesses } from "../views/semesters-view";
 
 /** A semester search without its page. */
 export type SemesterCriteria = Omit<SemesterSearch, "offset" | "limit">;
@@ -179,4 +181,24 @@ export function withOrderChoice(
 /** The query without the keywords of the filter menu, for its reset. */
 export function withoutFilters(text: string): string {
   return withSort(withoutEndFilters(text), null);
+}
+
+/**
+ * How a semester found shows what it matched: the parts of its name, in
+ * the guess look when the name only resembles the words.
+ */
+export function semesterMatchOf(
+  semester: FoundSemester,
+): Pick<FoundSemesterItem, "highlights" | "isGuess"> {
+  return { highlights: semester.highlights, isGuess: semester.guessed };
+}
+
+/**
+ * Whether some of the results found are only guesses, for semesters and
+ * for Chargen und Ämter alike.
+ */
+export function guessesOf(
+  found: readonly { readonly guessed: boolean }[],
+): Guesses {
+  return found.some((entry) => entry.guessed) ? "some" : "none";
 }

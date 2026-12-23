@@ -82,6 +82,7 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
           startsOn: semester.startsOn,
           endsOn: semester.endsOn,
           highlights: matchedParts(semester.highlights),
+          guessed: semester.guessed,
         })),
         total: result.total,
       };
@@ -104,6 +105,7 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
           memberId: assignment.memberId,
           memberName: assignment.memberName,
           isDischarged: assignment.isDischarged,
+          guessed: assignment.guessed,
           highlights: {
             positionName: matchedParts(assignment.highlights.positionName),
             semesterName: matchedParts(assignment.highlights.semesterName),

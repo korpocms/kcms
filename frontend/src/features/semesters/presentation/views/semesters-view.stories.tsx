@@ -15,7 +15,7 @@ const current: SemesterItem = {
 };
 
 const semesters = [
-  { ...current, highlights: [] },
+  { ...current, highlights: [], isGuess: false },
   {
     id: "sem-2",
     displayName: "SS 2026",
@@ -23,12 +23,13 @@ const semesters = [
     end: { kind: "day", day: "2026-09-30" },
     isCurrent: false,
     highlights: [],
+    isGuess: false,
   },
 ] as const;
 
 const loaded: SemestersState = {
   search: { query: "", marks: [], hint: { kind: "none" } },
-  list: { kind: "loaded", semesters, more: "none" },
+  list: { kind: "loaded", semesters, guesses: "none", more: "none" },
   filter: { period: "all", order: "newest" },
   selectedId: undefined,
   detail: { kind: "none" },
@@ -123,6 +124,27 @@ export const NothingSelected = meta.story({
   },
 });
 
+/** A typo finds a guess, in the guess look under a notice. */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "2062", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        semesters: [{ ...current, highlights: [[3, 7]], isGuess: true }],
+        guesses: "some",
+        more: "none",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen").length,
+    ).toBeGreaterThan(0);
+  },
+});
+
 /**
  * A query the period menu shows, with the matched parts of the names
  * emphasised and more semesters to load.
@@ -142,7 +164,7 @@ export const Searched = meta.story({
       list: {
         kind: "loaded",
         semesters: [
-          { ...current, highlights: [[3, 7]] },
+          { ...current, highlights: [[3, 7]], isGuess: false },
           {
             id: "sem-2",
             displayName: "SS 2026",
@@ -150,8 +172,10 @@ export const Searched = meta.story({
             end: { kind: "day", day: "2026-09-30" },
             isCurrent: false,
             highlights: [[3, 7]],
+            isGuess: false,
           },
         ],
+        guesses: "none",
         more: "available",
       },
       filter: { period: "upcoming", order: "newest" },
@@ -180,7 +204,12 @@ export const LoadMoreFailed = meta.story({
   args: {
     state: {
       ...loaded,
-      list: { kind: "loaded", semesters, more: "failed" },
+      list: {
+        kind: "loaded",
+        semesters,
+        guesses: "none",
+        more: "failed",
+      },
     },
   },
   play: async ({ canvas }) => {
