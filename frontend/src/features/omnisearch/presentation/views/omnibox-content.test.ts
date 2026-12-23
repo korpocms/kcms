@@ -43,6 +43,7 @@ describe("omniboxSection", () => {
       id: "charge",
       title: "Chargen",
       total: 6,
+      glyph: expect.anything(),
       items: [{ ...SENIOR, details: ["Domenik Weber", "dechargiert"] }],
       more: { label: "Alle #6 Chargen anzeigen", href: "/chargen" },
     });
@@ -67,6 +68,7 @@ describe("omniboxSection", () => {
       id: "file",
       title: "Dateien und Ordner",
       total: 0,
+      glyph: expect.anything(),
       items: [],
       note: "Konnte gerade nicht durchsucht werden.",
     });

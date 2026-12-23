@@ -1,3 +1,5 @@
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import type {
   OmniboxHints,
   OmniboxItem,
@@ -18,6 +20,15 @@ import type {
   ResultItem,
   ResultKind,
 } from "./omnibox-state";
+
+/** The glyph of the results of each kind. */
+const GLYPHS: Readonly<Record<ResultKind, IconGlyph>> = {
+  member: glyphs.people,
+  semester: glyphs.calendar,
+  charge: glyphs.star,
+  office: glyphs.star,
+  file: glyphs.document,
+};
 
 /** Formats a day YYYY-MM-DD for a detail of a result. */
 export type DayFormat = (day: string) => string;
@@ -156,6 +167,7 @@ export function omniboxSection(
         id: group.of,
         title,
         total: group.total,
+        glyph: GLYPHS[group.of],
         items,
         ...(group.allHref === null || group.total === 0
           ? {}
@@ -173,6 +185,7 @@ export function omniboxSection(
         id: "related",
         title: messages.related(group.to),
         total: group.items.length,
+        glyph: glyphs.star,
         items,
       };
   }
