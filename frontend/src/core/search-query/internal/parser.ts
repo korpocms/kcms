@@ -126,8 +126,7 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
     view?.folder !== undefined && !hasFolder
       ? { keyword: "folder", values: [view.folder], negated: false }
       : null;
-  const explicitTypes =
-    view === null && items.some((item) => item.part === "type");
+  const explicitTypes = items.some((item) => item.part === "type");
   const groups = (refused ? [] : combinations(slots)).map((alternatives) =>
     groupOf(alternatives, types.kinds, preset),
   );
@@ -273,6 +272,18 @@ function classify(
       if (type === null) {
         return invalid("unknownType", nearValue(value, spellingsOf(TYPES)));
       }
+      // A view with several kinds, the Chargen table, takes a type that
+      // narrows them, but none outside them.
+      if (
+        scope.kind === "view" &&
+        type.value.kinds.some((kind) => !scope.types.includes(kind))
+      ) {
+        problems.add(base, "notAllowedInView", {
+          keyword: spec.name,
+          kinds: scope.types,
+        });
+        return { token: base, part: "invalid" };
+      }
       return { token: base, part: "type", kinds: type.value.kinds };
     }
     case "sort":
@@ -408,17 +419,15 @@ function checkLimits(
 }
 
 /**
- * The kinds the types of a query choose: a view's fixed kinds, else the
- * union of the typed types, or every kind without one, minus the
- * excluded types.
+ * The kinds the types of a query choose among a view's fixed kinds, or
+ * among every kind in the global search: the union of the typed types,
+ * or all of them without one, minus the excluded types.
  */
 function chosenTypes(
   items: readonly Item[],
   fixed: readonly Kind[] | undefined,
 ): { kinds: readonly Kind[]; excluded: boolean } {
-  if (fixed !== undefined) {
-    return { kinds: fixed, excluded: false };
-  }
+  const all = fixed ?? ALL_KINDS;
   const types = items.flatMap((item) => (item.part === "type" ? [item] : []));
   const chosen = types.filter((item) => !item.token.negated);
   const excluded = new Set(
@@ -426,10 +435,8 @@ function chosenTypes(
   );
   const included =
     chosen.length === 0
-      ? ALL_KINDS
-      : ALL_KINDS.filter((kind) =>
-          chosen.some((item) => item.kinds.includes(kind)),
-        );
+      ? all
+      : all.filter((kind) => chosen.some((item) => item.kinds.includes(kind)));
   return {
     kinds: included.filter((kind) => !excluded.has(kind)),
     excluded: excluded.size > 0,

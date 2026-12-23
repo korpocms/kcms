@@ -1,27 +1,52 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
+import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
+import {
+  queryMarks,
+  useViewQuery,
+  viewQueryHint,
+} from "../../../../core/search-query/public-api/view-query";
 import type {
   PositionEntry,
   SemesterDetails,
   SemesterEntry,
+  SemesterPage,
   SemestersFacade,
 } from "../../domain/public-api/semesters-facade";
 import type {
   Choice,
   KnownName,
+  MoreEntries,
+  SearchFieldState,
   SemesterDetailState,
   SemesterDialogState,
   SemesterForm,
-  SemesterFilter,
   SemesterItem,
+  SemesterListState,
   SemestersState,
 } from "../views/semesters-view";
 import {
   memberChoicesQuery,
   positionsQuery,
   semesterQuery,
-  semestersQuery,
+  semesterSearchQuery,
 } from "./semester-queries";
+import {
+  narrowsSemesters,
+  orderChoiceOf,
+  periodChoiceOf,
+  type SemesterCriteria,
+  semesterCriteriaOf,
+  withOrderChoice,
+  withPeriodChoice,
+  withoutFilters,
+} from "./semester-search";
 import { useChange } from "./use-change";
 
 type Dialog =
@@ -45,21 +70,47 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SEPARATOR = "|";
 
 /**
- * The state and actions of the semester administration: the semesters,
- * the chosen one's period, and who holds which position in it.
+ * How a change of the query came about: typing, which replaces the
+ * address, or a filter control, which adds a history entry (PRD 011,
+ * "The query is part of the URL").
  */
-export function useSemestersViewModel(facade: SemestersFacade) {
+export type QueryChange = "typing" | "control";
+
+/**
+ * What the semester administration takes from its address: the query,
+ * the action that changes it, and the address of a query in the global
+ * search.
+ */
+export type SemestersAddress = {
+  readonly query: string;
+  readonly onQueryChange: (query: string, change: QueryChange) => void;
+  readonly globalSearchHref: (query: string) => string;
+};
+
+/**
+ * The state and actions of the semester administration: the semesters
+ * the query finds, the chosen one's period, and who holds which position
+ * in it. The server searches the semesters once typing pauses (PRD 011);
+ * the filter menu reads its choice from the query and writes it there.
+ */
+export function useSemestersViewModel(
+  facade: SemestersFacade,
+  address: SemestersAddress,
+) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [form, setForm] = useState<SemesterForm>(EMPTY_FORM);
   const [newPositionId, setNewPositionId] = useState("");
   const [newMemberId, setNewMemberId] = useState("");
   const change = useChange();
-  const [filter, setFilter] = useState<SemesterFilter>({
-    period: "all",
-    order: "newest",
+  const query = useViewQuery("semesters", address.query);
+  const { today } = useSearchQuery();
+  const isInvalid = query.settled.problems.length > 0;
+  const criteria = semesterCriteriaOf(query.settled);
+  const pages = useInfiniteQuery({
+    ...semesterSearchQuery(facade, criteria),
+    enabled: !isInvalid,
   });
-  const semesters = useQuery(semestersQuery(facade));
   const positions = useQuery(positionsQuery(facade));
   const members = useQuery({
     ...memberChoicesQuery(facade),
@@ -69,7 +120,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
     ...semesterQuery(facade, selectedId ?? ""),
     enabled: selectedId !== undefined,
   });
-  const today = localToday();
   const positionList = positions.data ?? [];
   const positionOptions: readonly Choice[] = positionList
     .filter((position) => !position.isArchived)
@@ -98,20 +148,17 @@ export function useSemestersViewModel(facade: SemestersFacade) {
   };
   const close = (): void => setDialog({ kind: "none" });
 
+  const typed = query.parsed;
+  // A control writes the query and searches for it at once.
+  const writeQuery = (text: string): void => {
+    query.settle(text);
+    address.onQueryChange(text, "control");
+  };
+
   const state: SemestersState = {
-    list: semesters.isPending
-      ? { kind: "loading" }
-      : semesters.isError
-        ? { kind: "failed" }
-        : semesters.data.length === 0
-          ? { kind: "empty" }
-          : {
-              kind: "loaded",
-              semesters: shownSemesters(semesters.data, filter, today).map(
-                (entry) => item(entry, today),
-              ),
-            },
-    filter,
+    search: searchField(typed, address.globalSearchHref),
+    list: listState(isInvalid, criteria, pages, today),
+    filter: { period: periodChoiceOf(typed), order: orderChoiceOf(typed) },
     selectedId,
     detail,
     dialog: dialogState(dialog, form, detail, {
@@ -149,7 +196,18 @@ export function useSemestersViewModel(facade: SemestersFacade) {
 
   return {
     state,
-    onFilterChange: setFilter,
+    onQueryChange: (text: string) => {
+      query.type(text);
+      address.onQueryChange(text, "typing");
+    },
+    onPeriodChange: (period: "all" | "upcoming" | "past") =>
+      writeQuery(withPeriodChoice(typed.text, period)),
+    onOrderChange: (order: "newest" | "oldest") =>
+      writeQuery(withOrderChoice(typed.text, order)),
+    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+    onLoadMore: () => {
+      void pages.fetchNextPage();
+    },
     onSelect: (id: string) => {
       setSelectedId(id);
       change.clearNotice();
@@ -163,9 +221,7 @@ export function useSemestersViewModel(facade: SemestersFacade) {
       open({ kind: "create" });
     },
     onEdit: () => {
-      const entry = semesters.data?.find(
-        (candidate) => candidate.id === selectedId,
-      );
+      const entry = semester.data?.semester;
       setForm({
         ...EMPTY_FORM,
         displayName: entry?.displayName ?? "",
@@ -232,13 +288,6 @@ export function useSemestersViewModel(facade: SemestersFacade) {
     },
     onDialogClose: close,
   };
-}
-
-/** Today where the user is, as YYYY-MM-DD. */
-function localToday(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function item(entry: SemesterEntry, today: string): SemesterItem {
@@ -340,27 +389,72 @@ function dialogState(
   }
 }
 
-/** The semesters arrive newest first. */
-function shownSemesters(
-  semesters: readonly SemesterEntry[],
-  filter: SemesterFilter,
-  today: string,
-): SemesterEntry[] {
-  const shown = semesters.filter((entry) => inPeriod(entry, filter, today));
-  return filter.order === "oldest" ? shown.reverse() : shown;
+type SemesterPages = UseInfiniteQueryResult<
+  InfiniteData<SemesterPage, number>,
+  Error
+>;
+
+/**
+ * The search field: the query as typed with its marks, and the general
+ * hint with the same query in the global search while it has problems.
+ */
+function searchField(
+  parsed: ParsedQuery,
+  globalSearchHref: (query: string) => string,
+): SearchFieldState {
+  const hint = viewQueryHint(parsed);
+  return {
+    query: parsed.text,
+    marks: queryMarks(parsed),
+    hint:
+      hint === "none"
+        ? { kind: "none" }
+        : { kind: hint, href: globalSearchHref(parsed.text) },
+  };
 }
 
-function inPeriod(
-  entry: SemesterEntry,
-  filter: SemesterFilter,
+/**
+ * The list for the settled query: invalid while it has problems, empty
+ * when there are no semesters at all, nothing found when the query
+ * matches none, else the semesters found with their highlights.
+ */
+function listState(
+  isInvalid: boolean,
+  criteria: SemesterCriteria,
+  pages: SemesterPages,
   today: string,
-): boolean {
-  switch (filter.period) {
-    case "all":
-      return true;
-    case "upcoming":
-      return !hasEnded(entry, today);
-    case "past":
-      return hasEnded(entry, today);
+): SemesterListState {
+  if (isInvalid) {
+    return { kind: "invalid" };
   }
+  if (pages.isPending) {
+    return { kind: "loading" };
+  }
+  if (pages.isError && pages.data === undefined) {
+    return { kind: "failed" };
+  }
+  const semesters = (pages.data?.pages ?? []).flatMap((page) => page.semesters);
+  if (semesters.length === 0) {
+    return narrowsSemesters(criteria)
+      ? { kind: "nothing-found" }
+      : { kind: "empty" };
+  }
+  return {
+    kind: "loaded",
+    semesters: semesters.map((entry) => ({
+      ...item(entry, today),
+      highlights: entry.highlights,
+    })),
+    more: moreOf(pages),
+  };
+}
+
+function moreOf(pages: SemesterPages): MoreEntries {
+  if (pages.isFetchNextPageError) {
+    return "failed";
+  }
+  if (pages.isFetchingNextPage) {
+    return "loading";
+  }
+  return pages.hasNextPage ? "available" : "none";
 }

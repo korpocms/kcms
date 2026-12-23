@@ -1,12 +1,15 @@
 import { ApiProblem } from "../../../core/network/public-api/api-problem";
 import type { RpcClient } from "../../../core/network/public-api/rpc-client";
 import type {
+  AssignmentPage,
   ChangeOutcome,
   MemberChoice,
   MemberPosition,
   Position,
   SaveOutcome,
   Semester,
+  MatchedPart,
+  SemesterPage,
   SemestersSettings,
   SemesterWithAssignments,
   SettingsSaveOutcome,
@@ -65,6 +68,50 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
     semester(id): Promise<SemesterWithAssignments> {
       const body: Body<"v1/semesters.get"> = { id };
       return rpc.call<Schemas["SemesterDetails"]>("v1/semesters.get", body);
+    },
+    async searchSemesters(search): Promise<SemesterPage> {
+      const body: Body<"v1/semesters.search"> = search;
+      const result = await rpc.call<Schemas["SemesterSearchResult"]>(
+        "v1/semesters.search",
+        body,
+      );
+      return {
+        semesters: result.semesters.map((semester) => ({
+          id: semester.id,
+          displayName: semester.displayName,
+          startsOn: semester.startsOn,
+          endsOn: semester.endsOn,
+          highlights: matchedParts(semester.highlights),
+        })),
+        total: result.total,
+      };
+    },
+    async searchAssignments(search): Promise<AssignmentPage> {
+      const body: Body<"v1/semesters.assignments.search"> = search;
+      const result = await rpc.call<Schemas["AssignmentSearchResult"]>(
+        "v1/semesters.assignments.search",
+        body,
+      );
+      return {
+        assignments: result.assignments.map((assignment) => ({
+          semesterId: assignment.semesterId,
+          semesterName: assignment.semesterName,
+          startsOn: assignment.startsOn,
+          positionId: assignment.positionId,
+          positionName: assignment.positionName,
+          abbreviation: assignment.abbreviation,
+          isCharge: assignment.isCharge,
+          memberId: assignment.memberId,
+          memberName: assignment.memberName,
+          isDischarged: assignment.isDischarged,
+          highlights: {
+            positionName: matchedParts(assignment.highlights.positionName),
+            semesterName: matchedParts(assignment.highlights.semesterName),
+            memberName: matchedParts(assignment.highlights.memberName),
+          },
+        })),
+        total: result.total,
+      };
     },
     saveSemester(semester) {
       return change("v1/semesters.save", { ...semester });
@@ -152,4 +199,11 @@ export function createSemestersApiGateway(rpc: RpcClient): SemestersGateway {
       }
     },
   };
+}
+
+/** The [start, end) pairs of the API as matched parts. */
+function matchedParts(
+  pairs: readonly (readonly number[])[],
+): readonly MatchedPart[] {
+  return pairs.map(([start = 0, end = 0]) => [start, end] as const);
 }

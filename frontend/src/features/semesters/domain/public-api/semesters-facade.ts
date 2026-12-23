@@ -6,11 +6,32 @@ import {
   MIN_HANDOVER_DAYS,
 } from "../internal/handover-rules";
 import type {
+  AssignmentPage,
+  AssignmentSearch,
+  DayRange,
+  FoundAssignment,
+  FoundSemester,
+  MatchedPart,
+  NameFilter,
+  SemesterPage,
+  SemesterSearch,
   SemestersSettings,
   SettingsSaveOutcome,
 } from "../model/semesters";
 
-export type { SemestersSettings, SettingsSaveOutcome };
+export type {
+  AssignmentPage,
+  AssignmentSearch,
+  DayRange,
+  FoundAssignment,
+  FoundSemester,
+  MatchedPart,
+  NameFilter,
+  SemesterPage,
+  SemesterSearch,
+  SemestersSettings,
+  SettingsSaveOutcome,
+};
 export { handoverDaysOf, MAX_HANDOVER_DAYS, MIN_HANDOVER_DAYS };
 
 /**
@@ -64,6 +85,8 @@ export type MemberPositionEntry = {
   readonly endsOn: string | null;
   readonly positionId: string;
   readonly positionName: string;
+  /** The Kürzel of a Charge, such as "x"; null for an Amt. */
+  readonly abbreviation: string | null;
   readonly isCharge: boolean;
   readonly isDischarged: boolean;
   readonly isCurrent: boolean;
@@ -100,6 +123,13 @@ export type SemestersSaveOutcome =
 export type SemestersFacade = {
   semesters(): Promise<readonly SemesterEntry[]>;
   semester(id: string): Promise<SemesterDetails>;
+  /** One page of the semesters a search finds; needs semesters.view. */
+  searchSemesters(search: SemesterSearch): Promise<SemesterPage>;
+  /**
+   * One page of who held which position, as a search finds them; needs
+   * semesters.view and members.view.
+   */
+  searchAssignments(search: AssignmentSearch): Promise<AssignmentPage>;
   /**
    * Creates a semester when id is null, otherwise changes it. It lasts
    * until the next semester starts; no two start on the same day.
@@ -164,6 +194,8 @@ export function createSemestersFacade(rpc: RpcClient): SemestersFacade {
   return {
     semesters: () => gateway().semesters(),
     semester: (id) => gateway().semester(id),
+    searchSemesters: (search) => gateway().searchSemesters(search),
+    searchAssignments: (search) => gateway().searchAssignments(search),
     saveSemester: (id, displayName, startsOn) =>
       gateway().saveSemester({
         id,

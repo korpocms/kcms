@@ -235,7 +235,8 @@ ranks by relevance.
 
 The member list, the semester list, the Chargen table, and the file
 explorer each fix the type, and the file explorer also fixes the open
-folder. These fixed parts are not in the field; the open folder shows
+folder. The Chargen table holds two kinds, so `typ:charge` and
+`typ:amt` narrow it to one of them. These fixed parts are not in the field; the open folder shows
 as a chip, and a typed `ordner:` replaces it, so a query finds the same
 results in a view as in the global search.
 
@@ -245,7 +246,7 @@ A view allows only the keywords its kind needs, and no `OR`:
 |---|---|
 | Mitglieder | words, phrases, `-`, `status:`, `sort:` |
 | Semester | words, phrases, `-`, date and end-date filters, `sort:` |
-| Chargen und Ämter | words, phrases, `-`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
+| Chargen und Ämter | words, phrases, `-`, `typ:charge`, `typ:amt`, `typ:position`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
 | Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, `ordner:`, date and change-date filters, `sort:` |
 
 Autocomplete offers only these keywords. The empty field shows an
@@ -274,6 +275,9 @@ The existing controls keep their meaning:
 | Semester | Laufende und kommende | `endet-ab:heute` |
 | Semester | Vergangene | `endet-vor:heute` |
 | Semester | älteste zuerst | `sort:start-auf` |
+| Chargen und Ämter | nur Chargen, nur Ämter | `typ:charge`, `typ:amt` |
+| Chargen und Ämter | dechargiert ja, nein | `dechargiert:ja`, `dechargiert:nein` |
+| Chargen und Ämter | a column header | `sort:` with that column |
 | Dateiablage | a column header | `sort:` with that column |
 
 ### The query is part of the URL

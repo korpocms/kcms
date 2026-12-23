@@ -37,7 +37,7 @@ export function useProfileExtras(memberId: string | undefined) {
         id: `position-${position.positionId}-${position.startsOn}`,
         day: position.startsOn,
         dateLabel: null,
-        title: position.positionName,
+        title: messages.position(position.positionName, position.abbreviation),
         detail: position.isCharge ? messages.charge : messages.office,
         category: position.isCharge ? messages.charges : messages.offices,
         kind: position.isCharge ? ("charge" as const) : ("office" as const),
