@@ -379,6 +379,7 @@ final class SemestersFacade
 
         return array_map(
             static fn (array $entry): MemberPositionView => new MemberPositionView(
+                $entry[0]->id,
                 $entry[0]->displayName,
                 $entry[0]->startsOn,
                 $entry[0]->endsOn(),

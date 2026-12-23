@@ -13,6 +13,7 @@ namespace Kcms\Features\Semesters\Domain\PublicApi;
 final readonly class MemberPositionView
 {
     public function __construct(
+        public string $semesterId,
         public string $semesterName,
         public string $startsOn,
         public ?string $endsOn,
