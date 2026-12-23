@@ -42,6 +42,30 @@ export function memberSearchQuery(
   });
 }
 
+/** The most people one search of the people page shows. */
+export const PEOPLE_SEARCH_LIMIT = 200;
+
+/**
+ * The people a search of the people page finds, in one request, as the
+ * page shows every match at once. While a changed search loads, the page
+ * keeps the people of the previous one.
+ */
+export function peopleSearchQuery(
+  facade: MembersFacade,
+  criteria: MemberCriteria,
+) {
+  return queryOptions({
+    queryKey: [...MEMBERS_QUERY_KEY, "people", criteria],
+    queryFn: () =>
+      facade.searchMembers({
+        ...criteria,
+        offset: 0,
+        limit: PEOPLE_SEARCH_LIMIT,
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function statusChangesQuery(
   facade: MembersFacade,
   from: string,

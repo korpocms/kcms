@@ -87,8 +87,13 @@ describe("searchViewHref", () => {
     );
   });
 
+  it("opens the people page for members without the member list", () => {
+    expect(searchViewHref("member", "Weber", MEMBER)).toBe(
+      "/app/people?q=Weber",
+    );
+  });
+
   it("leads nowhere for a view the user cannot use", () => {
-    expect(searchViewHref("member", "Weber", MEMBER)).toBeNull();
     expect(searchViewHref("semester", "WS", MEMBER)).toBeNull();
   });
 });

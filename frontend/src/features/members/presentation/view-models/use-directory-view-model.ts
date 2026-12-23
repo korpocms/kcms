@@ -1,6 +1,13 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import {
+  type UseQueryResult,
+  useQueries,
+  useQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
+import { useViewQuery } from "../../../../core/search-query/public-api/view-query";
 import type {
+  FoundMember,
+  FoundMembers,
   MembersFacade,
   MembershipStatus,
   PersonDirectory,
@@ -8,15 +15,37 @@ import type {
 import type {
   DirectoryFilter,
   DirectoryGroup,
+  DirectoryResult,
   DirectoryScope,
   DirectoryState,
+  DirectoryStatusChoice,
   PersonMark,
+  PersonMatch,
 } from "../views/directory-view";
-import { directoryQuery, photoQuery } from "./member-queries";
+import {
+  type DirectoryMatches,
+  directoryMatches,
+  inScope,
+  isOnOrBefore,
+} from "./directory-matches";
+import {
+  directoryQuery,
+  peopleSearchQuery,
+  photoQuery,
+} from "./member-queries";
+import {
+  memberCriteriaOf,
+  NO_ONE,
+  narrowsMembers,
+  type StatusChoice,
+  statusChoiceOf,
+  withStatusChoice,
+  withoutFilters,
+} from "./member-search";
+import { type QueryChange, searchField } from "./use-members-view-model";
 
 const DEFAULT_FILTER: DirectoryFilter = {
   scope: "members",
-  status: { kind: "all" },
   grouping: "status",
   sort: "lastName",
 };
@@ -24,17 +53,40 @@ const DEFAULT_FILTER: DirectoryFilter = {
 type Person = PersonDirectory["people"][number];
 
 /**
+ * What the people page takes from its address: the query with the
+ * action that changes it, and the address of a query in the global
+ * search.
+ */
+export type DirectoryAddress = {
+  readonly query: string;
+  readonly onQueryChange: (query: string, change: QueryChange) => void;
+  readonly globalSearchHref: (query: string) => string;
+};
+
+/**
  * The people of the association as a grid for every logged-in user: by
  * default those who have neither left nor died, grouped by status in the
  * statuses' order and sorted by last name. Those who left or died can be
- * shown only when the server included them.
+ * shown only when the server included them. The query in the address
+ * searches the people by name and Biername once typing pauses (PRD 011,
+ * "The people page searches the people it shows"); the status menu
+ * reads its choice from the query and writes it there, while scope,
+ * grouping, and sort stay settings of the page.
  */
 export function useDirectoryViewModel(
   facade: MembersFacade,
   chargen: ReadonlyMap<string, readonly string[]>,
+  address: DirectoryAddress,
 ) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
+  const query = useViewQuery("members", address.query);
+  const criteria = memberCriteriaOf(query.settled);
+  const isInvalid = query.settled.problems.length > 0;
   const directory = useQuery(directoryQuery(facade));
+  const search = useQuery({
+    ...peopleSearchQuery(facade, criteria ?? NO_ONE),
+    enabled: !isInvalid && criteria !== null && narrowsMembers(criteria),
+  });
   // ponytail: one request per photo; a list endpoint or /media/ when lists grow large.
   const withPhoto = (directory.data?.people ?? []).filter(
     (person) => person.hasPhoto,
@@ -45,30 +97,187 @@ export function useDirectoryViewModel(
   const pictures = new Map(
     withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),
   );
+  const statuses = directory.data?.statuses ?? [];
+  const typed = query.parsed;
+  // A control writes the query and searches for it at once.
+  const writeQuery = (text: string): void => {
+    query.settle(text);
+    address.onQueryChange(text, "control");
+  };
+  const found = foundHits(isInvalid, criteria, search);
   const state: DirectoryState = {
+    search: searchField(typed, address.globalSearchHref),
     filter,
-    list: directory.isPending
-      ? { kind: "loading" }
-      : directory.isError
-        ? { kind: "failed" }
-        : {
-            kind: "loaded",
-            scopes: scopesOf(directory.data, today()),
-            statuses: statusesOf(directory.data, filter.scope, today()),
-            groups: directoryGroups(
+    status: directoryStatus(
+      statusChoiceOf(
+        typed,
+        statuses.map((status) => ({
+          id: status.id,
+          displayName: status.displayName,
+        })),
+      ),
+    ),
+    former: directory.data?.includesFormer === true ? "offered" : "hidden",
+    list:
+      directory.isPending || found.kind === "loading"
+        ? { kind: "loading" }
+        : directory.isError || found.kind === "failed"
+          ? { kind: "failed" }
+          : loadedList(
               directory.data,
               filter,
+              found,
               today(),
               pictures,
               chargen,
+              address.globalSearchHref(typed.text),
             ),
-          },
   };
   return {
     state,
+    onQueryChange: (text: string) => {
+      query.type(text);
+      address.onQueryChange(text, "typing");
+    },
     onFilterChange: setFilter,
-    onFilterReset: () => setFilter(DEFAULT_FILTER),
+    onStatusFilter: (
+      choice: Exclude<DirectoryStatusChoice, { kind: "custom" }>,
+    ) => {
+      switch (choice.kind) {
+        case "all":
+          writeQuery(withStatusChoice(typed.text, choice));
+          return;
+        case "status": {
+          const status = statuses.find(
+            (candidate) => candidate.id === choice.id,
+          );
+          if (status !== undefined) {
+            writeQuery(
+              withStatusChoice(typed.text, {
+                kind: "status",
+                name: status.displayName,
+              }),
+            );
+          }
+          return;
+        }
+      }
+    },
+    onFilterReset: () => {
+      setFilter(DEFAULT_FILTER);
+      writeQuery(withoutFilters(typed.text));
+    },
   };
+}
+
+/**
+ * The hits of the settled query: none while it searches for nothing,
+ * invalid while it has problems, no one when no member can match, else
+ * those the server found. A changed search keeps the hits of the
+ * previous one while it loads.
+ */
+type FoundHits =
+  | { readonly kind: "all" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "hits"; readonly hits: readonly FoundMember[] };
+
+function foundHits(
+  isInvalid: boolean,
+  criteria: ReturnType<typeof memberCriteriaOf>,
+  search: UseQueryResult<FoundMembers>,
+): FoundHits {
+  if (isInvalid) {
+    return { kind: "invalid" };
+  }
+  if (criteria === null) {
+    return { kind: "hits", hits: [] };
+  }
+  if (!narrowsMembers(criteria)) {
+    return { kind: "all" };
+  }
+  if (search.data !== undefined) {
+    return { kind: "hits", hits: search.data.members };
+  }
+  return search.isError ? { kind: "failed" } : { kind: "loading" };
+}
+
+function loadedList(
+  directory: PersonDirectory,
+  filter: DirectoryFilter,
+  found: Exclude<FoundHits, { kind: "loading" } | { kind: "failed" }>,
+  day: string,
+  pictures: ReadonlyMap<string, string | null>,
+  chargen: ReadonlyMap<string, readonly string[]>,
+  globalSearchHref: string,
+): DirectoryState["list"] {
+  const matches = directoryMatches(
+    directory,
+    found.kind === "hits" ? found.hits : null,
+    filter,
+    day,
+  );
+  const groups = directoryGroups(
+    directory,
+    filter,
+    day,
+    pictures,
+    chargen,
+    found.kind === "invalid" ? NOTHING : matches,
+  );
+  return {
+    kind: "loaded",
+    scopes: scopesOf(directory, day),
+    statuses: statusesOf(directory, filter.scope, day),
+    groups,
+    result:
+      found.kind === "invalid"
+        ? { kind: "invalid" }
+        : resultOf(matches, groups, globalSearchHref),
+  };
+}
+
+/** Matches that show no one, for a query that cannot run. */
+const NOTHING: DirectoryMatches = {
+  kind: "found",
+  byId: new Map(),
+  widened: false,
+  hasGuesses: false,
+};
+
+function resultOf(
+  matches: DirectoryMatches,
+  groups: readonly DirectoryGroup[],
+  globalSearchHref: string,
+): DirectoryResult {
+  switch (matches.kind) {
+    case "all":
+      return { kind: "all" };
+    case "found":
+      return {
+        kind: "found",
+        count: groups.reduce((sum, group) => sum + group.people.length, 0),
+        globalSearchHref,
+        shown: matches.widened ? "widened" : "scope",
+        guesses: matches.hasGuesses ? "some" : "none",
+      };
+  }
+}
+
+/**
+ * The status menu's choice: the people page offers no option for people
+ * without a status, so status:keiner shows as custom.
+ */
+function directoryStatus(choice: StatusChoice): DirectoryStatusChoice {
+  switch (choice.kind) {
+    case "all":
+    case "status":
+    case "custom":
+      return choice;
+    case "none":
+      return { kind: "custom" };
+  }
 }
 
 /**
@@ -117,9 +326,11 @@ function statusesOf(
 }
 
 /**
- * The groups the filter shows, each sorted as the filter says. Grouped by
- * status, the groups follow the statuses' order, those without a known
- * status last, and empty groups are left out.
+ * The groups the filter shows, each sorted as the filter says, with only
+ * the people the search matched. Grouped by status, the groups follow
+ * the statuses' order, those without a known status last, and empty
+ * groups are left out. A widened search groups those who left before
+ * those who died.
  */
 export function directoryGroups(
   directory: PersonDirectory,
@@ -127,13 +338,11 @@ export function directoryGroups(
   day: string,
   pictures: ReadonlyMap<string, string | null>,
   chargen: ReadonlyMap<string, readonly string[]>,
+  matches: DirectoryMatches,
 ): readonly DirectoryGroup[] {
   const statuses = directory.statuses;
   const shown = directory.people
-    .filter(
-      (person) =>
-        inScope(person, filter.scope, day) && hasStatus(person, filter.status),
-    )
+    .filter((person) => isShown(person, matches, filter.scope, day))
     .sort(compare(filter.sort));
   const entry = (person: Person) => ({
     id: person.id,
@@ -156,7 +365,20 @@ export function directoryGroups(
         : person.nextBirthday === day
           ? ({ kind: "today" } as const)
           : ({ kind: "on", day: person.nextBirthday } as const),
+    match: matchOf(person, matches),
   });
+  if (matches.kind === "found" && matches.widened) {
+    const formerGroups: DirectoryGroup[] = (["left", "died"] as const).map(
+      (former) => ({
+        id: former,
+        heading: { kind: "former", former },
+        people: shown
+          .filter((person) => inScope(person, former, day))
+          .map(entry),
+      }),
+    );
+    return formerGroups.filter((group) => group.people.length > 0);
+  }
   if (filter.grouping === "none") {
     return [{ id: "all", heading: { kind: "none" }, people: shown.map(entry) }];
   }
@@ -181,28 +403,33 @@ export function directoryGroups(
   return groups.filter((group) => group.people.length > 0);
 }
 
-function hasStatus(person: Person, status: DirectoryFilter["status"]): boolean {
-  switch (status.kind) {
+// Without a search the scope decides; a search has applied it already.
+function isShown(
+  person: Person,
+  matches: DirectoryMatches,
+  scope: DirectoryScope,
+  day: string,
+): boolean {
+  switch (matches.kind) {
     case "all":
-      return true;
-    case "one":
-      return person.statusId === status.id;
+      return inScope(person, scope, day);
+    case "found":
+      return matches.byId.has(person.id);
   }
 }
 
-function inScope(person: Person, scope: DirectoryScope, day: string): boolean {
-  const died = isOnOrBefore(person.diedAt, day);
-  const left = isOnOrBefore(person.leftAt, day);
-  switch (scope) {
-    case "all":
-      return true;
-    case "died":
-      return died;
-    case "left":
-      return left && !died;
-    case "members":
-      return !died && !left;
-  }
+// The name is matched as "First Last", like the entry shows it.
+function matchOf(person: Person, matches: DirectoryMatches): PersonMatch {
+  const hit =
+    matches.kind === "found" ? matches.byId.get(person.id) : undefined;
+  return hit === undefined
+    ? { kind: "none" }
+    : {
+        kind: "found",
+        name: hit.highlights,
+        nickname: hit.nicknameHighlights,
+        isGuess: hit.guessed,
+      };
 }
 
 function markOf(person: Person, day: string): PersonMark {
@@ -243,10 +470,6 @@ function compare(
       return (a, b) =>
         (a.joinedOn ?? "9999").localeCompare(b.joinedOn ?? "9999");
   }
-}
-
-function isOnOrBefore(date: string | null, day: string): boolean {
-  return date !== null && date <= day;
 }
 
 function today(): string {

@@ -306,14 +306,17 @@ oder Biername, z. B. Weber status:Fux".
 - **Guesses:** when nobody matches at all, the page shows the names
   spelled or sounding alike, as the global search does, marked as
   guesses.
-- **Filter:** status and sort write `status:` and `sort:` as in the
-  member list. The filter's choice between current, former, and
-  deceased people and its grouping stay settings of the page outside
-  the query for now.
-- **Permissions:** the page searches whom it may list, which today
-  includes people who left or died for every signed-in user. The
-  global search finds those only with `members.view` (see below); the
-  page keeps its own, older rule.
+- **Filter:** the status writes `status:` as in the member list, and a
+  status filter the menu cannot show appears as "Benutzerdefiniert".
+  The choice between current, former, and deceased people, the
+  grouping, and the sort stay settings of the page outside the query:
+  the page sorts by last name, first name, or entry, which `sort:`
+  cannot express.
+- **Permissions:** the page includes people who left or died only for
+  users with `members.view`, the same rule as the global search (see
+  below). Only then does its subtitle point to the filter for them.
+- **"Alle anzeigen":** for users who may not open the member list, the
+  members of the global search lead here with the same query.
 
 ### The query is part of the URL
 
