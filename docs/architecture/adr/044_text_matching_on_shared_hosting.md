@@ -112,8 +112,9 @@ all kinds match and score alike:
     and underscores as word boundaries. Academic titles are not handled:
     members have none yet, and they are to be modelled in member
     administration first.
--   **`LIKE` patterns:** for a word, the patterns for "starts the text"
-    and "starts a word inside the text", with `%`, `_`, and `\` escaped.
+-   **`LIKE` patterns:** for a word, the patterns for "starts the text",
+    "starts a word inside the text", and "occurs inside the text", with
+    `%`, `_`, and `\` escaped.
     A word containing `ss` or `ß` also gets the pattern of the other
     spelling, since `LIKE` does not equate them.
 -   **Edit distance** on normalized text, with a threshold by word
@@ -124,12 +125,21 @@ all kinds match and score alike:
     occurs inside a word; a file matches only through its folders; a
     guess, lower the larger its distance. Among equal scores, the newer
     record ranks first.
+-   **Word matches with highlights:** given the normalized fields of a
+    record and the words, it decides the score and the ranges of the
+    first field that matched, which results show highlighted.
 
 ### Matching in two passes
 
 1.  **SQL pass:** each feature's DataAccess layer builds one query with
     the patterns of every word on the fields PRD 011 names for its kind,
-    plus its filters, and computes the score from which pattern matched.
+    plus its filters. SQL only filters: every word must start a word in
+    or occur inside one of the fields. The query fetches at most 200
+    rows, newest first, and a second query `COUNT`s all matches for the
+    total. PHP then scores the fetched rows with `TextMatching` and
+    computes their highlights, so scoring is written once instead of in
+    every feature's SQL. The views of a kind, sorted by a field, sort
+    and page in SQL instead and score nothing.
 2.  **Guess pass:** only when the SQL pass finds fewer than 3 results
     and the query has no phrase. The feature loads the normalized names
     of its kind and compares them by edit distance and, for members,
@@ -148,6 +158,13 @@ all kinds match and score alike:
 -   One SQL query then finds files and folders whose parent is readable
     and where every word matches the name or the parent is in that
     word's folder set. A match only through the path scores lower.
+-   **People of a file:** `von:` matches who uploaded a file or created a
+    folder, `geändert-von:` who changed it last (PRD 011). Files reads
+    the distinct people referenced as creator or last changer of any
+    node (`NodeStore::authorRefs()`), names them with the existing
+    `PersonNames::namesOf()`, and matches the names in PHP. The SQL
+    query then filters by the matching references, so the person names
+    stay with Members and need no join across features.
 
 ### Planned next steps
 
@@ -191,6 +208,13 @@ in SQL.
 -   Guesses for files cover only the newest 5,000 files.
 -   `LIKE '%word%'` cannot use an index, so the SQL pass reads whole
     tables; fine at today's sizes.
+-   Search ranks only the newest 200 matches of a kind. When more
+    records match, a better match among the older ones is not ranked
+    first; the total from `COUNT` is still exact, and a narrower query
+    or a view sorted by a field finds the rest.
+-   Filtering by person loads the names of every person who ever
+    created or changed a file, which grows with the number of authors,
+    not of files.
 
 ### Neutral Consequences
 
@@ -229,6 +253,14 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Filter in SQL, score    Project stakeholders
+                          and highlight the
+                          newest 200 matches in
+                          PHP; match the people
+                          of files through their
+                          references and
+                          PersonNames
+
   2026-12-23              Leave academic titles   Project stakeholders
                           out until members have
                           them
