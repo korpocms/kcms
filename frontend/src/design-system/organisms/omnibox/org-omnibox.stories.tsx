@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { RouterProvider } from "react-aria-components";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { type OmniboxSection, OrgOmnibox } from "./org-omnibox.tsx";
@@ -78,15 +77,6 @@ const SECTIONS: readonly OmniboxSection[] = [
 const meta = {
   title: "Organisms/Omnibox",
   component: OrgOmnibox,
-  // Links navigate inside the app, so a pressed link keeps the story's
-  // page.
-  decorators: [
-    (Story) => (
-      <RouterProvider navigate={fn()}>
-        <Story />
-      </RouterProvider>
-    ),
-  ],
   parameters: {
     layout: "fullscreen",
     overlay: true,
