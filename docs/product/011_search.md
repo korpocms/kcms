@@ -168,7 +168,8 @@ keyword exists in English and German; autocomplete and help show both.
 | `position:`, `charge:`, `office:` / `amt:` | Chargen und Ämter | those of the position; a Kürzel matches exactly, ignoring case |
 | `discharged:` / `dechargiert:` | Chargen | discharged (`ja`) or not (`nein`) |
 | `folder:` / `ordner:` | files | below every readable folder of that name, or one path such as `Vorstand/Protokolle` |
-| `by:` / `von:` | files | uploaded by the member |
+| `by:` / `von:` | files | uploaded by the member; for a folder, created by them |
+| `changed-by:` / `geändert-von:` | files | last changed by the member, the person the file explorer shows under "Geändert von" |
 | `format:` | files | an extension such as `pdf`, or a group such as `bild`, `dokument`, `tabelle` |
 
 Without `typ:`, the search covers every kind that understands all
@@ -196,6 +197,8 @@ the range it used, such as "hochgeladen ab 01.01.2026".
   of the semester.
 - For **files**, dates compare the upload; `geändert-nach:` /
   `changed-after:` and its four siblings compare the last change.
+  People follow the same pattern: `von:` is who uploaded a file,
+  `geändert-von:` who changed it last.
 - For **semesters**, `endet-nach:` / `ends-after:` and its four
   siblings compare the end. The newest semester, which has no end yet,
   counts as not ended.
@@ -222,7 +225,7 @@ sort A to Z, dates newest first, and sizes biggest first.
 | Mitglieder | `name`, `status` | name |
 | Semester | `start` | newest first |
 | Chargen und Ämter | `semester`, `position`, `mitglied` | newest semester first |
-| Dateien und Ordner | `name`, `geändert`, `von`, `größe`, `hochgeladen` | name, folders first |
+| Dateien und Ordner | `name`, `geändert`, `geändert-von`, `von`, `größe`, `hochgeladen` | name, folders first |
 
 `sort:` needs a single kind. In global search without one, it gets a
 hint. With free text, a view keeps its sort order; the global search
@@ -243,7 +246,7 @@ A view allows only the keywords its kind needs, and no `OR`:
 | Mitglieder | words, phrases, `-`, `status:`, `sort:` |
 | Semester | words, phrases, `-`, date and end-date filters, `sort:` |
 | Chargen und Ämter | words, phrases, `-`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
-| Dateiablage | words, phrases, `-`, `format:`, `von:`, `ordner:`, date and change-date filters, `sort:` |
+| Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, `ordner:`, date and change-date filters, `sort:` |
 
 Autocomplete offers only these keywords. The empty field shows an
 example, such as "Mitglieder suchen, z. B. Weber status:Fux". Anything

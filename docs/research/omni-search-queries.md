@@ -163,6 +163,7 @@ Which kind understands which filter:
 |---|---|---|---|---|
 | `member:` / `mitglied:` | | | ✓ | |
 | `by:` / `von:` | | | | ✓ (uploader) |
+| `changed-by:` / `geändert-von:` | | | | ✓ (last change) |
 | `semester:` / `semester:` | | | ✓ | |
 | `position:` / `position:` | | | ✓ | |
 | `charge:` / `charge:` | | | ✓ | |
@@ -197,6 +198,10 @@ Which kind understands which filter:
   autocomplete suggests only the filters the chosen or inferred kinds
   understand, and a filter that does not fit names the one that does,
   such as "Für Dateien: von:".
+- `changed-by:` / `geändert-von:` limits files and folders to those a
+  member changed last, the person the file explorer shows under
+  "Geändert von". People follow the dates: the plain keyword is the
+  upload, `geändert-` the last change.
 
 ### Date Filters
 
@@ -280,7 +285,7 @@ newest first, sizes biggest first.
 | Members | `name`, `status` | name |
 | Semesters | `start` | newest first |
 | Chargen and Ämter | `semester`, `position`, `mitglied` / `member` | newest semester first |
-| Files and folders | `name`, `geändert` / `changed`, `von` / `by`, `größe` / `size`, `hochgeladen` / `uploaded` | name, folders first |
+| Files and folders | `name`, `geändert` / `changed`, `geändert-von` / `changed-by`, `von` / `by`, `größe` / `size`, `hochgeladen` / `uploaded` | name, folders first |
 
 - `sort:größe-ab` sorts the biggest files first, `sort:name-desc`
   names Z to A.
@@ -330,6 +335,7 @@ The existing controls map to keywords:
 | Semesters | all | nothing (default) |
 | Semesters | oldest first | `sort:start-auf` |
 | File explorer | column header "Größe", descending | `sort:größe-ab` |
+| File explorer | column header "Geändert von" | `sort:geändert-von` |
 
 ### Allowed Keywords
 
@@ -342,7 +348,7 @@ allowed in views, and neither is `typ:`, since the view fixes it.
 | Members | `typ:mitglied` | free text, phrase, `-`, `status:`, `sort:` |
 | Semesters | `typ:semester` | free text, phrase, `-`, date and end-date filters, `sort:` |
 | Chargen table | `typ:position` | free text, phrase, `-`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
-| File explorer | `typ:datei`, open folder | free text, phrase, `-`, `format:`, `von:`, `ordner:`, date and change-date filters, `sort:` |
+| File explorer | `typ:datei`, open folder | free text, phrase, `-`, `format:`, `von:`, `geändert-von:`, `ordner:`, date and change-date filters, `sort:` |
 
 - The fixed parts are not in the field. The open folder shows as a
   chip, which a typed `ordner:` replaces.
@@ -429,6 +435,8 @@ inclusive ranges.
 | `semester:WS 2025/26` | type: Charge or Amt (inferred); semester: `WS`; text: `2025/26` | Without quotes only `WS` is the filter value; the search shows the parsed filter chip, so the user sees the mistake |
 | `typ:datei von:Weber Protokoll` | type: file; uploader: `Weber`; text: `Protokoll` | Minutes Weber uploaded |
 | `von:Weber` | type: file (inferred); uploader: `Weber` | Everything Weber uploaded that the caller may see |
+| `geändert-von:Weber` | type: file (inferred); last changed by: `Weber` | Everything Weber changed last, including files someone else uploaded |
+| `von:Weber -geändert-von:Weber` | type: file (inferred); uploader: `Weber`; not last changed by `Weber` | Files Weber uploaded that someone else replaced since |
 | `type:member type:file Weber` | type: member or file; text: `Weber` | Members named Weber and files containing "Weber" |
 | `type:member after:2025` | rejected | Hint that members know no date filter |
 | `Weber nach:2025` | type: semester, Charge or Amt, file (inferred, members drop out); text: `Weber` | Weber's Chargen and Ämter from 2026, files containing "Weber" uploaded from 2026 |
