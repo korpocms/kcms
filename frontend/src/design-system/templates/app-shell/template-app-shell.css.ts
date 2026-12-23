@@ -8,7 +8,11 @@ import { themeIndependentValues } from "../../tokens/theme-values.ts";
 // here: there the content keeps at least the width of the sidebar.
 const sidebarWidth = themeIndependentValues.size.content.sidebar;
 const twiceTheSidebar = `${Number.parseFloat(sidebarWidth) * 2}${sidebarWidth.replace(/^[\d.]+/, "")}`;
-const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
+/**
+ * The media query of the windows wide enough for the sidebar beside the
+ * content; the template places its search slot by it.
+ */
+export const besideTheSidebar = `(min-width: ${twiceTheSidebar})`;
 
 // On a phone the top bar stands above the content, and together they fill
 // the window. From twice the sidebar width on, the sidebar and the content
@@ -52,6 +56,19 @@ export const topBar = style({
   "@media": {
     [besideTheSidebar]: { display: "none" },
   },
+});
+
+// The search and the menu button share the end of the top bar.
+export const topBarEnd = style({
+  display: "flex",
+  flexShrink: 0,
+  alignItems: "center",
+  gap: vars.space.stack.tight,
+});
+
+export const search = style({
+  display: "flex",
+  flexDirection: "column",
 });
 
 // The sidebar is as high as the window, so the actions sit at its bottom,

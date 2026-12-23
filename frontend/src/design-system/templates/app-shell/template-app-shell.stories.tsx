@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { MolSearchTrigger } from "../../molecules/search-trigger/mol-search-trigger.tsx";
 import { MolTitleMessage } from "../../molecules/title-message/mol-title-message.tsx";
 import { OrgNavigationList } from "../../organisms/navigation-list/org-navigation-list.tsx";
 import { TemplateAppShell } from "./template-app-shell.tsx";
@@ -96,5 +97,28 @@ export const PhoneMenuOpen: Story = {
     // in the screenshot.
     await userEvent.keyboard("{Escape}");
     await expect(args.menu.onOpenChange).toHaveBeenLastCalledWith(false);
+  },
+};
+
+// A search sits in the sidebar between the name and the navigation, and
+// on a phone in the top bar before the menu button. It is rendered once,
+// in the place that fits the width of the window.
+export const WithSearch: Story = {
+  args: {
+    search: (
+      <MolSearchTrigger
+        label="Suchen"
+        shortcutLabel={{ apple: "⌘K", other: "Strg K" }}
+        onPress={fn()}
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    // One trigger per theme.
+    const buttons = canvas.getAllByRole("button", { name: "Suchen" });
+    await expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      await expect(button).toBeVisible();
+    }
   },
 };
