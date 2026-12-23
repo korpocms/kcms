@@ -158,7 +158,8 @@ export function resultHref(target: ResultTarget, user: NavigationUser): string {
 /**
  * The view that lists every result of a kind for a query, the target of
  * "Alle anzeigen" in the global search (PRD 011), or null where the user
- * cannot use that view. Chargen und Ämter lead to their table, which
+ * cannot use that view. Members lead to the member list, or to the people
+ * page for users without it. Chargen und Ämter lead to their table, which
  * anyone who finds them may use.
  */
 export function searchViewHref(
@@ -171,7 +172,7 @@ export function searchViewHref(
     case "member":
       return showsPage(user, "/manage/members")
         ? `/app/manage/members${search}`
-        : null;
+        : `/app/people${search}`;
     case "semester":
       return showsPage(user, "/manage/semesters")
         ? `/app/manage/semesters${search}`
