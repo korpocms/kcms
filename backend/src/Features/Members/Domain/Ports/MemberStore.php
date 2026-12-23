@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\Domain\Ports;
 
+use Kcms\Features\Members\Domain\Model\Contact;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
@@ -38,6 +39,15 @@ interface MemberStore
      */
     #[\NoDiscard]
     public function currentMembersOn(string $day): array|CurrentMembersOnFailure;
+
+    /**
+     * The contact data of the members who had neither left nor died by the
+     * day, also of those without any; empty texts are null.
+     *
+     * @return ContactsOnFailure|list<Contact> ordered by last and first name
+     */
+    #[\NoDiscard]
+    public function contactsOn(string $day): array|ContactsOnFailure;
 
     /**
      * The member linked to the account, with the ID of its status in

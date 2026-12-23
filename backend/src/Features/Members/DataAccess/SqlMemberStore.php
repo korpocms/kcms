@@ -11,6 +11,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Core\TextMatching\PublicApi\LikePatterns;
 use Kcms\Features\Members\Domain\Model\Address;
+use Kcms\Features\Members\Domain\Model\Contact;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
@@ -18,6 +19,7 @@ use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure;
+use Kcms\Features\Members\Domain\Ports\ContactsOnFailure;
 use Kcms\Features\Members\Domain\Ports\CountMembersFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
@@ -122,6 +124,32 @@ final readonly class SqlMemberStore implements MemberStore
 
         return null === $rows ? CurrentMembersOnFailure::DatabaseFailed : array_map(
             static fn (array $row): array => [...self::withStatusOf($row), self::optional($row, 'email')],
+            $rows,
+        );
+    }
+
+    #[\NoDiscard]
+    public function contactsOn(string $day): array|ContactsOnFailure
+    {
+        $rows = $this->fetchAll(
+            'Contacts not read',
+            'SELECT id, first_name, last_name, email, mobile, phone, '.self::addressColumns().'
+            FROM members_member
+            WHERE (left_at IS NULL OR left_at > ?) AND (died_at IS NULL OR died_at > ?)
+            ORDER BY last_name, first_name, id',
+            [$day, $day],
+        );
+
+        return null === $rows ? ContactsOnFailure::DatabaseFailed : array_map(
+            static fn (array $row): Contact => new Contact(
+                self::string($row, 'id'),
+                self::string($row, 'first_name'),
+                self::string($row, 'last_name'),
+                self::filled($row, 'email'),
+                self::filled($row, 'mobile'),
+                self::filled($row, 'phone'),
+                self::addressesOf($row),
+            ),
             $rows,
         );
     }
@@ -258,26 +286,6 @@ final readonly class SqlMemberStore implements MemberStore
             return ProfileDataFailure::DatabaseFailed;
         }
         $row = $rows[0] ?? [];
-        $addresses = [];
-        for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
-            $label = self::optional($row, "address{$slot}_label");
-            if (null !== $label) {
-                $latitude = self::optional($row, "address{$slot}_latitude");
-                $longitude = self::optional($row, "address{$slot}_longitude");
-                $addresses[] = new Address(
-                    $label,
-                    self::optional($row, "address{$slot}_supplement"),
-                    self::optional($row, "address{$slot}_street") ?? '',
-                    self::optional($row, "address{$slot}_house_number"),
-                    self::optional($row, "address{$slot}_postcode") ?? '',
-                    self::optional($row, "address{$slot}_city") ?? '',
-                    self::optional($row, "address{$slot}_region"),
-                    self::optional($row, "address{$slot}_country_code") ?? '',
-                    null === $latitude ? null : (float) $latitude,
-                    null === $longitude ? null : (float) $longitude,
-                );
-            }
-        }
 
         return new ProfileData(
             self::optional($row, 'nickname'),
@@ -287,7 +295,7 @@ final readonly class SqlMemberStore implements MemberStore
             self::optional($row, 'email'),
             self::optional($row, 'mobile'),
             self::optional($row, 'phone'),
-            $addresses,
+            self::addressesOf($row),
             self::optional($row, 'photo_type'),
         );
     }
@@ -629,6 +637,51 @@ final readonly class SqlMemberStore implements MemberStore
     private static function optional(array $row, string $column): ?string
     {
         return null === ($row[$column] ?? null) ? null : self::string($row, $column);
+    }
+
+    /**
+     * A text column in which an empty text means none.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function filled(array $row, string $column): ?string
+    {
+        $text = self::optional($row, $column);
+
+        return '' === $text ? null : $text;
+    }
+
+    /**
+     * The filled address slots of a row that selects addressColumns().
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return list<Address>
+     */
+    private static function addressesOf(array $row): array
+    {
+        $addresses = [];
+        for ($slot = 1; $slot <= self::ADDRESS_SLOTS; ++$slot) {
+            $label = self::optional($row, "address{$slot}_label");
+            if (null !== $label) {
+                $latitude = self::optional($row, "address{$slot}_latitude");
+                $longitude = self::optional($row, "address{$slot}_longitude");
+                $addresses[] = new Address(
+                    $label,
+                    self::optional($row, "address{$slot}_supplement"),
+                    self::optional($row, "address{$slot}_street") ?? '',
+                    self::optional($row, "address{$slot}_house_number"),
+                    self::optional($row, "address{$slot}_postcode") ?? '',
+                    self::optional($row, "address{$slot}_city") ?? '',
+                    self::optional($row, "address{$slot}_region"),
+                    self::optional($row, "address{$slot}_country_code") ?? '',
+                    null === $latitude ? null : (float) $latitude,
+                    null === $longitude ? null : (float) $longitude,
+                );
+            }
+        }
+
+        return $addresses;
     }
 
     private static function addressColumns(): string
