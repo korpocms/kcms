@@ -269,17 +269,20 @@ const circularsRoute = createRoute({
 
 /**
  * The Dateiablage: the Ablagen the user may read, and the directories and
- * files of one.
+ * files of one. Its search query is in the address as ?q=… (PRD 011);
+ * in a directory, the search is limited to it.
  */
 const filesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/dateiablage",
+  validateSearch: validateQuerySearch,
   component: FilesRoute,
 });
 
 const filesDirectoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/dateiablage/$directoryId",
+  validateSearch: validateQuerySearch,
   component: FilesRoute,
 });
 
