@@ -77,6 +77,20 @@ const SECTIONS: readonly OmniboxSection[] = [
 const meta = {
   title: "Organisms/Omnibox",
   component: OrgOmnibox,
+  // A pressed link would leave the test page, so the story keeps it here.
+  decorators: [
+    (Story) => (
+      <div
+        onClickCapture={(event) => {
+          if ((event.target as Element).closest("a") !== null) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <Story />
+      </div>
+    ),
+  ],
   parameters: {
     layout: "fullscreen",
     overlay: true,
