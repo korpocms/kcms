@@ -288,6 +288,29 @@ export const NothingFound: Story = {
   },
 };
 
+// A group that could not be searched says so under its title.
+export const SectionNote: Story = {
+  args: {
+    sections: [
+      SECTIONS[0] as OmniboxSection,
+      {
+        id: "documents",
+        title: "Dateien",
+        total: 0,
+        glyph: glyphs.document,
+        items: [],
+        note: "Konnte gerade nicht durchsucht werden.",
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await openDialog(canvasElement);
+    await expect(
+      within(dialog).getByRole("group", { name: "Dateien 0" }),
+    ).toHaveTextContent("Konnte gerade nicht durchsucht werden.");
+  },
+};
+
 // A misspelt keyword, marked in the query, with a fix.
 export const Problem: Story = {
   args: {

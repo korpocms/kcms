@@ -144,6 +144,11 @@ export const message = style({
   textAlign: "center",
 });
 
+// A note under the title of a section lines up with its results.
+export const sectionNote = style({
+  paddingInline: vars.space.element.compact,
+});
+
 export const placeholders = style({
   display: "flex",
   flexDirection: "column",

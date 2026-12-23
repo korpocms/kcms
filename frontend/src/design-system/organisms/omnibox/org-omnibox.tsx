@@ -39,6 +39,7 @@ import {
   placeholders,
   problem as problemBox,
   problemText,
+  sectionNote,
 } from "./org-omnibox.css.ts";
 import type { OmniboxState } from "./state/omnibox-state.ts";
 
@@ -57,7 +58,8 @@ export type OmniboxItem = {
 /**
  * A group of results, such as of one kind: its title, the number of all
  * results it stands for, which may be more than it shows, an optional
- * glyph for its results, and a link to all of them.
+ * glyph for its results, and a link to all of them. note, such as that
+ * the group could not be searched right now, stands under the title.
  */
 export type OmniboxSection = {
   readonly id: string;
@@ -66,6 +68,7 @@ export type OmniboxSection = {
   readonly glyph?: IconGlyph;
   readonly items: readonly OmniboxItem[];
   readonly more?: { readonly label: string; readonly href: string };
+  readonly note?: string;
 };
 
 /**
@@ -178,7 +181,10 @@ function OmniboxPanel(props: Parameters<typeof OrgOmnibox>[0]): ReactElement {
   const baseId = useId();
   const listId = `${baseId}-list`;
   const sections = props.sections.filter(
-    (section) => section.items.length > 0 || section.more !== undefined,
+    (section) =>
+      section.items.length > 0 ||
+      section.more !== undefined ||
+      section.note !== undefined,
   );
   const options = optionsOf(sections, baseId);
   const defaultKey =
@@ -389,6 +395,11 @@ function ResultList(props: {
           title={section.title}
           count={section.total}
         >
+          {section.note !== undefined && (
+            <div className={sectionNote}>
+              <AtomText text={section.note} font="body-small" color="muted" />
+            </div>
+          )}
           {section.items.map((item) => {
             const key = optionKey(section.id, item.id);
             return (
