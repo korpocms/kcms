@@ -7,6 +7,7 @@ namespace Kcms\Features\Files\Presentation\Api;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
 use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
+use Kcms\Core\Performance\PublicApi\Budget;
 use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesActivityListController;
 use Kcms\Features\Files\Presentation\Api\Controllers\FilesDeleteController;
@@ -36,7 +37,8 @@ final readonly class FilesApiEntry implements ApiRoutes
     {
         $operations->register('v1/files.list', fn (): OperationHandler => new FilesListController($this->files));
         $operations->register('v1/files.directory.create', fn (): OperationHandler => new FilesDirectoryCreateController($this->files));
-        $operations->register('v1/files.upload', fn (): OperationHandler => new FilesUploadController($this->files), upload: true);
+        // An upload takes as long as its file is large (ADR 045).
+        $operations->register('v1/files.upload', fn (): OperationHandler => new FilesUploadController($this->files), upload: true, budget: Budget::none());
         $operations->register('v1/files.directory.info', fn (): OperationHandler => new FilesDirectoryInfoController($this->files));
         $operations->register('v1/files.grants.set', fn (): OperationHandler => new FilesGrantsSetController($this->files));
         $operations->register('v1/files.rename', fn (): OperationHandler => new FilesRenameController($this->files));

@@ -9,7 +9,6 @@ use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
-use Psr\Log\LoggerInterface;
 
 /**
  * Routes every request below /content/ (ADR 041) to the entry whose
@@ -36,10 +35,8 @@ final readonly class ContentRouter
     /**
      * @param list<ContentEntry> $entries the entries the composition registers
      */
-    public function __construct(
-        array $entries,
-        private LoggerInterface $logger,
-    ) {
+    public function __construct(array $entries)
+    {
         $byPrefix = [];
         foreach ($entries as $entry) {
             $prefix = $entry->prefix();
@@ -62,15 +59,20 @@ final readonly class ContentRouter
             ? Problem::notFound('No content exists at this address.')->toResponse()
             : $entry->respond($rest, $request);
 
-        // Request log: the registered prefix and the status, never the
-        // rest, which may carry a file name.
-        $this->logger->info('Content request handled', [
-            'method' => $request->method,
-            'prefix' => null === $entry ? null : $prefix,
-            'status' => $response->status,
-        ]);
-
         return self::withContentHeaders($response);
+    }
+
+    /**
+     * The prefix of the entry the path belongs to, or null if no entry
+     * is registered for it. The kernel names the request by it in the
+     * request log (ADR 045), never by the rest, which may carry a file
+     * name.
+     */
+    public function registeredPrefix(string $path): ?string
+    {
+        $prefix = self::split($path)[0] ?? null;
+
+        return null !== $prefix && isset($this->entries[$prefix]) ? $prefix : null;
     }
 
     /**

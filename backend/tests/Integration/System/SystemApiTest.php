@@ -30,7 +30,7 @@ final class SystemApiTest extends DatabaseTestCase
     private const string PASSWORD = 'correct horse battery staple';
 
     /** The jobs of the features and the scheduler's expiry job (ADR 033). */
-    private const array JOBS = ['core.expiry', 'files.orphan-sweep', 'packages.update-check', 'packages.update-run'];
+    private const array JOBS = ['core.expiry', 'files.orphan-sweep', 'packages.update-check', 'packages.update-run', 'system.performance-check'];
 
     private TemporaryDirectory $data;
 
@@ -39,6 +39,9 @@ final class SystemApiTest extends DatabaseTestCase
 
     /** @var list<array<string, mixed>> */
     private array $jobStates = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $performanceCheck = [];
 
     private int $lastSendLogId = 0;
 
@@ -50,6 +53,10 @@ final class SystemApiTest extends DatabaseTestCase
         $connection = $this->persistence->connection();
         $this->jobStates = $connection->fetchAllAssociative('SELECT * FROM core_scheduler_job');
         $connection->executeStatement('DELETE FROM core_scheduler_job');
+        // A marker far ahead leaves the performance check nothing to
+        // judge, so it touches no figures of this database (ADR 045).
+        $this->performanceCheck = $connection->fetchAllAssociative('SELECT * FROM performance_check');
+        $connection->executeStatement("REPLACE INTO performance_check (id, checked_until) VALUES (1, '2100-01-01 00:00:00')");
         $lastSendLogId = $connection->fetchOne('SELECT MAX(id) FROM core_mail_send_log');
         $this->lastSendLogId = is_numeric($lastSendLogId) ? (int) $lastSendLogId : 0;
         $this->data = new TemporaryDirectory();
@@ -71,6 +78,10 @@ final class SystemApiTest extends DatabaseTestCase
         $connection->executeStatement('DELETE FROM core_scheduler_job');
         foreach ($this->jobStates as $row) {
             $connection->insert('core_scheduler_job', $row);
+        }
+        $connection->executeStatement('DELETE FROM performance_check');
+        foreach ($this->performanceCheck as $row) {
+            $connection->insert('performance_check', $row);
         }
         $this->restoreAccessRows();
         $this->data->remove();
@@ -106,6 +117,7 @@ final class SystemApiTest extends DatabaseTestCase
             ['id' => 'packages.update-check', 'outcome' => 'done'],
             ['id' => 'packages.update-run', 'outcome' => 'done'],
             ['id' => 'files.orphan-sweep', 'outcome' => 'done'],
+            ['id' => 'system.performance-check', 'outcome' => 'done'],
             ['id' => 'core.expiry', 'outcome' => 'done'],
         ]], self::body($response));
         self::assertSame(['status' => 'ran', 'jobs' => []], self::body($this->call('v1/system.jobs.run', token: $this->login())));

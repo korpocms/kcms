@@ -35,12 +35,12 @@ final class ApiRouterTest extends TestCase
         $this->authenticator = new CountingAuthenticator();
     }
 
-    public function testAnOperationIsDispatchedAndLogged(): void
+    public function testAnOperationIsDispatchedWithoutALogEntry(): void
     {
         $response = $this->router()->handle(new Request('POST', '/api/v1/members.get', self::SAME_ORIGIN, '{}'));
 
         self::assertSame(200, $response->status);
-        self::assertSame([['info', 'API request handled', ['method' => 'POST', 'operation' => 'v1/members.get', 'status' => 200]]], $this->logger->records);
+        self::assertSame([], $this->logger->records, 'The kernel writes the request log entry.');
     }
 
     public function testTheHealthCheckAnswersGet(): void

@@ -10,8 +10,13 @@ use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
+use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Performance\PublicApi\RequestStart;
+use Kcms\Core\Security\PublicApi\Principal;
+use Kcms\Features\System\Domain\PublicApi\SystemPermission;
 use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +27,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class KernelTest extends TestCase
 {
+    /** The figures of a request log entry (ADR 045). */
+    private const array FIGURES = ['startedAt', 'durationMs', 'databaseMs', 'queries', 'peakMemoryKb'];
+
     private TemporaryDirectory $data;
 
     private string $errorLog;
@@ -126,6 +134,186 @@ final class KernelTest extends TestCase
         self::assertSame(503, $response->status);
         self::assertSame('5', $response->header('Retry-After'));
         self::assertSame([], $entry->rests);
+    }
+
+    public function testEachEntryPointWritesOneRequestEntryWithItsOperation(): void
+    {
+        $sent = [];
+        $send = static function (Response $response) use (&$sent): void {
+            $sent[] = $response->status;
+        };
+        $stub = [new StubContentEntry()];
+
+        $this->kernel()->serveApi(new Request('POST', '/api/v1/installation.status', ['content-type' => 'application/json'], '{}'), $send);
+        $this->kernel()->serveApi(new Request('POST', '/api/v1/invented.operation', ['content-type' => 'application/json'], '{}'), $send);
+        $this->kernel()->servePublicPage(new Request('GET', '/'), $send);
+        $this->kernel()->serveFeed(new Request('GET', '/feeds/secret-token.ics'), $send);
+        $this->kernel()->serveContent(new Request('GET', '/content/stub/Protokoll.pdf'), $send, $stub);
+        $this->kernel()->serveContent(new Request('GET', '/content/invented/Protokoll.pdf'), $send, $stub);
+
+        self::assertCount(6, $sent, 'Each request is sent once.');
+        self::assertSame([
+            ['info', 'request', ['method' => 'POST', 'operation' => 'v1/installation.status', 'status' => $sent[0]]],
+            ['info', 'request', ['method' => 'POST', 'operation' => 'api:unknown', 'status' => $sent[1]]],
+            ['info', 'request', ['method' => 'GET', 'operation' => 'page', 'status' => $sent[2]]],
+            ['info', 'request', ['method' => 'GET', 'operation' => 'feed', 'status' => $sent[3]]],
+            ['info', 'request', ['method' => 'GET', 'operation' => 'content:stub', 'status' => $sent[4]]],
+            ['info', 'request', ['method' => 'GET', 'operation' => 'content:unknown', 'status' => $sent[5]]],
+        ], $this->requestEntries());
+        self::assertStringNotContainsString('secret-token', (string) file_get_contents($this->errorLog));
+        self::assertStringNotContainsString('Protokoll.pdf', (string) file_get_contents($this->errorLog));
+    }
+
+    public function testACrashedRequestStillWritesItsRequestEntry(): void
+    {
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+        $status = null;
+        $this->kernel()->serveContent(
+            new Request('GET', '/content/stub/x'),
+            static function (Response $response) use (&$status): void {
+                $status = $response->status;
+            },
+            [new StubContentEntry('stub'), new StubContentEntry('stub')],
+        );
+
+        self::assertSame(500, $status, 'A prefix registered twice is a bug.');
+        self::assertSame([['info', 'request', ['method' => 'GET', 'operation' => 'unknown', 'status' => 500]]], $this->requestEntries());
+    }
+
+    public function testTheRequestEntryHoldsTheFiguresFromTheStart(): void
+    {
+        $start = new RequestStart(microtime(true) - 2.0);
+        $this->kernel()->serveApi(new Request('GET', '/api/health'), static function (): void {}, $start);
+
+        $figures = $this->requestFigures();
+        self::assertCount(1, $figures);
+        self::assertSame((int) floor($start->unixSeconds * 1000), $figures[0]['startedAt']);
+        self::assertGreaterThanOrEqual(2000, $figures[0]['durationMs'], 'The duration counts from the given start.');
+        self::assertLessThan(60_000, $figures[0]['durationMs']);
+        self::assertSame(0, $figures[0]['databaseMs'], 'No database is configured.');
+        self::assertSame(0, $figures[0]['queries']);
+        self::assertGreaterThan(0, $figures[0]['peakMemoryKb']);
+        self::assertSame([['warning', 'request', ['method' => 'GET', 'operation' => 'api:health', 'status' => 503]]], $this->requestEntries(), 'Two seconds exceed the default budget.');
+    }
+
+    public function testOnlyARequestOverItsBudgetIsAWarning(): void
+    {
+        $send = static function (): void {};
+        $slow = new RequestStart(microtime(true) - 1.5);
+        $stub = [new StubContentEntry()];
+
+        $this->kernel()->servePublicPage(new Request('GET', '/'), $send);
+        $this->kernel()->servePublicPage(new Request('GET', '/'), $send, $slow);
+        $this->kernel()->serveFeed(new Request('GET', '/feeds/token.ics'), $send, $slow);
+        $this->kernel()->serveContent(new Request('GET', '/content/stub/Protokoll.pdf'), $send, $stub, $slow);
+
+        self::assertSame(
+            ['info', 'warning', 'info', 'info'],
+            array_column($this->requestEntries(), 0),
+            'Pages have the default budget of 1000 ms; feeds and content have none.',
+        );
+    }
+
+    public function testWithoutADatabaseNoFiguresAreStored(): void
+    {
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('installation', ['progress' => 'installed']));
+
+        $this->kernel()->servePublicPage(new Request('GET', '/'), static function (): void {});
+
+        self::assertCount(1, $this->requestEntries());
+        self::assertStringNotContainsString('"channel":"performance"', (string) file_get_contents($this->errorLog));
+    }
+
+    public function testServerTimingIsSentOnlyInDebugMode(): void
+    {
+        $headers = [];
+        $send = static function (Response $response) use (&$headers): void {
+            $headers[] = $response->header('Server-Timing');
+        };
+
+        $this->kernel()->servePublicPage(new Request('GET', '/'), $send);
+        self::assertNull(new ConfigurationStore($this->data->path.'/config')->write('instance', ['debug' => true]));
+        $this->kernel()->servePublicPage(new Request('GET', '/'), $send);
+
+        self::assertNull($headers[0], 'Without debug mode, timings are no side channel (ADR 039).');
+        self::assertIsString($headers[1]);
+        self::assertMatchesRegularExpression('/^app;dur=\d+, db;dur=0;desc="0 queries"$/', $headers[1]);
+    }
+
+    public function testServerTimingIsSentToReadersOfTheHealthFigures(): void
+    {
+        $headers = [];
+        $send = static function (Response $response) use (&$headers): void {
+            $headers[] = $response->header('Server-Timing');
+        };
+
+        foreach ([[], [SystemPermission::ReadInfo->value], [SystemPermission::ReadHealth->value]] as $permissions) {
+            $kernel = $this->kernel();
+            $kernel->security()->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
+            $kernel->servePublicPage(new Request('GET', '/'), $send);
+        }
+
+        self::assertSame([null, null], array_slice($headers, 0, 2));
+        self::assertIsString($headers[2], 'Readers of the Health page see the same figures there (ADR 045).');
+        self::assertMatchesRegularExpression('/^app;dur=\d+, db;dur=0;desc="0 queries"$/', $headers[2]);
+    }
+
+    /**
+     * The request log entries in the PHP error log, the fallback while no
+     * database is configured: level, channel, and context without the
+     * figures, which requestFigures() returns.
+     *
+     * @return list<array{mixed, mixed, mixed}>
+     */
+    private function requestEntries(): array
+    {
+        $entries = [];
+        foreach ($this->requestLogEntries() as $entry) {
+            $context = $entry['context'];
+            self::assertIsArray($context);
+            $entries[] = [$entry['level'], $entry['channel'], array_diff_key($context, array_flip(self::FIGURES))];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The figures of the request log entries; each is an integer.
+     *
+     * @return list<array<string, int>>
+     */
+    private function requestFigures(): array
+    {
+        $figures = [];
+        foreach ($this->requestLogEntries() as $entry) {
+            $context = $entry['context'];
+            self::assertIsArray($context);
+            $entryFigures = [];
+            foreach (self::FIGURES as $figure) {
+                self::assertIsInt($context[$figure] ?? null, sprintf('The request entry has the figure %s.', $figure));
+                $entryFigures[$figure] = $context[$figure];
+            }
+            $figures[] = $entryFigures;
+        }
+
+        return $figures;
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function requestLogEntries(): array
+    {
+        $entries = [];
+        foreach (file($this->errorLog, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            $json = strstr($line, 'kcms {');
+            $entry = false === $json ? null : json_decode(substr($json, 5), true);
+            if (is_array($entry) && 'Request handled' === $entry['message']) {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
     }
 
     private function kernel(): Kernel

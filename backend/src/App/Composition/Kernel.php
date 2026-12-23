@@ -47,10 +47,12 @@ use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
+use Kcms\Core\Configuration\PublicApi\PerformanceRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
 use Kcms\Core\Database\PublicApi\DatabaseLogReader;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
+use Kcms\Core\Database\PublicApi\DatabasePerformanceStore;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
@@ -69,6 +71,11 @@ use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Network\PublicApi\ForInstallationFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
+use Kcms\Core\Performance\PublicApi\AggregateSink;
+use Kcms\Core\Performance\PublicApi\Budget;
+use Kcms\Core\Performance\PublicApi\RequestMeasurement;
+use Kcms\Core\Performance\PublicApi\RequestMeter;
+use Kcms\Core\Performance\PublicApi\RequestStart;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -160,6 +167,8 @@ final class Kernel implements Entry
 {
     private const string CORRELATION_HEADER = 'X-Correlation-Id';
 
+    private const string SERVER_TIMING_HEADER = 'Server-Timing';
+
     private ?Security $security = null;
 
     private ?MailSettingsStore $mailSettings = null;
@@ -205,6 +214,14 @@ final class Kernel implements Entry
     private ?FilesFacade $files = null;
 
     /**
+     * The API operations, built once per request for the state of the
+     * setup: the router, the operation key, and the budget share them.
+     *
+     * @var array<int, OperationRegistry>
+     */
+    private array $operationRegistries = [];
+
+    /**
      * @param array<string, string> $environment
      * @param list<string>          $instanceOrigins
      */
@@ -216,9 +233,12 @@ final class Kernel implements Entry
         private readonly InstallationConfiguration $configuration,
         private readonly Log $log,
         private readonly int $logRetentionDays,
+        private readonly int $performanceRetentionDays,
         private readonly ?Persistence $persistence,
         private readonly array $instanceOrigins,
         private readonly HttpClient $http,
+        private readonly bool $debug,
+        private readonly RequestMeter $meter,
     ) {}
 
     /**
@@ -261,10 +281,17 @@ final class Kernel implements Entry
         if ($retentionDays instanceof LogRetentionDaysFailure) {
             return self::invalidConfiguration($retentionDays);
         }
+        $performanceRetentionDays = $configuration->performanceRetentionDays();
+        if ($performanceRetentionDays instanceof PerformanceRetentionDaysFailure) {
+            return self::invalidConfiguration($performanceRetentionDays);
+        }
         $database = $configuration->database();
         if ($database instanceof DatabaseFailure) {
             return self::invalidConfiguration($database);
         }
+        // One meter per kernel: it measures the request, and the
+        // persistence reports every statement to it (ADR 045).
+        $meter = new RequestMeter($clock);
         $persistence = null;
         if (null !== $database->settings) {
             $cacheDirectory = $configuration->cacheDirectory();
@@ -278,6 +305,7 @@ final class Kernel implements Entry
                 // The directories with the Doctrine entities of the
                 // features (ADR 006), each in its feature's DataAccess.
                 glob($paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [],
+                $meter,
             );
         }
         $origins = $configuration->instanceOrigins();
@@ -302,7 +330,7 @@ final class Kernel implements Entry
         }
         $log->flushOnShutdown();
 
-        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $retentionDays, $persistence, $origins, $http);
+        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $retentionDays, $performanceRetentionDays, $persistence, $origins, $http, $debug, $meter);
     }
 
     /**
@@ -310,7 +338,19 @@ final class Kernel implements Entry
      */
     public function handleApi(): void
     {
-        $this->handle($this->respondToApi(...));
+        $this->serveApi(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request below /api/ as handleApi() does, but with the
+     * given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveApi(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToApi(...), $this->apiOperation(...), $send, $start);
     }
 
     /**
@@ -350,7 +390,19 @@ final class Kernel implements Entry
      */
     public function handlePublicPage(): void
     {
-        $this->handle($this->respondToPublicPage(...));
+        $this->servePublicPage(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request for a public page as handlePublicPage() does, but
+     * with the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function servePublicPage(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToPublicPage(...), static fn (): string => 'page', $send, $start);
     }
 
     /**
@@ -375,7 +427,21 @@ final class Kernel implements Entry
      */
     public function handleFeed(): void
     {
-        $this->handle($this->respondToFeed(...));
+        $this->serveFeed(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request for a calendar feed as handleFeed() does, but with
+     * the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveFeed(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        // One key for every feed: a personal feed's path carries its
+        // token, which is never logged.
+        $this->serve($request, $this->respondToFeed(...), static fn (): string => 'feed', $send, $start);
     }
 
     /**
@@ -445,7 +511,26 @@ final class Kernel implements Entry
      */
     public function handleContent(): void
     {
-        $this->handle($this->respondToContent(...));
+        $this->serveContent(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request below /content/ as handleContent() does, but with
+     * the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|list<ContentEntry>           $entries the entries to route to; null for those of the features
+     * @param null|RequestStart                 $start   when the request started; now if null
+     */
+    public function serveContent(Request $request, \Closure $send, ?array $entries = null, ?RequestStart $start = null): void
+    {
+        $this->serve(
+            $request,
+            fn (Request $request): Response => $this->respondToContent($request, $entries),
+            fn (Request $request): string => $this->contentOperation($request, $entries),
+            $send,
+            $start,
+        );
     }
 
     /**
@@ -996,10 +1081,11 @@ final class Kernel implements Entry
      */
     private function system(): ?SystemFacade
     {
+        $persistence = $this->persistence();
         $scheduler = $this->scheduler();
         $mailer = $this->mailer();
 
-        return null === $scheduler || null === $mailer ? null : new SystemFacade(
+        return null === $persistence || null === $scheduler || null === $mailer ? null : new SystemFacade(
             $scheduler,
             $this->security(),
             $this->paths,
@@ -1008,6 +1094,13 @@ final class Kernel implements Entry
             // Lazy: the tick during an update pause never needs Access.
             new AccessCallerContact($this->lazyAccess()),
             $this->log()->channel('system'),
+            new DatabasePerformanceStore($persistence, $this->performanceRetentionDays),
+            new DatabaseLogReader($persistence),
+            new ConfigurationStore($this->paths->configDirectory()),
+            $this->budget(...),
+            // The correlation ID leads to the technical log, which the
+            // Activity feature guards (ADR 045).
+            fn (): bool => $this->security()->principal()->holds(ActivityPermission::ReadLog),
         );
     }
 
@@ -1045,13 +1138,29 @@ final class Kernel implements Entry
 
     /**
      * The jobs of the features (ADR 033). The scheduler adds its own
-     * expiry job.
+     * expiry job. The performance check of the System feature (ADR 045)
+     * judges the aggregates against the budgets of the operation keys
+     * and reads the request log entries.
      *
      * @return list<Job>
      */
     private function jobs(): array
     {
-        return [...$this->packages()?->jobs() ?? [], ...$this->files()?->jobs() ?? []];
+        $persistence = $this->persistence();
+        $system = [];
+        if (null !== $persistence) {
+            $performance = new DatabasePerformanceStore($persistence, $this->performanceRetentionDays);
+            $system = SystemFacade::jobs(
+                $performance,
+                $performance,
+                new DatabaseLogReader($persistence),
+                $this->budget(...),
+                $this->clock,
+                $this->log()->channel('performance'),
+            );
+        }
+
+        return [...$this->packages()?->jobs() ?? [], ...$this->files()?->jobs() ?? [], ...$system];
     }
 
     /**
@@ -1064,7 +1173,14 @@ final class Kernel implements Entry
      */
     private function expiringTables(): array
     {
-        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables(), ...FilesFacade::expiringTables()];
+        return [
+            new ExpiringTable(DatabaseLogSink::TABLE),
+            new ExpiringTable(Mailer::SEND_LOG_TABLE),
+            new ExpiringTable(DatabasePerformanceStore::HOURLY_TABLE),
+            new ExpiringTable(DatabasePerformanceStore::PEAK_TABLE),
+            ...AccessFacade::expiringTables(),
+            ...FilesFacade::expiringTables(),
+        ];
     }
 
     /**
@@ -1153,7 +1269,7 @@ final class Kernel implements Entry
         }
         // A prefix registered twice is a bug: the router throws before
         // anything is delivered.
-        $router = new ContentRouter($entries ?? $this->contentEntries(), $this->log()->channel('http'));
+        $router = new ContentRouter($entries ?? $this->contentEntries());
         $unauthenticated = new SessionAuthenticator($this->access(), $this->security(), $this->log())->authenticate($request);
         if (null !== $unauthenticated) {
             return $this->requestFailed($unauthenticated);
@@ -1203,12 +1319,16 @@ final class Kernel implements Entry
 
     private function operations(bool $installed): OperationRegistry
     {
-        $operations = new OperationRegistry();
-        foreach ($this->apiEntries($installed) as $entry) {
-            $operations->registerRoutes($entry);
+        $registry = $this->operationRegistries[(int) $installed] ?? null;
+        if (null === $registry) {
+            $registry = new OperationRegistry();
+            foreach ($this->apiEntries($installed) as $entry) {
+                $registry->registerRoutes($entry);
+            }
+            $this->operationRegistries[(int) $installed] = $registry;
         }
 
-        return $operations;
+        return $registry;
     }
 
     /**
@@ -1285,17 +1405,26 @@ final class Kernel implements Entry
     }
 
     /**
-     * Runs the handler, sends its response, runs due scheduled work if the
-     * runtime can finish the response first, and writes the log after the
-     * response has reached the client. A crash of the handler is logged
-     * and answered with a 500 problem without details.
+     * Measures the request from its start (ADR 045), runs the handler,
+     * sends its response, runs due scheduled work if the runtime can
+     * finish the response first, then writes the request log entry with
+     * the figures and the log after the response has reached the client,
+     * and adds the figures to the hourly aggregates last. The entry is a
+     * warning when the request took longer than the budget of its
+     * operation. The measurement ends before the response is sent, so
+     * due work, the log flush, and the aggregate are not part of it. A
+     * crash of the handler is logged and answered with a 500 problem
+     * without details.
      *
-     * @param \Closure(Request): Response $handler
+     * @param \Closure(Request): Response       $handler
+     * @param \Closure(Request): string         $operation the request's operation key for the request log entry
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start     when the request started; now if null
      */
-    private function handle(\Closure $handler): void
+    private function serve(Request $request, \Closure $handler, \Closure $operation, \Closure $send, ?RequestStart $start): void
     {
-        $request = Request::fromGlobals();
         $log = $this->log;
+        $this->meter->start($start ?? new RequestStart(microtime(true)));
         $response = $this->guard(
             function () use ($handler, $request, $log): Response {
                 $response = $this->isLoopback($request, $log)
@@ -1311,11 +1440,154 @@ final class Kernel implements Entry
             },
         );
 
-        $response->send('HEAD' !== $request->method);
+        [$key, $budget] = $this->guard(
+            function () use ($operation, $request): array {
+                $key = $operation($request);
+
+                return [$key, $this->budget($key)];
+            },
+            static function (\Throwable $error) use ($log): array {
+                $log->channel('kernel')->critical('Request failed', ['exception' => $error]);
+
+                return ['unknown', Budget::default()];
+            },
+        );
+        $measurement = $this->meter->finish($key, $response->status);
+        if ($this->debug || $this->readsHealth()) {
+            $response = $response->withHeader(self::SERVER_TIMING_HEADER, sprintf(
+                'app;dur=%d, db;dur=%d;desc="%d queries"',
+                $measurement->durationMs,
+                $measurement->databaseMs,
+                $measurement->queries,
+            ));
+        }
+
+        $send($response, $request);
         if (self::finishResponse()) {
             $this->runDueWorkAfterResponse($log);
         }
+        $context = [
+            'method' => $request->method,
+            'operation' => $measurement->operation,
+            'status' => $measurement->status,
+            ...$measurement->logContext(),
+        ];
+        if ($budget->exceeds($measurement->durationMs)) {
+            $log->channel('request')->warning('Request handled', $context);
+        } else {
+            $log->channel('request')->info('Request handled', $context);
+        }
         $log->flush();
+        $this->addToAggregates($measurement, $log);
+    }
+
+    /**
+     * Whether the principal of the request may read the health figures
+     * (ADR 045), which show the same figures as the Server-Timing header.
+     * Only a request that authenticated a principal can hold it.
+     */
+    private function readsHealth(): bool
+    {
+        return null !== $this->security && $this->security->principal()->holds(SystemPermission::ReadHealth);
+    }
+
+    /**
+     * The budget of an operation key (ADR 045): content delivery and
+     * calendar feeds take as long as their file or feed is large and have
+     * none; an API operation has the budget it registered; every other
+     * key has the default.
+     */
+    private function budget(string $operation): Budget
+    {
+        return match (true) {
+            str_starts_with($operation, 'content:'), 'feed' === $operation => Budget::none(),
+            str_contains($operation, '/') => $this->operations(true)->budget($operation),
+            default => Budget::default(),
+        };
+    }
+
+    /**
+     * Adds the figures of the request to the hourly aggregates (ADR 045),
+     * after the log has been flushed. Without a database, before the
+     * setup, and during the update pause, whose migrations may still be
+     * pending, nothing is written. A failure is logged as a warning and
+     * never changes the response, which has been sent already.
+     */
+    private function addToAggregates(RequestMeasurement $measurement, Log $log): void
+    {
+        $this->guard(
+            function () use ($measurement, $log): null {
+                $sink = $this->aggregateSink();
+                $failure = $sink?->add($measurement);
+                if (null !== $failure) {
+                    $log->channel('performance')->warning('Request figures not stored', ['failure' => $failure]);
+                    $log->flush();
+                }
+
+                return null;
+            },
+            static function (\Throwable $error) use ($log): null {
+                $log->channel('performance')->warning('Request figures not stored', ['exception' => $error]);
+                $log->flush();
+
+                return null;
+            },
+        );
+    }
+
+    /**
+     * The store of the hourly aggregates, or null while its tables may
+     * not exist.
+     */
+    private function aggregateSink(): ?AggregateSink
+    {
+        $persistence = $this->persistence;
+        if (null === $persistence || true !== $this->installation()->isInstalled()) {
+            return null;
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure || null !== $pause->retryAfter) {
+            return null;
+        }
+
+        return new DatabasePerformanceStore($persistence, $this->performanceRetentionDays);
+    }
+
+    /**
+     * Sends the response to the client; a HEAD response without its body.
+     */
+    private static function send(Response $response, Request $request): void
+    {
+        $response->send('HEAD' !== $request->method);
+    }
+
+    /**
+     * The operation key of a request below /api/ (ADR 045): "api:health"
+     * for the health check, so monitoring pings stay apart; the
+     * operation ID if an operation of that ID exists, otherwise
+     * "api:unknown", so a client cannot invent keys.
+     */
+    private function apiOperation(Request $request): string
+    {
+        if (ApiRouter::HEALTH_PATH === $request->path) {
+            return 'api:health';
+        }
+        $operationId = OperationRegistry::operationId($request);
+
+        return null !== $operationId && in_array($operationId, $this->operations(true)->operationIds(), true) ? $operationId : 'api:unknown';
+    }
+
+    /**
+     * The operation key of a request below /content/ (ADR 045):
+     * "content:<prefix>" if an entry is registered for the prefix,
+     * otherwise "content:unknown". The rest of the path, which may carry
+     * a file name, is never part of it.
+     *
+     * @param null|list<ContentEntry> $entries
+     */
+    private function contentOperation(Request $request, ?array $entries): string
+    {
+        return 'content:'.(new ContentRouter($entries ?? $this->contentEntries())->registeredPrefix($request->path) ?? 'unknown');
     }
 
     /**

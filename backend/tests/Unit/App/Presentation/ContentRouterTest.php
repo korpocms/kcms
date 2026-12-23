@@ -11,8 +11,6 @@ use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Tests\Unit\App\Presentation\Fixtures\StubContentEntry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\AbstractLogger;
-use Psr\Log\NullLogger;
 
 /**
  * @internal
@@ -74,40 +72,45 @@ final class ContentRouterTest extends TestCase
     {
         $files = new StubContentEntry('files');
         $activity = new StubContentEntry('activity');
-        $log = new ContentLog();
 
-        $response = new ContentRouter([$files, $activity], $log)->route(new Request('GET', '/content/files/f-1/Haushalt%202026.xlsx'));
+        $response = new ContentRouter([$files, $activity])->route(new Request('GET', '/content/files/f-1/Haushalt%202026.xlsx'));
 
         self::assertSame(200, $response->status);
         self::assertSame('f-1/Haushalt%202026.xlsx', $response->body);
         self::assertSame(['f-1/Haushalt%202026.xlsx'], $files->rests);
         self::assertSame([], $activity->rests);
-        self::assertSame([['info', 'Content request handled', ['method' => 'GET', 'prefix' => 'files', 'status' => 200]]], $log->records, 'The log names the prefix, never the rest.');
     }
 
     public function testAnUnknownPrefixIsNotFound(): void
     {
-        $log = new ContentLog();
-
-        $response = new ContentRouter([new StubContentEntry('files')], $log)->route(new Request('GET', '/content/media/m-1/logo.png'));
+        $response = new ContentRouter([new StubContentEntry('files')])->route(new Request('GET', '/content/media/m-1/logo.png'));
 
         self::assertSame(404, $response->status);
         self::assertSame('application/problem+json', $response->header('Content-Type'));
-        self::assertSame([['info', 'Content request handled', ['method' => 'GET', 'prefix' => null, 'status' => 404]]], $log->records);
+    }
+
+    public function testOnlyARegisteredPrefixIsNamed(): void
+    {
+        $router = new ContentRouter([new StubContentEntry('files')]);
+
+        self::assertSame('files', $router->registeredPrefix('/content/files/f-1/Bericht.pdf'));
+        self::assertNull($router->registeredPrefix('/content/media/m-1/logo.png'), 'Clients cannot invent prefixes.');
+        self::assertNull($router->registeredPrefix('/content/files/../x'));
+        self::assertNull($router->registeredPrefix('/content/files'));
     }
 
     public function testAnEncodedPrefixIsNotMatched(): void
     {
         $files = new StubContentEntry('files');
 
-        self::assertSame(404, new ContentRouter([$files], new NullLogger())->route(new Request('GET', '/content/fil%65s/f-1/a.pdf'))->status);
+        self::assertSame(404, new ContentRouter([$files])->route(new Request('GET', '/content/fil%65s/f-1/a.pdf'))->status);
         self::assertSame([], $files->rests);
     }
 
     public function testAPathTraversalNeverReachesAnEntry(): void
     {
         $files = new StubContentEntry('files');
-        $router = new ContentRouter([$files], new NullLogger());
+        $router = new ContentRouter([$files]);
 
         self::assertSame(404, $router->route(new Request('GET', '/content/files/../x'))->status);
         self::assertSame(404, $router->route(new Request('GET', '/content/files/f-1/%2E%2E/%2E%2E/config.php'))->status);
@@ -117,7 +120,7 @@ final class ContentRouterTest extends TestCase
     public function testEveryResponseIsNeverSniffedAndPrivateByDefault(): void
     {
         $noStore = new StubContentEntry('activity', static fn (): Response => new Response(200, [['Cache-Control', 'no-store']], 'export'));
-        $router = new ContentRouter([new StubContentEntry('files'), $noStore], new NullLogger());
+        $router = new ContentRouter([new StubContentEntry('files'), $noStore]);
 
         $found = $router->route(new Request('GET', '/content/files/f-1/a.pdf'));
         $missing = $router->route(new Request('GET', '/content/unknown/x'));
@@ -133,7 +136,7 @@ final class ContentRouterTest extends TestCase
         $this->expectException(Unrecoverable::class);
         $this->expectExceptionMessage('"files" is registered twice');
 
-        new ContentRouter([new StubContentEntry('files'), new StubContentEntry('files')], new NullLogger());
+        new ContentRouter([new StubContentEntry('files'), new StubContentEntry('files')]);
     }
 
     #[DataProvider('invalidPrefixes')]
@@ -141,7 +144,7 @@ final class ContentRouterTest extends TestCase
     {
         $this->expectException(Unrecoverable::class);
 
-        new ContentRouter([new StubContentEntry($prefix)], new NullLogger());
+        new ContentRouter([new StubContentEntry($prefix)]);
     }
 
     /**
@@ -166,20 +169,6 @@ final class ContentRouterTest extends TestCase
     {
         $entry = new StubContentEntry('log-export2');
 
-        self::assertSame(200, new ContentRouter([$entry], new NullLogger())->route(new Request('GET', '/content/log-export2/2026.csv'))->status);
-    }
-}
-
-final class ContentLog extends AbstractLogger
-{
-    /** @var list<array{mixed, string, array<mixed>}> */
-    public array $records = [];
-
-    /**
-     * @param array<mixed> $context
-     */
-    public function log(mixed $level, string|\Stringable $message, array $context = []): void
-    {
-        $this->records[] = [$level, (string) $message, $context];
+        self::assertSame(200, new ContentRouter([$entry])->route(new Request('GET', '/content/log-export2/2026.csv'))->status);
     }
 }

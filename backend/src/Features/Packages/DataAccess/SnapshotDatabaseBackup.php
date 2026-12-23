@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Packages\DataAccess;
 
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
+use Kcms\Core\Database\PublicApi\DatabasePerformanceStore;
 use Kcms\Core\Database\PublicApi\DatabaseSnapshot;
 use Kcms\Core\Database\PublicApi\RestoreSnapshotFailure;
 use Kcms\Core\Database\PublicApi\TablesFailure;
@@ -16,7 +17,8 @@ use Kcms\Features\Packages\Domain\Ports\TakeBackupFailure;
 /**
  * The snapshot of the update window through core Database (ADR 018). A core
  * update covers every table but the log, which keeps the entries that
- * explain a failure (ADR 035), the scheduler's state and lock, which the
+ * explain a failure (ADR 035), the performance figures, which show what
+ * the update changed (ADR 045), the scheduler's state and lock, which the
  * running update holds, and the sources and updates of this feature,
  * whose accepted index state and attempts must survive a restore.
  */
@@ -24,6 +26,9 @@ final readonly class SnapshotDatabaseBackup implements DatabaseBackup
 {
     private const array EXCLUDED = [
         DatabaseLogSink::TABLE,
+        DatabasePerformanceStore::HOURLY_TABLE,
+        DatabasePerformanceStore::PEAK_TABLE,
+        DatabasePerformanceStore::CHECK_TABLE,
         'core_scheduler_job',
         'core_scheduler_lock',
         SqlSourceStore::TABLE,

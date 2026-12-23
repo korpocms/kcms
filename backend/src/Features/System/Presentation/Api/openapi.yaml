@@ -1,6 +1,6 @@
 # Operations of the System feature: the triggers of the
-# scheduled work of ADR 033, information about the installation, and
-# the mail settings of ADR 031.
+# scheduled work of ADR 033, information about the installation, the
+# mail settings of ADR 031, and the health figures of ADR 045.
 paths:
   /v1/system.tick:
     post:
@@ -226,6 +226,99 @@ paths:
             the mail; the detail names the step that failed and the
             server's reply code. The server's own explanation is only in
             the log (ADR 037).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/system.health.get:
+    post:
+      operationId: v1/system.health.get
+      summary: Read the health figures of a time range.
+      description: >-
+        The measured figures of the installation (ADR 045) for a range of
+        whole UTC hours, at most 90 days: requests, status classes, and
+        the duration histogram per hour, the figures per operation, the
+        results of the checks, the worker limit, and the slowest
+        requests. Only hours with requests appear. Needs
+        system.health.read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  type: string
+                  format: date-time
+                  description: The first hour of the range, a whole UTC hour.
+                to:
+                  type: string
+                  format: date-time
+                  description: >-
+                    The first hour no longer in the range, a whole UTC
+                    hour after from and at most 90 days later.
+              required:
+                - from
+                - to
+              additionalProperties: false
+      responses:
+        "200":
+          description: The health figures of the range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+        "400":
+          description: >-
+            The body does not match the schema, or the range is refused
+            at its field: a from or to that is no whole UTC hour (/from,
+            /to), or a to that is not after from or more than 90 days
+            later (/to).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >-
+            The Origin header is missing or foreign (ADR 030), or the user
+            lacks the permission system.health.read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/system.health.workerLimit.save:
+    post:
+      operationId: v1/system.health.workerLimit.save
+      summary: Save the worker limit.
+      description: >-
+        Sets the number of PHP workers of the host that the peak of
+        parallel requests is compared with (ADR 045), or removes it with
+        null; without it, the check is not made. Needs
+        system.health.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerLimitSetting"
+      responses:
+        "200":
+          description: The saved worker limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerLimitSetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >-
+            The Origin header is missing or foreign (ADR 030), or the user
+            lacks the permission system.health.manage.
           content:
             application/problem+json:
               schema:
@@ -470,4 +563,278 @@ components:
           description: The caller's address the test mail was sent to.
       required:
         - recipient
+      additionalProperties: false
+    HealthReport:
+      type: object
+      description: The health figures of a range of whole UTC hours (ADR 045).
+      properties:
+        totals:
+          type: array
+          description: The figures of every hour with requests, summed over all operations, in time order.
+          items:
+            $ref: "#/components/schemas/HealthHour"
+        operations:
+          type: array
+          description: The figures of each operation with requests in the range, the most requests first.
+          items:
+            $ref: "#/components/schemas/HealthOperation"
+        checks:
+          type: array
+          description: >-
+            The results of the checks per hour: always server errors,
+            then one row per operation with a budget and at least one
+            judged hour, by operation key, then the worker limit while it
+            is set.
+          items:
+            $ref: "#/components/schemas/HealthCheck"
+        workerLimit:
+          type:
+            - integer
+            - "null"
+          description: The number of PHP workers of the host, or null while none is set.
+        slowest:
+          type: array
+          description: >-
+            The 20 slowest of the newest 1,000 requests in the range that
+            took longer than their budget, the slowest first.
+          items:
+            $ref: "#/components/schemas/HealthSlowRequest"
+      required:
+        - totals
+        - operations
+        - checks
+        - workerLimit
+        - slowest
+      additionalProperties: false
+    HealthHour:
+      type: object
+      description: The figures of one hour, summed over all operations.
+      properties:
+        hour:
+          type: string
+          format: date-time
+          description: The start of the hour (UTC).
+        requests:
+          type: integer
+        status:
+          $ref: "#/components/schemas/HealthStatusCounts"
+        buckets:
+          type: array
+          description: >-
+            The requests per duration bucket, with the upper bounds 25,
+            50, 100, 200, 300, 500, 1000, 2000, and 5000 ms and an open
+            top bucket.
+          minItems: 10
+          maxItems: 10
+          items:
+            type: integer
+        durationSumMs:
+          type: integer
+          description: The summed duration of the requests.
+        parallelPeak:
+          type:
+            - integer
+            - "null"
+          description: The most requests that ran at the same time, or null while the hour is not checked yet.
+      required:
+        - hour
+        - requests
+        - status
+        - buckets
+        - durationSumMs
+        - parallelPeak
+      additionalProperties: false
+    HealthStatusCounts:
+      type: object
+      description: The requests per HTTP status class.
+      properties:
+        s2xx:
+          type: integer
+        s3xx:
+          type: integer
+        s4xx:
+          type: integer
+        s5xx:
+          type: integer
+      required:
+        - s2xx
+        - s3xx
+        - s4xx
+        - s5xx
+      additionalProperties: false
+    HealthOperation:
+      type: object
+      description: >-
+        The figures of one operation over the range, such as
+        v1/omnisearch.query, content:files, feed, or page. Percentiles are
+        read from the summed duration histogram.
+      properties:
+        key:
+          type: string
+          description: The operation key.
+        budgetMs:
+          type:
+            - integer
+            - "null"
+          description: The p95 budget in milliseconds, or null for an operation without one.
+        requests:
+          type: integer
+        serverErrors:
+          type: integer
+          description: The requests answered with a 5xx status.
+        p50Ms:
+          type: integer
+        p95Ms:
+          type: integer
+        maxMs:
+          type: integer
+        databaseAvgMs:
+          type: integer
+          description: The average database time per request.
+        phpAvgMs:
+          type: integer
+          description: The average time per request outside the database.
+        queriesAvg:
+          type: number
+          description: The average number of database statements per request, to one decimal.
+        hours:
+          type: array
+          description: The hours with requests of this operation, in time order.
+          items:
+            $ref: "#/components/schemas/HealthOperationHour"
+      required:
+        - key
+        - budgetMs
+        - requests
+        - serverErrors
+        - p50Ms
+        - p95Ms
+        - maxMs
+        - databaseAvgMs
+        - phpAvgMs
+        - queriesAvg
+        - hours
+      additionalProperties: false
+    HealthOperationHour:
+      type: object
+      description: The requests and the p95 of one operation in one hour.
+      properties:
+        hour:
+          type: string
+          format: date-time
+          description: The start of the hour (UTC).
+        requests:
+          type: integer
+        p95Ms:
+          type: integer
+      required:
+        - hour
+        - requests
+        - p95Ms
+      additionalProperties: false
+    HealthCheck:
+      type: object
+      description: >-
+        The results of one check. An hour is judged only with at least 5
+        requests; hours that are not judged belong to no run.
+      properties:
+        check:
+          type: string
+          description: >-
+            serverErrors: less than 1% of the requests of the hour got a
+            5xx status. budget: the p95 of the operation stayed within its
+            budget. workerLimit: the peak of parallel requests stayed at
+            or below the worker limit.
+          enum:
+            - serverErrors
+            - budget
+            - workerLimit
+        operation:
+          type:
+            - string
+            - "null"
+          description: The operation key of a budget check; null for the other checks.
+        runs:
+          type: array
+          description: Neighbouring judged hours with the same result, merged, in time order.
+          items:
+            $ref: "#/components/schemas/HealthCheckRun"
+      required:
+        - check
+        - operation
+        - runs
+      additionalProperties: false
+    HealthCheckRun:
+      type: object
+      description: Neighbouring hours with the same result.
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: The start of the first hour (UTC).
+        to:
+          type: string
+          format: date-time
+          description: The end of the last hour (UTC).
+        state:
+          type: string
+          enum:
+            - passed
+            - failed
+      required:
+        - from
+        - to
+        - state
+      additionalProperties: false
+    HealthSlowRequest:
+      type: object
+      description: A request that took longer than its budget, from its request log entry.
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: When the entry was written.
+        operation:
+          type: string
+          description: The operation key.
+        durationMs:
+          type: integer
+        databaseMs:
+          type: integer
+        queries:
+          type: integer
+        status:
+          type: integer
+          description: The HTTP status of the response.
+        correlation:
+          type:
+            - string
+            - "null"
+          description: >-
+            The correlation ID of the request, for the technical log; null
+            for users without the permission activity.log.read.
+      required:
+        - time
+        - operation
+        - durationMs
+        - databaseMs
+        - queries
+        - status
+        - correlation
+      additionalProperties: false
+    WorkerLimitSetting:
+      type: object
+      description: The worker limit of the health checks (ADR 045).
+      properties:
+        workerLimit:
+          type:
+            - integer
+            - "null"
+          description: >-
+            The number of PHP workers of the host that the peak of
+            parallel requests is compared with; null removes it.
+          minimum: 1
+          maximum: 64
+      required:
+        - workerLimit
       additionalProperties: false

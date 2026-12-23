@@ -9,7 +9,7 @@ namespace Kcms\Core\Configuration\PublicApi;
  * the data directory's config/ (ADR 019):
  *
  * - database.php: the database connection, written by the setup flow
- * - instance.php: the instance's own origins, debug mode, log retention
+ * - instance.php: the instance's own origins, debug mode, log and performance retention
  * - cache.php: the current cache generation
  * - network.php: private hosts that outgoing requests may reach (development only)
  *
@@ -20,6 +20,8 @@ namespace Kcms\Core\Configuration\PublicApi;
 final class InstallationConfiguration
 {
     public const int DEFAULT_LOG_RETENTION_DAYS = 90;
+
+    public const int DEFAULT_PERFORMANCE_RETENTION_DAYS = 90;
 
     private const string DATABASE = 'database';
 
@@ -228,6 +230,24 @@ final class InstallationConfiguration
         $days = $read->values['logRetentionDays'] ?? self::DEFAULT_LOG_RETENTION_DAYS;
 
         return is_int($days) && $days > 0 ? $days : LogRetentionDaysFailure::EntryInvalid;
+    }
+
+    /**
+     * How many days the hourly performance figures are kept (ADR 045).
+     */
+    #[\NoDiscard]
+    public function performanceRetentionDays(): int|PerformanceRetentionDaysFailure
+    {
+        $read = $this->files[self::INSTANCE] ??= $this->store->read(self::INSTANCE);
+        if ($read instanceof ReadConfigurationFailure) {
+            return match (true) {
+                $read instanceof ConfigurationFileError => PerformanceRetentionDaysFailure::FileUnreadable,
+                $read instanceof ConfigurationMalformed => PerformanceRetentionDaysFailure::FileMalformed,
+            };
+        }
+        $days = $read->values['performanceRetentionDays'] ?? self::DEFAULT_PERFORMANCE_RETENTION_DAYS;
+
+        return is_int($days) && $days > 0 ? $days : PerformanceRetentionDaysFailure::EntryInvalid;
     }
 
     /**

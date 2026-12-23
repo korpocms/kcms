@@ -15,3 +15,15 @@ ManageMail:
   label: E-Mail-Versand einrichten
   description: Mailserver, Absenderadresse und zusätzliche Kopfzeilen festlegen und eine Testmail senden.
   adminOnly: true
+# The Health page of ADR 045: the measured figures of the installation.
+ReadHealth:
+  name: system.health.read
+  label: Zustand der Installation ansehen
+  description: Antwortzeiten, Fehleranteil und Prüfergebnisse der Installation ansehen.
+  adminOnly: true
+ManageHealth:
+  name: system.health.manage
+  label: Zustand der Installation einstellen
+  description: Die Zahl der PHP-Prozesse festlegen, mit der die Installation parallele Anfragen vergleicht.
+  adminOnly: true
+  implies: [ReadHealth]

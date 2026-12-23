@@ -28,8 +28,6 @@ final readonly class ApiRouter
      */
     public const string HEALTH_PATH = '/api/health';
 
-    private const int MAX_LOGGED_PATH_LENGTH = 128;
-
     public function __construct(
         private OperationRegistry $operations,
         private OriginCheck $originCheck,
@@ -38,21 +36,10 @@ final readonly class ApiRouter
         private LoggerInterface $logger,
     ) {}
 
+    /**
+     * The kernel writes the request log entry (ADR 045).
+     */
     public function handle(Request $request): Response
-    {
-        $response = $this->route($request);
-
-        // Request log (ADR 032): operation and status, never the body.
-        $this->logger->info('API request handled', [
-            'method' => $request->method,
-            'operation' => substr(OperationRegistry::operationId($request) ?? $request->path, 0, self::MAX_LOGGED_PATH_LENGTH),
-            'status' => $response->status,
-        ]);
-
-        return $response;
-    }
-
-    private function route(Request $request): Response
     {
         if (self::HEALTH_PATH === $request->path) {
             return in_array($request->method, ['GET', 'HEAD'], true)

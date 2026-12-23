@@ -121,10 +121,161 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/system.health.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Read the health figures of a time range.
+     * @description The measured figures of the installation (ADR 045) for a range of whole UTC hours, at most 90 days: requests, status classes, and the duration histogram per hour, the figures per operation, the results of the checks, the worker limit, and the slowest requests. Only hours with requests appear. Needs system.health.read.
+     */
+    readonly post: operations["v1/system.health.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/system.health.workerLimit.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Save the worker limit.
+     * @description Sets the number of PHP workers of the host that the peak of parallel requests is compared with (ADR 045), or removes it with null; without it, the check is not made. Needs system.health.manage.
+     */
+    readonly post: operations["v1/system.health.workerLimit.save"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The results of one check. An hour is judged only with at least 5 requests; hours that are not judged belong to no run. */
+    readonly HealthCheck: {
+      /**
+       * @description serverErrors: less than 1% of the requests of the hour got a 5xx status. budget: the p95 of the operation stayed within its budget. workerLimit: the peak of parallel requests stayed at or below the worker limit.
+       * @enum {string}
+       */
+      readonly check: "serverErrors" | "budget" | "workerLimit";
+      /** @description The operation key of a budget check; null for the other checks. */
+      readonly operation: string | null;
+      /** @description Neighbouring judged hours with the same result, merged, in time order. */
+      readonly runs: readonly components["schemas"]["HealthCheckRun"][];
+    };
+    /** @description Neighbouring hours with the same result. */
+    readonly HealthCheckRun: {
+      /**
+       * Format: date-time
+       * @description The start of the first hour (UTC).
+       */
+      readonly from: string;
+      /**
+       * Format: date-time
+       * @description The end of the last hour (UTC).
+       */
+      readonly to: string;
+      /** @enum {string} */
+      readonly state: "passed" | "failed";
+    };
+    /** @description The figures of one hour, summed over all operations. */
+    readonly HealthHour: {
+      /**
+       * Format: date-time
+       * @description The start of the hour (UTC).
+       */
+      readonly hour: string;
+      readonly requests: number;
+      readonly status: components["schemas"]["HealthStatusCounts"];
+      /** @description The requests per duration bucket, with the upper bounds 25, 50, 100, 200, 300, 500, 1000, 2000, and 5000 ms and an open top bucket. */
+      readonly buckets: readonly number[];
+      /** @description The summed duration of the requests. */
+      readonly durationSumMs: number;
+      /** @description The most requests that ran at the same time, or null while the hour is not checked yet. */
+      readonly parallelPeak: number | null;
+    };
+    /** @description The figures of one operation over the range, such as v1/omnisearch.query, content:files, feed, or page. Percentiles are read from the summed duration histogram. */
+    readonly HealthOperation: {
+      /** @description The operation key. */
+      readonly key: string;
+      /** @description The p95 budget in milliseconds, or null for an operation without one. */
+      readonly budgetMs: number | null;
+      readonly requests: number;
+      /** @description The requests answered with a 5xx status. */
+      readonly serverErrors: number;
+      readonly p50Ms: number;
+      readonly p95Ms: number;
+      readonly maxMs: number;
+      /** @description The average database time per request. */
+      readonly databaseAvgMs: number;
+      /** @description The average time per request outside the database. */
+      readonly phpAvgMs: number;
+      /** @description The average number of database statements per request, to one decimal. */
+      readonly queriesAvg: number;
+      /** @description The hours with requests of this operation, in time order. */
+      readonly hours: readonly components["schemas"]["HealthOperationHour"][];
+    };
+    /** @description The requests and the p95 of one operation in one hour. */
+    readonly HealthOperationHour: {
+      /**
+       * Format: date-time
+       * @description The start of the hour (UTC).
+       */
+      readonly hour: string;
+      readonly requests: number;
+      readonly p95Ms: number;
+    };
+    /** @description The health figures of a range of whole UTC hours (ADR 045). */
+    readonly HealthReport: {
+      /** @description The figures of every hour with requests, summed over all operations, in time order. */
+      readonly totals: readonly components["schemas"]["HealthHour"][];
+      /** @description The figures of each operation with requests in the range, the most requests first. */
+      readonly operations: readonly components["schemas"]["HealthOperation"][];
+      /** @description The results of the checks per hour: always server errors, then one row per operation with a budget and at least one judged hour, by operation key, then the worker limit while it is set. */
+      readonly checks: readonly components["schemas"]["HealthCheck"][];
+      /** @description The number of PHP workers of the host, or null while none is set. */
+      readonly workerLimit: number | null;
+      /** @description The 20 slowest of the newest 1,000 requests in the range that took longer than their budget, the slowest first. */
+      readonly slowest: readonly components["schemas"]["HealthSlowRequest"][];
+    };
+    /** @description A request that took longer than its budget, from its request log entry. */
+    readonly HealthSlowRequest: {
+      /**
+       * Format: date-time
+       * @description When the entry was written.
+       */
+      readonly time: string;
+      /** @description The operation key. */
+      readonly operation: string;
+      readonly durationMs: number;
+      readonly databaseMs: number;
+      readonly queries: number;
+      /** @description The HTTP status of the response. */
+      readonly status: number;
+      /** @description The correlation ID of the request, for the technical log; null for users without the permission activity.log.read. */
+      readonly correlation: string | null;
+    };
+    /** @description The requests per HTTP status class. */
+    readonly HealthStatusCounts: {
+      readonly s2xx: number;
+      readonly s3xx: number;
+      readonly s4xx: number;
+      readonly s5xx: number;
+    };
     /** @description A run of the due or the listed jobs. */
     readonly JobsRun: {
       /**
@@ -220,6 +371,11 @@ export interface components {
     readonly TestMailSent: {
       /** @description The caller's address the test mail was sent to. */
       readonly recipient: string;
+    };
+    /** @description The worker limit of the health checks (ADR 045). */
+    readonly WorkerLimitSetting: {
+      /** @description The number of PHP workers of the host that the peak of parallel requests is compared with; null removes it. */
+      readonly workerLimit: number | null;
     };
   };
   responses: {
@@ -464,6 +620,95 @@ export interface operations {
       readonly 403: components["responses"]["MailForbidden"];
       /** @description SystemErrorCode MailUnavailable: no mail server is configured. MailFailed: the mail server could not be reached or refused the mail; the detail names the step that failed and the server's reply code. The server's own explanation is only in the log (ADR 037). */
       readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/system.health.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": {
+          /**
+           * Format: date-time
+           * @description The first hour of the range, a whole UTC hour.
+           */
+          readonly from: string;
+          /**
+           * Format: date-time
+           * @description The first hour no longer in the range, a whole UTC hour after from and at most 90 days later.
+           */
+          readonly to: string;
+        };
+      };
+    };
+    readonly responses: {
+      /** @description The health figures of the range. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HealthReport"];
+        };
+      };
+      /** @description The body does not match the schema, or the range is refused at its field: a from or to that is no whole UTC hour (/from, /to), or a to that is not after from or more than 90 days later (/to). */
+      readonly 400: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      readonly 401: components["responses"]["Unauthorized"];
+      /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission system.health.read. */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/system.health.workerLimit.save": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["WorkerLimitSetting"];
+      };
+    };
+    readonly responses: {
+      /** @description The saved worker limit. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["WorkerLimitSetting"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission system.health.manage. */
+      readonly 403: {
         headers: {
           readonly [name: string]: unknown;
         };

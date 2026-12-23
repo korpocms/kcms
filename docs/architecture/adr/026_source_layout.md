@@ -233,14 +233,15 @@ are not listed: their dependencies are the core module tables.
 | `Clock` | cross-cutting | | `Result` |
 | `Logging` | cross-cutting | | `Clock`, `Configuration`, `Result` |
 | `Security` | cross-cutting | | `Logging`, `Result` |
+| `Performance` | cross-cutting | | `Clock`, `Result` |
 | `Configuration` | data-access | | `Result` |
-| `Database` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
+| `Database` | data-access | | `Configuration`, `Logging`, `Clock`, `Performance`, `Result` |
 | `Network` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
 | `Storage` | data-access | | `Configuration`, `Logging`, `Clock`, `Result` |
 | `Mail` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Rendering`, `Result` |
 | `Scheduler` | data-access | | `Configuration`, `Logging`, `Clock`, `Database`, `Result` |
 | `PluginDiscovery` | data-access | yes | `Configuration`, `Storage`, `Logging`, `Result`, `package:plugin-api` |
-| `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security`, `Result` |
+| `Http` | presentation | | `Configuration`, `Logging`, `Clock`, `Security`, `Performance`, `Result` |
 | `Rendering` | presentation | | `Logging`, `Result` |
 | `Result` | foundation | | nothing |
 | `TextMatching` | foundation | | nothing |
@@ -552,6 +553,8 @@ and reviewable. Authorization stays in PHP (ADR 004).
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-23              Add the Performance     Project stakeholders
+                          core module (ADR 045)
   2026-12-23              Add the search-query    Project stakeholders
                           core module (ADR 042)
   2026-12-22              Rename the Media entry  Project stakeholders

@@ -14,6 +14,7 @@ use Kcms\Core\Configuration\PublicApi\DebugFailure;
 use Kcms\Core\Configuration\PublicApi\InstallationConfiguration;
 use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
+use Kcms\Core\Configuration\PublicApi\PerformanceRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
 use Kcms\Core\Configuration\PublicApi\WriteDatabaseFailure;
@@ -128,6 +129,7 @@ final class InstallationConfigurationTest extends TestCase
         self::assertSame([], $configuration->allowedPrivateHosts());
         self::assertFalse($configuration->debug());
         self::assertSame(90, $configuration->logRetentionDays());
+        self::assertSame(90, $configuration->performanceRetentionDays());
     }
 
     public function testInstanceSettingsAreRead(): void
@@ -136,6 +138,7 @@ final class InstallationConfigurationTest extends TestCase
             'origins' => ['https://verein.example'],
             'debug' => true,
             'logRetentionDays' => 30,
+            'performanceRetentionDays' => 14,
         ]);
         $this->writeConfig('network', ['allowedPrivateHosts' => ['repository:8080']]);
         $configuration = $this->configuration('1.0.0');
@@ -144,11 +147,12 @@ final class InstallationConfigurationTest extends TestCase
         self::assertSame(['repository:8080'], $configuration->allowedPrivateHosts());
         self::assertTrue($configuration->debug());
         self::assertSame(30, $configuration->logRetentionDays());
+        self::assertSame(14, $configuration->performanceRetentionDays());
     }
 
     public function testInvalidEntriesAreReported(): void
     {
-        $this->writeConfig('instance', ['origins' => ['https://verein.example', 7], 'debug' => 'yes', 'logRetentionDays' => 0]);
+        $this->writeConfig('instance', ['origins' => ['https://verein.example', 7], 'debug' => 'yes', 'logRetentionDays' => 0, 'performanceRetentionDays' => '90']);
         $this->writeConfig('network', ['allowedPrivateHosts' => ['http://repository']]);
         $this->writeConfig('cache', ['generation' => '../outside']);
         $configuration = $this->configuration('1.0.0');
@@ -157,6 +161,7 @@ final class InstallationConfigurationTest extends TestCase
         self::assertSame(AllowedPrivateHostsFailure::EntryInvalid, $configuration->allowedPrivateHosts());
         self::assertSame(DebugFailure::EntryInvalid, $configuration->debug());
         self::assertSame(LogRetentionDaysFailure::EntryInvalid, $configuration->logRetentionDays());
+        self::assertSame(PerformanceRetentionDaysFailure::EntryInvalid, $configuration->performanceRetentionDays());
         self::assertSame(CacheDirectoryFailure::EntryInvalid, $configuration->cacheDirectory());
     }
 
@@ -174,6 +179,7 @@ final class InstallationConfigurationTest extends TestCase
         self::assertSame(AllowedPrivateHostsFailure::FileMalformed, $configuration->allowedPrivateHosts());
         self::assertSame(DebugFailure::FileMalformed, $configuration->debug());
         self::assertSame(LogRetentionDaysFailure::FileMalformed, $configuration->logRetentionDays());
+        self::assertSame(PerformanceRetentionDaysFailure::FileMalformed, $configuration->performanceRetentionDays());
         self::assertSame(CacheDirectoryFailure::FileMalformed, $configuration->cacheDirectory());
         self::assertSame(UpdatePauseFailure::FileMalformed, $configuration->updatePause());
     }

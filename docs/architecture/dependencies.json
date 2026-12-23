@@ -49,7 +49,11 @@
         "Configuration": { "layer": "data-access", "uses": ["Result"] },
         "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration", "Result"] },
         "Security": { "layer": "cross-cutting", "uses": ["Logging", "Result"] },
-        "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
+        "Performance": { "layer": "cross-cutting", "uses": ["Clock", "Result"] },
+        "Database": {
+          "layer": "data-access",
+          "uses": ["Configuration", "Logging", "Clock", "Performance", "Result"]
+        },
         "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Mail": {
@@ -68,7 +72,7 @@
         },
         "Http": {
           "layer": "presentation",
-          "uses": ["Configuration", "Logging", "Clock", "Security", "Result"]
+          "uses": ["Configuration", "Logging", "Clock", "Security", "Performance", "Result"]
         },
         "Rendering": { "layer": "presentation", "uses": ["Logging", "Result"] }
       },
