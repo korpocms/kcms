@@ -71,16 +71,16 @@ type Alternative =
 
 /** A token and what it means for the query. */
 type Item =
-  | { readonly token: Token; readonly role: "or" | "invalid" }
+  | { readonly token: Token; readonly part: "or" | "invalid" }
   | {
       readonly token: Token;
-      readonly role: "type";
+      readonly part: "type";
       readonly kinds: readonly Kind[];
     }
-  | { readonly token: Token; readonly role: "sort"; readonly value: string }
+  | { readonly token: Token; readonly part: "sort"; readonly value: string }
   | {
       readonly token: Token;
-      readonly role: "term";
+      readonly part: "term";
       readonly spec?: KeywordSpec;
       readonly alternatives: readonly Alternative[];
     };
@@ -118,7 +118,7 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
   );
   const hasFolder = items.some(
     (item) =>
-      item.role === "term" &&
+      item.part === "term" &&
       item.spec?.name === "folder" &&
       !item.token.negated,
   );
@@ -127,7 +127,7 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
       ? { keyword: "folder", values: [view.folder], negated: false }
       : null;
   const explicitTypes =
-    view === null && items.some((item) => item.role === "type");
+    view === null && items.some((item) => item.part === "type");
   const groups = (refused ? [] : combinations(slots)).map((alternatives) =>
     groupOf(alternatives, types.kinds, preset),
   );
@@ -194,13 +194,13 @@ function classify(
   problems: Problems,
 ): Item {
   if (lexeme.type === "or") {
-    return { token: { ...lexeme, negated: false }, role: "or" };
+    return { token: { ...lexeme, negated: false }, part: "or" };
   }
   const { start, end, negated } = lexeme;
   if (lexeme.type === "phrase") {
     return {
       token: { type: "phrase", start, end, negated, text: lexeme.text },
-      role: "term",
+      part: "term",
       alternatives: [
         { type: negated ? "excluded" : "phrase", text: lexeme.text },
       ],
@@ -208,7 +208,7 @@ function classify(
   }
   const word: Item = {
     token: { type: "word", start, end, negated, text: lexeme.text },
-    role: "term",
+    part: "term",
     alternatives: [{ type: negated ? "excluded" : "word", text: lexeme.text }],
   };
   if (lexeme.colon === undefined) {
@@ -233,7 +233,7 @@ function classify(
         replacement: `${minus(negated)}${near.spelling}:${writeValue(value)}`,
       },
     });
-    return { token: word.token, role: "invalid" };
+    return { token: word.token, part: "invalid" };
   }
   const spec = found.spec;
   const base = {
@@ -254,14 +254,14 @@ function classify(
             fix: { replacement: `${minus(negated)}${name}:${writeValue(fix)}` },
           }),
     });
-    return { token: base, role: "invalid" };
+    return { token: base, part: "invalid" };
   };
   if (scope.kind === "view" && !scope.allowed.includes(spec.name)) {
     problems.add(base, "notAllowedInView", {
       keyword: spec.name,
       kinds: scope.types,
     });
-    return { token: base, role: "invalid" };
+    return { token: base, part: "invalid" };
   }
   if (value.trim() === "") {
     return invalid("missingValue");
@@ -273,10 +273,10 @@ function classify(
       if (type === null) {
         return invalid("unknownType", nearValue(value, spellingsOf(TYPES)));
       }
-      return { token: base, role: "type", kinds: type.value.kinds };
+      return { token: base, part: "type", kinds: type.value.kinds };
     }
     case "sort":
-      return { token: base, role: "sort", value };
+      return { token: base, part: "sort", value };
     case "yesNo": {
       const answer = listed(YES_NO, value);
       if (answer === null) {
@@ -301,7 +301,7 @@ function classify(
       const ranges = negated ? complementOf(range) : [range];
       return {
         token: { ...base, range },
-        role: "term",
+        part: "term",
         spec,
         alternatives: ranges.map((each) => ({
           type: "date",
@@ -330,7 +330,7 @@ function filterItem(
 ): Item {
   return {
     token,
-    role: "term",
+    part: "term",
     spec,
     alternatives: [
       {
@@ -419,7 +419,7 @@ function chosenTypes(
   if (fixed !== undefined) {
     return { kinds: fixed, excluded: false };
   }
-  const types = items.flatMap((item) => (item.role === "type" ? [item] : []));
+  const types = items.flatMap((item) => (item.part === "type" ? [item] : []));
   const chosen = types.filter((item) => !item.token.negated);
   const excluded = new Set(
     types.filter((item) => item.token.negated).flatMap((item) => item.kinds),
@@ -449,7 +449,7 @@ function slotsOf(
 ): Alternative[][] {
   const joinsLeft = new Set<number>();
   items.forEach((item, index) => {
-    if (item.role !== "or") {
+    if (item.part !== "or") {
       return;
     }
     if (inView) {
@@ -461,15 +461,15 @@ function slotsOf(
     if (
       left === undefined ||
       right === undefined ||
-      left.role === "or" ||
-      right.role === "or"
+      left.part === "or" ||
+      right.part === "or"
     ) {
       problems.add(item.token, "orWithoutOperand");
       return;
     }
     const global = (operand: Item): boolean =>
-      operand.role === "type" ||
-      operand.role === "sort" ||
+      operand.part === "type" ||
+      operand.part === "sort" ||
       (operand.token.type === "keyword" &&
         (operand.token.keyword === "type" || operand.token.keyword === "sort"));
     if (global(left) || global(right)) {
@@ -483,7 +483,7 @@ function slotsOf(
   const slotOfItem = new Map<number, Alternative[]>();
   const slotOfDate = new Map<KeywordName, Alternative[]>();
   items.forEach((item, index) => {
-    if (item.role !== "term") {
+    if (item.part !== "term") {
       return;
     }
     const previous = joinsLeft.has(index)
@@ -723,7 +723,7 @@ function sortOf(
   kinds: readonly Kind[],
   problems: Problems,
 ): Sort | null {
-  const sorts = items.flatMap((item) => (item.role === "sort" ? [item] : []));
+  const sorts = items.flatMap((item) => (item.part === "sort" ? [item] : []));
   const [first, ...rest] = sorts;
   for (const duplicate of rest) {
     problems.add(duplicate.token, "duplicateSort", { keyword: "sort" });
