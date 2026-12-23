@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useRef } from "react";
+import { Fragment, type ReactElement, type ReactNode, useRef } from "react";
 import { useLink } from "react-aria";
 import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
@@ -20,15 +20,15 @@ import type { ResultOptionRole } from "./roles/result-option-role.ts";
  * list that an input controls as a combobox. The option never takes the
  * focus: the input keeps it and names the active option, which is drawn
  * set apart. title, such as a name with the matched parts emphasised,
- * is the first line; details follow muted on a second line, separated by
- * dots. glyph, such as what kind of thing the result is, sits in a tile
+ * is the first line; details, such as texts or texts with matched parts
+ * emphasised, follow muted on a second line, separated by dots. glyph, such as what kind of thing the result is, sits in a tile
  * before them. Hovering the option makes it the active one.
  */
 export function AtomResultOption(props: {
   id: string;
   href: string;
   title: ReactNode;
-  details?: readonly string[];
+  details?: readonly ReactNode[];
   glyph?: IconGlyph;
   appearance?: ResultOptionRole;
   isActive: boolean;
@@ -58,7 +58,15 @@ export function AtomResultOption(props: {
       <span className={text}>
         <span className={titleText}>{props.title}</span>
         {details.length > 0 && (
-          <span className={detailsText}>{details.join(" · ")}</span>
+          <span className={detailsText}>
+            {details.map((detail, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: details have no identity besides their place.
+              <Fragment key={index}>
+                {index > 0 && " · "}
+                {detail}
+              </Fragment>
+            ))}
+          </span>
         )}
       </span>
       {appearance === "more" && (
