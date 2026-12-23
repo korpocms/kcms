@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\Problem;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\TextMatching\PublicApi\MatchKind;
 use Kcms\Features\Semesters\Domain\PublicApi\DateRange;
 use Kcms\Features\Semesters\Domain\PublicApi\SearchSemestersDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SearchSemestersFailure;
@@ -70,6 +71,7 @@ final readonly class SemestersSearchController implements OperationHandler
                 $hit->startsOn,
                 $hit->endsOn,
                 $hit->score?->value(),
+                MatchKind::Guess === $hit->score?->kind,
                 SemestersModel::highlights($hit->highlights),
             ),
             $page->semesters,
