@@ -26,6 +26,7 @@ use Kcms\Features\Members\Domain\Ports\HasStatusChangeOnFailure;
 use Kcms\Features\Members\Domain\Ports\IsStatusUsedFailure;
 use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
 use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
+use Kcms\Features\Members\Domain\Ports\MembersByNameFailure as StoreMembersByNameFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
@@ -68,6 +69,20 @@ final readonly class MemberService
         $members = $this->store->membersWithStatusOn($this->today());
 
         return $members instanceof MembersWithStatusOnFailure ? MembersWithCurrentStatusFailure::DatabaseFailed : $members;
+    }
+
+    /**
+     * Every member with only their names, account link, and the days they
+     * left or died, ordered by last and first name.
+     *
+     * @return list<Member>|MembersByNameFailure
+     */
+    #[\NoDiscard]
+    public function membersByName(): array|MembersByNameFailure
+    {
+        $members = $this->store->membersByName();
+
+        return $members instanceof StoreMembersByNameFailure ? MembersByNameFailure::DatabaseFailed : $members;
     }
 
     /**

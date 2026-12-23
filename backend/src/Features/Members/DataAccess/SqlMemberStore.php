@@ -31,6 +31,7 @@ use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
 use Kcms\Features\Members\Domain\Ports\MemberFilter;
 use Kcms\Features\Members\Domain\Ports\MemberNamesFailure;
 use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
+use Kcms\Features\Members\Domain\Ports\MembersByNameFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
@@ -93,6 +94,14 @@ final readonly class SqlMemberStore implements MemberStore
         $rows = $this->fetchAll('Members not read', self::WITH_STATUS.' ORDER BY m.last_name, m.first_name, m.id', [$day]);
 
         return null === $rows ? MembersWithStatusOnFailure::DatabaseFailed : array_map(self::withStatusOf(...), $rows);
+    }
+
+    #[\NoDiscard]
+    public function membersByName(): array|MembersByNameFailure
+    {
+        $rows = $this->fetchAll('Member names not read', 'SELECT m.id, m.first_name, m.last_name, m.user_ref, m.left_at, m.died_at FROM members_member m ORDER BY m.last_name, m.first_name, m.id');
+
+        return null === $rows ? MembersByNameFailure::DatabaseFailed : array_map(self::memberOf(...), $rows);
     }
 
     #[\NoDiscard]

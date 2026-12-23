@@ -38,6 +38,7 @@ use Kcms\Features\Members\Domain\Internal\FoundMember;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
 use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
 use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
+use Kcms\Features\Members\Domain\Internal\MembersByNameFailure;
 use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
 use Kcms\Features\Members\Domain\Internal\PhotoFailure as ServicePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\ProfileDataFailure as ServiceProfileDataFailure;
@@ -449,12 +450,12 @@ final class MembersFacade
             return new MemberNamesDenied($denied->principalIsAnonymous);
         }
         $service = $this->assembly()->members();
-        $members = $service->membersWithCurrentStatus();
-        if ($members instanceof MembersWithCurrentStatusFailure) {
+        $members = $service->membersByName();
+        if ($members instanceof MembersByNameFailure) {
             return MemberNamesUnavailable::DatabaseFailed;
         }
         $names = [];
-        foreach ($members as [$member]) {
+        foreach ($members as $member) {
             if ($includeFormer || !$service->isFormer($member)) {
                 $names[] = new MemberName($member->id, self::name($member), null !== $member->userRef);
             }
