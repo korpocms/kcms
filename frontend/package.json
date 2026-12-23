@@ -14,6 +14,7 @@
     "check": "biome check .",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
+    "test:unit": "vitest run --project=unit",
     "test:storybook": "vitest run --project=storybook",
     "test:architecture": "npm run api:compose && vitest run --project=architecture",
     "test:e2e": "playwright test",

@@ -44,6 +44,9 @@ jobs:
       - name: Run architecture tests
         run: npm run test:architecture
 
+      - name: Run unit tests
+        run: npm run test:unit
+
       - name: Run Storybook component tests
         run: npm run test:storybook
 

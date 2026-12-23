@@ -72,6 +72,7 @@ npm run check            # Biome lint and format check
 npm run build            # type check and production build
 npm run api:lint         # Redocly lint of the OpenAPI spec in api/
 npm run test:architecture  # TypeScript architecture rules
+npm run test:unit        # unit tests (*.test.ts) in Node
 npm run test:storybook   # component tests in Chromium
 npm run test:visual      # story screenshots in the Playwright Docker image
 ```

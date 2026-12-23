@@ -55,6 +55,7 @@ npm run format:check
 npm run check
 npm run build
 npm run test:architecture
+npm run test:unit
 npm run api:lint
 npm run api:generate
 npm run api:check
@@ -63,7 +64,7 @@ npm run test:storybook
 npm run build-storybook
 ```
 
-`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec, and their fixtures. The spec lives next to the PHP code: one `openapi.yaml` per feature in `backend/src/Features/<Feature>/Presentation/Api/`, shared errors in `backend/src/Core/Http/PublicApi/`, and the header in `backend/src/App/Presentation/`; `npm run api:compose` composes them into `tools/openapi/dist/openapi.yaml`. Permissions are not part of the spec: each feature lists them in `backend/src/Features/<Feature>/Domain/permissions.yaml`, from which `npm run api:generate` also generates the PHP enum and the TypeScript constants. `npm run api:lint` lints the composed spec with Redocly CLI. `npm run api:generate` regenerates the code derived from the spec, PHP through the PHP container, and `npm run api:check` fails if the committed generated code is not current; commit generated files with the spec change and never edit them ([tools/openapi/README.md](tools/openapi/README.md)). `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
+`npm run format` updates files; `npm run format:check` reports formatting issues without changing files. `npm run check` combines linting and formatting checks. `npm run test:architecture` runs the TypeScript architecture rules on the source, the OpenAPI spec, and their fixtures. `npm run test:unit` runs the unit tests of plain TypeScript code, the `*.test.ts` files next to the code in `src/`, with Vitest in Node. The spec lives next to the PHP code: one `openapi.yaml` per feature in `backend/src/Features/<Feature>/Presentation/Api/`, shared errors in `backend/src/Core/Http/PublicApi/`, and the header in `backend/src/App/Presentation/`; `npm run api:compose` composes them into `tools/openapi/dist/openapi.yaml`. Permissions are not part of the spec: each feature lists them in `backend/src/Features/<Feature>/Domain/permissions.yaml`, from which `npm run api:generate` also generates the PHP enum and the TypeScript constants. `npm run api:lint` lints the composed spec with Redocly CLI. `npm run api:generate` regenerates the code derived from the spec, PHP through the PHP container, and `npm run api:check` fails if the committed generated code is not current; commit generated files with the spec change and never edit them ([tools/openapi/README.md](tools/openapi/README.md)). `npm run storybook` opens the component workshop, `npm run test:storybook` runs the stories and their interaction assertions in Chromium, and `npm run build-storybook` verifies the static Storybook build. The GitHub Actions workflow runs these checks and builds on pull requests.
 
 ## Story Screenshot Tests
 
