@@ -100,3 +100,5 @@ and link to its replacement.
 -   [045_performance_measurement.md](./045_performance_measurement.md)
     --- Performance Measurement
 -   [046_contacts_sync.md](./046_contacts_sync.md) --- Contacts Sync
+-   [047_default_permissions.md](./047_default_permissions.md)
+    --- Default Permissions

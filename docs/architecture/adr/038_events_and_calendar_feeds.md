@@ -93,8 +93,9 @@ script; do not adopt option 3.
     (ADR 030); `events.internal.view` to see internal events, implying
     `events.view`; `events.manage` to change events and
     Verbindlichkeiten, implying `events.internal.view`. Installation
-    grants nothing; a later site setting will grant default permissions
-    to logged-in users who have not left or died.
+    grants nothing; administrators can grant them to every logged-in
+    user who has neither left nor died as default permissions
+    (ADR 047).
 -   The feature decides visibility from the principal it receives; the
     API, the feeds, and the event source of the pages feature (ADR 023)
     all use the same rule.
@@ -312,8 +313,9 @@ repetitions return without a migration.
 
 ## Open Questions
 
--   [ ] Where does the site setting with default permissions for
-    logged-in users live?
+-   [x] Where does the site setting with default permissions for
+    logged-in users live? In `Access`, as the group
+    `access.signed-in:all` (ADR 047).
 -   [ ] Where does the instance time zone setting live, and who may
     change it?
 -   [ ] How do Google Calendar and Outlook display cancelled events?
@@ -330,6 +332,8 @@ repetitions return without a migration.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Point default           Project stakeholders
+                          permissions to ADR 047
   2026-12-22              Remove repeating events Project stakeholders
                           from the API and the
                           app; keep their domain

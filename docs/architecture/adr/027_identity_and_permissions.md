@@ -201,7 +201,7 @@ set is open to plugins.
 
 The `Access` feature owns accounts, login, sessions, and their
 administration UI. There are no roles. A principal's permissions come
-from four sources and add up:
+from these sources, and they add up:
 
 -   **Administrator:** an account whose `admin_at` is set holds every
     registered permission, including those of plugins installed later.
@@ -219,6 +219,10 @@ from four sources and add up:
     example through a member's status or the offices the member holds in
     the current semester.
     `Access` knows none of these features.
+-   **Default permissions:** `Access` adds its own group
+    `access.signed-in:all` to every logged-in user who has neither left
+    nor died; administrators tick its permissions like those of a
+    status (ADR 047).
 -   **Groups:** `Access` stores which permissions a group grants its
     members, as pairs of group reference and permission name in the
     table `access_group_permission`. When it builds a principal, it adds
@@ -462,6 +466,9 @@ features.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Add default permissions Project stakeholders
+                          as a group of Access
+                          (ADR 047)
   2026-12-22              Separate managing       Project stakeholders
                           accounts from
                           administering them

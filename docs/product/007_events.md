@@ -44,9 +44,9 @@ entered by hand.
 
 The visibility is either internal or public. Everyone may see public
 events. Internal events need the permission to see internal events,
-which managing events includes. No account has it by default; a later
-site setting will grant default permissions to logged-in users who
-have not left or died. There are no further audiences per event, and
+which managing events includes. No account has it by default; administrators
+can make it one of the Standardrechte of every logged-in user who has
+neither left nor died (PRD 012). There are no further audiences per event, and
 the Verbindlichkeit is shown only to those who see internal events.
 
 ### Verbindlichkeiten are a list the Verbindung names

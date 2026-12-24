@@ -43,3 +43,4 @@ technical choices and their consequences.
 - [009 — Dateiablage](009_file_sharing.md)
 - [010 — Rundbrief](010_circulars.md)
 - [011 — Suche](011_search.md)
+- [012 — Standardrechte](012_default_permissions.md)
