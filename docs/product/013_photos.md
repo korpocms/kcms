@@ -79,19 +79,24 @@ accepted. New photos are always internal.
 ### Photos are changed and deleted together
 
 An album shows its photos without checkboxes, since most visitors come
-to look at them; pressing a photo opens it large. Everyone who may see
-an album can select photos: "Auswählen" turns on selection mode, in
-which every photo has a checkbox and pressing a photo selects or
-deselects it instead of opening it. "Alle auswählen" selects every
-photo the filter shows, and "Fertig" ends selection mode and clears the
-selection. Until a photo is selected, the bar says "Noch kein Foto
-ausgewählt"; then it shows how many are selected and what can be done
-with them: "Herunterladen" saves their originals as one ZIP file, at
-most 150 at a time; "Öffentlich machen" and "Intern machen" appear for
-those who may change the Sichtbarkeit, each only when it would change a
-selected photo; and "Endgültig löschen …" for photos the user may
-delete. Deleting asks first: "3 Fotos endgültig löschen? Das kann nicht
-rückgängig gemacht werden."
+to look at them; pressing a photo opens it large. Its header offers, top
+right as on every page, the filter, "Auswählen", and "Hochladen" for
+those who may upload. Everyone who may see an album can select photos:
+"Auswählen" turns on selection mode, in which every photo has a
+checkbox and pressing a photo selects or deselects it instead of
+opening it. In its place the header then offers "Alle auswählen", for
+every photo the filter shows, and "Fertig", which ends selection mode
+and clears the selection. As in most photo and file apps, a bar floats
+at the bottom of the screen while selecting, so its actions stay in
+reach however far down the album the selected photos are. Until a photo
+is selected, it says "Noch kein Foto ausgewählt"; then it shows how
+many are selected and what can be done with them: "Herunterladen"
+saves their originals as one ZIP file, at most 150 at a time;
+"Öffentlich machen" and "Intern machen" appear for those who may change
+the Sichtbarkeit, each only when it would change a selected photo; and
+"Endgültig löschen …" for photos the user may delete. Deleting asks
+first: "3 Fotos endgültig löschen? Das kann nicht rückgängig gemacht
+werden."
 
 ### Keyboard and phone
 

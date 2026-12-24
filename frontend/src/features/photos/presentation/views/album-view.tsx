@@ -8,6 +8,7 @@ import { AtomButton } from "../../../../design-system/atoms/button/atom-button.t
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
@@ -16,6 +17,7 @@ import {
   MolUploadArea,
   type UploadAreaUpload,
 } from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
+import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import {
   type FilterMenuSection,
@@ -178,10 +180,10 @@ type Props = {
 
 /**
  * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
- * default, with the filter of every list; "Auswählen" for a selection
- * mode with checkboxes and a bar of what the selected photos allow;
- * photos dropped anywhere on it or chosen with "Hochladen" for those who
- * may upload; and each photo large on its own.
+ * default. The header offers the filter of every list, "Auswählen" for a
+ * selection mode with checkboxes and a floating bar of what the selected
+ * photos allow, and "Hochladen" for those who may upload, who may also
+ * drop photos anywhere on the album. Each photo opens large on its own.
  */
 export function AlbumView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -189,7 +191,7 @@ export function AlbumView(props: Props): ReactElement {
   return (
     <TemplateCollection
       header={header(props, messages, format)}
-      toolbar={toolbar(props, messages)}
+      actionBar={actionBar(props, messages)}
       content={content(props, messages)}
       overlays={
         <>
@@ -222,30 +224,50 @@ function header(props: Props, messages: Messages, format: Format): ReactNode {
             messages.albums.count(album.photoCount),
           )}
           breadcrumbs={breadcrumbs}
-          controls={selectionBar(album.photoCount > 0, props, messages)}
+          controls={
+            <>
+              {filterMenu(props, messages)}
+              {selectionToggle(album.photoCount > 0, props, messages)}
+              {uploadButton(album.canUpload, props, messages)}
+            </>
+          }
         />
       );
   }
 }
 
-function toolbar(props: Props, messages: Messages): ReactNode {
-  const album = props.state.album;
-  switch (album.kind) {
-    case "loading":
-    case "failed":
-    case "missing":
+function filterMenu(props: Props, messages: Messages): ReactNode {
+  return (
+    <OrgFilterMenu
+      label={messages.filter.label}
+      selectAll={messages.filter.selectAll}
+      only={messages.filter.only}
+      sections={filterSections(props, messages)}
+      reset={{
+        label: messages.filter.reset,
+        onReset: props.onFilterReset,
+      }}
+    />
+  );
+}
+
+function uploadButton(
+  canUpload: boolean,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (canUpload) {
+    case false:
       return null;
-    case "loaded":
+    case true:
       return (
-        <OrgFilterMenu
-          label={messages.filter.label}
-          selectAll={messages.filter.selectAll}
-          only={messages.filter.only}
-          sections={filterSections(props, messages)}
-          reset={{
-            label: messages.filter.reset,
-            onReset: props.onFilterReset,
-          }}
+        <AtomUploadButton
+          label={messages.uploads.button}
+          onSelect={props.onAddFiles}
+          accept="images"
+          appearance="primary"
+          isMultiple={true}
+          state="enabled"
         />
       );
   }
@@ -290,7 +312,7 @@ function filterSections(
   ];
 }
 
-function selectionBar(
+function selectionToggle(
   hasPhotos: boolean,
   props: Props,
   messages: Messages,
@@ -302,13 +324,26 @@ function selectionBar(
       return (
         <>
           {selectAll(props, messages)}
-          {selectedActions(props, messages)}
           <AtomButton
             label={messages.selection.done}
             appearance="secondary"
             onPress={props.onStopSelecting}
           />
         </>
+      );
+  }
+}
+
+/** While selecting, what can be done with the selected photos. */
+function actionBar(props: Props, messages: Messages): ReactNode {
+  switch (props.state.selection.isActive) {
+    case false:
+      return undefined;
+    case true:
+      return (
+        <OrgActionBar label={messages.selection.label}>
+          {selectedActions(props, messages)}
+        </OrgActionBar>
       );
   }
 }
@@ -420,7 +455,7 @@ function selectAll(props: Props, messages: Messages): ReactNode {
       return (
         <AtomButton
           label={messages.selection.selectAll}
-          appearance="quiet"
+          appearance="secondary"
           onPress={props.onSelectAll}
         />
       );
@@ -524,6 +559,7 @@ function uploadArea(
           uploadsLabel={messages.uploads.list}
           state="enabled"
           accept="images"
+          isButtonElsewhere
           onAdd={props.onAddFiles}
           uploads={props.state.uploads.map((upload) =>
             uploadEntry(upload, messages),
