@@ -16,7 +16,9 @@ import {
   House,
   File,
   Folder,
+  Globe,
   ImageUp,
+  Images,
   Info,
   Link,
   List,
@@ -83,6 +85,8 @@ export const glyphs: {
   readonly phone: IconGlyph;
   readonly download: IconGlyph;
   readonly imageUp: IconGlyph;
+  readonly images: IconGlyph;
+  readonly globe: IconGlyph;
   readonly home: IconGlyph;
   readonly people: IconGlyph;
   readonly sliders: IconGlyph;
@@ -121,6 +125,8 @@ export const glyphs: {
   phone: glyph("phone", Phone),
   download: glyph("download", Download),
   imageUp: glyph("image-up", ImageUp),
+  images: glyph("images", Images),
+  globe: glyph("globe", Globe),
   home: glyph("home", House),
   people: glyph("people", Users),
   sliders: glyph("sliders", SlidersHorizontal),

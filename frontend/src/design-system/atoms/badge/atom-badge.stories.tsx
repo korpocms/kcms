@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
 import { AtomBadge } from "./atom-badge.tsx";
 
 const meta = {
@@ -33,4 +34,15 @@ export const Warning: Story = {
 
 export const Danger: Story = {
   args: { tone: "danger", label: "Gesperrt" },
+};
+
+/** A glyph before the label, such as for the Sichtbarkeit of a photo. */
+export const WithGlyph: Story = {
+  args: { tone: "neutral", label: "intern", glyph: glyphs.lock },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector("svg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  },
 };

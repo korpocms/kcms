@@ -78,3 +78,13 @@ export const mark = style({
   width: "100%",
   height: "100%",
 });
+
+// Read by assistive technology only; the checkbox stands on what it selects.
+export const hiddenLabel = style({
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+});

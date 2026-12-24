@@ -15,6 +15,14 @@ export const badge = style({
   fontWeight: vars.font.weight.label,
   lineHeight: vars.font.lineHeight.label,
   whiteSpace: "nowrap",
+  gap: vars.space.stack.tight,
+});
+
+// The small icon size, in the colour of the text.
+export const icon = style({
+  flexShrink: 0,
+  inlineSize: vars.size.icon.s,
+  blockSize: vars.size.icon.s,
 });
 
 // Neutral keeps an edge, so it stays visible on a hovered table row,

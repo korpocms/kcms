@@ -101,6 +101,26 @@ export const SidePanel: Story = {
   },
 };
 
+/** Nearly as large as the screen, such as for a photo. */
+export const Media: Story = {
+  args: {
+    presentation: "media",
+    title: "Foto 3 von 24",
+    description: "Aufgenommen am 16. Januar 2027",
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const dialog of body.getAllByRole("dialog", {
+      name: "Foto 3 von 24",
+    })) {
+      // The overlay fades in, so wait for the enter animation.
+      await waitFor(() => expect(dialog).toBeVisible());
+    }
+    await userEvent.keyboard("{Escape}");
+    await expect(args.onClose).toHaveBeenCalled();
+  },
+};
+
 export const WithoutDescription: Story = {
   args: { description: undefined },
 };

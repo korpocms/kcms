@@ -9,6 +9,7 @@ import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { AtomUploadButton } from "../../atoms/upload-button/atom-upload-button.tsx";
+import type { UploadAcceptRole } from "../../atoms/upload-button/roles/upload-accept-role.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import {
   actions,
@@ -51,7 +52,8 @@ export type UploadAreaAction = {
  * Above the content a line says that files can be dropped, with the hint,
  * such as the largest size; while files are dragged over the zone, it is
  * framed and the line reads dropPrompt. Further actions sit before the
- * upload button. Below the content the uploads show how each stands,
+ * upload button, which offers any file or, with accept images, only
+ * pictures. Below the content the uploads show how each stands,
  * announced politely to assistive technology. Disabled, the zone takes
  * nothing, its buttons cannot be pressed, and the line says why instead.
  */
@@ -66,6 +68,7 @@ export function MolUploadArea(props: {
   onAdd: (files: readonly File[]) => void;
   actions?: readonly UploadAreaAction[];
   uploads?: readonly UploadAreaUpload[];
+  accept?: UploadAcceptRole;
   children: ReactNode;
 }): ReactElement {
   // Entering a child of the zone leaves its parent first, so the zone
@@ -154,7 +157,7 @@ export function MolUploadArea(props: {
           <AtomUploadButton
             label={props.uploadLabel}
             onSelect={props.onAdd}
-            accept="any"
+            accept={props.accept ?? "any"}
             appearance="primary"
             isMultiple={true}
             state={enabled ? "enabled" : "disabled"}

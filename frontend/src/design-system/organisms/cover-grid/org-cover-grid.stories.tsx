@@ -1,0 +1,61 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { OrgCoverGrid } from "./org-cover-grid.tsx";
+
+/** Pictures drawn for the stories, each a landscape in its own colours. */
+function picture(sky: string, land: string): string {
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23${sky}'/%3E%3Cpath d='M0 150 Q75 100 150 150 T300 140 V200 H0Z' fill='%23${land}'/%3E%3C/svg%3E`;
+}
+
+const meta = {
+  title: "Organisms/CoverGrid",
+  component: OrgCoverGrid,
+  args: {
+    label: "Alben",
+    cards: [
+      {
+        id: "1",
+        title: "Weihnachtskneipe",
+        href: "#weihnachtskneipe",
+        coverUrl: picture("87a9c9", "5d8a5b"),
+        details: ["Sa., 12. Dezember 2026", "48 Fotos"],
+      },
+      {
+        id: "2",
+        title: "Stiftungsfest mit Festkommers und Ball im großen Saal",
+        href: "#stiftungsfest",
+        coverUrl: picture("c98787", "8a6a5b"),
+        details: ["Fr., 20. November 2026", "132 Fotos"],
+      },
+      {
+        id: "3",
+        title: "Antrittskneipe",
+        href: "#antrittskneipe",
+        coverUrl: picture("b7a0d6", "4f6f8f"),
+        details: ["Sa., 24. Oktober 2026", "1 Foto"],
+      },
+    ],
+  },
+} satisfies Meta<typeof OrgCoverGrid>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", {
+      name: "Weihnachtskneipe",
+    })) {
+      await expect(link).toHaveAttribute("href", "#weihnachtskneipe");
+    }
+    await expect(canvas.getAllByText("132 Fotos")).toHaveLength(2);
+  },
+};
+
+export const Loading: Story = {
+  args: { loadingLabel: "Alben werden geladen" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Alben werden geladen")).toHaveLength(2);
+  },
+};

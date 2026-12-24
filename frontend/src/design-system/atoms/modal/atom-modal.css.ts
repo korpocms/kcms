@@ -57,6 +57,7 @@ export const overlays = styleVariants<Record<ModalPresentationRole, StyleRule>>(
     dialog: centered,
     alert: centered,
     "side-panel": { ...overlayBase, justifyContent: "flex-end" },
+    media: centered,
   },
 );
 
@@ -93,6 +94,12 @@ export const modals = styleVariants<Record<ModalPresentationRole, StyleRule>>({
     borderInlineStart: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
     selectors: motion(slideIn, slideOut),
     "@media": reducedMotion,
+  },
+  // As large as the screen allows, so a photo shows in its full size.
+  media: {
+    ...centeredModal,
+    maxWidth: "100%",
+    height: "100%",
   },
 });
 

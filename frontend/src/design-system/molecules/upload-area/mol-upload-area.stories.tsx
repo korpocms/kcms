@@ -131,3 +131,34 @@ export const Uploading: Story = {
     }
   },
 };
+
+/** Takes only pictures, such as photos for an album. */
+export const Images: Story = {
+  args: {
+    accept: "images",
+    prompt: "Fotos hierher ziehen",
+    hint: "JPEG, PNG oder WebP",
+    actions: [],
+  },
+  play: async ({ canvas }) => {
+    for (const field of canvas.getAllByLabelText("Hochladen")) {
+      await expect(field).toHaveAttribute(
+        "accept",
+        expect.stringMatching(/image\/jpeg/),
+      );
+    }
+  },
+};
+
+/** Takes any file, the default. */
+export const AnyType: Story = {
+  args: { accept: "any" },
+  play: async ({ canvas }) => {
+    for (const field of canvas.getAllByLabelText("Hochladen")) {
+      await expect(field).not.toHaveAttribute(
+        "accept",
+        expect.stringMatching(/image\/jpeg/),
+      );
+    }
+  },
+};

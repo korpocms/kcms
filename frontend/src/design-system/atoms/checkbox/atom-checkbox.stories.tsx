@@ -107,3 +107,16 @@ export const Focused: Story = {
     await expect(checkbox).toHaveFocus();
   },
 };
+
+/** The label only for assistive technology, such as on a picture. */
+export const LabelHidden: Story = {
+  args: { label: "Foto auswählen", isLabelHidden: true },
+  render: inField({ defaultSelected: true }),
+  play: async ({ canvas }) => {
+    for (const checkbox of canvas.getAllByRole("checkbox", {
+      name: "Foto auswählen",
+    })) {
+      await expect(checkbox).toBeChecked();
+    }
+  },
+};
