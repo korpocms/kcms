@@ -125,12 +125,14 @@ ADR 016) and the installer (ADR 025) rely on these extensions.
     module (ADR 024).
 -   `mbstring` for character-correct text handling.
 -   `fileinfo` for checking the type of uploaded files (ADR 019).
+-   `gd` with JPEG support for resizing photos (ADR 048). Without it,
+    photos can be viewed but not uploaded.
 
 **Optional PHP extensions:**
 
 -   `opcache`: only speeds up requests; the update's compile check does
     not use it (ADR 017).
--   `intl`, `gd`, and `imagick` are decided when locale formatting or
+-   `intl` and `imagick` are decided when locale formatting or further
     image processing is introduced.
 
 **Outgoing HTTPS:** the host must allow PHP to open outgoing HTTPS
@@ -174,6 +176,8 @@ afterwards (ADR 025). Ensure uploads cannot be executed as PHP.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Require gd for photos   Project stakeholders
+                          (ADR 048)
   2026-12-22              Stop using opcache for  Project stakeholders
                           the compile check
 

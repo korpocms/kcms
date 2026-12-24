@@ -1,0 +1,128 @@
+# Fotos
+
+## Problem to Solve
+
+Members take photos at every Kneipe, Stiftungsfest, and Ausflug, and
+want to see them again, often years later: "the photos of the
+Weihnachtskneipe five years ago". Today the photos are scattered over
+private phones, messenger groups, and cloud folders that leave with
+their owner. In the previous system, someone first had to create a
+gallery for an event by hand before anyone could upload, so most
+events never got one.
+
+The photos belong to the Verbindung, not to whoever took them, and
+they are internal unless someone decides that a photo may be shown
+publicly.
+
+## Success
+
+Not yet agreed.
+
+## Proposed Solution
+
+The app gets a page "Fotos". Every photo belongs to exactly one event;
+there are no galleries to create. The page lists every event that has
+photos, newest first, and each event has an album with its photos.
+Photos are uploaded into an album, several at once. Each photo has a
+Sichtbarkeit, "Intern" by default or "Öffentlich", the same words as
+events use.
+
+This first iteration covers the page "Fotos" only. Public photos are
+marked, but not yet shown anywhere outside the app.
+
+Mockup: the "KCMS calendar mockup" canvas, page Fotos.
+
+## Solution Details
+
+### Every photo belongs to an event
+
+A photo is uploaded into the album of an event, and only there. The
+first photo of an event creates its album; when its last photo is
+deleted, the album disappears from the page. Deleting an event deletes
+its photos.
+
+### "Fotos" lists the albums
+
+The page "Fotos" lists every event that has photos and that the user
+may see, newest first, as cards with a cover photo, the title, the
+date, and the number of photos. A search field finds an event by its
+title, so a photo from five years ago is two words away. Events without
+photos are not listed.
+
+### An album shows the photos of one event
+
+An album shows the event's title and date and its photos by the time
+they were taken. A filter, as everywhere in KCMS, shows Intern and
+Öffentlich, both checked by default, and groups by Sichtbarkeit or not
+at all; grouped is the default. Each photo carries its Sichtbarkeit as a
+badge with an icon: a lock with "intern", a globe with "öffentlich".
+Choosing a photo opens it large, with arrows to the previous and next
+photo, its Sichtbarkeit, the day it was taken, and who uploaded it,
+with a way to download it.
+
+### Photos are uploaded into an album
+
+Whoever may upload drops photos anywhere on an album, or chooses them
+with "Hochladen", several at once, also from the photo library of a
+phone, as in the Dateiablage. The progress of each photo shows below
+the album, and the user can keep looking while it uploads. From the page
+"Fotos", "Fotos hochladen" first asks for the event, suggesting the
+latest past events and finding others by their title, and then opens
+its album with the file choice.
+
+Photos are made smaller in the browser before they are sent, to at most
+3000 pixels on the longer side, so uploads are fast also on a phone. The
+server removes all metadata, such as the place a photo was taken.
+JPEG, PNG, WebP, and, where the browser can read them, HEIC photos are
+accepted. New photos are always internal.
+
+### Photos are changed and deleted together
+
+Whoever may change photos sees a checkbox on each photo they may
+change, as in the Dateiablage. As soon as one is checked, a bar shows
+how many are selected and what can be done with them: "Öffentlich
+machen" and "Intern machen" for those who may change the Sichtbarkeit,
+"Endgültig löschen …", and "Auswahl aufheben". Deleting asks first:
+"3 Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden."
+
+### Four permissions
+
+-   "Fotos ansehen" (`photos.view`): the page, every album, every
+    photo.
+-   "Eigene Fotos verwalten" (`photos.own.manage`): upload, and delete
+    the photos one uploaded oneself.
+-   "Alle Fotos verwalten" (`photos.all.manage`): upload, and delete
+    every photo.
+-   "Sichtbarkeit ändern" (`photos.visibility.manage`): make any photo
+    internal or public, without uploading or deleting.
+
+Nobody holds them by default; administrators grant them through
+statuses, positions, or the Standardrechte (PRD 012). An album only
+shows to those who may also see its event (PRD 007).
+
+## Alternative Solutions Considered
+
+-   **Galleries created by hand:** the previous system; most events
+    never got one.
+-   **Photos on the page of the event and in the calendar:** later, as
+    public photos on the event page; uploading stays in "Fotos" so
+    there is one way to do it.
+-   **Sections within an event, such as Festkommers and Ball:** dropped
+    for now; most events are one occasion.
+-   **"Visible to everyone logged in":** there is no such shortcut; the
+    permission "Fotos ansehen" decides.
+-   **Keeping the original files:** about four times the space, and
+    large phone photos exceed what PHP can process on shared hosting.
+
+## Scope
+
+-   The page "Fotos", albums, uploading, Sichtbarkeit, deleting, the
+    large view, and the four permissions.
+-   Not included: public photos on the event page or the website,
+    captions, people in photos, photos without an event, and storage
+    limits.
+
+## Deferred to TDD
+
+-   The feature, its table, storage, and delivery:
+    [ADR 048](../architecture/adr/048_photos.md).

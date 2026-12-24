@@ -132,8 +132,9 @@ would expose its secrets.
     core `Storage` module. Other features and plugins reference files by
     ID through the owning facade. URLs are built when rendering and never
     stored in content.
--   A planned `Media` feature owns the media of pages and events, with
-    their visibility. The `Files` feature is the internal Dateiablage
+-   A planned `Media` feature owns the media of pages, with their
+    visibility. The photos of events belong to the `Photos` feature
+    (ADR 048), and the `Files` feature is the internal Dateiablage
     (ADR 040).
 -   Files are delivered by PHP through `GET /content/<owner>/<rest>`
     (ADR 041), outside the API, because elements such as `<img>` and
@@ -270,6 +271,9 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Give the photos of      Project stakeholders
+                          events to Photos
+                          (ADR 048)
   2026-12-23              Keep the performance    Project stakeholders
                           retention in
                           `config/instance.php`
