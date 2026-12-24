@@ -64,3 +64,14 @@ export const besideSearch = style({
   // The label's line is its font size times its unitless line height.
   marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });
+
+// Keeps the action bar in sight at the bottom of the screen while the
+// content scrolls beneath it, so actions on records chosen far down the
+// page stay in reach.
+export const actionBar = style({
+  position: "sticky",
+  insetBlockEnd: vars.space.screen.regular,
+  zIndex: 1,
+  alignSelf: "center",
+  maxWidth: "100%",
+});

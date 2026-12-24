@@ -59,6 +59,8 @@ export type UploadAreaAction = {
  * pictures. Below the content the uploads show how each stands,
  * announced politely to assistive technology. Disabled, the zone takes
  * nothing, its buttons cannot be pressed, and the line says why instead.
+ * With isButtonElsewhere, the zone leaves out its buttons, for a page
+ * that offers the upload in its header.
  */
 export function MolUploadArea(props: {
   uploadLabel: string;
@@ -72,6 +74,7 @@ export function MolUploadArea(props: {
   actions?: readonly UploadAreaAction[];
   uploads?: readonly UploadAreaUpload[];
   accept?: UploadAcceptRole;
+  isButtonElsewhere?: boolean;
   children: ReactNode;
 }): ReactElement {
   // Entering a child of the zone leaves its parent first, so the zone
@@ -149,25 +152,27 @@ export function MolUploadArea(props: {
             </>
           )}
         </div>
-        <div className={actions}>
-          {(props.actions ?? []).map((action) => (
-            <AtomButton
-              key={action.label}
-              label={action.label}
-              onPress={action.onPress}
-              appearance="secondary"
+        {props.isButtonElsewhere !== true && (
+          <div className={actions}>
+            {(props.actions ?? []).map((action) => (
+              <AtomButton
+                key={action.label}
+                label={action.label}
+                onPress={action.onPress}
+                appearance="secondary"
+                state={enabled ? "enabled" : "disabled"}
+              />
+            ))}
+            <AtomUploadButton
+              label={props.uploadLabel}
+              onSelect={props.onAdd}
+              accept={props.accept ?? "any"}
+              appearance="primary"
+              isMultiple={true}
               state={enabled ? "enabled" : "disabled"}
             />
-          ))}
-          <AtomUploadButton
-            label={props.uploadLabel}
-            onSelect={props.onAdd}
-            accept={props.accept ?? "any"}
-            appearance="primary"
-            isMultiple={true}
-            state={enabled ? "enabled" : "disabled"}
-          />
-        </div>
+          </div>
+        )}
       </div>
       <div className={content}>{props.children}</div>
       <ul

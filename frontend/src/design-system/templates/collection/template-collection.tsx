@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import {
+  actionBar,
   besideSearch,
   content,
   list,
@@ -18,8 +19,9 @@ import {
  * stays beside it also on a phone.
  * With isToolbarSticky the toolbar stays at the top of the screen while
  * the content scrolls, such as above a list that grows without end.
- * overlays, such as a side panel, dialogs, and toasts, render after the
- * page.
+ * actionBar, such as the actions on the selected records, floats at the
+ * bottom of the screen above the content while it scrolls. overlays,
+ * such as a side panel, dialogs, and toasts, render after the page.
  */
 export function TemplateCollection(props: {
   header: ReactNode;
@@ -28,6 +30,7 @@ export function TemplateCollection(props: {
   content: ReactNode;
   footer?: ReactNode;
   isToolbarSticky?: boolean;
+  actionBar?: ReactNode;
   overlays?: ReactNode;
 }): ReactElement {
   return (
@@ -51,6 +54,9 @@ export function TemplateCollection(props: {
         <div className={content}>{props.content}</div>
         {props.footer}
       </div>
+      {props.actionBar !== undefined && (
+        <div className={actionBar}>{props.actionBar}</div>
+      )}
       {props.overlays}
     </div>
   );
