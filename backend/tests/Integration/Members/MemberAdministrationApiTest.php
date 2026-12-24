@@ -206,7 +206,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $member = $this->newMember('Karl', 'Kartell');
         $this->created[] = ['kartellverband_member', $member];
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.manage', 'members.view']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.all.manage', 'members.view']));
         $fields = new KartellverbandMemberFields(new KartellverbandFacade($this->persistence, $security, new NullLogger()), $security);
 
         self::assertNull($fields->save($member, ['kvNumber' => 'K9998']));
@@ -214,7 +214,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $group = $fields->group($member);
         self::assertInstanceOf(MemberFieldGroup::class, $group);
         self::assertSame('K9998', $group->fields[0]->value);
-        self::assertSame(['members.manage', 'members.view'], $security->principal()->permissionNames, 'The KV permissions are lent for the call only.');
+        self::assertSame(['members.all.manage', 'members.view'], $security->principal()->permissionNames, 'The KV permissions are lent for the call only.');
     }
 
     public function testTheOwnKvNumberNeedsOnlyTheOwnPermission(): void

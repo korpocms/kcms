@@ -21,12 +21,12 @@ final class OwnMemberTest extends TestCase
     {
         $principal = Principal::user(TestUserReference::of('u-1'), [], ['members.member:m-1', 'members.status:s-1']);
 
-        self::assertSame(KartellverbandPermission::OwnManage, OwnMember::required($principal, 'm-1', KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
-        self::assertSame(KartellverbandPermission::Manage, OwnMember::required($principal, 'm-2', KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
+        self::assertSame(KartellverbandPermission::OwnManage, OwnMember::required($principal, 'm-1', KartellverbandPermission::OwnManage, KartellverbandPermission::AllManage));
+        self::assertSame(KartellverbandPermission::AllManage, OwnMember::required($principal, 'm-2', KartellverbandPermission::OwnManage, KartellverbandPermission::AllManage));
     }
 
     public function testAVisitorHasNoOwnMember(): void
     {
-        self::assertSame(KartellverbandPermission::View, OwnMember::required(Principal::anonymous(), 'm-1', KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        self::assertSame(KartellverbandPermission::AllView, OwnMember::required(Principal::anonymous(), 'm-1', KartellverbandPermission::OwnView, KartellverbandPermission::AllView));
     }
 }

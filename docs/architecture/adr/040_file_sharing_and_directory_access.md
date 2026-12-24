@@ -172,7 +172,7 @@ guarded by write access on its parent.
 -   **Statuses** can be deleted. `Members` calls its
     `StatusDeletionListener` extensions inside the deletion's
     transaction; the `app` workflow `FilesStatusDeletion` lends
-    `files.manage` under `members.manage` (ADR 027) and calls
+    `files.manage` under `members.all.manage` (ADR 027) and calls
     `FilesFacade::revokeAll`, which implements `GroupGrants` of ADR 036.
     Each removed grant is written to the activity log.
 -   Position grants use `positionsHeldOn(member, today)` of `Semesters`
@@ -392,7 +392,7 @@ to missing files.
 -   The retention (`files.settings.save`, 1 to 120 months) applies to
     entries written afterwards; existing entries keep their expiry.
 -   `App/Workflows/FilesStatusDeletion` is the `StatusDeletionListener`
-    of `Members`: it lends `files.manage` from `members.manage` and calls
+    of `Members`: it lends `files.manage` from `members.all.manage` and calls
     `revokeAll` for `members.status:<id>` inside the deletion's
     transaction.
 -   The ETag of a file is derived from its ID, `updated_at`, and size,
@@ -434,6 +434,9 @@ to missing files.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Rename members.manage   Project stakeholders
+                          to members.all.manage
+                          (ADR 036)
   2026-12-22              Initial proposal        Project stakeholders
 
   2026-12-22              Record the upload       Project stakeholders

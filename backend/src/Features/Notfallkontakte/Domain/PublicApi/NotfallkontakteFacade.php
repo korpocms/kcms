@@ -20,8 +20,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The members' emergency contacts. Members are references to the feature
- * that owns them. Reading needs notfallkontakte.view, changing
- * notfallkontakte.manage; for the caller's own member,
+ * that owns them. Reading needs notfallkontakte.all.view, changing
+ * notfallkontakte.all.manage; for the caller's own member,
  * notfallkontakte.own.view and notfallkontakte.own.manage suffice, which
  * every principal holds. A member the caller may not see answers as
  * unknown (ADR 039).
@@ -45,7 +45,7 @@ final class NotfallkontakteFacade
     public function profile(string $memberRef): ContactsProfileView|ProfileFailure
     {
         $principal = $this->security->principal();
-        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnView, NotfallkontaktePermission::View));
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnView, NotfallkontaktePermission::AllView));
         if (null !== $denied) {
             return new ProfileDenied($denied->principalIsAnonymous);
         }
@@ -69,7 +69,7 @@ final class NotfallkontakteFacade
     public function saveContacts(string $memberRef, array $contacts): ContactsProfileView|SaveContactsFailure
     {
         $principal = $this->security->principal();
-        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::Manage));
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::AllManage));
         if (null !== $denied) {
             return new SaveContactsDenied($denied->principalIsAnonymous);
         }
@@ -98,12 +98,12 @@ final class NotfallkontakteFacade
 
     /**
      * Removes all contacts of a deleted member. Needs
-     * notfallkontakte.manage.
+     * notfallkontakte.all.manage.
      */
     #[\NoDiscard]
     public function forgetMember(string $memberRef): ?ForgetMemberFailure
     {
-        $denied = $this->security->require(NotfallkontaktePermission::Manage);
+        $denied = $this->security->require(NotfallkontaktePermission::AllManage);
         if (null !== $denied) {
             return new ForgetMemberDenied($denied->principalIsAnonymous);
         }
@@ -127,7 +127,7 @@ final class NotfallkontakteFacade
 
         return new ContactsProfileView(
             array_map(static fn (Contact $contact): ContactView => new ContactView($contact->id, $contact->name, $contact->phone, $contact->email, $contact->comment), $contacts),
-            $principal->holds(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::Manage)),
+            $principal->holds(OwnMember::required($principal, $memberRef, NotfallkontaktePermission::OwnManage, NotfallkontaktePermission::AllManage)),
         );
     }
 

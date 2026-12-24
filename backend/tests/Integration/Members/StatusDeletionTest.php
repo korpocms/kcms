@@ -77,7 +77,7 @@ final class StatusDeletionTest extends DatabaseTestCase
     private function members(array $listeners): MembersFacade
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
 
         return new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), statusDeletionListeners: $listeners);
     }

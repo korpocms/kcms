@@ -244,9 +244,9 @@ INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCA
 -- emergency contacts.
 INSERT IGNORE INTO access_group_permission (group_ref, permission)
 SELECT CONCAT('members.status:', id), permission FROM members_status
-JOIN (SELECT 'members.own.manage' AS permission UNION ALL SELECT 'bierfamilie.view' UNION ALL SELECT 'bierfamilie.own.manage') AS granted
+JOIN (SELECT 'members.own.manage' AS permission UNION ALL SELECT 'bierfamilie.all.view' UNION ALL SELECT 'bierfamilie.own.manage') AS granted
 WHERE id IN (@fux, @bursch, @ib, @ah);
-INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'notfallkontakte.view');
+INSERT IGNORE INTO access_group_permission (group_ref, permission) VALUES (CONCAT('semesters.position:', @senior), 'notfallkontakte.all.view');
 
 -- Profile data of the members with accounts, set only where still empty.
 UPDATE members_member SET nickname = 'Fritz', birth_date = '2005-06-02', birth_place = 'Bielefeld', email = 'felix.neumann@example.test', mobile = '+49 151 1000041',

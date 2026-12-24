@@ -6,7 +6,7 @@ paths:
       operationId: v1/bierfamilie.profile.get
       summary: Get the Bierfamilie section of a member's profile.
       description: >-
-        The member's Leibbursch, the Leibfüchse who named the member as their Leibbursch, and whether the caller may change the Leibbursch. Needs bierfamilie.view, or bierfamilie.own.view for the caller's own member; without it the caller does not see the section.
+        The member's Leibbursch, the Leibfüchse who named the member as their Leibbursch, and whether the caller may change the Leibbursch. Needs bierfamilie.all.view, or bierfamilie.own.view for the caller's own member; without it the caller does not see the section.
       requestBody:
         required: true
         content:
@@ -38,7 +38,7 @@ paths:
       operationId: v1/bierfamilie.leibbursch.set
       summary: Set or remove a member's Leibbursch.
       description: >-
-        Links the member to a Leibbursch since a date, or removes the link when leibburschId is null. Needs bierfamilie.manage, or bierfamilie.own.manage for the caller's own member.
+        Links the member to a Leibbursch since a date, or removes the link when leibburschId is null. Needs bierfamilie.all.manage, or bierfamilie.own.manage for the caller's own member.
       requestBody:
         required: true
         content:
@@ -70,7 +70,7 @@ paths:
       operationId: v1/bierfamilie.choices.list
       summary: List the members to choose as Leibbursch.
       description: >-
-        Every member with a display name. Needs bierfamilie.manage or bierfamilie.own.manage.
+        Every member with a display name. Needs bierfamilie.all.manage or bierfamilie.own.manage.
       requestBody:
         required: true
         content:
@@ -96,7 +96,7 @@ paths:
       operationId: v1/bierfamilie.links.list
       summary: List the Leibbursch links that began in a range.
       description: >-
-        Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.view.
+        Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.all.view.
       requestBody:
         required: true
         content:

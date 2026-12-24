@@ -314,7 +314,7 @@ final class RegistrationApiTest extends DatabaseTestCase
 
         $groups = self::body($this->call('v1/members.fields.get', ['id' => $fuchsMember], $fuchs))['groups'] ?? null;
         self::assertIsArray($groups);
-        self::assertSame(['kartellverband'], array_column($groups, 'key'), 'members.view lends kartellverband.view.');
+        self::assertSame(['kartellverband'], array_column($groups, 'key'), 'members.view lends kartellverband.all.view.');
         self::assertSame(
             ['type' => 'about:blank', 'title' => 'Forbidden', 'status' => 403, 'detail' => 'You do not have the permission for this operation.'],
             self::body($this->call('v1/members.fields.save', ['memberId' => $fuchsMember, 'groupKey' => 'kartellverband', 'values' => [['key' => 'kvNumber', 'value' => 'K9997']]], $fuchs)),

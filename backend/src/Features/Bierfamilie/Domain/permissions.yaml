@@ -1,16 +1,16 @@
 # The permissions of the Bierfamilie feature (ADR 027). npm run
 # api:generate turns this catalog into the PHP enum BierfamiliePermission
 # (ADR 029).
-View:
-  name: bierfamilie.view
+AllView:
+  name: bierfamilie.all.view
   label: Bierfamilien ansehen
   description: Leibbursch und Leibfüchse der Mitglieder ansehen.
   implies: [OwnView]
-Manage:
-  name: bierfamilie.manage
+AllManage:
+  name: bierfamilie.all.manage
   label: Bierfamilien bearbeiten
   description: Den Leibbursch jedes Mitglieds eintragen, ändern oder entfernen.
-  implies: [View, OwnManage]
+  implies: [AllView, OwnManage]
 # The own member is the one linked to the caller's account (ADR 036).
 OwnView:
   name: bierfamilie.own.view

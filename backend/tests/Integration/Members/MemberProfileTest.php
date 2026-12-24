@@ -57,7 +57,7 @@ final class MemberProfileTest extends DatabaseTestCase
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage', 'members.statusChanges.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage', 'members.statusChanges.manage']));
         $members = $this->members($security);
         $status = $members->saveStatus(null, 'Profilstatus');
         self::assertInstanceOf(StatusView::class, $status);
@@ -92,7 +92,7 @@ final class MemberProfileTest extends DatabaseTestCase
 
     public function testTheProfileShowsTheStatusInEffectToday(): void
     {
-        $manager = $this->members($this->caller(['members.manage', 'members.statusChanges.manage']));
+        $manager = $this->members($this->caller(['members.all.manage', 'members.statusChanges.manage']));
         $future = $manager->saveStatus(null, 'Zukunftsstatus');
         self::assertInstanceOf(StatusView::class, $future);
         self::assertInstanceOf(MemberDetails::class, $manager->addStatusChange($this->own, $future->id, '2999-01-01'));
@@ -290,7 +290,7 @@ final class MemberProfileTest extends DatabaseTestCase
     private function admin(): Security
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
 
         return $security;
     }

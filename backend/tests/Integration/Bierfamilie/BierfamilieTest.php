@@ -50,7 +50,7 @@ final class BierfamilieTest extends DatabaseTestCase
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger());
         $own = $members->saveMember(null, 'Fritz', 'Fux', $this->testStatus(), '2000-01-01');
         $leibbursch = $members->saveMember(null, 'Bernd', 'Bursch', $this->testStatus(), '2000-01-01');
@@ -97,11 +97,11 @@ final class BierfamilieTest extends DatabaseTestCase
 
     public function testTheVerwaltungManagesEveryLeibbursch(): void
     {
-        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
+        $verwaltung = $this->bierfamilie(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
 
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->other, $this->leibbursch, '2023-11-11'));
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->own, $this->leibbursch, '2024-05-01'));
-        $family = $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null)->profile($this->leibbursch);
+        $family = $this->bierfamilie(['bierfamilie.all.view', 'bierfamilie.own.view'], null)->profile($this->leibbursch);
         self::assertInstanceOf(BierfamilieView::class, $family);
         self::assertSame([$this->other, $this->own], array_map(static fn (RelativeView $leibfux): string => $leibfux->memberId, $family->leibfuechse), 'Oldest link first.');
         self::assertFalse($family->canEditLeibbursch);
@@ -129,19 +129,19 @@ final class BierfamilieTest extends DatabaseTestCase
 
     public function testAMemberTheCallerMayNotSeeIsUnknown(): void
     {
-        $viewer = $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null);
+        $viewer = $this->bierfamilie(['bierfamilie.all.view', 'bierfamilie.own.view'], null);
 
         self::assertSame(ProfileRefused::UnknownMember, $viewer->profile('no-such-member'));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         self::assertInstanceOf(MemberDetails::class, new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveDates($this->other, null, '2020-01-01'));
         self::assertSame(ProfileRefused::UnknownMember, $viewer->profile($this->other), 'Who died needs members.view.');
-        self::assertInstanceOf(BierfamilieView::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view', 'members.view'], null)->profile($this->other));
+        self::assertInstanceOf(BierfamilieView::class, $this->bierfamilie(['bierfamilie.all.view', 'bierfamilie.own.view', 'members.view'], null)->profile($this->other));
     }
 
     public function testTheLinksOfARangeNameBothMembers(): void
     {
-        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
+        $verwaltung = $this->bierfamilie(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->other, $this->leibbursch, '1900-11-11'));
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->own, $this->leibbursch, '1901-05-01'));
 
@@ -155,7 +155,7 @@ final class BierfamilieTest extends DatabaseTestCase
 
     public function testTheLinksFormNoCycle(): void
     {
-        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
+        $verwaltung = $this->bierfamilie(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], null);
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->own, $this->leibbursch, '2024-05-01'));
 
         self::assertSame(SetLeibburschRefused::LeibfuxAsLeibbursch, $verwaltung->setLeibbursch($this->leibbursch, $this->own, '2024-06-01'), 'The own Leibfux.');
@@ -170,17 +170,17 @@ final class BierfamilieTest extends DatabaseTestCase
 
         self::assertIsArray($choices);
         self::assertContains($this->leibbursch, array_map(static fn (LeibburschChoice $choice): string => $choice->memberId, $choices));
-        self::assertInstanceOf(ChoicesDenied::class, $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.view'], null)->choices());
+        self::assertInstanceOf(ChoicesDenied::class, $this->bierfamilie(['bierfamilie.all.view', 'bierfamilie.own.view'], null)->choices());
     }
 
     public function testOnlyTheRightToViewMembersOffersFormerMembers(): void
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         self::assertInstanceOf(MemberDetails::class, new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveDates($this->other, '2020-01-01', null));
-        $verwaltung = $this->bierfamilie(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view', 'members.view'], null);
+        $verwaltung = $this->bierfamilie(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view', 'members.view'], null);
         self::assertInstanceOf(BierfamilieView::class, $verwaltung->setLeibbursch($this->other, $this->leibbursch, '2019-11-11'));
-        $member = $this->bierfamilie(['bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], $this->own);
+        $member = $this->bierfamilie(['bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], $this->own);
 
         $choices = $member->choices();
         $family = $member->profile($this->leibbursch);

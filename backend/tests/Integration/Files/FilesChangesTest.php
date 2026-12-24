@@ -328,7 +328,7 @@ final class FilesChangesTest extends DatabaseTestCase
         $count = fn (): int => self::number($this->persistence->connection()->fetchOne('SELECT COUNT(*) FROM files_grant WHERE directory_id = ? AND group_ref = ?', [$root, self::BURSCH]));
 
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(self::user('u-5'), [MembersPermission::Manage->value]));
+        $security->authenticate(Principal::user(self::user('u-5'), [MembersPermission::AllManage->value]));
         $listener = new FilesStatusDeletion($this->facade($security, false), $security);
         $connection = $this->persistence->connection();
         $connection->beginTransaction();
@@ -345,7 +345,7 @@ final class FilesChangesTest extends DatabaseTestCase
 
         $member = new Security(new NullLogger());
         $member->authenticate(Principal::user(self::user('u-2'), []));
-        self::assertSame(StatusDeletedFailure::Denied, new FilesStatusDeletion($this->facade($member, false), $member)->statusDeleted('fux'), 'Without members.manage nothing is lent.');
+        self::assertSame(StatusDeletedFailure::Denied, new FilesStatusDeletion($this->facade($member, false), $member)->statusDeleted('fux'), 'Without members.all.manage nothing is lent.');
     }
 
     /**

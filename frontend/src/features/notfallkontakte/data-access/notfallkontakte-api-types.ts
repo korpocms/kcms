@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the emergency contacts of a member.
-     * @description The member's emergency contacts in their order, and whether the caller may change them. Needs notfallkontakte.view, or notfallkontakte.own.view for the caller's own member; without it the caller does not see the section.
+     * @description The member's emergency contacts in their order, and whether the caller may change them. Needs notfallkontakte.all.view, or notfallkontakte.own.view for the caller's own member; without it the caller does not see the section.
      */
     readonly post: operations["v1/notfallkontakte.profile.get"];
     readonly delete?: never;
@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Replace the emergency contacts of a member.
-     * @description Replaces all of the member's emergency contacts with the given ones, in their order. A contact with an ID keeps it, one with null is created, and the member's contacts left out are removed. Needs notfallkontakte.manage, or notfallkontakte.own.manage for the caller's own member.
+     * @description Replaces all of the member's emergency contacts with the given ones, in their order. A contact with an ID keeps it, one with null is created, and the member's contacts left out are removed. Needs notfallkontakte.all.manage, or notfallkontakte.own.manage for the caller's own member.
      */
     readonly post: operations["v1/notfallkontakte.contacts.save"];
     readonly delete?: never;

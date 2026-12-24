@@ -42,7 +42,7 @@ final class SemestersSearchApiTest extends DatabaseTestCase
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
         $this->removeRows();
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         $member = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger())->saveMember(null, 'Paula', 'Suchtest', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->member = $member->id;

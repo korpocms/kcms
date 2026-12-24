@@ -2,8 +2,8 @@
 
 /** The permissions of the bierfamilie feature (ADR 027). */
 export const BierfamiliePermission = {
-  View: "bierfamilie.view",
-  Manage: "bierfamilie.manage",
+  AllView: "bierfamilie.all.view",
+  AllManage: "bierfamilie.all.manage",
   OwnView: "bierfamilie.own.view",
   OwnManage: "bierfamilie.own.manage",
 } as const;
@@ -13,8 +13,8 @@ export type BierfamiliePermission =
 
 /** Whether every principal holds a permission (ADR 027). */
 export const bierfamiliePermissionIsAlwaysGranted = {
-  "bierfamilie.view": false,
-  "bierfamilie.manage": false,
+  "bierfamilie.all.view": false,
+  "bierfamilie.all.manage": false,
   "bierfamilie.own.view": false,
   "bierfamilie.own.manage": false,
 } as const satisfies Record<BierfamiliePermission, boolean>;

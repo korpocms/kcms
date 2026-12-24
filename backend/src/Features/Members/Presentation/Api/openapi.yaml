@@ -83,7 +83,7 @@ paths:
       operationId: v1/members.dates.save
       summary: Set the days a member left and died.
       description: >-
-        Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.manage.
+        Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.all.manage.
       requestBody:
         required: true
         content:
@@ -179,7 +179,7 @@ paths:
       operationId: v1/members.profile.save
       summary: Save a member's profile data.
       description: >-
-        Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.manage. Returns the whole profile.
+        Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.all.manage. Returns the whole profile.
       requestBody:
         required: true
         content:
@@ -243,7 +243,7 @@ paths:
       operationId: v1/members.photo.save
       summary: Replace the photo of a member.
       description: >-
-        Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
+        Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
       requestBody:
         required: true
         content:
@@ -275,7 +275,7 @@ paths:
       operationId: v1/members.photo.remove
       summary: Remove the photo of a member.
       description: >-
-        The own member needs members.own.manage, any other members.manage.
+        The own member needs members.own.manage, any other members.all.manage.
       requestBody:
         required: true
         content:
@@ -307,7 +307,7 @@ paths:
       operationId: v1/members.save
       summary: Create or change a member.
       description: >-
-        Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.manage.
+        Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.all.manage.
       requestBody:
         required: true
         content:
@@ -339,7 +339,7 @@ paths:
       operationId: v1/members.delete
       summary: Delete a member.
       description: >-
-        Deletes the member and its status changes. Needs members.manage. The account of the member must not be left without one unless it is an administrator or blocked.
+        Deletes the member and its status changes. Needs members.all.manage. The account of the member must not be left without one unless it is an administrator or blocked.
       requestBody:
         required: true
         content:
@@ -371,7 +371,7 @@ paths:
       operationId: v1/members.statusChanges.add
       summary: Record a status change.
       description: >-
-        Records that the member has the status from the given date on. A change on the same date is replaced. Needs members.statusChanges.manage, which members.manage does not include.
+        Records that the member has the status from the given date on. A change on the same date is replaced. Needs members.statusChanges.manage, which members.all.manage does not include.
       requestBody:
         required: true
         content:
@@ -474,7 +474,7 @@ paths:
       operationId: v1/members.accounts.list
       summary: List the accounts a member can be linked to.
       description: >-
-        Every account, each with the member it is linked to. Needs members.manage and access.users.view.
+        Every account, each with the member it is linked to. Needs members.all.manage and access.users.view.
       requestBody:
         required: true
         content:
@@ -500,7 +500,7 @@ paths:
       operationId: v1/members.account.set
       summary: Link an account to a member.
       description: >-
-        Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.view.
+        Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.all.manage and access.users.view.
       requestBody:
         required: true
         content:
@@ -583,7 +583,7 @@ paths:
       operationId: v1/members.statuses.save
       summary: Create or change a status.
       description: >-
-        Creates a status at the end of the order when id is null, otherwise changes it. Needs members.manage.
+        Creates a status at the end of the order when id is null, otherwise changes it. Needs members.all.manage.
       requestBody:
         required: true
         content:
@@ -615,7 +615,7 @@ paths:
       operationId: v1/members.statuses.delete
       summary: Delete a status.
       description: >-
-        Deletes a status that no status change uses. Needs members.manage.
+        Deletes a status that no status change uses. Needs members.all.manage.
       requestBody:
         required: true
         content:
@@ -649,7 +649,7 @@ paths:
       description: >-
         Puts the statuses in the order of the IDs. IDs of statuses that do
         not exist are ignored; statuses left out keep their place after
-        the listed ones. Needs members.manage.
+        the listed ones. Needs members.all.manage.
       requestBody:
         required: true
         content:
@@ -706,7 +706,7 @@ paths:
       operationId: v1/members.fields.save
       summary: Save the fields of one group.
       description: >-
-        Passes the values to the feature that keeps them, which validates them. A null or empty value clears a field. Needs members.manage and the permission of the feature.
+        Passes the values to the feature that keeps them, which validates them. A null or empty value clears a field. Needs members.all.manage and the permission of the feature.
       requestBody:
         required: true
         content:
@@ -744,7 +744,7 @@ components:
     MembersForbiddenOrNotPermitted:
       description: >-
         The Origin header is missing or foreign (ADR 030), or the user
-        lacks the permission members.view or members.manage, as the operation says.
+        lacks the permission members.view or members.all.manage, as the operation says.
       content:
         application/problem+json:
           schema:

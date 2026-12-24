@@ -48,7 +48,7 @@ use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
  * a request includes choosing among the members without an account,
  * creating a member, and linking an existing one to the new account, so
  * the caller who may handle requests is lent members.view,
- * members.create, and members.manage, and access.users.view to check the
+ * members.create, and members.all.manage, and access.users.view to check the
  * new account when linking, for exactly these steps (ADR 027).
  */
 final readonly class MembersRegistrationMemberships implements Memberships
@@ -122,7 +122,7 @@ final readonly class MembersRegistrationMemberships implements Memberships
     {
         $linked = $this->security->delegate(
             RegistrationPermission::Manage,
-            [MembersPermission::View, MembersPermission::Manage, AccessPermission::ViewUsers],
+            [MembersPermission::View, MembersPermission::AllManage, AccessPermission::ViewUsers],
             fn (): ?LinkMemberFailure => $this->link($memberId, $accountId),
         );
 

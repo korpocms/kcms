@@ -68,7 +68,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Members, their status history, and the membership statuses (PRD 005).
- * Reading needs members.view, changing members.manage, and copying the
+ * Reading needs members.view, changing members.all.manage, and copying the
  * contacts of all members members.contacts.sync.
  */
 final class MembersFacade
@@ -152,7 +152,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function saveMemberFields(string $memberId, string $groupKey, array $values): FieldGroupView|SaveMemberFieldsFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new SaveMemberFieldsDenied($denied->principalIsAnonymous);
         }
@@ -455,7 +455,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function saveDates(string $memberId, ?string $leftAt, ?string $diedAt): MemberDetails|SaveDatesFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new SaveDatesDenied($denied->principalIsAnonymous);
         }
@@ -507,7 +507,7 @@ final class MembersFacade
 
     /**
      * The accounts a member can be linked to, each with the member it is
-     * linked to. Needs members.manage and whatever the account directory
+     * linked to. Needs members.all.manage and whatever the account directory
      * needs.
      *
      * @return AccountChoicesFailure|list<AccountChoice>
@@ -515,7 +515,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function accountChoices(): AccountChoicesFailure|array
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new AccountChoicesDenied($denied->principalIsAnonymous);
         }
@@ -551,7 +551,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function linkAccount(string $memberId, ?string $accountId): LinkAccountFailure|MemberDetails
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new LinkAccountDenied($denied->principalIsAnonymous);
         }
@@ -686,14 +686,14 @@ final class MembersFacade
             array_map(self::addressView(...), $data->addresses),
             array_map(static fn (StatusChange $change): StatusHistoryEntry => new StatusHistoryEntry($names[$change->statusId] ?? '', $change->since), $changes),
             null !== $data->photoType,
-            $principal->holds($isOwn ? MembersPermission::OwnManage : MembersPermission::Manage),
+            $principal->holds($isOwn ? MembersPermission::OwnManage : MembersPermission::AllManage),
         );
     }
 
     /**
      * Saves the profile data of a member: Spitzname, birth, Vita, contact
      * data, and up to four addresses. The own member needs
-     * members.own.manage, any other members.manage.
+     * members.own.manage, any other members.all.manage.
      *
      * @param list<AddressView> $addresses
      */
@@ -783,7 +783,7 @@ final class MembersFacade
     /**
      * Replaces the member's photo with a JPEG, PNG, or WebP image given in
      * base64. The own member needs members.own.manage, any other
-     * members.manage.
+     * members.all.manage.
      */
     #[\NoDiscard]
     public function savePhoto(string $memberId, string $base64): ?SavePhotoFailure
@@ -811,7 +811,7 @@ final class MembersFacade
 
     /**
      * Removes the member's photo. The own member needs members.own.manage,
-     * any other members.manage.
+     * any other members.all.manage.
      */
     #[\NoDiscard]
     public function removePhoto(string $memberId): ?RemovePhotoFailure
@@ -896,7 +896,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function saveMember(?string $id, string $firstName, string $lastName, ?string $statusId = null, ?string $since = null): MemberDetails|SaveMemberFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new SaveMemberDenied($denied->principalIsAnonymous);
         }
@@ -940,7 +940,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function deleteMember(string $id): ?DeleteMemberFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new DeleteMemberDenied($denied->principalIsAnonymous);
         }
@@ -1115,7 +1115,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function saveStatus(?string $id, string $displayName): SaveStatusFailure|StatusView
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new SaveStatusDenied($denied->principalIsAnonymous);
         }
@@ -1141,7 +1141,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function reorderStatuses(array $ids): array|ReorderStatusesFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new ReorderStatusesDenied($denied->principalIsAnonymous);
         }
@@ -1162,7 +1162,7 @@ final class MembersFacade
     #[\NoDiscard]
     public function deleteStatus(string $id): ?DeleteStatusFailure
     {
-        $denied = $this->security->require(MembersPermission::Manage);
+        $denied = $this->security->require(MembersPermission::AllManage);
         if (null !== $denied) {
             return new DeleteStatusDenied($denied->principalIsAnonymous);
         }
@@ -1255,7 +1255,7 @@ final class MembersFacade
     {
         $own = in_array(self::OWN_MEMBER_GROUP.$memberId, $this->security->principal()->groupReferences, true);
 
-        return $own ? MembersPermission::OwnManage : MembersPermission::Manage;
+        return $own ? MembersPermission::OwnManage : MembersPermission::AllManage;
     }
 
     private static function addressView(Address $address): AddressView

@@ -80,7 +80,7 @@ final class BierfamilieFacadeTest extends TestCase
 
     public function testAnUnreachableDatabaseIsAFailure(): void
     {
-        $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-1', 'Karl'), new DirectoryMember('m-2', 'Kurt')]);
+        $facade = self::facade(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-1', 'Karl'), new DirectoryMember('m-2', 'Kurt')]);
 
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
         self::assertSame(LinksBetweenUnavailable::DatabaseFailed, $facade->linksBetween('2024-04-01', '2024-10-01'));
@@ -92,7 +92,7 @@ final class BierfamilieFacadeTest extends TestCase
 
     public function testAHiddenMemberIsUnknown(): void
     {
-        $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-2', 'Kurt')]);
+        $facade = self::facade(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], [new DirectoryMember('m-2', 'Kurt')]);
 
         self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
         self::assertSame(SetLeibburschRefused::UnknownMember, $facade->setLeibbursch('m-hidden', 'm-2', '2024-05-01'));
@@ -100,7 +100,7 @@ final class BierfamilieFacadeTest extends TestCase
 
     public function testTheFailuresOfTheMemberDirectoryAreThoseOfTheFacade(): void
     {
-        $facade = self::facade(['bierfamilie.manage', 'bierfamilie.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], MembersUnavailable::Failed);
+        $facade = self::facade(['bierfamilie.all.manage', 'bierfamilie.all.view', 'bierfamilie.own.manage', 'bierfamilie.own.view'], MembersUnavailable::Failed);
 
         self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-1'));
         self::assertSame(SetLeibburschRefused::MembersUnavailable, $facade->setLeibbursch('m-1', null, null));

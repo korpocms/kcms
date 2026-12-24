@@ -24,8 +24,8 @@ use Psr\Log\LoggerInterface;
  * The Bierfamilie of members: each member's Leibbursch, and the
  * Leibfüchse who named the member as theirs. Members are references to
  * the feature that owns them, which names them through the member
- * directory. Reading needs bierfamilie.view, changing the Leibbursch
- * bierfamilie.manage; for the caller's own member, bierfamilie.own.view
+ * directory. Reading needs bierfamilie.all.view, changing the Leibbursch
+ * bierfamilie.all.manage; for the caller's own member, bierfamilie.own.view
  * and bierfamilie.own.manage suffice. Links to members the directory
  * does not name are left out, like missing ones (ADR 039).
  */
@@ -48,7 +48,7 @@ final class BierfamilieFacade
     #[\NoDiscard]
     public function profile(string $memberRef): BierfamilieView|ProfileFailure
     {
-        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnView, BierfamiliePermission::View));
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnView, BierfamiliePermission::AllView));
         if (null !== $denied) {
             return new ProfileDenied($denied->principalIsAnonymous);
         }
@@ -77,7 +77,7 @@ final class BierfamilieFacade
     #[\NoDiscard]
     public function setLeibbursch(string $memberRef, ?string $leibburschRef, ?string $since): BierfamilieView|SetLeibburschFailure
     {
-        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::Manage));
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::AllManage));
         if (null !== $denied) {
             return new SetLeibburschDenied($denied->principalIsAnonymous);
         }
@@ -121,7 +121,7 @@ final class BierfamilieFacade
 
     /**
      * The members that can be chosen as Leibbursch. Needs
-     * bierfamilie.own.manage, which bierfamilie.manage includes, and
+     * bierfamilie.own.manage, which bierfamilie.all.manage includes, and
      * whatever the member directory needs.
      *
      * @return ChoicesFailure|list<LeibburschChoice>
@@ -150,7 +150,7 @@ final class BierfamilieFacade
     /**
      * The links that began from from to before to, each YYYY-MM-DD,
      * oldest first, such as for a timeline of the association. Needs
-     * bierfamilie.view. Links to members the directory does not name are
+     * bierfamilie.all.view. Links to members the directory does not name are
      * left out (ADR 039).
      *
      * @return LinksBetweenFailure|list<LinkView>
@@ -158,7 +158,7 @@ final class BierfamilieFacade
     #[\NoDiscard]
     public function linksBetween(string $from, string $to): array|LinksBetweenFailure
     {
-        $denied = $this->security->require(BierfamiliePermission::View);
+        $denied = $this->security->require(BierfamiliePermission::AllView);
         if (null !== $denied) {
             return new LinksBetweenDenied($denied->principalIsAnonymous);
         }
@@ -189,12 +189,12 @@ final class BierfamilieFacade
 
     /**
      * Removes a deleted member from every Bierfamilie: their Leibfüchse
-     * then have no Leibbursch. Needs bierfamilie.manage.
+     * then have no Leibbursch. Needs bierfamilie.all.manage.
      */
     #[\NoDiscard]
     public function forgetMember(string $memberRef): ?ForgetMemberFailure
     {
-        $denied = $this->security->require(BierfamiliePermission::Manage);
+        $denied = $this->security->require(BierfamiliePermission::AllManage);
         if (null !== $denied) {
             return new ForgetMemberDenied($denied->principalIsAnonymous);
         }
@@ -235,7 +235,7 @@ final class BierfamilieFacade
         return new BierfamilieView(
             $leibbursch,
             $leibfuechse,
-            $principal->holds(OwnMember::required($principal, $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::Manage)),
+            $principal->holds(OwnMember::required($principal, $memberRef, BierfamiliePermission::OwnManage, BierfamiliePermission::AllManage)),
         );
     }
 

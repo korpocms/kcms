@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the Bierfamilie section of a member's profile.
-     * @description The member's Leibbursch, the Leibfüchse who named the member as their Leibbursch, and whether the caller may change the Leibbursch. Needs bierfamilie.view, or bierfamilie.own.view for the caller's own member; without it the caller does not see the section.
+     * @description The member's Leibbursch, the Leibfüchse who named the member as their Leibbursch, and whether the caller may change the Leibbursch. Needs bierfamilie.all.view, or bierfamilie.own.view for the caller's own member; without it the caller does not see the section.
      */
     readonly post: operations["v1/bierfamilie.profile.get"];
     readonly delete?: never;
@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Set or remove a member's Leibbursch.
-     * @description Links the member to a Leibbursch since a date, or removes the link when leibburschId is null. Needs bierfamilie.manage, or bierfamilie.own.manage for the caller's own member.
+     * @description Links the member to a Leibbursch since a date, or removes the link when leibburschId is null. Needs bierfamilie.all.manage, or bierfamilie.own.manage for the caller's own member.
      */
     readonly post: operations["v1/bierfamilie.leibbursch.set"];
     readonly delete?: never;
@@ -52,7 +52,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the members to choose as Leibbursch.
-     * @description Every member with a display name. Needs bierfamilie.manage or bierfamilie.own.manage.
+     * @description Every member with a display name. Needs bierfamilie.all.manage or bierfamilie.own.manage.
      */
     readonly post: operations["v1/bierfamilie.choices.list"];
     readonly delete?: never;
@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the Leibbursch links that began in a range.
-     * @description Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.view.
+     * @description Every link of a Leibfux to a Leibbursch that began from from to before to, oldest first, such as for the timeline of the start page. Links to members the caller may not see are left out. Needs bierfamilie.all.view.
      */
     readonly post: operations["v1/bierfamilie.links.list"];
     readonly delete?: never;

@@ -2,8 +2,8 @@
 
 /** The permissions of the notfallkontakte feature (ADR 027). */
 export const NotfallkontaktePermission = {
-  View: "notfallkontakte.view",
-  Manage: "notfallkontakte.manage",
+  AllView: "notfallkontakte.all.view",
+  AllManage: "notfallkontakte.all.manage",
   OwnView: "notfallkontakte.own.view",
   OwnManage: "notfallkontakte.own.manage",
 } as const;
@@ -13,8 +13,8 @@ export type NotfallkontaktePermission =
 
 /** Whether every principal holds a permission (ADR 027). */
 export const notfallkontaktePermissionIsAlwaysGranted = {
-  "notfallkontakte.view": false,
-  "notfallkontakte.manage": false,
+  "notfallkontakte.all.view": false,
+  "notfallkontakte.all.manage": false,
   "notfallkontakte.own.view": true,
   "notfallkontakte.own.manage": true,
 } as const satisfies Record<NotfallkontaktePermission, boolean>;

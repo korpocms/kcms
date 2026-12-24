@@ -22,7 +22,7 @@ use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Psr\Log\NullLogger;
 
 /**
- * Deleting a member with only members.manage deletes what Bierfamilie
+ * Deleting a member with only members.all.manage deletes what Bierfamilie
  * and Notfallkontakte keep about the member, through the deletion
  * listeners of the app workflows. The test removes the rows it creates.
  *
@@ -55,7 +55,7 @@ final class MemberDeletionTest extends DatabaseTestCase
     public function testDeletingAMemberDeletesItsBierfamilieAndEmergencyContacts(): void
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), [], null, null, [
             new BierfamilieMemberDeletion(new BierfamilieFacade($this->persistence, $security, new NullLogger(), new MembersBierfamilieDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()), $security)), $security),
             new NotfallkontakteMemberDeletion(new NotfallkontakteFacade($this->persistence, $security, new NullLogger(), new MembersNotfallkontakteDirectory(new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger()))), $security),
@@ -98,7 +98,7 @@ final class MemberDeletionTest extends DatabaseTestCase
     {
         $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), photoDirectory: $directory);
         $member = $members->saveMember(null, 'Paula', 'Test', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);

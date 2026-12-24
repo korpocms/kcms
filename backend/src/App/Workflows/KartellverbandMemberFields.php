@@ -33,8 +33,8 @@ use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
  * The KV number of the Kartellverband feature as a field of the member's
  * data record in the management area (ADR 036). Whoever may view or
  * manage members may view or manage their KV numbers too, so members.view
- * lends kartellverband.view and members.manage lends
- * kartellverband.manage. The texts of the field and of its rejections
+ * lends kartellverband.all.view and members.all.manage lends
+ * kartellverband.all.manage. The texts of the field and of its rejections
  * live here only: the Kartellverband feature returns why it refused a
  * number, not how to say it.
  */
@@ -57,7 +57,7 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
     #[\NoDiscard]
     public function group(string $memberRef): GroupFailure|MemberFieldGroup
     {
-        $kv = $this->security->delegate(MembersPermission::View, [KartellverbandPermission::View], fn (): KvNumberFailure|KvNumberView => $this->kartellverband->kvNumber($memberRef));
+        $kv = $this->security->delegate(MembersPermission::View, [KartellverbandPermission::AllView], fn (): KvNumberFailure|KvNumberView => $this->kartellverband->kvNumber($memberRef));
         if ($kv instanceof DelegateFailure || $kv instanceof KvNumberFailure) {
             return match (true) {
                 $kv instanceof DelegateFailure => new GroupDenied($kv->principalIsAnonymous),
@@ -79,7 +79,7 @@ final readonly class KartellverbandMemberFields implements MemberFieldProvider
     #[\NoDiscard]
     public function save(string $memberRef, array $values): ?SaveMemberFieldsFailure
     {
-        $kv = $this->security->delegate(MembersPermission::Manage, [KartellverbandPermission::Manage], fn (): KvNumberView|SetKvNumberFailure => $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null));
+        $kv = $this->security->delegate(MembersPermission::AllManage, [KartellverbandPermission::AllManage], fn (): KvNumberView|SetKvNumberFailure => $this->kartellverband->setKvNumber($memberRef, $values[self::KV_NUMBER] ?? null));
         if ($kv instanceof DelegateFailure || $kv instanceof SetKvNumberFailure) {
             return match (true) {
                 $kv instanceof DelegateFailure => new SaveFieldsDenied($kv->principalIsAnonymous),

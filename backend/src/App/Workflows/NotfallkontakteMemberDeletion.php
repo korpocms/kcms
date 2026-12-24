@@ -17,7 +17,7 @@ use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 
 /**
  * Removes the emergency contacts of a deleted member. Deleting a member
- * needs members.manage, which lends notfallkontakte.manage for this step.
+ * needs members.all.manage, which lends notfallkontakte.all.manage for this step.
  */
 final readonly class NotfallkontakteMemberDeletion implements MemberDeletionListener
 {
@@ -29,7 +29,7 @@ final readonly class NotfallkontakteMemberDeletion implements MemberDeletionList
     #[\NoDiscard]
     public function memberDeleted(string $memberRef): ?MemberDeletedFailure
     {
-        $failure = $this->security->delegate(MembersPermission::Manage, [NotfallkontaktePermission::Manage], fn (): ?ForgetMemberFailure => $this->notfallkontakte->forgetMember($memberRef));
+        $failure = $this->security->delegate(MembersPermission::AllManage, [NotfallkontaktePermission::AllManage], fn (): ?ForgetMemberFailure => $this->notfallkontakte->forgetMember($memberRef));
 
         return match (true) {
             null === $failure => null,

@@ -17,6 +17,6 @@ export type BierfamilieGateway = {
     since: string | null,
   ): Promise<LeibburschSaveOutcome>;
   choices(): Promise<readonly LeibburschChoice[]>;
-  /** The links that began from from to before to; none without bierfamilie.view. */
+  /** The links that began from from to before to; none without bierfamilie.all.view. */
   links(from: string, to: string): Promise<readonly LeibLink[]>;
 };

@@ -13,8 +13,8 @@ use Kcms\Core\Security\PublicApi\Permission;
  */
 enum KartellverbandPermission: string implements Permission
 {
-    case View = 'kartellverband.view';
-    case Manage = 'kartellverband.manage';
+    case AllView = 'kartellverband.all.view';
+    case AllManage = 'kartellverband.all.manage';
     case OwnView = 'kartellverband.own.view';
     case OwnManage = 'kartellverband.own.manage';
 
@@ -45,8 +45,8 @@ enum KartellverbandPermission: string implements Permission
     public function label(): string
     {
         return match ($this) {
-            self::View => 'KV-Daten ansehen',
-            self::Manage => 'KV-Daten bearbeiten',
+            self::AllView => 'KV-Daten ansehen',
+            self::AllManage => 'KV-Daten bearbeiten',
             self::OwnView => 'Eigene KV-Daten ansehen',
             self::OwnManage => 'Eigene KV-Daten bearbeiten',
         };
@@ -58,8 +58,8 @@ enum KartellverbandPermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Die Kartellverbands-Angaben der Mitglieder ansehen.',
-            self::Manage => 'Die Kartellverbands-Angaben der Mitglieder ändern.',
+            self::AllView => 'Die Kartellverbands-Angaben der Mitglieder ansehen.',
+            self::AllManage => 'Die Kartellverbands-Angaben der Mitglieder ändern.',
             self::OwnView => 'Die eigenen Kartellverbands-Angaben sehen.',
             self::OwnManage => 'Die eigenen Kartellverbands-Angaben ändern.',
         };
@@ -81,8 +81,8 @@ enum KartellverbandPermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::View => [self::OwnView],
-            self::Manage => [self::View, self::OwnManage, self::OwnView],
+            self::AllView => [self::OwnView],
+            self::AllManage => [self::AllView, self::OwnManage, self::OwnView],
             self::OwnManage => [self::OwnView],
             default => [],
         };

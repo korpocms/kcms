@@ -71,7 +71,7 @@ final class NotfallkontakteFacadeTest extends TestCase
 
     public function testAnUnreachableDatabaseIsAFailure(): void
     {
-        $facade = self::facade([NotfallkontaktePermission::View->value, NotfallkontaktePermission::Manage->value]);
+        $facade = self::facade([NotfallkontaktePermission::AllView->value, NotfallkontaktePermission::AllManage->value]);
 
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));
         self::assertSame(SaveContactsRefused::DatabaseFailed, $facade->saveContacts('m-1', [new ContactInput(null, 'Anna', null, null, null)]));
@@ -80,7 +80,7 @@ final class NotfallkontakteFacadeTest extends TestCase
 
     public function testAHiddenMemberIsUnknown(): void
     {
-        $facade = self::facade([NotfallkontaktePermission::View->value, NotfallkontaktePermission::Manage->value]);
+        $facade = self::facade([NotfallkontaktePermission::AllView->value, NotfallkontaktePermission::AllManage->value]);
 
         self::assertSame(ProfileRefused::UnknownMember, $facade->profile('m-hidden'));
         self::assertSame(ProfileUnavailable::MembersUnavailable, $facade->profile('m-broken'));

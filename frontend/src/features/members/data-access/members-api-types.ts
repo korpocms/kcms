@@ -72,7 +72,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Set the days a member left and died.
-     * @description Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.manage.
+     * @description Sets both days; null clears one. From those days on the member no longer counts as a member. Needs members.all.manage.
      */
     readonly post: operations["v1/members.dates.save"];
     readonly delete?: never;
@@ -132,7 +132,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save a member's profile data.
-     * @description Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.manage. Returns the whole profile.
+     * @description Saves the Spitzname, birth, Vita (Markdown), contact data, and up to four addresses of a member, replacing the previous values; empty texts clear a field. The own member needs members.own.manage, any other members.all.manage. Returns the whole profile.
      */
     readonly post: operations["v1/members.profile.save"];
     readonly delete?: never;
@@ -172,7 +172,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Replace the photo of a member.
-     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.manage.
+     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
      */
     readonly post: operations["v1/members.photo.save"];
     readonly delete?: never;
@@ -192,7 +192,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Remove the photo of a member.
-     * @description The own member needs members.own.manage, any other members.manage.
+     * @description The own member needs members.own.manage, any other members.all.manage.
      */
     readonly post: operations["v1/members.photo.remove"];
     readonly delete?: never;
@@ -212,7 +212,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a member.
-     * @description Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.manage.
+     * @description Creates a member with its first status when id is null, otherwise changes the names of the member and ignores status. Needs members.all.manage.
      */
     readonly post: operations["v1/members.save"];
     readonly delete?: never;
@@ -232,7 +232,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Delete a member.
-     * @description Deletes the member and its status changes. Needs members.manage. The account of the member must not be left without one unless it is an administrator or blocked.
+     * @description Deletes the member and its status changes. Needs members.all.manage. The account of the member must not be left without one unless it is an administrator or blocked.
      */
     readonly post: operations["v1/members.delete"];
     readonly delete?: never;
@@ -252,7 +252,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Record a status change.
-     * @description Records that the member has the status from the given date on. A change on the same date is replaced. Needs members.statusChanges.manage, which members.manage does not include.
+     * @description Records that the member has the status from the given date on. A change on the same date is replaced. Needs members.statusChanges.manage, which members.all.manage does not include.
      */
     readonly post: operations["v1/members.statusChanges.add"];
     readonly delete?: never;
@@ -312,7 +312,7 @@ export interface paths {
     readonly put?: never;
     /**
      * List the accounts a member can be linked to.
-     * @description Every account, each with the member it is linked to. Needs members.manage and access.users.view.
+     * @description Every account, each with the member it is linked to. Needs members.all.manage and access.users.view.
      */
     readonly post: operations["v1/members.accounts.list"];
     readonly delete?: never;
@@ -332,7 +332,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Link an account to a member.
-     * @description Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.manage and access.users.view.
+     * @description Links the account to the member, or removes the link with null. An account belongs to at most one member. Needs members.all.manage and access.users.view.
      */
     readonly post: operations["v1/members.account.set"];
     readonly delete?: never;
@@ -392,7 +392,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Create or change a status.
-     * @description Creates a status at the end of the order when id is null, otherwise changes it. Needs members.manage.
+     * @description Creates a status at the end of the order when id is null, otherwise changes it. Needs members.all.manage.
      */
     readonly post: operations["v1/members.statuses.save"];
     readonly delete?: never;
@@ -412,7 +412,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Delete a status.
-     * @description Deletes a status that no status change uses. Needs members.manage.
+     * @description Deletes a status that no status change uses. Needs members.all.manage.
      */
     readonly post: operations["v1/members.statuses.delete"];
     readonly delete?: never;
@@ -432,7 +432,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Order the statuses.
-     * @description Puts the statuses in the order of the IDs. IDs of statuses that do not exist are ignored; statuses left out keep their place after the listed ones. Needs members.manage.
+     * @description Puts the statuses in the order of the IDs. IDs of statuses that do not exist are ignored; statuses left out keep their place after the listed ones. Needs members.all.manage.
      */
     readonly post: operations["v1/members.statuses.reorder"];
     readonly delete?: never;
@@ -472,7 +472,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save the fields of one group.
-     * @description Passes the values to the feature that keeps them, which validates them. A null or empty value clears a field. Needs members.manage and the permission of the feature.
+     * @description Passes the values to the feature that keeps them, which validates them. A null or empty value clears a field. Needs members.all.manage and the permission of the feature.
      */
     readonly post: operations["v1/members.fields.save"];
     readonly delete?: never;
@@ -840,7 +840,7 @@ export interface components {
         readonly "application/problem+json": components["schemas"]["ProblemDetails"];
       };
     };
-    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission members.view or members.manage, as the operation says. */
+    /** @description The Origin header is missing or foreign (ADR 030), or the user lacks the permission members.view or members.all.manage, as the operation says. */
     readonly MembersForbiddenOrNotPermitted: {
       headers: {
         readonly [name: string]: unknown;

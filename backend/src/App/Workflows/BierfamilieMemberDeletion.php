@@ -17,7 +17,7 @@ use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 
 /**
  * Removes a deleted member from every Bierfamilie. Deleting a member
- * needs members.manage, which lends bierfamilie.manage for this step.
+ * needs members.all.manage, which lends bierfamilie.all.manage for this step.
  */
 final readonly class BierfamilieMemberDeletion implements MemberDeletionListener
 {
@@ -29,7 +29,7 @@ final readonly class BierfamilieMemberDeletion implements MemberDeletionListener
     #[\NoDiscard]
     public function memberDeleted(string $memberRef): ?MemberDeletedFailure
     {
-        $failure = $this->security->delegate(MembersPermission::Manage, [BierfamiliePermission::Manage], fn (): ?ForgetMemberFailure => $this->bierfamilie->forgetMember($memberRef));
+        $failure = $this->security->delegate(MembersPermission::AllManage, [BierfamiliePermission::AllManage], fn (): ?ForgetMemberFailure => $this->bierfamilie->forgetMember($memberRef));
 
         return match (true) {
             null === $failure => null,

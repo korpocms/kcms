@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
 /**
  * The members' numbers in the Kartellverband (PRD 005). Members are
  * references to the feature that owns them. Reading needs
- * kartellverband.view, changing kartellverband.manage; for the caller's
+ * kartellverband.all.view, changing kartellverband.all.manage; for the caller's
  * own member, kartellverband.own.view and kartellverband.own.manage
  * suffice.
  */
@@ -39,7 +39,7 @@ final class KartellverbandFacade
     #[\NoDiscard]
     public function kvNumber(string $memberRef): KvNumberFailure|KvNumberView
     {
-        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::AllView));
         if (null !== $denied) {
             return new KvNumberDenied($denied->principalIsAnonymous);
         }
@@ -56,7 +56,7 @@ final class KartellverbandFacade
     public function profile(string $memberRef): KvProfileView|ProfileFailure
     {
         $principal = $this->security->principal();
-        $denied = $this->security->require(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::View));
+        $denied = $this->security->require(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnView, KartellverbandPermission::AllView));
         if (null !== $denied) {
             return new ProfileDenied($denied->principalIsAnonymous);
         }
@@ -67,7 +67,7 @@ final class KartellverbandFacade
 
         return new KvProfileView(
             $view,
-            $principal->holds(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage)),
+            $principal->holds(OwnMember::required($principal, $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::AllManage)),
         );
     }
 
@@ -77,7 +77,7 @@ final class KartellverbandFacade
     #[\NoDiscard]
     public function setKvNumber(string $memberRef, ?string $kvNumber): KvNumberView|SetKvNumberFailure
     {
-        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::Manage));
+        $denied = $this->security->require(OwnMember::required($this->security->principal(), $memberRef, KartellverbandPermission::OwnManage, KartellverbandPermission::AllManage));
         if (null !== $denied) {
             return new SetKvNumberDenied($denied->principalIsAnonymous);
         }

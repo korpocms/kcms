@@ -149,7 +149,7 @@ grants implements in its `PublicApi`, and `app` collects:
     status is not deleted, so no grant outlives its group. The `app`
     listener calls `revokeAll` on the deleted status's
     group, lending the granting feature's manage permission under
-    `members.manage`.
+    `members.all.manage`.
 
 ### Locked groups: `GroupLock`
 
@@ -178,8 +178,15 @@ caller, without asking the feature that owns members.
 -   A feature names these permissions `<feature>.own.view` and
     `<feature>.own.manage`, so statuses can allow one section of the
     own profile and not another. The permission for every member implies
-    the own one (ADR 027), for example `kartellverband.manage` implies
-    `kartellverband.own.manage`.
+    the own one (ADR 027), for example `kartellverband.all.manage`
+    implies `kartellverband.own.manage`.
+-   **Scope in the name:** whenever an action has an own variant, both
+    variants name their scope, `<feature>.all.<action>` and
+    `<feature>.own.<action>`, so no name means "all" silently. An action
+    without an own variant keeps the plain `<feature>.<action>`, such as
+    `members.view` or `events.manage`. The action is always the last
+    segment, as in every permission name. The same holds for data owned
+    by the caller in other ways, such as photos they uploaded.
 
 ### Profile sections
 
@@ -228,7 +235,7 @@ describe their fields:
     storage and validation and checks its own permission again.
 -   Whoever may view or manage members may view or manage their fields.
     The `app` provider lends the feature's view permission under
-    `members.view` and its manage permission under `members.manage`
+    `members.view` and its manage permission under `members.all.manage`
     (ADR 027, Delegation in workflows). A feature's own permissions
     still let a group, such as a KV-Wart position, edit just that
     data.
@@ -238,7 +245,7 @@ describe their fields:
 -   The feature that owns members also declares the extension port
     `MemberDeletionListener`. After a member is deleted, the `app`
     listeners delete what other features keep about the member, lending
-    each feature's manage permission under `members.manage`. A failing
+    each feature's manage permission under `members.all.manage`. A failing
     listener is logged; the member stays deleted.
 
 ## Rationale
@@ -328,6 +335,10 @@ deleting a group removes the rest through `revokeAll`.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Name the scope of       Project stakeholders
+                          every permission with
+                          an own variant:
+                          `.all.` and `.own.`
   2026-12-22              Record the signatures   Project stakeholders
                           of `GroupDirectory` and
                           `GroupGrants`; a failing

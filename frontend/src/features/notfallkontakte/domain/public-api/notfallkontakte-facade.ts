@@ -35,7 +35,7 @@ export type ContactsProfileView = {
 
 /**
  * The section, or that the caller may not see it, such as another
- * member's contacts without notfallkontakte.view.
+ * member's contacts without notfallkontakte.all.view.
  */
 export type ContactsProfileResult =
   | { readonly kind: "visible"; readonly profile: ContactsProfileView }

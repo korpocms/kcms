@@ -3,7 +3,7 @@
 /** The permissions of the members feature (ADR 027). */
 export const MembersPermission = {
   View: "members.view",
-  Manage: "members.manage",
+  AllManage: "members.all.manage",
   Create: "members.create",
   ManageStatusChanges: "members.statusChanges.manage",
   OwnManage: "members.own.manage",
@@ -16,7 +16,7 @@ export type MembersPermission =
 /** Whether every principal holds a permission (ADR 027). */
 export const membersPermissionIsAlwaysGranted = {
   "members.view": false,
-  "members.manage": false,
+  "members.all.manage": false,
   "members.create": false,
   "members.statusChanges.manage": false,
   "members.own.manage": false,

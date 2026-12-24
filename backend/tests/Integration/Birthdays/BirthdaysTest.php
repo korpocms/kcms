@@ -36,7 +36,7 @@ final class BirthdaysTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
-        $members = $this->members(Principal::user(TestUserReference::of('u-admin'), ['members.manage']));
+        $members = $this->members(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
         foreach ([['Otto', '1946-06-01'], ['Max', '1980-06-01'], ['Gerd', '1945-06-01']] as [$name, $birthDate]) {
             $member = $members->saveMember(null, $name, 'Geburtstag', $this->testStatus(), '2000-01-01');
             self::assertInstanceOf(MemberDetails::class, $member);

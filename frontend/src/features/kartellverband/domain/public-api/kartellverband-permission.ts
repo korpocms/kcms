@@ -2,8 +2,8 @@
 
 /** The permissions of the kartellverband feature (ADR 027). */
 export const KartellverbandPermission = {
-  View: "kartellverband.view",
-  Manage: "kartellverband.manage",
+  AllView: "kartellverband.all.view",
+  AllManage: "kartellverband.all.manage",
   OwnView: "kartellverband.own.view",
   OwnManage: "kartellverband.own.manage",
 } as const;
@@ -13,8 +13,8 @@ export type KartellverbandPermission =
 
 /** Whether every principal holds a permission (ADR 027). */
 export const kartellverbandPermissionIsAlwaysGranted = {
-  "kartellverband.view": false,
-  "kartellverband.manage": false,
+  "kartellverband.all.view": false,
+  "kartellverband.all.manage": false,
   "kartellverband.own.view": false,
   "kartellverband.own.manage": false,
 } as const satisfies Record<KartellverbandPermission, boolean>;

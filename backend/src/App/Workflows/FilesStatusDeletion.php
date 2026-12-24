@@ -15,7 +15,7 @@ use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 
 /**
  * Revokes every Dateiablage grant to a deleted status (ADR 036,
- * ADR 040). Deleting a status needs members.manage, which lends
+ * ADR 040). Deleting a status needs members.all.manage, which lends
  * files.manage for this step. It runs in the transaction of the
  * deletion: a failure rolls the deletion back.
  */
@@ -29,7 +29,7 @@ final readonly class FilesStatusDeletion implements StatusDeletionListener
     #[\NoDiscard]
     public function statusDeleted(string $statusId): ?StatusDeletedFailure
     {
-        $failure = $this->security->delegate(MembersPermission::Manage, [FilesPermission::Manage], fn (): ?RevokeAllFailure => $this->files->revokeAll('members.status:'.$statusId));
+        $failure = $this->security->delegate(MembersPermission::AllManage, [FilesPermission::Manage], fn (): ?RevokeAllFailure => $this->files->revokeAll('members.status:'.$statusId));
 
         return match (true) {
             null === $failure => null,

@@ -411,7 +411,7 @@ final class ContactsSyncTest extends DatabaseTestCase
     private function members(): MembersFacade
     {
         $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.view', 'members.manage']));
+        $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.view', 'members.all.manage']));
 
         return new MembersFacade($this->persistence, $this->kernel()->clock(), $security, new NullLogger());
     }

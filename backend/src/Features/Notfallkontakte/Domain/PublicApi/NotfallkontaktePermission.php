@@ -13,8 +13,8 @@ use Kcms\Core\Security\PublicApi\Permission;
  */
 enum NotfallkontaktePermission: string implements Permission
 {
-    case View = 'notfallkontakte.view';
-    case Manage = 'notfallkontakte.manage';
+    case AllView = 'notfallkontakte.all.view';
+    case AllManage = 'notfallkontakte.all.manage';
     case OwnView = 'notfallkontakte.own.view';
     case OwnManage = 'notfallkontakte.own.manage';
 
@@ -48,8 +48,8 @@ enum NotfallkontaktePermission: string implements Permission
     public function label(): string
     {
         return match ($this) {
-            self::View => 'Notfallkontakte ansehen',
-            self::Manage => 'Notfallkontakte bearbeiten',
+            self::AllView => 'Notfallkontakte ansehen',
+            self::AllManage => 'Notfallkontakte bearbeiten',
             self::OwnView => 'Eigene Notfallkontakte ansehen',
             self::OwnManage => 'Eigene Notfallkontakte bearbeiten',
         };
@@ -61,8 +61,8 @@ enum NotfallkontaktePermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Die Notfallkontakte der Mitglieder ansehen.',
-            self::Manage => 'Die Notfallkontakte der Mitglieder ändern.',
+            self::AllView => 'Die Notfallkontakte der Mitglieder ansehen.',
+            self::AllManage => 'Die Notfallkontakte der Mitglieder ändern.',
             self::OwnView => 'Die eigenen Notfallkontakte sehen.',
             self::OwnManage => 'Die eigenen Notfallkontakte ändern.',
         };
@@ -84,8 +84,8 @@ enum NotfallkontaktePermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::View => [self::OwnView],
-            self::Manage => [self::View, self::OwnManage, self::OwnView],
+            self::AllView => [self::OwnView],
+            self::AllManage => [self::AllView, self::OwnManage, self::OwnView],
             self::OwnManage => [self::OwnView],
             default => [],
         };

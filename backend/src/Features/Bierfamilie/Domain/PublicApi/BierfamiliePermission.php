@@ -13,8 +13,8 @@ use Kcms\Core\Security\PublicApi\Permission;
  */
 enum BierfamiliePermission: string implements Permission
 {
-    case View = 'bierfamilie.view';
-    case Manage = 'bierfamilie.manage';
+    case AllView = 'bierfamilie.all.view';
+    case AllManage = 'bierfamilie.all.manage';
     case OwnView = 'bierfamilie.own.view';
     case OwnManage = 'bierfamilie.own.manage';
 
@@ -45,8 +45,8 @@ enum BierfamiliePermission: string implements Permission
     public function label(): string
     {
         return match ($this) {
-            self::View => 'Bierfamilien ansehen',
-            self::Manage => 'Bierfamilien bearbeiten',
+            self::AllView => 'Bierfamilien ansehen',
+            self::AllManage => 'Bierfamilien bearbeiten',
             self::OwnView => 'Eigene Bierfamilie ansehen',
             self::OwnManage => 'Eigenen Leibbursch bearbeiten',
         };
@@ -58,8 +58,8 @@ enum BierfamiliePermission: string implements Permission
     public function description(): string
     {
         return match ($this) {
-            self::View => 'Leibbursch und Leibfüchse der Mitglieder ansehen.',
-            self::Manage => 'Den Leibbursch jedes Mitglieds eintragen, ändern oder entfernen.',
+            self::AllView => 'Leibbursch und Leibfüchse der Mitglieder ansehen.',
+            self::AllManage => 'Den Leibbursch jedes Mitglieds eintragen, ändern oder entfernen.',
             self::OwnView => 'Den eigenen Leibbursch und die eigenen Leibfüchse sehen.',
             self::OwnManage => 'Den eigenen Leibbursch eintragen, ändern oder entfernen.',
         };
@@ -81,8 +81,8 @@ enum BierfamiliePermission: string implements Permission
     public function implies(): array
     {
         return match ($this) {
-            self::View => [self::OwnView],
-            self::Manage => [self::View, self::OwnManage, self::OwnView],
+            self::AllView => [self::OwnView],
+            self::AllManage => [self::AllView, self::OwnManage, self::OwnView],
             self::OwnManage => [self::OwnView],
             default => [],
         };

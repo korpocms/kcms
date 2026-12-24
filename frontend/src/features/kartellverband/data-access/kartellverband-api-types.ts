@@ -12,7 +12,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Get the KV section of a member's profile.
-     * @description The member's KV number and whether the caller may change the number. Needs kartellverband.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
+     * @description The member's KV number and whether the caller may change the number. Needs kartellverband.all.view, or kartellverband.own.view for the caller's own member; without it the caller does not see the section.
      */
     readonly post: operations["v1/kartellverband.profile.get"];
     readonly delete?: never;
@@ -32,7 +32,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Save the KV number on a member's profile.
-     * @description Sets the member's KV number, or removes it when null or empty. Needs kartellverband.manage, or kartellverband.own.manage for the caller's own member.
+     * @description Sets the member's KV number, or removes it when null or empty. Needs kartellverband.all.manage, or kartellverband.own.manage for the caller's own member.
      */
     readonly post: operations["v1/kartellverband.profile.save"];
     readonly delete?: never;

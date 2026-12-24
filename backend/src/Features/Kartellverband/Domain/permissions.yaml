@@ -1,16 +1,16 @@
 # The permissions of the Kartellverband feature (ADR 027). npm run
 # api:generate turns this catalog into the PHP enum
 # KartellverbandPermission (ADR 029).
-View:
-  name: kartellverband.view
+AllView:
+  name: kartellverband.all.view
   label: KV-Daten ansehen
   description: Die Kartellverbands-Angaben der Mitglieder ansehen.
   implies: [OwnView]
-Manage:
-  name: kartellverband.manage
+AllManage:
+  name: kartellverband.all.manage
   label: KV-Daten bearbeiten
   description: Die Kartellverbands-Angaben der Mitglieder ändern.
-  implies: [View, OwnManage]
+  implies: [AllView, OwnManage]
 # The own member is the one linked to the caller's account (ADR 036).
 # Statuses grant these, so for example a Bursch keeps his KV number up to
 # date while a Fuchs does not see it yet.

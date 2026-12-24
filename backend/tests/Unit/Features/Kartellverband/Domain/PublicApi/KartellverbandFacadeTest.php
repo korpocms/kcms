@@ -68,7 +68,7 @@ final class KartellverbandFacadeTest extends TestCase
 
     public function testAnUnreachableDatabaseIsAFailure(): void
     {
-        $facade = self::facade([KartellverbandPermission::View->value, KartellverbandPermission::Manage->value]);
+        $facade = self::facade([KartellverbandPermission::AllView->value, KartellverbandPermission::AllManage->value]);
 
         self::assertSame(KvNumberUnavailable::DatabaseFailed, $facade->kvNumber('m-1'));
         self::assertSame(ProfileUnavailable::DatabaseFailed, $facade->profile('m-1'));

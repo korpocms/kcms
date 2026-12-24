@@ -122,7 +122,7 @@ final class ContactsTest extends DatabaseTestCase
 
     private function manager(): MembersFacade
     {
-        return $this->members(['members.view', 'members.manage']);
+        return $this->members(['members.view', 'members.all.manage']);
     }
 
     /**
