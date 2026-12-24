@@ -9,8 +9,9 @@ import type { ImageFitRole } from "./roles/image-fit-role.ts";
  * marks a decorative picture whose meaning stands next to it. With
  * onPress the picture is a button that alt names, such as one that opens
  * a photo large; with isTabStop false, Tab skips it, such as in a grid
- * whose arrow keys move between the pictures. It loads only when it
- * comes near the screen.
+ * whose arrow keys move between the pictures. isPressed makes the button
+ * a toggle that is on or off, such as one that selects a photo. It loads
+ * only when it comes near the screen.
  */
 export function AtomImage(props: {
   src: string;
@@ -18,6 +19,7 @@ export function AtomImage(props: {
   fit?: ImageFitRole;
   onPress?: () => void;
   isTabStop?: boolean;
+  isPressed?: boolean;
 }): ReactElement {
   const picture = (
     <img
@@ -36,6 +38,7 @@ export function AtomImage(props: {
       aria-label={props.alt}
       onPress={props.onPress}
       excludeFromTabOrder={props.isTabStop === false}
+      aria-pressed={props.isPressed}
     >
       {picture}
     </Button>

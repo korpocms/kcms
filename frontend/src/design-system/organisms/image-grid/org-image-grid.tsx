@@ -55,14 +55,15 @@ const placeholders = [0, 1, 2, 3, 4, 5] as const;
 /**
  * Pictures as square tiles in as many columns as fit, in groups in the
  * order given, or emptyText when no group has any. Pressing a tile calls
- * onOpen. With selection, every picture with a selectLabel has a
- * checkbox; the selected ones are framed. With loadingLabel, placeholder
- * tiles stand in for the pictures and read the label to assistive
- * technology.
+ * onOpen. With selection, the grid is in selection mode: every picture
+ * with a selectLabel has a checkbox, pressing it selects or deselects it
+ * instead of opening it, and the selected ones are framed. With
+ * loadingLabel, placeholder tiles stand in for the pictures and read the
+ * label to assistive technology.
  *
  * The grid is one stop of the Tab key: the arrow keys, Home, and End move
- * between the pictures, Enter opens one, and Space selects it.
- * keyboardHint says so to assistive technology.
+ * between the pictures, and Enter or Space presses one. keyboardHint says
+ * so to assistive technology.
  */
 export function OrgImageGrid(props: {
   label: string;
@@ -133,22 +134,6 @@ export function OrgImageGrid(props: {
     if (target !== undefined) {
       event.preventDefault();
       moveTo(target);
-      return;
-    }
-    const image = images[index];
-    if (
-      event.key === " " &&
-      selection !== undefined &&
-      image?.selectLabel !== undefined
-    ) {
-      // Space selects; without this, the picture's button would open it.
-      event.preventDefault();
-      event.stopPropagation();
-      selection.onChange(
-        selection.selectedIds.includes(id)
-          ? selection.selectedIds.filter((selected) => selected !== id)
-          : [...selection.selectedIds, id],
-      );
     }
   };
   const content = (
@@ -175,7 +160,7 @@ export function OrgImageGrid(props: {
           group={entry}
           label={props.label}
           onOpen={props.onOpen}
-          isSelectable={selection !== undefined}
+          selection={selection}
           activeId={current}
         />
       ))}
@@ -198,10 +183,16 @@ function Group(props: {
   group: ImageGridGroup;
   label: string;
   onOpen: (id: string) => void;
-  isSelectable: boolean;
+  selection:
+    | {
+        readonly selectedIds: readonly string[];
+        readonly onChange: (ids: readonly string[]) => void;
+      }
+    | undefined;
   activeId: string | undefined;
 }): ReactElement {
   const title = props.group.title;
+  const selection = props.selection;
   return (
     <div className={group}>
       {title !== undefined && (
@@ -214,12 +205,24 @@ function Group(props: {
       <ul className={tiles} aria-label={title ?? props.label}>
         {props.group.images.map((image) => (
           <li key={image.id} className={tile} data-image={image.id}>
-            <AtomImage
-              src={image.src}
-              alt={image.openLabel}
-              onPress={() => props.onOpen(image.id)}
-              isTabStop={image.id === props.activeId}
-            />
+            {selection === undefined || image.selectLabel === undefined ? (
+              <AtomImage
+                src={image.src}
+                alt={image.openLabel}
+                onPress={() => props.onOpen(image.id)}
+                isTabStop={image.id === props.activeId}
+              />
+            ) : (
+              <AtomImage
+                src={image.src}
+                alt={image.selectLabel}
+                onPress={() =>
+                  selection.onChange(toggled(selection.selectedIds, image.id))
+                }
+                isTabStop={image.id === props.activeId}
+                isPressed={selection.selectedIds.includes(image.id)}
+              />
+            )}
             {image.badge !== undefined && (
               <div className={badge}>
                 <AtomBadge
@@ -229,7 +232,7 @@ function Group(props: {
                 />
               </div>
             )}
-            {props.isSelectable && image.selectLabel !== undefined && (
+            {selection !== undefined && image.selectLabel !== undefined && (
               <SelectBox id={image.id} label={image.selectLabel} />
             )}
           </li>
@@ -247,6 +250,12 @@ function SelectBox(props: { id: string; label: string }): ReactNode {
       </CheckboxField>
     </div>
   );
+}
+
+function toggled(ids: readonly string[], id: string): readonly string[] {
+  return ids.includes(id)
+    ? ids.filter((selected) => selected !== id)
+    : [...ids, id];
 }
 
 /**

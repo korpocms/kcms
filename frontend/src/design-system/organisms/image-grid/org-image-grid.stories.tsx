@@ -125,8 +125,8 @@ export const Loading: Story = {
 };
 
 /**
- * One stop of the Tab key: the arrow keys move between the pictures and
- * Space selects the one in focus.
+ * In selection mode, one stop of the Tab key: the arrow keys move between
+ * the pictures and Space selects the one in focus.
  */
 export const Keyboard: Story = {
   args: {
@@ -143,16 +143,16 @@ export const Keyboard: Story = {
   },
   play: async ({ canvas }) => {
     const [first] = canvas.getAllByRole("button", {
-      name: "IMG_2041.jpg groß ansehen",
+      name: "IMG_2041.jpg auswählen",
     });
-    await userEvent.click(first);
     first.focus();
     await userEvent.keyboard("{ArrowRight}");
     const [second] = canvas.getAllByRole("button", {
-      name: "IMG_2042.jpg groß ansehen",
+      name: "IMG_2042.jpg auswählen",
     });
     await expect(second).toHaveFocus();
     await userEvent.keyboard(" ");
+    await expect(second).toHaveAttribute("aria-pressed", "true");
     const [checkbox] = canvas.getAllByRole("checkbox", {
       name: "IMG_2042.jpg auswählen",
     });
