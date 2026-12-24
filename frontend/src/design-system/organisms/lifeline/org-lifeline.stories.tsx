@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgLifeline } from "./org-lifeline.tsx";
+import { OrgFilterMenu } from "../filter-menu/org-filter-menu.tsx";
 
 const meta = {
   title: "Organisms/Lifeline",
@@ -46,25 +47,28 @@ const meta = {
         currentLabel: "aktuell",
       },
     ],
-    filter: {
-      label: "Filter",
-      only: "nur",
-      sections: [
-        {
-          kind: "multi",
-          id: "categories",
-          title: "Anzeigen",
-          selectedIds: ["status", "chargen"],
-          defaultIds: ["status", "chargen"],
-          options: [
-            { id: "status", label: "Status" },
-            { id: "chargen", label: "Chargen" },
-          ],
-          onChange: fn(),
-        },
-      ],
-      reset: { label: "Filter zurücksetzen", onReset: fn() },
-    },
+    filter: (
+      <OrgFilterMenu
+        label="Filter"
+        selectAll="Alle auswählen"
+        only="nur"
+        sections={[
+          {
+            kind: "multi",
+            id: "categories",
+            title: "Anzeigen",
+            selectedIds: ["status", "chargen"],
+            defaultIds: ["status", "chargen"],
+            options: [
+              { id: "status", label: "Status" },
+              { id: "chargen", label: "Chargen" },
+            ],
+            onChange: fn(),
+          },
+        ]}
+        reset={{ label: "Filter zurücksetzen", onReset: fn() }}
+      />
+    ),
   },
 } satisfies Meta<typeof OrgLifeline>;
 

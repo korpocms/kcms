@@ -24,14 +24,15 @@ import {
   OrgDataSection,
 } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import {
-  type ItemListFilter,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgForm } from "../../../../design-system/organisms/form/org-form.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { registrationMessages } from "../messages/registration-messages";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * A request in the list and the details, open or archived.
@@ -274,7 +275,7 @@ function requestList(
           }))}
           selectedId={selectedId(state)}
           onSelect={props.onSelect}
-          filter={requestsFilter(props, messages)}
+          filter={<OrgFilterMenu {...requestsFilter(props, messages)} />}
         />
       );
   }
@@ -626,12 +627,13 @@ function doneMessage(
   }
 }
 
-function requestsFilter(props: Props, messages: Messages): ItemListFilter {
+function requestsFilter(props: Props, messages: Messages): FilterMenuProps {
   const filter = props.state.filter;
   const shown = ["open", "archived"] as const;
   return {
     label: messages.filter,
     only: messages.onlyFilter,
+    selectAll: messages.selectAll,
     sections: [
       // Open and archived requests are two lists with their own actions
       // and order, so the list shows one of them, not both.

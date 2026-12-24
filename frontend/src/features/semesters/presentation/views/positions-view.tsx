@@ -2,7 +2,6 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
-import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { MolCheckboxField } from "../../../../design-system/molecules/checkbox-field/mol-checkbox-field.tsx";
@@ -16,7 +15,6 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
@@ -30,6 +28,10 @@ import {
   fieldError,
   toastState,
 } from "./semesters-view";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * The position list: loading, failed, empty, or the positions.
@@ -162,7 +164,7 @@ export function PositionsView(props: Props): ReactElement {
           }}
         />
       }
-      toolbar={<AtomFilterMenu {...positionFilter(props, messages)} />}
+      toolbar={<OrgFilterMenu {...positionFilter(props, messages)} />}
       content={
         <>
           {listNotice(props, messages)}
@@ -300,11 +302,12 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function positionFilter(props: Props, messages: Messages): ItemListFilter {
+function positionFilter(props: Props, messages: Messages): FilterMenuProps {
   const filter = props.state.filter;
   return {
     label: messages.common.filter,
     only: messages.common.onlyFilter,
+    selectAll: messages.common.selectAll,
     sections: [
       {
         kind: "multi",

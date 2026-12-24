@@ -25,6 +25,7 @@ export const membersMessages = defineCatalog({
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",
@@ -123,6 +124,7 @@ export const membersMessages = defineCatalog({
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       show: "Anzeigen",
     },
     members: {
@@ -226,6 +228,7 @@ export const membersMessages = defineCatalog({
       filter: "Filter",
       reset: "Filter zurücksetzen",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       show: "Zeigen",
       scopeMembers: "Mitglieder",
       scopeLeft: "Ausgetreten",

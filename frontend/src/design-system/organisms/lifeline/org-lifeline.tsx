@@ -1,7 +1,6 @@
-import type { ComponentProps, ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
-import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
@@ -64,7 +63,7 @@ export function OrgLifeline(props: {
   title: string;
   entries: readonly LifelineEntry[];
   emptyText: string;
-  filter?: ComponentProps<typeof AtomFilterMenu>;
+  filter?: ReactNode;
   now?: { readonly label: string; readonly position: number };
   appearance?: "card" | "plain";
 }): ReactElement {
@@ -75,7 +74,7 @@ export function OrgLifeline(props: {
       {!isPlain && (
         <div className={header}>
           <AtomText text={props.title} font="label" element="h2" />
-          {props.filter !== undefined && <AtomFilterMenu {...props.filter} />}
+          {props.filter}
         </div>
       )}
       {props.entries.length === 0 ? (

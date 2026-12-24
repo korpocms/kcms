@@ -24,13 +24,16 @@ import { OrgDataSection } from "../../../../design-system/organisms/data-section
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import {
-  type ItemListFilter,
   type ItemListItem,
   OrgItemList,
 } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { semestersMessages } from "../messages/semesters-messages";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * Why the last change was not done, shown in the open dialog or on the
@@ -300,7 +303,7 @@ export function SemestersView(props: Props): ReactElement {
           }}
         />
       }
-      masterFilter={semesterFilter(props, messages)}
+      masterFilter={<OrgFilterMenu {...semesterFilter(props, messages)} />}
       masterToolbar={
         <MolQueryField
           label={messages.semesters.search}
@@ -485,13 +488,14 @@ export function customOption(
 
 function noop(): void {}
 
-function semesterFilter(props: Props, messages: Messages): ItemListFilter {
+function semesterFilter(props: Props, messages: Messages): FilterMenuProps {
   const filter = props.state.filter;
   const periods = ["upcoming", "past"] as const;
   const orders = ["newest", "oldest"] as const;
   return {
     label: messages.common.filter,
     only: messages.common.onlyFilter,
+    selectAll: messages.common.selectAll,
     sections: [
       {
         kind: "multi",

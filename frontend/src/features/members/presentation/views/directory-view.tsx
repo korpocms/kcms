@@ -1,7 +1,6 @@
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
-import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
@@ -19,6 +18,10 @@ import {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * A group of people the grid can show: those who have neither left nor
@@ -586,7 +589,7 @@ function controls(props: Props, messages: Messages): ReactNode {
     case "failed":
       return undefined;
     case "loaded":
-      return <AtomFilterMenu {...filterMenu(props, list, messages)} />;
+      return <OrgFilterMenu {...filterMenu(props, list, messages)} />;
   }
 }
 
@@ -597,7 +600,7 @@ function filterMenu(
   props: Props,
   list: Extract<DirectoryState["list"], { kind: "loaded" }>,
   messages: Messages,
-): ComponentProps<typeof AtomFilterMenu> {
+): FilterMenuProps {
   const filter = props.state.filter;
   const offered = list.scopes.map((entry) => entry.scope);
   const statusIds = list.statuses.map((status) => status.id);
@@ -605,6 +608,7 @@ function filterMenu(
   return {
     label: messages.filter,
     only: messages.onlyFilter,
+    selectAll: messages.selectAll,
     sections: [
       {
         kind: "multi",

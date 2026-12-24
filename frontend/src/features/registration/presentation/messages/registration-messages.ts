@@ -39,6 +39,7 @@ export const registrationMessages = defineCatalog({
       emptyArchivedMessage: "Archivierte Registrierungen erscheinen hier.",
       filter: "Filter",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       resetFilter: "Filter zurücksetzen",
       shown: "Anzeigen",
       order: "Sortieren",

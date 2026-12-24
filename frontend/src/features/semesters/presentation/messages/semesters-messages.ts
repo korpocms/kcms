@@ -29,6 +29,7 @@ export const semestersMessages = defineCatalog({
       filter: "Filter",
       resetFilter: "Filter zurücksetzen",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       shown: "Anzeigen",
       order: "Sortieren",
       nothingSelectedTitle: "Nichts ausgewählt",

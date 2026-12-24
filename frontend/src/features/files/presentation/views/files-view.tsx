@@ -7,9 +7,9 @@ import {
 import type { BreadcrumbsItem } from "../../../../design-system/atoms/breadcrumbs/atom-breadcrumbs.tsx";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import {
-  AtomFilterMenu,
   type FilterMenuSection,
-} from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import {
@@ -568,9 +568,10 @@ function searchBar(props: Props, messages: Messages): ReactElement {
         fixedChip={fixedChip(search.folder, props, messages)}
         hint={searchHint(search, messages)}
       />
-      <AtomFilterMenu
+      <OrgFilterMenu
         label={messages.filter.label}
         only={messages.filter.only}
+        selectAll={messages.filter.selectAll}
         sections={filterSections(props, messages)}
         reset={{ label: messages.filter.reset, onReset: props.onFilterReset }}
       />

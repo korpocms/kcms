@@ -1,5 +1,4 @@
 import {
-  type ComponentProps,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -8,7 +7,6 @@ import {
   useState,
 } from "react";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
-import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import {
   backAction,
   besideSearch,
@@ -41,7 +39,7 @@ export function TemplateMasterDetail(props: {
   master: ReactNode;
   detail: ReactNode;
   masterToolbar?: ReactNode;
-  masterFilter?: ComponentProps<typeof AtomFilterMenu>;
+  masterFilter?: ReactNode;
   overlays?: ReactNode;
   narrowPanel?: {
     isOpen: boolean;
@@ -70,10 +68,8 @@ export function TemplateMasterDetail(props: {
           {hasToolbar && (
             <div className={masterToolbar}>
               <div className={masterSearch}>{props.masterToolbar}</div>
-              {props.masterFilter && (
-                <div className={besideSearch}>
-                  <AtomFilterMenu {...props.masterFilter} />
-                </div>
+              {props.masterFilter !== undefined && (
+                <div className={besideSearch}>{props.masterFilter}</div>
               )}
             </div>
           )}

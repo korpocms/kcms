@@ -19,13 +19,14 @@ import { OrgDangerZone } from "../../../../design-system/organisms/danger-zone/o
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import type { EditDialogPresentationRole } from "../../../../design-system/organisms/edit-dialog/roles/edit-dialog-presentation-role.ts";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
-import {
-  type ItemListFilter,
-  OrgItemList,
-} from "../../../../design-system/organisms/item-list/org-item-list.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * A status as a list shows it: a name, or none.
@@ -385,7 +386,7 @@ export function MembersView(props: Props): ReactElement {
           }}
         />
       }
-      masterFilter={memberFilter(props, messages)}
+      masterFilter={<OrgFilterMenu {...memberFilter(props, messages)} />}
       masterToolbar={
         <MolQueryField
           label={messages.members.search}
@@ -539,7 +540,7 @@ function moreControls(
 
 const CUSTOM = "custom";
 
-function memberFilter(props: Props, messages: Messages): ItemListFilter {
+function memberFilter(props: Props, messages: Messages): FilterMenuProps {
   const filter = props.state.filter;
   const sorts = ["name", "status"] as const;
   const statuses = [
@@ -553,6 +554,7 @@ function memberFilter(props: Props, messages: Messages): ItemListFilter {
   return {
     label: messages.common.filter,
     only: messages.common.onlyFilter,
+    selectAll: messages.common.selectAll,
     sections: [
       {
         kind: "multi",

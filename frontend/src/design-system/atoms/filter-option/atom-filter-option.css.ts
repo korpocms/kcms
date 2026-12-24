@@ -1,40 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 
-export const dialog = style({
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  gap: vars.space.stack.loose,
-  padding: vars.space.element.regular,
-  maxHeight: "inherit",
-  overflowY: "auto",
-  outline: "none",
-});
-
-export const group = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: vars.space.stack.tight,
-  alignSelf: "stretch",
-});
-
-export const header = style({
-  color: vars.color.onSurfaceMuted,
-  fontFamily: vars.font.family.text,
-  fontSize: vars.font.size.label,
-  fontWeight: vars.font.weight.label,
-  lineHeight: vars.font.lineHeight.label,
-});
-
-export const options = style({
-  display: "flex",
-  flexDirection: "column",
-});
-
-// The only button sits at the end of the row and shows while the row is
-// hovered or holds the focus. Without hover, as on touch screens, it
-// always shows.
 export const option = style({
   display: "flex",
   alignItems: "center",
@@ -48,6 +14,8 @@ export const option = style({
   },
 });
 
+// Hidden until the row is hovered or focused, so the list stays calm;
+// the button keeps its place, so the row does not jump.
 export const only = style({
   flexShrink: 0,
   minHeight: vars.size.interaction.compact,
@@ -73,9 +41,4 @@ export const only = style({
   "@media": {
     "(hover: none)": { opacity: 1 },
   },
-});
-
-// A filter that hides entries is easy to forget; the trigger stays tinted.
-export const active = style({
-  color: vars.color.primary,
 });

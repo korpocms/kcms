@@ -1,9 +1,9 @@
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
-  AtomFilterMenu,
   type FilterMenuSection,
-} from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
   AtomHighlightedText,
   type HighlightRange,
@@ -314,9 +314,10 @@ function footer(props: Props, messages: Messages): ReactNode {
 
 function filterMenu(props: Props, messages: Messages): ReactElement {
   return (
-    <AtomFilterMenu
+    <OrgFilterMenu
       label={messages.common.filter}
       only={messages.common.onlyFilter}
+      selectAll={messages.common.selectAll}
       sections={filterSections(props, messages)}
       reset={{
         label: messages.common.resetFilter,

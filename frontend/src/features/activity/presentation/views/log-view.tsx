@@ -6,9 +6,9 @@ import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import { AtomCodeBlock } from "../../../../design-system/atoms/code-block/atom-code-block.tsx";
 import {
-  AtomFilterMenu,
   type FilterMenuSection,
-} from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolCopyButton } from "../../../../design-system/molecules/copy-button/mol-copy-button.tsx";
@@ -313,9 +313,10 @@ function filterBar(
         onChange={props.onCorrelationChange}
       />
       {timePicker(props, messages, format)}
-      <AtomFilterMenu
+      <OrgFilterMenu
         label={messages.filter}
         only={messages.onlyFilter}
+        selectAll={messages.selectAll}
         sections={filterSections(props, messages)}
         reset={{ label: messages.resetFilter, onReset: props.onFilterReset }}
       />

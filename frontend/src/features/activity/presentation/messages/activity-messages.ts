@@ -19,6 +19,7 @@ export const activityMessages = defineCatalog({
       deletedUser: "Gelöschter Benutzer",
       filter: "Filter",
       onlyFilter: "nur",
+      selectAll: "Alle auswählen",
       minLevel: "Stufe ab",
       allChannels: "Alle Kanäle",
       correlation: "Korrelations-ID",

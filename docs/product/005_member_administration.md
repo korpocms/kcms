@@ -227,13 +227,14 @@ A "Filter" button with a filter icon above each list opens a menu that
 narrows or sorts the list. KCMS is also used by older members, so the
 button always shows its text, never the icon alone. A section that
 decides which entries show is a list of checkboxes, any number of them
-checked, but never none; there is no "Alle" option. Pointing at an
-option, or moving the keyboard focus to it, shows a "nur" button at its
-end that keeps only this option. A section that decides how the list
+checked, but never none; there is no "Alle" option. "Alle auswählen"
+beside its title checks every option. Pointing at an option, or moving
+the keyboard focus to it, shows a "nur" button at its end that keeps
+only this option. A section that decides how the list
 shows its entries, such as the grouping or the order, has one choice.
 Each section has a default; while sections differ from it, the button
-is tinted and says how many, such as "Filter (2)", and "Filter
-zurücksetzen" goes back to the defaults. The filters are kept only while
+is tinted and says how many, such as "Filter (2)", without changing
+its width, and "Filter zurücksetzen" goes back to the defaults. The filters are kept only while
 the page is open. The lists offer:
 
 - Mitglieder: by status, including "Ohne Status", all by default, and

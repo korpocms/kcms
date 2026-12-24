@@ -1,9 +1,8 @@
-import { type ComponentProps, type ReactElement, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
-import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
 import {
   AtomHighlightedText,
   type HighlightRange,
@@ -62,12 +61,6 @@ export type ItemListItem = {
 };
 
 /**
- * The filter menu of an item list: its sections, each with its default,
- * and the action that resets them.
- */
-export type ItemListFilter = ComponentProps<typeof AtomFilterMenu>;
-
-/**
  * A list of entries with an optional second line each. With onSelect,
  * every entry can be chosen and the selected one is marked as current, as
  * the master list of a master-detail page. With action, every entry gets
@@ -76,8 +69,9 @@ export type ItemListFilter = ComponentProps<typeof AtomFilterMenu>;
  * instead. With onMove, selectable entries can be
  * dragged to a new place, or moved with Alt and the arrow keys; onMove
  * gets the entry and its new index. An entry's badges show at the end of
- * its first line. emptyText shows while there are none. With filter, a
- * filter menu sits above the entries, also while none match.
+ * its first line. emptyText shows while there are none. With filter,
+ * such as a filter menu, it sits above the entries, also while none
+ * match.
  * With loadingLabel, the list shows placeholder rows instead of its
  * entries and reads the label, such as "Lädt …", to assistive technology.
  */
@@ -91,7 +85,7 @@ export function OrgItemList(props: {
   secondaryAction?: { label: string; onPress: (id: string) => void };
   onMove?: (id: string, toIndex: number) => void;
   loadingLabel?: string;
-  filter?: ItemListFilter;
+  filter?: ReactNode;
 }): ReactElement {
   const list = <Entries {...props} />;
   if (props.filter === undefined || props.loadingLabel !== undefined) {
@@ -99,9 +93,7 @@ export function OrgItemList(props: {
   }
   return (
     <div className={filtered}>
-      <div className={filterBar}>
-        <AtomFilterMenu {...props.filter} />
-      </div>
+      <div className={filterBar}>{props.filter}</div>
       {list}
     </div>
   );

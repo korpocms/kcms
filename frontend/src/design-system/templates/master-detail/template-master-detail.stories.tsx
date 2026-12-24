@@ -6,6 +6,7 @@ import { OrgDataSection } from "../../organisms/data-section/org-data-section.ts
 import { OrgItemList } from "../../organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "./template-master-detail.tsx";
+import { OrgFilterMenu } from "../../organisms/filter-menu/org-filter-menu.tsx";
 
 const meta = {
   title: "Templates/MasterDetail",
@@ -76,25 +77,28 @@ export const WithMasterToolbar: Story = {
         marks={[]}
       />
     ),
-    masterFilter: {
-      label: "Filter",
-      only: "nur",
-      sections: [
-        {
-          kind: "multi",
-          id: "status",
-          title: "Status",
-          selectedIds: ["fux", "bursch"],
-          defaultIds: ["fux", "bursch"],
-          options: [
-            { id: "fux", label: "Fux" },
-            { id: "bursch", label: "Bursch" },
-          ],
-          onChange: fn(),
-        },
-      ],
-      reset: { label: "Filter zurücksetzen", onReset: fn() },
-    },
+    masterFilter: (
+      <OrgFilterMenu
+        label="Filter"
+        selectAll="Alle auswählen"
+        only="nur"
+        sections={[
+          {
+            kind: "multi",
+            id: "status",
+            title: "Status",
+            selectedIds: ["fux", "bursch"],
+            defaultIds: ["fux", "bursch"],
+            options: [
+              { id: "fux", label: "Fux" },
+              { id: "bursch", label: "Bursch" },
+            ],
+            onChange: fn(),
+          },
+        ]}
+        reset={{ label: "Filter zurücksetzen", onReset: fn() }}
+      />
+    ),
   },
   play: async ({ canvas }) => {
     await expect(

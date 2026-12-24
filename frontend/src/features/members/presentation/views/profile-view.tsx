@@ -1,5 +1,4 @@
 import type { ReactElement, ReactNode } from "react";
-import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
@@ -27,6 +26,10 @@ import { OrgProfileHeader } from "../../../../design-system/organisms/profile-he
 import { TemplateCenteredContent } from "../../../../design-system/templates/centered-content/template-centered-content.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
 import { membersMessages } from "../messages/members-messages";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * A text that may be missing.
@@ -378,7 +381,11 @@ export function ProfileView(props: Props): ReactElement {
                 entries={state.lifeline.map((entry) =>
                   lifelineEntry(entry, messages, format),
                 )}
-                filter={werdegangFilter(state, props, messages.profile)}
+                filter={
+                  <OrgFilterMenu
+                    {...werdegangFilter(state, props, messages.profile)}
+                  />
+                }
               />
               {props.sections}
               {dialog(state, props, messages.profile)}
@@ -395,11 +402,12 @@ function werdegangFilter(
   state: LoadedProfile,
   props: Props,
   messages: ProfileMessages,
-): ItemListFilter {
+): FilterMenuProps {
   const everyId = state.filter.map((category) => category.id);
   return {
     label: messages.filter,
     only: messages.onlyFilter,
+    selectAll: messages.selectAll,
     sections: [
       {
         kind: "multi",

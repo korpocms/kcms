@@ -4,7 +4,6 @@ import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomBadge } from "../../../../design-system/atoms/badge/atom-badge.tsx";
-import { AtomFilterMenu } from "../../../../design-system/atoms/filter-menu/atom-filter-menu.tsx";
 import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
 import type { TableColumn } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -21,11 +20,14 @@ import {
 import { OrgDataSection } from "../../../../design-system/organisms/data-section/org-data-section.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgDataTable } from "../../../../design-system/organisms/data-table/org-data-table.tsx";
-import type { ItemListFilter } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { accessMessages } from "../messages/access-messages";
+import {
+  type FilterMenuProps,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 
 /**
  * Whether the account can be changed, or a change is still running.
@@ -255,7 +257,7 @@ export function UsersView(props: Props): ReactElement {
           description={messages.description}
         />
       }
-      toolbar={<AtomFilterMenu {...userFilter(props, messages)} />}
+      toolbar={<OrgFilterMenu {...userFilter(props, messages)} />}
       content={
         <>
           {listNotice(props, messages)}
@@ -362,10 +364,11 @@ function detailPanel(props: Props, messages: Messages): ReactNode {
   }
 }
 
-function userFilter(props: Props, messages: Messages): ItemListFilter {
+function userFilter(props: Props, messages: Messages): FilterMenuProps {
   return {
     label: messages.filter,
     only: messages.onlyFilter,
+    selectAll: messages.selectAll,
     sections: [
       {
         kind: "multi",

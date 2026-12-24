@@ -54,6 +54,7 @@ export const filesMessages = defineCatalog({
       label: "Filter",
       reset: "Filter zurücksetzen",
       only: "nur",
+      selectAll: "Alle auswählen",
       custom: "Benutzerdefiniert",
       format: "Format",
       formats: {
