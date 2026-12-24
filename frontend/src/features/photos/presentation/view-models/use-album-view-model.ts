@@ -38,6 +38,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
   const [visibility, setVisibility] =
     useState<readonly Visibility[]>(EVERY_VISIBILITY);
   const [grouping, setGrouping] = useState<Grouping>("visibility");
+  const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [uploads, setUploads] = useState<readonly UploadRow[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -129,10 +130,8 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
         }))
       : [{ id: "all", photos: shown }];
   const ordered = groups.flatMap((group) => group.photos);
-  const selectable = new Set(
-    rows.filter((photo) => photo.isSelectable).map((photo) => photo.id),
-  );
-  const selectedIds = selected.filter((id) => selectable.has(id));
+  const present = new Set(rows.map((photo) => photo.id));
+  const selectedIds = selected.filter((id) => present.has(id));
   const deletable = new Set(
     (loaded?.photos ?? [])
       .filter((photo) => photo.canDelete)
@@ -215,7 +214,6 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       photoCount: loaded.photos.length,
       groups,
       canUpload: loaded.canUpload,
-      isSelectable: selectable.size > 0,
     };
   })();
 
@@ -225,6 +223,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
     album: albumState,
     filter: { visibility, grouping },
     selection: {
+      isActive: isSelecting,
       ids: selectedIds,
       canMakePublic:
         canChangeVisibility &&
@@ -235,9 +234,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       canDelete:
         selectedIds.length > 0 && selectedIds.every((id) => deletable.has(id)),
       busy,
-      canSelectAll: shown.some(
-        (photo) => photo.isSelectable && !selectedIds.includes(photo.id),
-      ),
+      canSelectAll: shown.some((photo) => !selectedIds.includes(photo.id)),
       download:
         selectedIds.length > MAX_ARCHIVE
           ? { kind: "tooMany", max: MAX_ARCHIVE }
@@ -283,15 +280,15 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       setVisibility(EVERY_VISIBILITY);
       setGrouping("visibility");
     },
+    onStartSelecting: () => setSelecting(true),
+    onStopSelecting: () => {
+      setSelecting(false);
+      setSelected([]);
+    },
     onSelectionChange: setSelected,
     onSelectAll: () =>
       setSelected([
-        ...new Set([
-          ...selectedIds,
-          ...shown
-            .filter((photo) => photo.isSelectable)
-            .map((photo) => photo.id),
-        ]),
+        ...new Set([...selectedIds, ...shown.map((photo) => photo.id)]),
       ]),
     onMakePublic: () => void changeVisibility(true),
     onMakeInternal: () => void changeVisibility(false),
@@ -325,7 +322,5 @@ function row(photo: Photo, facade: PhotosFacade): PhotoRow {
       photo.originalName,
       true,
     ),
-    // Everyone who sees a photo may select it, if only to download it.
-    isSelectable: true,
   };
 }

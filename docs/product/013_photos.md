@@ -78,22 +78,26 @@ accepted. New photos are always internal.
 
 ### Photos are changed and deleted together
 
-Everyone who may see an album can select photos, with a checkbox on
-each photo, as in the Dateiablage, or all at once with "Alle
-auswählen". As soon as one is checked, a bar shows how many are
-selected and what can be done with them: "Herunterladen" saves their
-originals as one ZIP file, at most 150 at a time; "Öffentlich machen"
-and "Intern machen" appear for those who may change the Sichtbarkeit,
-each only when it would change a selected photo; "Endgültig löschen …"
-for photos the user may delete; and "Auswahl aufheben". Deleting asks
-first: "3 Fotos endgültig löschen? Das kann nicht rückgängig gemacht
-werden."
+An album shows its photos without checkboxes, since most visitors come
+to look at them; pressing a photo opens it large. Everyone who may see
+an album can select photos: "Auswählen" turns on selection mode, in
+which every photo has a checkbox and pressing a photo selects or
+deselects it instead of opening it. "Alle auswählen" selects every
+photo the filter shows, and "Fertig" ends selection mode and clears the
+selection. Until a photo is selected, the bar says "Noch kein Foto
+ausgewählt"; then it shows how many are selected and what can be done
+with them: "Herunterladen" saves their originals as one ZIP file, at
+most 150 at a time; "Öffentlich machen" and "Intern machen" appear for
+those who may change the Sichtbarkeit, each only when it would change a
+selected photo; and "Endgültig löschen …" for photos the user may
+delete. Deleting asks first: "3 Fotos endgültig löschen? Das kann nicht
+rückgängig gemacht werden."
 
 ### Keyboard and phone
 
 The photos of an album are one stop of the Tab key: the arrow keys,
-Home, and End move between them, Enter opens one large, and Space
-selects it. In the large view the arrow keys step through the photos
+Home, and End move between them, and Enter opens one large; in
+selection mode Space or Enter selects it. In the large view the arrow keys step through the photos
 and Escape closes it. On a phone the checkbox of a photo is as large as
 a finger needs, a swipe sideways steps through the photos in the large
 view, and the album offers "Hochladen" without the hint to drag files,

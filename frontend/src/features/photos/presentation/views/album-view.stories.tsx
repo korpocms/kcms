@@ -15,7 +15,6 @@ function photo(index: number, isPublic: boolean): PhotoRow {
     thumbUrl: storyPicture(index),
     largeUrl: storyPicture(index),
     downloadUrl: "#download",
-    isSelectable: true,
   };
 }
 
@@ -33,12 +32,12 @@ const loaded: AlbumState = {
       { id: "public", photos: published },
     ],
     canUpload: true,
-    isSelectable: true,
   },
   filter: { visibility: ["internal", "public"], grouping: "visibility" },
   selection: {
+    isActive: false,
     ids: [],
-    canMakePublic: true,
+    canMakePublic: false,
     canMakeInternal: false,
     canDelete: false,
     busy: false,
@@ -66,6 +65,8 @@ const meta = preview.meta({
     onVisibilityFilter: fn(),
     onGrouping: fn(),
     onFilterReset: fn(),
+    onStartSelecting: fn(),
+    onStopSelecting: fn(),
     onSelectionChange: fn(),
     onSelectAll: fn(),
     onMakePublic: fn(),
@@ -81,8 +82,13 @@ const meta = preview.meta({
   },
 });
 
+/** Looking at the photos: no checkboxes, a photo opens large. */
 export const Grouped = meta.story({
   play: async ({ args, canvas }) => {
+    await expect(canvas.queryAllByRole("checkbox")).toEqual([]);
+    const [start] = canvas.getAllByRole("button", { name: "Auswählen" });
+    await userEvent.click(start);
+    await expect(args.onStartSelecting).toHaveBeenCalled();
     await expect(
       canvas.getAllByRole("heading", { name: "Intern (7)" }),
     ).toHaveLength(2);
@@ -108,24 +114,52 @@ export const Ungrouped = meta.story({
   },
 });
 
+const selecting: AlbumState["selection"] = {
+  ...loaded.selection,
+  isActive: true,
+};
+
+/** After "Auswählen": checkboxes, and a photo is selected by pressing it. */
+export const Selecting = meta.story({
+  args: { state: { ...loaded, selection: selecting } },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText("Noch kein Foto ausgewählt")).toHaveLength(
+      2,
+    );
+    const [photo] = canvas.getAllByRole("button", {
+      name: "IMG_2043.jpg auswählen",
+    });
+    await userEvent.click(photo);
+    await expect(args.onSelectionChange).toHaveBeenCalledWith(["p-2"]);
+    await expect(args.onOpen).not.toHaveBeenCalled();
+    const [done] = canvas.getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done);
+    await expect(args.onStopSelecting).toHaveBeenCalled();
+  },
+});
+
 /** Photos chosen: the bar shows what can be done with them. */
 export const Selected = meta.story({
   args: {
     state: {
       ...loaded,
       selection: {
-        ids: ["p-0", "p-2"],
+        ...selecting,
+        ids: ["p-0", "p-2", "p-7"],
         canMakePublic: true,
-        canMakeInternal: false,
+        canMakeInternal: true,
         canDelete: true,
-        busy: false,
-        canSelectAll: true,
-        download: { kind: "available", href: "#zip" },
       },
     },
   },
   play: async ({ args, canvas }) => {
-    await expect(canvas.getAllByText("2 ausgewählt")).toHaveLength(2);
+    await expect(canvas.getAllByText("3 ausgewählt")).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "IMG_2043.jpg auswählen",
+        pressed: true,
+      }),
+    ).toHaveLength(2);
     const [makePublic] = canvas.getAllByRole("button", {
       name: "Öffentlich machen",
     });
@@ -134,26 +168,61 @@ export const Selected = meta.story({
   },
 });
 
+/** Every photo chosen: "Alle auswählen" is gone. */
+export const AllSelected = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ...selecting,
+        ids: [...internal, ...published].map((entry) => entry.id),
+        canMakePublic: true,
+        canMakeInternal: true,
+        canDelete: true,
+        canSelectAll: false,
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Alle auswählen" }),
+    ).toEqual([]);
+  },
+});
+
 /** An uploader without the right to change the Sichtbarkeit. */
 export const SelectedOwnPhotos = meta.story({
   args: {
     state: {
       ...loaded,
-      selection: {
-        ids: ["p-0"],
-        canMakePublic: false,
-        canMakeInternal: false,
-        canDelete: true,
-        busy: false,
-        canSelectAll: true,
-        download: { kind: "available", href: "#zip" },
-      },
+      selection: { ...selecting, ids: ["p-0"], canDelete: true },
     },
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.queryAllByRole("button", { name: "Öffentlich machen" }),
     ).toEqual([]);
+  },
+});
+
+/** More photos chosen than one download holds. */
+export const SelectedTooManyToDownload = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ...selecting,
+        ids: ["p-0", "p-1"],
+        canMakePublic: true,
+        canDelete: true,
+        download: { kind: "tooMany", max: 150 },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Höchstens 150 Fotos auf einmal herunterladen"),
+    ).toHaveLength(2);
   },
 });
 
@@ -196,23 +265,36 @@ export const Empty = meta.story({
       } as AlbumState["album"],
     },
   },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Auswählen" }),
+    ).toEqual([]);
+  },
 });
 
-/** Someone who may only look. */
+const readOnly = {
+  ...loaded.album,
+  canUpload: false,
+} as AlbumState["album"];
+
+/** Someone who may only look: no upload, but "Auswählen" to download. */
 export const ReadOnly = meta.story({
+  args: { state: { ...loaded, album: readOnly } },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByText("Fotos hierher ziehen")).toEqual([]);
+    await expect(
+      canvas.getAllByRole("button", { name: "Auswählen" }),
+    ).toHaveLength(2);
+  },
+});
+
+/** Someone who may only look, with photos chosen: only the download. */
+export const ReadOnlySelected = meta.story({
   args: {
     state: {
       ...loaded,
-      album: { ...loaded.album, canUpload: false } as AlbumState["album"],
-      selection: {
-        ids: ["p-0"],
-        canMakePublic: false,
-        canMakeInternal: false,
-        canDelete: false,
-        busy: false,
-        canSelectAll: true,
-        download: { kind: "available", href: "#zip" },
-      },
+      album: readOnly,
+      selection: { ...selecting, ids: ["p-0"] },
     },
   },
   play: async ({ canvas }) => {
@@ -222,7 +304,6 @@ export const ReadOnly = meta.story({
     await expect(
       canvas.queryAllByRole("button", { name: "Endgültig löschen …" }),
     ).toEqual([]);
-    await expect(canvas.queryAllByText("Fotos hierher ziehen")).toEqual([]);
   },
 });
 
@@ -251,13 +332,10 @@ export const ConfirmingDelete = meta.story({
     state: {
       ...loaded,
       selection: {
+        ...selecting,
         ids: ["p-0", "p-2"],
         canMakePublic: true,
-        canMakeInternal: false,
         canDelete: true,
-        busy: false,
-        canSelectAll: true,
-        download: { kind: "available", href: "#zip" },
       },
       dialog: { kind: "confirmDelete", count: 2, state: "enabled" },
     },
@@ -280,25 +358,4 @@ export const Loading = meta.story({
 
 export const ChangeFailed = meta.story({
   args: { state: { ...loaded, notice: "failed" } },
-});
-
-/** More photos chosen than one download holds. */
-export const SelectedTooManyToDownload = meta.story({
-  args: {
-    state: {
-      ...loaded,
-      selection: {
-        ...loaded.selection,
-        ids: ["p-0", "p-1"],
-        canMakePublic: true,
-        canDelete: true,
-        download: { kind: "tooMany", max: 150 },
-      },
-    },
-  },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getAllByText("Höchstens 150 Fotos auf einmal herunterladen"),
-    ).toHaveLength(2);
-  },
 });

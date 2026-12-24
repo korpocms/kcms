@@ -39,8 +39,7 @@ export type Grouping = "visibility" | "none";
 
 /**
  * A photo of the album with the addresses of its thumbnail, its large
- * file, and its download, and whether the user may select it. Times are
- * RFC 3339.
+ * file, and its download. Times are RFC 3339.
  */
 export type PhotoRow = {
   readonly id: string;
@@ -54,7 +53,6 @@ export type PhotoRow = {
   readonly thumbUrl: string;
   readonly largeUrl: string;
   readonly downloadUrl: string;
-  readonly isSelectable: boolean;
 };
 
 /**
@@ -106,13 +104,17 @@ export type AlbumState = {
         readonly photoCount: number;
         readonly groups: readonly PhotoGroup[];
         readonly canUpload: boolean;
-        readonly isSelectable: boolean;
       };
   readonly filter: {
     readonly visibility: readonly Visibility[];
     readonly grouping: Grouping;
   };
+  /**
+   * The selection mode, which "Auswählen" turns on and "Fertig" off, with
+   * the selected photos and what they allow.
+   */
   readonly selection: {
+    readonly isActive: boolean;
     readonly ids: readonly string[];
     readonly canMakePublic: boolean;
     readonly canMakeInternal: boolean;
@@ -158,6 +160,8 @@ type Props = {
   onVisibilityFilter: (ids: readonly string[]) => void;
   onGrouping: (grouping: Grouping) => void;
   onFilterReset: () => void;
+  onStartSelecting: () => void;
+  onStopSelecting: () => void;
   onSelectionChange: (ids: readonly string[]) => void;
   onSelectAll: () => void;
   onMakePublic: () => void;
@@ -174,10 +178,10 @@ type Props = {
 
 /**
  * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
- * default, with the filter of every list, the selection bar of the
- * Dateiablage for those who may change photos, photos dropped anywhere
- * on it or chosen with "Hochladen" for those who may upload, and each
- * photo large on its own.
+ * default, with the filter of every list; "Auswählen" for a selection
+ * mode with checkboxes and a bar of what the selected photos allow;
+ * photos dropped anywhere on it or chosen with "Hochladen" for those who
+ * may upload; and each photo large on its own.
  */
 export function AlbumView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -218,6 +222,7 @@ function header(props: Props, messages: Messages, format: Format): ReactNode {
             messages.albums.count(album.photoCount),
           )}
           breadcrumbs={breadcrumbs}
+          controls={selectionBar(album.photoCount > 0, props, messages)}
         />
       );
   }
@@ -232,20 +237,16 @@ function toolbar(props: Props, messages: Messages): ReactNode {
       return null;
     case "loaded":
       return (
-        <>
-          <OrgFilterMenu
-            label={messages.filter.label}
-            selectAll={messages.filter.selectAll}
-            only={messages.filter.only}
-            sections={filterSections(props, messages)}
-            reset={{
-              label: messages.filter.reset,
-              onReset: props.onFilterReset,
-            }}
-          />
-          {selectAll(props, messages)}
-          {selectionBar(props, messages)}
-        </>
+        <OrgFilterMenu
+          label={messages.filter.label}
+          selectAll={messages.filter.selectAll}
+          only={messages.filter.only}
+          sections={filterSections(props, messages)}
+          reset={{
+            label: messages.filter.reset,
+            onReset: props.onFilterReset,
+          }}
+        />
       );
   }
 }
@@ -289,11 +290,55 @@ function filterSections(
   ];
 }
 
-function selectionBar(props: Props, messages: Messages): ReactNode {
+function selectionBar(
+  hasPhotos: boolean,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (props.state.selection.isActive) {
+    case false:
+      return startSelecting(hasPhotos, props, messages);
+    case true:
+      return (
+        <>
+          {selectAll(props, messages)}
+          {selectedActions(props, messages)}
+          <AtomButton
+            label={messages.selection.done}
+            appearance="secondary"
+            onPress={props.onStopSelecting}
+          />
+        </>
+      );
+  }
+}
+
+function startSelecting(
+  hasPhotos: boolean,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (hasPhotos) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomButton
+          label={messages.selection.start}
+          appearance="secondary"
+          onPress={props.onStartSelecting}
+        />
+      );
+  }
+}
+
+function selectedActions(props: Props, messages: Messages): ReactNode {
   const selection = props.state.selection;
   switch (selection.ids.length > 0) {
     case false:
-      return null;
+      return (
+        <AtomText text={messages.selection.none} font="body" color="muted" />
+      );
     case true:
       return (
         <>
@@ -301,14 +346,9 @@ function selectionBar(props: Props, messages: Messages): ReactNode {
             text={messages.selection.count(selection.ids.length)}
             font="label"
           />
-          {download(props.state.selection.download, messages)}
+          {download(selection.download, messages)}
           {visibilityActions(props, messages)}
           {deleteAction(props, messages)}
-          <AtomButton
-            label={messages.selection.clear}
-            appearance="quiet"
-            onPress={() => props.onSelectionChange([])}
-          />
         </>
       );
   }
@@ -533,13 +573,11 @@ function grid(
   return (
     <OrgImageGrid
       label={messages.album.photos}
-      groups={album.groups.map((group) =>
-        imageGroup(group, props.state.selection.ids, messages),
-      )}
+      groups={album.groups.map((group) => imageGroup(group, messages))}
       emptyText={emptyText(album, messages)}
       onOpen={props.onOpen}
-      selection={selection(album.isSelectable, props)}
-      keyboardHint={messages.album.keyboardHint}
+      selection={selection(props)}
+      keyboardHint={keyboardHint(props.state.selection.isActive, messages)}
     />
   );
 }
@@ -565,16 +603,22 @@ function emptyAlbumText(canUpload: boolean, messages: Messages): string {
   }
 }
 
-function selection(
-  isSelectable: boolean,
-  props: Props,
-):
+function keyboardHint(isSelecting: boolean, messages: Messages): string {
+  switch (isSelecting) {
+    case false:
+      return messages.album.keyboardHint;
+    case true:
+      return messages.album.selectKeyboardHint;
+  }
+}
+
+function selection(props: Props):
   | {
       readonly selectedIds: readonly string[];
       readonly onChange: (ids: readonly string[]) => void;
     }
   | undefined {
-  switch (isSelectable) {
+  switch (props.state.selection.isActive) {
     case false:
       return undefined;
     case true:
@@ -585,17 +629,11 @@ function selection(
   }
 }
 
-function imageGroup(
-  group: PhotoGroup,
-  selectedIds: readonly string[],
-  messages: Messages,
-): ImageGridGroup {
+function imageGroup(group: PhotoGroup, messages: Messages): ImageGridGroup {
   return {
     id: group.id,
     title: groupTitle(group.id, messages),
-    images: group.photos.map((photo) =>
-      image(photo, selectedIds.includes(photo.id), messages),
-    ),
+    images: group.photos.map((photo) => image(photo, messages)),
   };
 }
 
@@ -613,40 +651,14 @@ function groupTitle(
   }
 }
 
-function image(
-  photo: PhotoRow,
-  isSelected: boolean,
-  messages: Messages,
-): ImageGridImage {
+function image(photo: PhotoRow, messages: Messages): ImageGridImage {
   return {
     id: photo.id,
     src: photo.thumbUrl,
-    openLabel: openLabel(photo.name, isSelected, messages),
+    openLabel: messages.album.open(photo.name),
     badge: badge(photo.visibility, messages),
-    selectLabel: selectLabel(photo, messages),
+    selectLabel: messages.album.select(photo.name),
   };
-}
-
-function openLabel(
-  name: string,
-  isSelected: boolean,
-  messages: Messages,
-): string {
-  switch (isSelected) {
-    case true:
-      return messages.album.openSelected(name);
-    case false:
-      return messages.album.open(name);
-  }
-}
-
-function selectLabel(photo: PhotoRow, messages: Messages): string | undefined {
-  switch (photo.isSelectable) {
-    case true:
-      return messages.album.select(photo.name);
-    case false:
-      return undefined;
-  }
 }
 
 function badge(

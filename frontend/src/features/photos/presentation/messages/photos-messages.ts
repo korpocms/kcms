@@ -57,9 +57,9 @@ export const photosMessages = defineCatalog({
       internalBadge: "intern",
       publicBadge: "öffentlich",
       open: (name: string) => `${name} groß ansehen`,
-      openSelected: (name: string) => `${name}, ausgewählt, groß ansehen`,
-      keyboardHint:
-        "Pfeiltasten wechseln das Foto, Eingabe öffnet es, Leertaste wählt es aus.",
+      keyboardHint: "Pfeiltasten wechseln das Foto, Eingabe öffnet es.",
+      selectKeyboardHint:
+        "Pfeiltasten wechseln das Foto, Leertaste wählt es aus.",
       select: (name: string) => `${name} auswählen`,
     },
     filter: {
@@ -91,11 +91,13 @@ export const photosMessages = defineCatalog({
     },
     selection: {
       label: "Auswahl",
+      start: "Auswählen",
+      done: "Fertig",
+      none: "Noch kein Foto ausgewählt",
       count: (count: number) => `${count} ausgewählt`,
       makePublic: "Öffentlich machen",
       makeInternal: "Intern machen",
       delete: "Endgültig löschen …",
-      clear: "Auswahl aufheben",
       selectAll: "Alle auswählen",
       download: "Herunterladen",
       tooMany: (max: number) =>
