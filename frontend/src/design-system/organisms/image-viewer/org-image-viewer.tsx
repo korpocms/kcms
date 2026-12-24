@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
@@ -8,6 +8,9 @@ import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
 import { actions, picture, spacer } from "./org-image-viewer.css.ts";
+
+/** How far a finger must move sideways, in CSS pixels, to count as a swipe. */
+const SWIPE = 60;
 
 /**
  * A step to a neighbouring picture: the label of its button, such as
@@ -22,7 +25,8 @@ export type ImageViewerStep = {
  * One picture looked at on its own, nearly as large as the screen: its
  * title, such as "Foto 3 von 24", a description with what is known about
  * it, the picture whole, an optional badge, steps to the previous and the
- * next picture, which the arrow keys take too, a link to download it, and
+ * next picture, which the arrow keys and a swipe on a touch screen take
+ * too, a link to download it, and
  * a button that closes the viewer, as Escape and a press outside do. A
  * missing step, such as before the first picture, is disabled.
  */
@@ -46,6 +50,7 @@ export function OrgImageViewer(props: {
   onClose: () => void;
 }): ReactElement {
   const { isOpen, hasPrevious, hasNext, previous, next } = props;
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -105,7 +110,36 @@ export function OrgImageViewer(props: {
         </div>
       }
     >
-      <div className={picture}>
+      {/* A swipe sideways steps to the neighbouring picture; the buttons
+          below do the same for every other pointer and the keyboard. */}
+      <div
+        className={picture}
+        onPointerDown={(event) => {
+          swipe.current =
+            event.pointerType === "touch"
+              ? { x: event.clientX, y: event.clientY }
+              : null;
+        }}
+        onPointerUp={(event) => {
+          const start = swipe.current;
+          swipe.current = null;
+          if (start === null) {
+            return;
+          }
+          const dx = event.clientX - start.x;
+          if (
+            Math.abs(dx) < SWIPE ||
+            Math.abs(dx) < Math.abs(event.clientY - start.y)
+          ) {
+            return;
+          }
+          if (dx > 0 && hasPrevious) {
+            previous.onPress();
+          } else if (dx < 0 && hasNext) {
+            next.onPress();
+          }
+        }}
+      >
         <AtomImage src={props.src} alt={props.alt} fit="contain" />
       </div>
     </AtomModal>

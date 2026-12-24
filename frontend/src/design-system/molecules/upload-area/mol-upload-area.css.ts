@@ -42,6 +42,15 @@ export const prompt = style({
   minWidth: 0,
 });
 
+// The part of the line about dragging, which a phone cannot do; its items
+// sit in the line as if it were not there.
+export const dragOnly = style({
+  display: "contents",
+  "@media": {
+    "(hover: none) and (pointer: coarse)": { display: "none" },
+  },
+});
+
 export const actions = style({
   display: "flex",
   flexWrap: "wrap",

@@ -15,6 +15,7 @@ import {
   actions,
   bar,
   content,
+  dragOnly,
   dragOver,
   progress,
   prompt,
@@ -51,7 +52,9 @@ export type UploadAreaAction = {
  * anywhere on it, or chosen with the upload button, several at once.
  * Above the content a line says that files can be dropped, with the hint,
  * such as the largest size; while files are dragged over the zone, it is
- * framed and the line reads dropPrompt. Further actions sit before the
+ * framed and the line reads dropPrompt. On a touch screen without a
+ * pointer that hovers, such as a phone, files cannot be dragged, so the
+ * line keeps only the hint. Further actions sit before the
  * upload button, which offers any file or, with accept images, only
  * pictures. Below the content the uploads show how each stands,
  * announced politely to assistive technology. Disabled, the zone takes
@@ -124,13 +127,15 @@ export function MolUploadArea(props: {
         <div className={prompt}>
           {enabled ? (
             <>
-              <AtomIcon glyph={glyphs.upload} size="s" color="muted" />
-              <AtomText
-                text={isDragOver ? props.dropPrompt : props.prompt}
-                font="body-small"
-                color={isDragOver ? "primary" : "muted"}
-              />
-              <AtomText text="·" font="body-small" color="muted" />
+              <div className={dragOnly}>
+                <AtomIcon glyph={glyphs.upload} size="s" color="muted" />
+                <AtomText
+                  text={isDragOver ? props.dropPrompt : props.prompt}
+                  font="body-small"
+                  color={isDragOver ? "primary" : "muted"}
+                />
+                <AtomText text="·" font="body-small" color="muted" />
+              </div>
               <AtomText text={props.hint} font="body-small" color="muted" />
             </>
           ) : (

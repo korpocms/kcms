@@ -39,7 +39,7 @@ export const tile = style({
 });
 
 // The checkbox sits on a surface in the top corner, so it stays legible
-// on any photo and is large enough to tap.
+// on any photo; its own area is large enough to tap.
 export const select = style({
   position: "absolute",
   insetBlockStart: vars.space.element.compact,
@@ -47,8 +47,6 @@ export const select = style({
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  minInlineSize: vars.size.interaction.compact,
-  minBlockSize: vars.size.interaction.compact,
   borderRadius: vars.radius.s,
   backgroundColor: vars.color.surface,
   boxShadow: vars.shadow.s,

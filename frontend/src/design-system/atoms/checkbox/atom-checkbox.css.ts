@@ -88,3 +88,18 @@ export const hiddenLabel = style({
   clipPath: "inset(50%)",
   whiteSpace: "nowrap",
 });
+
+// Without its label the box alone is small to hit; the area around it
+// answers too, large enough for a finger on a touch screen.
+export const touchArea = style({
+  justifyContent: "center",
+  alignItems: "center",
+  minInlineSize: vars.size.interaction.compact,
+  minBlockSize: vars.size.interaction.compact,
+  "@media": {
+    "(pointer: coarse)": {
+      minInlineSize: vars.size.interaction.touch,
+      minBlockSize: vars.size.interaction.touch,
+    },
+  },
+});
