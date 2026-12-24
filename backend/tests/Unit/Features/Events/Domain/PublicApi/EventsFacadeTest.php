@@ -19,6 +19,7 @@ use Kcms\Features\Events\Domain\PublicApi\EventsDenied;
 use Kcms\Features\Events\Domain\PublicApi\EventsFacade;
 use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\EventsRefused;
+use Kcms\Features\Events\Domain\PublicApi\EventSummariesDenied;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Domain\PublicApi\ObligationsDenied;
 use Kcms\Features\Events\Domain\PublicApi\OccurrencesDenied;
@@ -90,6 +91,8 @@ final class EventsFacadeTest extends TestCase
         yield 'saveEvent' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->saveEvent(self::input())) instanceof SaveEventDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deleteEvent' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->deleteEvent('e-1')) instanceof DeleteEventDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'eventSummaries' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->eventSummaries()) instanceof EventSummariesDenied ? $denied->principalIsAnonymous : null];
 
         yield 'duplicateEvent' => [static fn (EventsFacade $facade): ?bool => ($denied = $facade->duplicateEvent('e-1')) instanceof DuplicateEventDenied ? $denied->principalIsAnonymous : null];
 

@@ -10,6 +10,7 @@ use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Events\Domain\Extensions\CalendarSemester;
+use Kcms\Features\Events\Domain\Extensions\EventDeletionListener;
 use Kcms\Features\Events\Domain\Extensions\SemesterCalendar;
 use Kcms\Features\Events\Domain\Extensions\SemestersFailure;
 use Kcms\Features\Events\Domain\Internal\AllEventsFailure;
@@ -63,12 +64,16 @@ final class EventsFacade
 
     private ?EventsAssembly $assembly = null;
 
+    /**
+     * @param list<EventDeletionListener> $deletionListeners the features that delete their data of a deleted event
+     */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly Security $security,
         private readonly LoggerInterface $logger,
         private readonly SemesterCalendar $semesters,
+        private readonly array $deletionListeners = [],
     ) {}
 
     /**
@@ -177,11 +182,51 @@ final class EventsFacade
             return new DeleteEventDenied($denied->principalIsAnonymous);
         }
 
-        return match ($this->assembly()->events()->deleteEvent($id)) {
-            null => null,
-            ServiceDeleteEventFailure::UnknownEvent => DeleteEventRefused::UnknownEvent,
-            ServiceDeleteEventFailure::DatabaseFailed => DeleteEventRefused::DatabaseFailed,
-        };
+        $deleted = $this->assembly()->events()->deleteEvent($id);
+        if (null !== $deleted) {
+            return match ($deleted) {
+                ServiceDeleteEventFailure::UnknownEvent => DeleteEventRefused::UnknownEvent,
+                ServiceDeleteEventFailure::DatabaseFailed => DeleteEventRefused::DatabaseFailed,
+            };
+        }
+        foreach ($this->deletionListeners as $listener) {
+            $failure = $listener->eventDeleted($id);
+            if (null !== $failure) {
+                // The event stays deleted: what is left belongs to an event nobody sees.
+                $this->logger->error('Data of a deleted event not removed', ['failure' => $failure, 'event' => $id]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Every event the principal sees, with the one visibility rule of
+     * events (ADR 038), by start, newest first. Other features use it to
+     * show their data of an event only to those who see the event.
+     *
+     * @return EventSummariesFailure|list<EventSummary>
+     */
+    #[\NoDiscard]
+    public function eventSummaries(): array|EventSummariesFailure
+    {
+        $denied = $this->security->require(EventsPermission::View);
+        if (null !== $denied) {
+            return new EventSummariesDenied($denied->principalIsAnonymous);
+        }
+        // ponytail: reads every event per call, like eventSpan(); a query by
+        // IDs once a Verbindung has thousands of events.
+        $events = $this->assembly()->events()->allEvents();
+        if ($events instanceof AllEventsFailure) {
+            return EventSummariesUnavailable::DatabaseFailed;
+        }
+        $seen = array_values(array_filter($events, $this->sees(...)));
+        usort($seen, static fn (Event $a, Event $b): int => $b->startsAt <=> $a->startsAt);
+
+        return array_map(
+            static fn (Event $event): EventSummary => new EventSummary($event->id, $event->title, Calendar::firstDay($event), $event->startsAt, $event->allDay, $event->isPublic),
+            $seen,
+        );
     }
 
     /**
