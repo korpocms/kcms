@@ -124,6 +124,10 @@ export function createPhotosApiGateway(rpc: RpcClient): PhotosGateway {
         rpc.call<Schemas["PhotosAlbum"]>("v1/photos.delete", body),
       );
     },
+    archiveUrl(eventId, photoIds, name): string {
+      const file = `${name.replace(/[\\/]/g, "_") || "Fotos"}.zip`;
+      return `${CONTENT_PATH}/album/${encodeURIComponent(eventId)}/${encodeURIComponent(file)}?photos=${photoIds.map(encodeURIComponent).join(",")}`;
+    },
     photoUrl(photoId, size, name, download): string {
       const address = `${CONTENT_PATH}/${encodeURIComponent(photoId)}/${size}/${encodeURIComponent(jpegName(name))}`;
       return download ? `${address}?download` : address;

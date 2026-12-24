@@ -30,6 +30,15 @@ export type PhotosGateway = {
     isPublic: boolean,
   ): Promise<ChangeOutcome>;
   delete(eventId: string, photoIds: readonly string[]): Promise<ChangeOutcome>;
+  /**
+   * The address of a ZIP archive with the originals of photos of the
+   * album, saved under the name.
+   */
+  archiveUrl(
+    eventId: string,
+    photoIds: readonly string[],
+    name: string,
+  ): string;
   /** The address of the photo in the size; download asks for a download. */
   photoUrl(
     photoId: string,

@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import type {
-  Album,
-  ChangeOutcome,
-  Photo,
-  PhotosFacade,
+import {
+  type Album,
+  type ChangeOutcome,
+  MAX_ARCHIVE,
+  type Photo,
+  type PhotosFacade,
 } from "../../domain/public-api/photos-facade";
 import type {
   AlbumState,
@@ -118,9 +119,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
 
   const loaded: Album | null =
     album.data?.kind === "album" ? album.data.album : null;
-  const rows = (loaded?.photos ?? []).map((photo) =>
-    row(photo, loaded, facade),
-  );
+  const rows = (loaded?.photos ?? []).map((photo) => row(photo, facade));
   const shown = rows.filter((photo) => visibility.includes(photo.visibility));
   const groups: readonly PhotoGroup[] =
     grouping === "visibility"
@@ -236,6 +235,20 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       canDelete:
         selectedIds.length > 0 && selectedIds.every((id) => deletable.has(id)),
       busy,
+      canSelectAll: shown.some(
+        (photo) => photo.isSelectable && !selectedIds.includes(photo.id),
+      ),
+      download:
+        selectedIds.length > MAX_ARCHIVE
+          ? { kind: "tooMany", max: MAX_ARCHIVE }
+          : {
+              kind: "available",
+              href: facade.archiveUrl(
+                eventId,
+                selectedIds,
+                loaded?.title ?? "",
+              ),
+            },
     },
     uploads,
     viewer:
@@ -271,6 +284,15 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       setGrouping("visibility");
     },
     onSelectionChange: setSelected,
+    onSelectAll: () =>
+      setSelected([
+        ...new Set([
+          ...selectedIds,
+          ...shown
+            .filter((photo) => photo.isSelectable)
+            .map((photo) => photo.id),
+        ]),
+      ]),
     onMakePublic: () => void changeVisibility(true),
     onMakeInternal: () => void changeVisibility(false),
     onDelete: () => setDialog("confirm"),
@@ -284,11 +306,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
   };
 }
 
-function row(
-  photo: Photo,
-  album: Album | null,
-  facade: PhotosFacade,
-): PhotoRow {
+function row(photo: Photo, facade: PhotosFacade): PhotoRow {
   return {
     id: photo.id,
     name: photo.originalName,
@@ -307,6 +325,7 @@ function row(
       photo.originalName,
       true,
     ),
-    isSelectable: photo.canDelete || (album?.canChangeVisibility ?? false),
+    // Everyone who sees a photo may select it, if only to download it.
+    isSelectable: true,
   };
 }

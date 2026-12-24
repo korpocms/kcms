@@ -5,6 +5,7 @@ import {
   useFormat,
 } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
@@ -117,6 +118,11 @@ export type AlbumState = {
     readonly canMakeInternal: boolean;
     readonly canDelete: boolean;
     readonly busy: boolean;
+    /** Whether some photo that may be selected is not yet. */
+    readonly canSelectAll: boolean;
+    readonly download:
+      | { readonly kind: "available"; readonly href: string }
+      | { readonly kind: "tooMany"; readonly max: number };
   };
   readonly uploads: readonly UploadRow[];
   readonly viewer:
@@ -153,6 +159,7 @@ type Props = {
   onGrouping: (grouping: Grouping) => void;
   onFilterReset: () => void;
   onSelectionChange: (ids: readonly string[]) => void;
+  onSelectAll: () => void;
   onMakePublic: () => void;
   onMakeInternal: () => void;
   onDelete: () => void;
@@ -236,6 +243,7 @@ function toolbar(props: Props, messages: Messages): ReactNode {
               onReset: props.onFilterReset,
             }}
           />
+          {selectAll(props, messages)}
           {selectionBar(props, messages)}
         </>
       );
@@ -293,6 +301,7 @@ function selectionBar(props: Props, messages: Messages): ReactNode {
             text={messages.selection.count(selection.ids.length)}
             font="label"
           />
+          {download(props.state.selection.download, messages)}
           {visibilityActions(props, messages)}
           {deleteAction(props, messages)}
           <AtomButton
@@ -358,6 +367,46 @@ function deleteAction(props: Props, messages: Messages): ReactNode {
           appearance="danger"
           state={busyState(selection.busy)}
           onPress={props.onDelete}
+        />
+      );
+  }
+}
+
+function selectAll(props: Props, messages: Messages): ReactNode {
+  switch (props.state.selection.canSelectAll) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomButton
+          label={messages.selection.selectAll}
+          appearance="quiet"
+          onPress={props.onSelectAll}
+        />
+      );
+  }
+}
+
+function download(
+  state: AlbumState["selection"]["download"],
+  messages: Messages,
+): ReactNode {
+  switch (state.kind) {
+    case "available":
+      return (
+        <AtomLink
+          label={messages.selection.download}
+          href={state.href}
+          glyph={glyphs.download}
+          appearance="button"
+        />
+      );
+    case "tooMany":
+      return (
+        <AtomText
+          text={messages.selection.tooMany(state.max)}
+          font="body-small"
+          color="muted"
         />
       );
   }
@@ -484,10 +533,13 @@ function grid(
   return (
     <OrgImageGrid
       label={messages.album.photos}
-      groups={album.groups.map((group) => imageGroup(group, messages))}
+      groups={album.groups.map((group) =>
+        imageGroup(group, props.state.selection.ids, messages),
+      )}
       emptyText={emptyText(album, messages)}
       onOpen={props.onOpen}
       selection={selection(album.isSelectable, props)}
+      keyboardHint={messages.album.keyboardHint}
     />
   );
 }
@@ -533,11 +585,17 @@ function selection(
   }
 }
 
-function imageGroup(group: PhotoGroup, messages: Messages): ImageGridGroup {
+function imageGroup(
+  group: PhotoGroup,
+  selectedIds: readonly string[],
+  messages: Messages,
+): ImageGridGroup {
   return {
     id: group.id,
     title: groupTitle(group.id, messages),
-    images: group.photos.map((photo) => image(photo, messages)),
+    images: group.photos.map((photo) =>
+      image(photo, selectedIds.includes(photo.id), messages),
+    ),
   };
 }
 
@@ -555,14 +613,31 @@ function groupTitle(
   }
 }
 
-function image(photo: PhotoRow, messages: Messages): ImageGridImage {
+function image(
+  photo: PhotoRow,
+  isSelected: boolean,
+  messages: Messages,
+): ImageGridImage {
   return {
     id: photo.id,
     src: photo.thumbUrl,
-    openLabel: messages.album.open(photo.name),
+    openLabel: openLabel(photo.name, isSelected, messages),
     badge: badge(photo.visibility, messages),
     selectLabel: selectLabel(photo, messages),
   };
+}
+
+function openLabel(
+  name: string,
+  isSelected: boolean,
+  messages: Messages,
+): string {
+  switch (isSelected) {
+    case true:
+      return messages.album.openSelected(name);
+    case false:
+      return messages.album.open(name);
+  }
 }
 
 function selectLabel(photo: PhotoRow, messages: Messages): string | undefined {

@@ -42,6 +42,8 @@ const loaded: AlbumState = {
     canMakeInternal: false,
     canDelete: false,
     busy: false,
+    canSelectAll: true,
+    download: { kind: "available", href: "#zip" },
   },
   uploads: [],
   viewer: { kind: "closed" },
@@ -65,6 +67,7 @@ const meta = preview.meta({
     onGrouping: fn(),
     onFilterReset: fn(),
     onSelectionChange: fn(),
+    onSelectAll: fn(),
     onMakePublic: fn(),
     onMakeInternal: fn(),
     onDelete: fn(),
@@ -116,6 +119,8 @@ export const Selected = meta.story({
         canMakeInternal: false,
         canDelete: true,
         busy: false,
+        canSelectAll: true,
+        download: { kind: "available", href: "#zip" },
       },
     },
   },
@@ -140,6 +145,8 @@ export const SelectedOwnPhotos = meta.story({
         canMakeInternal: false,
         canDelete: true,
         busy: false,
+        canSelectAll: true,
+        download: { kind: "available", href: "#zip" },
       },
     },
   },
@@ -196,22 +203,25 @@ export const ReadOnly = meta.story({
   args: {
     state: {
       ...loaded,
-      album: {
-        ...loaded.album,
-        canUpload: false,
-        isSelectable: false,
-      } as AlbumState["album"],
+      album: { ...loaded.album, canUpload: false } as AlbumState["album"],
       selection: {
-        ids: [],
+        ids: ["p-0"],
         canMakePublic: false,
         canMakeInternal: false,
         canDelete: false,
         busy: false,
+        canSelectAll: true,
+        download: { kind: "available", href: "#zip" },
       },
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.queryAllByRole("checkbox")).toEqual([]);
+    await expect(
+      canvas.getAllByRole("link", { name: "Herunterladen" }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Endgültig löschen …" }),
+    ).toEqual([]);
     await expect(canvas.queryAllByText("Fotos hierher ziehen")).toEqual([]);
   },
 });
@@ -246,6 +256,8 @@ export const ConfirmingDelete = meta.story({
         canMakeInternal: false,
         canDelete: true,
         busy: false,
+        canSelectAll: true,
+        download: { kind: "available", href: "#zip" },
       },
       dialog: { kind: "confirmDelete", count: 2, state: "enabled" },
     },
@@ -268,4 +280,25 @@ export const Loading = meta.story({
 
 export const ChangeFailed = meta.story({
   args: { state: { ...loaded, notice: "failed" } },
+});
+
+/** More photos chosen than one download holds. */
+export const SelectedTooManyToDownload = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ...loaded.selection,
+        ids: ["p-0", "p-1"],
+        canMakePublic: true,
+        canDelete: true,
+        download: { kind: "tooMany", max: 150 },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Höchstens 150 Fotos auf einmal herunterladen"),
+    ).toHaveLength(2);
+  },
 });

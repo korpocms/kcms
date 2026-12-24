@@ -49,6 +49,15 @@ export type PhotosFacade = {
     isPublic: boolean,
   ): Promise<ChangeOutcome>;
   delete(eventId: string, photoIds: readonly string[]): Promise<ChangeOutcome>;
+  /**
+   * The address of a ZIP archive with the originals of photos of the
+   * album, at most MAX_ARCHIVE, saved under the name.
+   */
+  archiveUrl(
+    eventId: string,
+    photoIds: readonly string[],
+    name: string,
+  ): string;
   /** The address of the photo in the size; download asks for a download. */
   photoUrl(
     photoId: string,
@@ -57,6 +66,9 @@ export type PhotosFacade = {
     download: boolean,
   ): string;
 };
+
+/** The most photos one archive holds (ADR 048). */
+export const MAX_ARCHIVE = 150;
 
 /**
  * Creates the facade on the API client of the installation.
@@ -72,6 +84,8 @@ export function createPhotosFacade(rpc: RpcClient): PhotosFacade {
     setVisibility: (eventId, photoIds, isPublic) =>
       assembly.gateway().setVisibility(eventId, photoIds, isPublic),
     delete: (eventId, photoIds) => assembly.gateway().delete(eventId, photoIds),
+    archiveUrl: (eventId, photoIds, name) =>
+      assembly.gateway().archiveUrl(eventId, photoIds, name),
     photoUrl: (photoId, size, name, download) =>
       assembly.gateway().photoUrl(photoId, size, name, download),
   };
