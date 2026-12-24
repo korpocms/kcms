@@ -11,6 +11,7 @@ use Kcms\Core\Mail\PublicApi\DeliveryStep;
 use Kcms\Core\Mail\PublicApi\Mailer;
 use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Mail\PublicApi\SenderIdentity;
+use Kcms\Core\Performance\PublicApi\Budget;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Security\PublicApi\Principal;
@@ -19,6 +20,9 @@ use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\System\Domain\Extensions\CallerContact;
 use Kcms\Features\System\Domain\Extensions\ContactAddress;
 use Kcms\Features\System\Domain\Extensions\CurrentContactFailure;
+use Kcms\Features\System\Domain\PublicApi\HealthDenied;
+use Kcms\Features\System\Domain\PublicApi\HealthRange;
+use Kcms\Features\System\Domain\PublicApi\HealthReport;
 use Kcms\Features\System\Domain\PublicApi\InfoFailure;
 use Kcms\Features\System\Domain\PublicApi\MailDeliveryStep;
 use Kcms\Features\System\Domain\PublicApi\MailEncryptionMode;
@@ -30,6 +34,8 @@ use Kcms\Features\System\Domain\PublicApi\MailSettingsView;
 use Kcms\Features\System\Domain\PublicApi\RunDueJobsFailure;
 use Kcms\Features\System\Domain\PublicApi\RunJobsDenied;
 use Kcms\Features\System\Domain\PublicApi\SaveMailSettingsDenied;
+use Kcms\Features\System\Domain\PublicApi\SaveWorkerLimitDenied;
+use Kcms\Features\System\Domain\PublicApi\SaveWorkerLimitRefused;
 use Kcms\Features\System\Domain\PublicApi\SendTestMailDenied;
 use Kcms\Features\System\Domain\PublicApi\SystemFacade;
 use Kcms\Features\System\Domain\PublicApi\SystemPermission;
@@ -40,6 +46,8 @@ use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingTransport;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
 use Kcms\Tests\Unit\Features\Access\Fakes\FrozenClock;
+use Kcms\Tests\Unit\Features\System\Fakes\InMemoryPerformanceStore;
+use Kcms\Tests\Unit\Features\System\Fakes\InMemoryRequestLog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -106,6 +114,41 @@ final class SystemFacadeTest extends TestCase
         yield 'saveMailSettings' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->saveMailSettings('smtp.verein.example', 587, MailEncryptionMode::StartTls, '', null, 'kcms@verein.example', [], 50)) instanceof SaveMailSettingsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'sendTestMail' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->sendTestMail()) instanceof SendTestMailDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'health' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->health(self::range())) instanceof HealthDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'saveWorkerLimit' => [static fn (SystemFacade $facade): ?bool => ($denied = $facade->saveWorkerLimit(4)) instanceof SaveWorkerLimitDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    public function testReadingTheHealthFiguresDoesNotAllowChangingTheWorkerLimit(): void
+    {
+        $facade = $this->facade([SystemPermission::ReadHealth->value]);
+
+        self::assertInstanceOf(HealthReport::class, $facade->health(self::range()));
+        self::assertInstanceOf(SaveWorkerLimitDenied::class, $facade->saveWorkerLimit(4));
+    }
+
+    public function testTheWorkerLimitIsSavedReadAndRemoved(): void
+    {
+        $facade = $this->facade([SystemPermission::ReadHealth->value, SystemPermission::ManageHealth->value]);
+
+        self::assertNull($facade->saveWorkerLimit(4));
+        $report = $facade->health(self::range());
+        self::assertInstanceOf(HealthReport::class, $report);
+        self::assertSame(4, $report->workerLimit);
+
+        self::assertNull($facade->saveWorkerLimit(null));
+        $report = $facade->health(self::range());
+        self::assertInstanceOf(HealthReport::class, $report);
+        self::assertNull($report->workerLimit);
+    }
+
+    public function testAWorkerLimitOutsideOneToSixtyFourIsRefused(): void
+    {
+        $facade = $this->facade([SystemPermission::ManageHealth->value]);
+
+        self::assertSame(SaveWorkerLimitRefused::WorkerLimitInvalid, $facade->saveWorkerLimit(0));
+        self::assertSame(SaveWorkerLimitRefused::WorkerLimitInvalid, $facade->saveWorkerLimit(65));
     }
 
     public function testWithoutSettingsTheDefaultsOfANewConfigurationAreShown(): void
@@ -256,6 +299,19 @@ final class SystemFacadeTest extends TestCase
                 }
             },
             new NullLogger(),
+            new InMemoryPerformanceStore(),
+            new InMemoryRequestLog(),
+            new ConfigurationStore($paths->configDirectory()),
+            static fn (string $operation): Budget => Budget::default(),
+            static fn (): bool => false,
         );
+    }
+
+    private static function range(): HealthRange
+    {
+        $range = HealthRange::of('2026-12-22T00:00:00Z', '2026-12-23T00:00:00Z');
+        self::assertInstanceOf(HealthRange::class, $range);
+
+        return $range;
     }
 }

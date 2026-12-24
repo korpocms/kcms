@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Core\Http\PublicApi;
 
+use Kcms\Core\Performance\PublicApi\Budget;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 
 /**
@@ -24,6 +25,9 @@ final class OperationRegistry
     /** @var array<string, true> */
     private array $uploads = [];
 
+    /** @var array<string, Budget> */
+    private array $budgets = [];
+
     /**
      * Registers an operation. The factory runs only when the operation is
      * requested, so a request builds only the controller it needs.
@@ -32,8 +36,9 @@ final class OperationRegistry
      * @param bool                         $upload  whether the operation receives a file: it is then sent as
      *                                              multipart/form-data and reads its data with Request::multipartJson()
      *                                              and Request::uploadedFile(); every other operation refuses that type
+     * @param null|Budget                  $budget  the p95 the operation should stay within (ADR 045); the default if null
      */
-    public function register(string $operationId, \Closure $factory, bool $upload = false): void
+    public function register(string $operationId, \Closure $factory, bool $upload = false, ?Budget $budget = null): void
     {
         if (1 !== preg_match(self::OPERATION_ID, $operationId)) {
             throw new Unrecoverable(sprintf('Operation IDs have the form "v<n>/<feature>.<operation>", but "%s" does not.', $operationId));
@@ -45,6 +50,7 @@ final class OperationRegistry
         if ($upload) {
             $this->uploads[$operationId] = true;
         }
+        $this->budgets[$operationId] = $budget ?? Budget::default();
     }
 
     public function registerRoutes(ApiRoutes $routes): void
@@ -66,6 +72,25 @@ final class OperationRegistry
     public function uploadOperationIds(): array
     {
         return array_keys($this->uploads);
+    }
+
+    /**
+     * The budget of an operation (ADR 045); the default for an operation
+     * that is not registered.
+     */
+    public function budget(string $operationId): Budget
+    {
+        return $this->budgets[$operationId] ?? Budget::default();
+    }
+
+    /**
+     * The budget of every registered operation, by operation ID.
+     *
+     * @return array<string, Budget>
+     */
+    public function budgets(): array
+    {
+        return $this->budgets;
     }
 
     /**

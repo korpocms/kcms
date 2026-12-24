@@ -99,13 +99,14 @@ already starts.
 ### Everyone who can read a directory sees its access
 
 The "Ordnerinfo" button opens a side panel titled with the directory's
-name and described as "Ordner in <Elternordner>":
+name and described as "Ordner in <Elternordner>", or "Ablage" for a
+top-level directory:
 
 - **Zugriff:** the positions and statuses with "Lesen" or "Schreiben",
   and "Bearbeiten" for those who may change them.
-- **Details:** what the directory holds, such as "6 Dateien, 2 Ordner ·
-  717 KB", when it was last changed and by whom, and when it was
-  created and by whom.
+- **Details:** what the directory holds directly, as far as the member
+  may see it, such as "6 Dateien, 2 Ordner · 717 KB", when it was last
+  changed and by whom, and when it was created and by whom.
 - "Schließen" closes the panel.
 
 Archived positions keep their grants and are listed as archived; the
@@ -125,7 +126,8 @@ per row. The list can be sorted by each column. Above the table,
   "Verschieben …", and "Endgültig löschen …".
 - **Directories**, for writers: "Öffnen", "Ordnerinfo",
   "Umbenennen …", "Verschieben …", and "Endgültig löschen …".
-- **Readers** get only opening and downloading.
+- **Readers** get only opening and downloading, and "Ordnerinfo" for
+  directories.
 
 Selecting rows shows "N ausgewählt", "Verschieben …",
 "Endgültig löschen …", and "Auswahl aufheben".
@@ -155,6 +157,13 @@ a move meets an existing name, the app asks "Ersetzen",
 "Beide behalten", or "Abbrechen". Keeping both numbers the new one, such
 as "Haushalt (2).xlsx".
 
+When several files of one upload meet existing names, the app asks for
+one at a time and offers "Für alle weiteren Konflikte übernehmen" to
+apply the answer to the rest. A directory is never replaced: for a
+directory's name the app offers only "Beide behalten" and "Abbrechen".
+"Ersetzen …" in a file's menu picks a file from the computer that
+replaces the file under its name.
+
 Replacing overwrites the file in place; the last upload wins. There
 are no versions and no warning when two members edit the same file.
 
@@ -169,13 +178,18 @@ Windows name such as `CON` or `LPT1`, also with an extension.
 directory. It needs write access on the source and the target. Before
 confirming, the app lists the positions and statuses that will gain or
 lose read access through the move, and the names that already exist in
-the target.
+the target. For those names the user chooses "Beide behalten", which
+numbers the moved name, or "Ersetzen", which replaces a file of the same
+name; a folder is never replaced. A folder cannot be moved into itself
+or below itself.
 
 ### Deleting is permanent and says how much
 
 "Endgültig löschen …" asks for confirmation and names what will be
-deleted, such as "3 Dateien und 1 Ordner mit 12 Dateien". There is no
-trash; deleted files cannot be restored except from a backup.
+deleted, counting everything below the selected folders, such as
+"37 Dateien und 4 Ordner endgültig löschen?". The folder count includes
+the selected folders themselves. There is no trash; deleted files
+cannot be restored except from a backup.
 
 ### Changes are refused while a backup runs
 
@@ -190,7 +204,14 @@ Holders of `files.manage` see a log of deletions, replacements, moves,
 grant changes, and grants removed because a status was deleted, with
 who did it, when, and the path. Downloads, uploads, and renames are not
 logged. Entries are kept for 12 months by default; holders of
-`files.manage` can change how long.
+`files.manage` can change how long, from 1 to 120 months, for entries
+written from then on.
+
+The log, the retention, and the storage used per top-level directory
+with the free space of the server are in a "Dateiablage" section of the
+Konfiguration page, shown to holders of `files.manage`. The log is a
+table with Zeit, Person, Aktion, Pfad, and Details, newest first, with
+"Mehr laden" for older entries.
 
 ### A new instance starts empty
 
@@ -228,7 +249,8 @@ out asks to log in.
 - Out of scope for now:
   - uploading whole folders
   - downloading a directory as ZIP
-  - search
+  - search, which PRD 011 adds for names and paths; the contents of
+    files stay out of scope
   - versions
   - a trash
   - quotas

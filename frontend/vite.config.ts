@@ -59,8 +59,20 @@ export default defineConfig({
           name: "architecture",
           environment: "node",
           include: ["tests/architecture/**/*.test.ts"],
+          // The fixture tree holds sample unit tests for the rules to read,
+          // not tests to run.
+          exclude: ["tests/architecture/fixtures/**"],
           // ArchUnitTS registers its matchers on the global expect on import.
           globals: true,
+        },
+      },
+      {
+        // Unit tests of plain TypeScript, such as the search query parser,
+        // next to the code they test.
+        test: {
+          name: "unit",
+          environment: "node",
+          include: ["src/**/*.test.ts"],
         },
       },
       {

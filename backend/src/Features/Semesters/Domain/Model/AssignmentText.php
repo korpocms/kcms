@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Semesters\Domain\Model;
+
+/**
+ * A search text for assignments. It matches the position's and the
+ * semester's name as the store compares names, the Kürzel exactly
+ * ignoring case, and the members whose names the domain already matched,
+ * since the store does not know member names.
+ */
+final readonly class AssignmentText
+{
+    /**
+     * @param list<string> $memberRefs the members whose name matches the text
+     */
+    public function __construct(
+        public string $text,
+        public array $memberRefs,
+    ) {}
+}

@@ -12,6 +12,17 @@ interface UserRepository
     public function findById(string $id): FindUserByIdFailure|User;
 
     /**
+     * The users with these IDs, in no particular order. IDs without a
+     * user are left out.
+     *
+     * @param list<string> $ids
+     *
+     * @return FindUsersByIdsFailure|list<User>
+     */
+    #[\NoDiscard]
+    public function findByIds(array $ids): array|FindUsersByIdsFailure;
+
+    /**
      * @param string $email lower-cased
      */
     #[\NoDiscard]

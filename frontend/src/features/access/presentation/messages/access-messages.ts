@@ -251,6 +251,58 @@ export const accessMessages = defineCatalog({
         "Ein Recht gibt es nicht mehr. Die Liste ist neu geladen, bitte prüfe sie und speichere erneut.",
       failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
     },
+    devices: {
+      list: "Geräte",
+      loading: "Wird geladen …",
+      loadFailed:
+        "Die Geräte konnten nicht geladen werden. Bitte versuche es erneut.",
+      empty: "Noch kein Gerät.",
+      detail: (createdAt: string, lastUse: string): string =>
+        `Hinzugefügt am ${createdAt} · ${lastUse}`,
+      neverUsed: "Noch nicht verwendet",
+      lastUsed: (at: string): string => `Zuletzt verwendet am ${at}`,
+      add: "Gerät hinzufügen",
+      limitReached:
+        "Du hast schon 10 Geräte. Entferne eines, bevor du ein neues hinzufügst.",
+      addTitle: "Gerät hinzufügen",
+      addDescription:
+        "Jedes Gerät bekommt ein eigenes Gerätepasswort, das nur für die Kontakte gilt.",
+      name: "Name",
+      nameHint: "Zum Beispiel „iPhone“ oder „Laptop zu Hause“.",
+      nameMissing: "Bitte gib dem Gerät einen Namen.",
+      nameInvalid: "Der Name darf höchstens 100 Zeichen haben.",
+      create: "Hinzufügen",
+      cancel: "Abbrechen",
+      createdTitle: (name: string): string => `„${name}“ einrichten`,
+      createdDescription:
+        "Das Gerätepasswort wird nur jetzt angezeigt. Richte das Gerät ein, bevor du dieses Fenster schließt.",
+      server: "Server",
+      username: "Benutzername",
+      password: "Gerätepasswort",
+      copyServer: "Server kopieren",
+      copyUsername: "Benutzername kopieren",
+      copyPassword: "Gerätepasswort kopieren",
+      copied: "Kopiert",
+      copyFailed: "Kopieren nicht möglich",
+      iphoneTitle: "iPhone",
+      iphoneSteps:
+        "Öffne „Einstellungen“ → „Apps“ → „Kontakte“ → „Kontakte-Accounts“ → „Account hinzufügen“ → „Andere“ → „CardDAV-Account hinzufügen“ und gib Server, Benutzername und Gerätepasswort ein.",
+      macTitle: "Mac",
+      macSteps:
+        "Öffne „Systemeinstellungen“ → „Internetaccounts“ → „Account hinzufügen“ → „Anderen Account hinzufügen“ → „CardDAV-Account“, wähle den Accounttyp „Manuell“ und gib dieselben Angaben ein.",
+      androidTitle: "Android",
+      androidSteps:
+        "Installiere die App DAVx⁵ und scanne mit der Kamera diesen QR-Code. Bist du gerade auf dem Android-Gerät, öffne DAVx⁵ direkt. Der QR-Code enthält das Gerätepasswort, zeige ihn also niemandem.",
+      qrCode: "QR-Code zum Einrichten von DAVx⁵",
+      openDavx5: "In DAVx⁵ öffnen",
+      done: "Fertig",
+      remove: "Entfernen",
+      removeTitle: (name: string): string => `„${name}“ entfernen?`,
+      removeDescription:
+        "Das Gerätepasswort gilt dann nicht mehr. Die Kontakte verschwinden beim nächsten Abgleich vom Gerät. Kopien in Backups bleiben erhalten.",
+      removed: (name: string): string => `„${name}“ ist entfernt.`,
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+    },
   },
 });
 

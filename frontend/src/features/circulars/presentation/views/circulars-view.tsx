@@ -11,7 +11,7 @@ import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { MolCheckboxGroup } from "../../../../design-system/molecules/checkbox-group/mol-checkbox-group.tsx";
 import { MolDropZone } from "../../../../design-system/molecules/drop-zone/mol-drop-zone.tsx";
 import { MolFieldGroup } from "../../../../design-system/molecules/field-group/mol-field-group.tsx";
-import { MolFileChip } from "../../../../design-system/molecules/file-chip/mol-file-chip.tsx";
+import { MolAttachmentChip } from "../../../../design-system/molecules/attachment-chip/mol-attachment-chip.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -259,7 +259,7 @@ function form(
                   onChange={props.onBodyChange}
                 />
                 {form.attachments.map((attachment) => (
-                  <MolFileChip
+                  <MolAttachmentChip
                     key={attachment.key}
                     name={attachment.name}
                     size={size(attachment.size)}
@@ -279,7 +279,7 @@ function form(
                     size(form.maxTotalBytes),
                   )}
                   isDisabled={isDisabled}
-                  onFiles={props.onFiles}
+                  onAdd={props.onFiles}
                 />
               </>
             }

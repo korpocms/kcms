@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kcms\Features\System\Domain\PublicApi;
 
+use Kcms\Core\Clock\PublicApi\Clock;
+use Kcms\Core\Configuration\PublicApi\ConfigurationStore;
 use Kcms\Core\Configuration\PublicApi\InstallationPaths;
+use Kcms\Core\Logging\PublicApi\LogReader;
 use Kcms\Core\Mail\PublicApi\DeliveryStep;
 use Kcms\Core\Mail\PublicApi\MailEncryption;
 use Kcms\Core\Mail\PublicApi\Mailer;
@@ -22,6 +25,10 @@ use Kcms\Core\Mail\PublicApi\ReadMailSettingsFailure;
 use Kcms\Core\Mail\PublicApi\Recipient;
 use Kcms\Core\Mail\PublicApi\SaveMailSettingsFailure as StoreSaveFailure;
 use Kcms\Core\Mail\PublicApi\SendMailFailure;
+use Kcms\Core\Performance\PublicApi\AggregateReader;
+use Kcms\Core\Performance\PublicApi\Budget;
+use Kcms\Core\Performance\PublicApi\CheckStore;
+use Kcms\Core\Scheduler\PublicApi\Job;
 use Kcms\Core\Scheduler\PublicApi\JobOutcome;
 use Kcms\Core\Scheduler\PublicApi\JobRun;
 use Kcms\Core\Scheduler\PublicApi\RunJobsFailure as SchedulerRunJobsFailure;
@@ -33,19 +40,40 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\System\Domain\Extensions\CallerContact;
 use Kcms\Features\System\Domain\Extensions\CurrentContactFailure;
+use Kcms\Features\System\Domain\Internal\Assembly\SystemAssembly;
+use Kcms\Features\System\Domain\Internal\ChangeWorkerLimitFailure;
+use Kcms\Features\System\Domain\Internal\ReadHealthFailure;
+use Kcms\Features\System\Domain\Model\CheckKind;
+use Kcms\Features\System\Domain\Model\CheckRow;
+use Kcms\Features\System\Domain\Model\CheckRun;
+use Kcms\Features\System\Domain\Model\HealthFigures;
+use Kcms\Features\System\Domain\Model\HourTotals;
+use Kcms\Features\System\Domain\Model\OperationFigures;
+use Kcms\Features\System\Domain\Model\OperationHour;
+use Kcms\Features\System\Domain\Model\SlowEntry;
 use Psr\Log\LoggerInterface;
 
 /**
  * The triggers of the scheduled work that callers reach through the API
  * (ADR 033): the browser's tick and, for administrators, running the due
  * or the listed jobs now. Administrators also read information about the
- * installation and configure the sending of mail here (ADR 031).
+ * installation, configure the sending of mail here (ADR 031), and read
+ * the health figures of the installation (ADR 045).
  */
 final readonly class SystemFacade
 {
     /** The defaults of a new mail configuration: STARTTLS on the submission port. */
     private const int DEFAULT_MAIL_PORT = 587;
 
+    private SystemAssembly $assembly;
+
+    /**
+     * @param AggregateReader          $aggregates       the hourly aggregates and peaks of ADR 045
+     * @param LogReader                $log              the stored log, for the request log entries
+     * @param ConfigurationStore       $configuration    the configuration directory, for the worker limit
+     * @param \Closure(string): Budget $budgets          the budget of an operation key
+     * @param \Closure(): bool         $showsCorrelation whether the caller may see the correlation IDs of requests, which lead to the technical log
+     */
     public function __construct(
         private Scheduler $scheduler,
         private Security $security,
@@ -54,7 +82,36 @@ final readonly class SystemFacade
         private Mailer $mailer,
         private CallerContact $caller,
         private LoggerInterface $logger,
-    ) {}
+        AggregateReader $aggregates,
+        LogReader $log,
+        ConfigurationStore $configuration,
+        \Closure $budgets,
+        \Closure $showsCorrelation,
+    ) {
+        $this->assembly = new SystemAssembly($aggregates, $log, $configuration, $budgets, $showsCorrelation, $logger);
+    }
+
+    /**
+     * The jobs of the System feature (ADR 033): the production check of
+     * the performance budgets (ADR 045). Static, because the scheduler
+     * that the facade receives is built with these jobs.
+     *
+     * @param \Closure(string): Budget $budgets           the budget of an operation key
+     * @param LoggerInterface          $performanceLogger writes to the channel "performance"
+     *
+     * @return list<Job>
+     */
+    #[Unprotected]
+    public static function jobs(
+        AggregateReader $aggregates,
+        CheckStore $checks,
+        LogReader $log,
+        \Closure $budgets,
+        Clock $clock,
+        LoggerInterface $performanceLogger,
+    ): array {
+        return [new PerformanceCheckJob($aggregates, $checks, $log, $budgets, $clock, $performanceLogger)];
+    }
 
     /**
      * Runs due work, if any. Everyone may call it: it starts only work
@@ -224,6 +281,97 @@ final readonly class SystemFacade
         }
 
         return $contact->address;
+    }
+
+    /**
+     * The health figures of the range (ADR 045): the totals per hour,
+     * the figures per operation, the checks, the worker limit, and the
+     * slowest requests.
+     */
+    #[\NoDiscard]
+    public function health(HealthRange $range): HealthFailure|HealthReport
+    {
+        $denied = $this->security->require(SystemPermission::ReadHealth);
+        if (null !== $denied) {
+            return new HealthDenied($denied->principalIsAnonymous);
+        }
+        $figures = $this->assembly->health()->figures($range->from, $range->to);
+        if ($figures instanceof ReadHealthFailure) {
+            return match ($figures) {
+                ReadHealthFailure::FiguresUnreadable => HealthUnavailable::FiguresUnreadable,
+                ReadHealthFailure::WorkerLimitUnreadable => HealthUnavailable::WorkerLimitUnreadable,
+            };
+        }
+
+        return self::healthReport($figures);
+    }
+
+    /**
+     * Sets the number of PHP workers of the host, from 1 to 64, which
+     * the peak of parallel requests is compared with; null removes it.
+     */
+    #[\NoDiscard]
+    public function saveWorkerLimit(?int $workers): ?SaveWorkerLimitFailure
+    {
+        $denied = $this->security->require(SystemPermission::ManageHealth);
+        if (null !== $denied) {
+            return new SaveWorkerLimitDenied($denied->principalIsAnonymous);
+        }
+
+        return match ($this->assembly->health()->changeWorkerLimit($workers)) {
+            null => null,
+            ChangeWorkerLimitFailure::Invalid => SaveWorkerLimitRefused::WorkerLimitInvalid,
+            ChangeWorkerLimitFailure::StorageFailed => SaveWorkerLimitRefused::StorageFailed,
+        };
+    }
+
+    private static function healthReport(HealthFigures $figures): HealthReport
+    {
+        return new HealthReport(
+            array_map(static fn (HourTotals $hour): HealthHour => new HealthHour(
+                $hour->hour,
+                $hour->requests,
+                $hour->status2xx,
+                $hour->status3xx,
+                $hour->status4xx,
+                $hour->status5xx,
+                $hour->buckets,
+                $hour->durationSumMs,
+                $hour->parallelPeak,
+            ), $figures->totals),
+            array_map(static fn (OperationFigures $operation): HealthOperation => new HealthOperation(
+                $operation->key,
+                $operation->budgetMs,
+                $operation->requests,
+                $operation->serverErrors,
+                $operation->p50Ms,
+                $operation->p95Ms,
+                $operation->maxMs,
+                $operation->databaseAvgMs,
+                $operation->phpAvgMs,
+                $operation->queriesAvg,
+                array_map(static fn (OperationHour $hour): HealthOperationHour => new HealthOperationHour($hour->hour, $hour->requests, $hour->p95Ms), $operation->hours),
+            ), $figures->operations),
+            array_map(static fn (CheckRow $check): HealthCheck => new HealthCheck(
+                match ($check->kind) {
+                    CheckKind::ServerErrors => HealthCheckKind::ServerErrors,
+                    CheckKind::Budget => HealthCheckKind::Budget,
+                    CheckKind::WorkerLimit => HealthCheckKind::WorkerLimit,
+                },
+                $check->operation,
+                array_map(static fn (CheckRun $run): HealthCheckRun => new HealthCheckRun($run->from, $run->to, $run->passed), $check->runs),
+            ), $figures->checks),
+            $figures->workerLimit,
+            array_map(static fn (SlowEntry $entry): SlowRequest => new SlowRequest(
+                $entry->time,
+                $entry->operation,
+                $entry->durationMs,
+                $entry->databaseMs,
+                $entry->queries,
+                $entry->status,
+                $entry->correlation,
+            ), $figures->slowest),
+        );
     }
 
     private static function mailView(?MailSettings $settings): MailSettingsView

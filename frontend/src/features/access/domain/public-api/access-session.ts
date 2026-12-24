@@ -9,11 +9,13 @@ export type AccessUser = {
 /**
  * Who uses the app: a user, or null without a valid session, and the
  * permission names they hold. The names control what the UI shows, never
- * what is allowed (ADR 027).
+ * what is allowed (ADR 027). The time zone is the instance's IANA name,
+ * such as Europe/Berlin, in which dates are days (ADR 042).
  */
 export type AccessSession = {
   readonly user: AccessUser | null;
   readonly permissions: readonly string[];
+  readonly timeZone: string;
 };
 
 /**

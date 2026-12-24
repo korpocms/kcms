@@ -1,6 +1,7 @@
 import { type JsonResponse, postJson } from "../internal/post-json";
 import { postMultipart } from "../internal/post-multipart";
-import { ApiProblem, ApiUnreachable, type InvalidField } from "./api-problem";
+import { problemDetails } from "../internal/problem-details";
+import { ApiProblem, ApiUnreachable } from "./api-problem";
 
 /**
  * Calls operations of the first-party API (ADR 032). Feature data access
@@ -140,7 +141,14 @@ async function answer<Response>(
       }
       return response.body as Response;
     }
-    const problem = problemOf(response);
+    const problem = new ApiProblem({
+      status: response.status,
+      ...problemDetails(
+        response.statusText,
+        response.retryAfter,
+        response.body,
+      ),
+    });
     if (problem.status !== SERVICE_UNAVAILABLE || attempt >= retry.attempts) {
       throw problem;
     }
@@ -166,58 +174,4 @@ async function sendOrFail(
       cause: error,
     });
   }
-}
-
-/**
- * The problem details of an error response. A body that is no problem
- * details, such as an error page of the web server, still gives an
- * ApiProblem with the status, so callers can rely on it.
- */
-function problemOf(response: JsonResponse): ApiProblem {
-  const details = isObject(response.body) ? response.body : {};
-  return new ApiProblem({
-    status: response.status,
-    title:
-      typeof details.title === "string" ? details.title : response.statusText,
-    detail: typeof details.detail === "string" ? details.detail : "",
-    code: typeof details.code === "number" ? details.code : null,
-    errors: invalidFields(details.errors),
-    retryAfterSeconds: retryAfterSeconds(response.retryAfter),
-  });
-}
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function invalidFields(value: unknown): readonly InvalidField[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.flatMap((entry: unknown): InvalidField[] =>
-    isObject(entry) &&
-    typeof entry.pointer === "string" &&
-    typeof entry.detail === "string"
-      ? [{ pointer: entry.pointer, detail: entry.detail }]
-      : [],
-  );
-}
-
-/**
- * The seconds of a Retry-After header. The API sends whole seconds; an
- * HTTP date, which RFC 9110 allows as well, is converted.
- */
-function retryAfterSeconds(header: string | null): number | null {
-  const value = header?.trim() ?? "";
-  if (value === "") {
-    return null;
-  }
-  if (/^\d+$/.test(value)) {
-    return Number.parseInt(value, 10);
-  }
-  const date = Date.parse(value);
-  if (Number.isNaN(date)) {
-    return null;
-  }
-  return Math.max(0, Math.ceil((date - Date.now()) / 1000));
 }

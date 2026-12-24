@@ -10,12 +10,14 @@ export const size = {
   36: "2.25rem",
   44: "2.75rem",
   64: "4rem",
+  96: "6rem",
   128: "8rem",
   160: "10rem",
   240: "15rem",
   400: "25rem",
   768: "48rem",
   1280: "80rem",
+  1536: "96rem",
 } as const;
 
 /**

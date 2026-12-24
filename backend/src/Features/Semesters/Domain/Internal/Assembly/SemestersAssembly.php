@@ -7,7 +7,10 @@ namespace Kcms\Features\Semesters\Domain\Internal\Assembly;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Features\Semesters\DataAccess\SqlSemesterStore;
 use Kcms\Features\Semesters\Domain\Extensions\MemberDirectory;
+use Kcms\Features\Semesters\Domain\Internal\AssignmentSearch;
+use Kcms\Features\Semesters\Domain\Internal\SemesterSearch;
 use Kcms\Features\Semesters\Domain\Internal\SemesterService;
+use Kcms\Features\Semesters\Domain\Ports\SemesterStore;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -17,6 +20,8 @@ final class SemestersAssembly
 {
     private ?SemesterService $semesters = null;
 
+    private ?SemesterStore $store = null;
+
     public function __construct(
         private readonly Persistence $persistence,
         private readonly LoggerInterface $logger,
@@ -25,6 +30,21 @@ final class SemestersAssembly
 
     public function semesters(): SemesterService
     {
-        return $this->semesters ??= new SemesterService(new SqlSemesterStore($this->persistence, $this->logger), $this->members);
+        return $this->semesters ??= new SemesterService($this->store(), $this->members);
+    }
+
+    public function semesterSearch(): SemesterSearch
+    {
+        return new SemesterSearch($this->store());
+    }
+
+    public function assignmentSearch(): AssignmentSearch
+    {
+        return new AssignmentSearch($this->store(), $this->members);
+    }
+
+    private function store(): SemesterStore
+    {
+        return $this->store ??= new SqlSemesterStore($this->persistence, $this->logger);
     }
 }

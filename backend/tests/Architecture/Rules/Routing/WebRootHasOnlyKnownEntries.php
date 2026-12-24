@@ -16,11 +16,11 @@ final class WebRootHasOnlyKnownEntries extends ArchitectureTestCase
 {
     private const string WEB_ROOT = 'public';
 
-    /** The entries of the web root in the repository (ADR 021, ADR 038, ADR 041). */
-    private const array ENTRIES = ['.htaccess', 'api', 'content', 'feeds', 'index.php'];
+    /** The entries of the web root in the repository (ADR 021, ADR 038, ADR 041, ADR 046). */
+    private const array ENTRIES = ['.htaccess', 'api', 'content', 'dav', 'feeds', 'index.php'];
 
     /** The directories the root .htaccess passes to their own entry: the entries and the built React app. */
-    private const array PASSED_THROUGH = ['api', 'app', 'content', 'feeds'];
+    private const array PASSED_THROUGH = ['api', 'app', 'content', 'dav', 'feeds'];
 
     /** Generated files that are not part of the repository: the built app, the paths file, the setup code file. */
     private const array GENERATED = ['app', 'kcms-paths.php', 'kcms-setup-code.php', '.DS_Store'];
@@ -33,12 +33,12 @@ final class WebRootHasOnlyKnownEntries extends ArchitectureTestCase
     public function message(): LintRuleMessage
     {
         return new LintRuleMessage(
-            rule: 'The web root public/ holds only the agreed entries: index.php for public pages and the directories api/, content/, and feeds/ with their front controllers. The root .htaccess passes exactly api, app, content, and feeds to their own entries. A feature that delivers content registers a prefix below /content/ instead of adding a top-level entry.',
+            rule: 'The web root public/ holds only the agreed entries: index.php for public pages and the directories api/, content/, dav/, and feeds/ with their front controllers. The root .htaccess passes exactly api, app, content, dav, and feeds to their own entries. A feature that delivers content registers a prefix below /content/ instead of adding a top-level entry.',
             why: 'Every top-level entry reserves a page path, needs its own rewrite rule, and must be copied by the installer and the updater (ADR 041). One /content/ entry with owner prefixes keeps the routes of ADR 021 closed and the deployment unchanged when a feature adds content.',
             howToFix: 'Implement ContentEntry of core Http in the feature\'s Presentation/Content/ directory with its own prefix, register it in App/Composition (Kernel::contentEntries()), and remove the new directory from public/. A new top-level entry needs an ADR first; then add it here.',
             bad: <<<'TEXT'
                 public/media/index.php
-                RewriteRule ^(?:api|app|feeds|media)(?:/|$) - [L]
+                RewriteRule ^(?:api|app|content|dav|feeds|media)(?:/|$) - [L]
                 TEXT,
             good: <<<'TEXT'
                 Features/Media/Presentation/Content/MediaContentEntry.php  (prefix "media")
@@ -65,6 +65,7 @@ final class WebRootHasOnlyKnownEntries extends ArchitectureTestCase
         self::assertContains('public/media is no agreed entry of the web root', $violations);
         self::assertContains('public/.htaccess passes media to its own entry', $violations);
         self::assertContains('public/.htaccess does not pass content to its own entry', $violations);
+        self::assertContains('public/.htaccess does not pass dav to its own entry', $violations);
     }
 
     /**

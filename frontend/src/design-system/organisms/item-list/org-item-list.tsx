@@ -4,6 +4,10 @@ import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
 import { AtomFilterMenu } from "../../atoms/filter-menu/atom-filter-menu.tsx";
+import {
+  AtomHighlightedText,
+  type HighlightRange,
+} from "../../atoms/highlighted-text/atom-highlighted-text.tsx";
 import { AtomListOption } from "../../atoms/list-option/atom-list-option.tsx";
 import { AtomMenu, type MenuAction } from "../../atoms/menu/atom-menu.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
@@ -29,6 +33,17 @@ export type ItemListItem = {
   readonly id: string;
   readonly label: string;
   readonly detail?: string;
+  /**
+   * The parts of the label to emphasise, such as those that matched a
+   * search, as [start, end) ranges in UTF-16 code units. Shown on
+   * entries that can be chosen.
+   */
+  readonly highlights?: readonly HighlightRange[];
+  /**
+   * Whether the highlights are only a guess, such as a word spelled or
+   * sounding alike; they then show in the guess look.
+   */
+  readonly isGuess?: boolean;
   /** Whether the label is crossed out, such as for something called off. */
   readonly isStruck?: boolean;
   /** Short status marks, such as Gesperrt, shown at the end of the first line. */
@@ -178,7 +193,17 @@ function Entries(props: Parameters<typeof OrgItemList>[0]): ReactElement {
             </div>
           ) : (
             <AtomListOption
-              label={listItem.label}
+              label={
+                listItem.highlights === undefined ? (
+                  listItem.label
+                ) : (
+                  <AtomHighlightedText
+                    text={listItem.label}
+                    highlights={listItem.highlights}
+                    look={listItem.isGuess === true ? "guess" : "match"}
+                  />
+                )
+              }
               detail={listItem.detail}
               isStruck={listItem.isStruck}
               end={badges(listItem)}

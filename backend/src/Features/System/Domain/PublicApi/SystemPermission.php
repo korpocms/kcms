@@ -16,6 +16,8 @@ enum SystemPermission: string implements Permission
     case RunJobs = 'system.jobs.run';
     case ReadInfo = 'system.info.read';
     case ManageMail = 'system.mail.manage';
+    case ReadHealth = 'system.health.read';
+    case ManageHealth = 'system.health.manage';
 
     public function permissionName(): string
     {
@@ -47,6 +49,8 @@ enum SystemPermission: string implements Permission
             self::RunJobs => 'Geplante Aufgaben ausführen',
             self::ReadInfo => 'Systeminformationen lesen',
             self::ManageMail => 'E-Mail-Versand einrichten',
+            self::ReadHealth => 'Zustand der Installation ansehen',
+            self::ManageHealth => 'Zustand der Installation einstellen',
         };
     }
 
@@ -59,6 +63,8 @@ enum SystemPermission: string implements Permission
             self::RunJobs => 'Fällige Aufgaben über den Cron-Aufruf ausführen.',
             self::ReadInfo => 'Version, Umgebung und Zustand der Installation lesen.',
             self::ManageMail => 'Mailserver, Absenderadresse und zusätzliche Kopfzeilen festlegen und eine Testmail senden.',
+            self::ReadHealth => 'Antwortzeiten, Fehleranteil und Prüfergebnisse der Installation ansehen.',
+            self::ManageHealth => 'Die Zahl der PHP-Prozesse festlegen, mit der die Installation parallele Anfragen vergleicht.',
         };
     }
 
@@ -77,6 +83,9 @@ enum SystemPermission: string implements Permission
      */
     public function implies(): array
     {
-        return [];
+        return match ($this) {
+            self::ManageHealth => [self::ReadHealth],
+            default => [],
+        };
     }
 }

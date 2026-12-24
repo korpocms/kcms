@@ -66,6 +66,8 @@ export const contrastPairs: readonly ContrastPair[] = [
   pair("onSelected", "selectedHover", 4.5),
   // Tooltips, in inverted colours.
   pair("surface", "onSurface", 4.5),
+  // QR codes, whose scanners need the contrast.
+  pair("qrModule", "qrBackground", 4.5),
   // onDisabled on disabled is deliberately not listed: WCAG 1.4.3 and
   // 1.4.11 exempt inactive user interface components from the minimum.
 ];

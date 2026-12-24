@@ -24,6 +24,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class RequestTest extends TestCase
 {
+    public function testIfNoneMatchNamesTheEntityTag(): void
+    {
+        foreach (['"a"' => true, 'W/"a"' => true, '"b", "a"' => true, '*' => true, '"b"' => false, 'a' => false, '' => false] as $header => $matches) {
+            self::assertSame($matches, new Request('GET', '/', ['if-none-match' => $header])->matchesEntityTag('"a"'), $header);
+        }
+        self::assertFalse(new Request('GET', '/')->matchesEntityTag('"a"'));
+    }
+
     public function testLinksThatNeedHttpsKeepPlainHttpOnlyOnTheOwnMachine(): void
     {
         $cases = [
@@ -42,6 +50,91 @@ final class RequestTest extends TestCase
             self::assertSame([$local, $origin], [$request->isLocalHost(), $request->secureOrigin()], $scheme.'://'.$host);
         }
         self::assertNull(new Request('GET', '/')->secureOrigin());
+    }
+
+    public function testQueryParametersAreFoundWithOrWithoutAValue(): void
+    {
+        self::assertTrue(new Request('GET', '/content/files/x/a.pdf', query: 'download')->hasQueryParameter('download'));
+        self::assertTrue(new Request('GET', '/content/files/x/a.pdf', query: 'v=2&download=1')->hasQueryParameter('download'));
+        self::assertTrue(new Request('GET', '/', query: 'down%6Coad')->hasQueryParameter('download'), 'Names are decoded.');
+        self::assertFalse(new Request('GET', '/', query: 'downloads&x=download')->hasQueryParameter('download'));
+        self::assertFalse(new Request('GET', '/')->hasQueryParameter('download'));
+    }
+
+    #[DataProvider('authorizationHeaders')]
+    public function testTheBasicPasswordIsRead(?string $header, ?string $password): void
+    {
+        self::assertSame($password, new Request('GET', '/dav/', null === $header ? [] : ['authorization' => $header])->basicPassword());
+    }
+
+    /**
+     * @return iterable<string, array{null|string, null|string}>
+     */
+    public static function authorizationHeaders(): iterable
+    {
+        yield 'username and password' => ['Basic '.base64_encode('u:secret'), 'secret'];
+
+        yield 'colons in the password' => ['Basic '.base64_encode('u:a:b:'), 'a:b:'];
+
+        yield 'UTF-8' => ['Basic '.base64_encode('ü:pässwort'), 'pässwort'];
+
+        yield 'no username' => ['Basic '.base64_encode(':secret'), 'secret'];
+
+        yield 'empty password' => ['Basic '.base64_encode('u:'), ''];
+
+        yield 'another case of the scheme' => ['bASIC  '.base64_encode('u:secret'), 'secret'];
+
+        yield 'no header' => [null, null];
+
+        yield 'empty header' => ['', null];
+
+        yield 'another scheme' => ['Bearer '.base64_encode('u:secret'), null];
+
+        yield 'no credentials' => ['Basic', null];
+
+        yield 'no Base64' => ['Basic u:secret', null];
+
+        yield 'no colon' => ['Basic '.base64_encode('secret'), null];
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[DataProvider('authorizationVariables')]
+    public function testTheAuthorizationHeaderIsFoundUnderEveryNameOfTheServer(array $server, ?string $password): void
+    {
+        $previous = $_SERVER;
+        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/dav/', ...$server];
+
+        try {
+            $request = Request::fromGlobals();
+        } finally {
+            $_SERVER = $previous;
+        }
+
+        self::assertSame($password, $request->basicPassword());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, null|string}>
+     */
+    public static function authorizationVariables(): iterable
+    {
+        $header = 'Basic '.base64_encode('u:a:b');
+
+        yield 'passed on by the server' => [['HTTP_AUTHORIZATION' => $header], 'a:b'];
+
+        yield 'after an internal redirect' => [['REDIRECT_HTTP_AUTHORIZATION' => $header], 'a:b'];
+
+        yield 'after two internal redirects' => [['REDIRECT_REDIRECT_HTTP_AUTHORIZATION' => $header], 'a:b'];
+
+        yield 'an empty variable first' => [['HTTP_AUTHORIZATION' => '', 'REDIRECT_HTTP_AUTHORIZATION' => $header], 'a:b'];
+
+        yield 'parsed by PHP' => [['PHP_AUTH_USER' => 'u', 'PHP_AUTH_PW' => 'a:b'], 'a:b'];
+
+        yield 'only a username' => [['PHP_AUTH_USER' => 'u'], null];
+
+        yield 'nothing' => [[], null];
     }
 
     public function testAnUploadedFileIsRead(): void

@@ -4,10 +4,10 @@ import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
-import { AtomFileButton } from "../../../../design-system/atoms/file-button/atom-file-button.tsx";
 import { AtomMarkdown } from "../../../../design-system/atoms/markdown/atom-markdown.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
@@ -618,9 +618,15 @@ function dialog(
           onSubmit={props.onDialogClose}
           fields={
             <>
-              <AtomFileButton
+              <AtomUploadButton
                 label={messages.choosePhoto}
-                onSelect={props.onPhotoSelect}
+                accept="images"
+                onSelect={(files) => {
+                  // The picker offers one photo; a second one is ignored.
+                  for (const file of files.slice(0, 1)) {
+                    props.onPhotoSelect(file);
+                  }
+                }}
               />
               {removePhoto(current.hasPhoto, props, messages)}
             </>

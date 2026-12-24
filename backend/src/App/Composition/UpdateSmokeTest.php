@@ -106,7 +106,7 @@ final readonly class UpdateSmokeTest implements SmokeTest
         if (200 !== $response->status) {
             return new SmokeTestOperationFailed(self::OPERATION, $response->status);
         }
-        $page = new PublicPlaceholderPage()->render();
+        $page = new PublicPlaceholderPage()->render(null);
 
         return 200 === $page->status ? null : new SmokeTestPageFailed($page->status);
     }

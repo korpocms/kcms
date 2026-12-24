@@ -38,6 +38,7 @@ final class MemberPositionsTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $member = $this->members()->saveMember(null, 'Paul', 'Posten', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->member = $member->id;
@@ -73,8 +74,8 @@ final class MemberPositionsTest extends DatabaseTestCase
 
         self::assertIsList($positions);
         self::assertEquals([
-            new MemberPositionView('WS 2188/89', '2188-10-01', '2189-03-31', 'mp-test-senior', 'Senior', true, true, false),
-            new MemberPositionView('SS 2189', '2189-04-01', null, 'mp-test-kassenwart', 'Kassenwart', false, false, true),
+            new MemberPositionView('mp-test-ws', 'WS 2188/89', '2188-10-01', '2189-03-31', 'mp-test-senior', 'Senior', 'x', true, true, false),
+            new MemberPositionView('mp-test-ss', 'SS 2189', '2189-04-01', null, 'mp-test-kassenwart', 'Kassenwart', null, false, false, true),
         ], $positions);
     }
 

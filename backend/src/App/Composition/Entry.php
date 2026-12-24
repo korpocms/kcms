@@ -28,6 +28,11 @@ interface Entry
     public function handleFeed(): void;
 
     /**
+     * Handles a request of a contacts app below /dav/ (ADR 046).
+     */
+    public function handleDav(): void;
+
+    /**
      * Handles a request for delivered content below /content/ (ADR 041).
      */
     public function handleContent(): void;

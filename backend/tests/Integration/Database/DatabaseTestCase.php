@@ -20,14 +20,15 @@ use Psr\Log\NullLogger;
  * The tests share the development database instead of creating their own,
  * because the application's database user may not create databases. They
  * leave it as the setup flow would: core migrations applied, and nothing
- * else. Every other table and row they create is removed afterwards.
+ * else. Every other table and row they create is removed afterwards,
+ * and removeLeftoverTestRows() clears what an interrupted run left.
  */
 abstract class DatabaseTestCase extends TestCase
 {
     /**
      * The tables with users and what belongs to them, parents first.
      */
-    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_login_attempt', 'access_group_permission', 'registration_request'];
+    private const array ACCESS_TABLES = ['access_user', 'access_session', 'access_password_link', 'access_device', 'access_login_attempt', 'access_group_permission', 'registration_request'];
 
     /**
      * Prefix of the tables that hold the set-aside rows during a test.
@@ -98,6 +99,26 @@ abstract class DatabaseTestCase extends TestCase
         $this->usesTestStatus = true;
 
         return self::TEST_STATUS;
+    }
+
+    /**
+     * Removes what an interrupted earlier run left behind of the dated
+     * rows the tests create: semesters and events from the year 2100 on,
+     * where only tests put them, the "test-semester-" semesters, and the
+     * "-test-" positions the semester tests insert with fixed IDs. A
+     * killed run skips tearDown(), and its rows would otherwise make every
+     * later run fail, such as with a second newest semester.
+     */
+    protected function removeLeftoverTestRows(): void
+    {
+        $connection = $this->persistence->connection();
+        $semesters = "SELECT id FROM semesters_semester WHERE starts_on >= '2100-01-01' OR id LIKE 'test-semester-%'";
+        $positions = "SELECT id FROM semesters_position WHERE id LIKE '__-test-%'";
+        $connection->executeStatement("DELETE FROM semesters_assignment WHERE semester_id IN ({$semesters}) OR position_id IN ({$positions})");
+        $connection->executeStatement("DELETE FROM semesters_semester WHERE starts_on >= '2100-01-01' OR id LIKE 'test-semester-%'");
+        $connection->executeStatement("DELETE FROM semesters_position WHERE id LIKE '__-test-%'");
+        // Skipped and cancelled dates go with their event.
+        $connection->executeStatement("DELETE FROM events_event WHERE starts_at >= '2100-01-01'");
     }
 
     protected function tableExists(string $table): bool

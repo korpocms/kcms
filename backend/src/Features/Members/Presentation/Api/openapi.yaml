@@ -53,6 +53,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+  /v1/members.search:
+    post:
+      operationId: v1/members.search
+      summary: Search the people of the association.
+      description: >-
+        A page of the people whose first name, last name, or nickname contain every word and phrase and none of the excluded ones, ignoring case and accents, filtered by their status today and sorted by relevance, name, or status (PRD 011). Without any match, words without a phrase find guesses by spelling and sound. Needs a session; those who left or died by today are included only with members.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberSearchRequest"
+      responses:
+        "200":
+          description: The page of people found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSearchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
   /v1/members.dates.save:
     post:
       operationId: v1/members.dates.save
@@ -1130,6 +1155,161 @@ components:
         - statusId
         - leftAt
         - diedAt
+      additionalProperties: false
+    MemberSearchRequest:
+      type: object
+      description: >-
+        What to search: every word and phrase must occur in the first name, last name, or nickname, a word as the start of a word or inside one, a phrase as a whole; no excluded word or phrase may occur.
+      properties:
+        words:
+          $ref: "#/components/schemas/MemberSearchTexts"
+        phrases:
+          $ref: "#/components/schemas/MemberSearchTexts"
+        excluded:
+          $ref: "#/components/schemas/MemberSearchTexts"
+        statuses:
+          $ref: "#/components/schemas/MemberStatusFilter"
+        sort:
+          $ref: "#/components/schemas/MemberSearchSort"
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: How many people to skip. Sorted by relevance, only the best 200 can be paged through.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+      required:
+        - words
+        - phrases
+        - excluded
+        - statuses
+        - sort
+        - offset
+        - limit
+      additionalProperties: false
+    MemberSearchTexts:
+      type: array
+      maxItems: 10
+      items:
+        type: string
+        minLength: 1
+        maxLength: 100
+    MemberStatusFilter:
+      type: object
+      description: >-
+        The statuses the people have today, by display name as the query language writes them, ignoring case and accents. With none, people without a status match too; the names keiner and none mean the same unless a status has that name. An unknown name matches no one. Negated, people with none of these match. Without names and none, the status does not matter.
+      properties:
+        names:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        none:
+          type: boolean
+        negated:
+          type: boolean
+      required:
+        - names
+        - none
+        - negated
+      additionalProperties: false
+    MemberSearchSort:
+      type: object
+      description: >-
+        The order of the people: relevance puts the best match first and ignores the direction; name sorts by last and first name; status by the configured order of the status today, then by name, people without a status last.
+      properties:
+        field:
+          type: string
+          enum:
+            - relevance
+            - name
+            - status
+        direction:
+          type: string
+          enum:
+            - asc
+            - desc
+      required:
+        - field
+        - direction
+      additionalProperties: false
+    MemberSearchResult:
+      type: object
+      description: A page of the people found, with how many were found in all.
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSearchHit"
+        total:
+          type: integer
+          minimum: 0
+      required:
+        - members
+        - total
+      additionalProperties: false
+    MemberSearchHit:
+      type: object
+      description: A person found, with the status in effect today.
+      properties:
+        id:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        nickname:
+          $ref: "#/components/schemas/OptionalText"
+        statusId:
+          type:
+            - string
+            - "null"
+          description: The status in effect today, or null without one.
+        leftAt:
+          $ref: "#/components/schemas/OptionalDate"
+        diedAt:
+          $ref: "#/components/schemas/OptionalDate"
+        highlights:
+          type: array
+          description: >-
+            The matched parts of the full name "firstName lastName" as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap.
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+              minimum: 0
+        nicknameHighlights:
+          type: array
+          description: >-
+            The matched parts of the nickname as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap; empty without a nickname.
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+              minimum: 0
+        guessed:
+          type: boolean
+          description: >-
+            True if the person was found only because the name is written or sounds similar to the words, not because it contains them.
+      required:
+        - id
+        - firstName
+        - lastName
+        - nickname
+        - statusId
+        - leftAt
+        - diedAt
+        - highlights
+        - nicknameHighlights
+        - guessed
       additionalProperties: false
     Directory:
       type: object

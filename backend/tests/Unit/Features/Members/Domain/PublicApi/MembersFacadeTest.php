@@ -15,6 +15,8 @@ use Kcms\Features\Members\Domain\PublicApi\AccountChoicesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\AccountMemberFailure;
 use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\AddStatusChangeRefused;
+use Kcms\Features\Members\Domain\PublicApi\ContactsDenied;
+use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\CreateMemberDenied;
 use Kcms\Features\Members\Domain\PublicApi\CreateMemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\CurrentMembersDenied;
@@ -29,6 +31,7 @@ use Kcms\Features\Members\Domain\PublicApi\MemberFieldsDenied;
 use Kcms\Features\Members\Domain\PublicApi\MemberFieldsRefused;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesDenied;
 use Kcms\Features\Members\Domain\PublicApi\MemberNamesUnavailable;
+use Kcms\Features\Members\Domain\PublicApi\MemberQuery;
 use Kcms\Features\Members\Domain\PublicApi\MemberRefused;
 use Kcms\Features\Members\Domain\PublicApi\MembersDenied;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
@@ -49,6 +52,8 @@ use Kcms\Features\Members\Domain\PublicApi\SavePhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusDenied;
 use Kcms\Features\Members\Domain\PublicApi\SaveStatusRefused;
+use Kcms\Features\Members\Domain\PublicApi\SearchMembersDenied;
+use Kcms\Features\Members\Domain\PublicApi\SearchMembersUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\StatusesDenied;
 use Kcms\Features\Members\Domain\PublicApi\StatusesUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\StatusGroupsDenied;
@@ -56,6 +61,7 @@ use Kcms\Features\Members\Domain\PublicApi\StatusGroupsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeDenied;
 use Kcms\Features\Members\Domain\PublicApi\UpdateStatusChangeRefused;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
+use Kcms\Tests\Unit\Core\Mail\Fixtures\RecordingLogger;
 use Kcms\Tests\Unit\Core\Security\TestUserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -168,6 +174,70 @@ final class MembersFacadeTest extends TestCase
         self::assertTrue($denied->principalIsAnonymous);
     }
 
+    public function testEveryLoggedInUserSearchesMembers(): void
+    {
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+        $user = new Security(new NullLogger());
+        $user->authenticate(Principal::user(TestUserReference::of('u-1'), []));
+        $visitor = new Security(new NullLogger());
+        $visitor->authenticate(Principal::anonymous());
+
+        self::assertSame(SearchMembersUnavailable::DatabaseFailed, new MembersFacade($persistence, new SystemClock(), $user, new NullLogger())->search(new MemberQuery(['Weber'])), 'Past the check, the database fails.');
+        $denied = new MembersFacade($persistence, new SystemClock(), $visitor, new NullLogger())->search(new MemberQuery(['Weber']));
+        self::assertInstanceOf(SearchMembersDenied::class, $denied);
+        self::assertTrue($denied->principalIsAnonymous);
+    }
+
+    #[DataProvider('principalsWithoutContacts')]
+    public function testContactsNeedTheirOwnPermissionAndLogNoDenial(Principal $principal, bool $isAnonymous): void
+    {
+        $logger = new RecordingLogger();
+        $security = new Security($logger);
+        $security->authenticate($principal);
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+
+        $denied = new MembersFacade($persistence, new SystemClock(), $security, $logger)->contacts();
+
+        self::assertInstanceOf(ContactsDenied::class, $denied);
+        self::assertSame($isAnonymous, $denied->principalIsAnonymous);
+        self::assertSame([], $logger->records, 'Every sync of a revoked device is denied, which is no warning.');
+    }
+
+    /**
+     * @return iterable<string, array{Principal, bool}>
+     */
+    public static function principalsWithoutContacts(): iterable
+    {
+        yield 'a visitor' => [Principal::anonymous(), true];
+
+        yield 'a user without permissions' => [Principal::user(TestUserReference::of('u-1'), []), false];
+
+        yield 'a user who views members' => [Principal::user(TestUserReference::of('u-1'), ['members.view']), false];
+
+        $others = array_filter(MembersPermission::cases(), static fn (MembersPermission $permission): bool => MembersPermission::SyncContacts !== $permission);
+
+        yield 'a user with every other permission' => [Principal::user(TestUserReference::of('u-1'), array_map(static fn (MembersPermission $permission): string => $permission->value, $others)), false];
+    }
+
+    public function testNoOtherPermissionIncludesSyncingContacts(): void
+    {
+        self::assertFalse(MembersPermission::SyncContacts->isAlwaysGranted());
+        foreach (MembersPermission::cases() as $permission) {
+            self::assertNotContains(MembersPermission::SyncContacts, $permission->implies());
+        }
+    }
+
+    public function testAnUnreachableDatabaseIsNotADenialOfContacts(): void
+    {
+        $logger = new RecordingLogger();
+        $security = new Security($logger);
+        $security->authenticate(Principal::user(TestUserReference::of('u-1'), ['members.contacts.sync']));
+        $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
+
+        self::assertSame(ContactsUnavailable::DatabaseFailed, new MembersFacade($persistence, new SystemClock(), $security, $logger)->contacts());
+        self::assertSame(['Contacts not read'], $logger->messages());
+    }
+
     public function testAnUnreachableDatabaseIsAFailureOfEveryMethod(): void
     {
         $security = new Security(new NullLogger());
@@ -183,7 +253,9 @@ final class MembersFacadeTest extends TestCase
 
         self::assertSame(MembersUnavailable::DatabaseFailed, $facade->members());
         self::assertSame(MemberNamesUnavailable::DatabaseFailed, $facade->memberNames());
+        self::assertSame(ContactsUnavailable::DatabaseFailed, $facade->contacts());
         self::assertSame(DirectoryUnavailable::DatabaseFailed, $facade->directory());
+        self::assertSame(SearchMembersUnavailable::DatabaseFailed, $facade->search(new MemberQuery()));
         self::assertSame(SaveDatesRefused::DatabaseFailed, $facade->saveDates('m-1', '2026-01-01', null));
         self::assertSame(AccountChoicesUnavailable::DatabaseFailed, $facade->accountChoices());
         self::assertSame(MemberRefused::DatabaseFailed, $facade->member('m-1'));

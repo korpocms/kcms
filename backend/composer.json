@@ -23,7 +23,10 @@
     "ext-xmlwriter": "*",
     "sabre/vobject": "^5.0",
     "latte/latte": "^3.1",
-    "phpmailer/phpmailer": "^7.5"
+    "phpmailer/phpmailer": "^7.5",
+    "symfony/polyfill-intl-normalizer": "^1.33",
+    "ext-fileinfo": "*",
+    "sabre/xml": "^4.0"
   },
   "require-dev": {
     "phpstan/phpstan": "^2.4",
@@ -54,6 +57,10 @@
     "analyse": "phpstan analyse --no-progress --memory-limit=512M",
     "test": "phpunit --no-coverage",
     "test:integration": "phpunit --no-coverage --testsuite integration",
+    "benchmark": [
+      "Composer\\Config::disableProcessTimeout",
+      "phpunit --no-coverage --testsuite benchmark"
+    ],
     "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
     "format:check": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff"
   }

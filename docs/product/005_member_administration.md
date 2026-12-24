@@ -336,6 +336,40 @@ it in persistent storage (ADR 019). Deleting a member deletes the photo. Whoever
 
 The Kartellverband section lets a member enter their optional KV number.
 
+### Members sync contacts to their devices
+
+Members with the permission "Kontakte synchronisieren" can have the
+contacts of the association in the contacts app of their phone or
+computer. The contacts stay up to date there and can only be read:
+changes made on a device never reach KCMS. The permission is granted on
+statuses and positions like any other, no other permission includes it,
+and nobody but administrators has it at first, since a copy of all
+contacts is riskier than viewing single profiles.
+
+The address book holds every current member, also those without a phone
+number, e-mail, or address. Those who left or died are not in it. Each
+contact has the name, phone numbers, e-mail, and addresses, but neither
+birthday nor photo. Members cannot opt out.
+
+The settings show a section "Kontakte" to those who hold the permission.
+It lists their devices with the name, the day each was added, and its last
+use, or "Noch nicht verwendet". "Gerät hinzufügen" asks for a name and
+then shows the server, the username, and a Gerätepasswort, each with a
+button to copy it, and how to set up an iPhone, a Mac, or an Android
+phone. The Gerätepasswort is shown only this once and is good for
+nothing but the contacts. An account has at most 10 devices.
+
+Android needs the app DAVx⁵. It is set up by scanning a QR code, or
+with "In DAVx⁵ öffnen" on the phone itself. The QR code contains the
+Gerätepasswort.
+
+"Entfernen" ends the access of one device, such as a lost phone, after a
+confirmation. The contacts are removed from the device at its next sync,
+and likewise from all devices of someone who loses the permission or
+whose account is blocked. Copies in backups, and on devices that never
+sync again, remain. Changing the password of the account does not end
+the access of the devices.
+
 ### The Bierfamilie records Leibbursch and Leibfüchse
 
 The Bierfamilie is a feature of its own. A member has at most one
@@ -390,7 +424,8 @@ not as a rule for all members.
 
 -   In scope: members with names, statuses with history and
     permissions, semesters, positions with permissions, archiving of
-    positions, and their assignment per semester.
+    positions, their assignment per semester, and syncing contacts to
+    devices, read-only.
 -   Later step, once the member administration is approved: popups in
     the design system, the member details page in the management area,
     the profile page with an edit popup per section, "My profile",
@@ -404,3 +439,5 @@ not as a rule for all members.
 -   Feature cut, permission sources, and groups:
     [ADR 027](../architecture/adr/027_identity_and_permissions.md) and
     [ADR 036](../architecture/adr/036_groups_and_object_access.md).
+-   Contacts sync and device passwords:
+    [ADR 046](../architecture/adr/046_contacts_sync.md).

@@ -1,5 +1,10 @@
 import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
+  Device,
+  DeviceCreationOutcome,
+  DeviceRevocationOutcome,
+} from "../model/devices";
+import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
@@ -81,6 +86,18 @@ export class AccessService {
     password: string,
   ): Promise<LinkUseOutcome> {
     return this.gateway.setPasswordWithLink(token, password);
+  }
+
+  devices(): Promise<readonly Device[]> {
+    return this.gateway.devices();
+  }
+
+  createDevice(name: string): Promise<DeviceCreationOutcome> {
+    return this.gateway.createDevice(name);
+  }
+
+  revokeDevice(id: string): Promise<DeviceRevocationOutcome> {
+    return this.gateway.revokeDevice(id);
   }
 
   groupPermissions(group: string): Promise<GroupPermissions> {

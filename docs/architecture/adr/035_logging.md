@@ -13,7 +13,9 @@
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
     [031_mail.md](./031_mail.md);
     [032_rpc_api_conventions.md](./032_rpc_api_conventions.md);
-    [033_scheduled_work.md](./033_scheduled_work.md)
+    [033_scheduled_work.md](./033_scheduled_work.md);
+    [039_hidden_records_answer_as_missing.md](./039_hidden_records_answer_as_missing.md);
+    [041_content_delivery_entry.md](./041_content_delivery_entry.md)
 
 ## Context
 
@@ -219,6 +221,102 @@ expired entries; the retention is configurable.
     release (ADR 001). Logging runs from the start, so entries exist
     once the screens arrive.
 
+### Reading the log
+
+-   **Read port:** `Logging` defines the read port `LogReader` next to
+    the sink. `Database` implements it as `DatabaseLogReader` on the log
+    table, and `App/Composition` passes it to the `Activity` feature, so
+    `Logging` still does not depend on `Database`.
+-   **Queries:** a `LogQuery` filters by minimum level, which includes
+    every more severe level, by channel, by a time range, and by
+    correlation ID. The reader also lists the channels of the stored
+    entries, from which the channel filter is chosen.
+-   **Correlation filter:** the `correlation` filter of
+    `v1/activity.log.list` and of the export takes any text of 1 to 128
+    characters and matches it exactly. A value that matches no entry
+    returns no entries; it is not an error.
+-   **Channels:** the API operation `v1/activity.log.channels` lists
+    those channels for the channel filter; it needs `activity.log.read`.
+-   **Values as text:** `v1/activity.log.list` sends the `context` and
+    `params` of an entry as JSON text, indented by two spaces, because
+    ADR 029 allows only objects with a fixed schema and their shape is
+    free.
+-   **Names:** each entry of a page carries its actor as user ID and
+    display name. The `Activity` feature reads the names of a page in one
+    call through its extension port `UserNames`, which `App/Workflows`
+    implements with the `Access` facade. A deleted user has no name. If
+    the names cannot be read, the page comes without them, says so with
+    `namesUnavailable`, and the failure is logged; the view then shows
+    those users by their ID instead of as deleted. Names never enter the
+    entries themselves.
+-   **Paging:** entries are listed newest first, by descending ID, 50 per
+    page. The next page is read with `before` set to the ID of the last
+    entry of the previous one (keyset paging), so entries written
+    meanwhile neither shift nor repeat a page.
+-   **Permissions:** `activity.log.read` grants the technical view and
+    `activity.events.read` the activity view. Administrators hold both;
+    groups may be granted them.
+-   **Indexes:** the log table carries indexes on `level` and `channel`.
+    An InnoDB secondary index carries the primary key, so each serves a
+    filter on its column with the newest IDs first.
+
+### Log page filter
+
+-   **Toolbar:** the technical view filters by a correlation search, a
+    time range, and a filter menu with the minimum level (warning by
+    default) and the channel. The correlation search takes free text,
+    trimmed and cut to 128 characters, and filters 300 ms after the last
+    keystroke; an empty field does not filter.
+-   **Quick ranges:** the last 5, 15, and 30 minutes, 1, 3, 6, 12, and
+    24 hours, and 2, 7, and 30 days, each reaching back from now with an
+    open end. A day counts as 24 hours, regardless of changes to or from
+    daylight saving time. The last seven days are the default. The quick
+    range "all", labelled as the last 90 days, has no lower bound and
+    shows every stored entry, which retention limits to 90 days.
+-   **Exact range:** a start and an end, each a date and a time entered
+    in the browser's time zone and sent as UTC moments; either may stay
+    open. The end is the first moment no longer included.
+-   **Address:** the page address holds the filter, leaving defaults
+    out. `range` names a quick range and wins over `from` and `to`, the
+    RFC 3339 moments of an exact range. Older addresses with days
+    (`YYYY-MM-DD`) still work: a day starts at local midnight, a `to`
+    day includes that whole day, and an empty `from` without `to` means
+    "all".
+-   **Now:** a quick range is resolved to the current time when the page
+    loads, whenever the filter changes, and with "Aktualisieren"; loading
+    older pages keeps the times of the first page.
+
+### Export
+
+-   **Endpoint:** the technical view exports the entries that match its
+    filter as a file through the content entry of ADR 041:
+    `GET /content/activity/kcms-log-<any>.jsonl?minLevel=…`. The query
+    takes `minLevel` (required), `channel`, `from` and `to` (RFC 3339
+    times; `to` is the first time no longer included), and
+    `correlation` (any text of 1 to 128 characters). The download name comes from the server:
+    `kcms-log-<from>-<to>.jsonl` with days as `YYYYMMDD` in the
+    instance's time zone; `from` is the start of the filter or else the
+    day of the oldest entry in the file, `to` the last day the filter
+    includes or else today.
+-   **Format:** JSON Lines, one compact JSON object per entry and line,
+    newest first, as `application/x-ndjson; charset=utf-8` with
+    `Content-Disposition: attachment` and `Cache-Control: no-store`.
+    The fields are `id`, `time`, `level`, `channel`, `message`,
+    `context` (object), `event`, `params` (object or null), `actor`,
+    `correlation`, and `expiresAt`; times are ISO 8601 in UTC.
+-   **IDs only:** `actor` is the user ID or null. The export never
+    resolves names, so a file that leaves the instance carries no more
+    personal data than the log itself.
+-   **Limits:** at most 10,000 entries and 20 MiB. When a limit leaves
+    out older entries that match the filter, the response carries
+    `Kcms-Export-Cut-Off` with the time of the oldest entry in the file,
+    and the screen offers to narrow the range to export the rest.
+-   **Status codes:** `200` with the file; `401` for an anonymous
+    caller; `404` without `activity.log.read`, for an address that is no
+    such file name, and for a query that is no valid filter (ADR 039:
+    nothing below `/content/` explains); `503` when the log cannot be
+    read.
+
 ### Interfaces
 
 -   `Logging` implements PSR-3's `LoggerInterface`, so libraries such as
@@ -288,8 +386,8 @@ plugins compatible without it.
 
 -   The correlation ID is created per request and per job run, and is
     returned to the frontend so its entries share it.
--   The log table carries indexes on `time`, `event`, `actor`,
-    `correlation`, and `expires_at`.
+-   The log table carries indexes on `time`, `level`, `channel`,
+    `event`, `actor`, `correlation`, and `expires_at`.
 -   Libraries that log through PSR-3 get a channel of their own, such as
     `doctrine`.
 -   The frontend sink keeps its batch small and drops entries when the
@@ -328,6 +426,32 @@ plugins compatible without it.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-22              Accept any correlation  Project stakeholders
+                          text of 1 to 128
+                          characters; filter the
+                          log page by quick and
+                          exact time ranges
+
+  2026-12-22              Send context and        Project stakeholders
+                          params as JSON text;
+                          show actors with their
+                          display names; flag a
+                          page whose names could
+                          not be read; export the
+                          log as JSON Lines
+                          through
+                          /content/activity/
+
+  2026-12-22              List the channels of    Project stakeholders
+                          the log through
+                          v1/activity.log.channels
+
+  2026-12-22              Read the log through    Project stakeholders
+                          the port LogReader with
+                          keyset paging; name the
+                          two permissions; index
+                          level and channel
+
   2026-12-21              Log failures as         Project stakeholders
                           structured values;
                           stack traces only for

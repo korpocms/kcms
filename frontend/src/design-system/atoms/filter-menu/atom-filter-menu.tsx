@@ -42,8 +42,9 @@ import {
  * One section of a filter menu. A multi section picks which entries a
  * list shows: any number of its options, defaultIds when nothing is
  * filtered, never none. A single section picks one way to show them,
- * such as the grouping or the order; its first option is the default.
- * Option ids must be unique within their section.
+ * such as the grouping or the order; defaultId names its default, the
+ * first option without it. Option ids must be unique within their
+ * section.
  */
 export type FilterMenuSection =
   | {
@@ -63,6 +64,7 @@ export type FilterMenuSection =
       readonly id: string;
       readonly title: string;
       readonly selectedId: string;
+      readonly defaultId?: string;
       readonly options: readonly {
         readonly id: string;
         readonly label: string;
@@ -204,7 +206,9 @@ function SingleSection(props: {
 function isChanged(section: FilterMenuSection): boolean {
   switch (section.kind) {
     case "single":
-      return section.options[0]?.id !== section.selectedId;
+      return (
+        (section.defaultId ?? section.options[0]?.id) !== section.selectedId
+      );
     case "multi":
       return (
         section.selectedIds.length !== section.defaultIds.length ||

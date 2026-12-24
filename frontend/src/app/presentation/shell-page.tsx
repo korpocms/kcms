@@ -1,4 +1,4 @@
-import { AtomText } from "../../design-system/atoms/text/atom-text.tsx";
+import { AtomLink } from "../../design-system/atoms/link/atom-link.tsx";
 import { MolAccountMenu } from "../../design-system/molecules/account-menu/mol-account-menu.tsx";
 import {
   type NavigationListGroup,
@@ -9,15 +9,21 @@ import { TemplateAppShell } from "../../design-system/templates/app-shell/templa
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { appMessages } from "./messages/app-messages";
+import { homeHref } from "./navigation";
 
 /**
- * The frame of every page for signed-in users: the app's name, the
+ * The frame of every page for signed-in users: brandName, the name of
+ * the association or the app's own, cut off with an ellipsis when long and
+ * leading to the app's start page, the
  * navigation, the signed-in user by the name they are addressed by with a
  * menu to their profile, their settings, and the logout, and the page's
- * content. On a phone the navigation and the account sit in a menu;
- * menuBadgeLabel names its button while something waits in it.
+ * content. search, the global search, sits in the sidebar between the
+ * name and the navigation, and in the top bar on a phone. On a phone the
+ * navigation and the account sit in a menu; menuBadgeLabel names its
+ * button while something waits in it.
  */
 export function ShellPage(props: {
+  brandName: string;
   userName: string;
   callName: string;
   photoUrl?: string;
@@ -26,6 +32,7 @@ export function ShellPage(props: {
   onProfile: () => void;
   onSettings: () => void;
   onSignOut: () => void;
+  search: ReactNode;
   content: ReactNode;
 }): ReactElement {
   const messages = useMessages(appMessages).shell;
@@ -40,7 +47,10 @@ export function ShellPage(props: {
     };
   return (
     <TemplateAppShell
-      brand={<AtomText text={messages.productName} font="label" />}
+      brand={
+        <AtomLink label={props.brandName} href={homeHref} appearance="brand" />
+      }
+      search={props.search}
       navigation={
         <OrgNavigationList
           label={messages.navigationLabel}

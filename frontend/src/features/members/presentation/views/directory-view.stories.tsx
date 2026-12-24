@@ -10,10 +10,20 @@ import {
 
 const DEFAULT: DirectoryFilter = {
   scopes: ["members"],
-  hiddenStatusIds: [],
   grouping: "status",
   sort: "lastName",
 };
+
+const NO_SEARCH = { query: "", marks: [], hint: { kind: "none" } } as const;
+
+/** The page before any search, as most users see it first. */
+const PAGE = {
+  search: NO_SEARCH,
+  filter: DEFAULT,
+  status: { kind: "all" },
+  described: "members",
+  former: "offered",
+} as const;
 
 const STATUSES = [
   { id: "fux", name: "Fux", count: 1 },
@@ -57,6 +67,7 @@ function person(
         : name === "Jonas Klein"
           ? ({ kind: "today" } as const)
           : ({ kind: "none" } as const),
+    match: { kind: "none" } as const,
   };
 }
 
@@ -69,12 +80,12 @@ function byStatus(name: string, people: DirectoryGroup["people"]) {
 }
 
 const byStatusState: DirectoryState = {
-  filter: DEFAULT,
-  shown: "members",
+  ...PAGE,
   list: {
     kind: "loaded",
     scopes: SCOPES,
     statuses: STATUSES,
+    result: { kind: "all" },
     groups: [
       byStatus("Fux", [person("2", "Jonas Klein", "Fux", "2026")]),
       byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
@@ -95,13 +106,20 @@ const meta = preview.meta({
   args: {
     state: byStatusState,
     profileHref: (id: string) => `/app/profile/${id}`,
+    onQueryChange: fn(),
     onFilterChange: fn(),
+    onStatusFilter: fn(),
     onFilterReset: fn(),
   },
 });
 
 export const MembersByStatus = meta.story({
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Alle, die weder ausgetreten noch verstorben sind. Ausgetretene und Verstorbene findest du im Filter.",
+      )[0],
+    ).toBeVisible();
     await expect(
       canvas.getAllByRole("heading", { name: "Fux (1)" })[0],
     ).toBeVisible();
@@ -118,17 +136,18 @@ export const MembersByStatus = meta.story({
 export const EveryoneUngroupedByEntry = meta.story({
   args: {
     state: {
+      ...PAGE,
       filter: {
         scopes: ["members", "left", "died"],
-        hiddenStatusIds: [],
         grouping: "none",
         sort: "joined",
       },
-      shown: "everyone",
+      described: "everyone",
       list: {
         kind: "loaded",
         scopes: SCOPES,
         statuses: STATUSES,
+        result: { kind: "all" },
         groups: [
           {
             id: "all",
@@ -165,15 +184,11 @@ export const EveryoneUngroupedByEntry = meta.story({
 });
 
 export const Loading = meta.story({
-  args: {
-    state: { filter: DEFAULT, shown: "members", list: { kind: "loading" } },
-  },
+  args: { state: { ...PAGE, list: { kind: "loading" } } },
 });
 
 export const LoadFailed = meta.story({
-  args: {
-    state: { filter: DEFAULT, shown: "members", list: { kind: "failed" } },
-  },
+  args: { state: { ...PAGE, list: { kind: "failed" } } },
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByText("Die Personen konnten nicht geladen werden.")[0],
@@ -181,12 +196,23 @@ export const LoadFailed = meta.story({
   },
 });
 
-/** Only one status shows; the filter counts it as a change. */
+/**
+ * The query chooses one status: the status menu shows it, and choosing
+ * another writes it into the query.
+ */
 export const OneStatus = meta.story({
   args: {
     state: {
-      filter: { ...DEFAULT, hiddenStatusIds: ["fux", "ah"] },
-      shown: "members",
+      ...PAGE,
+      search: {
+        query: "status:Bursch",
+        marks: [
+          { start: 0, end: 7, kind: "keyword" },
+          { start: 7, end: 13, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      status: { kind: "some", ids: ["bursch"] },
       list: {
         kind: "loaded",
         scopes: SCOPES,
@@ -194,18 +220,300 @@ export const OneStatus = meta.story({
         groups: [
           byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
         ],
+        result: {
+          kind: "found",
+          count: 1,
+          globalSearchHref: "/app/?suche=status%3ABursch",
+          shown: "scope",
+          guesses: "none",
+        },
       },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText("1 Person")[0]).toBeVisible();
+    const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Bursch (1)" }),
+    ).toBeChecked();
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Fux (1)" }),
+    );
+    await expect(args.onStatusFilter).toHaveBeenCalledWith(["bursch", "fux"]);
+    await userEvent.keyboard("{Escape}");
+  },
+});
+
+/**
+ * A status filter the menu cannot show, such as -status:Fux: the menu
+ * shows it as custom.
+ */
+export const CustomStatus = meta.story({
+  args: {
+    state: {
+      ...byStatusState,
+      search: {
+        query: "-status:Fux",
+        marks: [
+          { start: 0, end: 8, kind: "keyword" },
+          { start: 8, end: 11, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      status: { kind: "custom" },
     },
   },
   play: async ({ canvas }) => {
     const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
-    await userEvent.click(filter);
+    await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "Bursch (1)" }),
+      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
     ).toBeChecked();
-    await expect(
-      screen.getByRole("checkbox", { name: "Fux (1)" }),
-    ).not.toBeChecked();
     await userEvent.keyboard("{Escape}");
+  },
+});
+
+/**
+ * A search by name and Biername: the matched parts are emphasised, the
+ * page says how many it found and offers the global search.
+ */
+export const Searched = meta.story({
+  args: {
+    state: {
+      ...PAGE,
+      search: { query: "berg", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        scopes: SCOPES,
+        statuses: STATUSES,
+        groups: [
+          byStatus("Bursch", [
+            {
+              ...person("1", "Anna Berg", "Bursch", "2024"),
+              match: {
+                kind: "found",
+                name: [[5, 9]],
+                nickname: [[1, 5]],
+                isGuess: false,
+              },
+            },
+          ]),
+        ],
+        result: {
+          kind: "found",
+          count: 1,
+          globalSearchHref: "/app/?suche=berg",
+          shown: "scope",
+          guesses: "none",
+        },
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByText("Berg", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "Auch in Semestern, Chargen und Dateien suchen",
+      })[0],
+    ).toHaveAttribute("href", "/app/?suche=berg");
+    const [field] = canvas.getAllByRole("searchbox", {
+      name: "Personen durchsuchen",
+    });
+    await userEvent.type(field as HTMLElement, "e");
+    await expect(args.onQueryChange).toHaveBeenCalledWith("berge");
+  },
+});
+
+/**
+ * None of the current people matched: the page shows those who left or
+ * died instead, grouped by that, and says why.
+ */
+export const WidenedToFormer = meta.story({
+  args: {
+    state: {
+      ...PAGE,
+      search: { query: "Vogel", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        scopes: SCOPES,
+        statuses: STATUSES,
+        groups: [
+          {
+            id: "left",
+            heading: { kind: "former", former: "left" },
+            people: [
+              {
+                ...person("7", "Karl Vogel", "Bursch", "2015", {
+                  kind: "left",
+                  on: "2022-04-01",
+                }),
+                match: {
+                  kind: "found",
+                  name: [[5, 10]],
+                  nickname: [],
+                  isGuess: false,
+                },
+              },
+            ],
+          },
+          {
+            id: "died",
+            heading: { kind: "former", former: "died" },
+            people: [
+              {
+                ...person("6", "Hermann Vogel", "Alter Herr", "1958", {
+                  kind: "died",
+                  on: "2024-03-12",
+                }),
+                match: {
+                  kind: "found",
+                  name: [[8, 13]],
+                  nickname: [],
+                  isGuess: false,
+                },
+              },
+            ],
+          },
+        ],
+        result: {
+          kind: "found",
+          count: 2,
+          globalSearchHref: "/app/?suche=Vogel",
+          shown: "widened",
+          guesses: "none",
+        },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Unter den aktuellen Personen heißt niemand so. Darum zeigt die Liste auch Ausgetretene und Verstorbene.",
+      )[0],
+    ).toBeVisible();
+    await expect(canvas.getAllByText("2 Personen")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByRole("heading", { name: "Ausgetreten (1)" })[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole("heading", { name: "Verstorben (1)" })[0],
+    ).toBeVisible();
+    // Former groups name the status on each card.
+    await expect(canvas.getAllByText("Bursch")[0]).toBeVisible();
+  },
+});
+
+/**
+ * People found only because their names are written or sound like the
+ * query: the page says so once and marks them with the guess look.
+ */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...PAGE,
+      search: { query: "Mayr", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        scopes: SCOPES,
+        statuses: STATUSES,
+        groups: [
+          byStatus("Bursch", [
+            {
+              ...person("8", "Fritz Meyer", "Bursch", "2021"),
+              match: {
+                kind: "found",
+                name: [[6, 11]],
+                nickname: [],
+                isGuess: true,
+              },
+            },
+          ]),
+        ],
+        result: {
+          kind: "found",
+          count: 1,
+          globalSearchHref: "/app/?suche=Mayr",
+          shown: "scope",
+          guesses: "some",
+        },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen")[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByText("Meyer", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/** A search nobody matches, for a user who does not see former people. */
+export const NothingFound = meta.story({
+  args: {
+    state: {
+      ...PAGE,
+      former: "hidden",
+      search: { query: "Zander", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        scopes: [{ scope: "members", count: 4 }],
+        statuses: STATUSES,
+        groups: [],
+        result: {
+          kind: "found",
+          count: 0,
+          globalSearchHref: "/app/?suche=Zander",
+          shown: "scope",
+          guesses: "none",
+        },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Niemand heißt so.")[0]).toBeVisible();
+    await expect(
+      canvas.getAllByText(
+        "Alle, die weder ausgetreten noch verstorben sind.",
+      )[0],
+    ).toBeVisible();
+  },
+});
+
+/**
+ * A query with a keyword the people page does not allow: no results, and
+ * the hint links to the global search.
+ */
+export const QueryOutsideView = meta.story({
+  args: {
+    state: {
+      ...PAGE,
+      search: {
+        query: "Weber semester:WS24",
+        marks: [{ start: 6, end: 19, kind: "problem" }],
+        hint: { kind: "outside-view", href: "/app/?suche=Weber" },
+      },
+      list: {
+        kind: "loaded",
+        scopes: SCOPES,
+        statuses: STATUSES,
+        groups: [],
+        result: { kind: "invalid" },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")[0],
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "Geht nur in der globalen Suche – dort öffnen",
+      })[0],
+    ).toHaveAttribute("href", "/app/?suche=Weber");
   },
 });

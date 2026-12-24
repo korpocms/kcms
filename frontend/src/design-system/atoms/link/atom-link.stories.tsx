@@ -34,6 +34,21 @@ export const Quiet: Story = {
   },
 };
 
+export const Brand: Story = {
+  args: {
+    appearance: "brand",
+    label: "Corps Borussia zu Musterstadt",
+    href: "#start",
+  },
+  play: async ({ canvas }) => {
+    for (const link of canvas.getAllByRole("link", {
+      name: "Corps Borussia zu Musterstadt",
+    })) {
+      await expect(link).toHaveAttribute("href", "#start");
+    }
+  },
+};
+
 export const Navigation: Story = {
   args: { appearance: "navigation", label: "Übersicht", href: "#uebersicht" },
   play: async ({ canvas }) => {

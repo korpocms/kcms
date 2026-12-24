@@ -9,12 +9,18 @@ use Kcms\App\Presentation\ContentRouter;
 use Kcms\App\Presentation\PublicPlaceholderPage;
 use Kcms\App\Presentation\UpdateNoticePage;
 use Kcms\App\Workflows\AccessAccountDirectory;
+use Kcms\App\Workflows\AccessActivityUserNames;
 use Kcms\App\Workflows\AccessCallerContact;
 use Kcms\App\Workflows\AccessFirstAdministratorCreator;
 use Kcms\App\Workflows\AccessRegistrationAccountCreator;
 use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
+use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\FilesMaintenanceLock;
+use Kcms\App\Workflows\FilesPersonNames;
+use Kcms\App\Workflows\FilesSearchSource;
+use Kcms\App\Workflows\FilesStatusDeletion;
 use Kcms\App\Workflows\KartellverbandMemberFields;
 use Kcms\App\Workflows\MemberPermissionSource;
 use Kcms\App\Workflows\MembersBierfamilieDirectory;
@@ -25,7 +31,10 @@ use Kcms\App\Workflows\MembersMemberDirectory;
 use Kcms\App\Workflows\MembersMemberLink;
 use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
+use Kcms\App\Workflows\MembersSearchSource;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\SemestersMembersGroupDirectory;
+use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
 use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Core\Clock\PublicApi\SystemClock;
@@ -38,9 +47,12 @@ use Kcms\Core\Configuration\PublicApi\InstallationPaths;
 use Kcms\Core\Configuration\PublicApi\InstanceOriginsFailure;
 use Kcms\Core\Configuration\PublicApi\LogRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\ParsePathsFileFailure;
+use Kcms\Core\Configuration\PublicApi\PerformanceRetentionDaysFailure;
 use Kcms\Core\Configuration\PublicApi\UpdatePause;
 use Kcms\Core\Configuration\PublicApi\UpdatePauseFailure;
+use Kcms\Core\Database\PublicApi\DatabaseLogReader;
 use Kcms\Core\Database\PublicApi\DatabaseLogSink;
+use Kcms\Core\Database\PublicApi\DatabasePerformanceStore;
 use Kcms\Core\Database\PublicApi\MigrationRunner;
 use Kcms\Core\Database\PublicApi\Persistence;
 use Kcms\Core\Http\PublicApi\ApiRoutes;
@@ -59,6 +71,11 @@ use Kcms\Core\Mail\PublicApi\MailSettingsStore;
 use Kcms\Core\Network\PublicApi\ForInstallationFailure;
 use Kcms\Core\Network\PublicApi\HttpClient;
 use Kcms\Core\Network\PublicApi\LoopMarker;
+use Kcms\Core\Performance\PublicApi\AggregateSink;
+use Kcms\Core\Performance\PublicApi\Budget;
+use Kcms\Core\Performance\PublicApi\RequestMeasurement;
+use Kcms\Core\Performance\PublicApi\RequestMeter;
+use Kcms\Core\Performance\PublicApi\RequestStart;
 use Kcms\Core\Rendering\PublicApi\TextRenderer;
 use Kcms\Core\Result\PublicApi\Failure;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
@@ -72,10 +89,16 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccessPermission;
 use Kcms\Features\Access\Domain\PublicApi\AccountPrincipalFailure;
+use Kcms\Features\Access\Domain\PublicApi\DevicePrincipalFailure;
 use Kcms\Features\Access\Domain\PublicApi\ResolvePrincipalFailure;
 use Kcms\Features\Access\Presentation\Api\AccessApiEntry;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityFacade;
+use Kcms\Features\Activity\Domain\PublicApi\ActivityPermission;
+use Kcms\Features\Activity\Presentation\Api\ActivityApiEntry;
+use Kcms\Features\Activity\Presentation\Content\ActivityContentEntry;
 use Kcms\Features\Association\Domain\PublicApi\AssociationFacade;
 use Kcms\Features\Association\Domain\PublicApi\AssociationPermission;
+use Kcms\Features\Association\Domain\PublicApi\NameFailure;
 use Kcms\Features\Association\Presentation\Api\AssociationApiEntry;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamilieFacade;
 use Kcms\Features\Bierfamilie\Domain\PublicApi\BierfamiliePermission;
@@ -90,18 +113,26 @@ use Kcms\Features\Events\Domain\PublicApi\EventsPermission;
 use Kcms\Features\Events\Domain\PublicApi\FeedAccountFailure;
 use Kcms\Features\Events\Domain\PublicApi\FeedFailure;
 use Kcms\Features\Events\Presentation\Api\EventsApiEntry;
+use Kcms\Features\Files\Domain\PublicApi\FilesFacade;
+use Kcms\Features\Files\Domain\PublicApi\FilesPermission;
+use Kcms\Features\Files\Presentation\Api\FilesApiEntry;
+use Kcms\Features\Files\Presentation\Content\FilesContentEntry;
 use Kcms\Features\Installation\Domain\PublicApi\InstallationFacade;
 use Kcms\Features\Installation\Domain\PublicApi\IsInstalledFailure;
 use Kcms\Features\Installation\Presentation\Api\InstallationApiEntry;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandFacade;
 use Kcms\Features\Kartellverband\Domain\PublicApi\KartellverbandPermission;
 use Kcms\Features\Kartellverband\Presentation\Api\KartellverbandApiEntry;
+use Kcms\Features\Members\Domain\PublicApi\ContactsUnavailable;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MembersPermission;
 use Kcms\Features\Members\Presentation\Api\MembersApiEntry;
+use Kcms\Features\Members\Presentation\Dav\DavEntry;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontakteFacade;
 use Kcms\Features\Notfallkontakte\Domain\PublicApi\NotfallkontaktePermission;
 use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
+use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
+use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
@@ -138,6 +169,8 @@ use Kcms\Features\System\Presentation\Api\SystemApiEntry;
 final class Kernel implements Entry
 {
     private const string CORRELATION_HEADER = 'X-Correlation-Id';
+
+    private const string SERVER_TIMING_HEADER = 'Server-Timing';
 
     private ?Security $security = null;
 
@@ -179,6 +212,18 @@ final class Kernel implements Entry
 
     private ?EventsFacade $events = null;
 
+    private ?ActivityFacade $activity = null;
+
+    private ?FilesFacade $files = null;
+
+    /**
+     * The API operations, built once per request for the state of the
+     * setup: the router, the operation key, and the budget share them.
+     *
+     * @var array<int, OperationRegistry>
+     */
+    private array $operationRegistries = [];
+
     /**
      * @param array<string, string> $environment
      * @param list<string>          $instanceOrigins
@@ -191,9 +236,12 @@ final class Kernel implements Entry
         private readonly InstallationConfiguration $configuration,
         private readonly Log $log,
         private readonly int $logRetentionDays,
+        private readonly int $performanceRetentionDays,
         private readonly ?Persistence $persistence,
         private readonly array $instanceOrigins,
         private readonly HttpClient $http,
+        private readonly bool $debug,
+        private readonly RequestMeter $meter,
     ) {}
 
     /**
@@ -236,10 +284,17 @@ final class Kernel implements Entry
         if ($retentionDays instanceof LogRetentionDaysFailure) {
             return self::invalidConfiguration($retentionDays);
         }
+        $performanceRetentionDays = $configuration->performanceRetentionDays();
+        if ($performanceRetentionDays instanceof PerformanceRetentionDaysFailure) {
+            return self::invalidConfiguration($performanceRetentionDays);
+        }
         $database = $configuration->database();
         if ($database instanceof DatabaseFailure) {
             return self::invalidConfiguration($database);
         }
+        // One meter per kernel: it measures the request, and the
+        // persistence reports every statement to it (ADR 045).
+        $meter = new RequestMeter($clock);
         $persistence = null;
         if (null !== $database->settings) {
             $cacheDirectory = $configuration->cacheDirectory();
@@ -253,6 +308,7 @@ final class Kernel implements Entry
                 // The directories with the Doctrine entities of the
                 // features (ADR 006), each in its feature's DataAccess.
                 glob($paths->backendDirectory().'/src/Features/*/DataAccess/Entities', GLOB_ONLYDIR) ?: [],
+                $meter,
             );
         }
         $origins = $configuration->instanceOrigins();
@@ -277,7 +333,7 @@ final class Kernel implements Entry
         }
         $log->flushOnShutdown();
 
-        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $retentionDays, $persistence, $origins, $http);
+        return new self($paths, $environment, $documentRoot, $clock, $configuration, $log, $retentionDays, $performanceRetentionDays, $persistence, $origins, $http, $debug, $meter);
     }
 
     /**
@@ -285,7 +341,19 @@ final class Kernel implements Entry
      */
     public function handleApi(): void
     {
-        $this->handle($this->respondToApi(...));
+        $this->serveApi(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request below /api/ as handleApi() does, but with the
+     * given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveApi(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToApi(...), $this->apiOperation(...), $send, $start);
     }
 
     /**
@@ -325,7 +393,19 @@ final class Kernel implements Entry
      */
     public function handlePublicPage(): void
     {
-        $this->handle($this->respondToPublicPage(...));
+        $this->servePublicPage(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request for a public page as handlePublicPage() does, but
+     * with the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function servePublicPage(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToPublicPage(...), static fn (): string => 'page', $send, $start);
     }
 
     /**
@@ -342,7 +422,7 @@ final class Kernel implements Entry
             return new UpdateNoticePage()->render($pause->retryAfter);
         }
 
-        return new PublicPlaceholderPage()->render();
+        return new PublicPlaceholderPage()->render($this->publicTitleName());
     }
 
     /**
@@ -350,7 +430,21 @@ final class Kernel implements Entry
      */
     public function handleFeed(): void
     {
-        $this->handle($this->respondToFeed(...));
+        $this->serveFeed(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request for a calendar feed as handleFeed() does, but with
+     * the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveFeed(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        // One key for every feed: a personal feed's path carries its
+        // token, which is never logged.
+        $this->serve($request, $this->respondToFeed(...), static fn (): string => 'feed', $send, $start);
     }
 
     /**
@@ -416,11 +510,104 @@ final class Kernel implements Entry
     }
 
     /**
+     * Handles a request of a contacts app below /dav/ (ADR 046).
+     */
+    public function handleDav(): void
+    {
+        $this->serveDav(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request of a contacts app as handleDav() does, but with the
+     * given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start when the request started; now if null
+     */
+    public function serveDav(Request $request, \Closure $send, ?RequestStart $start = null): void
+    {
+        $this->serve($request, $this->respondToDav(...), static fn (): string => 'dav', $send, $start);
+    }
+
+    /**
+     * The response to a request of a contacts app (ADR 046). Contacts apps
+     * send no session but the password of a device with every request, so
+     * plain HTTP answers 403 except on the developer's own machine. No
+     * cookie is read, so no Origin check is needed. OPTIONS tells what the
+     * address offers and needs no login.
+     *
+     * An app deletes its copies when the address book is empty, so a
+     * failure or an update pause answers 500 or 503, never an empty book.
+     */
+    public function respondToDav(Request $request): Response
+    {
+        if ('https' !== $request->scheme && !$request->isLocalHost()) {
+            return Problem::forbidden('Contacts are only served over HTTPS.')->toResponse();
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure) {
+            return $this->requestFailed($pause);
+        }
+        if (null !== $pause->retryAfter) {
+            return Problem::maintenance($pause->retryAfter)->toResponse();
+        }
+        $installed = $this->installation()->isInstalled();
+        if ($installed instanceof IsInstalledFailure) {
+            return $this->requestFailed($installed);
+        }
+        if (!$installed) {
+            return new Problem(503, 'Service Unavailable', 'The installation is not set up yet.')->toResponse();
+        }
+        if ('OPTIONS' === $request->method) {
+            return DavEntry::options();
+        }
+        // The two details differ on purpose: they show whether the web
+        // server passes the Authorization header on to PHP.
+        $password = $request->basicPassword();
+        if (null === $password) {
+            return self::davUnauthorized('No device password was sent.');
+        }
+        // Without a configured database there is no facade: a finished
+        // setup has lost its configuration, which is a failure like any
+        // other, never an unknown password.
+        $principal = $this->access()?->devicePrincipal($password) ?? DevicePrincipalFailure::DatabaseFailed;
+        if (DevicePrincipalFailure::UnknownDevice === $principal) {
+            return self::davUnauthorized('The device password is unknown.');
+        }
+        if ($principal instanceof DevicePrincipalFailure) {
+            return $this->requestFailed($principal);
+        }
+        $this->security()->authenticate($principal);
+        $this->log->setActor($principal->user?->value);
+
+        return $this->contactsResponse($request);
+    }
+
+    /**
      * Handles a request for delivered content below /content/ (ADR 041).
      */
     public function handleContent(): void
     {
-        $this->handle($this->respondToContent(...));
+        $this->serveContent(Request::fromGlobals(), self::send(...), start: RequestStart::fromServer($_SERVER));
+    }
+
+    /**
+     * Serves a request below /content/ as handleContent() does, but with
+     * the given request and sender. The tests call it directly.
+     *
+     * @param \Closure(Response, Request): void $send
+     * @param null|list<ContentEntry>           $entries the entries to route to; null for those of the features
+     * @param null|RequestStart                 $start   when the request started; now if null
+     */
+    public function serveContent(Request $request, \Closure $send, ?array $entries = null, ?RequestStart $start = null): void
+    {
+        $this->serve(
+            $request,
+            fn (Request $request): Response => $this->respondToContent($request, $entries),
+            fn (Request $request): string => $this->contentOperation($request, $entries),
+            $send,
+            $start,
+        );
     }
 
     /**
@@ -721,8 +908,8 @@ final class Kernel implements Entry
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),
                 new NotfallkontakteMemberDeletion($this->lazyNotfallkontakte(), $this->security()),
             ],
-            // The features that remove their data of a deleted status; none yet.
-            [],
+            // Lazy: building Files needs this facade for its person names and groups.
+            [new FilesStatusDeletion($this->lazyFiles(), $this->security())],
         );
     }
 
@@ -806,6 +993,70 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Activity facade, or null while no database is configured. It
+     * reads the log through the reader of the log table (ADR 035) and the
+     * names of the users who caused entries through the Access facade.
+     */
+    public function activity(): ?ActivityFacade
+    {
+        $persistence = $this->persistence();
+        $access = $this->access();
+
+        return null === $persistence || null === $access ? null : $this->activity ??= new ActivityFacade(
+            new DatabaseLogReader($persistence),
+            $this->security(),
+            $this->log()->channel('activity'),
+            new AccessActivityUserNames($access),
+            $this->clock,
+        );
+    }
+
+    /**
+     * The Files facade, the Dateiablage, or null while no database is
+     * configured. It keeps the bytes of its files in persistent storage
+     * (ADR 040), gets the names of the people who changed them from
+     * the Members and Access features, and the groups it grants from the
+     * Semesters and Members features.
+     */
+    public function files(): ?FilesFacade
+    {
+        $persistence = $this->persistence();
+        $members = $this->members();
+        $access = $this->access();
+        $semesters = $this->semesters();
+
+        return null === $persistence || null === $members || null === $access || null === $semesters ? null : $this->files ??= new FilesFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('files'),
+            $this->paths->storageDirectory().'/core/files',
+            new FilesPersonNames($members, $access, $this->log()->channel('files')),
+            new FilesMaintenanceLock(),
+            new SemestersMembersGroupDirectory($semesters, $members),
+        );
+    }
+
+    /**
+     * The Omnisearch facade, the global search, or null while no database
+     * is configured. Its sources search through the Members, Semesters,
+     * and Files facades, which check their own permissions (ADR 043).
+     */
+    public function omnisearch(): ?OmnisearchFacade
+    {
+        $members = $this->members();
+        $semesters = $this->semesters();
+        $files = $this->files();
+
+        return null === $members || null === $semesters || null === $files ? null : new OmnisearchFacade($this->security(), [
+            new MembersSearchSource($members),
+            new SemestersSearchSource($semesters),
+            new AssignmentsSearchSource($semesters, $this->security()),
+            new FilesSearchSource($files),
+        ]);
+    }
+
+    /**
      * The Packages facade, or null while no database is configured.
      */
     public function packages(): ?PackagesFacade
@@ -865,6 +1116,18 @@ final class Kernel implements Entry
     }
 
     /**
+     * The association's name for the title of the public page, or null
+     * before setup, while none is set, or when it cannot be read; the
+     * Association feature logs a database failure.
+     */
+    private function publicTitleName(): ?string
+    {
+        $name = $this->association()?->name();
+
+        return null === $name || $name instanceof NameFailure ? null : $name->name;
+    }
+
+    /**
      * Settles an update whose new code is active (ADR 017), if the pause
      * names one: this request runs on the new code, so it runs the smoke
      * test, which completes the update or rolls it back.
@@ -895,10 +1158,11 @@ final class Kernel implements Entry
      */
     private function system(): ?SystemFacade
     {
+        $persistence = $this->persistence();
         $scheduler = $this->scheduler();
         $mailer = $this->mailer();
 
-        return null === $scheduler || null === $mailer ? null : new SystemFacade(
+        return null === $persistence || null === $scheduler || null === $mailer ? null : new SystemFacade(
             $scheduler,
             $this->security(),
             $this->paths,
@@ -907,6 +1171,13 @@ final class Kernel implements Entry
             // Lazy: the tick during an update pause never needs Access.
             new AccessCallerContact($this->lazyAccess()),
             $this->log()->channel('system'),
+            new DatabasePerformanceStore($persistence, $this->performanceRetentionDays),
+            new DatabaseLogReader($persistence),
+            new ConfigurationStore($this->paths->configDirectory()),
+            $this->budget(...),
+            // The correlation ID leads to the technical log, which the
+            // Activity feature guards (ADR 045).
+            fn (): bool => $this->security()->principal()->holds(ActivityPermission::ReadLog),
         );
     }
 
@@ -929,7 +1200,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -944,25 +1215,49 @@ final class Kernel implements Entry
 
     /**
      * The jobs of the features (ADR 033). The scheduler adds its own
-     * expiry job.
+     * expiry job. The performance check of the System feature (ADR 045)
+     * judges the aggregates against the budgets of the operation keys
+     * and reads the request log entries.
      *
      * @return list<Job>
      */
     private function jobs(): array
     {
-        return $this->packages()?->jobs() ?? [];
+        $persistence = $this->persistence();
+        $system = [];
+        if (null !== $persistence) {
+            $performance = new DatabasePerformanceStore($persistence, $this->performanceRetentionDays);
+            $system = SystemFacade::jobs(
+                $performance,
+                $performance,
+                new DatabaseLogReader($persistence),
+                $this->budget(...),
+                $this->clock,
+                $this->log()->channel('performance'),
+            );
+        }
+
+        return [...$this->packages()?->jobs() ?? [], ...$this->files()?->jobs() ?? [], ...$system];
     }
 
     /**
      * The expiring tables of the core modules and features, whose expired
      * rows the expiry job deletes (ADR 033): the log (ADR 035), the mail
-     * send log (ADR 031), sessions and login throttling records (ADR 030).
+     * send log (ADR 031), sessions and login throttling records (ADR 030),
+     * and the activity log of the Dateiablage (ADR 040).
      *
      * @return list<ExpiringTable>
      */
     private function expiringTables(): array
     {
-        return [new ExpiringTable(DatabaseLogSink::TABLE), new ExpiringTable(Mailer::SEND_LOG_TABLE), ...AccessFacade::expiringTables()];
+        return [
+            new ExpiringTable(DatabaseLogSink::TABLE),
+            new ExpiringTable(Mailer::SEND_LOG_TABLE),
+            new ExpiringTable(DatabasePerformanceStore::HOURLY_TABLE),
+            new ExpiringTable(DatabasePerformanceStore::PEAK_TABLE),
+            ...AccessFacade::expiringTables(),
+            ...FilesFacade::expiringTables(),
+        ];
     }
 
     /**
@@ -984,6 +1279,17 @@ final class Kernel implements Entry
     {
         return new \ReflectionClass(BierfamilieFacade::class)->newLazyProxy(
             fn (): BierfamilieFacade => $this->bierfamilie() ?? throw new Unrecoverable('the Bierfamilie facade exists whenever the Members facade does: both need only the database'),
+        );
+    }
+
+    /**
+     * The Files facade, created on first use: building it needs the
+     * Members facade, which needs it.
+     */
+    private function lazyFiles(): FilesFacade
+    {
+        return new \ReflectionClass(FilesFacade::class)->newLazyProxy(
+            fn (): FilesFacade => $this->files() ?? throw new Unrecoverable('the Files facade exists whenever the Members facade does: both need only the database'),
         );
     }
 
@@ -1040,7 +1346,7 @@ final class Kernel implements Entry
         }
         // A prefix registered twice is a bug: the router throws before
         // anything is delivered.
-        $router = new ContentRouter($entries ?? $this->contentEntries(), $this->log()->channel('http'));
+        $router = new ContentRouter($entries ?? $this->contentEntries());
         $unauthenticated = new SessionAuthenticator($this->access(), $this->security(), $this->log())->authenticate($request);
         if (null !== $unauthenticated) {
             return $this->requestFailed($unauthenticated);
@@ -1051,13 +1357,45 @@ final class Kernel implements Entry
 
     /**
      * The content entries of the features (ADR 041), each created with its
-     * facade; none yet.
+     * facade: the log export of the Activity feature and the files of the
+     * Dateiablage. The router is built after the installed check.
      *
      * @return list<ContentEntry>
      */
     private function contentEntries(): array
     {
-        return [];
+        $entries = [];
+        $activity = $this->activity();
+        if (null !== $activity) {
+            $entries[] = new ActivityContentEntry($activity);
+        }
+        $files = $this->files();
+        if (null !== $files) {
+            $entries[] = new FilesContentEntry($files);
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The answer to a contacts app whose principal is authenticated.
+     * Without a configured database it is a failure, because an app
+     * deletes its copies when it takes the address book for empty.
+     */
+    private function contactsResponse(Request $request): Response
+    {
+        $members = $this->members();
+
+        return null === $members ? $this->requestFailed(ContactsUnavailable::DatabaseFailed) : new DavEntry($members)->respond($request);
+    }
+
+    /**
+     * A 401 that makes contacts apps ask for the username and the device
+     * password (RFC 7617).
+     */
+    private static function davUnauthorized(string $detail): Response
+    {
+        return Problem::unauthorized($detail)->toResponse()->withHeader('WWW-Authenticate', 'Basic realm="KCMS", charset="UTF-8"');
     }
 
     private static function feedNotFound(): Response
@@ -1079,12 +1417,16 @@ final class Kernel implements Entry
 
     private function operations(bool $installed): OperationRegistry
     {
-        $operations = new OperationRegistry();
-        foreach ($this->apiEntries($installed) as $entry) {
-            $operations->registerRoutes($entry);
+        $registry = $this->operationRegistries[(int) $installed] ?? null;
+        if (null === $registry) {
+            $registry = new OperationRegistry();
+            foreach ($this->apiEntries($installed) as $entry) {
+                $registry->registerRoutes($entry);
+            }
+            $this->operationRegistries[(int) $installed] = $registry;
         }
 
-        return $operations;
+        return $registry;
     }
 
     /**
@@ -1140,26 +1482,47 @@ final class Kernel implements Entry
         if (null !== $events) {
             $entries[] = new EventsApiEntry($events);
         }
+        $activity = $installed ? $this->activity() : null;
+        if (null !== $activity) {
+            $entries[] = new ActivityApiEntry($activity);
+        }
         $circulars = $installed ? $this->circulars() : null;
         if (null !== $circulars) {
             $entries[] = new CircularsApiEntry($circulars);
+        }
+        $files = $installed ? $this->files() : null;
+        if (null !== $files) {
+            $entries[] = new FilesApiEntry($files);
+        }
+        $omnisearch = $installed ? $this->omnisearch() : null;
+        if (null !== $omnisearch) {
+            $entries[] = new OmnisearchApiEntry($omnisearch);
         }
 
         return $entries;
     }
 
     /**
-     * Runs the handler, sends its response, runs due scheduled work if the
-     * runtime can finish the response first, and writes the log after the
-     * response has reached the client. A crash of the handler is logged
-     * and answered with a 500 problem without details.
+     * Measures the request from its start (ADR 045), runs the handler,
+     * sends its response, runs due scheduled work if the runtime can
+     * finish the response first, then writes the request log entry with
+     * the figures and the log after the response has reached the client,
+     * and adds the figures to the hourly aggregates last. The entry is a
+     * warning when the request took longer than the budget of its
+     * operation. The measurement ends before the response is sent, so
+     * due work, the log flush, and the aggregate are not part of it. A
+     * crash of the handler is logged and answered with a 500 problem
+     * without details.
      *
-     * @param \Closure(Request): Response $handler
+     * @param \Closure(Request): Response       $handler
+     * @param \Closure(Request): string         $operation the request's operation key for the request log entry
+     * @param \Closure(Response, Request): void $send
+     * @param null|RequestStart                 $start     when the request started; now if null
      */
-    private function handle(\Closure $handler): void
+    private function serve(Request $request, \Closure $handler, \Closure $operation, \Closure $send, ?RequestStart $start): void
     {
-        $request = Request::fromGlobals();
         $log = $this->log;
+        $this->meter->start($start ?? new RequestStart(microtime(true)));
         $response = $this->guard(
             function () use ($handler, $request, $log): Response {
                 $response = $this->isLoopback($request, $log)
@@ -1175,11 +1538,154 @@ final class Kernel implements Entry
             },
         );
 
-        $response->send('HEAD' !== $request->method);
+        [$key, $budget] = $this->guard(
+            function () use ($operation, $request): array {
+                $key = $operation($request);
+
+                return [$key, $this->budget($key)];
+            },
+            static function (\Throwable $error) use ($log): array {
+                $log->channel('kernel')->critical('Request failed', ['exception' => $error]);
+
+                return ['unknown', Budget::default()];
+            },
+        );
+        $measurement = $this->meter->finish($key, $response->status);
+        if ($this->debug || $this->readsHealth()) {
+            $response = $response->withHeader(self::SERVER_TIMING_HEADER, sprintf(
+                'app;dur=%d, db;dur=%d;desc="%d queries"',
+                $measurement->durationMs,
+                $measurement->databaseMs,
+                $measurement->queries,
+            ));
+        }
+
+        $send($response, $request);
         if (self::finishResponse()) {
             $this->runDueWorkAfterResponse($log);
         }
+        $context = [
+            'method' => $request->method,
+            'operation' => $measurement->operation,
+            'status' => $measurement->status,
+            ...$measurement->logContext(),
+        ];
+        if ($budget->exceeds($measurement->durationMs)) {
+            $log->channel('request')->warning('Request handled', $context);
+        } else {
+            $log->channel('request')->info('Request handled', $context);
+        }
         $log->flush();
+        $this->addToAggregates($measurement, $log);
+    }
+
+    /**
+     * Whether the principal of the request may read the health figures
+     * (ADR 045), which show the same figures as the Server-Timing header.
+     * Only a request that authenticated a principal can hold it.
+     */
+    private function readsHealth(): bool
+    {
+        return null !== $this->security && $this->security->principal()->holds(SystemPermission::ReadHealth);
+    }
+
+    /**
+     * The budget of an operation key (ADR 045): content delivery and
+     * calendar feeds take as long as their file or feed is large, contacts
+     * sync as long as the address book is, and have none; an API operation
+     * has the budget it registered; every other key has the default.
+     */
+    private function budget(string $operation): Budget
+    {
+        return match (true) {
+            str_starts_with($operation, 'content:'), in_array($operation, ['feed', 'dav'], true) => Budget::none(),
+            str_contains($operation, '/') => $this->operations(true)->budget($operation),
+            default => Budget::default(),
+        };
+    }
+
+    /**
+     * Adds the figures of the request to the hourly aggregates (ADR 045),
+     * after the log has been flushed. Without a database, before the
+     * setup, and during the update pause, whose migrations may still be
+     * pending, nothing is written. A failure is logged as a warning and
+     * never changes the response, which has been sent already.
+     */
+    private function addToAggregates(RequestMeasurement $measurement, Log $log): void
+    {
+        $this->guard(
+            function () use ($measurement, $log): null {
+                $sink = $this->aggregateSink();
+                $failure = $sink?->add($measurement);
+                if (null !== $failure) {
+                    $log->channel('performance')->warning('Request figures not stored', ['failure' => $failure]);
+                    $log->flush();
+                }
+
+                return null;
+            },
+            static function (\Throwable $error) use ($log): null {
+                $log->channel('performance')->warning('Request figures not stored', ['exception' => $error]);
+                $log->flush();
+
+                return null;
+            },
+        );
+    }
+
+    /**
+     * The store of the hourly aggregates, or null while its tables may
+     * not exist.
+     */
+    private function aggregateSink(): ?AggregateSink
+    {
+        $persistence = $this->persistence;
+        if (null === $persistence || true !== $this->installation()->isInstalled()) {
+            return null;
+        }
+        $pause = $this->configuration->updatePause();
+        if ($pause instanceof UpdatePauseFailure || null !== $pause->retryAfter) {
+            return null;
+        }
+
+        return new DatabasePerformanceStore($persistence, $this->performanceRetentionDays);
+    }
+
+    /**
+     * Sends the response to the client; a HEAD response without its body.
+     */
+    private static function send(Response $response, Request $request): void
+    {
+        $response->send('HEAD' !== $request->method);
+    }
+
+    /**
+     * The operation key of a request below /api/ (ADR 045): "api:health"
+     * for the health check, so monitoring pings stay apart; the
+     * operation ID if an operation of that ID exists, otherwise
+     * "api:unknown", so a client cannot invent keys.
+     */
+    private function apiOperation(Request $request): string
+    {
+        if (ApiRouter::HEALTH_PATH === $request->path) {
+            return 'api:health';
+        }
+        $operationId = OperationRegistry::operationId($request);
+
+        return null !== $operationId && in_array($operationId, $this->operations(true)->operationIds(), true) ? $operationId : 'api:unknown';
+    }
+
+    /**
+     * The operation key of a request below /content/ (ADR 045):
+     * "content:<prefix>" if an entry is registered for the prefix,
+     * otherwise "content:unknown". The rest of the path, which may carry
+     * a file name, is never part of it.
+     *
+     * @param null|list<ContentEntry> $entries
+     */
+    private function contentOperation(Request $request, ?array $entries): string
+    {
+        return 'content:'.(new ContentRouter($entries ?? $this->contentEntries())->registeredPrefix($request->path) ?? 'unknown');
     }
 
     /**

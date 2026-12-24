@@ -120,6 +120,29 @@ application to create their initial page content.
     view, such as React Hook Form or TanStack Form's field components,
     would break the rule that views only render a state.
 
+-   **Charts: uPlot, only inside the design system.** Time series,
+    such as those of the Health page (ADR 045), are drawn on a canvas
+    by uPlot, wrapped in design system components. A spike with the
+    Health page's charts compared it with Apache ECharts:
+    -   uPlot added 23 KB gzipped, ECharts 187 KB with only the parts
+        used.
+    -   Three charts over 90 days of hourly points, with 21,600 heatmap
+        cells, drew in about 10 ms with uPlot and about 105 ms with
+        ECharts.
+    -   uPlot's shared crosshair spans every chart, the heatmap
+        included; ECharts' heatmap sits on a category axis and does
+        not share it.
+    -   uPlot has no stacked areas and no heatmap built in; the design
+        system draws them with its hooks, following uPlot's examples.
+    -   Canvas charts are invisible to screen readers, so each chart
+        component also offers its values as a table.
+
+-   **QR codes: uqr, only inside the design system.** The QR code that
+    sets up contacts sync holds a password (ADR 046), so the browser
+    computes it itself. uqr is maintained, MIT-licensed, has no
+    dependencies, and returns the plain grid of modules, which a design
+    system component draws as SVG.
+
 -   **UI libraries: only inside the design system.** Code outside
     `frontend/src/design-system/` imports only `react`, `react-dom`,
     `@tanstack/react-query`, `@tanstack/react-router`, and
@@ -176,6 +199,8 @@ evaluation.
     Aria Components (ADR 034).
 -   [x] Which form handling should the design system and the view models use?
     None; view models own the form state (see Libraries).
+-   [x] Which chart library should the design system use? uPlot (see
+    Libraries).
 -   [x] What exact plugin module format and React compatibility policy
     should be adopted? Native ES modules with a build-generated import
     map; React majors change only in a core major that drops the
@@ -190,12 +215,20 @@ evaluation.
 -   026_source_layout.md
 -   [TanStack Router code-based routing](https://tanstack.com/router/v1/docs/framework/react/routing/code-based-routing)
 -   [TanStack Query](https://tanstack.com/query/v5)
+-   [uPlot](https://github.com/leeoniya/uPlot)
+-   [uqr](https://github.com/unjs/uqr)
 
 ## Revision History
 
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Choose uqr for QR codes Project stakeholders
+                          inside the design
+                          system
+  2026-12-23              Choose uPlot for charts Project stakeholders
+                          inside the design
+                          system
   2026-12-21              Allow UI libraries only Project stakeholders
                           inside the design
                           system

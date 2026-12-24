@@ -9,6 +9,8 @@
     { "path": "Features/Members/Presentation/Html/Helpers/Formatter.php", "unit": null },
     { "path": "Features/Members/Presentation/Content/MembersContentEntry.php", "unit": "feature:presentation.content-entry", "feature": "Members" },
     { "path": "Features/Members/Presentation/Content/Thumbnails/PortraitThumbnail.php", "unit": "feature:presentation.content", "feature": "Members" },
+    { "path": "Features/Members/Presentation/Dav/DavEntry.php", "unit": "feature:presentation.dav-entry", "feature": "Members" },
+    { "path": "Features/Members/Presentation/Dav/Cards/ContactCard.php", "unit": "feature:presentation.dav", "feature": "Members" },
     { "path": "Features/Members/Domain/PublicApi/MembersFacade.php", "unit": "feature:domain.public-api", "feature": "Members" },
     { "path": "Features/Members/Domain/Internal/Assembly/MembersAssembly.php", "unit": "feature:domain.assembly", "feature": "Members" },
     { "path": "Features/Members/Domain/Internal/MemberService.php", "unit": "feature:domain.internal", "feature": "Members" },

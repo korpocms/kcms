@@ -24,6 +24,9 @@ const APPROVED_LIBRARIES = [
 /** Packages that only stories may import. */
 const STORY_LIBRARIES = ["storybook", "@storybook"];
 
+/** Packages that only unit tests may import. */
+const TEST_LIBRARIES = ["vitest"];
+
 /**
  * ARCH-24: outside the design system, the frontend reaches UI only through
  * the design system. Its files import npm packages only from a short list
@@ -34,7 +37,7 @@ const rule: ArchitectureRule = {
   name: "AppUsesOnlyApprovedLibraries",
   matrixId: "ARCH-24",
   message: {
-    rule: `Files in frontend/src outside frontend/src/design-system import npm packages only from ${APPROVED_LIBRARIES.join(", ")}, and in *.stories.tsx files also from storybook and @storybook/*. Every other library, above all UI libraries such as date pickers, component kits, and styling libraries, is used only inside the design system.`,
+    rule: `Files in frontend/src outside frontend/src/design-system import npm packages only from ${APPROVED_LIBRARIES.join(", ")}, in *.stories.tsx files also from storybook and @storybook/*, and in *.test.ts files also from vitest. Every other library, above all UI libraries such as date pickers, component kits, and styling libraries, is used only inside the design system.`,
     why: "The design system is the only place where UI gets its tokens, roles, accessible behaviour, and German locale (ADR 034). A library used directly in a feature brings its own look and API, misses the dark theme and contrast checks, and leaks its types into code and plugin contracts that the design system keeps stable.",
     howToFix:
       "Wrap the library in a design system component, usually an atom with roles for its variations and stories, and use that component instead. If the library renders no UI, such as a parser, add it to APPROVED_LIBRARIES in this rule and record why in ADR 002.",
@@ -50,9 +53,7 @@ import { MolDateField } from "../../../../design-system/molecules/date-field/mol
       if (file.startsWith(designSystem)) {
         continue;
       }
-      const approved = file.endsWith(".stories.tsx")
-        ? [...APPROVED_LIBRARIES, ...STORY_LIBRARIES]
-        : APPROVED_LIBRARIES;
+      const approved = approvedLibrariesOf(file);
       for (const reference of moduleReferences(syntax)) {
         const library = libraryOf(reference.specifier);
         if (
@@ -71,6 +72,17 @@ import { MolDateField } from "../../../../design-system/molecules/date-field/mol
 };
 
 export default rule;
+
+/** The libraries a file may import, by its kind. */
+function approvedLibrariesOf(file: string): string[] {
+  if (file.endsWith(".stories.tsx")) {
+    return [...APPROVED_LIBRARIES, ...STORY_LIBRARIES];
+  }
+  if (file.endsWith(".test.ts")) {
+    return [...APPROVED_LIBRARIES, ...TEST_LIBRARIES];
+  }
+  return APPROVED_LIBRARIES;
+}
 
 /**
  * The npm package a bare specifier names, such as `@tanstack/react-query`

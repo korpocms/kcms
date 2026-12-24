@@ -1,5 +1,6 @@
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
+import { stickyTop } from "../../tokens/sticky-top.css.ts";
 
 // The header stands apart from the list; toolbar, table, and pages below
 // it read as one block. The page stops growing at a width where a table
@@ -19,12 +20,21 @@ export const list = style({
 });
 
 // Search and filters sit in one row and wrap onto the next on narrow
-// screens.
+// screens. They align at their bottom edge, so a button lines up with
+// the boxes of fields that carry a label above them.
 export const toolbar = style({
   display: "flex",
   flexWrap: "wrap",
-  alignItems: "center",
+  alignItems: "flex-end",
   gap: vars.space.stack.regular,
+});
+
+// The search shrinks to leave room for a filter beside it on a phone and
+// stops growing at a readable width on a wide screen.
+export const search = style({
+  flex: `1 1 calc(${vars.size.content.sidebar} / 2)`,
+  maxWidth: vars.size.content.narrow,
+  minWidth: 0,
 });
 
 // A wide table scrolls within its own box, so the page never scrolls
@@ -38,8 +48,19 @@ export const content = style({
 // what scrolls beneath it.
 export const stickyToolbar = style({
   position: "sticky",
-  insetBlockStart: 0,
+  insetBlockStart: stickyTop,
   zIndex: 1,
   paddingBlock: vars.space.stack.regular,
   backgroundColor: vars.color.background,
+});
+
+// Controls beside a search line up with its input, not with the label
+// above it or a hint below it.
+export const besideSearch = style({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.stack.regular,
+  alignSelf: "flex-start",
+  // The label's line is its font size times its unitless line height.
+  marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });

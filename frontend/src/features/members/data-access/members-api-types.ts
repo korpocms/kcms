@@ -41,6 +41,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Search the people of the association.
+     * @description A page of the people whose first name, last name, or nickname contain every word and phrase and none of the excluded ones, ignoring case and accents, filtered by their status today and sorted by relevance, name, or status (PRD 011). Without any match, words without a phrase find guesses by spelling and sound. Needs a session; those who left or died by today are included only with members.view.
+     */
+    readonly post: operations["v1/members.search"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.dates.save": {
     readonly parameters: {
       readonly query?: never;
@@ -632,6 +652,53 @@ export interface components {
     readonly MemberReference: {
       readonly id: string;
     };
+    /** @description A person found, with the status in effect today. */
+    readonly MemberSearchHit: {
+      readonly id: string;
+      readonly firstName: string;
+      readonly lastName: string;
+      readonly nickname: components["schemas"]["OptionalText"];
+      /** @description The status in effect today, or null without one. */
+      readonly statusId: string | null;
+      readonly leftAt: components["schemas"]["OptionalDate"];
+      readonly diedAt: components["schemas"]["OptionalDate"];
+      /** @description The matched parts of the full name "firstName lastName" as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap. */
+      readonly highlights: readonly (readonly number[])[];
+      /** @description The matched parts of the nickname as [start, end] ranges, end exclusive, in UTF-16 code units, sorted and without overlap; empty without a nickname. */
+      readonly nicknameHighlights: readonly (readonly number[])[];
+      /** @description True if the person was found only because the name is written or sounds similar to the words, not because it contains them. */
+      readonly guessed: boolean;
+    };
+    /** @description What to search: every word and phrase must occur in the first name, last name, or nickname, a word as the start of a word or inside one, a phrase as a whole; no excluded word or phrase may occur. */
+    readonly MemberSearchRequest: {
+      readonly words: components["schemas"]["MemberSearchTexts"];
+      readonly phrases: components["schemas"]["MemberSearchTexts"];
+      readonly excluded: components["schemas"]["MemberSearchTexts"];
+      readonly statuses: components["schemas"]["MemberStatusFilter"];
+      readonly sort: components["schemas"]["MemberSearchSort"];
+      /** @description How many people to skip. Sorted by relevance, only the best 200 can be paged through. */
+      readonly offset: number;
+      readonly limit: number;
+    };
+    /** @description A page of the people found, with how many were found in all. */
+    readonly MemberSearchResult: {
+      readonly members: readonly components["schemas"]["MemberSearchHit"][];
+      readonly total: number;
+    };
+    /** @description The order of the people: relevance puts the best match first and ignores the direction; name sorts by last and first name; status by the configured order of the status today, then by name, people without a status last. */
+    readonly MemberSearchSort: {
+      /** @enum {string} */
+      readonly field: "relevance" | "name" | "status";
+      /** @enum {string} */
+      readonly direction: "asc" | "desc";
+    };
+    readonly MemberSearchTexts: readonly string[];
+    /** @description The statuses the people have today, by display name as the query language writes them, ignoring case and accents. With none, people without a status match too; the names keiner and none mean the same unless a status has that name. An unknown name matches no one. Negated, people with none of these match. Without names and none, the status does not matter. */
+    readonly MemberStatusFilter: {
+      readonly names: readonly string[];
+      readonly none: boolean;
+      readonly negated: boolean;
+    };
     /** @description A member with the status in effect today. */
     readonly MemberSummary: {
       readonly id: string;
@@ -846,6 +913,33 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["Directory"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+    };
+  };
+  readonly "v1/members.search": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberSearchRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description The page of people found. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MemberSearchResult"];
         };
       };
       readonly 400: components["responses"]["BadRequest"];

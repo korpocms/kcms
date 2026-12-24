@@ -117,6 +117,7 @@ services:
       - ./frontend/tsconfig.node.json:/workspace/frontend/tsconfig.node.json:ro
       - ./frontend/tsconfig.e2e.json:/workspace/frontend/tsconfig.e2e.json:ro
       - ./frontend/tsconfig.architecture.json:/workspace/frontend/tsconfig.architecture.json:ro
+      - ./frontend/tsconfig.unit.json:/workspace/frontend/tsconfig.unit.json:ro
       - ./frontend/tests/screenshots:/workspace/frontend/tests/screenshots
       - ./frontend/test-results:/workspace/frontend/test-results
 

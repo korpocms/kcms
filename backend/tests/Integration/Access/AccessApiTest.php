@@ -99,6 +99,7 @@ final class AccessApiTest extends DatabaseTestCase
         $permissions = self::body($login)['permissions'];
         self::assertIsArray($permissions);
         self::assertContains('access.users.manage', $permissions);
+        self::assertSame('Europe/Berlin', self::body($login)['timeZone']);
 
         $session = $this->call('v1/access.session.get', [], $token);
         self::assertSame(self::body($login), self::body($session));
@@ -107,13 +108,13 @@ final class AccessApiTest extends DatabaseTestCase
         self::assertSame(200, $logout->status);
         self::assertStringStartsWith('__Host-kcms-session=; Max-Age=0; Path=/', $logout->header('Set-Cookie') ?? '');
 
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [], $token)));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [], $token)));
     }
 
     public function testWithoutASessionTheCallerIsAVisitor(): void
     {
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [])));
-        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit']], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [])));
+        self::assertSame(['user' => null, 'permissions' => ['events.view', 'notfallkontakte.own.manage', 'notfallkontakte.own.view', 'registration.requests.submit'], 'timeZone' => 'Europe/Berlin'], self::body($this->call('v1/access.session.get', [], str_repeat('A', 43))));
     }
 
     public function testALoginReplacesTheSessionItWasSentWith(): void

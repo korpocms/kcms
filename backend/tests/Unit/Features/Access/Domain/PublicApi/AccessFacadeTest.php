@@ -12,12 +12,17 @@ use Kcms\Core\Security\PublicApi\Security;
 use Kcms\Core\Security\PublicApi\Unprotected;
 use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Features\Access\Domain\PublicApi\AccountSummariesDenied;
+use Kcms\Features\Access\Domain\PublicApi\CreateDeviceFailure;
 use Kcms\Features\Access\Domain\PublicApi\CreateUserDenied;
+use Kcms\Features\Access\Domain\PublicApi\DevicePrincipalFailure;
+use Kcms\Features\Access\Domain\PublicApi\DevicesFailure;
+use Kcms\Features\Access\Domain\PublicApi\DisplayNamesFailure;
 use Kcms\Features\Access\Domain\PublicApi\GroupPermissionsDenied;
 use Kcms\Features\Access\Domain\PublicApi\IssuePasswordLinkDenied;
 use Kcms\Features\Access\Domain\PublicApi\LinkDelivery;
 use Kcms\Features\Access\Domain\PublicApi\LinkMailAvailabilityFailure;
 use Kcms\Features\Access\Domain\PublicApi\LoginAddressesDenied;
+use Kcms\Features\Access\Domain\PublicApi\RevokeDeviceFailure;
 use Kcms\Features\Access\Domain\PublicApi\SendInvitationDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetAdministratorDenied;
 use Kcms\Features\Access\Domain\PublicApi\SetBlockedDenied;
@@ -60,8 +65,30 @@ final class AccessFacadeTest extends TestCase
             }
         }
 
-        self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'needsMember', 'login', 'logout', 'currentSession', 'requestPasswordReset', 'inspectPasswordLink', 'usePasswordLink', 'createFirstAdministrator'], $unprotected);
+        self::assertSame(['expiringTables', 'resolvePrincipal', 'accountPrincipal', 'devicePrincipal', 'devices', 'createDevice', 'revokeDevice', 'needsMember', 'login', 'logout', 'currentSession', 'requestPasswordReset', 'inspectPasswordLink', 'usePasswordLink', 'createFirstAdministrator', 'displayNames'], $unprotected);
         self::assertSame(['users', 'accountSummaries', 'loginAddresses', 'createUser', 'linkMailAvailability', 'issuePasswordLink', 'sendInvitation', 'setAdministrator', 'setBlocked', 'groupPermissions', 'setGroupPermissions'], $protected, 'Add a test that calls the new method without its permission and expects its denied failure.');
+    }
+
+    public function testDisplayNamesFailWithoutTheDatabase(): void
+    {
+        self::assertSame(DisplayNamesFailure::DatabaseFailed, self::facade()->displayNames(['u-1']));
+    }
+
+    public function testDevicesNeedALogin(): void
+    {
+        $visitor = self::facade(Principal::anonymous());
+
+        self::assertSame(DevicesFailure::NotLoggedIn, $visitor->devices());
+        self::assertSame(CreateDeviceFailure::NotLoggedIn, $visitor->createDevice('iPhone'));
+        self::assertSame(RevokeDeviceFailure::NotLoggedIn, $visitor->revokeDevice('d-1'));
+    }
+
+    public function testDevicesNeedNoPermissionButTheDatabase(): void
+    {
+        self::assertSame(DevicesFailure::DatabaseFailed, self::facade()->devices());
+        self::assertSame(CreateDeviceFailure::DatabaseFailed, self::facade()->createDevice('iPhone'));
+        self::assertSame(RevokeDeviceFailure::DatabaseFailed, self::facade()->revokeDevice('d-1'));
+        self::assertSame(DevicePrincipalFailure::DatabaseFailed, self::facade()->devicePrincipal('0123-4567-89ab-cdef-ghjk-mnpq'));
     }
 
     /**
@@ -70,13 +97,7 @@ final class AccessFacadeTest extends TestCase
     #[DataProvider('protectedCalls')]
     public function testProtectedMethodsNeedTheirPermission(\Closure $call): void
     {
-        $security = new Security(new NullLogger());
-        $security->authenticate(Principal::user(TestUserReference::of('u-2'), []));
-        $paths = ConfigurationFixtures::paths('/code', sys_get_temp_dir().'/kcms-access-facade', 'test');
-        $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()));
-        $access = new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], []);
-
-        self::assertFalse($call($access));
+        self::assertFalse($call(self::facade()));
     }
 
     /**
@@ -105,5 +126,19 @@ final class AccessFacadeTest extends TestCase
         yield 'groupPermissions' => [static fn (AccessFacade $access): ?bool => ($denied = $access->groupPermissions('semesters.position:p-1')) instanceof GroupPermissionsDenied ? $denied->principalIsAnonymous : null];
 
         yield 'setGroupPermissions' => [static fn (AccessFacade $access): ?bool => ($denied = $access->setGroupPermissions('semesters.position:p-1', [])) instanceof SetGroupPermissionsDenied ? $denied->principalIsAnonymous : null];
+    }
+
+    /**
+     * A facade whose caller holds no permission, by default a user, on a
+     * database that cannot be reached.
+     */
+    private static function facade(?Principal $caller = null): AccessFacade
+    {
+        $security = new Security(new NullLogger());
+        $security->authenticate($caller ?? Principal::user(TestUserReference::of('u-2'), []));
+        $paths = ConfigurationFixtures::paths('/code', sys_get_temp_dir().'/kcms-access-facade', 'test');
+        $configuration = new InstallationConfiguration($paths, new ConfigurationStore($paths->configDirectory()));
+
+        return new AccessFacade(new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true), new FrozenClock(), $security, new NullLogger(), $configuration, MailFixtures::mailer($paths, new RecordingTransport()), [], []);
     }
 }

@@ -7,6 +7,7 @@ import {
   scrim,
 } from "../primitives/color.ts";
 import { shadowLight } from "../primitives/shadow.ts";
+import { chartColorsLight } from "./chart-colors.ts";
 import { type ThemeValues, themeIndependentValues } from "./theme-values.ts";
 
 /**
@@ -48,7 +49,10 @@ export const light: ThemeValues = {
     onWarningContainer: amber[800],
     focusRing: purple[600],
     scrim: scrim.soft,
+    qrModule: neutral[950],
+    qrBackground: neutral[0],
   },
+  chart: chartColorsLight,
   shadow: {
     s: shadowLight.small,
     m: shadowLight.medium,

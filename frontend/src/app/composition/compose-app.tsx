@@ -1,10 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { createFileClient } from "../../core/network/public-api/file-client";
 import { createRpcClient } from "../../core/network/public-api/rpc-client";
 import { localPreference } from "../../core/storage/public-api/local-preference";
 import { browserKeepsSecureCookies } from "../../core/storage/public-api/secure-cookies";
 import { AccessPermission } from "../../features/access/domain/public-api/access-permission";
 import { createAccessFacade } from "../../features/access/domain/public-api/access-facade";
+import { createActivityFacade } from "../../features/activity/domain/public-api/activity-facade";
+import { ActivityPermission } from "../../features/activity/domain/public-api/activity-permission";
+import { ActivityFacadeProvider } from "../../features/activity/presentation/entry/activity-facade-context";
 import { AccessFacadeProvider } from "../../features/access/presentation/entry/access-facade-context";
 import { currentSession } from "../../features/access/presentation/entry/session-queries";
 import { createAssociationFacade } from "../../features/association/domain/public-api/association-facade";
@@ -16,6 +20,9 @@ import { CircularsFacadeProvider } from "../../features/circulars/presentation/e
 import { createEventsFacade } from "../../features/events/domain/public-api/events-facade";
 import { EventsPermission } from "../../features/events/domain/public-api/events-permission";
 import { EventsFacadeProvider } from "../../features/events/presentation/entry/events-facade-context";
+import { createFilesFacade } from "../../features/files/domain/public-api/files-facade";
+import { FilesPermission } from "../../features/files/domain/public-api/files-permission";
+import { FilesFacadeProvider } from "../../features/files/presentation/entry/files-facade-context";
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
@@ -29,6 +36,8 @@ import { createMembersFacade } from "../../features/members/domain/public-api/me
 import { MembersFacadeProvider } from "../../features/members/presentation/entry/members-facade-context";
 import { MembersPermission } from "../../features/members/domain/public-api/members-permission";
 import { RegistrationPermission } from "../../features/registration/domain/public-api/registration-permission";
+import { createOmnisearchFacade } from "../../features/omnisearch/domain/public-api/omnisearch-facade";
+import { OmnisearchFacadeProvider } from "../../features/omnisearch/presentation/entry/omnisearch-facade-context";
 import { createNotfallkontakteFacade } from "../../features/notfallkontakte/domain/public-api/notfallkontakte-facade";
 import { NotfallkontakteFacadeProvider } from "../../features/notfallkontakte/presentation/entry/notfallkontakte-facade-context";
 import { createRegistrationFacade } from "../../features/registration/domain/public-api/registration-facade";
@@ -49,6 +58,7 @@ import { createAppRouter } from "../presentation/router";
  */
 export function composeApp(): ReactElement {
   const rpc = createRpcClient();
+  const files = createFileClient();
   const accessFacade = createAccessFacade(rpc);
   const installationFacade = createInstallationFacade(rpc);
   const membersFacade = createMembersFacade(rpc);
@@ -59,9 +69,12 @@ export function composeApp(): ReactElement {
   const registrationFacade = createRegistrationFacade(rpc);
   const birthdaysFacade = createBirthdaysFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
+  const filesFacade = createFilesFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
+  const activityFacade = createActivityFacade(rpc, files);
   const circularsFacade = createCircularsFacade(rpc);
+  const omnisearchFacade = createOmnisearchFacade(rpc);
   const colorScheme = createColorSchemeStore(localPreference("color-scheme"));
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -80,6 +93,7 @@ export function composeApp(): ReactElement {
         ? null
         : {
             displayName: session.user.displayName,
+            timeZone: session.timeZone,
             managesMembers: session.permissions.includes(
               MembersPermission.Manage,
             ),
@@ -106,9 +120,22 @@ export function composeApp(): ReactElement {
             managesEvents: session.permissions.includes(
               EventsPermission.Manage,
             ),
+            readsTechnicalLog: session.permissions.includes(
+              ActivityPermission.ReadLog,
+            ),
+            readsHealth: session.permissions.includes(
+              SystemPermission.ReadHealth,
+            ),
+            managesHealth: session.permissions.includes(
+              SystemPermission.ManageHealth,
+            ),
             sendsCirculars: session.permissions.includes(
               CircularsPermission.Send,
             ),
+            syncsContacts: session.permissions.includes(
+              MembersPermission.SyncContacts,
+            ),
+            managesFiles: session.permissions.includes(FilesPermission.Manage),
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
@@ -117,6 +144,7 @@ export function composeApp(): ReactElement {
                 SemestersPermission.Manage,
               ),
               mail: session.permissions.includes(SystemPermission.ManageMail),
+              files: session.permissions.includes(FilesPermission.Manage),
             },
             issuesPasswordLinks: session.permissions.includes(
               AccessPermission.PasswordLinksIssue,
@@ -141,25 +169,37 @@ export function composeApp(): ReactElement {
             <SemestersFacadeProvider facade={semestersFacade}>
               <RegistrationFacadeProvider facade={registrationFacade}>
                 <EventsFacadeProvider facade={eventsFacade}>
-                  <BierfamilieFacadeProvider facade={bierfamilieFacade}>
-                    <NotfallkontakteFacadeProvider
-                      facade={notfallkontakteFacade}
-                    >
-                      <BirthdaysFacadeProvider facade={birthdaysFacade}>
-                        <SystemFacadeProvider facade={systemFacade}>
-                          <AssociationFacadeProvider facade={associationFacade}>
-                            <CircularsFacadeProvider facade={circularsFacade}>
-                              <App
-                                router={router}
-                                queryClient={queryClient}
-                                colorScheme={colorScheme}
-                              />
-                            </CircularsFacadeProvider>
-                          </AssociationFacadeProvider>
-                        </SystemFacadeProvider>
-                      </BirthdaysFacadeProvider>
-                    </NotfallkontakteFacadeProvider>
-                  </BierfamilieFacadeProvider>
+                  <FilesFacadeProvider facade={filesFacade}>
+                    <BierfamilieFacadeProvider facade={bierfamilieFacade}>
+                      <NotfallkontakteFacadeProvider
+                        facade={notfallkontakteFacade}
+                      >
+                        <BirthdaysFacadeProvider facade={birthdaysFacade}>
+                          <SystemFacadeProvider facade={systemFacade}>
+                            <AssociationFacadeProvider
+                              facade={associationFacade}
+                            >
+                              <ActivityFacadeProvider facade={activityFacade}>
+                                <CircularsFacadeProvider
+                                  facade={circularsFacade}
+                                >
+                                  <OmnisearchFacadeProvider
+                                    facade={omnisearchFacade}
+                                  >
+                                    <App
+                                      router={router}
+                                      queryClient={queryClient}
+                                      colorScheme={colorScheme}
+                                    />
+                                  </OmnisearchFacadeProvider>
+                                </CircularsFacadeProvider>
+                              </ActivityFacadeProvider>
+                            </AssociationFacadeProvider>
+                          </SystemFacadeProvider>
+                        </BirthdaysFacadeProvider>
+                      </NotfallkontakteFacadeProvider>
+                    </BierfamilieFacadeProvider>
+                  </FilesFacadeProvider>
                 </EventsFacadeProvider>
               </RegistrationFacadeProvider>
             </SemestersFacadeProvider>

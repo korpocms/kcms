@@ -44,6 +44,7 @@ final class SemesterHandoverTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $settings = $this->semesters(['semesters.manage'])->settings();
         self::assertInstanceOf(SemestersSettingsView::class, $settings);
         $this->savedHandoverDays = $settings->handoverDays;

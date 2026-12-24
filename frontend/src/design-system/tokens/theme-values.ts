@@ -1,4 +1,5 @@
 import { borderWidth } from "../primitives/border.ts";
+import type { ChartColorValues } from "./chart-colors.ts";
 import { duration, easing } from "../primitives/motion.ts";
 import { radius } from "../primitives/radius.ts";
 import { size, viewport } from "../primitives/size.ts";
@@ -67,7 +68,15 @@ export type ThemeValues = {
     readonly focusRing: string;
     /** The translucent backdrop behind a dialog or side panel. */
     readonly scrim: string;
+    /**
+     * The dark squares of a QR code and the light area behind them. They
+     * are the same in every theme: many scanners fail on inverted codes.
+     */
+    readonly qrModule: string;
+    readonly qrBackground: string;
   };
+  /** The colours of the marks of charts (chart-colors.ts). */
+  readonly chart: ChartColorValues;
   /**
    * Elevations: s for controls and cards, m for menus and popovers, l for
    * dialogs and side panels.
@@ -78,7 +87,11 @@ export type ThemeValues = {
     readonly l: string;
   };
   readonly font: {
-    readonly family: { readonly text: string };
+    readonly family: {
+      readonly text: string;
+      /** For code and identifiers, where every character counts. */
+      readonly mono: string;
+    };
     readonly size: FontRoleValues;
     readonly weight: FontRoleValues;
     readonly lineHeight: FontRoleValues;
@@ -142,6 +155,21 @@ export type ThemeValues = {
     readonly avatar: string;
     /** The picture of the person a page is about, such as a profile. */
     readonly avatarLarge: string;
+    /** The height of the drawing area of a chart. */
+    readonly plot: string;
+    /**
+     * The height of a row of a chart drawn in rows, such as a state
+     * timeline, which grows with its rows.
+     */
+    readonly plotRow: string;
+    /**
+     * The width of the value axis of a chart, the same for every chart,
+     * so charts stacked above each other put the same time at the same
+     * place; labels that do not fit, such as long row names, are cut.
+     */
+    readonly plotAxis: string;
+    /** The width of a QR code, large enough to scan it from a screen. */
+    readonly qrCode: string;
     /** The smallest height of a page: the full window. */
     readonly page: { readonly minHeight: string };
   };
@@ -179,9 +207,12 @@ type FontRoleValues = {
 /**
  * The tokens that do not depend on the theme.
  */
-export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
+export const themeIndependentValues: Omit<
+  ThemeValues,
+  "color" | "chart" | "shadow"
+> = {
   font: {
-    family: { text: fontStacks.inter },
+    family: { text: fontStacks.inter, mono: fontStacks.mono },
     size: {
       display: fontSizes[30],
       heading: fontSizes[24],
@@ -231,12 +262,16 @@ export const themeIndependentValues: Omit<ThemeValues, "color" | "shadow"> = {
     content: {
       narrow: size[400],
       regular: size[768],
-      wide: size[1280],
+      wide: size[1536],
       sidebar: size[240],
     },
     menu: { minWidth: size[160] },
     avatar: size[64],
     avatarLarge: size[128],
+    plot: size[240],
+    plotRow: size[32],
+    plotAxis: size[96],
+    qrCode: size[240],
     page: { minHeight: viewport.fullHeight },
   },
   motion: {

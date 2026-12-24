@@ -94,3 +94,44 @@ export const amber = {
   900: "#662D10",
   950: "#3B1604",
 } as const;
+
+/**
+ * Hues that only charts use, beside purple, amber, red, and green, so
+ * that eight series can be told apart. Each holds the step for the light
+ * theme and the step for the dark theme, from the reference palette of
+ * the data visualisation guide (tokens/chart-colors.ts); blue also holds
+ * the steps of the sequential ramp.
+ */
+export const blue = {
+  100: "#CCE3FD",
+  300: "#84B9F3",
+  400: "#338CED",
+  500: "#257DE0",
+  600: "#2370CD",
+  700: "#1757AC",
+  900: "#0E3D7E",
+} as const;
+
+export const orange = {
+  500: "#F47230",
+  600: "#E76624",
+} as const;
+
+export const teal = {
+  500: "#00B894",
+  600: "#00A888",
+} as const;
+
+export const pink = {
+  300: "#EE7FAC",
+  500: "#E24D8B",
+} as const;
+
+/**
+ * A yellowish green, set apart from the bluish green of success, so a
+ * series never looks like a status.
+ */
+export const leaf = {
+  500: "#0AAC23",
+  600: "#008A17",
+} as const;

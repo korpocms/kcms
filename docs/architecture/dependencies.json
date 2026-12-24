@@ -20,6 +20,11 @@
           "files": "direct"
         },
         "feature:presentation.content": "Features/{feature}/Presentation/Content",
+        "feature:presentation.dav-entry": {
+          "path": "Features/{feature}/Presentation/Dav",
+          "files": "direct"
+        },
+        "feature:presentation.dav": "Features/{feature}/Presentation/Dav",
         "feature:presentation.html-view-models": "Features/{feature}/Presentation/Html/ViewModels",
         "feature:presentation.html-views": "Features/{feature}/Presentation/Html/Views",
         "feature:domain.public-api": "Features/{feature}/Domain/PublicApi",
@@ -44,11 +49,16 @@
       },
       "core": {
         "Result": { "layer": "foundation", "uses": [] },
+        "TextMatching": { "layer": "foundation", "uses": [] },
         "Clock": { "layer": "cross-cutting", "uses": ["Result"] },
         "Configuration": { "layer": "data-access", "uses": ["Result"] },
         "Logging": { "layer": "cross-cutting", "uses": ["Clock", "Configuration", "Result"] },
         "Security": { "layer": "cross-cutting", "uses": ["Logging", "Result"] },
-        "Database": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
+        "Performance": { "layer": "cross-cutting", "uses": ["Clock", "Result"] },
+        "Database": {
+          "layer": "data-access",
+          "uses": ["Configuration", "Logging", "Clock", "Performance", "Result"]
+        },
         "Network": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Storage": { "layer": "data-access", "uses": ["Configuration", "Logging", "Clock", "Result"] },
         "Mail": {
@@ -67,7 +77,7 @@
         },
         "Http": {
           "layer": "presentation",
-          "uses": ["Configuration", "Logging", "Clock", "Security", "Result"]
+          "uses": ["Configuration", "Logging", "Clock", "Security", "Performance", "Result"]
         },
         "Rendering": { "layer": "presentation", "uses": ["Logging", "Result"] }
       },
@@ -100,6 +110,19 @@
           "core:layer:foundation"
         ],
         "feature:presentation.content": [
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
+        ],
+        "feature:presentation.dav-entry": [
+          "feature:presentation.dav",
+          "feature:domain.public-api",
+          "core:layer:presentation",
+          "core:layer:cross-cutting",
+          "core:layer:foundation"
+        ],
+        "feature:presentation.dav": [
           "feature:domain.public-api",
           "core:layer:presentation",
           "core:layer:cross-cutting",
@@ -158,6 +181,7 @@
           "feature:presentation.api-entry",
           "feature:presentation.html-entry",
           "feature:presentation.content-entry",
+          "feature:presentation.dav-entry",
           "core:layer:presentation",
           "core:layer:data-access",
           "core:layer:cross-cutting",
@@ -225,6 +249,7 @@
         "clock": { "layer": "cross-cutting", "uses": [] },
         "i18n": { "layer": "cross-cutting", "restricted": true, "uses": [] },
         "logging": { "layer": "cross-cutting", "uses": ["clock"] },
+        "search-query": { "layer": "cross-cutting", "uses": [] },
         "network": { "layer": "data-access", "uses": ["logging"] },
         "storage": { "layer": "data-access", "uses": ["logging"] },
         "plugin-loader": {

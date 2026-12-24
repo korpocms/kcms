@@ -16,6 +16,7 @@ use Kcms\Features\Semesters\Domain\Extensions\MembersUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\AddAssignmentRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\ArchivePositionDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\AssignmentQuery;
 use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\DeletePositionRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\DeleteSemesterDenied;
@@ -40,7 +41,12 @@ use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SaveSettingsRefused;
+use Kcms\Features\Semesters\Domain\PublicApi\SearchAssignmentsDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SearchAssignmentsUnavailable;
+use Kcms\Features\Semesters\Domain\PublicApi\SearchSemestersDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SearchSemestersUnavailable;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterDenied;
+use Kcms\Features\Semesters\Domain\PublicApi\SemesterQuery;
 use Kcms\Features\Semesters\Domain\PublicApi\SemesterRefused;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersDenied;
 use Kcms\Features\Semesters\Domain\PublicApi\SemestersFacade;
@@ -95,6 +101,10 @@ final class SemestersFacadeTest extends TestCase
 
         yield 'semester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->semester('sem-1')) instanceof SemesterDenied ? $denied->principalIsAnonymous : null];
 
+        yield 'searchSemesters' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->searchSemesters(new SemesterQuery(['WS']))) instanceof SearchSemestersDenied ? $denied->principalIsAnonymous : null];
+
+        yield 'searchAssignments' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->searchAssignments(new AssignmentQuery(['Senior']))) instanceof SearchAssignmentsDenied ? $denied->principalIsAnonymous : null];
+
         yield 'saveSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->saveSemester(null, 'WS', '2026-10-01')) instanceof SaveSemesterDenied ? $denied->principalIsAnonymous : null];
 
         yield 'deleteSemester' => [static fn (SemestersFacade $facade): ?bool => ($denied = $facade->deleteSemester('sem-1')) instanceof DeleteSemesterDenied ? $denied->principalIsAnonymous : null];
@@ -128,6 +138,8 @@ final class SemestersFacadeTest extends TestCase
 
         self::assertSame(SemestersUnavailable::DatabaseFailed, $facade->semesters());
         self::assertSame(SemesterRefused::DatabaseFailed, $facade->semester('sem-1'));
+        self::assertSame(SearchSemestersUnavailable::DatabaseFailed, $facade->searchSemesters(new SemesterQuery(['WS'])));
+        self::assertSame(SearchAssignmentsUnavailable::DatabaseFailed, $facade->searchAssignments(new AssignmentQuery(['Senior'])));
         self::assertSame(SaveSemesterRefused::DatabaseFailed, $facade->saveSemester(null, 'WS', '2026-10-01'));
         self::assertSame(DeleteSemesterRefused::DatabaseFailed, $facade->deleteSemester('sem-1'));
         self::assertSame(PositionsUnavailable::DatabaseFailed, $facade->positions());
@@ -157,6 +169,10 @@ final class SemestersFacadeTest extends TestCase
         self::assertTrue($choices->principalIsAnonymous);
         self::assertSame(MemberChoicesUnavailable::MembersUnavailable, $unavailable->memberChoices());
         self::assertSame(PositionsOfMemberUnavailable::MembersUnavailable, $unavailable->positionsOfMember('m-1'));
+        $search = $denied->searchAssignments(new AssignmentQuery(['Senior']));
+        self::assertInstanceOf(SearchAssignmentsDenied::class, $search);
+        self::assertTrue($search->principalIsAnonymous);
+        self::assertSame(SearchAssignmentsUnavailable::MembersUnavailable, $unavailable->searchAssignments(new AssignmentQuery(['Senior'])));
     }
 
     /**

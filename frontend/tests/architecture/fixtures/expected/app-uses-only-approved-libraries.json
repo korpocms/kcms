@@ -4,6 +4,10 @@
     "detail": "line 2: imports @kcms-plugin/gallery, which is no approved library; use it through the design system"
   },
   {
+    "file": "core/logging/internal/log-assertions.ts",
+    "detail": "line 2: imports vitest, which is no approved library; use it through the design system"
+  },
+  {
     "file": "core/plugin-loader/internal/bundle-loader.ts",
     "detail": "line 2: imports @kcms-plugin/gallery, which is no approved library; use it through the design system"
   },

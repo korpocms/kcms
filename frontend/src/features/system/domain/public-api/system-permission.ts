@@ -5,6 +5,8 @@ export const SystemPermission = {
   RunJobs: "system.jobs.run",
   ReadInfo: "system.info.read",
   ManageMail: "system.mail.manage",
+  ReadHealth: "system.health.read",
+  ManageHealth: "system.health.manage",
 } as const;
 
 export type SystemPermission =
@@ -15,4 +17,6 @@ export const systemPermissionIsAlwaysGranted = {
   "system.jobs.run": false,
   "system.info.read": false,
   "system.mail.manage": false,
+  "system.health.read": false,
+  "system.health.manage": false,
 } as const satisfies Record<SystemPermission, boolean>;

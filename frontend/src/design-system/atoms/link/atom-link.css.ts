@@ -89,6 +89,24 @@ const roleStyles: Record<LinkRole, StyleRule> = {
       "&[data-hovered]": { textDecoration: "underline" },
     },
   },
+  // As a block it takes the width it is given and ends in an ellipsis,
+  // such as a long name in a narrow bar.
+  brand: {
+    display: "block",
+    minInlineSize: 0,
+    maxInlineSize: "100%",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    color: vars.color.onSurface,
+    fontSize: vars.font.size.label,
+    fontWeight: vars.font.weight.label,
+    lineHeight: vars.font.lineHeight.label,
+    textDecoration: "none",
+    selectors: {
+      "&[data-hovered]": { textDecoration: "underline" },
+    },
+  },
   card: {
     color: vars.color.onSurface,
     fontSize: vars.font.size.label,

@@ -218,6 +218,10 @@ export function useRequestsViewModel(facade: RegistrationFacade) {
 
   return {
     state,
+    onDetailClose: () => {
+      setSelectedId(undefined);
+      setNotice("none");
+    },
     onSelect: (id: string) => {
       setSelectedId(id);
       setConfirmArchive("closed");

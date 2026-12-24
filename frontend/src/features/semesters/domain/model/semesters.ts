@@ -57,6 +57,8 @@ export type MemberPosition = {
   readonly endsOn: string | null;
   readonly positionId: string;
   readonly positionName: string;
+  /** The Kürzel of a Charge, such as "x"; null for an Amt. */
+  readonly abbreviation: string | null;
   readonly isCharge: boolean;
   readonly isDischarged: boolean;
   readonly isCurrent: boolean;
@@ -99,3 +101,110 @@ export type SemestersSettings = {
  * handover period.
  */
 export type SettingsSaveOutcome = "saved" | "rejected";
+
+/**
+ * A part of a name that matched the words of a search, from start up to,
+ * not including, end, in UTF-16 code units.
+ */
+export type MatchedPart = readonly [start: number, end: number];
+
+/** An inclusive range of days as YYYY-MM-DD; a missing end is open. */
+export type DayRange = { readonly from?: string; readonly to?: string };
+
+/**
+ * A filter by name, such as mitglied:Weber: it holds when any of the
+ * values matches, or, if negated, none.
+ */
+export type NameFilter = {
+  readonly values: readonly string[];
+  readonly negated: boolean;
+};
+
+/**
+ * A search of the semesters (PRD 011): every word and phrase must occur
+ * in the name, no excluded one may, the start lies in every range of
+ * starts and the end in every range of ends.
+ */
+export type SemesterSearch = {
+  readonly words: readonly string[];
+  readonly phrases: readonly string[];
+  readonly excluded: readonly string[];
+  readonly starts: readonly DayRange[];
+  readonly ends: readonly DayRange[];
+  readonly sort: {
+    readonly field: "relevance" | "start";
+    readonly direction: "asc" | "desc";
+  };
+  readonly offset: number;
+  readonly limit: number;
+};
+
+/**
+ * A semester found, with the parts of its name that matched; guessed
+ * when the name only resembles the words in spelling or sound.
+ */
+export type FoundSemester = Semester & {
+  readonly highlights: readonly MatchedPart[];
+  readonly guessed: boolean;
+};
+
+/** One page of the semesters found, and how many were found in all. */
+export type SemesterPage = {
+  readonly semesters: readonly FoundSemester[];
+  readonly total: number;
+};
+
+/**
+ * A search of who held which position (PRD 011). kinds limits it to
+ * Chargen or Ämter, both when empty; discharged to Chargen that are or
+ * are not discharged, any for null.
+ */
+export type AssignmentSearch = {
+  readonly words: readonly string[];
+  readonly phrases: readonly string[];
+  readonly excluded: readonly string[];
+  readonly members: readonly NameFilter[];
+  readonly semesters: readonly NameFilter[];
+  readonly positions: readonly NameFilter[];
+  readonly kinds: readonly ("charge" | "office")[];
+  readonly discharged: boolean | null;
+  readonly starts: readonly DayRange[];
+  readonly sort: {
+    readonly field: "relevance" | "semester" | "position" | "member";
+    readonly direction: "asc" | "desc";
+  };
+  readonly offset: number;
+  readonly limit: number;
+};
+
+/**
+ * A member held a position in a semester, as found, with the parts of
+ * each name that matched; guessed when the names only resemble the
+ * words in spelling or sound. The member's name is empty if they are
+ * gone.
+ */
+export type FoundAssignment = {
+  readonly semesterId: string;
+  readonly semesterName: string;
+  readonly startsOn: string;
+  readonly positionId: string;
+  readonly positionName: string;
+  /** The Kürzel of a Charge; null for an Amt. */
+  readonly abbreviation: string | null;
+  readonly isCharge: boolean;
+  readonly memberId: string;
+  readonly memberName: string;
+  readonly isDischarged: boolean;
+  readonly guessed: boolean;
+  readonly highlights: {
+    readonly positionName: readonly MatchedPart[];
+    readonly semesterName: readonly MatchedPart[];
+    readonly memberName: readonly MatchedPart[];
+  };
+};
+
+/** One page of the assignments found, and how many were found in all. */
+export type AssignmentPage = {
+  readonly assignments: readonly FoundAssignment[];
+  readonly total: number;
+};

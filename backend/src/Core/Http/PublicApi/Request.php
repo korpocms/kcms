@@ -24,6 +24,7 @@ final readonly class Request
      * @param array<string, string>   $formFields        the text fields of a multipart/form-data request, as PHP parsed them ($_POST)
      * @param array<string, FormFile> $formFiles         the file fields of a multipart/form-data request, as PHP received them ($_FILES)
      * @param bool                    $multipartTooLarge whether a multipart request exceeded post_max_size, so PHP dropped all its fields and files
+     * @param string                  $query             the query string of the URL without "?", still percent-encoded, such as "download" or "a=1&b=2"
      */
     public function __construct(
         public string $method,
@@ -36,6 +37,7 @@ final readonly class Request
         public array $formFields = [],
         public array $formFiles = [],
         public bool $multipartTooLarge = false,
+        public string $query = '',
     ) {}
 
     /**
@@ -56,8 +58,14 @@ final readonly class Request
             }
         }
 
+        $authorization = self::authorizationOf($server);
+        if (null !== $authorization) {
+            $headers['authorization'] = $authorization;
+        }
+
         $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
         $path = parse_url($uri, PHP_URL_PATH);
+        $query = parse_url($uri, PHP_URL_QUERY);
         $method = is_string($server['REQUEST_METHOD'] ?? null) ? strtoupper($server['REQUEST_METHOD']) : 'GET';
         $https = $server['HTTPS'] ?? '';
 
@@ -86,6 +94,7 @@ final readonly class Request
             // PHP drops every field of a body above post_max_size and
             // only warns; an empty request of that length is the sign.
             multipartTooLarge: $multipart && [] === $_POST && [] === $_FILES && $postMaxSize > 0 && $length > $postMaxSize,
+            query: is_string($query) ? $query : '',
         );
     }
 
@@ -153,9 +162,41 @@ final readonly class Request
         };
     }
 
+    /**
+     * Whether the query string has the parameter, with or without a value,
+     * such as "download" in "?download" or "?download=1".
+     */
+    public function hasQueryParameter(string $name): bool
+    {
+        foreach (explode('&', $this->query) as $pair) {
+            if ('' !== $pair && rawurldecode(str_replace('+', ' ', explode('=', $pair, 2)[0])) === $name) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function header(string $name): ?string
     {
         return $this->headers[strtolower($name)] ?? null;
+    }
+
+    /**
+     * Whether the If-None-Match header names the entity tag, given with
+     * its quotes, so the client has the content already. The comparison
+     * is weak (RFC 9110, section 13.1.2): "W/" prefixes are ignored.
+     */
+    public function matchesEntityTag(string $tag): bool
+    {
+        foreach (explode(',', $this->header('if-none-match') ?? '') as $candidate) {
+            $candidate = trim($candidate);
+            if ('*' === $candidate || $tag === (str_starts_with($candidate, 'W/') ? substr($candidate, 2) : $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -172,6 +213,23 @@ final readonly class Request
         }
 
         return null;
+    }
+
+    /**
+     * The password of a Basic Authorization header (RFC 7617), or null if
+     * the header is missing or malformed. It is a secret: never log it or
+     * the header.
+     */
+    public function basicPassword(): ?string
+    {
+        if (1 !== preg_match('/^Basic +([^ ]+)$/Di', trim($this->header('authorization') ?? ''), $match)) {
+            return null;
+        }
+        $credentials = base64_decode($match[1], true);
+        // A username has no colon, a password may have several.
+        $parts = false === $credentials ? [] : explode(':', $credentials, 2);
+
+        return $parts[1] ?? null;
     }
 
     /**
@@ -253,6 +311,28 @@ final readonly class Request
         }
 
         return $object;
+    }
+
+    /**
+     * The Authorization header under the names servers give it: Apache
+     * prefixes the variable of a rewrite rule with REDIRECT_ on every
+     * internal redirect, and PHP as an Apache module may offer only the
+     * parts of a Basic login.
+     *
+     * @param array<mixed> $server
+     */
+    private static function authorizationOf(#[\SensitiveParameter] array $server): ?string
+    {
+        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'REDIRECT_REDIRECT_HTTP_AUTHORIZATION'] as $name) {
+            $value = $server[$name] ?? null;
+            if (is_string($value) && '' !== $value) {
+                return $value;
+            }
+        }
+        $user = $server['PHP_AUTH_USER'] ?? null;
+        $password = $server['PHP_AUTH_PW'] ?? null;
+
+        return is_string($user) && is_string($password) ? 'Basic '.base64_encode($user.':'.$password) : null;
     }
 
     private static function isMultipartType(string $contentType): bool

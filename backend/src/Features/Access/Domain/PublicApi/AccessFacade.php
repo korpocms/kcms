@@ -19,11 +19,14 @@ use Kcms\Features\Access\Domain\Extensions\MemberLink;
 use Kcms\Features\Access\Domain\Extensions\NamedGroup;
 use Kcms\Features\Access\Domain\Extensions\PermissionSource;
 use Kcms\Features\Access\Domain\Internal\AccountPrincipalFailure as ResolveAccountPrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\ActiveDevicesFailure;
 use Kcms\Features\Access\Domain\Internal\ActiveUserFailure;
 use Kcms\Features\Access\Domain\Internal\Assembly\AccessAssembly;
 use Kcms\Features\Access\Domain\Internal\CheckMailAvailabilityFailure;
+use Kcms\Features\Access\Domain\Internal\CreateDeviceFailure as AddDeviceFailure;
 use Kcms\Features\Access\Domain\Internal\CreateFirstAdministratorFailure as CreateFirstAccountFailure;
 use Kcms\Features\Access\Domain\Internal\CreateUserFailure as CreateAccountFailure;
+use Kcms\Features\Access\Domain\Internal\DisplayNamesFailure as AccountDisplayNamesFailure;
 use Kcms\Features\Access\Domain\Internal\EndSessionFailure;
 use Kcms\Features\Access\Domain\Internal\FindLinkFailure;
 use Kcms\Features\Access\Domain\Internal\GrantedToFailure;
@@ -40,7 +43,9 @@ use Kcms\Features\Access\Domain\Internal\ReplaceGroupPermissionsRefused;
 use Kcms\Features\Access\Domain\Internal\RequestResetFailure;
 use Kcms\Features\Access\Domain\Internal\RequestResetRefused;
 use Kcms\Features\Access\Domain\Internal\ResetDelayed;
+use Kcms\Features\Access\Domain\Internal\ResolveDeviceFailure;
 use Kcms\Features\Access\Domain\Internal\ResolvePrincipalFailure as ResolveRequestPrincipalFailure;
+use Kcms\Features\Access\Domain\Internal\RevokeDeviceFailure as EndDeviceFailure;
 use Kcms\Features\Access\Domain\Internal\SetAdministratorFailure as ChangeAdministratorFailure;
 use Kcms\Features\Access\Domain\Internal\SetBlockedFailure as ChangeBlockFailure;
 use Kcms\Features\Access\Domain\Internal\StartSessionFailure;
@@ -49,6 +54,7 @@ use Kcms\Features\Access\Domain\Internal\UseLinkFailure;
 use Kcms\Features\Access\Domain\Internal\UserFailure;
 use Kcms\Features\Access\Domain\Internal\UserPrincipalFailure;
 use Kcms\Features\Access\Domain\Internal\UsersFailure as AccountUsersFailure;
+use Kcms\Features\Access\Domain\Model\Device;
 use Kcms\Features\Access\Domain\Model\PasswordLinkKind;
 use Kcms\Features\Access\Domain\Model\User;
 use Psr\Log\LoggerInterface;
@@ -63,6 +69,9 @@ use Psr\Log\LoggerInterface;
  * no permission: they make sense without a session and are protected by
  * throttling. Checking and using a password link need none either: the
  * random token is the proof.
+ * The devices of an account need only its login: whoever calls sees and
+ * changes nothing but their own. The password of a device is the proof
+ * for its principal (ADR 046).
  * The first administrator can be created only while no user exists.
  */
 final class AccessFacade
@@ -144,6 +153,120 @@ final class AccessFacade
         }
 
         return $principal;
+    }
+
+    /**
+     * The principal of the account that a device password belongs to, for
+     * requests of contacts apps (ADR 046). The password itself is the
+     * authorization; it is random enough that no throttle is needed. A
+     * revoked device gets the anonymous principal for 90 days, as a
+     * blocked account does, so its app learns that the access has ended;
+     * after that its password is unknown.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function devicePrincipal(#[\SensitiveParameter] string $password): DevicePrincipalFailure|Principal
+    {
+        $device = $this->assembly()->devices()->resolve($password);
+        if ($device instanceof ResolveDeviceFailure) {
+            return match ($device) {
+                ResolveDeviceFailure::UnknownDevice => DevicePrincipalFailure::UnknownDevice,
+                ResolveDeviceFailure::DatabaseFailed => DevicePrincipalFailure::DatabaseFailed,
+            };
+        }
+        if (null !== $device->revokedAt) {
+            return $this->assembly()->principalFactory()->visitor();
+        }
+        $principal = $this->assembly()->principals()->accountPrincipal($device->userId);
+        if ($principal instanceof ResolveAccountPrincipalFailure) {
+            return match ($principal) {
+                ResolveAccountPrincipalFailure::CorruptUserId => DevicePrincipalFailure::CorruptUserId,
+                ResolveAccountPrincipalFailure::DatabaseFailed => DevicePrincipalFailure::DatabaseFailed,
+            };
+        }
+
+        return $principal;
+    }
+
+    /**
+     * The caller's devices that sync contacts (ADR 046), newest first,
+     * without revoked ones. It needs a login and no permission: everyone
+     * sees and revokes their own devices, also after losing the right to
+     * sync.
+     *
+     * @return DevicesFailure|list<DeviceView>
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function devices(): array|DevicesFailure
+    {
+        $user = $this->security->principal()->user;
+        if (null === $user) {
+            return DevicesFailure::NotLoggedIn;
+        }
+        $devices = $this->assembly()->devices()->activeDevices($user->value);
+
+        return $devices instanceof ActiveDevicesFailure ? DevicesFailure::DatabaseFailed : array_map(self::deviceView(...), $devices);
+    }
+
+    /**
+     * Adds a device to the caller's account, at most 10, and returns its
+     * password, which is never available again. It needs a login and no
+     * permission: a device gets no more than its account may see.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function createDevice(string $name): CreatedDevice|CreateDeviceFailure
+    {
+        $reference = $this->security->principal()->user;
+        if (null === $reference) {
+            return CreateDeviceFailure::NotLoggedIn;
+        }
+        $user = $this->assembly()->accounts()->user($reference->value);
+        if ($user instanceof UserFailure) {
+            return match ($user) {
+                UserFailure::UnknownUser => CreateDeviceFailure::NotLoggedIn,
+                UserFailure::DatabaseFailed => CreateDeviceFailure::DatabaseFailed,
+            };
+        }
+        $created = $this->assembly()->devices()->create($user->id, $name);
+        if ($created instanceof AddDeviceFailure) {
+            return match ($created) {
+                AddDeviceFailure::InvalidName => CreateDeviceFailure::InvalidName,
+                AddDeviceFailure::TooManyDevices => CreateDeviceFailure::TooManyDevices,
+                AddDeviceFailure::UnknownUser => CreateDeviceFailure::NotLoggedIn,
+                AddDeviceFailure::RandomnessFailed => CreateDeviceFailure::RandomnessFailed,
+                AddDeviceFailure::DatabaseFailed => CreateDeviceFailure::DatabaseFailed,
+            };
+        }
+        // Never the password.
+        $this->logger->info('Device added', ['user' => $user->id, 'device' => $created->device->id]);
+
+        return new CreatedDevice(self::deviceView($created->device), $user->email, $created->password->grouped());
+    }
+
+    /**
+     * Revokes one of the caller's devices. It needs a login and no
+     * permission; a device of another account is unknown.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function revokeDevice(string $id): ?RevokeDeviceFailure
+    {
+        $user = $this->security->principal()->user;
+        if (null === $user) {
+            return RevokeDeviceFailure::NotLoggedIn;
+        }
+        $refused = $this->assembly()->devices()->revoke($user->value, $id);
+        if (null !== $refused) {
+            return match ($refused) {
+                EndDeviceFailure::UnknownDevice => RevokeDeviceFailure::UnknownDevice,
+                EndDeviceFailure::DatabaseFailed => RevokeDeviceFailure::DatabaseFailed,
+            };
+        }
+        $this->logger->info('Device revoked', ['user' => $user->value, 'device' => $id]);
+
+        return null;
     }
 
     /**
@@ -435,6 +558,28 @@ final class AccessFacade
         }
 
         return array_map(static fn (User $user): AccountSummary => new AccountSummary($user->id, $user->displayName, $user->email), $users);
+    }
+
+    /**
+     * The display names of the accounts with these IDs, for features that
+     * show who did something, such as the log of the Activity feature.
+     * IDs without an account are left out: the account was deleted.
+     *
+     * It checks no permission of its own. Callers must check theirs
+     * before they ask, the permission to see what the IDs come with,
+     * such as activity.log.read for the entries of the log.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, string>|DisplayNamesFailure the names by user ID
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function displayNames(array $ids): array|DisplayNamesFailure
+    {
+        $names = $this->assembly()->accounts()->displayNames($ids);
+
+        return $names instanceof AccountDisplayNamesFailure ? DisplayNamesFailure::DatabaseFailed : $names;
     }
 
     /**
@@ -799,6 +944,11 @@ final class AccessFacade
             MailLinkFailure::MailNotConfigured => LinkMailProblem::MailNotConfigured,
             MailLinkFailure::NotDelivered => LinkMailProblem::NotDelivered,
         };
+    }
+
+    private static function deviceView(Device $device): DeviceView
+    {
+        return new DeviceView($device->id, $device->name, $device->createdAt, $device->lastUsedAt);
     }
 
     private static function purpose(PasswordLinkKind $kind): PasswordLinkPurpose

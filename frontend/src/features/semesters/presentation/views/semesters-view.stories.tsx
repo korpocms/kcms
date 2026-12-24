@@ -1,7 +1,6 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
-  DEFAULT_SEMESTER_FILTER,
   type SemesterItem,
   type SemestersState,
   SemestersView,
@@ -15,21 +14,23 @@ const current: SemesterItem = {
   isCurrent: true,
 };
 
-const loaded: SemestersState = {
-  list: {
-    kind: "loaded",
-    semesters: [
-      current,
-      {
-        id: "sem-2",
-        displayName: "SS 2026",
-        startsOn: "2026-04-01",
-        end: { kind: "day", day: "2026-09-30" },
-        isCurrent: false,
-      },
-    ],
+const semesters = [
+  { ...current, highlights: [], isGuess: false },
+  {
+    id: "sem-2",
+    displayName: "SS 2026",
+    startsOn: "2026-04-01",
+    end: { kind: "day", day: "2026-09-30" },
+    isCurrent: false,
+    highlights: [],
+    isGuess: false,
   },
-  filter: DEFAULT_SEMESTER_FILTER,
+] as const;
+
+const loaded: SemestersState = {
+  search: { query: "", marks: [], hint: { kind: "none" } },
+  list: { kind: "loaded", semesters, guesses: "none", more: "none" },
+  filter: { period: "all", order: "newest" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -87,7 +88,12 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onSelect: fn(),
-    onFilterChange: fn(),
+    onDetailClose: fn(),
+    onQueryChange: fn(),
+    onPeriodChange: fn(),
+    onOrderChange: fn(),
+    onFilterReset: fn(),
+    onLoadMore: fn(),
     onCreate: fn(),
     onEdit: fn(),
     onDelete: fn(),
@@ -110,6 +116,207 @@ export const NothingSelected = meta.story({
     const [semester] = canvas.getAllByRole("button", { name: /WS 2026\/27/ });
     await userEvent.click(semester);
     await expect(args.onSelect).toHaveBeenCalledWith("sem-1");
+    const [field] = canvas.getAllByRole("searchbox", {
+      name: "Semester durchsuchen",
+    });
+    await userEvent.type(field as HTMLElement, "W");
+    await expect(args.onQueryChange).toHaveBeenCalledWith("W");
+  },
+});
+
+/** A typo finds a guess, in the guess look under a notice. */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "2062", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        semesters: [{ ...current, highlights: [[3, 7]], isGuess: true }],
+        guesses: "some",
+        more: "none",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen").length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query the period menu shows, with the matched parts of the names
+ * emphasised and more semesters to load.
+ */
+export const Searched = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "2026 endet-ab:heute",
+        marks: [
+          { start: 5, end: 14, kind: "keyword" },
+          { start: 14, end: 19, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: {
+        kind: "loaded",
+        semesters: [
+          { ...current, highlights: [[3, 7]], isGuess: false },
+          {
+            id: "sem-2",
+            displayName: "SS 2026",
+            startsOn: "2026-04-01",
+            end: { kind: "day", day: "2026-09-30" },
+            isCurrent: false,
+            highlights: [[3, 7]],
+            isGuess: false,
+          },
+        ],
+        guesses: "none",
+        more: "available",
+      },
+      filter: { period: "upcoming", order: "newest" },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByText("2026", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+    const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
+    await userEvent.click(more as HTMLElement);
+    await expect(args.onLoadMore).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("radio", { name: "Älteste zuerst" }),
+    );
+    await expect(args.onOrderChange).toHaveBeenCalledWith("oldest");
+  },
+});
+
+/**
+ * Loading further semesters failed; the button tries again.
+ */
+export const LoadMoreFailed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      list: {
+        kind: "loaded",
+        semesters,
+        guesses: "none",
+        more: "failed",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Weitere Einträge konnten nicht geladen werden.")
+        .length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query with a keyword the semester list does not allow: it is marked,
+ * the list shows no results, and the hint links to the global search.
+ */
+export const QueryOutsideView = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "WS mitglied:Weber",
+        marks: [
+          { start: 3, end: 17, kind: "problem" },
+          { start: 3, end: 12, kind: "keyword" },
+          { start: 12, end: 17, kind: "value" },
+        ],
+        hint: {
+          kind: "outside-view",
+          href: "/app/?suche=WS%20mitglied%3AWeber",
+        },
+      },
+      list: { kind: "invalid" },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link", {
+      name: "Geht nur in der globalen Suche – dort öffnen",
+    });
+    await expect(link).toHaveAttribute(
+      "href",
+      "/app/?suche=WS%20mitglied%3AWeber",
+    );
+    await expect(
+      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
+        .length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query that cannot be understood; the hint offers the explanation in
+ * the global search.
+ */
+export const QueryInvalid = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "nach:01-12-2025",
+        marks: [
+          { start: 0, end: 15, kind: "problem" },
+          { start: 0, end: 5, kind: "keyword" },
+          { start: 5, end: 15, kind: "value" },
+        ],
+        hint: { kind: "invalid", href: "/app/?suche=nach%3A01-12-2025" },
+      },
+      list: { kind: "invalid" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", {
+        name: "Suche unklar – in der globalen Suche erklären lassen",
+      }).length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query no semester matches; an end filter the menu cannot show, such
+ * as endet-nach:2030, shows as Benutzerdefiniert.
+ */
+export const NothingFound = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "endet-nach:2030",
+        marks: [
+          { start: 0, end: 11, kind: "keyword" },
+          { start: 11, end: 15, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: { kind: "nothing-found" },
+      filter: { period: "custom", order: "newest" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine Semester gefunden.").length,
+    ).toBeGreaterThan(0);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+    ).toBeChecked();
+    await userEvent.keyboard("{Escape}");
   },
 });
 

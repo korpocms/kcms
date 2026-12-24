@@ -85,6 +85,23 @@ final class AssociationApiTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    public function testAnyoneReadsTheName(): void
+    {
+        $response = $this->call('v1/association.name.get');
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['name' => null], self::body($response));
+
+        $this->call('v1/association.settings.save', ['name' => 'Corps Beispiel', 'addresses' => []], $this->login());
+
+        self::assertSame(['name' => 'Corps Beispiel'], self::body($this->call('v1/association.name.get')));
+    }
+
+    public function testTheNameNeedsTheOriginOfTheInstallation(): void
+    {
+        self::assertSame(403, $this->call('v1/association.name.get', origin: 'https://evil.example')->status);
+    }
+
     public function testTheSettingsNeedThePermission(): void
     {
         self::assertSame(401, $this->call('v1/association.settings.get')->status);

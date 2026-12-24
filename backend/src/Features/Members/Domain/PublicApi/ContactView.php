@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kcms\Features\Members\Domain\PublicApi;
+
+/**
+ * A current member as an entry of an address book. A member without any
+ * contact data has only names.
+ */
+final readonly class ContactView
+{
+    /**
+     * @param ?string           $email     null without one, like mobile and phone
+     * @param list<AddressView> $addresses at most four, in their order
+     */
+    public function __construct(
+        public string $id,
+        public string $firstName,
+        public string $lastName,
+        public ?string $email,
+        public ?string $mobile,
+        public ?string $phone,
+        public array $addresses,
+    ) {}
+}

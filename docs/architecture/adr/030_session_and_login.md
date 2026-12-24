@@ -11,7 +11,8 @@
     [021_public_page_rendering_and_seo.md](./021_public_page_rendering_and_seo.md);
     [024_no_loopback_requests.md](./024_no_loopback_requests.md);
     [027_identity_and_permissions.md](./027_identity_and_permissions.md);
-    [031_mail.md](./031_mail.md)
+    [031_mail.md](./031_mail.md);
+    [046_contacts_sync.md](./046_contacts_sync.md)
 
 ## Context
 
@@ -154,6 +155,8 @@ Adopt option 3.
 -   Sessions, link tokens, and login throttling records are expiring
     rows (ADR 033). A session's expiry moves with its last-activity time
     and never passes its maximum lifetime.
+-   Contacts apps cannot use a session. They log in with a password per
+    device, which is valid only for the contacts sync (ADR 046).
 
 ### Request flow
 
@@ -311,8 +314,8 @@ Proposed overnight, pending review:
     `OwnAccount`.
 -   **Blocked accounts:** `access_user.blocked_at` records when an
     account was blocked; NULL means it is not.
--   **Expiring tables:** `access_session`, `access_login_attempt`, and
-    `access_password_link` are declared to the expiry job of ADR 033
+-   **Expiring tables:** `access_session`, `access_login_attempt`,
+    `access_password_link`, and `access_device` (ADR 046) are declared to the expiry job of ADR 033
     through `AccessFacade::expiringTables()`. Reads ignore expired rows, so
     correctness never depends on when the job last ran.
 -   **Password links:** `access_password_link` has one row per account,
@@ -461,6 +464,8 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Refer to the device     Project stakeholders
+                          passwords of ADR 046
   2026-12-22              Invite the account of   Project stakeholders
                           an accepted request
                           after the commit; lend

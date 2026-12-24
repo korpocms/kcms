@@ -14,6 +14,7 @@
     "check": "biome check .",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
+    "test:unit": "vitest run --project=unit",
     "test:storybook": "vitest run --project=storybook",
     "test:architecture": "npm run api:compose && vitest run --project=architecture",
     "test:e2e": "playwright test",
@@ -36,7 +37,9 @@
     "react": "^19.3.0",
     "react-aria": "^3.54.0",
     "react-aria-components": "^1.23.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "uplot": "^1.6.32",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

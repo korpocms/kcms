@@ -1,5 +1,10 @@
 import type { AccountChangeOutcome, AccountDirectory } from "../model/accounts";
 import type {
+  Device,
+  DeviceCreationOutcome,
+  DeviceRevocationOutcome,
+} from "../model/devices";
+import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../model/group-permissions";
@@ -35,6 +40,9 @@ export type AccessGateway = {
   requestPasswordReset(email: string): Promise<ResetRequestOutcome>;
   inspectPasswordLink(token: string): Promise<LinkCheck>;
   setPasswordWithLink(token: string, password: string): Promise<LinkUseOutcome>;
+  devices(): Promise<readonly Device[]>;
+  createDevice(name: string): Promise<DeviceCreationOutcome>;
+  revokeDevice(id: string): Promise<DeviceRevocationOutcome>;
   groupPermissions(group: string): Promise<GroupPermissions>;
   setGroupPermissions(
     group: string,

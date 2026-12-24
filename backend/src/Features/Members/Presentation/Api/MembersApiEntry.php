@@ -18,6 +18,7 @@ use Kcms\Features\Members\Presentation\Api\Controllers\MembersDeleteController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersListController;
 use Kcms\Features\Members\Presentation\Api\Controllers\MembersSaveController;
+use Kcms\Features\Members\Presentation\Api\Controllers\MembersSearchController;
 use Kcms\Features\Members\Presentation\Api\Controllers\PhotoGetController;
 use Kcms\Features\Members\Presentation\Api\Controllers\PhotoRemoveController;
 use Kcms\Features\Members\Presentation\Api\Controllers\PhotoSaveController;
@@ -43,6 +44,7 @@ final readonly class MembersApiEntry implements ApiRoutes
     {
         $operations->register('v1/members.list', fn (): OperationHandler => new MembersListController($this->members));
         $operations->register('v1/members.directory', fn (): OperationHandler => new DirectoryController($this->members));
+        $operations->register('v1/members.search', fn (): OperationHandler => new MembersSearchController($this->members));
         $operations->register('v1/members.dates.save', fn (): OperationHandler => new DatesSaveController($this->members));
         $operations->register('v1/members.get', fn (): OperationHandler => new MembersGetController($this->members));
         $operations->register('v1/members.profile.get', fn (): OperationHandler => new ProfileGetController($this->members));

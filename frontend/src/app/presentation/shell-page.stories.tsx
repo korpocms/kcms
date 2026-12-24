@@ -1,4 +1,5 @@
 import { glyphs } from "../../design-system/icons/glyphs.ts";
+import { MolSearchTrigger } from "../../design-system/molecules/search-trigger/mol-search-trigger.tsx";
 import { OrgEmptyState } from "../../design-system/organisms/empty-state/org-empty-state.tsx";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
@@ -12,6 +13,7 @@ const meta = preview.meta({
     screenshot: { widths: [390, 1280] },
   },
   args: {
+    brandName: "KCMS",
     userName: "Anna Schmidt",
     callName: "Anni",
     navigation: [
@@ -31,6 +33,13 @@ const meta = preview.meta({
     onProfile: fn(),
     onSettings: fn(),
     onSignOut: fn(),
+    search: (
+      <MolSearchTrigger
+        label="Suchen"
+        shortcutLabel={{ apple: "⌘K", other: "Strg+K" }}
+        onPress={fn()}
+      />
+    ),
     content: (
       <OrgEmptyState
         glyph={glyphs.check}
@@ -101,6 +110,25 @@ export const ManyEntries = meta.story({
       },
     ],
     menuBadgeLabel: "Menü, 3 offene Registrierungen",
+  },
+});
+
+const longAssociationName =
+  "Akademische Verbindung Stiftungsfest der Aktivitas zu Musterstadt";
+
+// A long name of the association ends in an ellipsis instead of pushing
+// the navigation aside.
+export const LongAssociationName = meta.story({
+  args: { brandName: longAssociationName },
+  play: async ({ canvas }) => {
+    const shown = canvas
+      .getAllByText(longAssociationName)
+      .filter((element) => element.clientWidth > 0);
+    await expect(shown.length).toBeGreaterThan(0);
+    for (const element of shown) {
+      await expect(element).toHaveStyle({ textOverflow: "ellipsis" });
+      await expect(element.scrollWidth).toBeGreaterThan(element.clientWidth);
+    }
   },
 });
 

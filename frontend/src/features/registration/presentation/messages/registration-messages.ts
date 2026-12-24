@@ -29,6 +29,7 @@ export const registrationMessages = defineCatalog({
     },
     requests: {
       title: "Registrierungen",
+      backToList: "Zurück zu den Registrierungen",
       lead: "Prüfe neue Registrierungen und lege daraus ein Benutzerkonto an oder archiviere sie.",
       list: "Registrierungen",
       empty: "Keine offenen Registrierungen",

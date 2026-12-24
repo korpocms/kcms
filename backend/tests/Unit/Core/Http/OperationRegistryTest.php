@@ -9,6 +9,7 @@ use Kcms\Core\Http\PublicApi\OperationHandler;
 use Kcms\Core\Http\PublicApi\OperationRegistry;
 use Kcms\Core\Http\PublicApi\Request;
 use Kcms\Core\Http\PublicApi\Response;
+use Kcms\Core\Performance\PublicApi\Budget;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +30,24 @@ final class OperationRegistryTest extends TestCase
 
         self::assertSame(200, $response->status);
         self::assertSame('{"handled":"members.get"}', $response->body);
+    }
+
+    public function testAnOperationHasTheDefaultBudgetUnlessItDeclaresOne(): void
+    {
+        $registry = new OperationRegistry();
+        $registry->register('v1/members.get', static fn (): OperationHandler => new EchoHandler('members.get'));
+        $registry->register('v1/omnisearch.query', static fn (): OperationHandler => new EchoHandler('query'), budget: Budget::of(300));
+        $registry->register('v1/files.upload', static fn (): OperationHandler => new EchoHandler('upload'), upload: true, budget: Budget::none());
+
+        self::assertEquals(Budget::default(), $registry->budget('v1/members.get'));
+        self::assertEquals(Budget::of(300), $registry->budget('v1/omnisearch.query'));
+        self::assertEquals(Budget::none(), $registry->budget('v1/files.upload'));
+        self::assertEquals(Budget::default(), $registry->budget('v1/invented.operation'));
+        self::assertEquals([
+            'v1/members.get' => Budget::default(),
+            'v1/omnisearch.query' => Budget::of(300),
+            'v1/files.upload' => Budget::none(),
+        ], $registry->budgets());
     }
 
     public function testOnlyTheRequestedControllerIsCreated(): void

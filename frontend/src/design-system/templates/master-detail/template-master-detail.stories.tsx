@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
+import { MolQueryField } from "../../molecules/query-field/mol-query-field.tsx";
 import { OrgDataSection } from "../../organisms/data-section/org-data-section.tsx";
 import { OrgItemList } from "../../organisms/item-list/org-item-list.tsx";
 import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
@@ -66,21 +67,53 @@ export const WithContent: Story = {
 
 export const WithMasterToolbar: Story = {
   args: {
-    masterToolbar: <AtomText text="Suche und Filter" font="label" />,
+    masterToolbar: (
+      <MolQueryField
+        label="Mitglieder durchsuchen"
+        placeholder="z. B. Weber status:Fux"
+        query=""
+        onQueryChange={fn()}
+        marks={[]}
+      />
+    ),
+    masterFilter: {
+      label: "Filter",
+      only: "nur",
+      sections: [
+        {
+          kind: "multi",
+          id: "status",
+          title: "Status",
+          selectedIds: ["fux", "bursch"],
+          defaultIds: ["fux", "bursch"],
+          options: [
+            { id: "fux", label: "Fux" },
+            { id: "bursch", label: "Bursch" },
+          ],
+          onChange: fn(),
+        },
+      ],
+      reset: { label: "Filter zurücksetzen", onReset: fn() },
+    },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByText("Suche und Filter")).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("searchbox", { name: "Mitglieder durchsuchen" }),
+    ).not.toHaveLength(0);
+    // The filter shares the toolbar's row with the search.
+    const filters = canvas.getAllByRole("button", { name: /Filter/ });
+    await expect(filters.length).toBeGreaterThan(0);
   },
 };
 
-/** On narrow screens the details open in a side panel instead of below. */
+/** On narrow screens the chosen record replaces the list, with a button back. */
 export const WithNarrowPanel: Story = {
   args: {
     masterToolbar: <AtomText text="Suche und Filter" font="label" />,
     narrowPanel: {
       isOpen: true,
       title: "Max Muster",
-      closeLabel: "Schließen",
+      closeLabel: "Zurück zu den Mitgliedern",
       onClose: fn(),
     },
   },

@@ -104,3 +104,41 @@ export const Filtered: Story = {
     await userEvent.keyboard("{Escape}");
   },
 };
+
+const levels = (selectedId: string) => [
+  {
+    kind: "single" as const,
+    id: "level",
+    title: "Mindeststufe",
+    selectedId,
+    defaultId: "warning",
+    options: [
+      { id: "debug", label: "Debug", onSelect: fn() },
+      { id: "info", label: "Info", onSelect: fn() },
+      { id: "notice", label: "Hinweis", onSelect: fn() },
+      { id: "warning", label: "Warnung", onSelect: fn() },
+      { id: "error", label: "Fehler", onSelect: fn() },
+      { id: "emergency", label: "Notfall", onSelect: fn() },
+    ],
+  },
+];
+
+// The default of a section need not be its first option: here the level
+// list counts "Warnung" as unfiltered.
+export const DefaultNotFirst: Story = {
+  args: { sections: levels("warning") },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: /^Filter/ })[0],
+    ).toHaveAccessibleName("Filter");
+  },
+};
+
+export const DefaultNotFirstFiltered: Story = {
+  args: { sections: levels("debug") },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: /^Filter/ })[0],
+    ).toHaveAccessibleName("Filter (1)");
+  },
+};

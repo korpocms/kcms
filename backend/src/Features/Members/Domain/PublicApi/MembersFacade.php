@@ -30,13 +30,16 @@ use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Internal\AddStatusChangeFailure as ServiceAddStatusChangeFailure;
 use Kcms\Features\Members\Domain\Internal\Assembly\MembersAssembly;
 use Kcms\Features\Members\Domain\Internal\BirthDatesFailure as ServiceBirthDatesFailure;
+use Kcms\Features\Members\Domain\Internal\ContactsFailure as ServiceContactsFailure;
 use Kcms\Features\Members\Domain\Internal\CreateMemberFailure as ServiceCreateMemberFailure;
 use Kcms\Features\Members\Domain\Internal\CurrentMembersFailure as ServiceCurrentMembersFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteMemberFailure as ServiceDeleteMemberFailure;
 use Kcms\Features\Members\Domain\Internal\DeleteStatusFailure as ServiceDeleteStatusFailure;
+use Kcms\Features\Members\Domain\Internal\FoundMember;
 use Kcms\Features\Members\Domain\Internal\LinkAccountFailure as ServiceLinkAccountFailure;
 use Kcms\Features\Members\Domain\Internal\MemberFailure as ServiceMemberFailure;
 use Kcms\Features\Members\Domain\Internal\MemberOfUserFailure;
+use Kcms\Features\Members\Domain\Internal\MembersByNameFailure;
 use Kcms\Features\Members\Domain\Internal\MembersWithCurrentStatusFailure;
 use Kcms\Features\Members\Domain\Internal\PhotoFailure as ServicePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\ProfileDataFailure as ServiceProfileDataFailure;
@@ -48,12 +51,16 @@ use Kcms\Features\Members\Domain\Internal\SaveMemberFailure as ServiceSaveMember
 use Kcms\Features\Members\Domain\Internal\SavePhotoFailure as ServiceSavePhotoFailure;
 use Kcms\Features\Members\Domain\Internal\SaveProfileDataFailure as ServiceSaveProfileDataFailure;
 use Kcms\Features\Members\Domain\Internal\SaveStatusFailure as ServiceSaveStatusFailure;
+use Kcms\Features\Members\Domain\Internal\SearchMembersFailure as ServiceSearchMembersFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesBetweenFailure as ServiceStatusChangesBetweenFailure;
 use Kcms\Features\Members\Domain\Internal\StatusChangesFailure;
 use Kcms\Features\Members\Domain\Internal\StatusesFailure as ServiceStatusesFailure;
+use Kcms\Features\Members\Domain\Internal\StatusSelection;
 use Kcms\Features\Members\Domain\Internal\UpdateStatusChangeFailure as ServiceUpdateStatusChangeFailure;
 use Kcms\Features\Members\Domain\Model\Address;
+use Kcms\Features\Members\Domain\Model\Contact;
 use Kcms\Features\Members\Domain\Model\Member;
+use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
@@ -61,7 +68,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Members, their status history, and the membership statuses (PRD 005).
- * Reading needs members.view, changing members.manage.
+ * Reading needs members.view, changing members.manage, and copying the
+ * contacts of all members members.contacts.sync.
  */
 final class MembersFacade
 {
@@ -233,6 +241,44 @@ final class MembersFacade
     }
 
     /**
+     * The contact data of the members who count as members today, for the
+     * address book on the caller's devices. Those who left or died by
+     * today are left out for everyone, also for who may view members.
+     *
+     * It needs members.contacts.sync but does not call require(): devices
+     * whose account lost the permission keep asking, so a denied call is
+     * a normal answer and must not log a warning each time.
+     *
+     * @return ContactsFailure|list<ContactView> ordered by last and first name
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function contacts(): array|ContactsFailure
+    {
+        $principal = $this->security->principal();
+        if (!$principal->holds(MembersPermission::SyncContacts)) {
+            return new ContactsDenied($principal->isAnonymous());
+        }
+        $contacts = $this->assembly()->members()->contacts();
+        if ($contacts instanceof ServiceContactsFailure) {
+            return ContactsUnavailable::DatabaseFailed;
+        }
+
+        return array_map(
+            static fn (Contact $contact): ContactView => new ContactView(
+                $contact->id,
+                $contact->firstName,
+                $contact->lastName,
+                $contact->email,
+                $contact->mobile,
+                $contact->phone,
+                array_map(self::addressView(...), $contact->addresses),
+            ),
+            $contacts,
+        );
+    }
+
+    /**
      * The people of the association for every logged-in user. Those who
      * left or died by today are left out unless the caller may view
      * members.
@@ -269,6 +315,51 @@ final class MembersFacade
         }
 
         return new Directory($people, array_map(self::statusView(...), $statuses), $includesFormer);
+    }
+
+    /**
+     * Searches the people of the association by name and nickname
+     * (PRD 011), for every logged-in user, like the directory: those who
+     * left or died by today are found only if the caller may view
+     * members. Both the member list and the global search use it.
+     */
+    #[Unprotected]
+    #[\NoDiscard]
+    public function search(MemberQuery $query): MemberPage|SearchMembersFailure
+    {
+        $principal = $this->security->principal();
+        if ($principal->isAnonymous()) {
+            // Answers 401, so the app asks the visitor to log in.
+            $denied = $this->security->require(MembersPermission::View);
+            if (null !== $denied) {
+                return new SearchMembersDenied($denied->principalIsAnonymous);
+            }
+        }
+        $found = $this->assembly()->search()->search(
+            $query->words,
+            $query->phrases,
+            $query->excluded,
+            new StatusSelection($query->statuses->names, $query->statuses->none, $query->statuses->negated),
+            match ($query->sort) {
+                MemberSortField::Relevance => MemberOrder::Relevance,
+                MemberSortField::Name => $query->descending ? MemberOrder::NameDescending : MemberOrder::Name,
+                MemberSortField::Status => $query->descending ? MemberOrder::StatusDescending : MemberOrder::Status,
+            },
+            max(0, $query->offset),
+            max(0, min($query->limit, MemberQuery::MAX_RESULTS)),
+            $principal->holds(MembersPermission::View),
+        );
+        if ($found instanceof ServiceSearchMembersFailure) {
+            return SearchMembersUnavailable::DatabaseFailed;
+        }
+
+        return new MemberPage(
+            array_map(
+                static fn (FoundMember $hit): MemberHit => new MemberHit($hit->member->id, $hit->member->firstName, $hit->member->lastName, $hit->member->nickname, $hit->statusId, $hit->member->leftAt, $hit->member->diedAt, $hit->score, $hit->highlights, $hit->nicknameHighlights),
+                $found->members,
+            ),
+            $found->total,
+        );
     }
 
     /**
@@ -400,12 +491,12 @@ final class MembersFacade
             return new MemberNamesDenied($denied->principalIsAnonymous);
         }
         $service = $this->assembly()->members();
-        $members = $service->membersWithCurrentStatus();
-        if ($members instanceof MembersWithCurrentStatusFailure) {
+        $members = $service->membersByName();
+        if ($members instanceof MembersByNameFailure) {
             return MemberNamesUnavailable::DatabaseFailed;
         }
         $names = [];
-        foreach ($members as [$member]) {
+        foreach ($members as $member) {
             if ($includeFormer || !$service->isFormer($member)) {
                 $names[] = new MemberName($member->id, self::name($member), null !== $member->userRef);
             }
@@ -564,18 +655,13 @@ final class MembersFacade
         if (!$isOwn && $members->isFormer($member) && !$principal->holds(MembersPermission::View)) {
             return ProfileRefused::UnknownMember;
         }
-        // ponytail: scans every member and status; add a single-member query if lists grow large.
-        $current = $members->membersWithCurrentStatus();
         $statuses = $members->statuses();
-        if ($current instanceof MembersWithCurrentStatusFailure || $statuses instanceof ServiceStatusesFailure) {
+        $data = $members->profileData($id);
+        $changes = $members->statusChanges($id);
+        if ($statuses instanceof ServiceStatusesFailure || $data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
             return ProfileRefused::DatabaseFailed;
         }
-        $statusId = null;
-        foreach ($current as [$entry, $currentStatus]) {
-            if ($entry->id === $id) {
-                $statusId = $currentStatus;
-            }
-        }
+        $statusId = $members->statusToday($changes);
         $status = null;
         $names = [];
         foreach ($statuses as $candidate) {
@@ -583,11 +669,6 @@ final class MembersFacade
             if ($candidate->id === $statusId) {
                 $status = $candidate->displayName;
             }
-        }
-        $data = $members->profileData($id);
-        $changes = $members->statusChanges($id);
-        if ($data instanceof ServiceProfileDataFailure || $changes instanceof StatusChangesFailure) {
-            return ProfileRefused::DatabaseFailed;
         }
 
         return new MemberProfile(

@@ -5,17 +5,24 @@ import {
   notFound,
   redirect,
 } from "@tanstack/react-router";
+import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
+import { validateHealthSearch } from "../../features/system/presentation/entry/health-search";
 import { returnAddress } from "./addresses";
+import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
+import { ChargenRoute } from "./chargen-route";
 import { CircularsRoute } from "./circulars-route";
 import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
+import { FilesRoute } from "./files-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
 import {
   ConfigurationGeneralRoute,
+  ManageHealthRoute,
+  ManageLogRoute,
   ManageMembersRoute,
   ManageObligationsRoute,
   ManagePositionsRoute,
@@ -24,6 +31,7 @@ import {
   ManageStatusesRoute,
   ManageUsersRoute,
 } from "./manage-routes";
+import { validateGlobalSearch } from "./global-search";
 import { NotFoundRoute } from "./not-found-route";
 import { PasswordRoute } from "./password-route";
 import { ProfileRoute } from "./profile-route";
@@ -38,6 +46,11 @@ import { ShellRoute } from "./shell-route";
  */
 export type AppUser = {
   readonly displayName: string;
+  /**
+   * The instance's time zone from the session, such as Europe/Berlin, in
+   * which search queries read dates (ADR 042).
+   */
+  readonly timeZone: string;
   /** Whether they may change members and their statuses. */
   readonly managesMembers: boolean;
   /** Whether they may create members or record status changes. */
@@ -54,8 +67,18 @@ export type AppUser = {
   readonly administersUsers: boolean;
   /** Whether they may change events and Verbindlichkeiten. */
   readonly managesEvents: boolean;
+  /** Whether they may read the technical log: activity.log.read. */
+  readonly readsTechnicalLog: boolean;
+  /** Whether they may see the Health page: system.health.read. */
+  readonly readsHealth: boolean;
+  /** Whether they may change the worker limit: system.health.manage. */
+  readonly managesHealth: boolean;
   /** Whether they may send Rundbriefe to members. */
   readonly sendsCirculars: boolean;
+  /** Whether they may sync contacts to their devices: members.contacts.sync. */
+  readonly syncsContacts: boolean;
+  /** Whether they may create Ablagen and see every one: files.manage. */
+  readonly managesFiles: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -67,6 +90,8 @@ export type AppUser = {
     readonly semesters: boolean;
     /** The sending of mail: system.mail.manage. */
     readonly mail: boolean;
+    /** The activity log and the storage of the Dateiablage: files.manage. */
+    readonly files: boolean;
   };
   /** Whether they may issue links that set the password of an account. */
   readonly issuesPasswordLinks: boolean;
@@ -178,6 +203,7 @@ const forgotPasswordRoute = createRoute({
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
+  validateSearch: validateGlobalSearch,
   beforeLoad: async ({ context, location }) => {
     const user = await context.currentUser();
     if (user === null) {
@@ -243,6 +269,19 @@ const semesterRoute = createRoute({
 });
 
 /**
+ * The table of every Charge and Amt ever held, with its search query in
+ * the address as ?q=… (PRD 011). It has no navigation entry; the global
+ * search links to it with chargenHref. The static path wins over
+ * /semesters/$semesterId.
+ */
+const chargenRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/semesters/chargen",
+  validateSearch: validateQuerySearch,
+  component: ChargenRoute,
+});
+
+/**
  * The page that writes a Rundbrief to the members of chosen statuses
  * (PRD 010).
  */
@@ -252,9 +291,29 @@ const circularsRoute = createRoute({
   component: CircularsRoute,
 });
 
+/**
+ * The Dateiablage: the Ablagen the user may read, and the directories and
+ * files of one. Its search query is in the address as ?q=… (PRD 011);
+ * in a directory, the search is limited to it.
+ */
+const filesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/dateiablage",
+  validateSearch: validateQuerySearch,
+  component: FilesRoute,
+});
+
+const filesDirectoryRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/dateiablage/$directoryId",
+  validateSearch: validateQuerySearch,
+  component: FilesRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
+  validateSearch: validateQuerySearch,
   component: DirectoryRoute,
 });
 
@@ -269,8 +328,9 @@ const settingsRoute = createRoute({
 
 /**
  * The management of what changes every semester: members, semesters with
- * their Funktionsträger, events, and registration requests (PRD 005, 006,
- * 007). Its start page is the member list.
+ * their Funktionsträger, events, registration requests, the technical
+ * log, and the Health page (PRD 005, 006, 007, ADR 035, ADR 045). Its start page is the
+ * member list.
  */
 const manageRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -285,21 +345,33 @@ const manageIndexRoute = createRoute({
   },
 });
 
+/**
+ * The member list, and with /<id> the data record of one member. The
+ * search query of the list is in the address as ?q=… (PRD 011) and stays
+ * there while a member is chosen.
+ */
 const manageMembersRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/members",
+  validateSearch: validateQuerySearch,
   component: ManageMembersRoute,
 });
 
 const manageMemberRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/members/$memberId",
+  validateSearch: validateQuerySearch,
   component: ManageMembersRoute,
 });
 
+/**
+ * The semester list, with its search query in the address as ?q=…
+ * (PRD 011).
+ */
 const manageSemestersRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/semesters",
+  validateSearch: validateQuerySearch,
   component: ManageSemestersRoute,
 });
 
@@ -307,6 +379,31 @@ const manageRegistrationsRoute = createRoute({
   getParentRoute: () => manageRoute,
   path: "/registrations",
   component: ManageRegistrationsRoute,
+});
+
+/**
+ * The technical log (ADR 035). The API checks activity.log.read; the
+ * navigation only hides the entry from users without it. The filter is
+ * in the address, so a reload keeps it, going back restores the previous
+ * one, and a link such as ?correlation=<id>&minLevel=debug leads to it.
+ */
+const manageLogRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/log",
+  validateSearch: validateLogSearch,
+  component: ManageLogRoute,
+});
+
+/**
+ * The Health page (ADR 045). The API checks system.health.read; the
+ * navigation only hides the entry from users without it. The range is in
+ * the address as ?range=…, so a reload keeps it.
+ */
+const manageHealthRoute = createRoute({
+  getParentRoute: () => manageRoute,
+  path: "/health",
+  validateSearch: validateHealthSearch,
+  component: ManageHealthRoute,
 });
 
 /**
@@ -375,7 +472,10 @@ const routeTree = rootRoute.addChildren([
     eventsRoute,
     eventRoute,
     semesterRoute,
+    chargenRoute,
     circularsRoute,
+    filesRoute,
+    filesDirectoryRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
@@ -383,6 +483,8 @@ const routeTree = rootRoute.addChildren([
       manageMemberRoute,
       manageSemestersRoute,
       manageRegistrationsRoute,
+      manageLogRoute,
+      manageHealthRoute,
     ]),
     configurationRoute.addChildren([
       configurationIndexRoute,

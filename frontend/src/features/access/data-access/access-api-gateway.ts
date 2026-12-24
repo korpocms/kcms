@@ -8,6 +8,11 @@ import type {
   LinkMailProblem,
 } from "../domain/model/accounts";
 import type {
+  Device,
+  DeviceCreationOutcome,
+  DeviceRevocationOutcome,
+} from "../domain/model/devices";
+import type {
   GroupPermissions,
   GroupPermissionsChangeOutcome,
 } from "../domain/model/group-permissions";
@@ -24,6 +29,7 @@ import type { components, operations } from "./access-api-types";
 type Body<Operation extends keyof operations> =
   operations[Operation]["requestBody"]["content"]["application/json"];
 type ApiSession = components["schemas"]["Session"];
+type ApiDevice = components["schemas"]["Device"];
 type ApiGroupPermissions = components["schemas"]["GroupPermissions"];
 type ApiLinkMailProblem = components["schemas"]["LinkMailProblem"];
 
@@ -45,6 +51,12 @@ const ACCOUNT_HAS_PASSWORD = 10;
 const ACCOUNT_BLOCKED = 11;
 /** AccessErrorCode NoMember of the Access API spec. */
 const NO_MEMBER = 12;
+/** AccessErrorCode InvalidDeviceName of the Access API spec. */
+const INVALID_DEVICE_NAME = 13;
+/** AccessErrorCode TooManyDevices of the Access API spec. */
+const TOO_MANY_DEVICES = 14;
+/** AccessErrorCode UnknownDevice of the Access API spec. */
+const UNKNOWN_DEVICE = 15;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
 /** The wait if a 429 lacks its Retry-After header, which the spec requires. */
@@ -252,6 +264,55 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
       }
     },
 
+    async devices(): Promise<readonly Device[]> {
+      const body: Body<"v1/access.devices.list"> = {};
+      const list = await rpc.call<components["schemas"]["DeviceList"]>(
+        "v1/access.devices.list",
+        body,
+      );
+      return list.devices.map(deviceOf);
+    },
+
+    async createDevice(name): Promise<DeviceCreationOutcome> {
+      const body: Body<"v1/access.devices.create"> = { name };
+      try {
+        const created = await rpc.call<components["schemas"]["CreatedDevice"]>(
+          "v1/access.devices.create",
+          body,
+        );
+        return {
+          kind: "created",
+          device: deviceOf(created.device),
+          username: created.username,
+          password: created.password,
+        };
+      } catch (error) {
+        if (isProblem(error, INVALID_DEVICE_NAME)) {
+          return { kind: "invalid-name" };
+        }
+        if (isProblem(error, TOO_MANY_DEVICES)) {
+          return { kind: "too-many-devices" };
+        }
+        throw error;
+      }
+    },
+
+    async revokeDevice(id): Promise<DeviceRevocationOutcome> {
+      const body: Body<"v1/access.devices.revoke"> = { id };
+      try {
+        const list = await rpc.call<components["schemas"]["DeviceList"]>(
+          "v1/access.devices.revoke",
+          body,
+        );
+        return { kind: "revoked", devices: list.devices.map(deviceOf) };
+      } catch (error) {
+        if (isProblem(error, UNKNOWN_DEVICE)) {
+          return { kind: "unknown-device" };
+        }
+        throw error;
+      }
+    },
+
     groupPermissions(group): Promise<GroupPermissions> {
       const body: Body<"v1/access.groupPermissions.get"> = { group };
       return rpc.call<ApiGroupPermissions>(
@@ -287,6 +348,15 @@ export function createAccessApiGateway(rpc: RpcClient): AccessGateway {
         throw error;
       }
     },
+  };
+}
+
+function deviceOf(device: ApiDevice): Device {
+  return {
+    id: device.id,
+    name: device.name,
+    createdAt: new Date(device.createdAt),
+    lastUsedAt: device.lastUsedAt === null ? null : new Date(device.lastUsedAt),
   };
 }
 
@@ -342,6 +412,7 @@ function sessionOf(session: ApiSession): Session {
             email: session.user.email,
           },
     permissions: [...session.permissions],
+    timeZone: session.timeZone,
   };
 }
 

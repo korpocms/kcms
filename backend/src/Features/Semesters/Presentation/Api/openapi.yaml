@@ -495,6 +495,56 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.search:
+    post:
+      operationId: v1/semesters.search
+      summary: Search the semesters.
+      description: >-
+        The semesters whose name matches every word and phrase and none of the excluded ones, whose start lies in every start range and whose end in every end range (PRD 011). A semester ends the day before the next one starts; the newest has no end and counts as not ended, so an end range with only from includes it and one with to does not. Sorted by relevance, the best match comes first, ties newest first; only the newest 200 matches are ranked (ADR 044). Without words, or sorted by start, semesters are paged by their start. When none matches and there is no phrase, names close to the words are offered as guesses. Needs semesters.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterSearchRequest"
+      responses:
+        "200":
+          description: One page of the semesters found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterSearchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
+  /v1/semesters.assignments.search:
+    post:
+      operationId: v1/semesters.assignments.search
+      summary: Search who held which position.
+      description: >-
+        The assignments of Chargen und Ämter that match the query (PRD 011). Every word and phrase must occur in the position's, the semester's, or the member's name, or be the Kürzel; no excluded one may start a word of these names or be the Kürzel. Every filter must hold, each matching any of its values, or none if negated: members by the words of their name (if no name matches, by a close or similar-sounding name), semesters by a word start of the name, positions by a word start of the name or the exact Kürzel, ignoring case. kinds limits the result to Chargen or Ämter (empty means both), discharged to Chargen that are or are not discharged, starts the semester's start. Sorted by relevance, the best match comes first, ties newest semester first; only the newest 200 matches are ranked (ADR 044). Without words it sorts newest semester first, then by the positions' order. When none matches and there is no phrase, close names are offered as guesses, member names also by how they sound. Needs semesters.view and members.view, which reading member names needs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentSearchRequest"
+      responses:
+        "200":
+          description: One page of the assignments found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSearchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SemestersForbiddenOrNotPermitted"
 components:
   responses:
     BadRequest:
@@ -811,6 +861,11 @@ components:
                 type: string
               positionName:
                 type: string
+              abbreviation:
+                type:
+                  - string
+                  - "null"
+                description: The Kürzel of a Charge; null for an Amt.
               isCharge:
                 type: boolean
               isDischarged:
@@ -825,12 +880,388 @@ components:
               - endsOn
               - positionId
               - positionName
+              - abbreviation
               - isCharge
               - isDischarged
               - isCurrent
             additionalProperties: false
       required:
         - positions
+      additionalProperties: false
+    SemesterDateRange:
+      type: object
+      description: The days from one to another, both included. Either may be left out for an open end.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+      additionalProperties: false
+    SemesterSearchRequest:
+      type: object
+      description: A search for semesters.
+      properties:
+        words:
+          description: Each must start a word of the name or occur inside one.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        phrases:
+          description: Each must occur in the name as a whole, in this order.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        excluded:
+          description: Words and phrases that may not start a word of the name.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        starts:
+          description: The start lies in every range.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/SemesterDateRange"
+        ends:
+          description: The end lies in every range; the newest semester has no end.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/SemesterDateRange"
+        sort:
+          type: object
+          properties:
+            field:
+              type: string
+              enum:
+                - relevance
+                - start
+            direction:
+              type: string
+              description: Applies to the start only; relevance always ranks the best match first.
+              enum:
+                - asc
+                - desc
+          required:
+            - field
+            - direction
+          additionalProperties: false
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+        - words
+        - phrases
+        - excluded
+        - starts
+        - ends
+        - sort
+        - offset
+        - limit
+      additionalProperties: false
+    SemesterSearchResult:
+      type: object
+      description: One page of the semesters found, and how many were found.
+      properties:
+        semesters:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              displayName:
+                type: string
+              startsOn:
+                type: string
+                format: date
+              endsOn:
+                type:
+                  - string
+                  - "null"
+                format: date
+                description: The day before the next semester starts, or null for the newest semester, which is open.
+              score:
+                type:
+                  - number
+                  - "null"
+                description: How well the name matched the words, higher is better (ADR 044); 5 exact, 4 every word starts a word, 3 every word occurs inside one, 1 minus the edit distance in hundredths a guess. Null without words.
+              guessed:
+                type: boolean
+                description: Whether the name only resembles the words in spelling or sound (a guess, ADR 044). False without words.
+              highlights:
+                type: array
+                description: The parts of the display name that matched the words, as [start, end) in UTF-16 code units.
+                items:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items:
+                    type: integer
+                    minimum: 0
+            required:
+              - id
+              - displayName
+              - startsOn
+              - endsOn
+              - score
+              - guessed
+              - highlights
+            additionalProperties: false
+        total:
+          type: integer
+          description: How many semesters were found in all pages.
+      required:
+        - semesters
+        - total
+      additionalProperties: false
+    AssignmentNameFilter:
+      type: object
+      description: A filter such as mitglied:Weber. It holds when any of the values matches, or, if negated, none.
+      properties:
+        values:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        negated:
+          type: boolean
+      required:
+        - values
+        - negated
+      additionalProperties: false
+    AssignmentSearchRequest:
+      type: object
+      description: A search for who held which position in which semester.
+      properties:
+        words:
+          description: Each must occur in the position's, the semester's, or the member's name, or be the Kürzel.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        phrases:
+          description: Each must occur in one of the names as a whole, in this order.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        excluded:
+          description: Words and phrases that may not start a word of the names or be the Kürzel.
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        members:
+          description: Filters by the member's name.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AssignmentNameFilter"
+        semesters:
+          description: Filters by the semester's name.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AssignmentNameFilter"
+        positions:
+          description: Filters by the position's name or Kürzel.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AssignmentNameFilter"
+        kinds:
+          description: Only Chargen, only Ämter, or both when empty or both are listed.
+          type: array
+          maxItems: 2
+          items:
+            type: string
+            enum:
+              - charge
+              - office
+        discharged:
+          type:
+            - boolean
+            - "null"
+          description: Only Chargen that are (true) or are not (false) discharged, or any assignment (null).
+        starts:
+          description: The semester's start lies in every range.
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/SemesterDateRange"
+        sort:
+          type: object
+          properties:
+            field:
+              type: string
+              enum:
+                - relevance
+                - semester
+                - position
+                - member
+            direction:
+              type: string
+              description: Applies to the fields only; relevance always ranks the best match first.
+              enum:
+                - asc
+                - desc
+          required:
+            - field
+            - direction
+          additionalProperties: false
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+        - words
+        - phrases
+        - excluded
+        - members
+        - semesters
+        - positions
+        - kinds
+        - discharged
+        - starts
+        - sort
+        - offset
+        - limit
+      additionalProperties: false
+    AssignmentSearchResult:
+      type: object
+      description: One page of the assignments found, and how many were found.
+      properties:
+        assignments:
+          type: array
+          items:
+            type: object
+            description: A member held a position in a semester.
+            properties:
+              semesterId:
+                type: string
+              semesterName:
+                type: string
+              startsOn:
+                type: string
+                format: date
+                description: The semester's start.
+              positionId:
+                type: string
+              positionName:
+                type: string
+              abbreviation:
+                type:
+                  - string
+                  - "null"
+                description: The Kürzel of a Charge; null for an Amt.
+              isCharge:
+                type: boolean
+              memberId:
+                type: string
+              memberName:
+                type: string
+                description: The member's name, or an empty string if it is gone.
+              isDischarged:
+                type: boolean
+                description: Whether the Convent discharged this Charge. Always false for an Amt.
+              score:
+                type:
+                  - number
+                  - "null"
+                description: How well the names matched the words, higher is better (ADR 044), on the scale of semesters.search. Null without words.
+              guessed:
+                type: boolean
+                description: Whether the names only resemble the words in spelling or sound (a guess, ADR 044). False without words.
+              highlights:
+                type: object
+                description: The parts of each name that matched the words.
+                properties:
+                  positionName:
+                    type: array
+                    description: The parts of the position name that matched the words, as [start, end) in UTF-16 code units.
+                    items:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      items:
+                        type: integer
+                        minimum: 0
+                  semesterName:
+                    type: array
+                    description: The parts of the semester name that matched the words, as [start, end) in UTF-16 code units.
+                    items:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      items:
+                        type: integer
+                        minimum: 0
+                  memberName:
+                    type: array
+                    description: The parts of the member name that matched the words, as [start, end) in UTF-16 code units.
+                    items:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      items:
+                        type: integer
+                        minimum: 0
+                required:
+                  - positionName
+                  - semesterName
+                  - memberName
+                additionalProperties: false
+            required:
+              - semesterId
+              - semesterName
+              - startsOn
+              - positionId
+              - positionName
+              - abbreviation
+              - isCharge
+              - memberId
+              - memberName
+              - isDischarged
+              - score
+              - guessed
+              - highlights
+            additionalProperties: false
+        total:
+          type: integer
+          description: How many assignments were found in all pages.
+      required:
+        - assignments
+        - total
       additionalProperties: false
     MemberChoiceList:
       type: object

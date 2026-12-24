@@ -1,5 +1,9 @@
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
+  OmnisearchKind,
+  ResultTarget,
+} from "../../features/omnisearch/presentation/entry/omnibox";
+import type {
   NavigationListGroup,
   NavigationListItem,
 } from "../../design-system/organisms/navigation-list/org-navigation-list.tsx";
@@ -13,9 +17,12 @@ export type NavigationPath =
   | "/people"
   | "/events"
   | "/circulars"
+  | "/dateiablage"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
+  | "/manage/log"
+  | "/manage/health"
   | "/configuration/statuses"
   | "/configuration/positions"
   | "/configuration/obligations"
@@ -36,6 +43,8 @@ export type NavigationUser = {
   readonly managesGroupPermissions: boolean;
   readonly managesUsers: boolean;
   readonly administersUsers: boolean;
+  readonly readsTechnicalLog: boolean;
+  readonly readsHealth: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
@@ -48,6 +57,7 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
     case "/":
     case "/people":
     case "/events":
+    case "/dateiablage":
       return true;
     case "/circulars":
       return user.sendsCirculars;
@@ -59,6 +69,10 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return user.managesEvents;
     case "/manage/registrations":
       return user.managesRegistrations;
+    case "/manage/log":
+      return user.readsTechnicalLog;
+    case "/manage/health":
+      return user.readsHealth;
     case "/configuration/statuses":
       return user.managesMembers || user.managesGroupPermissions;
     case "/configuration/positions":
@@ -70,6 +84,28 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
   }
 }
 
+/** The address of the app's start page. */
+export const homeHref = "/app/";
+
+/**
+ * The address of the global search with a query over the page at here,
+ * its path and address search, for the hint of a view whose query has a
+ * part only the global search understands (PRD 011). The shell opens the
+ * omnibox with the query of ?suche=… on that page, and closing it leaves
+ * the page with its own query.
+ */
+export function globalSearchHrefOver(here: {
+  readonly pathname: string;
+  readonly searchStr: string;
+}): (query: string) => string {
+  return (query) => {
+    const search = new URLSearchParams(here.searchStr);
+    search.set("suche", query);
+    const path = here.pathname.replace(/^\/app(?=\/|$)/, "");
+    return `/app${path === "" ? "/" : path}?${search.toString()}`;
+  };
+}
+
 /**
  * The address of a member's profile page.
  */
@@ -78,10 +114,101 @@ export function profileHref(memberId: string): string {
 }
 
 /**
+ * The address of every entry of a request in the technical log: all
+ * levels, every stored time, every channel.
+ */
+export function technicalLogHref(correlation: string): string {
+  const search = new URLSearchParams({
+    correlation,
+    minLevel: "debug",
+    range: "all",
+  });
+  return `/app/manage/log?${search.toString()}`;
+}
+
+/**
  * The address of a semester's page.
  */
 export function semesterHref(semesterId: string): string {
   return `/app/semesters/${semesterId}`;
+}
+
+/**
+ * The address of the table of every Charge and Amt with a query, for the
+ * global search's "Alle anzeigen" (PRD 011). The table has no navigation
+ * entry.
+ */
+export function chargenHref(query: string): string {
+  return query === ""
+    ? "/app/semesters/chargen"
+    : `/app/semesters/chargen?q=${encodeURIComponent(query)}`;
+}
+
+/**
+ * The address of a directory of the Dateiablage, or of its top for null.
+ * The links load the page anew until design system links can use the
+ * router.
+ */
+export function filesHref(directoryId: string | null): string {
+  return directoryId === null
+    ? "/app/dateiablage"
+    : `/app/dateiablage/${encodeURIComponent(directoryId)}`;
+}
+
+/**
+ * The page a result of the global search opens (PRD 011): a member their
+ * record in the member administration for those who may use it, else
+ * their profile; a semester and a Charge or Amt the semester's page; a
+ * folder itself, and a file the folder it lies in.
+ */
+export function resultHref(target: ResultTarget, user: NavigationUser): string {
+  switch (target.type) {
+    case "member": {
+      const id = target.id ?? target.memberId ?? "";
+      return showsPage(user, "/manage/members")
+        ? `/app/manage/members/${encodeURIComponent(id)}`
+        : profileHref(encodeURIComponent(id));
+    }
+    case "semester":
+    case "assignment":
+      return semesterHref(
+        encodeURIComponent(target.semesterId ?? target.id ?? ""),
+      );
+    case "directory":
+      return filesHref(target.id);
+    case "file":
+      return filesHref(target.directoryId);
+  }
+}
+
+/**
+ * The view that lists every result of a kind for a query, the target of
+ * "Alle anzeigen" in the global search (PRD 011), or null where the user
+ * cannot use that view. Members lead to the member list, or to the people
+ * page for users without it. Chargen und Ämter lead to their table, which
+ * anyone who finds them may use.
+ */
+export function searchViewHref(
+  kind: OmnisearchKind,
+  query: string,
+  user: NavigationUser,
+): string | null {
+  const search = query === "" ? "" : `?q=${encodeURIComponent(query)}`;
+  switch (kind) {
+    case "member":
+      return showsPage(user, "/manage/members")
+        ? `/app/manage/members${search}`
+        : `/app/people${search}`;
+    case "semester":
+      return showsPage(user, "/manage/semesters")
+        ? `/app/manage/semesters${search}`
+        : null;
+    case "charge":
+    case "office":
+      return chargenHref(query);
+    case "file":
+      return `/app/dateiablage${search}`;
+  }
 }
 
 /**
@@ -119,7 +246,8 @@ export function menuBadgeLabel(
  * management entry and the registrations show. shows tells whether the
  * user may use a page; a group without such a page is left out. The
  * entries at the top carry the icon of their area, the pages of a group
- * none. The links
+ * none. Every signed-in user sees the Dateiablage, which lists only
+ * what they may read. The links
  * load the page anew until design system links can use the router.
  */
 export function appNavigation(
@@ -128,6 +256,7 @@ export function appNavigation(
     readonly people: string;
     readonly events: string;
     readonly circulars: string;
+    readonly files: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -137,6 +266,8 @@ export function appNavigation(
     readonly semesters: string;
     readonly registrations: string;
     readonly registrationsOpen: (count: number) => string;
+    readonly log: string;
+    readonly health: string;
   },
   configureLabels: {
     readonly statuses: string;
@@ -159,18 +290,20 @@ export function appNavigation(
     ...page(manageLabels.registrations, "/manage/registrations").map((item) =>
       withBadge(item, openRegistrations, manageLabels.registrationsOpen),
     ),
+    ...page(manageLabels.log, "/manage/log"),
+    ...page(manageLabels.health, "/manage/health"),
   ];
   const configureItems = [
+    ...page(configureLabels.general, "/configuration/general"),
+    ...page(configureLabels.users, "/configuration/users"),
     ...page(configureLabels.statuses, "/configuration/statuses"),
     ...page(configureLabels.positions, "/configuration/positions"),
     ...page(configureLabels.obligations, "/configuration/obligations"),
-    ...page(configureLabels.users, "/configuration/users"),
-    ...page(configureLabels.general, "/configuration/general"),
   ];
   return [
     {
       label: labels.home,
-      href: "/app/",
+      href: homeHref,
       glyph: glyphs.home,
       isCurrent: isCurrent("/", false),
     },
@@ -186,7 +319,16 @@ export function appNavigation(
       glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
-    ...page(labels.circulars, "/circulars"),
+    ...page(labels.circulars, "/circulars").map((item) => ({
+      ...item,
+      glyph: glyphs.mail,
+    })),
+    {
+      label: labels.files,
+      href: "/app/dateiablage",
+      glyph: glyphs.folder,
+      isCurrent: isCurrent("/dateiablage", true),
+    },
     ...(manageItems.length === 0
       ? []
       : [

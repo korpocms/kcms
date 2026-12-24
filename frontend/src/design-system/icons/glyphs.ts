@@ -2,6 +2,7 @@ import {
   Cake,
   BriefcaseBusiness,
   Calendar,
+  ChartLine,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -9,14 +10,18 @@ import {
   ChevronUp,
   ChevronsUpDown,
   CircleExclamationPoint,
+  Clock,
   Ellipsis,
   Download,
   House,
+  File,
+  Folder,
   ImageUp,
   Info,
   Link,
   List,
   ListFilter,
+  Lock,
   Mail,
   Menu,
   Minus,
@@ -26,6 +31,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Star,
+  Table,
+  Upload,
   UserPlus,
   Users,
   X,
@@ -81,6 +88,13 @@ export const glyphs: {
   readonly sliders: IconGlyph;
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
+  readonly clock: IconGlyph;
+  readonly folder: IconGlyph;
+  readonly document: IconGlyph;
+  readonly upload: IconGlyph;
+  readonly lock: IconGlyph;
+  readonly chart: IconGlyph;
+  readonly table: IconGlyph;
 } = {
   cake: glyph("cake", Cake),
   calendar: glyph("calendar", Calendar),
@@ -112,6 +126,13 @@ export const glyphs: {
   sliders: glyph("sliders", SlidersHorizontal),
   menu: glyph("menu", Menu),
   close: glyph("close", X),
+  clock: glyph("clock", Clock),
+  folder: glyph("folder", Folder),
+  document: glyph("document", File),
+  upload: glyph("upload", Upload),
+  lock: glyph("lock", Lock),
+  chart: glyph("chart", ChartLine),
+  table: glyph("table", Table),
 };
 
 /**

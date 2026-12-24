@@ -57,6 +57,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $this->setAsideAccessRows();
         $this->dataDirectory = sys_get_temp_dir().'/kcms-members-'.bin2hex(random_bytes(4));
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
@@ -280,6 +281,35 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         self::assertSame(422, $this->call('v1/members.dates.save', ['memberId' => 'missing', 'leftAt' => null, 'diedAt' => null], $this->token)->status);
     }
 
+    public function testMembersAreSearchedByName(): void
+    {
+        $statusName = 'Suchstatus'.bin2hex(random_bytes(3));
+        $status = self::id($this->call('v1/members.statuses.save', ['id' => null, 'displayName' => $statusName], $this->token));
+        $this->created[] = ['members_status', $status];
+        $member = $this->newMember('Domenik', 'Suchweber', $status);
+        $this->newMember('Anna', 'Suchweber', $status, '2190-01-01');
+        $request = [
+            'words' => ['dom', 'suchweb'],
+            'phrases' => [],
+            'excluded' => [],
+            'statuses' => ['names' => [mb_strtoupper($statusName)], 'none' => false, 'negated' => false],
+            'sort' => ['field' => 'relevance', 'direction' => 'asc'],
+            'offset' => 0,
+            'limit' => 10,
+        ];
+
+        self::assertSame(
+            ['members' => [['id' => $member, 'firstName' => 'Domenik', 'lastName' => 'Suchweber', 'nickname' => null, 'statusId' => $status, 'leftAt' => null, 'diedAt' => null, 'highlights' => [[0, 3], [8, 15]], 'nicknameHighlights' => [], 'guessed' => false]], 'total' => 1],
+            self::body($this->call('v1/members.search', $request, $this->token)),
+            'Anna has no status yet, so the status filter leaves her out.',
+        );
+        $guessed = self::entries($this->call('v1/members.search', ['words' => ['Suchwebr'], 'statuses' => ['names' => [], 'none' => false, 'negated' => false]] + $request, $this->token), 'members');
+        self::assertContains($member, array_column($guessed, 'id'));
+        self::assertNotContains(false, array_column($guessed, 'guessed'), 'Suchwebr is only written like Suchweber.');
+        self::assertSame(400, $this->call('v1/members.search', ['limit' => 201] + $request, $this->token)->status);
+        self::assertSame(400, $this->call('v1/members.search', ['sort' => ['field' => 'joined', 'direction' => 'asc']] + $request, $this->token)->status);
+    }
+
     public function testVisitorsMayNotReadMembers(): void
     {
         self::assertSame(401, $this->call('v1/members.list', [])->status);
@@ -293,6 +323,7 @@ final class MemberAdministrationApiTest extends DatabaseTestCase
         $unauthorized = ['type' => 'about:blank', 'title' => 'Unauthorized', 'status' => 401, 'detail' => 'This operation needs a session.'];
         $calls = [
             'v1/members.list' => [],
+            'v1/members.search' => ['words' => ['Weber'], 'phrases' => [], 'excluded' => [], 'statuses' => ['names' => [], 'none' => false, 'negated' => false], 'sort' => ['field' => 'name', 'direction' => 'asc'], 'offset' => 0, 'limit' => 10],
             'v1/members.get' => ['id' => self::UNKNOWN],
             'v1/members.save' => ['id' => null, 'firstName' => 'Max', 'lastName' => 'Muster'],
             'v1/members.delete' => ['id' => self::UNKNOWN],

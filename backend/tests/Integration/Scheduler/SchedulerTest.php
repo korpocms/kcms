@@ -23,6 +23,7 @@ use Kcms\Core\Scheduler\PublicApi\RunStatus;
 use Kcms\Core\Scheduler\PublicApi\Scheduler;
 use Kcms\Core\Scheduler\PublicApi\TimeBudget;
 use Kcms\Core\Scheduler\PublicApi\Trigger;
+use Kcms\Features\Access\Domain\PublicApi\AccessFacade;
 use Kcms\Tests\Integration\Database\DatabaseTestCase;
 use Kcms\Tests\Unit\Core\Configuration\ConfigurationFixtures;
 use Kcms\Tests\Unit\Core\TemporaryDirectory;
@@ -89,6 +90,10 @@ final class SchedulerTest extends DatabaseTestCase
             $connection->insert('access_login_attempt', ['kind' => 'account', 'subject_hash' => hash('sha256', $name), 'failed_at' => $past, 'expires_at' => $expiresAt]);
             $connection->insert('core_log', ['time' => $past, 'level' => 'info', 'channel' => 'test', 'message' => $name, 'context' => '{}', 'correlation' => $this->correlation, 'expires_at' => $expiresAt]);
         }
+        // An active device has no expiry (ADR 046), however old it is.
+        foreach (['expired' => $past, 'current' => $future, 'active' => null] as $name => $expiresAt) {
+            $connection->insert('access_device', ['id' => $name, 'user_id' => self::USER, 'name' => $name, 'password_hash' => hash('sha256', $name), 'created_at' => '2020-01-01 00:00:00', 'last_used_at' => null, 'revoked_at' => null === $expiresAt ? null : $past, 'expires_at' => $expiresAt]);
+        }
 
         $report = $this->scheduler(new SystemClock())->runDueWork(Trigger::Manual, TimeBudget::of(new SystemClock(), 20));
 
@@ -96,6 +101,7 @@ final class SchedulerTest extends DatabaseTestCase
         self::assertEquals([new JobRun(ExpiryJob::ID, JobOutcome::Done)], $report->jobs);
         self::assertSame([hash('sha256', 'current')], $connection->fetchFirstColumn('SELECT token_hash FROM access_session'));
         self::assertSame([hash('sha256', 'current')], $connection->fetchFirstColumn('SELECT subject_hash FROM access_login_attempt'));
+        self::assertSame(['active', 'current'], $connection->fetchFirstColumn('SELECT name FROM access_device ORDER BY name'));
         self::assertSame(['current'], $connection->fetchFirstColumn('SELECT message FROM core_log WHERE correlation = ?', [$this->correlation]));
         self::assertSame(0, self::rowCount($connection->fetchOne('SELECT COUNT(*) FROM core_log WHERE expires_at <= UTC_TIMESTAMP()')));
     }
@@ -383,7 +389,7 @@ final class SchedulerTest extends DatabaseTestCase
             $logger,
             ConfigurationFixtures::paths('/code', $this->data->path, InstallationPaths::DEVELOPMENT_RELEASE),
             array_values($jobs),
-            [new ExpiringTable('access_session'), new ExpiringTable('access_login_attempt'), new ExpiringTable('core_log')],
+            [...AccessFacade::expiringTables(), new ExpiringTable('core_log')],
         );
     }
 

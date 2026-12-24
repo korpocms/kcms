@@ -91,3 +91,12 @@ and link to its replacement.
     --- File Sharing and Directory Access
 -   [041_content_delivery_entry.md](./041_content_delivery_entry.md)
     --- Content Delivery Entry
+-   [042_search_query_language.md](./042_search_query_language.md)
+    --- Search Query Language
+-   [043_search_across_features.md](./043_search_across_features.md)
+    --- Search Across Features
+-   [044_text_matching_on_shared_hosting.md](./044_text_matching_on_shared_hosting.md)
+    --- Text Matching on Shared Hosting
+-   [045_performance_measurement.md](./045_performance_measurement.md)
+    --- Performance Measurement
+-   [046_contacts_sync.md](./046_contacts_sync.md) --- Contacts Sync

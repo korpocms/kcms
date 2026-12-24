@@ -53,6 +53,7 @@ final class EventsApiTest extends DatabaseTestCase
     {
         parent::setUp();
         self::assertIsList(new MigrationRunner($this->persistence, new NullLogger())->migrate(MigrationSet::core(self::checkoutPaths())));
+        $this->removeLeftoverTestRows();
         $this->setAsideAccessRows();
         $this->feedAccounts = array_map(static fn (mixed $ref): string => is_string($ref) ? $ref : '', $this->persistence->connection()->fetchFirstColumn('SELECT user_ref FROM events_feed_token'));
         $this->dataDirectory = sys_get_temp_dir().'/kcms-events-'.bin2hex(random_bytes(4));

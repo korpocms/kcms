@@ -7,18 +7,29 @@ import {
 } from "./members-view";
 
 const loaded: MembersState = {
+  search: { query: "", marks: [], hint: { kind: "none" } },
   list: {
     kind: "loaded",
     members: [
       {
         id: "m-1",
         name: "Max Muster",
+        highlights: [],
+        isGuess: false,
         status: { kind: "status", name: "Bursch" },
       },
-      { id: "m-2", name: "Erika Beispiel", status: { kind: "none" } },
+      {
+        id: "m-2",
+        name: "Erika Beispiel",
+        highlights: [],
+        isGuess: false,
+        status: { kind: "none" },
+      },
     ],
+    guesses: "none",
+    more: "none",
   },
-  filter: { hiddenStatusIds: [], sort: "name" },
+  filter: { status: { kind: "all" }, sort: "name" },
   filterStatuses: [
     { id: "s-1", name: "Fux" },
     { id: "s-2", name: "Bursch" },
@@ -85,7 +96,12 @@ const meta = preview.meta({
     state: loaded,
     profileHref: (memberId: string) => `/app/profile/${memberId}`,
     onSelect: fn(),
-    onFilterChange: fn(),
+    onDetailClose: fn(),
+    onQueryChange: fn(),
+    onStatusFilter: fn(),
+    onSortChange: fn(),
+    onFilterReset: fn(),
+    onLoadMore: fn(),
     onCreate: fn(),
     onEditNames: fn(),
     onDelete: fn(),
@@ -119,10 +135,184 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("button", { name: "nur Bursch" }),
     );
-    await expect(args.onFilterChange).toHaveBeenCalledWith({
-      hiddenStatusIds: ["s-1", "none"],
-      sort: "name",
+    await expect(args.onStatusFilter).toHaveBeenCalledWith(["s-2"]);
+    await userEvent.keyboard("{Escape}");
+    const [field] = canvas.getAllByRole("searchbox", {
+      name: "Mitglieder durchsuchen",
     });
+    await userEvent.type(field as HTMLElement, "W");
+    await expect(args.onQueryChange).toHaveBeenCalledWith("W");
+  },
+});
+
+/**
+ * A query that the filter menu shows, with the matched parts of the
+ * names emphasised and more members to load.
+ */
+export const Searched = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Mu status:Bursch",
+        marks: [
+          { start: 3, end: 10, kind: "keyword" },
+          { start: 10, end: 16, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: {
+        kind: "loaded",
+        members: [
+          {
+            id: "m-1",
+            name: "Max Muster",
+            highlights: [[4, 6]],
+            isGuess: false,
+            status: { kind: "status", name: "Bursch" },
+          },
+          {
+            id: "m-3",
+            name: "Moritz Mustermann",
+            highlights: [[7, 9]],
+            isGuess: false,
+            status: { kind: "status", name: "Bursch" },
+          },
+        ],
+        guesses: "none",
+        more: "available",
+      },
+      filter: { status: { kind: "some", ids: ["s-2"] }, sort: "name" },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByText("Mu", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+    const [more] = canvas.getAllByRole("button", { name: "Weitere laden" });
+    await userEvent.click(more as HTMLElement);
+    await expect(args.onLoadMore).toHaveBeenCalledTimes(1);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Filter zurücksetzen" }),
+    );
+    await expect(args.onFilterReset).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard("{Escape}");
+  },
+});
+
+/**
+ * Members found only because their names are written or sound like the
+ * query: the list says so once and marks the guessed parts with the
+ * guess look instead of the tint (PRD 011).
+ */
+export const Guessed = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: { query: "Mayr", marks: [], hint: { kind: "none" } },
+      list: {
+        kind: "loaded",
+        members: [
+          {
+            id: "m-4",
+            name: "Fritz Meyer",
+            highlights: [[6, 11]],
+            isGuess: true,
+            status: { kind: "status", name: "Bursch" },
+          },
+          {
+            id: "m-5",
+            name: "Hans Maier",
+            highlights: [[5, 10]],
+            isGuess: true,
+            status: { kind: "status", name: "Fux" },
+          },
+        ],
+        guesses: "some",
+        more: "none",
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Ähnlich geschrieben oder gesprochen").length,
+    ).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByText("Meyer", { selector: "mark" }).length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query with a keyword the member list does not allow: it is marked,
+ * the list shows no results, and the hint links to the global search.
+ */
+export const QueryOutsideView = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Weber semester:WS24",
+        marks: [
+          { start: 6, end: 19, kind: "problem" },
+          { start: 6, end: 15, kind: "keyword" },
+          { start: 15, end: 19, kind: "value" },
+        ],
+        hint: {
+          kind: "outside-view",
+          href: "/app/?suche=Weber%20semester%3AWS24",
+        },
+      },
+      list: { kind: "invalid" },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link", {
+      name: "Geht nur in der globalen Suche – dort öffnen",
+    });
+    await expect(link).toHaveAttribute(
+      "href",
+      "/app/?suche=Weber%20semester%3AWS24",
+    );
+    await expect(
+      canvas.getAllByText("Diese Suche lässt sich hier nicht ausführen.")
+        .length,
+    ).toBeGreaterThan(0);
+  },
+});
+
+/**
+ * A query no member matches; a status filter the menu cannot show,
+ * such as -status:Fux, shows as Benutzerdefiniert.
+ */
+export const NothingFound = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      search: {
+        query: "Zebra -status:Fux",
+        marks: [
+          { start: 6, end: 14, kind: "keyword" },
+          { start: 14, end: 17, kind: "value" },
+        ],
+        hint: { kind: "none" },
+      },
+      list: { kind: "nothing-found" },
+      filter: { status: { kind: "custom" }, sort: "name" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Keine Mitglieder gefunden.").length,
+    ).toBeGreaterThan(0);
+    const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+    ).toBeChecked();
+    await userEvent.keyboard("{Escape}");
   },
 });
 

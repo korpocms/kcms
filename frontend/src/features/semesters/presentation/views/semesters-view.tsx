@@ -4,6 +4,9 @@ import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { BadgeToneRole } from "../../../../design-system/atoms/badge/roles/badge-tone-role.ts";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
+import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
 import { AtomSelect } from "../../../../design-system/atoms/select/atom-select.tsx";
 import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skeleton.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
@@ -12,6 +15,7 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolDateField } from "../../../../design-system/molecules/date-field/mol-date-field.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -104,14 +108,58 @@ export type SemesterItem = {
   readonly isCurrent: boolean;
 };
 
+/** Whether no result or some results are only guesses. */
+export type Guesses = "none" | "some";
+
 /**
- * The semester list: loading, failed, empty, or the semesters.
+ * A semester found, with the parts of its name that matched, in the
+ * guess look when the name only resembles the words.
+ */
+export type FoundSemesterItem = SemesterItem & {
+  readonly highlights: readonly HighlightRange[];
+  readonly isGuess: boolean;
+};
+
+/**
+ * The semester list: loading, failed, empty while there are no
+ * semesters at all, nothing found for the query, invalid while the query
+ * has problems (PRD 011 shows them instead of results), or the semesters
+ * found with the parts of their names that matched. more says whether
+ * further semesters can be loaded.
  */
 export type SemesterListState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
   | { readonly kind: "empty" }
-  | { readonly kind: "loaded"; readonly semesters: readonly SemesterItem[] };
+  | { readonly kind: "nothing-found" }
+  | { readonly kind: "invalid" }
+  | {
+      readonly kind: "loaded";
+      readonly semesters: readonly FoundSemesterItem[];
+      /** Whether some semesters are guesses, which a notice above them says. */
+      readonly guesses: Guesses;
+      readonly more: MoreEntries;
+    };
+
+/**
+ * Whether a list can load further entries: none, available, loading, or
+ * failed, which offers to try again.
+ */
+export type MoreEntries = "none" | "available" | "loading" | "failed";
+
+/**
+ * The search field above a list: the query as typed, its marks, and the
+ * general hint with the address of the same query in the global search,
+ * for a part the view does not allow or a problem.
+ */
+export type SearchFieldState = {
+  readonly query: string;
+  readonly marks: readonly QueryMark[];
+  readonly hint:
+    | { readonly kind: "none" }
+    | { readonly kind: "outside-view"; readonly href: string }
+    | { readonly kind: "invalid"; readonly href: string };
+};
 
 /**
  * A new or existing semester as typed. It has only a start; its end is
@@ -169,26 +217,21 @@ export type SemesterDialogState =
       readonly member: KnownName;
     };
 
-export const SEMESTER_PERIODS = ["upcoming", "past"] as const;
-
 /**
- * Which semesters the list shows, by their periods, and in which order.
+ * Which semesters the list shows, by their period, and in which order,
+ * as read from the query; custom for a filter or sort the menu cannot
+ * show. Every period, newest first, is the default.
  */
 export type SemesterFilter = {
-  readonly periods: readonly (typeof SEMESTER_PERIODS)[number][];
-  readonly order: "newest" | "oldest";
-};
-
-/** Every period, newest first. */
-export const DEFAULT_SEMESTER_FILTER: SemesterFilter = {
-  periods: SEMESTER_PERIODS,
-  order: "newest",
+  readonly period: "all" | "upcoming" | "past" | "custom";
+  readonly order: "newest" | "oldest" | "custom";
 };
 
 /**
  * What the semester administration shows.
  */
 export type SemestersState = {
+  readonly search: SearchFieldState;
   readonly list: SemesterListState;
   readonly filter: SemesterFilter;
   readonly selectedId: string | undefined;
@@ -199,12 +242,18 @@ export type SemestersState = {
   readonly busy: BusyState;
 };
 
-type Messages = (typeof semestersMessages)["de-DE"];
+export type Messages = (typeof semestersMessages)["de-DE"];
 
 type Props = {
   state: SemestersState;
   onSelect: (id: string) => void;
-  onFilterChange: (filter: SemesterFilter) => void;
+  onDetailClose: () => void;
+  onQueryChange: (query: string) => void;
+  /** The periods the menu chose; it writes the query. */
+  onPeriodChange: (periods: readonly ("upcoming" | "past")[]) => void;
+  onOrderChange: (order: "newest" | "oldest") => void;
+  onFilterReset: () => void;
+  onLoadMore: () => void;
   onCreate: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -251,11 +300,32 @@ export function SemestersView(props: Props): ReactElement {
           }}
         />
       }
+      masterFilter={semesterFilter(props, messages)}
+      masterToolbar={
+        <MolQueryField
+          label={messages.semesters.search}
+          placeholder={messages.semesters.searchExample}
+          query={props.state.search.query}
+          onQueryChange={props.onQueryChange}
+          marks={props.state.search.marks}
+          hint={searchHint(props.state.search, messages)}
+        />
+      }
       master={semesterList(props, messages, period)}
       detail={
         <>
           {pageNotice(props.state, messages)}
           {detail(props, messages, period)}
+        </>
+      }
+      narrowPanel={{
+        isOpen: props.state.selectedId !== undefined,
+        title: messages.semesters.title,
+        closeLabel: messages.semesters.backToList,
+        onClose: props.onDetailClose,
+      }}
+      overlays={
+        <>
           {dialog(props, messages)}
           <AtomToast state={toastState(props.state.toast, messages)} />
         </>
@@ -296,27 +366,128 @@ function semesterList(
           action={{ label: messages.semesters.create, onPress: props.onCreate }}
         />
       );
-    case "loaded":
+    case "nothing-found":
       return (
         <OrgItemList
           label={messages.semesters.list}
-          emptyText={messages.semesters.empty}
-          items={list.semesters.map((semester) => ({
-            id: semester.id,
-            label: semester.displayName,
-            detail: period(semester),
-            badges: currentBadges(semester, messages.semesters.currentShort),
-          }))}
-          selectedId={props.state.selectedId}
-          onSelect={props.onSelect}
-          filter={semesterFilter(props, messages)}
+          emptyText={messages.semesters.nothingFound}
+          items={[]}
         />
+      );
+    case "invalid":
+      return (
+        <OrgItemList
+          label={messages.semesters.list}
+          emptyText={messages.common.queryInvalid}
+          items={[]}
+        />
+      );
+    case "loaded":
+      return (
+        <>
+          {guessNotice(list.guesses, messages)}
+          <OrgItemList
+            label={messages.semesters.list}
+            emptyText={messages.semesters.nothingFound}
+            items={list.semesters.map((semester) => ({
+              id: semester.id,
+              label: semester.displayName,
+              highlights: semester.highlights,
+              isGuess: semester.isGuess,
+              detail: period(semester),
+              badges: currentBadges(semester, messages.semesters.currentShort),
+            }))}
+            selectedId={props.state.selectedId}
+            onSelect={props.onSelect}
+          />
+          {moreControls(list.more, messages, props.onLoadMore)}
+        </>
       );
   }
 }
 
+/**
+ * The general hint below a search field, with the link to the same
+ * query in the global search.
+ */
+export function searchHint(
+  search: SearchFieldState,
+  messages: Messages,
+): { text: string; href: string } | undefined {
+  switch (search.hint.kind) {
+    case "none":
+      return undefined;
+    case "outside-view":
+      return { text: messages.common.outsideViewHint, href: search.hint.href };
+    case "invalid":
+      return { text: messages.common.invalidHint, href: search.hint.href };
+  }
+}
+
+/** The notice above results of which some are only guesses. */
+export function guessNotice(guesses: Guesses, messages: Messages): ReactNode {
+  switch (guesses) {
+    case "none":
+      return null;
+    case "some":
+      return <MolNotice tone="info" text={messages.common.guessed} />;
+  }
+}
+
+/** The button that loads further entries of a list, and its failure. */
+export function moreControls(
+  more: MoreEntries,
+  messages: Messages,
+  onLoadMore: () => void,
+): ReactElement | undefined {
+  const button = (state: ButtonState): ReactElement => (
+    <AtomButton
+      label={messages.common.loadMore}
+      appearance="secondary"
+      state={state}
+      onPress={onLoadMore}
+    />
+  );
+  switch (more) {
+    case "none":
+      return undefined;
+    case "available":
+      return button("enabled");
+    case "loading":
+      return button("pending");
+    case "failed":
+      return (
+        <>
+          <MolNotice tone="danger" text={messages.common.loadMoreFailed} />
+          {button("enabled")}
+        </>
+      );
+  }
+}
+
+const CUSTOM = "custom";
+
+type MenuOption = { id: string; label: string; onSelect: () => void };
+
+/**
+ * The option a menu shows while the query holds what it cannot show,
+ * such as endet-nach:2024; choosing it changes nothing. Other choices
+ * need no such option.
+ */
+export function customOption(
+  choice: string,
+  messages: Messages,
+): readonly MenuOption[] {
+  return [{ id: CUSTOM, label: messages.common.custom, onSelect: noop }].filter(
+    (option) => option.id === choice,
+  );
+}
+
+function noop(): void {}
+
 function semesterFilter(props: Props, messages: Messages): ItemListFilter {
   const filter = props.state.filter;
+  const periods = ["upcoming", "past"] as const;
   const orders = ["newest", "oldest"] as const;
   return {
     label: messages.common.filter,
@@ -326,41 +497,54 @@ function semesterFilter(props: Props, messages: Messages): ItemListFilter {
         kind: "multi",
         id: "period",
         title: messages.semesters.period,
-        selectedIds: filter.periods,
-        defaultIds: SEMESTER_PERIODS,
-        options: SEMESTER_PERIODS.map((value) => ({
-          id: value,
-          label: periodLabel(value, messages),
-        })),
+        selectedIds: selectedPeriods(filter.period),
+        defaultIds: periods,
+        options: [
+          ...periods.map((value) => ({
+            id: value,
+            label: periodLabel(value, messages),
+          })),
+          ...customOption(filter.period, messages),
+        ],
+        // Custom stands for the query; choosing a period replaces it.
         onChange: (ids) =>
-          props.onFilterChange({
-            ...filter,
-            periods: SEMESTER_PERIODS.filter((value) => ids.includes(value)),
-          }),
+          props.onPeriodChange(periods.filter((value) => ids.includes(value))),
       },
       {
         kind: "single",
         id: "order",
         title: messages.common.order,
         selectedId: filter.order,
-        options: orders.map((value) => ({
-          id: value,
-          label: orderLabel(value, messages),
-          onSelect: () => props.onFilterChange({ ...filter, order: value }),
-        })),
+        defaultId: "newest",
+        options: [
+          ...orders.map((value) => ({
+            id: value,
+            label: orderLabel(value, messages),
+            onSelect: () => props.onOrderChange(value),
+          })),
+          ...customOption(filter.order, messages),
+        ],
       },
     ],
     reset: {
       label: messages.common.resetFilter,
-      onReset: () => props.onFilterChange(DEFAULT_SEMESTER_FILTER),
+      onReset: props.onFilterReset,
     },
   };
 }
 
-function periodLabel(
-  period: SemesterFilter["periods"][number],
-  messages: Messages,
-): string {
+function selectedPeriods(period: SemesterFilter["period"]): readonly string[] {
+  switch (period) {
+    case "all":
+      return ["upcoming", "past"];
+    case "upcoming":
+    case "past":
+    case "custom":
+      return [period];
+  }
+}
+
+function periodLabel(period: "upcoming" | "past", messages: Messages): string {
   switch (period) {
     case "upcoming":
       return messages.semesters.upcoming;
@@ -370,7 +554,7 @@ function periodLabel(
 }
 
 function orderLabel(
-  order: SemesterFilter["order"],
+  order: Exclude<SemesterFilter["order"], "custom">,
   messages: Messages,
 ): string {
   switch (order) {

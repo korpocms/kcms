@@ -55,6 +55,15 @@ export type AccessFacade = {
     token: string,
     password: string,
   ): Promise<PasswordLinkUseResult>;
+  /** The caller's devices that sync contacts, newest first (ADR 046). */
+  devices(): Promise<readonly AccessDevice[]>;
+  /**
+   * Adds a device with a password of its own. The result carries the
+   * password, which is never available again, so do not cache it.
+   */
+  createDevice(name: string): Promise<DeviceCreationResult>;
+  /** Revokes a device of the caller; its contacts go at its next sync. */
+  revokeDevice(id: string): Promise<DeviceRevocationResult>;
   /** The permissions a group grants; needs access.groupPermissions.manage. */
   groupPermissions(group: string): Promise<AccessGroupPermissions>;
   /** Replaces the permissions a group grants. */
@@ -238,6 +247,39 @@ export type PasswordLinkUseResult =
   | { readonly kind: "password-rejected" };
 
 /**
+ * A device of the caller that syncs contacts with a password of its own.
+ * lastUsedAt is null while it never logged in.
+ */
+export type AccessDevice = {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date | null;
+};
+
+/**
+ * How adding a device ended: created, with the login its app needs, or
+ * refused because of its name or because the account has too many devices.
+ */
+export type DeviceCreationResult =
+  | {
+      readonly kind: "created";
+      readonly device: AccessDevice;
+      readonly username: string;
+      readonly password: string;
+    }
+  | { readonly kind: "invalid-name" }
+  | { readonly kind: "too-many-devices" };
+
+/**
+ * How revoking a device ended: revoked, with the devices left, or it was
+ * revoked before.
+ */
+export type DeviceRevocationResult =
+  | { readonly kind: "revoked"; readonly devices: readonly AccessDevice[] }
+  | { readonly kind: "unknown-device" };
+
+/**
  * Creates the facade on the API client of the installation.
  */
 export function createAccessFacade(rpc: RpcClient): AccessFacade {
@@ -280,6 +322,15 @@ export function createAccessFacade(rpc: RpcClient): AccessFacade {
         await assembly.accessService().setPasswordWithLink(token, password),
       );
     },
+    devices() {
+      return assembly.accessService().devices();
+    },
+    createDevice(name) {
+      return assembly.accessService().createDevice(name);
+    },
+    revokeDevice(id) {
+      return assembly.accessService().revokeDevice(id);
+    },
     groupPermissions(group) {
       return assembly.accessService().groupPermissions(group);
     },
@@ -299,6 +350,7 @@ function externalSession(session: Session): AccessSession {
             email: session.user.email,
           },
     permissions: session.permissions,
+    timeZone: session.timeZone,
   };
 }
 

@@ -8,6 +8,7 @@ use Kcms\Core\Clock\PublicApi\Clock;
 use Kcms\Features\Members\Domain\Extensions\StatusDeletedFailure;
 use Kcms\Features\Members\Domain\Extensions\StatusDeletionListener;
 use Kcms\Features\Members\Domain\Model\Address;
+use Kcms\Features\Members\Domain\Model\Contact;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
 use Kcms\Features\Members\Domain\Model\ProfileData;
@@ -16,6 +17,7 @@ use Kcms\Features\Members\Domain\Ports\AddStatusChangeFailure as StoreAddStatusC
 use Kcms\Features\Members\Domain\Ports\BeginTransactionFailure;
 use Kcms\Features\Members\Domain\Ports\BirthDatesFailure as StoreBirthDatesFailure;
 use Kcms\Features\Members\Domain\Ports\CommitTransactionFailure;
+use Kcms\Features\Members\Domain\Ports\ContactsOnFailure;
 use Kcms\Features\Members\Domain\Ports\CreateMemberFailure as StoreCreateMemberFailure;
 use Kcms\Features\Members\Domain\Ports\CurrentMembersOnFailure;
 use Kcms\Features\Members\Domain\Ports\DeleteMemberFailure as StoreDeleteMemberFailure;
@@ -26,6 +28,7 @@ use Kcms\Features\Members\Domain\Ports\HasStatusChangeOnFailure;
 use Kcms\Features\Members\Domain\Ports\IsStatusUsedFailure;
 use Kcms\Features\Members\Domain\Ports\LinkUserFailure;
 use Kcms\Features\Members\Domain\Ports\MemberOfUserWithStatusOnFailure;
+use Kcms\Features\Members\Domain\Ports\MembersByNameFailure as StoreMembersByNameFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
 use Kcms\Features\Members\Domain\Ports\MembersWithStatusOnFailure;
 use Kcms\Features\Members\Domain\Ports\NextStatusSortOrderFailure;
@@ -71,6 +74,20 @@ final readonly class MemberService
     }
 
     /**
+     * Every member with only their names, account link, and the days they
+     * left or died, ordered by last and first name.
+     *
+     * @return list<Member>|MembersByNameFailure
+     */
+    #[\NoDiscard]
+    public function membersByName(): array|MembersByNameFailure
+    {
+        $members = $this->store->membersByName();
+
+        return $members instanceof StoreMembersByNameFailure ? MembersByNameFailure::DatabaseFailed : $members;
+    }
+
+    /**
      * The members who count as members today, each with its status today
      * and its profile contact address, each null without one.
      *
@@ -82,6 +99,20 @@ final readonly class MemberService
         $members = $this->store->currentMembersOn($this->today());
 
         return $members instanceof CurrentMembersOnFailure ? CurrentMembersFailure::DatabaseFailed : $members;
+    }
+
+    /**
+     * The contact data of the members who count as members today, also of
+     * those without any.
+     *
+     * @return ContactsFailure|list<Contact>
+     */
+    #[\NoDiscard]
+    public function contacts(): array|ContactsFailure
+    {
+        $contacts = $this->store->contactsOn($this->today());
+
+        return $contacts instanceof ContactsOnFailure ? ContactsFailure::DatabaseFailed : $contacts;
     }
 
     /**
@@ -139,6 +170,25 @@ final readonly class MemberService
         $changes = $this->store->statusChanges($memberId);
 
         return $changes instanceof StoreStatusChangesFailure ? StatusChangesFailure::DatabaseFailed : $changes;
+    }
+
+    /**
+     * The ID of the status in effect today: the latest of the changes on
+     * or before it, or null if none is.
+     *
+     * @param list<StatusChange> $changes a member's changes, oldest first
+     */
+    public function statusToday(array $changes): ?string
+    {
+        $today = $this->today();
+        $statusId = null;
+        foreach ($changes as $change) {
+            if ($change->since <= $today) {
+                $statusId = $change->statusId;
+            }
+        }
+
+        return $statusId;
     }
 
     /**

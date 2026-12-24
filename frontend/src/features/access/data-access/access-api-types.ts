@@ -261,6 +261,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/access.devices.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * List the caller's devices.
+     * @description The devices of the caller's account that sync contacts (ADR 046), newest first, without revoked ones. Needs a session and no permission.
+     */
+    readonly post: operations["v1/access.devices.list"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.devices.create": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Add a device.
+     * @description Adds a device to the caller's account and returns the password that its contacts app logs in with (ADR 046), once: only its hash is stored. Needs a session and no permission; a device gets no more than its account may see.
+     */
+    readonly post: operations["v1/access.devices.create"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/v1/access.devices.revoke": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Revoke a device.
+     * @description Ends the access of one of the caller's devices. For 90 days its app still gets an empty address book, so it removes the contacts; then the password is unknown (ADR 046). Needs a session and no permission.
+     */
+    readonly post: operations["v1/access.devices.revoke"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -274,6 +334,37 @@ export interface components {
     readonly BlockChange: {
       readonly id: string;
       readonly blocked: boolean;
+    };
+    /** @description A device that was just added, with what its app asks for. */
+    readonly CreatedDevice: {
+      readonly device: components["schemas"]["Device"];
+      /** @description The e-mail address of the account. Apps ask for a username; the server does not check it. */
+      readonly username: string;
+      /** @description The password of the device in six groups of four characters. It is never shown again. */
+      readonly password: string;
+    };
+    /** @description A device that syncs contacts with a password of its own. */
+    readonly Device: {
+      readonly id: string;
+      readonly name: string;
+      /**
+       * Format: date-time
+       * @description When it was added, in UTC.
+       */
+      readonly createdAt: string;
+      /**
+       * Format: date-time
+       * @description When it last logged in, in UTC, up to 15 minutes late; null if it never did.
+       */
+      readonly lastUsedAt: string | null;
+    };
+    /** @description The caller's devices, newest first. */
+    readonly DeviceList: {
+      readonly devices: readonly components["schemas"]["Device"][];
+    };
+    /** @description A device of the caller. */
+    readonly DeviceReference: {
+      readonly id: string;
     };
     /** @description A permission a group can be granted. */
     readonly GrantablePermission: {
@@ -355,6 +446,11 @@ export interface components {
       | "mainAddressMissing"
       | "mailNotConfigured"
       | "notDelivered";
+    /** @description The device to add. */
+    readonly NewDevice: {
+      /** @description What the member calls it, such as "iPhone". Surrounding spaces are dropped; 1 to 100 characters remain. */
+      readonly name: string;
+    };
     /** @description The account a password link belongs to. */
     readonly PasswordLinkAccount: {
       readonly kind: components["schemas"]["PasswordLinkKind"];
@@ -417,6 +513,8 @@ export interface components {
       } | null;
       /** @description The granted permission names, including the always-granted ones. */
       readonly permissions: readonly string[];
+      /** @description The IANA time zone of the instance, such as Europe/Berlin. The app turns dates and relative date words into days in this zone (ADR 042). */
+      readonly timeZone: string;
     };
     /** @description An account. */
     readonly UserAccount: {
@@ -470,6 +568,15 @@ export interface components {
     };
     /** @description The Origin header is missing or foreign (ADR 030). */
     readonly Forbidden: {
+      headers: {
+        readonly [name: string]: unknown;
+      };
+      content: {
+        readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+      };
+    };
+    /** @description The operation needs a session. */
+    readonly NeedsSession: {
       headers: {
         readonly [name: string]: unknown;
       };
@@ -941,6 +1048,107 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 403: components["responses"]["Forbidden"];
       /** @description AccessErrorCode InvalidLink: the link is unknown, expired, used, or replaced, or the account is blocked. PasswordRejected: the password breaks the rules of ADR 030, such as fewer than 12 characters; the link stays valid. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.devices.list": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": Record<string, never>;
+      };
+    };
+    readonly responses: {
+      /** @description The devices. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DeviceList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["NeedsSession"];
+      readonly 403: components["responses"]["Forbidden"];
+    };
+  };
+  readonly "v1/access.devices.create": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["NewDevice"];
+      };
+    };
+    readonly responses: {
+      /** @description The device and its password. */
+      readonly 200: {
+        headers: {
+          /** @description Always no-store, because the response holds a password. */
+          readonly "Cache-Control"?: string;
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["CreatedDevice"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["NeedsSession"];
+      readonly 403: components["responses"]["Forbidden"];
+      /** @description AccessErrorCode InvalidDeviceName: the name has not 1 to 100 characters. TooManyDevices: the account already has 10 devices. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  readonly "v1/access.devices.revoke": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DeviceReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The devices after the change. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DeviceList"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["NeedsSession"];
+      readonly 403: components["responses"]["Forbidden"];
+      /** @description AccessErrorCode UnknownDevice: the account has no device with this ID, or it is revoked already. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

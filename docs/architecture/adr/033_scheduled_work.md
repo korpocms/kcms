@@ -211,8 +211,15 @@ Proposed overnight, pending review:
     triggers leave the work to it.
 -   **Expiry job:** `core.expiry` runs hourly and deletes expired rows in
     batches of 500. Declared tables: `core_log` (ADR 035),
-    `core_mail_send_log` (ADR 031), `access_session`, and
-    `access_login_attempt` (ADR 030).
+    `core_mail_send_log` (ADR 031), `access_session`,
+    `access_login_attempt` (ADR 030), `access_device` (ADR 046),
+    `files_activity` (ADR 040), and
+    `performance_hourly` and `performance_peak` (ADR 045).
+-   **Feature jobs:** `packages.update-check` and `packages.update-run`
+    (ADR 018), `files.orphan-sweep`, weekly, which deletes stored
+    files of the Dateiablage without a node (ADR 040), and
+    `system.performance-check`, every 15 minutes, which checks the
+    performance budgets (ADR 045).
 -   **Triggers:** the kernel runs due work after `fastcgi_finish_request`
     or `litespeed_finish_request`, never before the setup is finished.
     The cron script is `backend/bin/kcms-cron.php [<paths file>]`; it
@@ -263,6 +270,16 @@ Proposed overnight, pending review:
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Declare the devices as  Project stakeholders
+                          an expiring table
+  2026-12-23              Add the performance     Project stakeholders
+                          check job; declare the
+                          performance tables as
+                          expiring tables
+  2026-12-22              Declare the Files       Project stakeholders
+                          activity log as
+                          expiring table; add the
+                          orphan sweep job
   2026-12-22              Declare the mail send   Project stakeholders
                           log as expiring table
   2026-12-21              Return failures from    Project stakeholders

@@ -30,6 +30,11 @@ final readonly class FailedBoot implements Entry
         self::answer();
     }
 
+    public function handleDav(): void
+    {
+        self::answer();
+    }
+
     public function handleContent(): void
     {
         self::answer();

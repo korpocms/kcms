@@ -2,6 +2,10 @@ import type { ReactElement } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import { AtomDisclosure } from "../../atoms/disclosure/atom-disclosure.tsx";
+import {
+  AtomHighlightedText,
+  type HighlightRange,
+} from "../../atoms/highlighted-text/atom-highlighted-text.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
@@ -15,6 +19,7 @@ import {
   grid,
   group,
   highlight,
+  highlightedNickname,
   listRow,
   picture,
   plainList,
@@ -28,7 +33,9 @@ import {
  * linking to the person's page from anywhere on the card or row, an optional nickname, an optional muted
  * detail below, highlights such as a Charge or a coming birthday, and an
  * optional
- * badge, such as a date the person left.
+ * badge, such as a date the person left. match emphasises the parts of
+ * the name and nickname that matched a search, in the guess look when
+ * the match is only a guess, such as a name spelled or sounding alike.
  */
 export type PersonGridPerson = {
   readonly id: string;
@@ -39,6 +46,18 @@ export type PersonGridPerson = {
   readonly pictureUrl?: string;
   readonly highlights?: readonly PersonGridHighlight[];
   readonly badge?: { readonly label: string; readonly tone: BadgeToneRole };
+  readonly match?: PersonGridMatch;
+};
+
+/**
+ * The parts of a person's name and nickname that matched a search, as
+ * [start, end) ranges in UTF-16 code units, and whether the match is
+ * only a guess.
+ */
+export type PersonGridMatch = {
+  readonly name: readonly HighlightRange[];
+  readonly nickname: readonly HighlightRange[];
+  readonly isGuess: boolean;
 };
 
 /**
@@ -172,12 +191,39 @@ function Group(props: {
 
 function Details(props: { person: PersonGridPerson }): ReactElement {
   const person = props.person;
+  const match = person.match;
+  const look = match?.isGuess === true ? "guess" : "match";
   return (
     <>
-      <AtomLink label={person.name} href={person.href} appearance="card" />
-      {person.nickname !== undefined && (
-        <AtomText text={person.nickname} font="body" color="muted" />
-      )}
+      <AtomLink
+        label={
+          match === undefined ? (
+            person.name
+          ) : (
+            <AtomHighlightedText
+              text={person.name}
+              highlights={match.name}
+              look={look}
+            />
+          )
+        }
+        // The name as one text, as marks split it for assistive technology.
+        accessibleLabel={match === undefined ? undefined : person.name}
+        href={person.href}
+        appearance="card"
+      />
+      {person.nickname !== undefined &&
+        (match === undefined ? (
+          <AtomText text={person.nickname} font="body" color="muted" />
+        ) : (
+          <div className={highlightedNickname}>
+            <AtomHighlightedText
+              text={person.nickname}
+              highlights={match.nickname}
+              look={look}
+            />
+          </div>
+        ))}
       {person.detail !== undefined && (
         <AtomText text={person.detail} font="body-small" color="muted" />
       )}

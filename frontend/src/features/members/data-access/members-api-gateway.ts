@@ -8,7 +8,8 @@ import type {
   MemberFieldGroup,
   MemberStatus,
   MemberStatusChange,
-  MemberSummary,
+  MemberPage,
+  MemberSearch,
   ProfileOutcome,
   SavePhotoOutcome,
   SaveProfileOutcome,
@@ -73,10 +74,24 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
     }
   };
   return {
-    async members(): Promise<readonly MemberSummary[]> {
-      const body: Body<"v1/members.list"> = {};
-      return (await rpc.call<Schemas["MemberList"]>("v1/members.list", body))
-        .members;
+    async searchMembers(search: MemberSearch): Promise<MemberPage> {
+      const body: Body<"v1/members.search"> = search;
+      const result = await rpc.call<Schemas["MemberSearchResult"]>(
+        "v1/members.search",
+        body,
+      );
+      return {
+        members: result.members.map((member) => ({
+          ...member,
+          highlights: member.highlights.map(
+            ([start = 0, end = 0]) => [start, end] as const,
+          ),
+          nicknameHighlights: member.nicknameHighlights.map(
+            ([start = 0, end = 0]) => [start, end] as const,
+          ),
+        })),
+        total: result.total,
+      };
     },
     member(id): Promise<Member> {
       const body: Body<"v1/members.get"> = { id };

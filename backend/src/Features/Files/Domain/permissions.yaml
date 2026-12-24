@@ -1,0 +1,9 @@
+# The permissions of the Files feature, the Dateiablage (ADR 027,
+# ADR 040). Access to directories comes from their grants, not from this
+# catalog; manage passes every check. npm run api:generate turns this
+# catalog into the PHP enum FilesPermission and the TypeScript constants
+# of the frontend feature (ADR 029).
+Manage:
+  name: files.manage
+  label: Dateiablage verwalten
+  description: Ablagen anlegen, ihren Zugriff festlegen und alle Ordner und Dateien sehen und ändern.

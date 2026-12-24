@@ -163,3 +163,54 @@ export const SelectableStruck: Story = {
     }
   },
 };
+
+export const SelectableHighlighted: Story = {
+  args: {
+    items: [
+      { id: "m-1", label: "Max Weber", highlights: [[4, 9]], detail: "Bursch" },
+      { id: "m-2", label: "Erika Webermann", highlights: [[6, 11]] },
+    ],
+    selectedId: "m-1",
+    onSelect: fn(),
+  },
+  play: async ({ canvas }) => {
+    const [current] = canvas.getAllByRole("button", { current: true });
+    await expect(current).toHaveTextContent("Max Weber");
+    const marks = within(current as HTMLElement).getAllByText("Weber", {
+      selector: "mark",
+    });
+    await expect(marks).toHaveLength(1);
+  },
+};
+
+// An entry found only by a guess, such as Weyber for Weber, shows its
+// highlights in the guess look, also while it is selected.
+export const SelectableGuessed: Story = {
+  args: {
+    items: [
+      {
+        id: "m-1",
+        label: "Max Weyber",
+        highlights: [[4, 10]],
+        isGuess: true,
+        detail: "Bursch",
+      },
+      { id: "m-2", label: "Erika Webermann", highlights: [[6, 11]] },
+    ],
+    selectedId: "m-1",
+    onSelect: fn(),
+  },
+  play: async ({ canvas }) => {
+    const [current] = canvas.getAllByRole("button", { current: true });
+    const [guess] = within(current as HTMLElement).getAllByText("Weyber", {
+      selector: "mark",
+    });
+    await expect(
+      getComputedStyle(guess as HTMLElement).textDecorationStyle,
+    ).toBe("dotted");
+    const [match] = canvas.getAllByText("Weber", { selector: "mark" });
+    await expect(
+      getComputedStyle(match as HTMLElement).textDecorationStyle,
+    ).not.toBe("dotted");
+  },
+};

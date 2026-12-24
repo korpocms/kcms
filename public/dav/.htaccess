@@ -1,0 +1,7 @@
+RewriteEngine On
+
+# Resolve contacts sync paths such as /dav/books/members/ through this directory's front controller (ADR 046).
+# Apache withholds the Authorization header from PHP under FastCGI, so the rule hands it over as a variable.
+# CGIPassAuth would do the same, but hosts that do not allow it in .htaccess answer every request with 500.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

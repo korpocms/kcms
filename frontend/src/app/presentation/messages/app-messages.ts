@@ -7,6 +7,7 @@ export const appMessages = defineCatalog({
   "de-DE": {
     shell: {
       productName: "KCMS",
+      documentTitle: "KC Management System",
       navigationLabel: "Bereiche",
       accountLabel: "Konto",
       accountHint: "Profil und Einstellungen",
@@ -23,6 +24,7 @@ export const appMessages = defineCatalog({
       people: "Personen",
       events: "Veranstaltungen",
       circulars: "Rundbrief",
+      files: "Dateiablage",
       manage: "Verwaltung",
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,
@@ -46,6 +48,11 @@ export const appMessages = defineCatalog({
         description:
           "Deine Termine in Apple Kalender, Google Kalender oder Outlook. Änderungen kommen beim nächsten Abruf an.",
       },
+      contacts: {
+        title: "Kontakte",
+        description:
+          "Namen, Telefonnummern, E-Mail-Adressen und Anschriften der Mitglieder in der Kontakte-App deiner Geräte. Änderungen kommen beim nächsten Abgleich an.",
+      },
     },
     manage: {
       members: "Mitglieder",
@@ -53,6 +60,8 @@ export const appMessages = defineCatalog({
       registrations: "Registrierungen",
       registrationsOpen: (count: number): string =>
         `Registrierungen, ${count} offen`,
+      log: "Protokoll",
+      health: "Systemzustand",
     },
     configure: {
       statuses: "Mitgliedsstatus",

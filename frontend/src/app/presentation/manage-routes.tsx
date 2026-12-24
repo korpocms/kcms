@@ -1,4 +1,10 @@
-import { getRouteApi, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  getRouteApi,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../core/i18n/public-api/catalog";
 import { OrgPageHeader } from "../../design-system/organisms/page-header/org-page-header.tsx";
@@ -7,6 +13,7 @@ import {
   type TemplateSettingsSection,
 } from "../../design-system/templates/settings/template-settings.tsx";
 import { useAccessFacade } from "../../features/access/presentation/entry/access-facade-context";
+import { LogScreen } from "../../features/activity/presentation/entry/log-screen";
 import {
   GroupPermissionsSection,
   type GroupPermissionsTarget,
@@ -14,37 +21,66 @@ import {
 import { UsersScreen } from "../../features/access/presentation/entry/users-screen";
 import { useGeneralSettingsSection } from "../../features/association/presentation/entry/general-settings-section";
 import { ObligationsScreen } from "../../features/events/presentation/entry/obligations-screen";
+import { useFilesSettingsSection } from "../../features/files/presentation/entry/files-settings-section";
 import { RequestsScreen } from "../../features/registration/presentation/entry/requests-screen";
 import { MembersScreen } from "../../features/members/presentation/entry/members-screen";
 import { StatusesScreen } from "../../features/members/presentation/entry/statuses-screen";
 import { useSemesterSettingsSection } from "../../features/semesters/presentation/entry/semester-settings-section";
 import { PositionsScreen } from "../../features/semesters/presentation/entry/positions-screen";
 import { SemestersScreen } from "../../features/semesters/presentation/entry/semesters-screen";
+import { HealthScreen } from "../../features/system/presentation/entry/health-screen";
 import { useMailSettingsSection } from "../../features/system/presentation/entry/mail-settings-section";
 import { appMessages } from "./messages/app-messages";
-import { profileHref } from "./navigation";
+import {
+  globalSearchHrefOver,
+  profileHref,
+  technicalLogHref,
+} from "./navigation";
+import { queryOf, querySearch, replacesHistory } from "./query-search";
 
 const shell = getRouteApi("/shell");
 
+const manageLog = getRouteApi("/shell/manage/log");
+
+const manageHealth = getRouteApi("/shell/manage/health");
+
+/**
+ * The operation of the global search, whose p95 the Health page shows as
+ * a headline figure (ADR 045).
+ */
+const SEARCH_OPERATION = "v1/omnisearch.query";
+
 /**
  * The members at /app/manage/members, and the data record of one member
- * at /app/manage/members/<id>.
+ * at /app/manage/members/<id>, each with the list's query as ?q=….
  */
 export function ManageMembersRoute(): ReactElement {
   const { memberId } = useParams({ strict: false });
+  const query = queryOf(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <MembersScreen
       selectedId={memberId}
+      query={query}
       profileHref={profileHref}
+      globalSearchHref={globalSearchHrefOver(location)}
       onSelect={(id) => {
         void navigate({
           to: "/manage/members/$memberId",
           params: { memberId: id },
+          search: querySearch(query),
         });
       }}
       onDeselect={() => {
-        void navigate({ to: "/manage/members" });
+        void navigate({ to: "/manage/members", search: querySearch(query) });
+      }}
+      onQueryChange={(changed, change) => {
+        void navigate({
+          to: ".",
+          search: querySearch(changed),
+          replace: replacesHistory(change),
+        });
       }}
     />
   );
@@ -105,9 +141,27 @@ export function ManageStatusesRoute(): ReactElement {
   );
 }
 
-/** The semesters at /app/manage/semesters. */
+/**
+ * The semesters at /app/manage/semesters, with the list's query as
+ * ?q=….
+ */
 export function ManageSemestersRoute(): ReactElement {
-  return <SemestersScreen />;
+  const query = queryOf(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (
+    <SemestersScreen
+      query={query}
+      globalSearchHref={globalSearchHrefOver(location)}
+      onQueryChange={(changed, change) => {
+        void navigate({
+          to: ".",
+          search: querySearch(changed),
+          replace: replacesHistory(change),
+        });
+      }}
+    />
+  );
 }
 
 /** The positions at /app/configuration/positions. */
@@ -142,6 +196,44 @@ export function ManageRegistrationsRoute(): ReactElement {
 }
 
 /**
+ * The technical log at /app/manage/log, with its filter in the address.
+ * Each change of the filter is a new history entry.
+ */
+export function ManageLogRoute(): ReactElement {
+  const search = manageLog.useSearch();
+  const navigate = useNavigate();
+  return (
+    <LogScreen
+      search={search}
+      onSearchChange={(changed) => {
+        void navigate({ to: "/manage/log", search: changed });
+      }}
+    />
+  );
+}
+
+/**
+ * The Health page at /app/manage/health, with its range in the address.
+ * A slow request leads to every entry of it in the technical log.
+ */
+export function ManageHealthRoute(): ReactElement {
+  const search = manageHealth.useSearch();
+  const navigate = useNavigate();
+  const { user } = shell.useRouteContext();
+  return (
+    <HealthScreen
+      search={search}
+      onSearchChange={(changed) => {
+        void navigate({ to: "/manage/health", search: changed });
+      }}
+      manages={user.managesHealth}
+      searchOperation={SEARCH_OPERATION}
+      logHref={technicalLogHref}
+    />
+  );
+}
+
+/**
  * The configuration of the installation at /app/configuration/general,
  * apart from the settings of the user in this browser. Each section
  * shows only for users who may change it.
@@ -152,6 +244,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
   const general = useGeneralSettingsSection();
   const semesters = useSemesterSettingsSection();
   const mail = useMailSettingsSection();
+  const files = useFilesSettingsSection();
   return (
     <TemplateSettings
       header={
@@ -164,6 +257,7 @@ export function ConfigurationGeneralRoute(): ReactElement {
         ...permitted(user.configures.association, general),
         ...permitted(user.configures.semesters, semesters),
         ...permitted(user.configures.mail, mail),
+        ...permitted(user.configures.files, files),
       ]}
     />
   );
