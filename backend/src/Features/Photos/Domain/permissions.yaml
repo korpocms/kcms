@@ -1,0 +1,22 @@
+# The permissions of the Photos feature (ADR 027, ADR 048). npm run
+# api:generate turns this catalog into the PHP enum PhotosPermission and
+# the TypeScript constants of the frontend feature (ADR 029).
+View:
+  name: photos.view
+  label: Fotos ansehen
+  description: Die Seite „Fotos“, alle Alben und alle Fotos ansehen.
+OwnManage:
+  name: photos.own.manage
+  label: Eigene Fotos verwalten
+  description: Fotos hochladen und selbst hochgeladene Fotos löschen.
+  implies: [View]
+AllManage:
+  name: photos.all.manage
+  label: Alle Fotos verwalten
+  description: Fotos hochladen und alle Fotos löschen.
+  implies: [View, OwnManage]
+ManageVisibility:
+  name: photos.visibility.manage
+  label: Sichtbarkeit ändern
+  description: Fotos intern oder öffentlich machen.
+  implies: [View]

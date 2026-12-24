@@ -17,6 +17,7 @@ use Kcms\App\Workflows\AccessRegistrationInvitations;
 use Kcms\App\Workflows\ArchivedPositionLock;
 use Kcms\App\Workflows\AssignmentsSearchSource;
 use Kcms\App\Workflows\BierfamilieMemberDeletion;
+use Kcms\App\Workflows\EventsPhotoDirectory;
 use Kcms\App\Workflows\FilesMaintenanceLock;
 use Kcms\App\Workflows\FilesPersonNames;
 use Kcms\App\Workflows\FilesSearchSource;
@@ -33,6 +34,8 @@ use Kcms\App\Workflows\MembersNotfallkontakteDirectory;
 use Kcms\App\Workflows\MembersRegistrationMemberships;
 use Kcms\App\Workflows\MembersSearchSource;
 use Kcms\App\Workflows\NotfallkontakteMemberDeletion;
+use Kcms\App\Workflows\PhotosEventDeletion;
+use Kcms\App\Workflows\PhotosPersonNames;
 use Kcms\App\Workflows\SemestersMembersGroupDirectory;
 use Kcms\App\Workflows\SemestersSearchSource;
 use Kcms\App\Workflows\SemestersSemesterCalendar;
@@ -134,6 +137,10 @@ use Kcms\Features\Notfallkontakte\Presentation\Api\NotfallkontakteApiEntry;
 use Kcms\Features\Omnisearch\Domain\PublicApi\OmnisearchFacade;
 use Kcms\Features\Omnisearch\Presentation\Api\OmnisearchApiEntry;
 use Kcms\Features\Packages\Domain\PublicApi\PackagesFacade;
+use Kcms\Features\Photos\Domain\PublicApi\PhotosFacade;
+use Kcms\Features\Photos\Domain\PublicApi\PhotosPermission;
+use Kcms\Features\Photos\Presentation\Api\PhotosApiEntry;
+use Kcms\Features\Photos\Presentation\Content\PhotosContentEntry;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationFacade;
 use Kcms\Features\Registration\Domain\PublicApi\RegistrationPermission;
 use Kcms\Features\Registration\Presentation\Api\RegistrationApiEntry;
@@ -215,6 +222,7 @@ final class Kernel implements Entry
     private ?ActivityFacade $activity = null;
 
     private ?FilesFacade $files = null;
+    private ?PhotosFacade $photos = null;
 
     /**
      * The API operations, built once per request for the state of the
@@ -989,6 +997,8 @@ final class Kernel implements Entry
             $this->security(),
             $this->log()->channel('events'),
             new SemestersSemesterCalendar($semesters, $this->security()),
+            // Lazy: building Photos needs this facade for its events.
+            [new PhotosEventDeletion($this->lazyPhotos(), $this->security())],
         );
     }
 
@@ -1034,6 +1044,30 @@ final class Kernel implements Entry
             new FilesPersonNames($members, $access, $this->log()->channel('files')),
             new FilesMaintenanceLock(),
             new SemestersMembersGroupDirectory($semesters, $members),
+        );
+    }
+
+    /**
+     * The Photos facade, the albums of events, or null while no database
+     * is configured. It keeps the files of its photos in persistent
+     * storage (ADR 048), sees events through the Events facade, and gets
+     * the names of uploaders like the Dateiablage.
+     */
+    public function photos(): ?PhotosFacade
+    {
+        $persistence = $this->persistence();
+        $events = $this->events();
+        $members = $this->members();
+        $access = $this->access();
+
+        return null === $persistence || null === $events || null === $members || null === $access ? null : $this->photos ??= new PhotosFacade(
+            $persistence,
+            $this->clock(),
+            $this->security(),
+            $this->log()->channel('photos'),
+            $this->paths->storageDirectory().'/core/photos',
+            new EventsPhotoDirectory($events),
+            new PhotosPersonNames(new FilesPersonNames($members, $access, $this->log()->channel('photos'))),
         );
     }
 
@@ -1200,7 +1234,7 @@ final class Kernel implements Entry
      */
     private function permissions(): array
     {
-        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
+        return [...AccessPermission::cases(), ...ActivityPermission::cases(), ...AssociationPermission::cases(), ...BierfamiliePermission::cases(), ...CircularsPermission::cases(), ...EventsPermission::cases(), ...FilesPermission::cases(), ...KartellverbandPermission::cases(), ...MembersPermission::cases(), ...NotfallkontaktePermission::cases(), ...PhotosPermission::cases(), ...RegistrationPermission::cases(), ...SemestersPermission::cases(), ...SystemPermission::cases()];
     }
 
     /**
@@ -1294,6 +1328,17 @@ final class Kernel implements Entry
     }
 
     /**
+     * The Photos facade, created on first use: building it needs the
+     * Events facade, which needs it.
+     */
+    private function lazyPhotos(): PhotosFacade
+    {
+        return new \ReflectionClass(PhotosFacade::class)->newLazyProxy(
+            fn (): PhotosFacade => $this->photos() ?? throw new Unrecoverable('the Photos facade exists whenever the Events facade does: both need only the database'),
+        );
+    }
+
+    /**
      * The Notfallkontakte facade, created on first use: building it needs
      * the Members facade, which needs it.
      */
@@ -1372,6 +1417,10 @@ final class Kernel implements Entry
         $files = $this->files();
         if (null !== $files) {
             $entries[] = new FilesContentEntry($files);
+        }
+        $photos = $this->photos();
+        if (null !== $photos) {
+            $entries[] = new PhotosContentEntry($photos);
         }
 
         return $entries;
@@ -1493,6 +1542,10 @@ final class Kernel implements Entry
         $files = $installed ? $this->files() : null;
         if (null !== $files) {
             $entries[] = new FilesApiEntry($files);
+        }
+        $photos = $installed ? $this->photos() : null;
+        if (null !== $photos) {
+            $entries[] = new PhotosApiEntry($photos);
         }
         $omnisearch = $installed ? $this->omnisearch() : null;
         if (null !== $omnisearch) {

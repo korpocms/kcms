@@ -1,0 +1,460 @@
+# Operations and business error codes of the Photos feature: the albums
+# of events and their photos (PRD 013, ADR 048).
+paths:
+  /v1/photos.albums.list:
+    post:
+      operationId: v1/photos.albums.list
+      summary: List the albums.
+      description: >-
+        Every event that has photos and that the caller may see, newest first, with the number of its photos and the photo that stands for it. Needs photos.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The albums.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosAlbumList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+  /v1/photos.album.get:
+    post:
+      operationId: v1/photos.album.get
+      summary: Get the album of an event.
+      description: >-
+        The event's photos by the time they were taken, with what the caller may do with them. An event without photos has an empty album. Needs photos.view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotosAlbumReference"
+      responses:
+        "200":
+          description: The album.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosAlbum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            PhotosErrorCode UnknownEvent: no event has this ID, or the caller may not see it (ADR 039).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/photos.eventChoices.list:
+    post:
+      operationId: v1/photos.eventChoices.list
+      summary: List the events that can take photos.
+      description: >-
+        Every event the caller may see, newest first, with the number of its photos, to choose where to upload. Needs photos.own.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+  /v1/photos.upload:
+    post:
+      operationId: v1/photos.upload
+      summary: Upload a photo into the album of an event.
+      description: >-
+        An upload (ADR 032): a multipart/form-data request with the part meta, a JSON object, and the part file with the image and its name. JPEG, PNG, and WebP of at most 4000 pixels on the longer side are accepted, detected from the content. The server stores the photo as JPEG of at most 3000 pixels without any metadata, and internal. Needs photos.own.manage. A file larger than the host accepts answers 413.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                meta:
+                  $ref: "#/components/schemas/PhotosUploadMeta"
+                file:
+                  type: string
+                  description: The bytes of the image; the part's filename is the photo's name.
+              required:
+                - meta
+                - file
+              additionalProperties: false
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "200":
+          description: The stored photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosPhoto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+        "413":
+          description: The file is larger than the host accepts in one upload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "415":
+          description: The request is not multipart/form-data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+        "422":
+          description: >-
+            PhotosErrorCode UnknownEvent: no event has this ID, or the caller may not see it. UnsupportedImage: the file is no JPEG, PNG, or WebP, or cannot be read. ImageTooLarge: the image is larger than 4000 pixels on a side. ProcessingUnavailable: the server cannot process images, because PHP lacks gd.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/photos.visibility.set:
+    post:
+      operationId: v1/photos.visibility.set
+      summary: Make photos internal or public.
+      description: >-
+        Sets the Sichtbarkeit of photos of one album. Needs photos.visibility.manage. Returns the album.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotosVisibilityInput"
+      responses:
+        "200":
+          description: The album with the changed photos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosAlbum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            PhotosErrorCode UnknownEvent: no event has this ID, or the caller may not see it. UnknownPhoto: a photo is not one of the album's, or is given twice.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/photos.delete:
+    post:
+      operationId: v1/photos.delete
+      summary: Delete photos.
+      description: >-
+        Deletes photos of one album for good. Needs photos.all.manage, or photos.own.manage when the caller uploaded every one of them. Returns the album.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotosSelection"
+      responses:
+        "200":
+          description: The album without the deleted photos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotosAlbum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PhotosForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            PhotosErrorCode UnknownEvent: no event has this ID, or the caller may not see it. UnknownPhoto: a photo is not one of the album's, or is given twice.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+components:
+  responses:
+    BadRequest:
+      description: The body is not a JSON object matching the request schema.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    PhotosForbiddenOrNotPermitted:
+      description: >-
+        The Origin header is missing or foreign (ADR 030), or the user
+        lacks the permission the operation names.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: The operation needs a session with the permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  schemas:
+    PhotosErrorCode:
+      type: integer
+      description: The business error codes of the Photos feature (ADR 032).
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+      x-enum-varnames:
+        - UnknownEvent
+        - UnknownPhoto
+        - UnsupportedImage
+        - ImageTooLarge
+        - ProcessingUnavailable
+    PhotosAlbumReference:
+      type: object
+      description: Names the event whose album to load.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+      required:
+        - eventId
+      additionalProperties: false
+    PhotosUploadMeta:
+      type: object
+      description: The data that goes with an uploaded photo, in the part meta.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        takenAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the photo was taken, if the browser could read it.
+      required:
+        - eventId
+        - takenAt
+      additionalProperties: false
+    PhotosVisibilityInput:
+      type: object
+      description: The photos of an album to make internal or public.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        photoIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+        isPublic:
+          type: boolean
+      required:
+        - eventId
+        - photoIds
+        - isPublic
+      additionalProperties: false
+    PhotosSelection:
+      type: object
+      description: Photos of an album.
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+          maxLength: 36
+        photoIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 36
+      required:
+        - eventId
+        - photoIds
+      additionalProperties: false
+    PhotosAlbumList:
+      type: object
+      description: The albums, newest event first.
+      properties:
+        albums:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhotosAlbumCard"
+        canUpload:
+          type: boolean
+          description: Whether the caller may upload photos.
+      required:
+        - albums
+        - canUpload
+      additionalProperties: false
+    PhotosAlbumCard:
+      type: object
+      description: An event with photos.
+      properties:
+        eventId:
+          type: string
+        title:
+          type: string
+        firstDay:
+          type: string
+          format: date
+          description: The event's first day in the instance's time zone.
+        photoCount:
+          type: integer
+        coverPhotoId:
+          type: string
+          description: The photo that stands for the album, the first one taken.
+      required:
+        - eventId
+        - title
+        - firstDay
+        - photoCount
+        - coverPhotoId
+      additionalProperties: false
+    PhotosAlbum:
+      type: object
+      description: The album of an event.
+      properties:
+        eventId:
+          type: string
+        title:
+          type: string
+        firstDay:
+          type: string
+          format: date
+        photos:
+          type: array
+          description: The photos by the time they were taken, those without one last, then by upload and name.
+          items:
+            $ref: "#/components/schemas/PhotosPhoto"
+        canUpload:
+          type: boolean
+          description: Whether the caller may upload photos into the album.
+        canChangeVisibility:
+          type: boolean
+          description: Whether the caller may make photos internal or public.
+        uploadLimit:
+          type: integer
+          description: The largest file in bytes the host accepts in one upload.
+      required:
+        - eventId
+        - title
+        - firstDay
+        - photos
+        - canUpload
+        - canChangeVisibility
+        - uploadLimit
+      additionalProperties: false
+    PhotosPhoto:
+      type: object
+      description: A photo of an album.
+      properties:
+        id:
+          type: string
+        isPublic:
+          type: boolean
+        takenAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        uploadedAt:
+          type: string
+          format: date-time
+        uploadedBy:
+          type: string
+          description: The name of the person who uploaded the photo.
+        originalName:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        canDelete:
+          type: boolean
+          description: Whether the caller may delete the photo.
+      required:
+        - id
+        - isPublic
+        - takenAt
+        - uploadedAt
+        - uploadedBy
+        - originalName
+        - width
+        - height
+        - canDelete
+      additionalProperties: false
+    PhotosEventList:
+      type: object
+      description: The events that can take photos, newest first.
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhotosEventChoice"
+      required:
+        - events
+      additionalProperties: false
+    PhotosEventChoice:
+      type: object
+      description: An event to upload photos into.
+      properties:
+        eventId:
+          type: string
+        title:
+          type: string
+        firstDay:
+          type: string
+          format: date
+        photoCount:
+          type: integer
+      required:
+        - eventId
+        - title
+        - firstDay
+        - photoCount
+      additionalProperties: false
