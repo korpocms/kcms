@@ -18,6 +18,7 @@ export type NavigationPath =
   | "/events"
   | "/circulars"
   | "/dateiablage"
+  | "/fotos"
   | "/manage/members"
   | "/manage/semesters"
   | "/manage/registrations"
@@ -45,6 +46,7 @@ export type NavigationUser = {
   readonly administersUsers: boolean;
   readonly readsTechnicalLog: boolean;
   readonly readsHealth: boolean;
+  readonly seesPhotos: boolean;
   readonly configures: Readonly<Record<string, boolean>>;
 };
 
@@ -61,6 +63,8 @@ export function showsPage(user: NavigationUser, path: NavigationPath): boolean {
       return true;
     case "/circulars":
       return user.sendsCirculars;
+    case "/fotos":
+      return user.seesPhotos;
     case "/manage/members":
       return user.managesMembers || user.editsMembers;
     case "/manage/semesters":
@@ -257,6 +261,7 @@ export function appNavigation(
     readonly events: string;
     readonly circulars: string;
     readonly files: string;
+    readonly photos: string;
     readonly manage: string;
     readonly manageOpen: (count: number) => string;
     readonly configure: string;
@@ -319,6 +324,10 @@ export function appNavigation(
       glyph: glyphs.calendar,
       isCurrent: isCurrent("/events", true),
     },
+    ...page(labels.photos, "/fotos").map((item) => ({
+      ...item,
+      glyph: glyphs.images,
+    })),
     ...page(labels.circulars, "/circulars").map((item) => ({
       ...item,
       glyph: glyphs.mail,

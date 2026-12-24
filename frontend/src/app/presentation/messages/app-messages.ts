@@ -25,6 +25,7 @@ export const appMessages = defineCatalog({
       events: "Veranstaltungen",
       circulars: "Rundbrief",
       files: "Dateiablage",
+      photos: "Fotos",
       manage: "Verwaltung",
       manageOpen: (count: number): string =>
         `Verwaltung, ${count} ${count === 1 ? "offene Registrierung" : "offene Registrierungen"}`,

@@ -1,0 +1,271 @@
+import { expect, fn, userEvent, within } from "storybook/test";
+import preview from "../../../../../.storybook/preview";
+import { type AlbumState, AlbumView, type PhotoRow } from "./album-view";
+import { storyPicture } from "./picture.stories-data";
+
+function photo(index: number, isPublic: boolean): PhotoRow {
+  const name = `IMG_${2041 + index}.jpg`;
+  return {
+    id: `p-${index}`,
+    name,
+    visibility: isPublic ? "public" : "internal",
+    takenAt: { kind: "known", at: `2026-12-12T2${index % 4}:04:05Z` },
+    uploadedAt: "2026-12-13T10:00:00Z",
+    uploadedBy: "Max Muster",
+    thumbUrl: storyPicture(index),
+    largeUrl: storyPicture(index),
+    downloadUrl: "#download",
+    isSelectable: true,
+  };
+}
+
+const internal = [0, 1, 2, 3, 4, 5, 6].map((index) => photo(index, false));
+const published = [7, 8].map((index) => photo(index, true));
+
+const loaded: AlbumState = {
+  album: {
+    kind: "loaded",
+    title: "Weihnachtskneipe",
+    firstDay: "2026-12-12",
+    photoCount: 9,
+    groups: [
+      { id: "internal", photos: internal },
+      { id: "public", photos: published },
+    ],
+    canUpload: true,
+    isSelectable: true,
+  },
+  filter: { visibility: ["internal", "public"], grouping: "visibility" },
+  selection: {
+    ids: [],
+    canMakePublic: true,
+    canMakeInternal: false,
+    canDelete: false,
+    busy: false,
+  },
+  uploads: [],
+  viewer: { kind: "closed" },
+  dialog: { kind: "none" },
+  notice: "none",
+  toast: { kind: "none" },
+};
+
+const meta = preview.meta({
+  title: "Features/Photos/Album",
+  component: AlbumView,
+  parameters: {
+    layout: "padded",
+    overlay: true,
+    screenshot: { widths: [390, 1280] },
+  },
+  args: {
+    state: loaded,
+    albumsHref: "#fotos",
+    onVisibilityFilter: fn(),
+    onGrouping: fn(),
+    onFilterReset: fn(),
+    onSelectionChange: fn(),
+    onMakePublic: fn(),
+    onMakeInternal: fn(),
+    onDelete: fn(),
+    onConfirmDelete: fn(),
+    onCloseDialog: fn(),
+    onAddFiles: fn(),
+    onOpen: fn(),
+    onPrevious: fn(),
+    onNext: fn(),
+    onCloseViewer: fn(),
+  },
+});
+
+export const Grouped = meta.story({
+  play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { name: "Intern (7)" }),
+    ).toHaveLength(2);
+    await expect(canvas.getAllByText("öffentlich")).not.toHaveLength(0);
+    const [open] = canvas.getAllByRole("button", {
+      name: "IMG_2043.jpg groß ansehen",
+    });
+    await userEvent.click(open);
+    await expect(args.onOpen).toHaveBeenCalledWith("p-2");
+  },
+});
+
+export const Ungrouped = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      filter: { visibility: ["internal", "public"], grouping: "none" },
+      album: {
+        ...loaded.album,
+        groups: [{ id: "all", photos: [...internal, ...published] }],
+      } as AlbumState["album"],
+    },
+  },
+});
+
+/** Photos chosen: the bar shows what can be done with them. */
+export const Selected = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ids: ["p-0", "p-2"],
+        canMakePublic: true,
+        canMakeInternal: false,
+        canDelete: true,
+        busy: false,
+      },
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getAllByText("2 ausgewählt")).toHaveLength(2);
+    const [makePublic] = canvas.getAllByRole("button", {
+      name: "Öffentlich machen",
+    });
+    await userEvent.click(makePublic);
+    await expect(args.onMakePublic).toHaveBeenCalled();
+  },
+});
+
+/** An uploader without the right to change the Sichtbarkeit. */
+export const SelectedOwnPhotos = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ids: ["p-0"],
+        canMakePublic: false,
+        canMakeInternal: false,
+        canDelete: true,
+        busy: false,
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryAllByRole("button", { name: "Öffentlich machen" }),
+    ).toEqual([]);
+  },
+});
+
+export const Uploading = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      uploads: [
+        { id: "u-1", name: "IMG_3001.jpg", status: { kind: "done" } },
+        {
+          id: "u-2",
+          name: "IMG_3002.heic",
+          status: { kind: "sending", fraction: 0.4 },
+        },
+        { id: "u-3", name: "IMG_3003.jpg", status: { kind: "waiting" } },
+        {
+          id: "u-4",
+          name: "Scan.tiff",
+          status: { kind: "failed", problem: "unreadable" },
+        },
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("Hochgeladen")).toHaveLength(2);
+  },
+});
+
+export const Empty = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      album: {
+        ...loaded.album,
+        photoCount: 0,
+        groups: [
+          { id: "internal", photos: [] },
+          { id: "public", photos: [] },
+        ],
+      } as AlbumState["album"],
+    },
+  },
+});
+
+/** Someone who may only look. */
+export const ReadOnly = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      album: {
+        ...loaded.album,
+        canUpload: false,
+        isSelectable: false,
+      } as AlbumState["album"],
+      selection: {
+        ids: [],
+        canMakePublic: false,
+        canMakeInternal: false,
+        canDelete: false,
+        busy: false,
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByRole("checkbox")).toEqual([]);
+    await expect(canvas.queryAllByText("Fotos hierher ziehen")).toEqual([]);
+  },
+});
+
+export const Viewing = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      viewer: {
+        kind: "open",
+        photo: internal[2] ?? photo(2, false),
+        position: 3,
+        total: 9,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.getAllByRole("dialog", { name: "Foto 3 von 9" }),
+    ).not.toHaveLength(0);
+  },
+});
+
+export const ConfirmingDelete = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ids: ["p-0", "p-2"],
+        canMakePublic: true,
+        canMakeInternal: false,
+        canDelete: true,
+        busy: false,
+      },
+      dialog: { kind: "confirmDelete", count: 2, state: "enabled" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.getAllByRole("alertdialog", { name: "2 Fotos endgültig löschen?" }),
+    ).not.toHaveLength(0);
+  },
+});
+
+export const Missing = meta.story({
+  args: { state: { ...loaded, album: { kind: "missing" } } },
+});
+
+export const Loading = meta.story({
+  args: { state: { ...loaded, album: { kind: "loading" } } },
+});
+
+export const ChangeFailed = meta.story({
+  args: { state: { ...loaded, notice: "failed" } },
+});

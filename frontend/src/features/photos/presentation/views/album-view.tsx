@@ -1,0 +1,696 @@
+import type { ReactElement, ReactNode } from "react";
+import { useMessages } from "../../../../core/i18n/public-api/catalog";
+import {
+  type Format,
+  useFormat,
+} from "../../../../core/i18n/public-api/format";
+import { AtomButton } from "../../../../design-system/atoms/button/atom-button.tsx";
+import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
+import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx";
+import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
+import {
+  MolUploadArea,
+  type UploadAreaUpload,
+} from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
+import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
+import {
+  type FilterMenuSection,
+  OrgFilterMenu,
+} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+import {
+  type ImageGridGroup,
+  type ImageGridImage,
+  OrgImageGrid,
+} from "../../../../design-system/organisms/image-grid/org-image-grid.tsx";
+import { OrgImageViewer } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
+import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
+import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
+import { photosMessages } from "../messages/photos-messages";
+
+/** The Sichtbarkeit of a photo. */
+export type Visibility = "internal" | "public";
+
+/** How the album groups its photos: by Sichtbarkeit, the default, or not. */
+export type Grouping = "visibility" | "none";
+
+/**
+ * A photo of the album with the addresses of its thumbnail, its large
+ * file, and its download, and whether the user may select it. Times are
+ * RFC 3339.
+ */
+export type PhotoRow = {
+  readonly id: string;
+  readonly name: string;
+  readonly visibility: Visibility;
+  readonly takenAt:
+    | { readonly kind: "unknown" }
+    | { readonly kind: "known"; readonly at: string };
+  readonly uploadedAt: string;
+  readonly uploadedBy: string;
+  readonly thumbUrl: string;
+  readonly largeUrl: string;
+  readonly downloadUrl: string;
+  readonly isSelectable: boolean;
+};
+
+/**
+ * The photos under one heading: those of one Sichtbarkeit, or all of
+ * them when the album is not grouped.
+ */
+export type PhotoGroup = {
+  readonly id: Visibility | "all";
+  readonly photos: readonly PhotoRow[];
+};
+
+/**
+ * Why an upload failed, as the browser or the server said.
+ */
+export type UploadProblem =
+  | "unreadable"
+  | "unsupported"
+  | "tooLarge"
+  | "unavailable"
+  | "unknownEvent"
+  | "failed";
+
+/** A photo on its way into the album. */
+export type UploadRow = {
+  readonly id: string;
+  readonly name: string;
+  readonly status:
+    | { readonly kind: "waiting" }
+    | { readonly kind: "sending"; readonly fraction: number }
+    | { readonly kind: "done" }
+    | { readonly kind: "failed"; readonly problem: UploadProblem };
+};
+
+/**
+ * What an album shows: the album, or that it is loading, failed, or
+ * missing; the filter; the selection with what it allows; the uploads;
+ * the photo looked at large; the question before deleting; and the toast
+ * of the last change.
+ */
+export type AlbumState = {
+  readonly album:
+    | { readonly kind: "loading" }
+    | { readonly kind: "failed" }
+    | { readonly kind: "missing" }
+    | {
+        readonly kind: "loaded";
+        readonly title: string;
+        readonly firstDay: string;
+        readonly photoCount: number;
+        readonly groups: readonly PhotoGroup[];
+        readonly canUpload: boolean;
+        readonly isSelectable: boolean;
+      };
+  readonly filter: {
+    readonly visibility: readonly Visibility[];
+    readonly grouping: Grouping;
+  };
+  readonly selection: {
+    readonly ids: readonly string[];
+    readonly canMakePublic: boolean;
+    readonly canMakeInternal: boolean;
+    readonly canDelete: boolean;
+    readonly busy: boolean;
+  };
+  readonly uploads: readonly UploadRow[];
+  readonly viewer:
+    | { readonly kind: "closed" }
+    | {
+        readonly kind: "open";
+        readonly photo: PhotoRow;
+        readonly position: number;
+        readonly total: number;
+      };
+  readonly dialog:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "confirmDelete";
+        readonly count: number;
+        readonly state: ButtonState;
+      };
+  readonly notice: "none" | "unknownPhoto" | "failed";
+  readonly toast:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "deleted" | "madePublic" | "madeInternal";
+        readonly count: number;
+        readonly key: number;
+      };
+};
+
+type Messages = (typeof photosMessages)["de-DE"];
+
+type Props = {
+  state: AlbumState;
+  albumsHref: string;
+  onVisibilityFilter: (ids: readonly string[]) => void;
+  onGrouping: (grouping: Grouping) => void;
+  onFilterReset: () => void;
+  onSelectionChange: (ids: readonly string[]) => void;
+  onMakePublic: () => void;
+  onMakeInternal: () => void;
+  onDelete: () => void;
+  onConfirmDelete: () => void;
+  onCloseDialog: () => void;
+  onAddFiles: (files: readonly File[]) => void;
+  onOpen: (photoId: string) => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  onCloseViewer: () => void;
+};
+
+/**
+ * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
+ * default, with the filter of every list, the selection bar of the
+ * Dateiablage for those who may change photos, photos dropped anywhere
+ * on it or chosen with "Hochladen" for those who may upload, and each
+ * photo large on its own.
+ */
+export function AlbumView(props: Props): ReactElement {
+  const messages = useMessages(photosMessages);
+  const format = useFormat();
+  return (
+    <TemplateCollection
+      header={header(props, messages, format)}
+      toolbar={toolbar(props, messages)}
+      content={content(props, messages)}
+      overlays={
+        <>
+          {viewer(props, messages, format)}
+          {confirm(props, messages)}
+          <AtomToast state={toastState(props.state.toast, messages)} />
+        </>
+      }
+    />
+  );
+}
+
+function header(props: Props, messages: Messages, format: Format): ReactNode {
+  const album = props.state.album;
+  const breadcrumbs = {
+    label: messages.album.breadcrumbs,
+    items: [{ label: messages.title, href: props.albumsHref }],
+  };
+  switch (album.kind) {
+    case "loading":
+    case "failed":
+    case "missing":
+      return <OrgPageHeader title={messages.title} breadcrumbs={breadcrumbs} />;
+    case "loaded":
+      return (
+        <OrgPageHeader
+          title={album.title}
+          description={messages.album.description(
+            format.date(dayOf(album.firstDay), "long"),
+            messages.albums.count(album.photoCount),
+          )}
+          breadcrumbs={breadcrumbs}
+        />
+      );
+  }
+}
+
+function toolbar(props: Props, messages: Messages): ReactNode {
+  const album = props.state.album;
+  switch (album.kind) {
+    case "loading":
+    case "failed":
+    case "missing":
+      return null;
+    case "loaded":
+      return (
+        <>
+          <OrgFilterMenu
+            label={messages.filter.label}
+            selectAll={messages.filter.selectAll}
+            only={messages.filter.only}
+            sections={filterSections(props, messages)}
+            reset={{
+              label: messages.filter.reset,
+              onReset: props.onFilterReset,
+            }}
+          />
+          {selectionBar(props, messages)}
+        </>
+      );
+  }
+}
+
+function filterSections(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  const filter = props.state.filter;
+  return [
+    {
+      kind: "multi",
+      id: "visibility",
+      title: messages.filter.visibility,
+      selectedIds: filter.visibility,
+      defaultIds: ["internal", "public"],
+      options: [
+        { id: "internal", label: messages.album.internal },
+        { id: "public", label: messages.album.public },
+      ],
+      onChange: props.onVisibilityFilter,
+    },
+    {
+      kind: "single",
+      id: "grouping",
+      title: messages.filter.grouping,
+      selectedId: filter.grouping,
+      options: [
+        {
+          id: "visibility",
+          label: messages.filter.byVisibility,
+          onSelect: () => props.onGrouping("visibility"),
+        },
+        {
+          id: "none",
+          label: messages.filter.ungrouped,
+          onSelect: () => props.onGrouping("none"),
+        },
+      ],
+    },
+  ];
+}
+
+function selectionBar(props: Props, messages: Messages): ReactNode {
+  const selection = props.state.selection;
+  switch (selection.ids.length > 0) {
+    case false:
+      return null;
+    case true:
+      return (
+        <>
+          <AtomText
+            text={messages.selection.count(selection.ids.length)}
+            font="label"
+          />
+          {visibilityActions(props, messages)}
+          {deleteAction(props, messages)}
+          <AtomButton
+            label={messages.selection.clear}
+            appearance="quiet"
+            onPress={() => props.onSelectionChange([])}
+          />
+        </>
+      );
+  }
+}
+
+function visibilityActions(props: Props, messages: Messages): ReactNode {
+  const selection = props.state.selection;
+  return (
+    <>
+      {visibilityAction(
+        selection.canMakePublic,
+        messages.selection.makePublic,
+        selection.busy,
+        props.onMakePublic,
+      )}
+      {visibilityAction(
+        selection.canMakeInternal,
+        messages.selection.makeInternal,
+        selection.busy,
+        props.onMakeInternal,
+      )}
+    </>
+  );
+}
+
+function visibilityAction(
+  isOffered: boolean,
+  label: string,
+  busy: boolean,
+  onPress: () => void,
+): ReactNode {
+  switch (isOffered) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomButton
+          label={label}
+          appearance="secondary"
+          state={busyState(busy)}
+          onPress={onPress}
+        />
+      );
+  }
+}
+
+function deleteAction(props: Props, messages: Messages): ReactNode {
+  const selection = props.state.selection;
+  switch (selection.canDelete) {
+    case false:
+      return null;
+    case true:
+      return (
+        <AtomButton
+          label={messages.selection.delete}
+          appearance="danger"
+          state={busyState(selection.busy)}
+          onPress={props.onDelete}
+        />
+      );
+  }
+}
+
+function busyState(busy: boolean): ButtonState {
+  switch (busy) {
+    case true:
+      return "disabled";
+    case false:
+      return "enabled";
+  }
+}
+
+function content(props: Props, messages: Messages): ReactNode {
+  const album = props.state.album;
+  switch (album.kind) {
+    case "loading":
+      return (
+        <OrgImageGrid
+          label={messages.album.photos}
+          groups={[]}
+          emptyText={messages.loading}
+          onOpen={props.onOpen}
+          loadingLabel={messages.loading}
+        />
+      );
+    case "failed":
+      return <MolNotice tone="danger" text={messages.loadFailed} />;
+    case "missing":
+      return <MolNotice tone="info" text={messages.album.missing} />;
+    case "loaded":
+      return (
+        <>
+          {notice(props.state.notice, messages)}
+          {uploadArea(
+            album.canUpload,
+            props,
+            messages,
+            grid(album, props, messages),
+          )}
+        </>
+      );
+  }
+}
+
+function notice(state: AlbumState["notice"], messages: Messages): ReactNode {
+  switch (state) {
+    case "none":
+      return null;
+    case "unknownPhoto":
+      return <MolNotice tone="info" text={messages.changed.unknownPhoto} />;
+    case "failed":
+      return <MolNotice tone="danger" text={messages.changed.failed} />;
+  }
+}
+
+function uploadArea(
+  canUpload: boolean,
+  props: Props,
+  messages: Messages,
+  children: ReactNode,
+): ReactNode {
+  switch (canUpload) {
+    case false:
+      return children;
+    case true:
+      return (
+        <MolUploadArea
+          uploadLabel={messages.uploads.button}
+          prompt={messages.uploads.prompt}
+          dropPrompt={messages.uploads.dropPrompt}
+          hint={messages.uploads.hint}
+          disabledHint={messages.uploads.disabledHint}
+          uploadsLabel={messages.uploads.list}
+          state="enabled"
+          accept="images"
+          onAdd={props.onAddFiles}
+          uploads={props.state.uploads.map((upload) =>
+            uploadEntry(upload, messages),
+          )}
+        >
+          {children}
+        </MolUploadArea>
+      );
+  }
+}
+
+function uploadEntry(upload: UploadRow, messages: Messages): UploadAreaUpload {
+  const status = upload.status;
+  switch (status.kind) {
+    case "waiting":
+      return {
+        id: upload.id,
+        name: upload.name,
+        status: { kind: "sending", fraction: 0 },
+      };
+    case "sending":
+      return {
+        id: upload.id,
+        name: upload.name,
+        status: { kind: "sending", fraction: status.fraction },
+      };
+    case "done":
+      return {
+        id: upload.id,
+        name: upload.name,
+        status: { kind: "done", text: messages.uploads.done },
+      };
+    case "failed":
+      return {
+        id: upload.id,
+        name: upload.name,
+        status: { kind: "failed", text: messages.uploads[status.problem] },
+      };
+  }
+}
+
+function grid(
+  album: Extract<AlbumState["album"], { kind: "loaded" }>,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  return (
+    <OrgImageGrid
+      label={messages.album.photos}
+      groups={album.groups.map((group) => imageGroup(group, messages))}
+      emptyText={emptyText(album, messages)}
+      onOpen={props.onOpen}
+      selection={selection(album.isSelectable, props)}
+    />
+  );
+}
+
+function emptyText(
+  album: Extract<AlbumState["album"], { kind: "loaded" }>,
+  messages: Messages,
+): string {
+  switch (album.photoCount === 0) {
+    case true:
+      return emptyAlbumText(album.canUpload, messages);
+    case false:
+      return messages.album.noMatch;
+  }
+}
+
+function emptyAlbumText(canUpload: boolean, messages: Messages): string {
+  switch (canUpload) {
+    case true:
+      return messages.album.empty;
+    case false:
+      return messages.album.emptyReadOnly;
+  }
+}
+
+function selection(
+  isSelectable: boolean,
+  props: Props,
+):
+  | {
+      readonly selectedIds: readonly string[];
+      readonly onChange: (ids: readonly string[]) => void;
+    }
+  | undefined {
+  switch (isSelectable) {
+    case false:
+      return undefined;
+    case true:
+      return {
+        selectedIds: props.state.selection.ids,
+        onChange: props.onSelectionChange,
+      };
+  }
+}
+
+function imageGroup(group: PhotoGroup, messages: Messages): ImageGridGroup {
+  return {
+    id: group.id,
+    title: groupTitle(group.id, messages),
+    images: group.photos.map((photo) => image(photo, messages)),
+  };
+}
+
+function groupTitle(
+  id: PhotoGroup["id"],
+  messages: Messages,
+): string | undefined {
+  switch (id) {
+    case "internal":
+      return messages.album.internal;
+    case "public":
+      return messages.album.public;
+    case "all":
+      return undefined;
+  }
+}
+
+function image(photo: PhotoRow, messages: Messages): ImageGridImage {
+  return {
+    id: photo.id,
+    src: photo.thumbUrl,
+    openLabel: messages.album.open(photo.name),
+    badge: badge(photo.visibility, messages),
+    selectLabel: selectLabel(photo, messages),
+  };
+}
+
+function selectLabel(photo: PhotoRow, messages: Messages): string | undefined {
+  switch (photo.isSelectable) {
+    case true:
+      return messages.album.select(photo.name);
+    case false:
+      return undefined;
+  }
+}
+
+function badge(
+  visibility: Visibility,
+  messages: Messages,
+): NonNullable<ImageGridImage["badge"]> {
+  switch (visibility) {
+    case "internal":
+      return {
+        label: messages.album.internalBadge,
+        glyph: glyphs.lock,
+        tone: "neutral",
+      };
+    case "public":
+      return {
+        label: messages.album.publicBadge,
+        glyph: glyphs.globe,
+        tone: "primary",
+      };
+  }
+}
+
+function viewer(props: Props, messages: Messages, format: Format): ReactNode {
+  const viewer = props.state.viewer;
+  switch (viewer.kind) {
+    case "closed":
+      return null;
+    case "open":
+      return (
+        <OrgImageViewer
+          isOpen
+          title={messages.viewer.title(viewer.position, viewer.total)}
+          description={viewerDescription(viewer.photo, messages, format)}
+          src={viewer.photo.largeUrl}
+          alt={viewer.photo.name}
+          badge={badge(viewer.photo.visibility, messages)}
+          previous={{
+            label: messages.viewer.previous,
+            onPress: props.onPrevious,
+          }}
+          next={{ label: messages.viewer.next, onPress: props.onNext }}
+          hasPrevious={viewer.position > 1}
+          hasNext={viewer.position < viewer.total}
+          download={{
+            label: messages.viewer.download,
+            href: viewer.photo.downloadUrl,
+          }}
+          closeLabel={messages.viewer.close}
+          onClose={props.onCloseViewer}
+        />
+      );
+  }
+}
+
+function viewerDescription(
+  photo: PhotoRow,
+  messages: Messages,
+  format: Format,
+): string {
+  const uploaded = messages.viewer.uploaded(
+    format.dateTime(new Date(photo.uploadedAt), "short"),
+    photo.uploadedBy,
+  );
+  const taken = photo.takenAt;
+  switch (taken.kind) {
+    case "unknown":
+      return messages.viewer.description(photo.name, uploaded);
+    case "known":
+      return messages.viewer.describedWithTime(
+        photo.name,
+        messages.viewer.taken(format.dateTime(new Date(taken.at), "short")),
+        uploaded,
+      );
+  }
+}
+
+function confirm(props: Props, messages: Messages): ReactNode {
+  const dialog = props.state.dialog;
+  switch (dialog.kind) {
+    case "none":
+      return null;
+    case "confirmDelete":
+      return (
+        <OrgConfirmDialog
+          isOpen
+          title={messages.delete.title(dialog.count)}
+          description={messages.delete.description}
+          confirmLabel={messages.delete.confirm}
+          cancelLabel={messages.delete.cancel}
+          confirmState={dialog.state}
+          onConfirm={props.onConfirmDelete}
+          onClose={props.onCloseDialog}
+        />
+      );
+  }
+}
+
+function toastState(
+  toast: AlbumState["toast"],
+  messages: Messages,
+): ToastState {
+  switch (toast.kind) {
+    case "none":
+      return { status: "none" };
+    case "deleted":
+      return shown(toast.key, messages.changed.deleted(toast.count));
+    case "madePublic":
+      return shown(toast.key, messages.changed.madePublic(toast.count));
+    case "madeInternal":
+      return shown(toast.key, messages.changed.madeInternal(toast.count));
+  }
+}
+
+function shown(key: number, message: string): ToastState {
+  return { status: "shown", key: String(key), message };
+}
+
+/** The local midnight of a day in the form YYYY-MM-DD, for formatting. */
+function dayOf(day: string): Date {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year, month - 1, date);
+}

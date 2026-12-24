@@ -23,6 +23,9 @@ import { EventsFacadeProvider } from "../../features/events/presentation/entry/e
 import { createFilesFacade } from "../../features/files/domain/public-api/files-facade";
 import { FilesPermission } from "../../features/files/domain/public-api/files-permission";
 import { FilesFacadeProvider } from "../../features/files/presentation/entry/files-facade-context";
+import { createPhotosFacade } from "../../features/photos/domain/public-api/photos-facade";
+import { PhotosPermission } from "../../features/photos/domain/public-api/photos-permission";
+import { PhotosFacadeProvider } from "../../features/photos/presentation/entry/photos-facade-context";
 import { createInstallationFacade } from "../../features/installation/domain/public-api/installation-facade";
 import { InstallationFacadeProvider } from "../../features/installation/presentation/entry/installation-facade-context";
 import { setupFinished } from "../../features/installation/presentation/entry/setup-queries";
@@ -70,6 +73,7 @@ export function composeApp(): ReactElement {
   const birthdaysFacade = createBirthdaysFacade(rpc);
   const eventsFacade = createEventsFacade(rpc);
   const filesFacade = createFilesFacade(rpc);
+  const photosFacade = createPhotosFacade(rpc);
   const systemFacade = createSystemFacade(rpc);
   const associationFacade = createAssociationFacade(rpc);
   const activityFacade = createActivityFacade(rpc, files);
@@ -136,6 +140,7 @@ export function composeApp(): ReactElement {
               MembersPermission.SyncContacts,
             ),
             managesFiles: session.permissions.includes(FilesPermission.Manage),
+            seesPhotos: session.permissions.includes(PhotosPermission.View),
             configures: {
               association: session.permissions.includes(
                 AssociationPermission.ManageSettings,
@@ -170,35 +175,37 @@ export function composeApp(): ReactElement {
               <RegistrationFacadeProvider facade={registrationFacade}>
                 <EventsFacadeProvider facade={eventsFacade}>
                   <FilesFacadeProvider facade={filesFacade}>
-                    <BierfamilieFacadeProvider facade={bierfamilieFacade}>
-                      <NotfallkontakteFacadeProvider
-                        facade={notfallkontakteFacade}
-                      >
-                        <BirthdaysFacadeProvider facade={birthdaysFacade}>
-                          <SystemFacadeProvider facade={systemFacade}>
-                            <AssociationFacadeProvider
-                              facade={associationFacade}
-                            >
-                              <ActivityFacadeProvider facade={activityFacade}>
-                                <CircularsFacadeProvider
-                                  facade={circularsFacade}
-                                >
-                                  <OmnisearchFacadeProvider
-                                    facade={omnisearchFacade}
+                    <PhotosFacadeProvider facade={photosFacade}>
+                      <BierfamilieFacadeProvider facade={bierfamilieFacade}>
+                        <NotfallkontakteFacadeProvider
+                          facade={notfallkontakteFacade}
+                        >
+                          <BirthdaysFacadeProvider facade={birthdaysFacade}>
+                            <SystemFacadeProvider facade={systemFacade}>
+                              <AssociationFacadeProvider
+                                facade={associationFacade}
+                              >
+                                <ActivityFacadeProvider facade={activityFacade}>
+                                  <CircularsFacadeProvider
+                                    facade={circularsFacade}
                                   >
-                                    <App
-                                      router={router}
-                                      queryClient={queryClient}
-                                      colorScheme={colorScheme}
-                                    />
-                                  </OmnisearchFacadeProvider>
-                                </CircularsFacadeProvider>
-                              </ActivityFacadeProvider>
-                            </AssociationFacadeProvider>
-                          </SystemFacadeProvider>
-                        </BirthdaysFacadeProvider>
-                      </NotfallkontakteFacadeProvider>
-                    </BierfamilieFacadeProvider>
+                                    <OmnisearchFacadeProvider
+                                      facade={omnisearchFacade}
+                                    >
+                                      <App
+                                        router={router}
+                                        queryClient={queryClient}
+                                        colorScheme={colorScheme}
+                                      />
+                                    </OmnisearchFacadeProvider>
+                                  </CircularsFacadeProvider>
+                                </ActivityFacadeProvider>
+                              </AssociationFacadeProvider>
+                            </SystemFacadeProvider>
+                          </BirthdaysFacadeProvider>
+                        </NotfallkontakteFacadeProvider>
+                      </BierfamilieFacadeProvider>
+                    </PhotosFacadeProvider>
                   </FilesFacadeProvider>
                 </EventsFacadeProvider>
               </RegistrationFacadeProvider>

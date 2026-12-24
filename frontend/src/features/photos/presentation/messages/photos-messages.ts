@@ -1,0 +1,136 @@
+import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+
+/**
+ * The texts of the Photos feature's screens (PRD 013).
+ */
+export const photosMessages = defineCatalog({
+  "de-DE": {
+    title: "Fotos",
+    description: "Alle Veranstaltungen mit Fotos, die neuesten zuerst.",
+    loading: "Fotos werden geladen …",
+    loadFailed: "Die Fotos konnten nicht geladen werden.",
+    upload: "Fotos hochladen",
+    albums: {
+      label: "Alben",
+      search: "Veranstaltung suchen",
+      noMatch: (query: string) =>
+        `Keine Veranstaltung mit Fotos passt zu „${query}“.`,
+      count: (count: number) => (count === 1 ? "1 Foto" : `${count} Fotos`),
+      emptyTitle: "Noch keine Fotos",
+      emptyMessage:
+        "Fotos gehören immer zu einer Veranstaltung. Sobald jemand Fotos hochlädt, erscheint die Veranstaltung hier.",
+      emptyMessageUpload:
+        "Fotos gehören immer zu einer Veranstaltung. Wähle eine aus und lade die ersten Fotos hoch.",
+    },
+    picker: {
+      title: "Fotos hochladen",
+      description: "Zu welcher Veranstaltung gehören die Fotos?",
+      search: "Veranstaltung suchen",
+      events: "Veranstaltung",
+      suggestions:
+        "Die letzten Veranstaltungen. Ältere findest du über die Suche.",
+      noMatch: "Keine Veranstaltung passt zur Suche.",
+      count: (count: number) =>
+        count === 0
+          ? "noch keine Fotos"
+          : count === 1
+            ? "1 Foto"
+            : `${count} Fotos`,
+      detail: (day: string, count: string) => `${day} · ${count}`,
+      choose: "Fotos auswählen …",
+      cancel: "Abbrechen",
+      loading: "Veranstaltungen werden geladen …",
+      loadFailed: "Die Veranstaltungen konnten nicht geladen werden.",
+    },
+    album: {
+      breadcrumbs: "Pfad",
+      description: (day: string, count: string) => `${day} · ${count}`,
+      photos: "Fotos",
+      empty:
+        "Noch keine Fotos. Ziehe Fotos hierher oder wähle sie mit „Hochladen“.",
+      emptyReadOnly: "Noch keine Fotos.",
+      noMatch: "Kein Foto passt zum Filter.",
+      missing:
+        "Diese Veranstaltung gibt es nicht, oder du darfst sie nicht sehen.",
+      internal: "Intern",
+      public: "Öffentlich",
+      internalBadge: "intern",
+      publicBadge: "öffentlich",
+      open: (name: string) => `${name} groß ansehen`,
+      select: (name: string) => `${name} auswählen`,
+    },
+    filter: {
+      label: "Filter",
+      selectAll: "Alle auswählen",
+      only: "nur",
+      visibility: "Sichtbarkeit",
+      grouping: "Gruppieren",
+      byVisibility: "Nach Sichtbarkeit",
+      ungrouped: "Nicht gruppieren",
+      reset: "Filter zurücksetzen",
+    },
+    uploads: {
+      prompt: "Fotos hierher ziehen",
+      dropPrompt: "Zum Hochladen loslassen",
+      hint: "Sie werden vor dem Hochladen verkleinert und sind zuerst intern.",
+      disabledHint: "Hochladen darfst du hier nicht.",
+      button: "Hochladen",
+      list: "Uploads",
+      waiting: "wartet",
+      done: "Hochgeladen",
+      unreadable:
+        "Das ist kein Bild, das dein Browser lesen kann. Wähle ein JPEG-, PNG- oder WebP-Bild.",
+      unsupported: "Das ist kein JPEG-, PNG- oder WebP-Bild.",
+      tooLarge: "Das Bild ist zu groß.",
+      unavailable: "Der Server kann gerade keine Bilder verarbeiten.",
+      unknownEvent: "Diese Veranstaltung gibt es nicht mehr.",
+      failed: "Das Hochladen hat nicht geklappt. Bitte versuche es erneut.",
+    },
+    selection: {
+      label: "Auswahl",
+      count: (count: number) => `${count} ausgewählt`,
+      makePublic: "Öffentlich machen",
+      makeInternal: "Intern machen",
+      delete: "Endgültig löschen …",
+      clear: "Auswahl aufheben",
+    },
+    delete: {
+      title: (count: number) =>
+        count === 1
+          ? "1 Foto endgültig löschen?"
+          : `${count} Fotos endgültig löschen?`,
+      description: "Das kann nicht rückgängig gemacht werden.",
+      confirm: "Endgültig löschen",
+      cancel: "Abbrechen",
+    },
+    changed: {
+      deleted: (count: number) =>
+        count === 1 ? "1 Foto gelöscht." : `${count} Fotos gelöscht.`,
+      madePublic: (count: number) =>
+        count === 1
+          ? "1 Foto ist jetzt öffentlich."
+          : `${count} Fotos sind jetzt öffentlich.`,
+      madeInternal: (count: number) =>
+        count === 1
+          ? "1 Foto ist jetzt intern."
+          : `${count} Fotos sind jetzt intern.`,
+      unknownPhoto:
+        "Ein Foto gibt es nicht mehr. Die Ansicht ist jetzt aktuell.",
+      failed: "Das hat gerade nicht geklappt. Bitte versuche es erneut.",
+    },
+    viewer: {
+      title: (position: number, total: number) =>
+        `Foto ${position} von ${total}`,
+      taken: (time: string) => `aufgenommen am ${time}`,
+      uploaded: (time: string, name: string) =>
+        `hochgeladen am ${time} von ${name}`,
+      description: (name: string, uploaded: string) => `${name} · ${uploaded}`,
+      describedWithTime: (name: string, taken: string, uploaded: string) =>
+        `${name} · ${taken} · ${uploaded}`,
+      previous: "Vorheriges Foto",
+      next: "Nächstes Foto",
+      download: "Herunterladen",
+      close: "Schließen",
+    },
+  },
+});

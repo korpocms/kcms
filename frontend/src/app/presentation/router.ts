@@ -16,6 +16,7 @@ import { DirectoryRoute } from "./directory-route";
 import { ErrorRoute } from "./error-route";
 import { EventRoute, EventsRoute } from "./events-routes";
 import { FilesRoute } from "./files-route";
+import { PhotosAlbumRoute, PhotosRoute } from "./photos-route";
 import { ForgotPasswordRoute } from "./forgot-password-route";
 import { HomeRoute } from "./home-route";
 import { LoginRoute } from "./login-route";
@@ -79,6 +80,8 @@ export type AppUser = {
   readonly syncsContacts: boolean;
   /** Whether they may create Ablagen and see every one: files.manage. */
   readonly managesFiles: boolean;
+  /** Whether they may see the albums of events: photos.view. */
+  readonly seesPhotos: boolean;
   /**
    * Which sections of the configuration they may change; the
    * configuration page shows when they may change at least one.
@@ -310,6 +313,22 @@ const filesDirectoryRoute = createRoute({
   component: FilesRoute,
 });
 
+/**
+ * The albums of events (PRD 013): every event with photos, and the album
+ * of one.
+ */
+const photosRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/fotos",
+  component: PhotosRoute,
+});
+
+const photoAlbumRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/fotos/$eventId",
+  component: PhotosAlbumRoute,
+});
+
 const directoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/people",
@@ -476,6 +495,8 @@ const routeTree = rootRoute.addChildren([
     circularsRoute,
     filesRoute,
     filesDirectoryRoute,
+    photosRoute,
+    photoAlbumRoute,
     settingsRoute,
     manageRoute.addChildren([
       manageIndexRoute,
