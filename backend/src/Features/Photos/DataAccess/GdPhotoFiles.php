@@ -7,6 +7,7 @@ namespace Kcms\Features\Photos\DataAccess;
 use Kcms\Core\Result\PublicApi\Unrecoverable;
 use Kcms\Features\Photos\Domain\Model\ImageSize;
 use Kcms\Features\Photos\Domain\Model\StoredImage;
+use Kcms\Features\Photos\Domain\Ports\ArchivePhotosFailure;
 use Kcms\Features\Photos\Domain\Ports\DeletePhotoFilesFailure;
 use Kcms\Features\Photos\Domain\Ports\PhotoFiles;
 use Kcms\Features\Photos\Domain\Ports\StorePhotoFailure;
@@ -108,6 +109,44 @@ final readonly class GdPhotoFiles implements PhotoFiles
         }
 
         return null;
+    }
+
+    #[\NoDiscard]
+    public function archive(array $names): ArchivePhotosFailure|string
+    {
+        $path = @tempnam(sys_get_temp_dir(), 'kcms-photos-');
+        if (false === $path) {
+            $this->logger->error('Photo archive not created');
+
+            return ArchivePhotosFailure::StorageFailed;
+        }
+        // ponytail: removed at the end of the request, after the response
+        // is sent; a crashed request leaves the file to the system's cleanup.
+        register_shutdown_function(static function () use ($path): void {
+            @unlink($path);
+        });
+        $zip = new \ZipArchive();
+        if (true !== $zip->open($path, \ZipArchive::OVERWRITE)) {
+            $this->logger->error('Photo archive not opened');
+
+            return ArchivePhotosFailure::StorageFailed;
+        }
+        foreach ($names as $id => $name) {
+            // JPEGs are compressed already; storing them is as small and faster.
+            if (!$zip->addFile($this->path($id, ImageSize::Original), $name) || !$zip->setCompressionName($name, \ZipArchive::CM_STORE)) {
+                $zip->close();
+                $this->logger->error('Photo not added to an archive', ['photo' => $id]);
+
+                return ArchivePhotosFailure::StorageFailed;
+            }
+        }
+        if (!$zip->close()) {
+            $this->logger->error('Photo archive not written');
+
+            return ArchivePhotosFailure::StorageFailed;
+        }
+
+        return $path;
     }
 
     /**

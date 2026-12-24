@@ -31,4 +31,14 @@ interface PhotoFiles
      */
     #[\NoDiscard]
     public function delete(string $id): ?DeletePhotoFilesFailure;
+
+    /**
+     * A ZIP archive with the originals of the photos under the names
+     * given, by photo ID, in a temporary file that is removed when the
+     * request ends.
+     *
+     * @param array<string, string> $names the name in the archive by photo ID, each unique
+     */
+    #[\NoDiscard]
+    public function archive(array $names): ArchivePhotosFailure|string;
 }

@@ -150,6 +150,12 @@ The table `photos_photo` has the indexes `(event_ref, taken_at)` and
     `<id>-thumb` below the data directory, sharded like the Dateiablage
     (ADR 040). Rows and files are written so that a failure leaves no
     row without its files; files without a row are harmless.
+-   `/content/photos/album/<eventId>/<name>.zip?photos=<id>,<id>`
+    sends the originals of up to 150 photos of an album as one ZIP
+    archive, stored without compression, as JPEGs gain nothing. The IDs
+    travel in the address, which Apache cuts off at about 8 KB; 150
+    IDs stay well below. The archive is written to a temporary file that
+    is removed when the request ends.
 -   `/content/photos/<id>/<size>/<name>` delivers them (ADR 041), with
     the size `thumb`, `large`, or `original`, inline as `image/jpeg`;
     `?download` sends the original as an attachment. It needs
@@ -220,6 +226,9 @@ is stored.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-24              Download selected       Project stakeholders
+                          photos as one ZIP
+                          archive
   2026-12-24              Initial proposal        Project stakeholders
 
   -----------------------------------------------------------------------

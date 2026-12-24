@@ -163,6 +163,34 @@ final class PhotosApiTest extends DatabaseTestCase
         self::assertSame(200, $this->content('/content/photos/'.$b['id'].'/thumb/b.jpg', '', $this->token)->status);
     }
 
+    public function testSelectedPhotosAreDownloadedAsOneArchive(): void
+    {
+        $event = $this->createEvent('Maibowle');
+        $first = self::body($this->upload($event, 'a.jpg', self::png(40, 30), '2189-01-16T20:00:00Z'));
+        $second = self::body($this->upload($event, 'a.jpg', self::png(30, 40), '2189-01-16T21:00:00Z'));
+        self::assertIsString($first['id']);
+        self::assertIsString($second['id']);
+        $path = '/content/photos/album/'.$event.'/Maibowle.zip';
+
+        $archive = $this->content($path, 'photos='.$first['id'].','.$second['id'], $this->token);
+        self::assertSame(200, $archive->status);
+        self::assertSame('application/zip', $archive->header('Content-Type'));
+        self::assertStringStartsWith('attachment', $archive->header('Content-Disposition') ?? '');
+        self::assertNotNull($archive->file);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($archive->file->path));
+        $names = [];
+        for ($index = 0; $index < $zip->numFiles; ++$index) {
+            $names[] = $zip->getNameIndex($index);
+        }
+        $zip->close();
+        self::assertSame(['a.jpg', 'a (2).jpg'], $names);
+
+        self::assertSame(404, $this->content($path, 'photos=00000000-0000-4000-8000-0000000f0f0f', $this->token)->status);
+        self::assertSame(400, $this->content($path, 'photos=', $this->token)->status);
+        self::assertSame(401, $this->content($path, 'photos='.$first['id'])->status);
+    }
+
     public function testRefusalsCarryTheirCode(): void
     {
         $event = $this->createEvent('Antrittskneipe');

@@ -12,6 +12,7 @@ use Kcms\Features\Photos\Domain\Extensions\EventDirectory;
 use Kcms\Features\Photos\Domain\Extensions\PersonNames;
 use Kcms\Features\Photos\Domain\Internal\AddPhotoFailure;
 use Kcms\Features\Photos\Domain\Internal\AlbumContentFailure;
+use Kcms\Features\Photos\Domain\Internal\ArchiveFailure as ServiceArchiveFailure;
 use Kcms\Features\Photos\Domain\Internal\Assembly\PhotosAssembly;
 use Kcms\Features\Photos\Domain\Internal\CountAlbumsFailure;
 use Kcms\Features\Photos\Domain\Internal\PhotoLibrary;
@@ -35,6 +36,12 @@ use Psr\Log\LoggerInterface;
  */
 final class PhotosFacade
 {
+    /**
+     * The most photos one archive holds: their IDs travel in the address,
+     * which servers cut off at about 8 KB.
+     */
+    public const int MAX_ARCHIVE = 150;
+
     private ?PhotosAssembly $assembly = null;
 
     public function __construct(
@@ -322,6 +329,48 @@ final class PhotosFacade
 
         // The bytes behind an ID and size never change.
         return new PhotoDownload($library->path($photo->id, $imageSize), $photo->id.'-'.$size->value);
+    }
+
+    /**
+     * The originals of photos of the event's album in one ZIP archive, at
+     * most 150 (ADR 041, ADR 048).
+     *
+     * @param list<string> $photoIds
+     */
+    #[\NoDiscard]
+    public function archive(string $eventId, array $photoIds): ArchiveFailure|PhotoArchive
+    {
+        $denied = $this->security->require(PhotosPermission::View);
+        if (null !== $denied) {
+            return new ArchiveDenied($denied->principalIsAnonymous);
+        }
+        if ([] === $photoIds || count($photoIds) > self::MAX_ARCHIVE) {
+            return ArchiveRefused::TooManyPhotos;
+        }
+        $library = $this->library();
+        $event = $library->visibleEvent($eventId);
+        if ($event instanceof VisibleEventFailure) {
+            return match ($event) {
+                VisibleEventFailure::UnknownEvent => ArchiveRefused::UnknownEvent,
+                VisibleEventFailure::EventsUnavailable => ArchiveRefused::EventsUnavailable,
+            };
+        }
+        $photos = $library->photosOf($event->id);
+        if ($photos instanceof PhotosOfFailure) {
+            return ArchiveRefused::DatabaseFailed;
+        }
+        $chosen = self::chosen($photos, $photoIds);
+        if (null === $chosen) {
+            return ArchiveRefused::UnknownPhoto;
+        }
+        $path = $library->archive($chosen);
+        if ($path instanceof ServiceArchiveFailure) {
+            return ArchiveRefused::StorageFailed;
+        }
+        $ids = $photoIds;
+        sort($ids);
+
+        return new PhotoArchive($path, hash('sha256', implode(',', $ids)));
     }
 
     private function albumView(DirectoryEvent $event, AlbumContent $content): AlbumView

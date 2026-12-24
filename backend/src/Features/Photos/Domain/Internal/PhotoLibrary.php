@@ -14,6 +14,7 @@ use Kcms\Features\Photos\Domain\Model\AlbumCount;
 use Kcms\Features\Photos\Domain\Model\ImageSize;
 use Kcms\Features\Photos\Domain\Model\Photo;
 use Kcms\Features\Photos\Domain\Ports\AlbumCountsFailure;
+use Kcms\Features\Photos\Domain\Ports\ArchivePhotosFailure;
 use Kcms\Features\Photos\Domain\Ports\PhotoByIdFailure;
 use Kcms\Features\Photos\Domain\Ports\PhotoFiles;
 use Kcms\Features\Photos\Domain\Ports\PhotosOfEventFailure;
@@ -209,6 +210,33 @@ final readonly class PhotoLibrary
         }
 
         return null;
+    }
+
+    /**
+     * A ZIP archive with the originals of the photos, each under its
+     * name as a JPEG; a name that repeats gets a number, such as
+     * "IMG_2041 (2).jpg".
+     *
+     * @param list<Photo> $photos
+     */
+    #[\NoDiscard]
+    public function archive(array $photos): ArchiveFailure|string
+    {
+        $names = [];
+        $taken = [];
+        foreach ($photos as $photo) {
+            $base = preg_replace('/\.[^.\/]*$/', '', $photo->originalName) ?? '';
+            $base = '' === $base ? 'Foto' : str_replace(['/', '\\'], '_', $base);
+            $name = $base.'.jpg';
+            for ($number = 2; isset($taken[mb_strtolower($name)]); ++$number) {
+                $name = sprintf('%s (%d).jpg', $base, $number);
+            }
+            $taken[mb_strtolower($name)] = true;
+            $names[$photo->id] = $name;
+        }
+        $path = $this->files->archive($names);
+
+        return $path instanceof ArchivePhotosFailure ? ArchiveFailure::StorageFailed : $path;
     }
 
     public function path(string $id, ImageSize $size): string
