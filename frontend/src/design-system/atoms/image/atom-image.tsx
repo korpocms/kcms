@@ -8,13 +8,16 @@ import type { ImageFitRole } from "./roles/image-fit-role.ts";
  * (contain). alt describes it for assistive technology; an empty alt
  * marks a decorative picture whose meaning stands next to it. With
  * onPress the picture is a button that alt names, such as one that opens
- * a photo large. It loads only when it comes near the screen.
+ * a photo large; with isTabStop false, Tab skips it, such as in a grid
+ * whose arrow keys move between the pictures. It loads only when it
+ * comes near the screen.
  */
 export function AtomImage(props: {
   src: string;
   alt: string;
   fit?: ImageFitRole;
   onPress?: () => void;
+  isTabStop?: boolean;
 }): ReactElement {
   const picture = (
     <img
@@ -28,7 +31,12 @@ export function AtomImage(props: {
   return props.onPress === undefined ? (
     picture
   ) : (
-    <Button className={button} aria-label={props.alt} onPress={props.onPress}>
+    <Button
+      className={button}
+      aria-label={props.alt}
+      onPress={props.onPress}
+      excludeFromTabOrder={props.isTabStop === false}
+    >
       {picture}
     </Button>
   );

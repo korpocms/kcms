@@ -32,7 +32,9 @@ export const button = style({
   selectors: {
     "&[data-focus-visible]": {
       outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
-      outlineOffset: `calc(-1 * ${vars.focus.width})`,
+      // Inside the box, apart from its edge, so it stays distinct from
+      // a frame around the picture, such as the one of a selected tile.
+      outlineOffset: `calc(-3 * ${vars.focus.width})`,
     },
   },
 });

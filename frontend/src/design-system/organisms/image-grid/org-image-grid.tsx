@@ -1,4 +1,10 @@
-import type { ReactElement, ReactNode } from "react";
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import { CheckboxField, CheckboxGroup } from "react-aria-components";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
@@ -53,6 +59,10 @@ const placeholders = [0, 1, 2, 3, 4, 5] as const;
  * checkbox; the selected ones are framed. With loadingLabel, placeholder
  * tiles stand in for the pictures and read the label to assistive
  * technology.
+ *
+ * The grid is one stop of the Tab key: the arrow keys, Home, and End move
+ * between the pictures, Enter opens one, and Space selects it.
+ * keyboardHint says so to assistive technology.
  */
 export function OrgImageGrid(props: {
   label: string;
@@ -64,7 +74,10 @@ export function OrgImageGrid(props: {
     readonly onChange: (ids: readonly string[]) => void;
   };
   loadingLabel?: string;
+  keyboardHint?: string;
 }): ReactElement {
+  const container = useRef<HTMLDivElement>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   if (props.loadingLabel !== undefined) {
     return (
       <ul className={tiles} aria-label={props.label} aria-busy="true">
@@ -83,20 +96,91 @@ export function OrgImageGrid(props: {
   if (shown.length === 0) {
     return <AtomText text={props.emptyText} font="body" color="muted" />;
   }
+  const images = shown.flatMap((entry) => entry.images);
+  const ids = images.map((image) => image.id);
+  const current =
+    activeId !== null && ids.includes(activeId) ? activeId : ids[0];
+  const selection = props.selection;
+  const moveTo = (index: number) => {
+    const id = ids[Math.max(0, Math.min(ids.length - 1, index))];
+    if (id === undefined) {
+      return;
+    }
+    setActiveId(id);
+    container.current
+      ?.querySelector<HTMLElement>(`[data-image="${CSS.escape(id)}"] button`)
+      ?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tile =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-image]")
+        : null;
+    const id = tile?.dataset.image;
+    if (tile == null || id === undefined) {
+      return;
+    }
+    const index = ids.indexOf(id);
+    const moves: Record<string, number> = {
+      ArrowRight: index + 1,
+      ArrowLeft: index - 1,
+      ArrowDown: index + columnsOf(tile),
+      ArrowUp: index - columnsOf(tile),
+      Home: 0,
+      End: ids.length - 1,
+    };
+    const target = moves[event.key];
+    if (target !== undefined) {
+      event.preventDefault();
+      moveTo(target);
+      return;
+    }
+    const image = images[index];
+    if (
+      event.key === " " &&
+      selection !== undefined &&
+      image?.selectLabel !== undefined
+    ) {
+      // Space selects; without this, the picture's button would open it.
+      event.preventDefault();
+      event.stopPropagation();
+      selection.onChange(
+        selection.selectedIds.includes(id)
+          ? selection.selectedIds.filter((selected) => selected !== id)
+          : [...selection.selectedIds, id],
+      );
+    }
+  };
   const content = (
-    <div className={grid}>
+    // The arrow keys move between the buttons of the tiles below.
+    // biome-ignore lint/a11y/noStaticElementInteractions: handles keys of its buttons
+    <div
+      ref={container}
+      className={grid}
+      onKeyDownCapture={onKeyDown}
+      onFocus={(event) => {
+        const id =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>("[data-image]")?.dataset.image
+            : undefined;
+        if (id !== undefined) {
+          setActiveId(id);
+        }
+      }}
+      aria-description={props.keyboardHint}
+    >
       {shown.map((entry) => (
         <Group
           key={entry.id}
           group={entry}
           label={props.label}
           onOpen={props.onOpen}
-          isSelectable={props.selection !== undefined}
+          isSelectable={selection !== undefined}
+          activeId={current}
         />
       ))}
     </div>
   );
-  const selection = props.selection;
   return selection === undefined ? (
     content
   ) : (
@@ -115,6 +199,7 @@ function Group(props: {
   label: string;
   onOpen: (id: string) => void;
   isSelectable: boolean;
+  activeId: string | undefined;
 }): ReactElement {
   const title = props.group.title;
   return (
@@ -128,11 +213,12 @@ function Group(props: {
       )}
       <ul className={tiles} aria-label={title ?? props.label}>
         {props.group.images.map((image) => (
-          <li key={image.id} className={tile}>
+          <li key={image.id} className={tile} data-image={image.id}>
             <AtomImage
               src={image.src}
               alt={image.openLabel}
               onPress={() => props.onOpen(image.id)}
+              isTabStop={image.id === props.activeId}
             />
             {image.badge !== undefined && (
               <div className={badge}>
@@ -156,9 +242,22 @@ function Group(props: {
 function SelectBox(props: { id: string; label: string }): ReactNode {
   return (
     <div className={select}>
-      <CheckboxField value={props.id}>
+      <CheckboxField value={props.id} excludeFromTabOrder>
         <AtomCheckbox label={props.label} isLabelHidden />
       </CheckboxField>
     </div>
+  );
+}
+
+/**
+ * How many tiles a row of the tile's group holds, so the arrow keys up and
+ * down move by a whole row.
+ */
+function columnsOf(tile: HTMLElement): number {
+  const tiles = [...(tile.parentElement?.children ?? [])];
+  const top = tiles[0]?.getBoundingClientRect().top;
+  return Math.max(
+    1,
+    tiles.filter((entry) => entry.getBoundingClientRect().top === top).length,
   );
 }

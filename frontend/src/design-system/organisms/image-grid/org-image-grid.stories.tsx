@@ -123,3 +123,40 @@ export const Loading: Story = {
     await expect(canvas.getAllByText("Fotos werden geladen")).toHaveLength(2);
   },
 };
+
+/**
+ * One stop of the Tab key: the arrow keys move between the pictures and
+ * Space selects the one in focus.
+ */
+export const Keyboard: Story = {
+  args: {
+    keyboardHint: "Pfeiltasten wechseln das Foto, Leertaste wählt es aus.",
+  },
+  render: function Render(args) {
+    const [selected, setSelected] = useState<readonly string[]>([]);
+    return (
+      <OrgImageGrid
+        {...args}
+        selection={{ selectedIds: selected, onChange: setSelected }}
+      />
+    );
+  },
+  play: async ({ canvas }) => {
+    const [first] = canvas.getAllByRole("button", {
+      name: "IMG_2041.jpg groß ansehen",
+    });
+    await userEvent.click(first);
+    first.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const [second] = canvas.getAllByRole("button", {
+      name: "IMG_2042.jpg groß ansehen",
+    });
+    await expect(second).toHaveFocus();
+    await userEvent.keyboard(" ");
+    const [checkbox] = canvas.getAllByRole("checkbox", {
+      name: "IMG_2042.jpg auswählen",
+    });
+    await expect(checkbox).toBeChecked();
+    await expect(first).toHaveAttribute("tabindex", "-1");
+  },
+};
