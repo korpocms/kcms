@@ -65,7 +65,14 @@ export const besideSearch = style({
   marginBlockStart: `calc(${vars.font.size.label} * ${vars.font.lineHeight.label} + ${vars.space.stack.regular})`,
 });
 
-// Keeps the action bar in sight at the bottom of the screen while the
+// With an action bar the page fills the screen below what the frame
+// keeps at the top, less the frame's padding and edge, so the bar sits at
+// the bottom of the screen also below a short list.
+export const pageWithActionBar = style({
+  minBlockSize: `calc(${vars.size.page.minHeight} - ${stickyTop} - 2 * ${vars.space.screen.regular} - ${vars.border.width.regular})`,
+});
+
+// Keeps the action bar at the bottom of the screen, also while the
 // content scrolls beneath it, so actions on records chosen far down the
 // page stay in reach.
 export const actionBar = style({
@@ -74,4 +81,5 @@ export const actionBar = style({
   zIndex: 1,
   alignSelf: "center",
   maxWidth: "100%",
+  marginBlockStart: "auto",
 });

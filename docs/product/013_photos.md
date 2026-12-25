@@ -90,8 +90,8 @@ checkbox and pressing a photo selects or deselects it instead of
 opening it. In its place the header then offers "Alle auswählen", for
 every photo the filter shows, and "Fertig", which ends selection mode
 and clears the selection. As in most photo and file apps, a bar floats
-at the bottom of the screen while selecting, so its actions stay in
-reach however far down the album the selected photos are. Until a photo
+at the bottom of the screen while selecting, also below a short album,
+so its actions stay in reach however far down the selected photos are. Until a photo
 is selected, it says "Noch kein Foto ausgewählt"; then it shows how
 many are selected and what can be done with them: "Herunterladen"
 saves their originals as one ZIP file, at most 150 at a time;

@@ -181,21 +181,16 @@ export function SelectionToggle(props: ChangesProps): ReactNode {
 }
 
 /**
- * While selecting, the floating bar of what the selected rows can do
- * together: move or delete for good.
+ * The floating bar of the selection mode: what the selected rows can do
+ * together, move or delete for good.
  */
 export function SelectionBar(props: ChangesProps): ReactNode {
   const messages = useMessages(entryChangesMessages).selection;
-  switch (props.state.isSelecting) {
-    case false:
-      return undefined;
-    case true:
-      return (
-        <OrgActionBar label={messages.label}>
-          {selectedActions(props, messages)}
-        </OrgActionBar>
-      );
-  }
+  return (
+    <OrgActionBar label={messages.label}>
+      {selectedActions(props, messages)}
+    </OrgActionBar>
+  );
 }
 
 function selectedActions(

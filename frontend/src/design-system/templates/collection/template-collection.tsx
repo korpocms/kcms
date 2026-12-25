@@ -5,6 +5,7 @@ import {
   content,
   list,
   page,
+  pageWithActionBar,
   search,
   stickyToolbar,
   toolbar,
@@ -20,7 +21,8 @@ import {
  * With isToolbarSticky the toolbar stays at the top of the screen while
  * the content scrolls, such as above a list that grows without end.
  * actionBar, such as the actions on the selected records, floats at the
- * bottom of the screen above the content while it scrolls. overlays,
+ * bottom of the screen, also below a short list, and above the content
+ * while it scrolls. overlays,
  * such as a side panel, dialogs, and toasts, render after the page.
  */
 export function TemplateCollection(props: {
@@ -34,7 +36,9 @@ export function TemplateCollection(props: {
   overlays?: ReactNode;
 }): ReactElement {
   return (
-    <div className={page}>
+    <div
+      className={`${page} ${props.actionBar === undefined ? "" : pageWithActionBar}`}
+    >
       {props.header}
       <div className={list}>
         {(props.toolbar !== undefined || props.toolbarSearch !== undefined) && (

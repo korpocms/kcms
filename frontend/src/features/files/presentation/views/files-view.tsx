@@ -1128,7 +1128,12 @@ function selectionBar(
     case "read":
       return undefined;
     case "write":
-      return <SelectionBar {...changes} />;
+      switch (changes.state.isSelecting) {
+        case false:
+          return undefined;
+        case true:
+          return <SelectionBar {...changes} />;
+      }
   }
 }
 
