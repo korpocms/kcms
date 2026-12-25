@@ -143,8 +143,8 @@ may not change.
 ### A read-only directory says so
 
 In a directory the member may only read, "Auswählen", "Neuer Ordner",
-and "Hochladen" are left out, and a hint with a lock says "Nur Lesezugriff. Hochladen und Ändern ist hier nicht
-möglich."
+and "Hochladen" are left out, and a hint with a lock says "Nur
+Lesezugriff. Hochladen und Ändern ist hier nicht möglich."
 
 ### Files are uploaded by dropping them
 

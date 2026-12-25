@@ -1171,12 +1171,19 @@ function writeControls(
   }
 }
 
+// "Fertig" stays while selecting, also once the last rows are deleted or
+// moved away, so the selection mode can always be left.
 function selectionToggle(hasRows: boolean, changes: ChangesProps): ReactNode {
-  switch (hasRows) {
-    case false:
-      return null;
+  switch (changes.state.isSelecting) {
     case true:
       return <SelectionToggle {...changes} />;
+    case false:
+      switch (hasRows) {
+        case false:
+          return null;
+        case true:
+          return <SelectionToggle {...changes} />;
+      }
   }
 }
 

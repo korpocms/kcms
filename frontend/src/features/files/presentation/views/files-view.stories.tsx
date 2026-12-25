@@ -437,6 +437,26 @@ export const EmptyFolder = meta.story({
   },
 });
 
+/** Selecting after the last entries were moved away: "Fertig" stays. */
+export const SelectingEmptiedFolder = meta.story({
+  args: {
+    state: {
+      ...directory,
+      page: { ...directoryPage, list: "empty", rows: [] },
+    },
+    changes: changing({
+      selected: [],
+      isSelecting: true,
+      dialog: { kind: "none" },
+    }),
+  },
+  play: async ({ args, canvas }) => {
+    const [done] = canvas.getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done as HTMLElement);
+    await expect(args.changes.onStopSelecting).toHaveBeenCalled();
+  },
+});
+
 export const EmptyReadOnlyFolder = meta.story({
   args: {
     state: {
