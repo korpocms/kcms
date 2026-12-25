@@ -54,7 +54,6 @@ export const photosMessages = defineCatalog({
         "Diese Veranstaltung gibt es nicht, oder du darfst sie nicht sehen.",
       internal: "Intern",
       public: "Öffentlich",
-      internalBadge: "intern",
       publicBadge: "öffentlich",
       ownBadge: "von mir",
       mine: "Von mir",

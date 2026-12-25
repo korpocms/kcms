@@ -128,6 +128,7 @@ export const Grouped = meta.story({
     ).toHaveLength(2);
     await expect(canvas.getAllByText("öffentlich")).not.toHaveLength(0);
     await expect(canvas.getAllByText("von mir")).toHaveLength(6);
+    await expect(canvas.queryAllByText("intern")).toEqual([]);
     const [open] = canvas.getAllByRole("button", {
       name: "IMG_2043.jpg groß ansehen",
     });

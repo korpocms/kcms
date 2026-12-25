@@ -212,9 +212,10 @@ type Props = {
 
 /**
  * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
- * default, each marked when the user uploaded it. The header offers the filter of every list, "Auswählen" for a
- * selection mode with checkboxes and a floating bar of what the selected
- * photos allow, and "Hochladen" for those who may upload, who may also
+ * default, with the public ones and the user's own marked. The header
+ * offers the filter of every list, "Auswählen" for a selection mode
+ * with checkboxes and a floating bar of what the selected photos allow,
+ * and "Hochladen" for those who may upload, who may also
  * drop photos anywhere on the album. Each photo opens large on its own.
  */
 export function AlbumView(props: Props): ReactElement {
@@ -814,40 +815,47 @@ function image(photo: PhotoRow, messages: Messages): ImageGridImage {
   };
 }
 
+// Photos are internal unless made public, so only public ones are marked.
 function badges(
   photo: PhotoRow,
   messages: Messages,
 ): readonly ImageGridBadge[] {
-  const visibility = visibilityBadge(photo.visibility, messages);
-  switch (photo.uploader.kind) {
-    case "me":
-      return [
-        visibility,
-        { label: messages.album.ownBadge, glyph: glyphs.user, tone: "neutral" },
-      ];
-    case "person":
-    case "unknown":
-      return [visibility];
-  }
+  return [
+    ...visibilityBadge(photo.visibility, messages),
+    ...ownBadge(photo.uploader, messages),
+  ];
 }
 
 function visibilityBadge(
   visibility: Visibility,
   messages: Messages,
-): ImageGridBadge {
+): readonly ImageGridBadge[] {
   switch (visibility) {
     case "internal":
-      return {
-        label: messages.album.internalBadge,
-        glyph: glyphs.lock,
-        tone: "neutral",
-      };
+      return [];
     case "public":
-      return {
-        label: messages.album.publicBadge,
-        glyph: glyphs.globe,
-        tone: "primary",
-      };
+      return [
+        {
+          label: messages.album.publicBadge,
+          glyph: glyphs.globe,
+          tone: "primary",
+        },
+      ];
+  }
+}
+
+function ownBadge(
+  uploader: Uploader,
+  messages: Messages,
+): readonly ImageGridBadge[] {
+  switch (uploader.kind) {
+    case "me":
+      return [
+        { label: messages.album.ownBadge, glyph: glyphs.user, tone: "neutral" },
+      ];
+    case "person":
+    case "unknown":
+      return [];
   }
 }
 

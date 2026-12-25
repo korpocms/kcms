@@ -57,11 +57,11 @@ they were taken. A filter, as everywhere in KCMS, shows Intern and
 photos to the album, it also shows "Hochgeladen von" with each of them,
 "Von mir" first, all checked by default, and groups by person too. It
 groups by Sichtbarkeit or not at all; grouped by Sichtbarkeit is the
-default. Each photo carries its Sichtbarkeit as a
-badge with an icon: a lock with "intern", a globe with "öffentlich".
-The user's own photos carry a second badge, a person with "von mir".
+default. Photos are internal unless made public, so only public photos
+carry a badge for their Sichtbarkeit: a globe with "öffentlich". The
+user's own photos carry a badge with a person and "von mir".
 Choosing a photo opens it large, with arrows to the previous and next
-photo, its Sichtbarkeit, the day it was taken, and who uploaded it,
+photo, the same badges, the day it was taken, and who uploaded it,
 with a way to download it.
 
 ### Photos are uploaded into an album
