@@ -442,6 +442,10 @@ function header(
       name={state.name}
       nickname={optional(state.nickname)}
       pictureUrl={optional(state.picture)}
+      pictureViewer={{
+        openLabel: messages.showPhoto,
+        closeLabel: messages.closePhoto,
+      }}
       badges={[...state.badges, ...birthdayBadge(state.birthday, messages)]}
       links={[
         ...link(state.email, messages.writeEmail, MAILTO),

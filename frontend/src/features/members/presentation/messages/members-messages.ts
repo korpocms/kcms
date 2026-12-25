@@ -48,6 +48,8 @@ export const membersMessages = defineCatalog({
       callPhone: "Anrufen",
       share: "Teilen",
       changePhoto: "Foto ändern",
+      showPhoto: "Foto groß anzeigen",
+      closePhoto: "Schließen",
       photoTitle: "Foto ändern",
       photoHint:
         "Wähle ein Foto vom Gerät. Es wird vor dem Hochladen verkleinert.",

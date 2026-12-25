@@ -52,3 +52,10 @@ export const actions = style({
   flexWrap: "wrap",
   gap: vars.space.stack.regular,
 });
+
+// The photo takes the room the modal leaves between its header and footer.
+export const large = style({
+  display: "flex",
+  blockSize: "100%",
+  minBlockSize: 0,
+});

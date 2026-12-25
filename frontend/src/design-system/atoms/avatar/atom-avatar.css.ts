@@ -48,3 +48,17 @@ export const sizes = styleVariants({
     "@supports": { "(corner-shape: squircle)": { borderRadius: 0 } },
   },
 });
+
+// Takes the avatar's size and shape, so the focus ring follows its corners.
+export const button = style({
+  padding: 0,
+  border: "none",
+  cursor: "pointer",
+  outline: "none",
+  selectors: {
+    "&[data-focus-visible]": {
+      outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
+      outlineOffset: vars.focus.offset,
+    },
+  },
+});

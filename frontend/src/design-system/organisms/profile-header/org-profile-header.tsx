@@ -1,9 +1,11 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { AtomAvatar } from "../../atoms/avatar/atom-avatar.tsx";
 import { AtomBadge } from "../../atoms/badge/atom-badge.tsx";
 import type { BadgeToneRole } from "../../atoms/badge/roles/badge-tone-role.ts";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
+import { AtomModal } from "../../atoms/modal/atom-modal.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import {
   actions,
@@ -11,6 +13,7 @@ import {
   card,
   frame,
   identity,
+  large,
   picture,
   share,
 } from "./org-profile-header.css.ts";
@@ -19,7 +22,8 @@ import {
  * The top of a page about one person: a large picture, or the initials
  * without one, the name as the page's only first-level heading, an
  * optional nickname, badges such as offices, links that leave the page,
- * such as writing an e-mail. pictureAction, such as changing the photo,
+ * such as writing an e-mail. With pictureViewer, pressing the picture
+ * opens it large, titled with the name. pictureAction, such as changing the photo,
  * sits below the picture; shareAction in the card's top end corner;
  * backAction, such as returning to a list, above the card.
  */
@@ -29,10 +33,13 @@ export function OrgProfileHeader(props: {
   pictureUrl?: string;
   badges: readonly { readonly label: string; readonly tone: BadgeToneRole }[];
   links: readonly { readonly label: string; readonly href: string }[];
+  pictureViewer?: { openLabel: string; closeLabel: string };
   pictureAction?: { label: string; onPress: () => void };
   backAction?: { label: string; onPress: () => void };
   shareAction?: { label: string; onPress: () => void };
 }): ReactElement {
+  const [isViewing, setViewing] = useState(false);
+  const viewer = props.pictureViewer;
   return (
     <div className={frame}>
       {props.backAction !== undefined && (
@@ -48,6 +55,11 @@ export function OrgProfileHeader(props: {
             name={props.name}
             pictureUrl={props.pictureUrl}
             size="l"
+            press={
+              viewer === undefined
+                ? undefined
+                : { label: viewer.openLabel, onPress: () => setViewing(true) }
+            }
           />
           {props.pictureAction !== undefined && (
             <AtomButton
@@ -101,6 +113,25 @@ export function OrgProfileHeader(props: {
           </div>
         )}
       </div>
+      {viewer !== undefined && props.pictureUrl !== undefined && (
+        <AtomModal
+          isOpen={isViewing}
+          title={props.name}
+          presentation="media"
+          onClose={() => setViewing(false)}
+          footer={
+            <AtomButton
+              label={viewer.closeLabel}
+              appearance="primary"
+              onPress={() => setViewing(false)}
+            />
+          }
+        >
+          <div className={large}>
+            <AtomImage src={props.pictureUrl} alt={props.name} fit="contain" />
+          </div>
+        </AtomModal>
+      )}
     </div>
   );
 }
