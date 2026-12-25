@@ -147,7 +147,8 @@ final readonly class DatabaseSnapshot
                     }
                     // The database computes generated columns and refuses
                     // values for them, so the rows leave them out.
-                    if (!str_contains(strtoupper((string) ($column['Extra'] ?? '')), 'GENERATED')) {
+                    $extra = $column['Extra'] ?? '';
+                    if (!is_string($extra) || !str_contains(strtoupper($extra), 'GENERATED')) {
                         $columns[] = $column['Field'];
                     }
                 }
