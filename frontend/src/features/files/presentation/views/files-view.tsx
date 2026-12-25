@@ -23,6 +23,7 @@ import type {
   TableRow,
 } from "../../../../design-system/atoms/table/atom-table.tsx";
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import { AtomUploadButton } from "../../../../design-system/atoms/upload-button/atom-upload-button.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import {
@@ -49,7 +50,8 @@ import {
 import {
   ChangeDialog,
   type ChangesProps,
-  SelectionToolbar,
+  SelectionBar,
+  SelectionToggle,
 } from "./entry-changes";
 
 /**
@@ -428,29 +430,34 @@ export function FilesView(props: Props): ReactElement {
                 label: messages.path,
                 items: crumbs(props.state.home, page, messages),
               }}
-              secondaryActions={[
-                {
-                  label: messages.info,
-                  onPress: () =>
-                    props.onShowInfo({
-                      id: page.id,
-                      name: page.name,
-                      parent: page.parent,
-                    }),
-                },
-              ]}
+              controls={
+                <>
+                  <AtomButton
+                    label={messages.info}
+                    appearance="secondary"
+                    onPress={() =>
+                      props.onShowInfo({
+                        id: page.id,
+                        name: page.name,
+                        parent: page.parent,
+                      })
+                    }
+                  />
+                  {whileListing(
+                    props.state.results,
+                    () => writeControls(page, props, messages),
+                    () => null,
+                  )}
+                </>
+              }
             />
           }
-          toolbar={
-            <>
-              {searchBar(props, messages)}
-              {whileListing(
-                props.state.results,
-                () => selectionToolbar(page.access, props.changes),
-                () => undefined,
-              )}
-            </>
-          }
+          toolbar={searchBar(props, messages)}
+          actionBar={whileListing(
+            props.state.results,
+            () => selectionBar(page.access, props.changes),
+            () => undefined,
+          )}
           content={
             <>
               {whileListing(
@@ -464,13 +471,8 @@ export function FilesView(props: Props): ReactElement {
                     disabledHint={messages.directory.readOnly}
                     uploadsLabel={messages.upload.list}
                     state={dropZoneState(page.access)}
+                    isButtonElsewhere
                     onAdd={props.onUpload}
-                    actions={[
-                      {
-                        label: messages.directory.create,
-                        onPress: props.onCreate,
-                      },
-                    ]}
                     uploads={page.uploads.map((upload) =>
                       uploadEntry(upload, limit, messages),
                     )}
@@ -545,8 +547,7 @@ function table(
           direction: sort.direction,
         })
       }
-      onRowAction={(id) => rowAction(rows, id, props)}
-      {...selection(access, props.changes)}
+      {...selection(access, rows, props)}
     />
   );
 }
@@ -1086,29 +1087,40 @@ function writeActions(
 }
 
 /**
- * The rows a writer may select, to move or delete them together.
+ * Pressing a row opens it, except in the selection mode of a writer,
+ * where it selects or deselects the row instead, to move or delete the
+ * selected rows together.
  */
 function selection(
   access: "write" | "read",
-  changes: ChangesProps,
+  rows: readonly FileRowItem[],
+  props: Props,
 ): {
   selection?: "multiple";
   selected?: readonly string[];
   onSelectionChange?: (ids: readonly string[]) => void;
+  onRowAction?: (id: string) => void;
 } {
+  const changes = props.changes;
+  const open = { onRowAction: (id: string) => rowAction(rows, id, props) };
   switch (access) {
     case "read":
-      return {};
+      return open;
     case "write":
-      return {
-        selection: "multiple",
-        selected: changes.state.selected,
-        onSelectionChange: changes.onSelectionChange,
-      };
+      switch (changes.state.isSelecting) {
+        case false:
+          return open;
+        case true:
+          return {
+            selection: "multiple",
+            selected: changes.state.selected,
+            onSelectionChange: changes.onSelectionChange,
+          };
+      }
   }
 }
 
-function selectionToolbar(
+function selectionBar(
   access: "write" | "read",
   changes: ChangesProps,
 ): ReactNode {
@@ -1116,12 +1128,50 @@ function selectionToolbar(
     case "read":
       return undefined;
     case "write":
-      switch (changes.state.toolbar) {
-        case "hidden":
-          return undefined;
-        case "shown":
-          return <SelectionToolbar {...changes} />;
-      }
+      return <SelectionBar {...changes} />;
+  }
+}
+
+/**
+ * For writers: "Auswählen" once the directory has entries, "Neuer
+ * Ordner", and "Hochladen".
+ */
+function writeControls(
+  page: Extract<FilesState["page"], { kind: "directory" }>,
+  props: Props,
+  messages: Messages,
+): ReactNode {
+  switch (page.access) {
+    case "read":
+      return null;
+    case "write":
+      return (
+        <>
+          {selectionToggle(page.rows.length > 0, props.changes)}
+          <AtomButton
+            label={messages.directory.create}
+            appearance="secondary"
+            onPress={props.onCreate}
+          />
+          <AtomUploadButton
+            label={messages.upload.button}
+            onSelect={props.onUpload}
+            accept="any"
+            appearance="primary"
+            isMultiple={true}
+            state="enabled"
+          />
+        </>
+      );
+  }
+}
+
+function selectionToggle(hasRows: boolean, changes: ChangesProps): ReactNode {
+  switch (hasRows) {
+    case false:
+      return null;
+    case true:
+      return <SelectionToggle {...changes} />;
   }
 }
 

@@ -148,13 +148,15 @@ function searching(
 
 const noChanges: ChangesState = {
   selected: [],
-  toolbar: "hidden",
+  isSelecting: false,
   dialog: { kind: "none" },
 };
 
 const changes: ChangesProps = {
   state: noChanges,
   onSelectionChange: fn(),
+  onStartSelecting: fn(),
+  onStopSelecting: fn(),
   onRename: fn(),
   onMove: fn(),
   onDelete: fn(),
@@ -212,6 +214,10 @@ const meta = preview.meta({
 
 export const Directory = meta.story({
   play: async ({ args, canvas }) => {
+    await expect(canvas.queryAllByRole("checkbox")).toEqual([]);
+    const [start] = canvas.getAllByRole("button", { name: "Auswählen" });
+    await userEvent.click(start as HTMLElement);
+    await expect(args.changes.onStartSelecting).toHaveBeenCalled();
     const [trail] = canvas.getAllByRole("list", { name: "Pfad" });
     await expect(
       within(trail).getByRole("link", { name: "Dateiablage" }),
@@ -285,7 +291,7 @@ export const Selection = meta.story({
   args: {
     changes: changing({
       selected: ["f-1", "f-3"],
-      toolbar: "shown",
+      isSelecting: true,
       dialog: { kind: "none" },
     }),
   },
@@ -299,9 +305,26 @@ export const Selection = meta.story({
     });
     await userEvent.click(remove as HTMLElement);
     await expect(args.changes.onDelete).toHaveBeenCalledWith(["f-1", "f-3"]);
-    const [clear] = canvas.getAllByRole("button", { name: "Auswahl aufheben" });
-    await userEvent.click(clear as HTMLElement);
-    await expect(args.changes.onSelectionChange).toHaveBeenCalledWith([]);
+    const [done] = canvas.getAllByRole("button", { name: "Fertig" });
+    await userEvent.click(done as HTMLElement);
+    await expect(args.changes.onStopSelecting).toHaveBeenCalled();
+  },
+});
+
+/** After "Auswählen", before anything is selected. */
+export const Selecting = meta.story({
+  args: {
+    changes: changing({
+      selected: [],
+      isSelecting: true,
+      dialog: { kind: "none" },
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Noch nichts ausgewählt")[0],
+    ).toBeVisible();
+    await expect(canvas.getAllByRole("checkbox")).not.toHaveLength(0);
   },
 });
 
@@ -389,11 +412,8 @@ export const ReadOnly = meta.story({
       canvas.queryAllByRole("menuitem", { name: "Ersetzen …" }),
     ).toEqual([]);
     await userEvent.keyboard("{Escape}");
-    for (const control of [
-      ...canvas.getAllByRole("button", { name: "Neuer Ordner" }),
-      ...canvas.getAllByLabelText("Hochladen"),
-    ]) {
-      await expect(control).toBeDisabled();
+    for (const name of ["Neuer Ordner", "Hochladen", "Auswählen"]) {
+      await expect(canvas.queryAllByRole("button", { name })).toEqual([]);
     }
     await expect(
       canvas.getAllByText(

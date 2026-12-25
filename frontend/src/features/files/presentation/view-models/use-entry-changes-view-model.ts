@@ -64,6 +64,7 @@ export function useEntryChangesViewModel(
   const queryClient = useQueryClient();
   const listing = useQuery(listingQuery(facade, directoryId));
   const [selected, setSelected] = useState<readonly string[]>([]);
+  const [isSelecting, setSelecting] = useState(false);
   const [action, setAction] = useState<Action>(NONE);
   const entries = listing.data?.entries ?? [];
   const reload = () =>
@@ -245,10 +246,15 @@ export function useEntryChangesViewModel(
   return {
     state: {
       selected: present,
-      toolbar: present.length === 0 ? "hidden" : "shown",
+      isSelecting,
       dialog: state,
     },
     onSelectionChange: setSelected,
+    onStartSelecting: () => setSelecting(true),
+    onStopSelecting: () => {
+      setSelecting(false);
+      setSelected([]);
+    },
     onRename: (id) => {
       const entry = entries.find((candidate) => candidate.id === id);
       if (entry !== undefined) {

@@ -117,9 +117,10 @@ grants, so they can remove it.
 ### The page is a list with a path
 
 The page shows the current directory's name as heading, the path above
-it, and a table with a checkbox, Name, Geändert, Von, Größe, and a menu
-per row. The list can be sorted by each column. Above the table,
-"Ordnerinfo", "Neuer Ordner", and "Hochladen".
+it, and a table with Name, Geändert, Von, Größe, and a menu per row.
+The list can be sorted by each column. The header offers, top right as
+on every page, "Ordnerinfo" and, for writers, "Auswählen", "Neuer
+Ordner", and "Hochladen".
 
 - **Files**, for writers: "Im Browser öffnen" (only for PDF and
   images), "Herunterladen", "Umbenennen …", "Ersetzen …",
@@ -129,14 +130,20 @@ per row. The list can be sorted by each column. Above the table,
 - **Readers** get only opening and downloading, and "Ordnerinfo" for
   directories.
 
-Selecting rows shows "N ausgewählt", "Verschieben …",
-"Endgültig löschen …", and "Auswahl aufheben".
+Selecting works as in the photo albums (PRD 013): "Auswählen" turns on
+selection mode, in which each row has a checkbox, one checkbox in the
+heading selects all, and pressing a row selects it instead of opening
+it. "Fertig" in its place ends selection mode and clears the selection.
+A bar floats at the bottom of the screen while selecting, with "Noch
+nichts ausgewählt" or "N ausgewählt", "Verschieben …", and "Endgültig
+löschen …". Every row of a directory needs the same right, write access
+on that directory, so a selection never mixes rows the member may and
+may not change.
 
 ### A read-only directory says so
 
-In a directory the member may only read, "Neuer Ordner" and
-"Hochladen" are disabled, the checkboxes are hidden, and a hint with a
-lock says "Nur Lesezugriff. Hochladen und Ändern ist hier nicht
+In a directory the member may only read, "Auswählen", "Neuer Ordner",
+and "Hochladen" are left out, and a hint with a lock says "Nur Lesezugriff. Hochladen und Ändern ist hier nicht
 möglich."
 
 ### Files are uploaded by dropping them

@@ -7,10 +7,12 @@ export const entryChangesMessages = defineCatalog({
   "de-DE": {
     selection: {
       label: "Auswahl",
+      start: "Auswählen",
+      done: "Fertig",
+      none: "Noch nichts ausgewählt",
       count: (count: number) => `${count} ausgewählt`,
       move: "Verschieben …",
       delete: "Endgültig löschen …",
-      clear: "Auswahl aufheben",
     },
     cancel: "Abbrechen",
     loading: "Wird geladen …",

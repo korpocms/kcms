@@ -11,6 +11,7 @@ import { MolTextField } from "../../../../design-system/molecules/text-field/mol
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgNameList } from "../../../../design-system/organisms/name-list/org-name-list.tsx";
+import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { entryChangesMessages } from "../messages/entry-changes-messages";
 
 /**
@@ -87,15 +88,15 @@ export type MovePicker = {
 };
 
 /**
- * The selected rows, whether the toolbar of the selection shows, and the
- * dialog of a change: renaming one entry, moving the chosen ones, of
+ * The selected rows, whether the selection mode is on, and the dialog of
+ * a change: renaming one entry, moving the chosen ones, of
  * which what names one or counts them, or deleting them after the count
  * of what goes with them. submit is the state of the button that runs
  * the move or the deletion, disabled until it can.
  */
 export type ChangesState = {
   readonly selected: readonly string[];
-  readonly toolbar: "hidden" | "shown";
+  readonly isSelecting: boolean;
   readonly dialog:
     | { readonly kind: "none" }
     | {
@@ -135,6 +136,8 @@ export type ChangesState = {
 export type ChangesProps = {
   readonly state: ChangesState;
   readonly onSelectionChange: (ids: readonly string[]) => void;
+  readonly onStartSelecting: () => void;
+  readonly onStopSelecting: () => void;
   readonly onRename: (id: string) => void;
   readonly onMove: (ids: readonly string[]) => void;
   readonly onDelete: (ids: readonly string[]) => void;
@@ -152,16 +155,58 @@ type Messages = (typeof entryChangesMessages)["de-DE"];
 const CHOICES = { replace: "replace", keepBoth: "keepBoth" } as const;
 
 /**
- * What the selected rows can do together: move, delete for good, or be
- * deselected; nothing while none is selected.
+ * "Auswählen", which turns on the selection mode, or "Fertig", which
+ * turns it off and clears the selection.
  */
-export function SelectionToolbar(props: ChangesProps): ReactNode {
+export function SelectionToggle(props: ChangesProps): ReactNode {
   const messages = useMessages(entryChangesMessages).selection;
+  switch (props.state.isSelecting) {
+    case false:
+      return (
+        <AtomButton
+          label={messages.start}
+          appearance="secondary"
+          onPress={props.onStartSelecting}
+        />
+      );
+    case true:
+      return (
+        <AtomButton
+          label={messages.done}
+          appearance="secondary"
+          onPress={props.onStopSelecting}
+        />
+      );
+  }
+}
+
+/**
+ * While selecting, the floating bar of what the selected rows can do
+ * together: move or delete for good.
+ */
+export function SelectionBar(props: ChangesProps): ReactNode {
+  const messages = useMessages(entryChangesMessages).selection;
+  switch (props.state.isSelecting) {
+    case false:
+      return undefined;
+    case true:
+      return (
+        <OrgActionBar label={messages.label}>
+          {selectedActions(props, messages)}
+        </OrgActionBar>
+      );
+  }
+}
+
+function selectedActions(
+  props: ChangesProps,
+  messages: Messages["selection"],
+): ReactNode {
   const selected = props.state.selected;
-  switch (props.state.toolbar) {
-    case "hidden":
-      return null;
-    case "shown":
+  switch (selected.length > 0) {
+    case false:
+      return <AtomText text={messages.none} font="body" color="muted" />;
+    case true:
       return (
         <>
           <AtomText text={messages.count(selected.length)} font="label" />
@@ -174,11 +219,6 @@ export function SelectionToolbar(props: ChangesProps): ReactNode {
             label={messages.delete}
             appearance="danger"
             onPress={() => props.onDelete(selected)}
-          />
-          <AtomButton
-            label={messages.clear}
-            appearance="quiet"
-            onPress={() => props.onSelectionChange([])}
           />
         </>
       );

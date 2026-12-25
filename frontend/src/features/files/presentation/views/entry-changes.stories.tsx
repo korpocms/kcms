@@ -1,14 +1,10 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import {
-  ChangeDialog,
-  type ChangesState,
-  SelectionToolbar,
-} from "./entry-changes";
+import { ChangeDialog, type ChangesState, SelectionBar } from "./entry-changes";
 
 const none: ChangesState = {
   selected: [],
-  toolbar: "hidden",
+  isSelecting: false,
   dialog: { kind: "none" },
 };
 
@@ -23,6 +19,8 @@ const meta = preview.meta({
   args: {
     state: none,
     onSelectionChange: fn(),
+    onStartSelecting: fn(),
+    onStopSelecting: fn(),
     onRename: fn(),
     onMove: fn(),
     onDelete: fn(),
@@ -35,24 +33,34 @@ const meta = preview.meta({
   },
 });
 
-export const Toolbar = meta.story({
+/** The floating bar while selecting, with two entries selected. */
+export const Bar = meta.story({
   parameters: { overlay: false },
   args: {
     state: {
       selected: ["f-1", "f-3"],
-      toolbar: "shown",
+      isSelecting: true,
       dialog: { kind: "none" },
     },
   },
-  render: (args) => <SelectionToolbar {...args} />,
+  render: (args) => <SelectionBar {...args} />,
   play: async ({ args, canvas }) => {
     await expect(canvas.getAllByText("2 ausgewählt")[0]).toBeVisible();
     const [move] = canvas.getAllByRole("button", { name: "Verschieben …" });
     await userEvent.click(move as HTMLElement);
     await expect(args.onMove).toHaveBeenCalledWith(["f-1", "f-3"]);
-    const [clear] = canvas.getAllByRole("button", { name: "Auswahl aufheben" });
-    await userEvent.click(clear as HTMLElement);
-    await expect(args.onSelectionChange).toHaveBeenCalledWith([]);
+  },
+});
+
+/** The bar while selecting, before anything is selected. */
+export const BarEmpty = meta.story({
+  parameters: { overlay: false },
+  args: { state: { ...none, isSelecting: true } },
+  render: (args) => <SelectionBar {...args} />,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("Noch nichts ausgewählt")[0],
+    ).toBeVisible();
   },
 });
 
@@ -61,7 +69,7 @@ export const Rename = meta.story({
   args: {
     state: {
       selected: [],
-      toolbar: "hidden",
+      isSelecting: false,
       dialog: {
         kind: "rename",
         original: "Leergut",
@@ -90,7 +98,7 @@ export const Move = meta.story({
   args: {
     state: {
       selected: ["f-1", "f-3"],
-      toolbar: "shown",
+      isSelecting: true,
       dialog: {
         kind: "move",
         what: { count: 2, name: "Bierrechnung_Januar.pdf" },
@@ -148,7 +156,7 @@ export const MoveIntoItself = meta.story({
   args: {
     state: {
       selected: [],
-      toolbar: "hidden",
+      isSelecting: false,
       dialog: {
         kind: "move",
         what: { count: 1, name: "Leergut" },
@@ -187,7 +195,7 @@ export const Delete = meta.story({
   args: {
     state: {
       selected: [],
-      toolbar: "hidden",
+      isSelecting: false,
       dialog: {
         kind: "delete",
         preview: { kind: "loaded", files: 37, directories: 4 },
@@ -215,7 +223,7 @@ export const DeleteDuringBackup = meta.story({
   args: {
     state: {
       selected: [],
-      toolbar: "hidden",
+      isSelecting: false,
       dialog: {
         kind: "delete",
         preview: { kind: "loaded", files: 1, directories: 0 },
