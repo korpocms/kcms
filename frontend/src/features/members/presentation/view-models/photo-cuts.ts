@@ -84,6 +84,9 @@ function jpeg(
   if (context === null) {
     return null;
   }
+  // JPEG has no transparency, which would turn black.
+  context.fillStyle = "white";
+  context.fillRect(0, 0, width, height);
   draw(context, width, height);
   const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
   return dataUrl.slice(dataUrl.indexOf(",") + 1);

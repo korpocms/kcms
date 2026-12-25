@@ -21,6 +21,7 @@ const meta = {
     height: 200,
     crop: { x: 50, y: 0, size: 200 },
     hint: "Ziehe das Bild, um den Ausschnitt zu wählen. Zoome mit dem Regler.",
+    cropLabel: "Bildausschnitt",
     zoomLabel: "Zoom",
     zoomOutLabel: "Verkleinern",
     zoomInLabel: "Vergrößern",

@@ -33,7 +33,9 @@ const STEP = 0.05;
  * A fixed square showing the cut of a picture of width by height pixels:
  * a drag moves the picture behind the square, a pinch or the mouse wheel
  * zooms; while it has focus, the arrow keys move and + and - zoom. label
- * names it for assistive technology and should say how to move it.
+ * names it for assistive technology and should say how to move it;
+ * roleDescription says what it is instead of "button", such as
+ * "Bildausschnitt".
  * Every change reports a cut that stays within the picture.
  */
 export function AtomImageCrop(props: {
@@ -43,6 +45,7 @@ export function AtomImageCrop(props: {
   height: number;
   crop: ImageCrop;
   label: string;
+  roleDescription: string;
   onCropChange: (crop: ImageCrop) => void;
 }): ReactElement {
   const { width, height, crop, onCropChange } = props;
@@ -101,7 +104,10 @@ export function AtomImageCrop(props: {
       x: event.clientX,
       y: event.clientY,
     });
-    gesture.current = { crop, points: new Map(pointers.current) };
+    gesture.current = {
+      crop: latest.current.crop,
+      points: new Map(pointers.current),
+    };
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     const box = stageRef.current;
@@ -151,7 +157,7 @@ export function AtomImageCrop(props: {
     gesture.current =
       pointers.current.size === 0
         ? null
-        : { crop, points: new Map(pointers.current) };
+        : { crop: latest.current.crop, points: new Map(pointers.current) };
   };
   const moves: Readonly<Record<string, readonly [number, number]>> = {
     ArrowLeft: [-1, 0],
@@ -161,10 +167,13 @@ export function AtomImageCrop(props: {
   };
 
   return (
+    // A native button for focus; the role description says it is no
+    // button to press.
     <button
       ref={stageRef}
       type="button"
       className={stage}
+      aria-roledescription={props.roleDescription}
       aria-label={props.label}
       onPointerDown={down}
       onPointerMove={move}

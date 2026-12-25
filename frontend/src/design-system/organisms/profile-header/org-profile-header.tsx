@@ -24,7 +24,8 @@ import {
  * optional nickname, badges such as offices, links that leave the page,
  * such as writing an e-mail. With pictureViewer, pressing the picture
  * opens it large, titled with the name: src, such as the whole photo
- * when the picture is a cut of it, or else the picture. pictureAction, such as changing the photo,
+ * when the picture is a cut of it, or else the picture until src is
+ * known; onOpen lets the caller load src only then. pictureAction, such as changing the photo,
  * sits below the picture; shareAction in the card's top end corner;
  * backAction, such as returning to a list, above the card.
  */
@@ -34,7 +35,12 @@ export function OrgProfileHeader(props: {
   pictureUrl?: string;
   badges: readonly { readonly label: string; readonly tone: BadgeToneRole }[];
   links: readonly { readonly label: string; readonly href: string }[];
-  pictureViewer?: { src?: string; openLabel: string; closeLabel: string };
+  pictureViewer?: {
+    src?: string;
+    openLabel: string;
+    closeLabel: string;
+    onOpen?: () => void;
+  };
   pictureAction?: { label: string; onPress: () => void };
   backAction?: { label: string; onPress: () => void };
   shareAction?: { label: string; onPress: () => void };
@@ -59,7 +65,13 @@ export function OrgProfileHeader(props: {
             press={
               viewer === undefined
                 ? undefined
-                : { label: viewer.openLabel, onPress: () => setViewing(true) }
+                : {
+                    label: viewer.openLabel,
+                    onPress: () => {
+                      setViewing(true);
+                      viewer.onOpen?.();
+                    },
+                  }
             }
           />
           {props.pictureAction !== undefined && (

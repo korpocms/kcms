@@ -267,6 +267,8 @@ type Props = {
   onRemoveAddress: (index: number) => void;
   onPhotoSelect: (file: File) => void;
   onCropChange: (crop: ImageCrop) => void;
+  /** The photo is about to be shown large, so its original is needed. */
+  onPhotoView: () => void;
   onRemovePhoto: () => void;
   /** The categories of the Werdegang to hide. */
   onFilterChange: (hiddenIds: readonly string[]) => void;
@@ -467,6 +469,7 @@ function header(
       pictureUrl={optional(state.picture)}
       pictureViewer={{
         src: optional(state.originalPicture),
+        onOpen: props.onPhotoView,
         openLabel: messages.showPhoto,
         closeLabel: messages.closePhoto,
       }}
@@ -705,6 +708,7 @@ function photoDialog(
                 height={step.height}
                 crop={step.crop}
                 hint={messages.cropKeys}
+                cropLabel={messages.cropFrame}
                 zoomLabel={messages.cropZoom}
                 zoomOutLabel={messages.cropZoomOut}
                 zoomInLabel={messages.cropZoomIn}

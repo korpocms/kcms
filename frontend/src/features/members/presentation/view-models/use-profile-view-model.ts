@@ -81,6 +81,9 @@ type PhotoPick = {
 
 const NONE: Draft = { kind: "none" };
 
+/** The shorter side a chosen photo needs at least, in pixels. */
+const MIN_SIDE = 16;
+
 /**
  * The state and actions of a member's profile page, or with an
  * undefined ID of the caller's own. useExtras adds what other features
@@ -104,9 +107,11 @@ export function useProfileViewModel(
     ...photoQuery(facade, found?.id ?? "", "square"),
     enabled: found?.hasPhoto === true,
   });
+  // The original is large and shown only on request.
+  const [isViewingPhoto, setViewingPhoto] = useState(false);
   const originalPhoto = useQuery({
     ...photoQuery(facade, found?.id ?? "", "original"),
-    enabled: found?.hasPhoto === true,
+    enabled: found?.hasPhoto === true && isViewingPhoto,
   });
   const pickUrl = draft.kind === "photo" ? draft.pick?.url : undefined;
   // The object URL of a chosen photo lives as long as it is shown.
@@ -345,20 +350,27 @@ export function useProfileViewModel(
     onPhotoSelect: async (file: File) => {
       setNotice({ kind: "none" });
       const size = await photoSize(file);
-      if (size === null) {
+      if (size === null || Math.min(size.width, size.height) < MIN_SIDE) {
         setNotice({ kind: "photo-unsupported" });
         return;
       }
+      const url = URL.createObjectURL(file);
       const pick: PhotoPick = {
         file,
-        url: URL.createObjectURL(file),
+        url,
         ...size,
         crop: centredCrop(size.width, size.height),
       };
-      setDraft((current) =>
-        current.kind === "photo" ? { ...current, pick } : current,
-      );
+      setDraft((current) => {
+        if (current.kind === "photo") {
+          return { ...current, pick };
+        }
+        // The panel closed while the photo was read.
+        URL.revokeObjectURL(url);
+        return current;
+      });
     },
+    onPhotoView: () => setViewingPhoto(true),
     onCropChange: (crop: PhotoCrop) =>
       setDraft((current) =>
         current.kind === "photo" && current.pick !== null

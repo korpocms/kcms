@@ -148,6 +148,7 @@ const meta = preview.meta({
     onRemoveAddress: fn(),
     onPhotoSelect: fn(),
     onCropChange: fn(),
+    onPhotoView: fn(),
     onRemovePhoto: fn(),
     onFilterChange: fn(),
     onFilterReset: fn(),

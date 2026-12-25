@@ -19,7 +19,8 @@ const ZOOM_STEP = 0.25;
  * profile photos are cut elsewhere: a fixed square in which a drag moves
  * the picture and a pinch or the wheel zooms, a zoom slider labelled
  * zoomLabel between buttons that zoom out and in, and hint below, which
- * also names the square for assistive technology.
+ * also names the square for assistive technology; cropLabel says what
+ * the square is, such as "Bildausschnitt".
  */
 export function MolImageCropper(props: {
   src: string;
@@ -28,6 +29,7 @@ export function MolImageCropper(props: {
   height: number;
   crop: ImageCrop;
   hint: string;
+  cropLabel: string;
   zoomLabel: string;
   zoomOutLabel: string;
   zoomInLabel: string;
@@ -47,6 +49,7 @@ export function MolImageCropper(props: {
         height={height}
         crop={crop}
         label={props.hint}
+        roleDescription={props.cropLabel}
         onCropChange={onCropChange}
       />
       <div className={zoom}>

@@ -60,6 +60,7 @@ export const membersMessages = defineCatalog({
         "Wähle den quadratischen Ausschnitt für kleine Bilder, etwa in der Personenübersicht. Beim Antippen des Profilbilds erscheint das ganze Foto.",
       cropKeys:
         "Ziehe das Foto, um den Ausschnitt zu wählen. Zoome mit dem Regler, mit zwei Fingern oder dem Mausrad. Mit der Tastatur verschieben die Pfeiltasten das Foto, Plus und Minus zoomen.",
+      cropFrame: "Bildausschnitt",
       cropZoom: "Zoom",
       cropZoomOut: "Verkleinern",
       cropZoomIn: "Vergrößern",

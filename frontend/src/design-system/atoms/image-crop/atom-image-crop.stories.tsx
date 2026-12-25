@@ -17,6 +17,7 @@ const meta = {
     height: 300,
     crop: { x: 20, y: 40, size: 160 },
     label: "Ausschnitt: Pfeiltasten verschieben, Plus und Minus zoomen",
+    roleDescription: "Bildausschnitt",
     onCropChange: fn(),
   },
 } satisfies Meta<typeof AtomImageCrop>;
