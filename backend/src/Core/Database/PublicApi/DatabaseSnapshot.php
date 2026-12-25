@@ -17,8 +17,9 @@ use Psr\Log\LoggerInterface;
  * The file starts with a PHP line that ends the script, so a request for
  * it, should the deny rule of kcms/ ever fail, outputs nothing (ADR 019).
  * Every other line is one JSON document: a table with its CREATE TABLE
- * statement and columns, or one row of the table before it. Strings that
- * are not UTF-8 are stored as Base64.
+ * statement and the columns it stores, which leave out generated columns,
+ * or one row of the table before it. Strings that are not UTF-8 are
+ * stored as Base64.
  *
  * MariaDB and MySQL commit schema changes immediately, so a restore drops
  * the tables in scope, which includes tables a failed migration created,
@@ -141,16 +142,21 @@ final readonly class DatabaseSnapshot
                 }
                 $columns = [];
                 foreach ($connection->fetchAllAssociative('SHOW COLUMNS FROM '.self::quote($table)) as $column) {
-                    if (!is_string($column['Field'] ?? null)) {
+                    if (!is_string($column['Field'] ?? null) || !self::isName($column['Field'])) {
                         return TakeSnapshotFailure::UnexpectedColumnList;
                     }
-                    $columns[] = $column['Field'];
+                    // The database computes generated columns and refuses
+                    // values for them, so the rows leave them out.
+                    if (!str_contains(strtoupper((string) ($column['Extra'] ?? '')), 'GENERATED')) {
+                        $columns[] = $column['Field'];
+                    }
                 }
                 $failure = self::writeLine($handle, ['table' => $table, 'create' => $create[1], 'columns' => $columns]);
                 if (null !== $failure) {
                     return $failure;
                 }
-                foreach ($connection->iterateNumeric('SELECT * FROM '.self::quote($table)) as $row) {
+                $select = 'SELECT '.implode(', ', array_map(self::quote(...), $columns)).' FROM '.self::quote($table);
+                foreach ($connection->iterateNumeric($select) as $row) {
                     $failure = self::writeLine($handle, ['row' => array_map(self::encode(...), $row)]);
                     if (null !== $failure) {
                         return $failure;

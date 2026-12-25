@@ -32,9 +32,9 @@ final class DatabaseSnapshotTest extends DatabaseTestCase
         $this->directory = new TemporaryDirectory();
         mkdir($this->directory->path);
         $connection = $this->persistence->connection();
-        $connection->executeStatement('CREATE TABLE snapshot_test_parent (id INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL, data VARBINARY(16) NULL, note TEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $connection->executeStatement("CREATE TABLE snapshot_test_parent (id INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL, data VARBINARY(16) NULL, note TEXT NULL, label VARCHAR(60) AS (CONCAT('#', name)) VIRTUAL, tag VARCHAR(60) AS (UPPER(name)) STORED) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $connection->executeStatement('CREATE TABLE snapshot_test_child (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED NOT NULL, CONSTRAINT snapshot_test_child_parent FOREIGN KEY (parent_id) REFERENCES snapshot_test_parent (id) ON DELETE CASCADE) ENGINE=InnoDB');
-        $connection->executeStatement("INSERT INTO snapshot_test_parent VALUES (1, 'Ännchen', X'00FF10', NULL), (2, 'Bob', NULL, 'line\nbreak'), (3, '0', X'30', '')");
+        $connection->executeStatement("INSERT INTO snapshot_test_parent (id, name, data, note) VALUES (1, 'Ännchen', X'00FF10', NULL), (2, 'Bob', NULL, 'line\nbreak'), (3, '0', X'30', '')");
         for ($i = 0; $i < 450; ++$i) {
             $connection->executeStatement('INSERT INTO snapshot_test_child (parent_id) VALUES (?)', [1 + $i % 3]);
         }
@@ -66,7 +66,7 @@ final class DatabaseSnapshotTest extends DatabaseTestCase
 
         self::assertSame($before, $this->contents());
         self::assertFalse($this->tableExists('snapshot_test_added'));
-        self::assertSame(['id', 'name', 'data', 'note'], array_keys($connection->fetchAssociative('SELECT * FROM snapshot_test_parent') ?: []));
+        self::assertSame(['id', 'name', 'data', 'note', 'label', 'tag'], array_keys($connection->fetchAssociative('SELECT * FROM snapshot_test_parent') ?: []));
         self::assertEquals(451, $connection->fetchOne('SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', ['snapshot_test_child']));
         self::assertSame("<?php exit; ?>\n", fgets(fopen($file, 'r') ?: throw new \RuntimeException()));
     }
