@@ -323,18 +323,7 @@ function filterSections(
       ],
       onChange: props.onVisibilityFilter,
     },
-    {
-      kind: "multi",
-      id: "uploader",
-      title: messages.filter.uploader,
-      selectedIds: filter.selectedUploaders,
-      defaultIds: filter.uploaders.map((option) => option.id),
-      options: filter.uploaders.map((option) => ({
-        id: option.id,
-        label: uploaderName(option.uploader, messages),
-      })),
-      onChange: props.onUploaderFilter,
-    },
+    ...uploaderFilter(props, messages),
     {
       kind: "single",
       id: "grouping",
@@ -346,11 +335,7 @@ function filterSections(
           label: messages.filter.byVisibility,
           onSelect: () => props.onGrouping("visibility"),
         },
-        {
-          id: "uploader",
-          label: messages.filter.byUploader,
-          onSelect: () => props.onGrouping("uploader"),
-        },
+        ...uploaderGrouping(props, messages),
         {
           id: "none",
           label: messages.filter.ungrouped,
@@ -359,6 +344,52 @@ function filterSections(
       ],
     },
   ];
+}
+
+/** Who uploaded, as a filter, once more than one person uploaded. */
+function uploaderFilter(
+  props: Props,
+  messages: Messages,
+): readonly FilterMenuSection[] {
+  const filter = props.state.filter;
+  switch (filter.uploaders.length > 1) {
+    case false:
+      return [];
+    case true:
+      return [
+        {
+          kind: "multi",
+          id: "uploader",
+          title: messages.filter.uploader,
+          selectedIds: filter.selectedUploaders,
+          defaultIds: filter.uploaders.map((option) => option.id),
+          options: filter.uploaders.map((option) => ({
+            id: option.id,
+            label: uploaderName(option.uploader, messages),
+          })),
+          onChange: props.onUploaderFilter,
+        },
+      ];
+  }
+}
+
+/** Grouping by person, once more than one person uploaded. */
+function uploaderGrouping(
+  props: Props,
+  messages: Messages,
+): readonly { id: string; label: string; onSelect: () => void }[] {
+  switch (props.state.filter.uploaders.length > 1) {
+    case false:
+      return [];
+    case true:
+      return [
+        {
+          id: "uploader",
+          label: messages.filter.byUploader,
+          onSelect: () => props.onGrouping("uploader"),
+        },
+      ];
+  }
 }
 
 function selectionToggle(

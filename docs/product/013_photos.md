@@ -53,10 +53,11 @@ photos are not listed.
 
 An album shows the event's title and date and its photos by the time
 they were taken. A filter, as everywhere in KCMS, shows Intern and
-Öffentlich, both checked by default, and "Hochgeladen von" with
-everyone who uploaded a photo of the album, "Von mir" first, all checked
-by default. It groups by Sichtbarkeit, by person, or not at all; grouped
-by Sichtbarkeit is the default. Each photo carries its Sichtbarkeit as a
+Öffentlich, both checked by default. Once more than one person uploaded
+photos to the album, it also shows "Hochgeladen von" with each of them,
+"Von mir" first, all checked by default, and groups by person too. It
+groups by Sichtbarkeit or not at all; grouped by Sichtbarkeit is the
+default. Each photo carries its Sichtbarkeit as a
 badge with an icon: a lock with "intern", a globe with "öffentlich".
 The user's own photos carry a second badge, a person with "von mir".
 Choosing a photo opens it large, with arrows to the previous and next

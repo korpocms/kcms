@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type AlbumState,
@@ -367,6 +367,30 @@ export const Uploading = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByText("Hochgeladen")).toHaveLength(2);
+  },
+});
+
+/** Only the user uploaded: the filter offers no choice of person. */
+export const OnlyOneUploader = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      filter: {
+        ...loaded.filter,
+        uploaders: [{ id: "me", uploader: ME }],
+        selectedUploaders: ["me"],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [filter] = canvas.getAllByRole("button", { name: /Filter/ });
+    await userEvent.click(filter as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Intern" }),
+    ).toBeChecked();
+    await expect(screen.queryAllByText("Hochgeladen von")).toEqual([]);
+    await expect(screen.queryAllByText("Nach Person")).toEqual([]);
+    await userEvent.keyboard("{Escape}");
   },
 });
 
