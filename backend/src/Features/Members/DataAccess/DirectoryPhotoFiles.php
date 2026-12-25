@@ -47,25 +47,41 @@ final readonly class DirectoryPhotoFiles implements PhotoFiles
     }
 
     #[\NoDiscard]
-    public function write(string $memberId, PhotoCut $cut, string $bytes): ?WritePhotoFailure
+    public function write(string $memberId, string $original, string $square): ?WritePhotoFailure
     {
-        $path = $this->path($memberId, $cut);
-        $shard = dirname($path);
+        $files = [
+            $this->path($memberId, PhotoCut::Square) => $square,
+            $this->path($memberId, PhotoCut::Original) => $original,
+        ];
+        $shard = dirname(array_key_first($files));
         if (!is_dir($shard) && !@mkdir($shard, 0o770, true) && !is_dir($shard)) {
             $this->logger->error('Member photo directory not created', ['directory' => $shard]);
 
             return WritePhotoFailure::StorageFailed;
         }
-        $partial = $path.'.part';
-        // Written next to the target and renamed, so a reader never sees half a file.
-        if (false === @file_put_contents($partial, $bytes) || !@rename($partial, $path)) {
-            @unlink($partial);
-            $this->logger->error('Member photo not written', ['memberId' => $memberId]);
+        // Both are written next to their targets first and renamed only
+        // then, so a failed write leaves the old pair and a reader never
+        // sees half a file.
+        foreach ($files as $path => $bytes) {
+            if (false === @file_put_contents($path.'.part', $bytes)) {
+                foreach (array_keys($files) as $written) {
+                    @unlink($written.'.part');
+                }
+                $this->logger->error('Member photo not written', ['memberId' => $memberId]);
 
-            return WritePhotoFailure::StorageFailed;
+                return WritePhotoFailure::StorageFailed;
+            }
+        }
+        foreach (array_keys($files) as $path) {
+            if (!@rename($path.'.part', $path)) {
+                @unlink($path.'.part');
+                $this->logger->error('Member photo not renamed', ['memberId' => $memberId]);
+
+                return WritePhotoFailure::StorageFailed;
+            }
         }
         $legacy = $this->legacyPath($memberId);
-        if (PhotoCut::Original === $cut && null !== $legacy && is_file($legacy)) {
+        if (null !== $legacy && is_file($legacy)) {
             // The new photo replaces the old one; a file left behind is only clutter.
             @unlink($legacy);
         }

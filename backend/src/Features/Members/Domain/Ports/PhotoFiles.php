@@ -15,8 +15,12 @@ interface PhotoFiles
     #[\NoDiscard]
     public function read(string $memberId, PhotoCut $cut): ReadPhotoFailure|string;
 
+    /**
+     * Replaces the member's photo with original and its square cut, both
+     * or, on a failure, as far as possible neither.
+     */
     #[\NoDiscard]
-    public function write(string $memberId, PhotoCut $cut, string $bytes): ?WritePhotoFailure;
+    public function write(string $memberId, string $original, string $square): ?WritePhotoFailure;
 
     /**
      * Removes both cuts of the member's photo; a missing one is no failure.

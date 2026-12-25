@@ -85,8 +85,7 @@ final readonly class Photos
         if (false === $size || $size[0] !== $size[1]) {
             return SavePhotoFailure::UnsupportedImage;
         }
-        if ($this->files->write($memberId, PhotoCut::Square, $square) instanceof WritePhotoFailure
-            || $this->files->write($memberId, PhotoCut::Original, $full) instanceof WritePhotoFailure) {
+        if ($this->files->write($memberId, $full, $square) instanceof WritePhotoFailure) {
             return SavePhotoFailure::StorageFailed;
         }
 
