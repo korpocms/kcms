@@ -24,20 +24,23 @@ import {
 
 /**
  * One picture of a grid: its thumbnail, the label of the button that
- * opens it, such as "IMG_2041.jpg groß ansehen", an optional badge on it,
- * such as its Sichtbarkeit, and, where it may be selected, the label of
- * its checkbox.
+ * opens it, such as "IMG_2041.jpg groß ansehen", badges on it in the
+ * order given, such as its Sichtbarkeit, and, where it may be selected,
+ * the label of its checkbox.
  */
 export type ImageGridImage = {
   readonly id: string;
   readonly src: string;
   readonly openLabel: string;
-  readonly badge?: {
-    readonly label: string;
-    readonly glyph: IconGlyph;
-    readonly tone: BadgeToneRole;
-  };
+  readonly badges?: readonly ImageGridBadge[];
   readonly selectLabel?: string;
+};
+
+/** A badge on a picture, such as "intern" with a lock. */
+export type ImageGridBadge = {
+  readonly label: string;
+  readonly glyph: IconGlyph;
+  readonly tone: BadgeToneRole;
 };
 
 /**
@@ -223,13 +226,16 @@ function Group(props: {
                 isPressed={selection.selectedIds.includes(image.id)}
               />
             )}
-            {image.badge !== undefined && (
+            {image.badges !== undefined && image.badges.length > 0 && (
               <div className={badge}>
-                <AtomBadge
-                  label={image.badge.label}
-                  glyph={image.badge.glyph}
-                  tone={image.badge.tone}
-                />
+                {image.badges.map((item) => (
+                  <AtomBadge
+                    key={item.label}
+                    label={item.label}
+                    glyph={item.glyph}
+                    tone={item.tone}
+                  />
+                ))}
               </div>
             )}
             {selection !== undefined && image.selectLabel !== undefined && (

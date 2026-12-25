@@ -95,7 +95,7 @@ final class PhotosApiTest extends DatabaseTestCase
 
         $photo = self::body($this->upload($event, 'IMG_2041.jpg', self::jpegWithMetadata(3600, 2400), '2189-01-16T21:04:05.000Z'));
         self::assertIsString($photo['id']);
-        self::assertSame([false, 'IMG_2041.jpg', 3000, 2000, 'Admin', true, '2189-01-16T21:04:05Z'], [$photo['isPublic'], $photo['originalName'], $photo['width'], $photo['height'], $photo['uploadedBy'], $photo['canDelete'], $photo['takenAt']]);
+        self::assertSame([false, 'IMG_2041.jpg', 3000, 2000, 'Admin', true, true, '2189-01-16T21:04:05Z'], [$photo['isPublic'], $photo['originalName'], $photo['width'], $photo['height'], $photo['uploadedBy'], $photo['isOwn'], $photo['canDelete'], $photo['takenAt']]);
 
         foreach (['original' => [3000, 2000], 'large' => [1600, 1067], 'thumb' => [480, 320]] as $size => $dimensions) {
             $content = $this->content('/content/photos/'.$photo['id'].'/'.$size.'/IMG_2041.jpg', '', $this->token);
@@ -161,6 +161,21 @@ final class PhotosApiTest extends DatabaseTestCase
         self::assertSame([$b['id']], array_column($remaining, 'id'));
         self::assertSame(404, $this->content('/content/photos/'.$a['id'].'/thumb/a.jpg', '', $this->token)->status);
         self::assertSame(200, $this->content('/content/photos/'.$b['id'].'/thumb/b.jpg', '', $this->token)->status);
+    }
+
+    public function testAPhotoOfSomeoneElseIsNotOwn(): void
+    {
+        $event = $this->createEvent('Stiftungsfest');
+        $mine = self::body($this->upload($event, 'mine.jpg', self::jpegWithMetadata(100, 80), null));
+        $theirs = self::body($this->upload($event, 'theirs.jpg', self::jpegWithMetadata(100, 80), null));
+        self::assertIsString($mine['id']);
+        self::assertIsString($theirs['id']);
+        $this->persistence->connection()->executeStatement('UPDATE photos_photo SET uploaded_by = ? WHERE id = ?', ['5a3e0000-0000-4000-8fff-000000000001', $theirs['id']]);
+
+        $photos = self::body($this->call('v1/photos.album.get', ['eventId' => $event], $this->token))['photos'];
+        self::assertIsArray($photos);
+        self::assertSame([$mine['id'] => true, $theirs['id'] => false], array_column($photos, 'isOwn', 'id'));
+        self::assertSame([$mine['id'] => true, $theirs['id'] => true], array_column($photos, 'canDelete', 'id'));
     }
 
     public function testSelectedPhotosAreDownloadedAsOneArchive(): void

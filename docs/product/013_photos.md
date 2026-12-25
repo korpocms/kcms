@@ -53,9 +53,12 @@ photos are not listed.
 
 An album shows the event's title and date and its photos by the time
 they were taken. A filter, as everywhere in KCMS, shows Intern and
-Öffentlich, both checked by default, and groups by Sichtbarkeit or not
-at all; grouped is the default. Each photo carries its Sichtbarkeit as a
+Öffentlich, both checked by default, and "Hochgeladen von" with
+everyone who uploaded a photo of the album, "Von mir" first, all checked
+by default. It groups by Sichtbarkeit, by person, or not at all; grouped
+by Sichtbarkeit is the default. Each photo carries its Sichtbarkeit as a
 badge with an icon: a lock with "intern", a globe with "öffentlich".
+The user's own photos carry a second badge, a person with "von mir".
 Choosing a photo opens it large, with arrows to the previous and next
 photo, its Sichtbarkeit, the day it was taken, and who uploaded it,
 with a way to download it.
@@ -94,9 +97,13 @@ many are selected and what can be done with them: "Herunterladen"
 saves their originals as one ZIP file, at most 150 at a time;
 "Öffentlich machen" and "Intern machen" appear for those who may change
 the Sichtbarkeit, each only when it would change a selected photo; and
-"Endgültig löschen …" for photos the user may delete. Deleting asks
-first: "3 Fotos endgültig löschen? Das kann nicht rückgängig gemacht
-werden."
+"Endgültig löschen …" for those who may delete photos. Someone who may
+delete only their own photos and selects photos of others sees
+"Endgültig löschen …" disabled, with the reason next to it: "3
+ausgewählte Fotos sind nicht von dir. Löschen kannst du nur deine
+eigenen." Nothing is deleted halfway; the filter "Von mir" with "Alle
+auswählen" selects exactly the own photos. Deleting asks first: "3
+Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden."
 
 ### Keyboard and phone
 

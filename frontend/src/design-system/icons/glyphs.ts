@@ -35,6 +35,7 @@ import {
   Star,
   Table,
   Upload,
+  User,
   UserPlus,
   Users,
   X,
@@ -76,6 +77,7 @@ export const glyphs: {
   readonly minus: IconGlyph;
   readonly filter: IconGlyph;
   readonly search: IconGlyph;
+  readonly user: IconGlyph;
   readonly userPlus: IconGlyph;
   readonly shieldCheck: IconGlyph;
   readonly link: IconGlyph;
@@ -116,6 +118,7 @@ export const glyphs: {
   chevronRight: glyph("chevron-right", ChevronRight),
   chevronDown: glyph("chevron-down", ChevronDown),
   search: glyph("search", Search),
+  user: glyph("user", User),
   userPlus: glyph("user-plus", UserPlus),
   shieldCheck: glyph("shield-check", ShieldCheck),
   link: glyph("link", Link),

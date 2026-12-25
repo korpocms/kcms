@@ -414,6 +414,9 @@ components:
           type: integer
         height:
           type: integer
+        isOwn:
+          type: boolean
+          description: Whether the caller uploaded the photo.
         canDelete:
           type: boolean
           description: Whether the caller may delete the photo.
@@ -426,6 +429,7 @@ components:
         - originalName
         - width
         - height
+        - isOwn
         - canDelete
       additionalProperties: false
     PhotosEventList:

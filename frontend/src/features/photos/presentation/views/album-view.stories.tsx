@@ -1,17 +1,33 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { type AlbumState, AlbumView, type PhotoRow } from "./album-view";
+import {
+  type AlbumState,
+  AlbumView,
+  type PhotoRow,
+  type Uploader,
+} from "./album-view";
 import { storyPicture } from "./picture.stories-data";
+
+const ME: Uploader = { kind: "me" };
+const MAX: Uploader = { kind: "person", name: "Max Muster" };
+const ERIKA: Uploader = { kind: "person", name: "Erika Beispiel" };
+
+/** Photos 0, 1 and 7 are the user's own; the others are by Max or Erika. */
+function uploaderOf(index: number): Uploader {
+  return [0, 1, 7].includes(index) ? ME : [6, 8].includes(index) ? ERIKA : MAX;
+}
 
 function photo(index: number, isPublic: boolean): PhotoRow {
   const name = `IMG_${2041 + index}.jpg`;
+  const uploader = uploaderOf(index);
   return {
     id: `p-${index}`,
     name,
     visibility: isPublic ? "public" : "internal",
     takenAt: { kind: "known", at: `2026-12-12T2${index % 4}:04:05Z` },
     uploadedAt: "2026-12-13T10:00:00Z",
-    uploadedBy: "Max Muster",
+    uploadedBy: uploader.kind === "person" ? uploader.name : "Paul Probe",
+    uploader,
     thumbUrl: storyPicture(index),
     largeUrl: storyPicture(index),
     downloadUrl: "#download",
@@ -28,18 +44,35 @@ const loaded: AlbumState = {
     firstDay: "2026-12-12",
     photoCount: 9,
     groups: [
-      { id: "internal", photos: internal },
-      { id: "public", photos: published },
+      {
+        id: "internal",
+        heading: { kind: "visibility", visibility: "internal" },
+        photos: internal,
+      },
+      {
+        id: "public",
+        heading: { kind: "visibility", visibility: "public" },
+        photos: published,
+      },
     ],
     canUpload: true,
   },
-  filter: { visibility: ["internal", "public"], grouping: "visibility" },
+  filter: {
+    visibility: ["internal", "public"],
+    uploaders: [
+      { id: "me", uploader: ME },
+      { id: "person:Erika Beispiel", uploader: ERIKA },
+      { id: "person:Max Muster", uploader: MAX },
+    ],
+    selectedUploaders: ["me", "person:Erika Beispiel", "person:Max Muster"],
+    grouping: "visibility",
+  },
   selection: {
     isActive: false,
     ids: [],
     canMakePublic: false,
     canMakeInternal: false,
-    canDelete: false,
+    delete: { kind: "available" },
     busy: false,
     canSelectAll: true,
     download: { kind: "available", href: "#zip" },
@@ -63,6 +96,7 @@ const meta = preview.meta({
     state: loaded,
     albumsHref: "#fotos",
     onVisibilityFilter: fn(),
+    onUploaderFilter: fn(),
     onGrouping: fn(),
     onFilterReset: fn(),
     onStartSelecting: fn(),
@@ -93,6 +127,7 @@ export const Grouped = meta.story({
       canvas.getAllByRole("heading", { name: "Intern (7)" }),
     ).toHaveLength(2);
     await expect(canvas.getAllByText("öffentlich")).not.toHaveLength(0);
+    await expect(canvas.getAllByText("von mir")).toHaveLength(6);
     const [open] = canvas.getAllByRole("button", {
       name: "IMG_2043.jpg groß ansehen",
     });
@@ -105,10 +140,69 @@ export const Ungrouped = meta.story({
   args: {
     state: {
       ...loaded,
-      filter: { visibility: ["internal", "public"], grouping: "none" },
+      filter: { ...loaded.filter, grouping: "none" },
       album: {
         ...loaded.album,
-        groups: [{ id: "all", photos: [...internal, ...published] }],
+        groups: [
+          {
+            id: "all",
+            heading: { kind: "none" },
+            photos: [...internal, ...published],
+          },
+        ],
+      } as AlbumState["album"],
+    },
+  },
+});
+
+const everyone = [...internal, ...published];
+
+/** Grouped by who uploaded the photos, the user first. */
+export const GroupedByUploader = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      filter: { ...loaded.filter, grouping: "uploader" },
+      album: {
+        ...loaded.album,
+        groups: loaded.filter.uploaders.map(({ id, uploader }) => ({
+          id,
+          heading: { kind: "uploader", uploader },
+          photos: everyone.filter((entry) => entry.uploader === uploader),
+        })),
+      } as AlbumState["album"],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("heading", { name: "Von mir (3)" }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.getAllByRole("heading", { name: "Max Muster (4)" }),
+    ).toHaveLength(2);
+  },
+});
+
+/** Filtered to the user's own photos. */
+export const OnlyMine = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      filter: { ...loaded.filter, selectedUploaders: ["me"] },
+      album: {
+        ...loaded.album,
+        groups: [
+          {
+            id: "internal",
+            heading: { kind: "visibility", visibility: "internal" },
+            photos: internal.filter((entry) => entry.uploader === ME),
+          },
+          {
+            id: "public",
+            heading: { kind: "visibility", visibility: "public" },
+            photos: published.filter((entry) => entry.uploader === ME),
+          },
+        ],
       } as AlbumState["album"],
     },
   },
@@ -148,7 +242,6 @@ export const Selected = meta.story({
         ids: ["p-0", "p-2", "p-7"],
         canMakePublic: true,
         canMakeInternal: true,
-        canDelete: true,
       },
     },
   },
@@ -178,7 +271,6 @@ export const AllSelected = meta.story({
         ids: [...internal, ...published].map((entry) => entry.id),
         canMakePublic: true,
         canMakeInternal: true,
-        canDelete: true,
         canSelectAll: false,
       },
     },
@@ -195,13 +287,41 @@ export const SelectedOwnPhotos = meta.story({
   args: {
     state: {
       ...loaded,
-      selection: { ...selecting, ids: ["p-0"], canDelete: true },
+      selection: { ...selecting, ids: ["p-0"] },
     },
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.queryAllByRole("button", { name: "Öffentlich machen" }),
     ).toEqual([]);
+  },
+});
+
+/**
+ * An uploader who may delete only their own photos, with photos of others
+ * among the selected: deleting is disabled and says why.
+ */
+export const SelectedWithPhotosOfOthers = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      selection: {
+        ...selecting,
+        ids: ["p-0", "p-1", "p-2", "p-3", "p-6"],
+        delete: { kind: "othersSelected", count: 3 },
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Endgültig löschen …",
+    });
+    await expect(remove).toBeDisabled();
+    await expect(
+      canvas.getAllByText(
+        "3 ausgewählte Fotos sind nicht von dir. Löschen kannst du nur deine eigenen.",
+      ),
+    ).toHaveLength(2);
   },
 });
 
@@ -214,7 +334,6 @@ export const SelectedTooManyToDownload = meta.story({
         ...selecting,
         ids: ["p-0", "p-1"],
         canMakePublic: true,
-        canDelete: true,
         download: { kind: "tooMany", max: 150 },
       },
     },
@@ -259,8 +378,16 @@ export const Empty = meta.story({
         ...loaded.album,
         photoCount: 0,
         groups: [
-          { id: "internal", photos: [] },
-          { id: "public", photos: [] },
+          {
+            id: "internal",
+            heading: { kind: "visibility", visibility: "internal" },
+            photos: [],
+          },
+          {
+            id: "public",
+            heading: { kind: "visibility", visibility: "public" },
+            photos: [],
+          },
         ],
       } as AlbumState["album"],
     },
@@ -294,7 +421,7 @@ export const ReadOnlySelected = meta.story({
     state: {
       ...loaded,
       album: readOnly,
-      selection: { ...selecting, ids: ["p-0"] },
+      selection: { ...selecting, ids: ["p-0"], delete: { kind: "hidden" } },
     },
   },
   play: async ({ canvas }) => {
@@ -335,7 +462,6 @@ export const ConfirmingDelete = meta.story({
         ...selecting,
         ids: ["p-0", "p-2"],
         canMakePublic: true,
-        canDelete: true,
       },
       dialog: { kind: "confirmDelete", count: 2, state: "enabled" },
     },

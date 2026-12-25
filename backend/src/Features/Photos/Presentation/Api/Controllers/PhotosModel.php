@@ -54,6 +54,7 @@ final class PhotosModel
             $photo->originalName,
             $photo->width,
             $photo->height,
+            $photo->isOwn,
             $photo->canDelete,
         );
     }

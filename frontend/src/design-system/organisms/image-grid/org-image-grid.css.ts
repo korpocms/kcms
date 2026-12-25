@@ -56,6 +56,9 @@ export const badge = style({
   position: "absolute",
   insetBlockEnd: vars.space.element.compact,
   insetInlineStart: vars.space.element.compact,
+  insetInlineEnd: vars.space.element.compact,
   display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.element.compact,
   pointerEvents: "none",
 });

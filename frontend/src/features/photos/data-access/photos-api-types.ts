@@ -188,6 +188,8 @@ export interface components {
       readonly originalName: string;
       readonly width: number;
       readonly height: number;
+      /** @description Whether the caller uploaded the photo. */
+      readonly isOwn: boolean;
       /** @description Whether the caller may delete the photo. */
       readonly canDelete: boolean;
     };

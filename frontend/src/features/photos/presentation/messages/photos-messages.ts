@@ -56,6 +56,9 @@ export const photosMessages = defineCatalog({
       public: "Öffentlich",
       internalBadge: "intern",
       publicBadge: "öffentlich",
+      ownBadge: "von mir",
+      mine: "Von mir",
+      unknownUploader: "Unbekannt",
       open: (name: string) => `${name} groß ansehen`,
       keyboardHint: "Pfeiltasten wechseln das Foto, Eingabe öffnet es.",
       selectKeyboardHint:
@@ -69,6 +72,8 @@ export const photosMessages = defineCatalog({
       visibility: "Sichtbarkeit",
       grouping: "Gruppieren",
       byVisibility: "Nach Sichtbarkeit",
+      uploader: "Hochgeladen von",
+      byUploader: "Nach Person",
       ungrouped: "Nicht gruppieren",
       reset: "Filter zurücksetzen",
     },
@@ -98,6 +103,10 @@ export const photosMessages = defineCatalog({
       makePublic: "Öffentlich machen",
       makeInternal: "Intern machen",
       delete: "Endgültig löschen …",
+      deleteOthers: (count: number) =>
+        count === 1
+          ? "1 ausgewähltes Foto ist nicht von dir. Löschen kannst du nur deine eigenen."
+          : `${count} ausgewählte Fotos sind nicht von dir. Löschen kannst du nur deine eigenen.`,
       selectAll: "Alle auswählen",
       download: "Herunterladen",
       tooMany: (max: number) =>

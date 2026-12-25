@@ -24,6 +24,7 @@ import {
   OrgFilterMenu,
 } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
+  type ImageGridBadge,
   type ImageGridGroup,
   type ImageGridImage,
   OrgImageGrid,
@@ -36,8 +37,20 @@ import { photosMessages } from "../messages/photos-messages";
 /** The Sichtbarkeit of a photo. */
 export type Visibility = "internal" | "public";
 
-/** How the album groups its photos: by Sichtbarkeit, the default, or not. */
-export type Grouping = "visibility" | "none";
+/**
+ * How the album groups its photos: by Sichtbarkeit, the default, by who
+ * uploaded them, or not.
+ */
+export type Grouping = "visibility" | "uploader" | "none";
+
+/**
+ * Who uploaded a photo: the user, someone by name, or someone whose name
+ * is not known.
+ */
+export type Uploader =
+  | { readonly kind: "me" }
+  | { readonly kind: "person"; readonly name: string }
+  | { readonly kind: "unknown" };
 
 /**
  * A photo of the album with the addresses of its thumbnail, its large
@@ -52,17 +65,22 @@ export type PhotoRow = {
     | { readonly kind: "known"; readonly at: string };
   readonly uploadedAt: string;
   readonly uploadedBy: string;
+  readonly uploader: Uploader;
   readonly thumbUrl: string;
   readonly largeUrl: string;
   readonly downloadUrl: string;
 };
 
 /**
- * The photos under one heading: those of one Sichtbarkeit, or all of
- * them when the album is not grouped.
+ * The photos under one heading: those of one Sichtbarkeit or of one
+ * uploader, or all of them when the album is not grouped.
  */
 export type PhotoGroup = {
-  readonly id: Visibility | "all";
+  readonly id: string;
+  readonly heading:
+    | { readonly kind: "visibility"; readonly visibility: Visibility }
+    | { readonly kind: "uploader"; readonly uploader: Uploader }
+    | { readonly kind: "none" };
   readonly photos: readonly PhotoRow[];
 };
 
@@ -109,6 +127,12 @@ export type AlbumState = {
       };
   readonly filter: {
     readonly visibility: readonly Visibility[];
+    /** Everyone who uploaded a photo of the album, the user first. */
+    readonly uploaders: readonly {
+      readonly id: string;
+      readonly uploader: Uploader;
+    }[];
+    readonly selectedUploaders: readonly string[];
     readonly grouping: Grouping;
   };
   /**
@@ -120,7 +144,14 @@ export type AlbumState = {
     readonly ids: readonly string[];
     readonly canMakePublic: boolean;
     readonly canMakeInternal: boolean;
-    readonly canDelete: boolean;
+    /**
+     * Deleting: hidden for those who may delete no photo, blocked while
+     * the selection holds photos of others the user may not delete.
+     */
+    readonly delete:
+      | { readonly kind: "hidden" }
+      | { readonly kind: "available" }
+      | { readonly kind: "othersSelected"; readonly count: number };
     readonly busy: boolean;
     /** Whether some photo that may be selected is not yet. */
     readonly canSelectAll: boolean;
@@ -160,6 +191,7 @@ type Props = {
   state: AlbumState;
   albumsHref: string;
   onVisibilityFilter: (ids: readonly string[]) => void;
+  onUploaderFilter: (ids: readonly string[]) => void;
   onGrouping: (grouping: Grouping) => void;
   onFilterReset: () => void;
   onStartSelecting: () => void;
@@ -180,7 +212,7 @@ type Props = {
 
 /**
  * The album of an event: its photos in a grid, grouped by Sichtbarkeit by
- * default. The header offers the filter of every list, "Auswählen" for a
+ * default, each marked when the user uploaded it. The header offers the filter of every list, "Auswählen" for a
  * selection mode with checkboxes and a floating bar of what the selected
  * photos allow, and "Hochladen" for those who may upload, who may also
  * drop photos anywhere on the album. Each photo opens large on its own.
@@ -292,6 +324,18 @@ function filterSections(
       onChange: props.onVisibilityFilter,
     },
     {
+      kind: "multi",
+      id: "uploader",
+      title: messages.filter.uploader,
+      selectedIds: filter.selectedUploaders,
+      defaultIds: filter.uploaders.map((option) => option.id),
+      options: filter.uploaders.map((option) => ({
+        id: option.id,
+        label: uploaderName(option.uploader, messages),
+      })),
+      onChange: props.onUploaderFilter,
+    },
+    {
       kind: "single",
       id: "grouping",
       title: messages.filter.grouping,
@@ -301,6 +345,11 @@ function filterSections(
           id: "visibility",
           label: messages.filter.byVisibility,
           onSelect: () => props.onGrouping("visibility"),
+        },
+        {
+          id: "uploader",
+          label: messages.filter.byUploader,
+          onSelect: () => props.onGrouping("uploader"),
         },
         {
           id: "none",
@@ -432,10 +481,11 @@ function visibilityAction(
 
 function deleteAction(props: Props, messages: Messages): ReactNode {
   const selection = props.state.selection;
-  switch (selection.canDelete) {
-    case false:
+  const state = selection.delete;
+  switch (state.kind) {
+    case "hidden":
       return null;
-    case true:
+    case "available":
       return (
         <AtomButton
           label={messages.selection.delete}
@@ -443,6 +493,22 @@ function deleteAction(props: Props, messages: Messages): ReactNode {
           state={busyState(selection.busy)}
           onPress={props.onDelete}
         />
+      );
+    case "othersSelected":
+      return (
+        <>
+          <AtomButton
+            label={messages.selection.delete}
+            appearance="danger"
+            state="disabled"
+            onPress={props.onDelete}
+          />
+          <AtomText
+            text={messages.selection.deleteOthers(state.count)}
+            font="body-small"
+            color="muted"
+          />
+        </>
       );
   }
 }
@@ -668,22 +734,42 @@ function selection(props: Props):
 function imageGroup(group: PhotoGroup, messages: Messages): ImageGridGroup {
   return {
     id: group.id,
-    title: groupTitle(group.id, messages),
+    title: groupTitle(group.heading, messages),
     images: group.photos.map((photo) => image(photo, messages)),
   };
 }
 
 function groupTitle(
-  id: PhotoGroup["id"],
+  heading: PhotoGroup["heading"],
   messages: Messages,
 ): string | undefined {
-  switch (id) {
+  switch (heading.kind) {
+    case "visibility":
+      return visibilityTitle(heading.visibility, messages);
+    case "uploader":
+      return uploaderName(heading.uploader, messages);
+    case "none":
+      return undefined;
+  }
+}
+
+function visibilityTitle(visibility: Visibility, messages: Messages): string {
+  switch (visibility) {
     case "internal":
       return messages.album.internal;
     case "public":
       return messages.album.public;
-    case "all":
-      return undefined;
+  }
+}
+
+function uploaderName(uploader: Uploader, messages: Messages): string {
+  switch (uploader.kind) {
+    case "me":
+      return messages.album.mine;
+    case "person":
+      return uploader.name;
+    case "unknown":
+      return messages.album.unknownUploader;
   }
 }
 
@@ -692,15 +778,32 @@ function image(photo: PhotoRow, messages: Messages): ImageGridImage {
     id: photo.id,
     src: photo.thumbUrl,
     openLabel: messages.album.open(photo.name),
-    badge: badge(photo.visibility, messages),
+    badges: badges(photo, messages),
     selectLabel: messages.album.select(photo.name),
   };
 }
 
-function badge(
+function badges(
+  photo: PhotoRow,
+  messages: Messages,
+): readonly ImageGridBadge[] {
+  const visibility = visibilityBadge(photo.visibility, messages);
+  switch (photo.uploader.kind) {
+    case "me":
+      return [
+        visibility,
+        { label: messages.album.ownBadge, glyph: glyphs.user, tone: "neutral" },
+      ];
+    case "person":
+    case "unknown":
+      return [visibility];
+  }
+}
+
+function visibilityBadge(
   visibility: Visibility,
   messages: Messages,
-): NonNullable<ImageGridImage["badge"]> {
+): ImageGridBadge {
   switch (visibility) {
     case "internal":
       return {
@@ -730,7 +833,7 @@ function viewer(props: Props, messages: Messages, format: Format): ReactNode {
           description={viewerDescription(viewer.photo, messages, format)}
           src={viewer.photo.largeUrl}
           alt={viewer.photo.name}
-          badge={badge(viewer.photo.visibility, messages)}
+          badges={badges(viewer.photo, messages)}
           previous={{
             label: messages.viewer.previous,
             onPress: props.onPrevious,

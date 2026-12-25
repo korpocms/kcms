@@ -25,7 +25,10 @@ const meta = {
       "IMG_2043.jpg · aufgenommen am 16.01.2027, 21:04 · hochgeladen von Max Muster",
     src: PICTURE,
     alt: "IMG_2043.jpg",
-    badge: { label: "intern", glyph: glyphs.lock, tone: "neutral" },
+    badges: [
+      { label: "intern", glyph: glyphs.lock, tone: "neutral" },
+      { label: "von mir", glyph: glyphs.user, tone: "neutral" },
+    ],
     previous: { label: "Vorheriges Foto", onPress: previous },
     next: { label: "Nächstes Foto", onPress: next },
     hasPrevious: true,

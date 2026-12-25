@@ -18,7 +18,8 @@ export type AlbumList = {
 
 /**
  * A photo of an album. Times are RFC 3339 in UTC; takenAt is null when it
- * is not known. width and height are those of the stored original.
+ * is not known. width and height are those of the stored original. isOwn
+ * says whether the user uploaded it.
  */
 export type Photo = {
   readonly id: string;
@@ -29,6 +30,7 @@ export type Photo = {
   readonly originalName: string;
   readonly width: number;
   readonly height: number;
+  readonly isOwn: boolean;
   readonly canDelete: boolean;
 };
 

@@ -13,6 +13,7 @@ import type {
   PhotoGroup,
   PhotoRow,
   UploadProblem,
+  Uploader,
   UploadRow,
   Visibility,
 } from "../views/album-view";
@@ -37,6 +38,10 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
   });
   const [visibility, setVisibility] =
     useState<readonly Visibility[]>(EVERY_VISIBILITY);
+  // null keeps everyone selected, also those who upload later.
+  const [uploaderIds, setUploaderIds] = useState<readonly string[] | null>(
+    null,
+  );
   const [grouping, setGrouping] = useState<Grouping>("visibility");
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<readonly string[]>([]);
@@ -121,14 +126,15 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
   const loaded: Album | null =
     album.data?.kind === "album" ? album.data.album : null;
   const rows = (loaded?.photos ?? []).map((photo) => row(photo, facade));
-  const shown = rows.filter((photo) => visibility.includes(photo.visibility));
-  const groups: readonly PhotoGroup[] =
-    grouping === "visibility"
-      ? EVERY_VISIBILITY.map((id) => ({
-          id,
-          photos: shown.filter((photo) => photo.visibility === id),
-        }))
-      : [{ id: "all", photos: shown }];
+  const uploaders = uploadersOf(rows);
+  const everyUploader = uploaders.map((option) => option.id);
+  const selectedUploaders = uploaderIds ?? everyUploader;
+  const shown = rows.filter(
+    (photo) =>
+      visibility.includes(photo.visibility) &&
+      selectedUploaders.includes(uploaderId(photo.uploader)),
+  );
+  const groups = groupsOf(shown, grouping, uploaders);
   const ordered = groups.flatMap((group) => group.photos);
   const present = new Set(rows.map((photo) => photo.id));
   const selectedIds = selected.filter((id) => present.has(id));
@@ -137,6 +143,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       .filter((photo) => photo.canDelete)
       .map((photo) => photo.id),
   );
+  const undeletable = selectedIds.filter((id) => !deletable.has(id)).length;
   const openIndex = ordered.findIndex((photo) => photo.id === openId);
   const canChangeVisibility = loaded?.canChangeVisibility ?? false;
   const visibilityOf = new Map(
@@ -221,7 +228,7 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
 
   const state: AlbumState = {
     album: albumState,
-    filter: { visibility, grouping },
+    filter: { visibility, uploaders, selectedUploaders, grouping },
     selection: {
       isActive: isSelecting,
       ids: selectedIds,
@@ -231,8 +238,12 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       canMakeInternal:
         canChangeVisibility &&
         selectedIds.some((id) => visibilityOf.get(id) === "public"),
-      canDelete:
-        selectedIds.length > 0 && selectedIds.every((id) => deletable.has(id)),
+      // Uploading and deleting own photos are one permission.
+      delete: !loaded?.canUpload
+        ? { kind: "hidden" }
+        : undeletable === 0
+          ? { kind: "available" }
+          : { kind: "othersSelected", count: undeletable },
       busy,
       canSelectAll: shown.some((photo) => !selectedIds.includes(photo.id)),
       download:
@@ -275,9 +286,16 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
       const changed = EVERY_VISIBILITY.filter((id) => ids.includes(id));
       setVisibility(changed.length === 0 ? EVERY_VISIBILITY : changed);
     },
+    onUploaderFilter: (ids: readonly string[]) => {
+      const kept = everyUploader.filter((id) => ids.includes(id));
+      setUploaderIds(
+        kept.length === 0 || kept.length === everyUploader.length ? null : kept,
+      );
+    },
     onGrouping: setGrouping,
     onFilterReset: () => {
       setVisibility(EVERY_VISIBILITY);
+      setUploaderIds(null);
       setGrouping("visibility");
     },
     onStartSelecting: () => setSelecting(true),
@@ -314,6 +332,11 @@ function row(photo: Photo, facade: PhotosFacade): PhotoRow {
         : { kind: "known", at: photo.takenAt },
     uploadedAt: photo.uploadedAt,
     uploadedBy: photo.uploadedBy,
+    uploader: photo.isOwn
+      ? { kind: "me" }
+      : photo.uploadedBy === ""
+        ? { kind: "unknown" }
+        : { kind: "person", name: photo.uploadedBy },
     thumbUrl: facade.photoUrl(photo.id, "thumb", photo.originalName, false),
     largeUrl: facade.photoUrl(photo.id, "large", photo.originalName, false),
     downloadUrl: facade.photoUrl(
@@ -323,4 +346,60 @@ function row(photo: Photo, facade: PhotosFacade): PhotoRow {
       true,
     ),
   };
+}
+
+// ponytail: others are told apart by name, as the API gives no ID; two
+// members of the same name share a filter entry.
+function uploaderId(uploader: Uploader): string {
+  switch (uploader.kind) {
+    case "me":
+      return "me";
+    case "person":
+      return `person:${uploader.name}`;
+    case "unknown":
+      return "unknown";
+  }
+}
+
+/** Everyone who uploaded one of the photos: the user, others by name, the unknown. */
+function uploadersOf(
+  rows: readonly PhotoRow[],
+): readonly { readonly id: string; readonly uploader: Uploader }[] {
+  const byId = new Map(
+    rows.map((photo) => [uploaderId(photo.uploader), photo.uploader]),
+  );
+  const rank = (uploader: Uploader) =>
+    uploader.kind === "me" ? 0 : uploader.kind === "person" ? 1 : 2;
+  return [...byId]
+    .map(([id, uploader]) => ({ id, uploader }))
+    .sort(
+      (a, b) =>
+        rank(a.uploader) - rank(b.uploader) ||
+        (a.uploader.kind === "person" && b.uploader.kind === "person"
+          ? a.uploader.name.localeCompare(b.uploader.name, "de")
+          : 0),
+    );
+}
+
+function groupsOf(
+  shown: readonly PhotoRow[],
+  grouping: Grouping,
+  uploaders: readonly { readonly id: string; readonly uploader: Uploader }[],
+): readonly PhotoGroup[] {
+  switch (grouping) {
+    case "visibility":
+      return EVERY_VISIBILITY.map((visibility) => ({
+        id: visibility,
+        heading: { kind: "visibility", visibility },
+        photos: shown.filter((photo) => photo.visibility === visibility),
+      }));
+    case "uploader":
+      return uploaders.map(({ id, uploader }) => ({
+        id,
+        heading: { kind: "uploader", uploader },
+        photos: shown.filter((photo) => uploaderId(photo.uploader) === id),
+      }));
+    case "none":
+      return [{ id: "all", heading: { kind: "none" }, photos: shown }];
+  }
 }

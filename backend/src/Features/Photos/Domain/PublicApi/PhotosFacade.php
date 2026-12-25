@@ -401,8 +401,14 @@ final class PhotosFacade
             $photo->originalName,
             $photo->width,
             $photo->height,
+            $this->isOwn($photo),
             $this->mayDelete($photo),
         );
+    }
+
+    private function isOwn(Photo $photo): bool
+    {
+        return $this->security->principal()->user?->value === $photo->uploadedBy;
     }
 
     private function mayDelete(Photo $photo): bool
@@ -410,7 +416,7 @@ final class PhotosFacade
         $principal = $this->security->principal();
 
         return $principal->holds(PhotosPermission::AllManage)
-            || ($principal->holds(PhotosPermission::OwnManage) && $principal->user?->value === $photo->uploadedBy);
+            || ($principal->holds(PhotosPermission::OwnManage) && $this->isOwn($photo));
     }
 
     /**

@@ -24,7 +24,7 @@ export type ImageViewerStep = {
 /**
  * One picture looked at on its own, nearly as large as the screen: its
  * title, such as "Foto 3 von 24", a description with what is known about
- * it, the picture whole, an optional badge, steps to the previous and the
+ * it, the picture whole, its badges, steps to the previous and the
  * next picture, which the arrow keys and a swipe on a touch screen take
  * too, a link to download it, and
  * a button that closes the viewer, as Escape and a press outside do. A
@@ -36,11 +36,11 @@ export function OrgImageViewer(props: {
   description: string;
   src: string;
   alt: string;
-  badge?: {
+  badges?: readonly {
     readonly label: string;
     readonly glyph: IconGlyph;
     readonly tone: BadgeToneRole;
-  };
+  }[];
   previous: ImageViewerStep;
   next: ImageViewerStep;
   hasPrevious: boolean;
@@ -74,13 +74,14 @@ export function OrgImageViewer(props: {
       onClose={props.onClose}
       footer={
         <div className={actions}>
-          {props.badge !== undefined && (
+          {props.badges?.map((item) => (
             <AtomBadge
-              label={props.badge.label}
-              glyph={props.badge.glyph}
-              tone={props.badge.tone}
+              key={item.label}
+              label={item.label}
+              glyph={item.glyph}
+              tone={item.tone}
             />
-          )}
+          ))}
           <div className={spacer} />
           <AtomButton
             label={previous.label}

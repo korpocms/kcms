@@ -20,6 +20,7 @@ final readonly class PhotosPhoto implements \JsonSerializable
         public string $originalName,
         public int $width,
         public int $height,
+        public bool $isOwn,
         public bool $canDelete,
     ) {}
 
@@ -34,6 +35,7 @@ final readonly class PhotosPhoto implements \JsonSerializable
         $data->originalName = $this->originalName;
         $data->width = $this->width;
         $data->height = $this->height;
+        $data->isOwn = $this->isOwn;
         $data->canDelete = $this->canDelete;
 
         return $data;

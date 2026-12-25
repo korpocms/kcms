@@ -16,16 +16,25 @@ const COLOURS = [
   ["d6c3a0", "7a8f4f"],
 ] as const;
 
-function image(index: number, isPublic: boolean): ImageGridImage {
+function image(
+  index: number,
+  isPublic: boolean,
+  isOwn = false,
+): ImageGridImage {
   const [sky, land] = COLOURS[index % COLOURS.length] ?? COLOURS[0];
   const name = `IMG_${2041 + index}.jpg`;
   return {
     id: `p-${index}`,
     src: picture(sky, land),
     openLabel: `${name} groß ansehen`,
-    badge: isPublic
-      ? { label: "öffentlich", glyph: glyphs.globe, tone: "primary" }
-      : { label: "intern", glyph: glyphs.lock, tone: "neutral" },
+    badges: [
+      isPublic
+        ? { label: "öffentlich", glyph: glyphs.globe, tone: "primary" }
+        : { label: "intern", glyph: glyphs.lock, tone: "neutral" },
+      ...(isOwn
+        ? [{ label: "von mir", glyph: glyphs.user, tone: "neutral" } as const]
+        : []),
+    ],
     selectLabel: `${name} auswählen`,
   };
 }
@@ -43,12 +52,12 @@ const meta = {
       {
         id: "internal",
         title: "Intern",
-        images: [0, 1, 2, 3, 4].map((index) => image(index, false)),
+        images: [0, 1, 2, 3, 4].map((index) => image(index, false, index < 2)),
       },
       {
         id: "public",
         title: "Öffentlich",
-        images: [5, 6].map((index) => image(index, true)),
+        images: [5, 6].map((index) => image(index, true, index === 5)),
       },
     ],
   },
