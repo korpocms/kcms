@@ -69,6 +69,11 @@ export type ThemeValues = {
     /** The translucent backdrop behind a dialog or side panel. */
     readonly scrim: string;
     /**
+     * A line or mark on a photo or the scrim, such as the frame of an
+     * image cut: light in every theme, as photos do not follow it.
+     */
+    readonly onScrim: string;
+    /**
      * The dark squares of a QR code and the light area behind them. They
      * are the same in every theme: many scanners fail on inverted codes.
      */

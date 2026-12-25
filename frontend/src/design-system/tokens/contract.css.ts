@@ -49,6 +49,7 @@ export const vars = createThemeContract({
     onWarningContainer: null,
     focusRing: null,
     scrim: null,
+    onScrim: null,
     qrModule: null,
     qrBackground: null,
   },
