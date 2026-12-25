@@ -48,13 +48,14 @@ export const card = style({
   },
 });
 
-// The square picture runs to the card's edges; a card taller than it,
-// such as with a long name, crops the picture to its middle.
+// The picture stays square at the card's top start corner; a card taller
+// than it, such as with a long name, leaves room below instead of
+// cropping the picture.
 export const picture = style({
   display: "flex",
   flex: "none",
   inlineSize: vars.size.avatarLarge,
-  alignSelf: "stretch",
+  blockSize: vars.size.avatarLarge,
 });
 
 export const cardText = style({
