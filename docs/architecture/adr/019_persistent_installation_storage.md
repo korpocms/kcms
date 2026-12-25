@@ -132,6 +132,24 @@ would expose its secrets.
     core `Storage` module. Other features and plugins reference files by
     ID through the owning facade. URLs are built when rendering and never
     stored in content.
+-   **Layout of a byte store:** `storage/core/<feature>/`, where
+    `<feature>` is the feature's module name in lower case, such as
+    `storage/core/files/`. `App/Composition` passes this directory to
+    the feature as `storageDirectory`. A feature that keeps several
+    kinds of files gives each a store below it, such as
+    `storage/core/members/photos/`.
+-   **File names:** `<ab>/<cd>/<id>`, where `<id>` is the server-generated
+    UUID of the item and `<ab>` and `<cd>` are its first two hex pairs,
+    so no directory grows large. Names carry no extension and nothing
+    from the client.
+-   **Variants:** a variant of an item adds a suffix to its name:
+    `<id>-<variant>`. The stored original has no suffix. Variant names
+    are lower case and the same in every feature: `large` for the large
+    view, `thumb` for grids, and `square` for a square cut, such as a
+    member's photo in lists.
+-   **Writing:** a file is written next to its target as `<name>.part`
+    and renamed over it, so a reader sees the whole old or the whole new
+    file.
 -   A planned `Media` feature owns the media of pages, with their
     visibility. The photos of events belong to the `Photos` feature
     (ADR 048), and the `Files` feature is the internal Dateiablage
@@ -207,9 +225,10 @@ Proposed overnight, pending review:
 -   **Files:** `config/database.php` holds the database connection,
     `config/instance.php` the instance's origins, debug mode, log
     retention, and performance retention (ADR 045), `config/cache.php`
-    the cache generation, and
+    the cache generation,
     `config/installation.php` the progress and claim of the setup
-    (ADR 025). While no
+    (ADR 025), and `config/network.php`, written only in development,
+    the private hosts that outgoing requests may reach (ADR 024). While no
     generation is recorded, the release ID is the generation. The update
     pause of ADR 018 is the file `tmp/update-pause.php`.
 -   **Origins:** the `origins` of `config/instance.php` are the
@@ -271,6 +290,11 @@ web.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-25              Name byte stores,       Project stakeholders
+                          files, variants, and
+                          partial files the same
+                          in every feature; list
+                          `config/network.php`
   2026-12-24              Give the photos of      Project stakeholders
                           events to Photos
                           (ADR 048)
