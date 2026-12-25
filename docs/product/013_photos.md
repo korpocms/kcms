@@ -102,8 +102,9 @@ the Sichtbarkeit, each only when it would change a selected photo; and
 delete only their own photos and selects photos of others sees
 "Endgültig löschen …" disabled, with the reason next to it: "3
 ausgewählte Fotos sind nicht von dir. Löschen kannst du nur deine
-eigenen." Nothing is deleted halfway; the filter "Von mir" with "Alle
-auswählen" selects exactly the own photos. Deleting asks first: "3
+eigenen." Nothing is deleted halfway. Photos the filter hides leave the
+selection, so the filter "Von mir" with "Alle auswählen" selects exactly
+the own photos. Deleting asks first: "3
 Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden."
 
 ### Keyboard and phone

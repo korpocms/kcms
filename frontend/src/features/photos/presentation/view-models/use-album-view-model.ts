@@ -128,16 +128,30 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
   const rows = (loaded?.photos ?? []).map((photo) => row(photo, facade));
   const uploaders = uploadersOf(rows);
   const everyUploader = uploaders.map((option) => option.id);
-  const selectedUploaders = uploaderIds ?? everyUploader;
+  // Only uploaders still in the album count, and with fewer than two the
+  // filter is not offered, so a choice left over shows everyone.
+  const keptUploaders = (uploaderIds ?? []).filter((id) =>
+    everyUploader.includes(id),
+  );
+  const selectedUploaders =
+    everyUploader.length < 2 || keptUploaders.length === 0
+      ? everyUploader
+      : keptUploaders;
+  const shownGrouping: Grouping =
+    grouping === "uploader" && everyUploader.length < 2
+      ? "visibility"
+      : grouping;
   const shown = rows.filter(
     (photo) =>
       visibility.includes(photo.visibility) &&
       selectedUploaders.includes(uploaderId(photo.uploader)),
   );
-  const groups = groupsOf(shown, grouping, uploaders);
+  const groups = groupsOf(shown, shownGrouping, uploaders);
   const ordered = groups.flatMap((group) => group.photos);
-  const present = new Set(rows.map((photo) => photo.id));
-  const selectedIds = selected.filter((id) => present.has(id));
+  // Photos the filter hides leave the selection, so its actions and their
+  // reasons only concern photos on screen.
+  const shownIds = new Set(shown.map((photo) => photo.id));
+  const selectedIds = selected.filter((id) => shownIds.has(id));
   const deletable = new Set(
     (loaded?.photos ?? [])
       .filter((photo) => photo.canDelete)
@@ -228,7 +242,12 @@ export function useAlbumViewModel(facade: PhotosFacade, eventId: string) {
 
   const state: AlbumState = {
     album: albumState,
-    filter: { visibility, uploaders, selectedUploaders, grouping },
+    filter: {
+      visibility,
+      uploaders,
+      selectedUploaders,
+      grouping: shownGrouping,
+    },
     selection: {
       isActive: isSelecting,
       ids: selectedIds,
