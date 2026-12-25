@@ -14,6 +14,7 @@ final readonly class PhotoInput implements \JsonSerializable
     public function __construct(
         public string $memberId,
         public string $data,
+        public string $square,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -21,6 +22,7 @@ final readonly class PhotoInput implements \JsonSerializable
         $data = new \stdClass();
         $data->memberId = $this->memberId;
         $data->data = $this->data;
+        $data->square = $this->square;
 
         return $data;
     }

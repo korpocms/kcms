@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kcms\Features\Members\Domain\Internal;
 
 use Kcms\Features\Members\Domain\Model\Photo;
+use Kcms\Features\Members\Domain\Model\PhotoCut;
 use Kcms\Features\Members\Domain\Ports\DeletePhotoFailure;
 use Kcms\Features\Members\Domain\Ports\FindMemberFailure;
 use Kcms\Features\Members\Domain\Ports\MemberStore;
@@ -15,10 +16,11 @@ use Kcms\Features\Members\Domain\Ports\SavePhotoTypeFailure;
 use Kcms\Features\Members\Domain\Ports\WritePhotoFailure;
 
 /**
- * The photos of members: JPEG, PNG, or WebP of at most MAX_BYTES and
- * MAX_SIDE pixels on each side, which the app shrinks before uploading.
- * The type is taken from the bytes, never from the caller, and must match
- * what the image header declares.
+ * The photos of members, each stored whole and as a square the member
+ * cut from it: JPEG, PNG, or WebP of at most MAX_BYTES and MAX_SIDE
+ * pixels on each side, which the app shrinks before uploading. The type
+ * is taken from the bytes, never from the caller, and must match what
+ * the image header declares.
  */
 final readonly class Photos
 {
@@ -31,8 +33,12 @@ final readonly class Photos
         private PhotoFiles $files,
     ) {}
 
+    /**
+     * The member's photo in the cut asked for. A photo stored before
+     * members cut a square has none, so it stands in for its square.
+     */
     #[\NoDiscard]
-    public function photo(string $memberId): Photo|PhotoFailure
+    public function photo(string $memberId, PhotoCut $cut): Photo|PhotoFailure
     {
         $data = $this->store->profileData($memberId);
         if ($data instanceof ProfileDataFailure) {
@@ -41,17 +47,24 @@ final readonly class Photos
         if (null === $data->photoType) {
             return PhotoFailure::NoPhoto;
         }
-        $bytes = $this->files->read($memberId);
+        $bytes = $this->files->read($memberId, $cut);
+        if (PhotoCut::Square === $cut && ReadPhotoFailure::NotFound === $bytes) {
+            $bytes = $this->files->read($memberId, PhotoCut::Full);
+        }
 
         return match ($bytes) {
             ReadPhotoFailure::NotFound => PhotoFailure::NoPhoto,
             ReadPhotoFailure::StorageFailed => PhotoFailure::StorageFailed,
-            default => new Photo($data->photoType, $bytes),
+            default => new Photo(self::typeOf($bytes) ?? $data->photoType, $bytes),
         };
     }
 
+    /**
+     * Replaces the member's photo with full and square, a square image
+     * cut from it.
+     */
     #[\NoDiscard]
-    public function savePhoto(string $memberId, string $bytes): ?SavePhotoFailure
+    public function savePhoto(string $memberId, string $full, string $square): ?SavePhotoFailure
     {
         $member = $this->store->findMember($memberId);
         if ($member instanceof FindMemberFailure) {
@@ -60,22 +73,20 @@ final readonly class Photos
                 FindMemberFailure::DatabaseFailed => SavePhotoFailure::DatabaseFailed,
             };
         }
-        if (strlen($bytes) > self::MAX_BYTES) {
-            return SavePhotoFailure::TooLarge;
+        $type = self::checked($full);
+        if ($type instanceof SavePhotoFailure) {
+            return $type;
         }
-        $type = self::typeOf($bytes);
-        if (null === $type) {
+        $squareFailure = self::checked($square);
+        if ($squareFailure instanceof SavePhotoFailure) {
+            return $squareFailure;
+        }
+        $size = @getimagesizefromstring($square);
+        if (false === $size || $size[0] !== $size[1]) {
             return SavePhotoFailure::UnsupportedImage;
         }
-        // Reads only the header, so it needs no image extension.
-        $size = @getimagesizefromstring($bytes);
-        if (false === $size || $type !== $size['mime'] || $size[0] < 1 || $size[1] < 1) {
-            return SavePhotoFailure::UnsupportedImage;
-        }
-        if ($size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE) {
-            return SavePhotoFailure::TooLarge;
-        }
-        if ($this->files->write($memberId, $bytes) instanceof WritePhotoFailure) {
+        if ($this->files->write($memberId, PhotoCut::Square, $square) instanceof WritePhotoFailure
+            || $this->files->write($memberId, PhotoCut::Full, $full) instanceof WritePhotoFailure) {
             return SavePhotoFailure::StorageFailed;
         }
 
@@ -106,6 +117,31 @@ final readonly class Photos
     public function forgetPhoto(string $memberId): ?ForgetPhotoFailure
     {
         return $this->files->delete($memberId) instanceof DeletePhotoFailure ? ForgetPhotoFailure::StorageFailed : null;
+    }
+
+    /**
+     * The media type of an image that is within the limits, or why not.
+     */
+    #[\NoDiscard]
+    private static function checked(string $bytes): SavePhotoFailure|string
+    {
+        if (strlen($bytes) > self::MAX_BYTES) {
+            return SavePhotoFailure::TooLarge;
+        }
+        $type = self::typeOf($bytes);
+        if (null === $type) {
+            return SavePhotoFailure::UnsupportedImage;
+        }
+        // Reads only the header, so it needs no image extension.
+        $size = @getimagesizefromstring($bytes);
+        if (false === $size || $type !== $size['mime'] || $size[0] < 1 || $size[1] < 1) {
+            return SavePhotoFailure::UnsupportedImage;
+        }
+        if ($size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE) {
+            return SavePhotoFailure::TooLarge;
+        }
+
+        return $type;
     }
 
     private static function typeOf(string $bytes): ?string

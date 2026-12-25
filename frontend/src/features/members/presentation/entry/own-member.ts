@@ -18,7 +18,7 @@ export function useOwnMember(accountName: string): {
   const profile = useQuery(profileQuery(facade, null));
   const own = profile.data?.kind === "found" ? profile.data.profile : undefined;
   const photo = useQuery({
-    ...photoQuery(facade, own?.id ?? ""),
+    ...photoQuery(facade, own?.id ?? "", "square"),
     enabled: own?.hasPhoto === true,
   });
   const name = own?.name ?? accountName;

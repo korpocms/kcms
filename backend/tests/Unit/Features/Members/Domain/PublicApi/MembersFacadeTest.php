@@ -133,7 +133,7 @@ final class MembersFacadeTest extends TestCase
 
         yield 'saveProfile' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->saveProfile('m-1', null, null, null, null, null, null, null, [])) instanceof SaveProfileDenied ? $denied->principalIsAnonymous : null];
 
-        yield 'savePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->savePhoto('m-1', '')) instanceof SavePhotoDenied ? $denied->principalIsAnonymous : null];
+        yield 'savePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->savePhoto('m-1', '', '')) instanceof SavePhotoDenied ? $denied->principalIsAnonymous : null];
 
         yield 'removePhoto' => [static fn (MembersFacade $facade): ?bool => ($denied = $facade->removePhoto('m-1')) instanceof RemovePhotoDenied ? $denied->principalIsAnonymous : null];
 

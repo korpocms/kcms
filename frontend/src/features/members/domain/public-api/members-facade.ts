@@ -178,6 +178,12 @@ export type SaveMemberProfileOutcome =
     };
 
 /**
+ * A member's whole photo, or the square the member cut from it for lists
+ * and small pictures.
+ */
+export type MemberPhotoVariant = "full" | "square";
+
+/**
  * How saving a photo ended.
  */
 export type SaveMemberPhotoOutcome =
@@ -359,10 +365,21 @@ export type MembersFacade = {
     memberId: string,
     input: MemberProfileInput,
   ): Promise<SaveMemberProfileOutcome>;
-  /** The member's photo as a data URL, or null without one. */
-  photo(memberId: string): Promise<string | null>;
-  /** Stores a JPEG, PNG, or WebP image given in base64. */
-  savePhoto(memberId: string, base64: string): Promise<SaveMemberPhotoOutcome>;
+  /**
+   * The member's photo in the variant asked for as a data URL, or null
+   * without one. A photo stored before members cut a square stands in
+   * for its square.
+   */
+  photo(memberId: string, variant: MemberPhotoVariant): Promise<string | null>;
+  /**
+   * Stores a JPEG, PNG, or WebP image and a square image cut from it,
+   * both given in base64.
+   */
+  savePhoto(
+    memberId: string,
+    base64: string,
+    squareBase64: string,
+  ): Promise<SaveMemberPhotoOutcome>;
   removePhoto(memberId: string): Promise<MembersChangeOutcome>;
   /** The fields other features keep about the member, one group each. */
   memberFields(memberId: string): Promise<readonly MemberFieldGroupView[]>;
@@ -406,8 +423,9 @@ export function createMembersFacade(rpc: RpcClient): MembersFacade {
       gateway().linkAccount(memberId, accountId),
     profile: (id) => gateway().profile(id),
     saveProfile: (memberId, input) => gateway().saveProfile(memberId, input),
-    photo: (memberId) => gateway().photo(memberId),
-    savePhoto: (memberId, base64) => gateway().savePhoto(memberId, base64),
+    photo: (memberId, variant) => gateway().photo(memberId, variant),
+    savePhoto: (memberId, base64, squareBase64) =>
+      gateway().savePhoto(memberId, base64, squareBase64),
     removePhoto: (memberId) => gateway().removePhoto(memberId),
     memberFields: (memberId) => gateway().memberFields(memberId),
     saveMemberFields: (memberId, groupKey, values) =>

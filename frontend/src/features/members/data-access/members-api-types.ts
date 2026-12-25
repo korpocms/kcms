@@ -161,6 +161,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/v1/members.photo.square.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Get the square cut of a member's photo.
+     * @description The square the member cut from their photo, for lists and small pictures, in base64 with its media type; the whole photo for one stored before squares were cut. Whoever may see the member's profile may see the photo (v1/members.profile.get).
+     */
+    readonly post: operations["v1/members.photo.square.get"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/v1/members.photo.save": {
     readonly parameters: {
       readonly query?: never;
@@ -172,7 +192,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Replace the photo of a member.
-     * @description Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
+     * @description Stores a JPEG, PNG, or WebP image and a square image cut from it, each of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
      */
     readonly post: operations["v1/members.photo.save"];
     readonly delete?: never;
@@ -724,10 +744,11 @@ export interface components {
       readonly mediaType: "image/jpeg" | "image/png" | "image/webp";
       readonly data: string;
     };
-    /** @description A new photo of a member in base64. */
+    /** @description A new photo of a member in base64, whole in data and as the square the member cut from it in square. */
     readonly PhotoInput: {
       readonly memberId: string;
       readonly data: string;
+      readonly square: string;
     };
     /** @description An error response in the problem details format of RFC 9457, sent as application/problem+json (ADR 032). */
     readonly ProblemDetails: {
@@ -1127,6 +1148,42 @@ export interface operations {
       };
     };
   };
+  readonly "v1/members.photo.square.get": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MemberReference"];
+      };
+    };
+    readonly responses: {
+      /** @description The photo. */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["Photo"];
+        };
+      };
+      readonly 400: components["responses"]["BadRequest"];
+      readonly 401: components["responses"]["Unauthorized"];
+      readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
+      /** @description MembersErrorCode UnknownMember: no member has this ID, or the caller may not see the member. NoPhoto: the member has no photo. */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
   readonly "v1/members.photo.save": {
     readonly parameters: {
       readonly query?: never;
@@ -1152,7 +1209,7 @@ export interface operations {
       readonly 400: components["responses"]["BadRequest"];
       readonly 401: components["responses"]["Unauthorized"];
       readonly 403: components["responses"]["MembersForbiddenOrNotPermitted"];
-      /** @description MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image, or its header does not match its type. PhotoTooLarge: the image is larger than 700 KB or 4000 pixels on a side. */
+      /** @description MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image, or its header does not match its type, or the square is not square. PhotoTooLarge: the image is larger than 700 KB or 4000 pixels on a side. */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

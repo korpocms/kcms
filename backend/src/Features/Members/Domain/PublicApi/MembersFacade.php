@@ -62,6 +62,7 @@ use Kcms\Features\Members\Domain\Model\Contact;
 use Kcms\Features\Members\Domain\Model\Member;
 use Kcms\Features\Members\Domain\Model\MemberOrder;
 use Kcms\Features\Members\Domain\Model\MemberStatus;
+use Kcms\Features\Members\Domain\Model\PhotoCut;
 use Kcms\Features\Members\Domain\Model\ProfileData;
 use Kcms\Features\Members\Domain\Model\StatusChange;
 use Psr\Log\LoggerInterface;
@@ -751,11 +752,13 @@ final class MembersFacade
     }
 
     /**
-     * The member's photo, for whoever may see the member's profile.
+     * The member's photo in the variant asked for, for whoever may see the
+     * member's profile. A photo stored before members cut a square stands
+     * in for its square.
      */
     #[Unprotected]
     #[\NoDiscard]
-    public function photo(string $memberId): PhotoFailure|PhotoView
+    public function photo(string $memberId, PhotoVariant $variant): PhotoFailure|PhotoView
     {
         $profile = $this->profile($memberId);
         if ($profile instanceof ProfileFailure) {
@@ -768,7 +771,11 @@ final class MembersFacade
         if (null === $this->photoDirectory) {
             return PhotoRefused::Unavailable;
         }
-        $photo = $this->assembly()->photos()->photo($memberId);
+        $cut = match ($variant) {
+            PhotoVariant::Full => PhotoCut::Full,
+            PhotoVariant::Square => PhotoCut::Square,
+        };
+        $photo = $this->assembly()->photos()->photo($memberId, $cut);
         if ($photo instanceof ServicePhotoFailure) {
             return match ($photo) {
                 ServicePhotoFailure::UnknownMember => PhotoRefused::UnknownMember,
@@ -782,11 +789,11 @@ final class MembersFacade
 
     /**
      * Replaces the member's photo with a JPEG, PNG, or WebP image given in
-     * base64. The own member needs members.own.manage, any other
-     * members.all.manage.
+     * base64 and a square image cut from it. The own member needs
+     * members.own.manage, any other members.all.manage.
      */
     #[\NoDiscard]
-    public function savePhoto(string $memberId, string $base64): ?SavePhotoFailure
+    public function savePhoto(string $memberId, string $base64, string $squareBase64): ?SavePhotoFailure
     {
         $denied = $this->security->require($this->ownOrAny($memberId));
         if (null !== $denied) {
@@ -796,10 +803,11 @@ final class MembersFacade
             return SavePhotoRefused::Unavailable;
         }
         $bytes = base64_decode($base64, true);
-        if (false === $bytes) {
+        $square = base64_decode($squareBase64, true);
+        if (false === $bytes || false === $square) {
             return SavePhotoRefused::UnsupportedImage;
         }
-        $refused = $this->assembly()->photos()->savePhoto($memberId, $bytes);
+        $refused = $this->assembly()->photos()->savePhoto($memberId, $bytes, $square);
 
         return null === $refused ? null : match ($refused) {
             ServiceSavePhotoFailure::UnknownMember => SavePhotoRefused::UnknownMember,

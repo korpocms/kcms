@@ -330,10 +330,20 @@ bearbeiten" (members.own.manage), anyone else's "Mitglieder bearbeiten";
 administrators decide which statuses and positions hold them. Names and
 status stay with the Verwaltung.
 
-The photo is shrunk in the browser to at most 800 pixels on its longest
-side before upload; the server accepts JPEG, PNG, and WebP up to 700 KB
-and 4000 pixels on each side, checked by the file's content, and stores
-it in persistent storage (ADR 019). Deleting a member deletes the photo. Whoever may see the profile sees the photo.
+After choosing a photo, the member cuts a square from it: they drag a
+square over the photo, resize it at its corner or with "Kleiner" and
+"Größer", or move it with the arrow keys. "Speichern" uploads both: the
+whole photo shrunk in the browser to at most 800 pixels on its longest
+side, and the square at most 400 pixels wide. Lists and small pictures,
+such as the Personen grid, the profile header, and the vCard, show the
+square; pressing the picture in the profile header opens the whole
+photo. A photo saved before squares existed stands in for its own square.
+The server accepts JPEG, PNG, and WebP up to 700 KB and 4000 pixels on
+each side, checked by the file's content, refuses a square that is not
+square, and stores both in persistent storage (ADR 019) under
+`members/photos/`, named by the member ID, the square with the suffix
+`-square`. Deleting a member deletes both. Whoever may see the profile
+sees the photo.
 
 The Kartellverband section lets a member enter their optional KV number.
 

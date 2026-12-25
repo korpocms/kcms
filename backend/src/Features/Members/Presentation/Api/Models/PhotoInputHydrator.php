@@ -14,7 +14,7 @@ use Kcms\Core\Http\PublicApi\RequestViolation;
  */
 final class PhotoInputHydrator
 {
-    private const array PROPERTIES = ['memberId', 'data'];
+    private const array PROPERTIES = ['memberId', 'data', 'square'];
 
     /**
      * Returns the failure with every violation when the data does not match the schema.
@@ -95,6 +95,27 @@ final class PhotoInputHydrator
             $valid = false;
         }
 
+        $squareValue = null;
+        if (array_key_exists('square', $input)) {
+            if (is_string($input['square'])) {
+                $squareValue = $input['square'];
+                if (mb_strlen($squareValue) < 1) {
+                    $violations[] = new RequestViolation($pointer.'/square', 'must be at least 1 characters long');
+                    $valid = false;
+                }
+                if (mb_strlen($squareValue) > 960000) {
+                    $violations[] = new RequestViolation($pointer.'/square', 'must be at most 960000 characters long');
+                    $valid = false;
+                }
+            } else {
+                $violations[] = new RequestViolation($pointer.'/square', 'must be a string');
+                $valid = false;
+            }
+        } else {
+            $violations[] = new RequestViolation($pointer.'/square', 'is required');
+            $valid = false;
+        }
+
         if (!$valid) {
             return null;
         }
@@ -102,6 +123,7 @@ final class PhotoInputHydrator
         return new PhotoInput(
             memberId: $memberIdValue,
             data: $dataValue,
+            square: $squareValue,
         );
     }
 }

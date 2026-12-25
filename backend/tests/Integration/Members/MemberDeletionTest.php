@@ -104,12 +104,14 @@ final class MemberDeletionTest extends DatabaseTestCase
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->ids[] = $member->id;
         // A PNG of one pixel.
-        self::assertNull($members->savePhoto($member->id, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        self::assertNull($members->savePhoto($member->id, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
         self::assertFileExists($directory.'/'.$member->id);
+        self::assertFileExists($directory.'/'.$member->id.'-square');
 
         self::assertNull($members->deleteMember($member->id));
 
         self::assertFileDoesNotExist($directory.'/'.$member->id);
+        self::assertFileDoesNotExist($directory.'/'.$member->id.'-square');
         @rmdir($directory);
     }
 }

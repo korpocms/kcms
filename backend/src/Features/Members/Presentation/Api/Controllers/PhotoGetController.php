@@ -13,17 +13,22 @@ use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\PhotoDenied;
 use Kcms\Features\Members\Domain\PublicApi\PhotoFailure;
 use Kcms\Features\Members\Domain\PublicApi\PhotoRefused;
+use Kcms\Features\Members\Domain\PublicApi\PhotoVariant;
 use Kcms\Features\Members\Presentation\Api\Models\HydrateMemberReferenceFailure;
 use Kcms\Features\Members\Presentation\Api\Models\MemberReferenceHydrator;
 use Kcms\Features\Members\Presentation\Api\Models\MembersErrorCode;
 use Kcms\Features\Members\Presentation\Api\Models\Photo;
 
 /**
- * v1/members.photo.get: the photo of a member.
+ * v1/members.photo.get and v1/members.photo.square.get: a member's photo
+ * in the variant the operation serves.
  */
 final readonly class PhotoGetController implements OperationHandler
 {
-    public function __construct(private MembersFacade $members) {}
+    public function __construct(
+        private MembersFacade $members,
+        private PhotoVariant $variant,
+    ) {}
 
     public function handle(Request $request): Response
     {
@@ -36,7 +41,7 @@ final readonly class PhotoGetController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $photo = $this->members->photo($input->id);
+        $photo = $this->members->photo($input->id, $this->variant);
         if ($photo instanceof PhotoFailure) {
             $problem = match (true) {
                 $photo instanceof PhotoDenied => Problem::permissionDenied($photo->principalIsAnonymous),

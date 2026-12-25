@@ -12,6 +12,7 @@ const moritz: LoadedProfile = {
   name: "Moritz Fischer",
   nickname: { kind: "text", text: "Kiste" },
   picture: { kind: "empty" },
+  fullPicture: { kind: "empty" },
   badges: [
     { label: "Bursch", tone: "primary" },
     { label: "Consenior WS 2026/27", tone: "success" },
@@ -146,6 +147,7 @@ const meta = preview.meta({
     onAddAddress: fn(),
     onRemoveAddress: fn(),
     onPhotoSelect: fn(),
+    onCropChange: fn(),
     onRemovePhoto: fn(),
     onFilterChange: fn(),
     onFilterReset: fn(),
@@ -319,7 +321,7 @@ export const PhotoPanel = meta.story({
   args: {
     state: {
       ...moritz,
-      dialog: { kind: "photo", hasPhoto: true },
+      dialog: { kind: "photo", hasPhoto: true, step: { kind: "choose" } },
       notice: { kind: "photo-too-large" },
     },
   },
@@ -331,6 +333,40 @@ export const PhotoPanel = meta.story({
         .at(-1) as HTMLElement,
     );
     await expect(args.onRemovePhoto).toHaveBeenCalledTimes(1);
+  },
+});
+
+export const CropPanel = meta.story({
+  args: {
+    state: {
+      ...moritz,
+      dialog: {
+        kind: "photo",
+        hasPhoto: true,
+        step: {
+          kind: "crop",
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%2387a9c9'/%3E%3Ccircle cx='150' cy='90' r='50' fill='%23f2d27a'/%3E%3C/svg%3E",
+          width: 300,
+          height: 200,
+          crop: { x: 50, y: 0, size: 200 },
+        },
+      },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      body.getAllByRole("button", { name: "Vergrößern" }).at(-1) as HTMLElement,
+    );
+    await expect(args.onCropChange).toHaveBeenCalledWith({
+      x: 70,
+      y: 20,
+      size: 160,
+    });
+    await userEvent.click(
+      body.getAllByRole("button", { name: "Speichern" }).at(-1) as HTMLElement,
+    );
+    await expect(args.onDialogSubmit).toHaveBeenCalledTimes(1);
   },
 });
 

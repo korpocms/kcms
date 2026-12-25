@@ -238,12 +238,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
+  /v1/members.photo.square.get:
+    post:
+      operationId: v1/members.photo.square.get
+      summary: Get the square cut of a member's photo.
+      description: >-
+        The square the member cut from their photo, for lists and small pictures, in base64 with its media type; the whole photo for one stored before squares were cut. Whoever may see the member's profile may see the photo (v1/members.profile.get).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberReference"
+      responses:
+        "200":
+          description: The photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
+        "422":
+          description: >-
+            MembersErrorCode UnknownMember: no member has this ID, or the caller may not see the member. NoPhoto: the member has no photo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../../../../Core/Http/PublicApi/openapi.yaml#/components/schemas/ProblemDetails"
   /v1/members.photo.save:
     post:
       operationId: v1/members.photo.save
       summary: Replace the photo of a member.
       description: >-
-        Stores a JPEG, PNG, or WebP image of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
+        Stores a JPEG, PNG, or WebP image and a square image cut from it, each of at most 700 KB and 4000 pixels on each side, given in base64; the app shrinks photos before uploading. The own member needs members.own.manage, any other members.all.manage.
       requestBody:
         required: true
         content:
@@ -265,7 +297,7 @@ paths:
           $ref: "#/components/responses/MembersForbiddenOrNotPermitted"
         "422":
           description: >-
-            MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image, or its header does not match its type. PhotoTooLarge: the image is larger than 700 KB or 4000 pixels on a side.
+            MembersErrorCode UnknownMember: no member has this ID. UnsupportedImage: the data is no JPEG, PNG, or WebP image, or its header does not match its type, or the square is not square. PhotoTooLarge: the image is larger than 700 KB or 4000 pixels on a side.
           content:
             application/problem+json:
               schema:
@@ -1045,7 +1077,7 @@ components:
       additionalProperties: false
     PhotoInput:
       type: object
-      description: A new photo of a member in base64.
+      description: A new photo of a member in base64, whole in data and as the square the member cut from it in square.
       properties:
         memberId:
           type: string
@@ -1055,9 +1087,14 @@ components:
           type: string
           minLength: 1
           maxLength: 960000
+        square:
+          type: string
+          minLength: 1
+          maxLength: 960000
       required:
         - memberId
         - data
+        - square
       additionalProperties: false
     StatusHistoryEntry:
       type: object

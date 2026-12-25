@@ -79,6 +79,9 @@ export type SaveProfileOutcome =
         | "too-long";
     };
 
+/** A member's whole photo, or the square cut from it for small pictures. */
+export type PhotoVariant = "full" | "square";
+
 /**
  * How saving a photo ended.
  */

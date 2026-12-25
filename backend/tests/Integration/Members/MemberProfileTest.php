@@ -21,6 +21,7 @@ use Kcms\Features\Members\Domain\PublicApi\MemberProfile;
 use Kcms\Features\Members\Domain\PublicApi\MembersFacade;
 use Kcms\Features\Members\Domain\PublicApi\MemberStatusChange;
 use Kcms\Features\Members\Domain\PublicApi\PhotoRefused;
+use Kcms\Features\Members\Domain\PublicApi\PhotoVariant;
 use Kcms\Features\Members\Domain\PublicApi\PhotoView;
 use Kcms\Features\Members\Domain\PublicApi\ProfileDenied;
 use Kcms\Features\Members\Domain\PublicApi\ProfileRefused;
@@ -233,21 +234,35 @@ final class MemberProfileTest extends DatabaseTestCase
         $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
         $owner = new MembersFacade($this->persistence, new SystemClock(), $this->caller(['members.own.manage']), new NullLogger(), photoDirectory: $directory);
         $viewer = new MembersFacade($this->persistence, new SystemClock(), $this->caller([]), new NullLogger(), photoDirectory: $directory);
-        $png = self::png(1, 1);
 
-        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own));
-        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode('GIF89a')));
-        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode("\x89PNG\r\n\x1A\n".str_repeat("\0", 16))), 'Only the magic bytes of a PNG.');
-        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode(self::png(0, 1))));
-        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode(self::png(4001, 1))));
-        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode("\xFF\xD8\xFF".str_repeat('x', 700_000))));
-        self::assertNull($owner->savePhoto($this->own, base64_encode($png)));
-        $photo = $viewer->photo($this->own);
+        $wide = self::png(2, 1);
+        $square = self::png(1, 1);
+
+        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own, PhotoVariant::Full));
+        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own, PhotoVariant::Square));
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode('GIF89a'), base64_encode($square)));
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode("\x89PNG\r\n\x1A\n".str_repeat("\0", 16)), base64_encode($square)), 'Only the magic bytes of a PNG.');
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode(self::png(0, 1)), base64_encode($square)));
+        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode(self::png(4001, 1)), base64_encode($square)));
+        self::assertSame(SavePhotoRefused::TooLarge, $owner->savePhoto($this->own, base64_encode("\xFF\xD8\xFF".str_repeat('x', 700_000)), base64_encode($square)));
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode($wide), base64_encode('GIF89a')), 'The square must be an image.');
+        self::assertSame(SavePhotoRefused::UnsupportedImage, $owner->savePhoto($this->own, base64_encode($wide), base64_encode($wide)), 'The square must be square.');
+        self::assertNull($owner->savePhoto($this->own, base64_encode($wide), base64_encode($square)));
+        $photo = $viewer->photo($this->own, PhotoVariant::Full);
         self::assertInstanceOf(PhotoView::class, $photo);
-        self::assertSame(['image/png', base64_encode($png)], [$photo->mediaType, $photo->base64]);
-        self::assertInstanceOf(SavePhotoDenied::class, $owner->savePhoto($this->other, base64_encode($png)));
+        self::assertSame(['image/png', base64_encode($wide)], [$photo->mediaType, $photo->base64]);
+        $cut = $viewer->photo($this->own, PhotoVariant::Square);
+        self::assertInstanceOf(PhotoView::class, $cut);
+        self::assertSame(['image/png', base64_encode($square)], [$cut->mediaType, $cut->base64]);
+        self::assertTrue(unlink($directory.'/'.$this->own.'-square'));
+        $fallback = $viewer->photo($this->own, PhotoVariant::Square);
+        self::assertInstanceOf(PhotoView::class, $fallback);
+        self::assertSame(base64_encode($wide), $fallback->base64, 'A photo without a square stands in for it.');
+        self::assertInstanceOf(SavePhotoDenied::class, $owner->savePhoto($this->other, base64_encode($wide), base64_encode($square)));
+        self::assertNull($owner->savePhoto($this->own, base64_encode($wide), base64_encode($square)));
         self::assertNull($owner->removePhoto($this->own));
-        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own));
+        self::assertSame(PhotoRefused::NoPhoto, $viewer->photo($this->own, PhotoVariant::Full));
+        self::assertSame([], glob($directory.'/*'), 'Both cuts are gone.');
         @rmdir($directory);
     }
 

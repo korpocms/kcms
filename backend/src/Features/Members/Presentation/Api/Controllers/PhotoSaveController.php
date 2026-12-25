@@ -35,7 +35,7 @@ final readonly class PhotoSaveController implements OperationHandler
             return Problem::fromViolations($input->violations)->toResponse();
         }
 
-        $refused = $this->members->savePhoto($input->memberId, $input->data);
+        $refused = $this->members->savePhoto($input->memberId, $input->data, $input->square);
         if (null !== $refused) {
             $problem = match (true) {
                 $refused instanceof SavePhotoDenied => Problem::permissionDenied($refused->principalIsAnonymous),

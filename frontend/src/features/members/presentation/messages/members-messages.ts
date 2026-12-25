@@ -54,6 +54,15 @@ export const membersMessages = defineCatalog({
       photoHint:
         "Wähle ein Foto vom Gerät. Es wird vor dem Hochladen verkleinert.",
       choosePhoto: "Foto auswählen",
+      chooseOtherPhoto: "Anderes Foto auswählen",
+      chosenPhoto: "Gewähltes Foto",
+      cropHint:
+        "Wähle den quadratischen Ausschnitt für kleine Bilder, etwa in der Personenübersicht. Beim Antippen des Profilbilds erscheint das ganze Foto.",
+      cropKeys:
+        "Ziehe das Foto, um den Ausschnitt zu wählen. Zoome mit dem Regler, mit zwei Fingern oder dem Mausrad. Mit der Tastatur verschieben die Pfeiltasten das Foto, Plus und Minus zoomen.",
+      cropZoom: "Zoom",
+      cropZoomOut: "Verkleinern",
+      cropZoomIn: "Vergrößern",
       removePhoto: "Foto entfernen",
       photoUnsupported:
         "Das Bild konnte nicht gelesen werden. Bitte wähle ein JPEG-, PNG- oder WebP-Foto.",

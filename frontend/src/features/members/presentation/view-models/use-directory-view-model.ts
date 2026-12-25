@@ -94,7 +94,7 @@ export function useDirectoryViewModel(
     (person) => person.hasPhoto,
   );
   const photos = useQueries({
-    queries: withPhoto.map((person) => photoQuery(facade, person.id)),
+    queries: withPhoto.map((person) => photoQuery(facade, person.id, "square")),
   });
   const pictures = new Map(
     withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),

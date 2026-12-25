@@ -9,6 +9,7 @@ import type {
   MemberStatusChange,
   MemberPage,
   MemberSearch,
+  PhotoVariant,
   ProfileInput,
   ProfileOutcome,
   SavePhotoOutcome,
@@ -40,9 +41,13 @@ export type MembersGateway = {
     memberId: string,
     input: ProfileInput,
   ): Promise<SaveProfileOutcome>;
-  /** The photo as a data URL, or null without one. */
-  photo(memberId: string): Promise<string | null>;
-  savePhoto(memberId: string, base64: string): Promise<SavePhotoOutcome>;
+  /** The photo in the variant asked for as a data URL, or null without one. */
+  photo(memberId: string, variant: PhotoVariant): Promise<string | null>;
+  savePhoto(
+    memberId: string,
+    base64: string,
+    squareBase64: string,
+  ): Promise<SavePhotoOutcome>;
   removePhoto(memberId: string): Promise<ChangeOutcome>;
   saveMember(
     id: string | null,

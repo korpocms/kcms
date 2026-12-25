@@ -137,13 +137,14 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
         return { kind: "refused", reason };
       }
     },
-    async photo(memberId): Promise<string | null> {
-      const body: Body<"v1/members.photo.get"> = { id: memberId };
+    async photo(memberId, variant): Promise<string | null> {
+      const operation =
+        variant === "square"
+          ? "v1/members.photo.square.get"
+          : "v1/members.photo.get";
+      const body: Body<typeof operation> = { id: memberId };
       try {
-        const photo = await rpc.call<Schemas["Photo"]>(
-          "v1/members.photo.get",
-          body,
-        );
+        const photo = await rpc.call<Schemas["Photo"]>(operation, body);
         return `data:${photo.mediaType};base64,${photo.data}`;
       } catch (error) {
         if (error instanceof ApiProblem && error.code === NO_PHOTO) {
@@ -152,8 +153,12 @@ export function createMembersApiGateway(rpc: RpcClient): MembersGateway {
         throw error;
       }
     },
-    async savePhoto(memberId, base64): Promise<SavePhotoOutcome> {
-      const body: Body<"v1/members.photo.save"> = { memberId, data: base64 };
+    async savePhoto(memberId, base64, squareBase64): Promise<SavePhotoOutcome> {
+      const body: Body<"v1/members.photo.save"> = {
+        memberId,
+        data: base64,
+        square: squareBase64,
+      };
       try {
         await rpc.call<unknown>("v1/members.photo.save", body);
         return "done";

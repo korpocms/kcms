@@ -22,6 +22,8 @@ import {
   OrgLifeline,
 } from "../../../../design-system/organisms/lifeline/org-lifeline.tsx";
 import { OrgMarkdownSection } from "../../../../design-system/organisms/markdown-section/org-markdown-section.tsx";
+import type { ImageCrop } from "../../../../design-system/atoms/image-crop/atom-image-crop.tsx";
+import { MolImageCropper } from "../../../../design-system/molecules/image-cropper/mol-image-cropper.tsx";
 import { OrgProfileHeader } from "../../../../design-system/organisms/profile-header/org-profile-header.tsx";
 import { TemplateCenteredContent } from "../../../../design-system/templates/centered-content/template-centered-content.tsx";
 import { TemplateProfile } from "../../../../design-system/templates/profile/template-profile.tsx";
@@ -153,7 +155,25 @@ export type ProfileDialog =
       readonly addresses: readonly ProfileAddressForm[];
       readonly canAdd: boolean;
     }
-  | { readonly kind: "photo"; readonly hasPhoto: boolean };
+  | {
+      readonly kind: "photo";
+      readonly hasPhoto: boolean;
+      readonly step: ProfilePhotoStep;
+    };
+
+/**
+ * Where changing the photo stands: choosing one, or cutting the square
+ * from the chosen photo before it is saved.
+ */
+export type ProfilePhotoStep =
+  | { readonly kind: "choose" }
+  | {
+      readonly kind: "crop";
+      readonly src: string;
+      readonly width: number;
+      readonly height: number;
+      readonly crop: ImageCrop;
+    };
 
 /**
  * A change that went wrong, shown in the open side panel.
@@ -173,8 +193,10 @@ export type LoadedProfile = {
   readonly kind: "loaded";
   readonly name: string;
   readonly nickname: OptionalText;
-  /** The photo as a data URL. */
+  /** The square cut of the photo as a data URL. */
   readonly picture: OptionalText;
+  /** The whole photo as a data URL. */
+  readonly fullPicture: OptionalText;
   readonly badges: readonly {
     readonly label: string;
     readonly tone: "primary" | "success";
@@ -244,6 +266,7 @@ type Props = {
   onAddAddress: () => void;
   onRemoveAddress: (index: number) => void;
   onPhotoSelect: (file: File) => void;
+  onCropChange: (crop: ImageCrop) => void;
   onRemovePhoto: () => void;
   /** The categories of the Werdegang to hide. */
   onFilterChange: (hiddenIds: readonly string[]) => void;
@@ -443,6 +466,7 @@ function header(
       nickname={optional(state.nickname)}
       pictureUrl={optional(state.picture)}
       pictureViewer={{
+        src: optional(state.fullPicture),
         openLabel: messages.showPhoto,
         closeLabel: messages.closePhoto,
       }}
@@ -621,26 +645,72 @@ function dialog(
         />
       );
     case "photo":
+      return photoDialog(
+        current.hasPhoto,
+        current.step,
+        common,
+        props,
+        messages,
+      );
+  }
+}
+
+function photoDialog(
+  hasPhoto: boolean,
+  step: ProfilePhotoStep,
+  common: Omit<Parameters<typeof OrgEditDialog>[0], "title" | "fields">,
+  props: Props,
+  messages: ProfileMessages,
+): ReactNode {
+  const choose = (label: string): ReactNode => (
+    <AtomUploadButton
+      label={label}
+      accept="images"
+      onSelect={(files) => {
+        // The picker offers one photo; a second one is ignored.
+        for (const file of files.slice(0, 1)) {
+          props.onPhotoSelect(file);
+        }
+      }}
+    />
+  );
+  switch (step.kind) {
+    case "choose":
       return (
         <OrgEditDialog
           {...common}
           title={messages.photoTitle}
           description={messages.photoHint}
           submitLabel={messages.cancel}
-          onSubmit={props.onDialogClose}
           fields={
             <>
-              <AtomUploadButton
-                label={messages.choosePhoto}
-                accept="images"
-                onSelect={(files) => {
-                  // The picker offers one photo; a second one is ignored.
-                  for (const file of files.slice(0, 1)) {
-                    props.onPhotoSelect(file);
-                  }
-                }}
+              {choose(messages.choosePhoto)}
+              {removePhoto(hasPhoto, props, messages)}
+            </>
+          }
+        />
+      );
+    case "crop":
+      return (
+        <OrgEditDialog
+          {...common}
+          title={messages.photoTitle}
+          description={messages.cropHint}
+          fields={
+            <>
+              <MolImageCropper
+                src={step.src}
+                alt={messages.chosenPhoto}
+                width={step.width}
+                height={step.height}
+                crop={step.crop}
+                hint={messages.cropKeys}
+                zoomLabel={messages.cropZoom}
+                zoomOutLabel={messages.cropZoomOut}
+                zoomInLabel={messages.cropZoomIn}
+                onCropChange={props.onCropChange}
               />
-              {removePhoto(current.hasPhoto, props, messages)}
+              {choose(messages.chooseOtherPhoto)}
             </>
           }
         />

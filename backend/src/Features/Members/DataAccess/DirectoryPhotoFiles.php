@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kcms\Features\Members\DataAccess;
 
+use Kcms\Features\Members\Domain\Model\PhotoCut;
 use Kcms\Features\Members\Domain\Ports\DeletePhotoFailure;
 use Kcms\Features\Members\Domain\Ports\PhotoFiles;
 use Kcms\Features\Members\Domain\Ports\ReadPhotoFailure;
@@ -12,7 +13,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Member photos as files in a directory of persistent storage (ADR 019),
- * named by the member ID. A failed file operation is logged here.
+ * named by the member ID, the square cut with a -square suffix. A failed
+ * file operation is logged here.
  */
 final readonly class DirectoryPhotoFiles implements PhotoFiles
 {
@@ -22,9 +24,9 @@ final readonly class DirectoryPhotoFiles implements PhotoFiles
     ) {}
 
     #[\NoDiscard]
-    public function read(string $memberId): ReadPhotoFailure|string
+    public function read(string $memberId, PhotoCut $cut): ReadPhotoFailure|string
     {
-        $path = $this->path($memberId);
+        $path = $this->path($memberId, $cut);
         if (!is_file($path)) {
             return ReadPhotoFailure::NotFound;
         }
@@ -39,16 +41,17 @@ final readonly class DirectoryPhotoFiles implements PhotoFiles
     }
 
     #[\NoDiscard]
-    public function write(string $memberId, string $bytes): ?WritePhotoFailure
+    public function write(string $memberId, PhotoCut $cut, string $bytes): ?WritePhotoFailure
     {
         if (!is_dir($this->directory) && !@mkdir($this->directory, 0o770, true) && !is_dir($this->directory)) {
             $this->logger->error('Member photo directory not created', ['directory' => $this->directory]);
 
             return WritePhotoFailure::StorageFailed;
         }
-        $temporary = $this->path($memberId).'.tmp';
+        $path = $this->path($memberId, $cut);
+        $temporary = $path.'.tmp';
         // Written next to the target and renamed, so a reader never sees half a file.
-        if (false === @file_put_contents($temporary, $bytes) || !@rename($temporary, $this->path($memberId))) {
+        if (false === @file_put_contents($temporary, $bytes) || !@rename($temporary, $path)) {
             @unlink($temporary);
             $this->logger->error('Member photo not written', ['memberId' => $memberId]);
 
@@ -61,19 +64,26 @@ final readonly class DirectoryPhotoFiles implements PhotoFiles
     #[\NoDiscard]
     public function delete(string $memberId): ?DeletePhotoFailure
     {
-        $path = $this->path($memberId);
-        if (is_file($path) && !@unlink($path)) {
-            $this->logger->error('Member photo not removed', ['memberId' => $memberId]);
+        foreach (PhotoCut::cases() as $cut) {
+            $path = $this->path($memberId, $cut);
+            if (is_file($path) && !@unlink($path)) {
+                $this->logger->error('Member photo not removed', ['memberId' => $memberId]);
 
-            return DeletePhotoFailure::StorageFailed;
+                return DeletePhotoFailure::StorageFailed;
+            }
         }
 
         return null;
     }
 
-    private function path(string $memberId): string
+    private function path(string $memberId, PhotoCut $cut): string
     {
         // Member IDs are UUIDs; anything else cannot reach outside the directory.
-        return $this->directory.'/'.preg_replace('/[^A-Za-z0-9-]/', '', $memberId);
+        $name = preg_replace('/[^A-Za-z0-9-]/', '', $memberId);
+
+        return $this->directory.'/'.$name.match ($cut) {
+            PhotoCut::Full => '',
+            PhotoCut::Square => '-square',
+        };
     }
 }

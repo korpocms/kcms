@@ -3,7 +3,10 @@ import {
   keepPreviousData,
   queryOptions,
 } from "@tanstack/react-query";
-import type { MembersFacade } from "../../domain/public-api/members-facade";
+import type {
+  MemberPhotoVariant,
+  MembersFacade,
+} from "../../domain/public-api/members-facade";
 import type { MemberCriteria } from "./member-search";
 
 /**
@@ -84,10 +87,14 @@ export function directoryQuery(facade: MembersFacade) {
   });
 }
 
-export function photoQuery(facade: MembersFacade, memberId: string) {
+export function photoQuery(
+  facade: MembersFacade,
+  memberId: string,
+  variant: MemberPhotoVariant,
+) {
   return queryOptions({
-    queryKey: [...MEMBERS_QUERY_KEY, "photo", memberId],
-    queryFn: () => facade.photo(memberId),
+    queryKey: [...MEMBERS_QUERY_KEY, "photo", memberId, variant],
+    queryFn: () => facade.photo(memberId, variant),
   });
 }
 

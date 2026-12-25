@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   MemberAddressView,
   MemberProfileView,
@@ -18,7 +18,7 @@ import type {
 } from "../views/profile-view";
 import { MEMBERS_QUERY_KEY, photoQuery, profileQuery } from "./member-queries";
 import type { ProfileExtras } from "../../domain/public-api/profile-extras";
-import { shrinkPhoto } from "./shrink-photo";
+import { centredCrop, cutPhoto, type PhotoCrop, photoSize } from "./photo-cuts";
 import { shareVcard, vcardOf } from "./vcard";
 
 /** A member has at most this many addresses. */
@@ -65,7 +65,19 @@ type Draft =
       readonly addresses: readonly AddressDraft[];
       readonly checked: boolean;
     }
-  | { readonly kind: "photo" };
+  | { readonly kind: "photo"; readonly pick: PhotoPick | null };
+
+/**
+ * A chosen photo waiting to be cut: the file, an object URL showing it,
+ * its size in pixels, and the square chosen so far.
+ */
+type PhotoPick = {
+  readonly file: File;
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly crop: PhotoCrop;
+};
 
 const NONE: Draft = { kind: "none" };
 
@@ -89,9 +101,23 @@ export function useProfileViewModel(
   const found =
     profile.data?.kind === "found" ? profile.data.profile : undefined;
   const photo = useQuery({
-    ...photoQuery(facade, found?.id ?? ""),
+    ...photoQuery(facade, found?.id ?? "", "square"),
     enabled: found?.hasPhoto === true,
   });
+  const fullPhoto = useQuery({
+    ...photoQuery(facade, found?.id ?? "", "full"),
+    enabled: found?.hasPhoto === true,
+  });
+  const pickUrl = draft.kind === "photo" ? draft.pick?.url : undefined;
+  // The object URL of a chosen photo lives as long as it is shown.
+  useEffect(
+    () => () => {
+      if (pickUrl !== undefined) {
+        URL.revokeObjectURL(pickUrl);
+      }
+    },
+    [pickUrl],
+  );
   const extras = useExtras(found?.id);
   const reload = () =>
     queryClient.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
@@ -128,6 +154,7 @@ export function useProfileViewModel(
       }
     });
   const pictureUrl = photo.data ?? null;
+  const fullPictureUrl = fullPhoto.data ?? null;
 
   const state = ((): ProfileState => {
     if (profile.isPending) {
@@ -145,6 +172,7 @@ export function useProfileViewModel(
         return loaded(
           profile.data.profile,
           pictureUrl,
+          fullPictureUrl,
           extras,
           hidden,
           dialogOf(draft, profile.data.profile.hasPhoto),
@@ -192,7 +220,7 @@ export function useProfileViewModel(
             checked: false,
           });
         case "photo":
-          return open({ kind });
+          return open({ kind, pick: null });
       }
     },
     onDialogClose: close,
@@ -240,8 +268,33 @@ export function useProfileViewModel(
             addresses: draft.addresses.map(addressOf),
           });
         }
-        case "photo":
-          return close();
+        case "photo": {
+          const pick = draft.pick;
+          if (pick === null) {
+            return close();
+          }
+          return save.mutate(async () => {
+            const cuts = await cutPhoto(pick.file, pick.crop);
+            if (cuts === null) {
+              return { kind: "photo-unsupported" };
+            }
+            const outcome = await facade.savePhoto(
+              found.id,
+              cuts.full,
+              cuts.square,
+            );
+            switch (outcome) {
+              case "done":
+                return { kind: "none" };
+              case "unsupported-image":
+                return { kind: "photo-unsupported" };
+              case "too-large":
+                return { kind: "photo-too-large" };
+              case "refused":
+                return { kind: "failed" };
+            }
+          });
+        }
       }
     },
     onPersonalChange: (
@@ -289,28 +342,29 @@ export function useProfileViewModel(
             }
           : current,
       ),
-    onPhotoSelect: (file: File) => {
-      if (found === undefined) {
+    onPhotoSelect: async (file: File) => {
+      setNotice({ kind: "none" });
+      const size = await photoSize(file);
+      if (size === null) {
+        setNotice({ kind: "photo-unsupported" });
         return;
       }
-      save.mutate(async () => {
-        const base64 = await shrinkPhoto(file);
-        if (base64 === null) {
-          return { kind: "photo-unsupported" };
-        }
-        const outcome = await facade.savePhoto(found.id, base64);
-        switch (outcome) {
-          case "done":
-            return { kind: "none" };
-          case "unsupported-image":
-            return { kind: "photo-unsupported" };
-          case "too-large":
-            return { kind: "photo-too-large" };
-          case "refused":
-            return { kind: "failed" };
-        }
-      });
+      const pick: PhotoPick = {
+        file,
+        url: URL.createObjectURL(file),
+        ...size,
+        crop: centredCrop(size.width, size.height),
+      };
+      setDraft((current) =>
+        current.kind === "photo" ? { ...current, pick } : current,
+      );
     },
+    onCropChange: (crop: PhotoCrop) =>
+      setDraft((current) =>
+        current.kind === "photo" && current.pick !== null
+          ? { ...current, pick: { ...current.pick, crop } }
+          : current,
+      ),
     onRemovePhoto: () => {
       if (found === undefined) {
         return;
@@ -344,6 +398,7 @@ const EMPTY_ADDRESS: AddressDraft = {
 function loaded(
   profile: MemberProfileView,
   pictureUrl: string | null,
+  fullPictureUrl: string | null,
   extras: ProfileExtras,
   hidden: readonly string[],
   dialog: ProfileDialog,
@@ -359,6 +414,7 @@ function loaded(
     name: profile.name,
     nickname: textOf(profile.nickname),
     picture: textOf(pictureUrl),
+    fullPicture: textOf(fullPictureUrl),
     badges: [
       ...(profile.status === null
         ? []
@@ -486,7 +542,20 @@ function dialogOf(draft: Draft, hasPhoto: boolean): ProfileDialog {
     case "vita":
       return draft;
     case "photo":
-      return { kind: "photo", hasPhoto };
+      return {
+        kind: "photo",
+        hasPhoto,
+        step:
+          draft.pick === null
+            ? { kind: "choose" }
+            : {
+                kind: "crop",
+                src: draft.pick.url,
+                width: draft.pick.width,
+                height: draft.pick.height,
+                crop: draft.pick.crop,
+              },
+      };
     case "personal":
       return {
         kind: "personal",
