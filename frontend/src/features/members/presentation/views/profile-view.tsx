@@ -195,8 +195,8 @@ export type LoadedProfile = {
   readonly nickname: OptionalText;
   /** The square cut of the photo as a data URL. */
   readonly picture: OptionalText;
-  /** The whole photo as a data URL. */
-  readonly fullPicture: OptionalText;
+  /** The original photo as a data URL. */
+  readonly originalPicture: OptionalText;
   readonly badges: readonly {
     readonly label: string;
     readonly tone: "primary" | "success";
@@ -466,7 +466,7 @@ function header(
       nickname={optional(state.nickname)}
       pictureUrl={optional(state.picture)}
       pictureViewer={{
-        src: optional(state.fullPicture),
+        src: optional(state.originalPicture),
         openLabel: messages.showPhoto,
         closeLabel: messages.closePhoto,
       }}

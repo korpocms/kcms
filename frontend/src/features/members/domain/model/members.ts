@@ -80,7 +80,7 @@ export type SaveProfileOutcome =
     };
 
 /** A member's whole photo, or the square cut from it for small pictures. */
-export type PhotoVariant = "full" | "square";
+export type PhotoVariant = "original" | "square";
 
 /**
  * How saving a photo ended.

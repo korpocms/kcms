@@ -104,8 +104,8 @@ export function useProfileViewModel(
     ...photoQuery(facade, found?.id ?? "", "square"),
     enabled: found?.hasPhoto === true,
   });
-  const fullPhoto = useQuery({
-    ...photoQuery(facade, found?.id ?? "", "full"),
+  const originalPhoto = useQuery({
+    ...photoQuery(facade, found?.id ?? "", "original"),
     enabled: found?.hasPhoto === true,
   });
   const pickUrl = draft.kind === "photo" ? draft.pick?.url : undefined;
@@ -154,7 +154,7 @@ export function useProfileViewModel(
       }
     });
   const pictureUrl = photo.data ?? null;
-  const fullPictureUrl = fullPhoto.data ?? null;
+  const originalPictureUrl = originalPhoto.data ?? null;
 
   const state = ((): ProfileState => {
     if (profile.isPending) {
@@ -172,7 +172,7 @@ export function useProfileViewModel(
         return loaded(
           profile.data.profile,
           pictureUrl,
-          fullPictureUrl,
+          originalPictureUrl,
           extras,
           hidden,
           dialogOf(draft, profile.data.profile.hasPhoto),
@@ -280,7 +280,7 @@ export function useProfileViewModel(
             }
             const outcome = await facade.savePhoto(
               found.id,
-              cuts.full,
+              cuts.original,
               cuts.square,
             );
             switch (outcome) {
@@ -398,7 +398,7 @@ const EMPTY_ADDRESS: AddressDraft = {
 function loaded(
   profile: MemberProfileView,
   pictureUrl: string | null,
-  fullPictureUrl: string | null,
+  originalPictureUrl: string | null,
   extras: ProfileExtras,
   hidden: readonly string[],
   dialog: ProfileDialog,
@@ -414,7 +414,7 @@ function loaded(
     name: profile.name,
     nickname: textOf(profile.nickname),
     picture: textOf(pictureUrl),
-    fullPicture: textOf(fullPictureUrl),
+    originalPicture: textOf(originalPictureUrl),
     badges: [
       ...(profile.status === null
         ? []

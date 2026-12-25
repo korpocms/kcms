@@ -99,19 +99,20 @@ final class MemberDeletionTest extends DatabaseTestCase
         $directory = sys_get_temp_dir().'/kcms-photos-'.bin2hex(random_bytes(4));
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-admin'), ['members.all.manage']));
-        $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), photoDirectory: $directory);
+        $members = new MembersFacade($this->persistence, new SystemClock(), $security, new NullLogger(), storageDirectory: $directory);
         $member = $members->saveMember(null, 'Paula', 'Test', $this->testStatus(), '2000-01-01');
         self::assertInstanceOf(MemberDetails::class, $member);
         $this->ids[] = $member->id;
         // A PNG of one pixel.
         self::assertNull($members->savePhoto($member->id, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
-        self::assertFileExists($directory.'/'.$member->id);
-        self::assertFileExists($directory.'/'.$member->id.'-square');
+        $stored = sprintf('%s/photos/%s/%s/%s', $directory, substr($member->id, 0, 2), substr($member->id, 2, 2), $member->id);
+        self::assertFileExists($stored);
+        self::assertFileExists($stored.'-square');
 
         self::assertNull($members->deleteMember($member->id));
 
-        self::assertFileDoesNotExist($directory.'/'.$member->id);
-        self::assertFileDoesNotExist($directory.'/'.$member->id.'-square');
+        self::assertFileDoesNotExist($stored);
+        self::assertFileDoesNotExist($stored.'-square');
         @rmdir($directory);
     }
 }

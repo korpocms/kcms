@@ -27,14 +27,14 @@ final class MembersAssembly
     private ?MemberSearch $search = null;
 
     /**
-     * @param string                       $photoDirectory          where the photos of members are stored
+     * @param string                       $storageDirectory        the feature's directory in persistent storage
      * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status
      */
     public function __construct(
         private readonly Persistence $persistence,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
-        private readonly string $photoDirectory,
+        private readonly string $storageDirectory,
         private readonly array $statusDeletionListeners = [],
     ) {}
 
@@ -56,6 +56,6 @@ final class MembersAssembly
 
     public function photos(): Photos
     {
-        return $this->photos ??= new Photos(new SqlMemberStore($this->persistence, $this->logger), new DirectoryPhotoFiles($this->photoDirectory, $this->logger));
+        return $this->photos ??= new Photos(new SqlMemberStore($this->persistence, $this->logger), new DirectoryPhotoFiles($this->storageDirectory.'/photos', $this->logger, dirname($this->storageDirectory, 2).'/members/photos'));
     }
 }

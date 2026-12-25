@@ -85,7 +85,7 @@ final class MembersFacade
     /**
      * @param list<MemberFieldProvider>    $fieldProviders          the fields other features keep about members
      * @param null|AccountDirectory        $accounts                the accounts members can be linked to; none without it
-     * @param null|string                  $photoDirectory          where the photos of members are stored; without it photos are unavailable
+     * @param null|string                  $storageDirectory        the feature's directory in persistent storage, with the photos of members below it; without it photos are unavailable
      * @param list<MemberDeletionListener> $deletionListeners       the features that delete their data of a deleted member
      * @param list<StatusDeletionListener> $statusDeletionListeners the features that remove their data of a deleted status, in its transaction
      */
@@ -96,7 +96,7 @@ final class MembersFacade
         private readonly LoggerInterface $logger,
         private readonly array $fieldProviders = [],
         private readonly ?AccountDirectory $accounts = null,
-        private readonly ?string $photoDirectory = null,
+        private readonly ?string $storageDirectory = null,
         private readonly array $deletionListeners = [],
         private readonly array $statusDeletionListeners = [],
     ) {}
@@ -768,11 +768,11 @@ final class MembersFacade
                 default => PhotoRefused::UnknownMember,
             };
         }
-        if (null === $this->photoDirectory) {
+        if (null === $this->storageDirectory) {
             return PhotoRefused::Unavailable;
         }
         $cut = match ($variant) {
-            PhotoVariant::Full => PhotoCut::Full,
+            PhotoVariant::Original => PhotoCut::Original,
             PhotoVariant::Square => PhotoCut::Square,
         };
         $photo = $this->assembly()->photos()->photo($memberId, $cut);
@@ -799,7 +799,7 @@ final class MembersFacade
         if (null !== $denied) {
             return new SavePhotoDenied($denied->principalIsAnonymous);
         }
-        if (null === $this->photoDirectory) {
+        if (null === $this->storageDirectory) {
             return SavePhotoRefused::Unavailable;
         }
         $bytes = base64_decode($base64, true);
@@ -828,7 +828,7 @@ final class MembersFacade
         if (null !== $denied) {
             return new RemovePhotoDenied($denied->principalIsAnonymous);
         }
-        if (null === $this->photoDirectory) {
+        if (null === $this->storageDirectory) {
             return RemovePhotoRefused::Unavailable;
         }
         $refused = $this->assembly()->photos()->removePhoto($memberId);
@@ -969,7 +969,7 @@ final class MembersFacade
                 ServiceDeleteMemberFailure::DatabaseFailed => DeleteMemberRefused::DatabaseFailed,
             };
         }
-        if (null !== $this->photoDirectory && null !== $this->assembly()->photos()->forgetPhoto($id)) {
+        if (null !== $this->storageDirectory && null !== $this->assembly()->photos()->forgetPhoto($id)) {
             // The member stays deleted: the file names a member nobody sees.
             $this->logger->error('Photo of a deleted member not removed', ['member' => $id]);
         }
@@ -1283,6 +1283,6 @@ final class MembersFacade
 
     private function assembly(): MembersAssembly
     {
-        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->photoDirectory ?? '', $this->statusDeletionListeners);
+        return $this->assembly ??= new MembersAssembly($this->persistence, $this->clock, $this->logger, $this->storageDirectory ?? '', $this->statusDeletionListeners);
     }
 }

@@ -49,7 +49,7 @@ final readonly class MembersApiEntry implements ApiRoutes
         $operations->register('v1/members.dates.save', fn (): OperationHandler => new DatesSaveController($this->members));
         $operations->register('v1/members.get', fn (): OperationHandler => new MembersGetController($this->members));
         $operations->register('v1/members.profile.get', fn (): OperationHandler => new ProfileGetController($this->members));
-        $operations->register('v1/members.photo.get', fn (): OperationHandler => new PhotoGetController($this->members, PhotoVariant::Full));
+        $operations->register('v1/members.photo.get', fn (): OperationHandler => new PhotoGetController($this->members, PhotoVariant::Original));
         $operations->register('v1/members.photo.square.get', fn (): OperationHandler => new PhotoGetController($this->members, PhotoVariant::Square));
         $operations->register('v1/members.photo.save', fn (): OperationHandler => new PhotoSaveController($this->members));
         $operations->register('v1/members.photo.remove', fn (): OperationHandler => new PhotoRemoveController($this->members));

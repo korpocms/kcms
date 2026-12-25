@@ -37,11 +37,11 @@ export async function photoSize(
 export async function cutPhoto(
   file: File,
   crop: PhotoCrop,
-): Promise<{ readonly full: string; readonly square: string } | null> {
+): Promise<{ readonly original: string; readonly square: string } | null> {
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const full = jpeg(
+    const original = jpeg(
       Math.round(bitmap.width * scale),
       Math.round(bitmap.height * scale),
       (context, width, height) =>
@@ -62,7 +62,7 @@ export async function cutPhoto(
       ),
     );
     bitmap.close();
-    return full === null || square === null ? null : { full, square };
+    return original === null || square === null ? null : { original, square };
   } catch {
     return null;
   }

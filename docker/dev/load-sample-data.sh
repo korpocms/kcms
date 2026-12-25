@@ -15,15 +15,17 @@ sql() {
 
 sql < docker/dev/sample-data.sql
 
-photos=/var/www/html/storage/storage/members/photos
-docker compose exec -T php sh -c "mkdir -p $photos"
+# Named as ADR 019 names stored files: photos/<ab>/<cd>/<member ID>.
+members=/var/www/html/storage/storage/core/members
 ids=""
 for file in docker/dev/sample-photos/*.png; do
     id=$(basename "$file" .png)
-    docker compose cp "$file" "php:$photos/$id"
+    shard=$members/photos/$(echo "$id" | cut -c1-2)/$(echo "$id" | cut -c3-4)
+    docker compose exec -T php sh -c "mkdir -p $shard"
+    docker compose cp "$file" "php:$shard/$id"
     ids="$ids${ids:+, }'$id'"
 done
-docker compose exec -T php sh -c "chown -R www-data:www-data /var/www/html/storage/storage/members"
+docker compose exec -T php sh -c "chown -R www-data:www-data $members"
 
 # Marks the members as having a picture only now that the files exist,
 # and leaves pictures someone uploaded in the app alone.

@@ -181,7 +181,7 @@ export type SaveMemberProfileOutcome =
  * A member's whole photo, or the square the member cut from it for lists
  * and small pictures.
  */
-export type MemberPhotoVariant = "full" | "square";
+export type MemberPhotoVariant = "original" | "square";
 
 /**
  * How saving a photo ended.

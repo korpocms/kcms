@@ -333,16 +333,18 @@ status stay with the Verwaltung.
 After choosing a photo, the member cuts a square from it: they drag a
 square over the photo, resize it at its corner or with "Kleiner" and
 "Größer", or move it with the arrow keys. "Speichern" uploads both: the
-whole photo shrunk in the browser to at most 800 pixels on its longest
+original photo shrunk in the browser to at most 800 pixels on its longest
 side, and the square at most 400 pixels wide. Lists and small pictures,
 such as the Personen grid, the profile header, and the vCard, show the
-square; pressing the picture in the profile header opens the whole
+square; pressing the picture in the profile header opens the original
 photo. A photo saved before squares existed stands in for its own square.
 The server accepts JPEG, PNG, and WebP up to 700 KB and 4000 pixels on
 each side, checked by the file's content, refuses a square that is not
-square, and stores both in persistent storage (ADR 019) under
-`members/photos/`, named by the member ID, the square with the suffix
-`-square`. Deleting a member deletes both. Whoever may see the profile
+square, and stores both in persistent storage as ADR 019 names stored
+files: `core/members/photos/<ab>/<cd>/<member ID>`, the square with the
+suffix `-square`. Photos stored flat in `members/photos/` before are
+still shown and removed with the member's next photo. Deleting a member
+deletes both. Whoever may see the profile
 sees the photo.
 
 The Kartellverband section lets a member enter their optional KV number.

@@ -910,7 +910,7 @@ final class Kernel implements Entry
             [new KartellverbandMemberFields($this->kartellverband ??= new KartellverbandFacade($persistence, $this->security(), $this->log()->channel('kartellverband')), $this->security())],
             // Lazy: building Access needs this facade for its permission source.
             new AccessAccountDirectory($this->lazyAccess()),
-            $this->paths->storageDirectory().'/members/photos',
+            $this->paths->storageDirectory().'/core/members',
             [
                 // Lazy: building Bierfamilie and Notfallkontakte needs this facade for their member directories.
                 new BierfamilieMemberDeletion($this->lazyBierfamilie(), $this->security()),

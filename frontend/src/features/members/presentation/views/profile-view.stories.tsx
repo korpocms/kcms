@@ -12,7 +12,7 @@ const moritz: LoadedProfile = {
   name: "Moritz Fischer",
   nickname: { kind: "text", text: "Kiste" },
   picture: { kind: "empty" },
-  fullPicture: { kind: "empty" },
+  originalPicture: { kind: "empty" },
   badges: [
     { label: "Bursch", tone: "primary" },
     { label: "Consenior WS 2026/27", tone: "success" },

@@ -49,7 +49,7 @@ final readonly class Photos
         }
         $bytes = $this->files->read($memberId, $cut);
         if (PhotoCut::Square === $cut && ReadPhotoFailure::NotFound === $bytes) {
-            $bytes = $this->files->read($memberId, PhotoCut::Full);
+            $bytes = $this->files->read($memberId, PhotoCut::Original);
         }
 
         return match ($bytes) {
@@ -86,7 +86,7 @@ final readonly class Photos
             return SavePhotoFailure::UnsupportedImage;
         }
         if ($this->files->write($memberId, PhotoCut::Square, $square) instanceof WritePhotoFailure
-            || $this->files->write($memberId, PhotoCut::Full, $full) instanceof WritePhotoFailure) {
+            || $this->files->write($memberId, PhotoCut::Original, $full) instanceof WritePhotoFailure) {
             return SavePhotoFailure::StorageFailed;
         }
 
