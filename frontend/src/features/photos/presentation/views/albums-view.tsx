@@ -5,6 +5,7 @@ import {
   useFormat,
 } from "../../../../core/i18n/public-api/format";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
+import type { QueryMark } from "../../../../design-system/atoms/query-input/atom-query-input.tsx";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
@@ -19,11 +20,7 @@ import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
-import {
-  type SemesterRow,
-  type UploadPanelProps,
-  UploadPanelView,
-} from "./upload-panel-view";
+import { type UploadPanelProps, UploadPanelView } from "./upload-panel-view";
 
 /**
  * An album on the page "Fotos": the event's title and first day, in the
@@ -51,28 +48,38 @@ export type AlbumGroupRow = {
   readonly albums: readonly AlbumRow[];
 };
 
-/** An event the albums are filtered to, chosen from the suggestions. */
-export type EventFilterRow = {
-  readonly eventId: string;
-  readonly title: string;
+/**
+ * What the search suggests: a keyword to type, a semester, or an event
+ * with its first day, each to filter by as a tag.
+ */
+export type Suggestion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+  readonly about:
+    | { readonly kind: "keyword"; readonly keyword: PhotosKeyword }
+    | { readonly kind: "semester" }
+    | { readonly kind: "event"; readonly firstDay: string };
 };
 
-/** What the search suggests to filter by while the user types. */
-export type Suggestion =
-  | { readonly kind: "semester"; readonly id: string; readonly label: string }
-  | {
-      readonly kind: "event";
-      readonly id: string;
-      readonly label: string;
-      readonly firstDay: string;
-    };
+/** The keywords the photos filter by. */
+export type PhotosKeyword = "semester" | "event";
+
+/**
+ * A filter section that reads and writes the query, without its title;
+ * id is its keyword.
+ */
+export type QuerySection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title" | "id"
+> & { readonly id: PhotosKeyword };
 
 /**
  * What the page "Fotos" shows: the albums the search and the filter let
  * through, grouped by semester or not, none at all, or none matching;
- * the search with its suggestions; and the filter: the semesters, unless
- * semesters are unknown, the events chosen from the suggestions, and the
- * grouping.
+ * the search's text without its tags, its marks, and its suggestions;
+ * and the filter: the semester and event sections, which read and write
+ * the query, and the grouping.
  */
 export type AlbumsState = {
   readonly list:
@@ -86,16 +93,11 @@ export type AlbumsState = {
         readonly canUpload: boolean;
       };
   readonly query: string;
+  readonly marks: readonly QueryMark[];
   readonly suggestions: readonly Suggestion[];
+  /** The semester section, unless semesters are unknown, and the events'. */
   readonly filter: {
-    readonly semester:
-      | { readonly kind: "unknown" }
-      | {
-          readonly kind: "known";
-          readonly selectedIds: readonly string[];
-          readonly semesters: readonly SemesterRow[];
-        };
-    readonly events: readonly EventFilterRow[];
+    readonly sections: readonly QuerySection[];
     readonly grouping: "semester" | "none";
   };
 };
@@ -105,9 +107,8 @@ type Messages = (typeof photosMessages)["de-DE"];
 type Props = {
   state: AlbumsState;
   onQueryChange: (query: string) => void;
-  onSuggestion: (suggestion: Suggestion) => void;
-  onSemesterFilter: (semesterIds: readonly string[]) => void;
-  onEventFilter: (eventIds: readonly string[]) => void;
+  /** The user is done typing, so a filter typed last becomes a tag. */
+  onQueryCommit: () => void;
   onGrouping: (grouping: "semester" | "none") => void;
   onFilterReset: () => void;
   onUpload: () => void;
@@ -139,11 +140,13 @@ export function AlbumsView(props: Props): ReactElement {
             shortcutLabels: messages.search.shortcut,
             placeholder: messages.albums.searchExample,
             query: props.state.query,
+            marks: props.state.marks,
             onQueryChange: props.onQueryChange,
+            onCommit: props.onQueryCommit,
             suggestions: {
               label: messages.search.suggestions,
               items: props.state.suggestions.map((suggestion) =>
-                suggestionItem(suggestion, props, messages, format),
+                suggestionItem(suggestion, messages, format),
               ),
             },
           }}
@@ -274,7 +277,6 @@ function groupTitle(
 
 function suggestionItem(
   suggestion: Suggestion,
-  props: Props,
   messages: Messages,
   format: Format,
 ): {
@@ -284,109 +286,85 @@ function suggestionItem(
   readonly glyph: IconGlyph;
   readonly onSelect: () => void;
 } {
-  const onSelect = () => props.onSuggestion(suggestion);
-  switch (suggestion.kind) {
+  const about = suggestion.about;
+  const entry = {
+    id: suggestion.id,
+    label: suggestion.label,
+    onSelect: suggestion.onSelect,
+  };
+  switch (about.kind) {
+    case "keyword":
+      return {
+        ...entry,
+        detail: sectionTitle(about.keyword, messages),
+        glyph: glyphOf(about.keyword),
+      };
     case "semester":
       return {
-        id: `semester:${suggestion.id}`,
-        label: suggestion.label,
+        ...entry,
         detail: messages.filter.semester,
         glyph: glyphs.calendar,
-        onSelect,
       };
     case "event":
       return {
-        id: `event:${suggestion.id}`,
-        label: suggestion.label,
+        ...entry,
         detail: messages.filter.eventDetail(
-          format.date(dayOf(suggestion.firstDay), "long"),
+          format.date(dayOf(about.firstDay), "long"),
         ),
         glyph: glyphs.images,
-        onSelect,
       };
+  }
+}
+
+function sectionTitle(keyword: PhotosKeyword, messages: Messages): string {
+  switch (keyword) {
+    case "semester":
+      return messages.filter.semester;
+    case "event":
+      return messages.filter.event;
+  }
+}
+
+function glyphOf(keyword: PhotosKeyword): IconGlyph {
+  switch (keyword) {
+    case "semester":
+      return glyphs.calendar;
+    case "event":
+      return glyphs.images;
   }
 }
 
 function filter(props: Props, messages: Messages): SearchFilterFilter {
+  const sections = props.state.filter.sections;
   return {
-    label: messages.search.filter.label,
-    selectAll: messages.search.filter.selectAll,
-    only: messages.search.filter.only,
+    ...messages.search.filter,
     sections: [
-      ...semesterSection(props, messages),
-      ...eventSection(props, messages),
-      ...groupingSection(props, messages),
+      ...sections
+        .filter((section) => section.options.length > 0)
+        .map((section) => ({
+          ...section,
+          title: sectionTitle(section.id, messages),
+        })),
+      ...groupingSection(
+        sections.some((section) => section.id === "semester"),
+        props,
+        messages,
+      ),
     ],
     reset: { label: messages.search.reset, onReset: props.onFilterReset },
-    tagLabels: {
-      edit: messages.search.filter.tagLabels.edit,
-      remove: messages.search.filter.tagLabels.remove,
-    },
   };
 }
 
-function semesterSection(
-  props: Props,
-  messages: Messages,
-): readonly FilterMenuSection[] {
-  const semester = props.state.filter.semester;
-  switch (semester.kind) {
-    case "unknown":
-      return [];
-    case "known":
-      return [
-        {
-          kind: "multi",
-          id: "semester",
-          title: messages.filter.semester,
-          selectedIds: semester.selectedIds,
-          defaultIds: semester.semesters.map((entry) => entry.id),
-          options: semester.semesters.map((entry) => ({
-            id: entry.id,
-            label: entry.name,
-          })),
-          onChange: props.onSemesterFilter,
-        },
-      ];
-  }
-}
-
-// Only events chosen from the suggestions are offered: unchecked, they
-// leave the filter, which keeps every event without any.
-function eventSection(
-  props: Props,
-  messages: Messages,
-): readonly FilterMenuSection[] {
-  const events = props.state.filter.events;
-  switch (events.length === 0) {
-    case true:
-      return [];
-    case false:
-      return [
-        {
-          kind: "multi",
-          id: "event",
-          title: messages.filter.event,
-          selectedIds: events.map((event) => event.eventId),
-          defaultIds: [],
-          options: events.map((event) => ({
-            id: event.eventId,
-            label: event.title,
-          })),
-          onChange: props.onEventFilter,
-        },
-      ];
-  }
-}
-
+// Grouping by semester needs the semesters.
 function groupingSection(
+  hasSemesters: boolean,
   props: Props,
   messages: Messages,
 ): readonly FilterMenuSection[] {
-  switch (props.state.filter.semester.kind) {
-    case "unknown":
+  switch (hasSemesters) {
+    case false:
       return [];
-    case "known":
+    case true:
       return [
         {
           kind: "single",

@@ -52,14 +52,21 @@ under "Vor dem ersten Semester". Events without photos are not listed.
 Below the header a bar stays in view while the page scrolls, the same
 search and filter bar as on every list (ADR 049). Its search finds an
 event by its title or date, so a photo from five years ago is two words
-away; Cmd+F, or Strg+F outside Apple systems, jumps to it, and on a
-computer with a mouse the field shows that shortcut while it waits.
-While the user types, it suggests matching semesters and events, also
-events without photos for those who may upload. A chosen suggestion becomes a filter, shown as a tag in
-the field, such as "Semester: WS 2026/27" or "Veranstaltung:
-Fuxenstunde": pressing the tag changes it, × removes it. The filter
+away, and emphasises the matched words in the titles; Cmd+F, or Strg+F
+outside Apple systems, jumps to it, and on a computer with a mouse the
+field shows that shortcut while it waits. On an empty field it lists
+`semester:` and `veranstaltung:`; while the user types, it suggests
+matching semesters and events, also events without photos for those
+who may upload, and events with the same title once. A chosen
+suggestion, or a filter typed out such as `semester:"WS 2026/27"`,
+becomes a tag in the field, such as "Semester: WS 2026/27" or
+"Veranstaltung: Fuxenstunde": pressing the tag changes it, × removes
+it. A Veranstaltung filter shows every event of that title. The filter
 next to the search offers the semesters, the chosen events, and
-"Gruppieren" by semester or not at all.
+"Gruppieren" by semester or not at all. Below the bar a line says how
+many events match; when none does while a filter applies, it offers to
+reset the filter. The address keeps the search and the filters, so Back
+and a shared link show the same albums.
 
 ### An album shows the photos of one event
 
@@ -91,7 +98,8 @@ from the photo library of a phone. Nothing is uploaded until
 "Hochladen" in the panel, which is enabled once an event and photos are
 chosen. The panel starts with what its page already knows: from an
 album, that album's event; from the page "Fotos", the same search and
-semesters, and the event when one event is chosen. "Hochladen" then
+semesters, and the event when one event is chosen; when several events
+share the chosen title, the panel searches for it. "Hochladen" then
 opens the album, or stays in it, and the progress of each photo shows
 below the album while the user keeps looking.
 

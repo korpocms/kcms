@@ -1,10 +1,11 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import {
   PhotosAlbumScreen,
   PhotosAlbumsScreen,
   type PhotosNavigation,
 } from "../../features/photos/presentation/entry/photos-screen";
+import { queryOf, querySearch, replacesHistory } from "./query-search";
 import { usePhotosSemesters } from "./use-photos-semesters";
 
 const ALBUMS_HREF = "/app/fotos";
@@ -21,13 +22,26 @@ function usePhotosNavigation(): PhotosNavigation {
 }
 
 /**
- * The page "Fotos" at /app/fotos with every album the user may see.
+ * The page "Fotos" at /app/fotos with every album the user may see, and
+ * the page's query as ?q=….
  */
 export function PhotosRoute(): ReactElement {
+  const query = queryOf(useSearch({ strict: false }));
+  const navigate = useNavigate();
   return (
     <PhotosAlbumsScreen
       navigation={usePhotosNavigation()}
       semesters={usePhotosSemesters()}
+      address={{
+        query,
+        onQueryChange: (changed, change) => {
+          void navigate({
+            to: ".",
+            search: querySearch(changed),
+            replace: replacesHistory(change),
+          });
+        },
+      }}
     />
   );
 }

@@ -1,6 +1,11 @@
 import { expect, fn, userEvent, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
-import { type AlbumRow, type AlbumsState, AlbumsView } from "./albums-view";
+import {
+  type AlbumRow,
+  type AlbumsState,
+  AlbumsView,
+  type QuerySection,
+} from "./albums-view";
 import { storyPicture } from "./picture.stories-data";
 import { closedPanel, STORY_SEMESTERS } from "./upload-panel.stories-data";
 
@@ -43,6 +48,37 @@ const ALBUMS: readonly AlbumRow[] = [
   },
 ];
 
+const SEMESTER_IDS = STORY_SEMESTERS.map((semester) => semester.id);
+
+/** The semester section with the chosen IDs, as the query search builds it. */
+function semesterSection(selectedIds: readonly string[]): QuerySection {
+  return {
+    kind: "multi",
+    id: "semester",
+    selectedIds,
+    defaultIds: SEMESTER_IDS,
+    options: STORY_SEMESTERS.map((semester) => ({
+      id: semester.id,
+      label: semester.name,
+    })),
+    onChange: fn(),
+  };
+}
+
+/** The event section with the events chosen from the suggestions. */
+function eventSection(
+  events: readonly { id: string; label: string }[],
+): QuerySection {
+  return {
+    kind: "multi",
+    id: "event",
+    selectedIds: events.map((event) => event.id),
+    defaultIds: [],
+    options: events,
+    onChange: fn(),
+  };
+}
+
 const loaded: AlbumsState = {
   list: {
     kind: "loaded",
@@ -61,14 +97,10 @@ const loaded: AlbumsState = {
     ],
   },
   query: "",
+  marks: [],
   suggestions: [],
   filter: {
-    semester: {
-      kind: "known",
-      selectedIds: STORY_SEMESTERS.map((semester) => semester.id),
-      semesters: STORY_SEMESTERS,
-    },
-    events: [],
+    sections: [semesterSection(SEMESTER_IDS), eventSection([])],
     grouping: "semester",
   },
 };
@@ -84,9 +116,7 @@ const meta = preview.meta({
   args: {
     state: loaded,
     onQueryChange: fn(),
-    onSuggestion: fn(),
-    onSemesterFilter: fn(),
-    onEventFilter: fn(),
+    onQueryCommit: fn(),
     onGrouping: fn(),
     onFilterReset: fn(),
     onUpload: fn(),
@@ -208,13 +238,23 @@ export const WithSuggestions = meta.story({
       ...loaded,
       query: "26",
       suggestions: [
-        { kind: "semester", id: "ws26", label: "WS 2026/27" },
-        { kind: "semester", id: "ss26", label: "SS 2026" },
         {
-          kind: "event",
-          id: "e-5",
+          id: "semester-ws26",
+          label: "WS 2026/27",
+          onSelect: fn(),
+          about: { kind: "semester" },
+        },
+        {
+          id: "semester-ss26",
+          label: "SS 2026",
+          onSelect: fn(),
+          about: { kind: "semester" },
+        },
+        {
+          id: "event-fuxenstunde",
           label: "Fuxenstunde",
-          firstDay: "2026-12-03",
+          onSelect: fn(),
+          about: { kind: "event", firstDay: "2026-12-03" },
         },
       ],
     },
@@ -229,9 +269,7 @@ export const WithSuggestions = meta.story({
       name: /Fuxenstunde/,
     });
     await userEvent.click(option);
-    await expect(args.onSuggestion).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "event", id: "e-5" }),
-    );
+    await expect(args.state.suggestions[2]?.onSelect).toHaveBeenCalled();
   },
 });
 
@@ -243,9 +281,11 @@ export const FilteredBySemesterAndEvent = meta.story({
       list: { kind: "noMatch", canUpload: true },
       filter: {
         ...loaded.filter,
-        semester: { ...loaded.filter.semester, selectedIds: ["ws26"] },
-        events: [{ eventId: "e-5", title: "Fuxenstunde" }],
-      } as AlbumsState["filter"],
+        sections: [
+          semesterSection(["ws26"]),
+          eventSection([{ id: "fuxenstunde", label: "Fuxenstunde" }]),
+        ],
+      },
     },
   },
   play: async ({ canvas }) => {

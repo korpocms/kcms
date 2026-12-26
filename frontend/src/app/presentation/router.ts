@@ -320,6 +320,7 @@ const filesDirectoryRoute = createRoute({
 const photosRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/fotos",
+  validateSearch: validateQuerySearch,
   component: PhotosRoute,
 });
 

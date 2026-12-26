@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useAlbumViewModel } from "../view-models/use-album-view-model";
 import {
+  type PhotosAddress,
   type PhotosNavigation,
   useAlbumsViewModel,
 } from "../view-models/use-albums-view-model";
@@ -18,11 +19,13 @@ export type { PhotosNavigation, PhotosSemesters };
 export function PhotosAlbumsScreen(props: {
   navigation: PhotosNavigation;
   semesters?: PhotosSemesters;
+  address: PhotosAddress;
 }): ReactNode {
   const viewModel = useAlbumsViewModel(
     usePhotosFacade(),
     props.navigation,
     props.semesters,
+    props.address,
   );
   return <AlbumsView {...viewModel} />;
 }
