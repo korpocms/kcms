@@ -35,7 +35,9 @@ import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
  * stays inside it. Escape calls onClose, and so does a press outside,
  * except for an alert. The body scrolls on its own, so the title and the
  * footer stay in view. With onSubmit, body and footer form one form:
- * a submit button or Enter in a field calls onSubmit once.
+ * a submit button or Enter in a field calls onSubmit once. With
+ * onPressOutside, a press outside calls it instead of onClose, such as
+ * for a panel on top of another that closes both.
  */
 export function AtomModal(props: {
   isOpen: boolean;
@@ -47,10 +49,12 @@ export function AtomModal(props: {
   footer?: ReactNode;
   onSubmit?: () => void;
   onClose: () => void;
+  onPressOutside?: () => void;
 }): ReactElement {
   const presentation = props.presentation ?? "dialog";
   const descriptionId = useId();
   const onSubmit = props.onSubmit;
+  const onPressOutside = props.onPressOutside;
   const content = (
     <>
       <div className={header}>
@@ -77,6 +81,21 @@ export function AtomModal(props: {
       className={overlays[presentation]}
       isOpen={props.isOpen}
       isDismissable={presentation !== "alert"}
+      shouldCloseOnInteractOutside={
+        onPressOutside === undefined
+          ? undefined
+          : (element) => {
+              // A press in another overlay, such as a popover opened from
+              // this modal, is not outside; only one on the page is.
+              if (
+                element.closest('[role="dialog"], [role="alertdialog"]') ===
+                null
+              ) {
+                onPressOutside();
+              }
+              return false;
+            }
+      }
       onOpenChange={(isOpen) => {
         if (!isOpen) {
           props.onClose();
