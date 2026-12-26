@@ -52,8 +52,27 @@ final class AddressBookTest extends TestCase
         self::assertNull(AddressBook::of([self::contact('m-1', 'Anna')])->card('m-2'));
     }
 
-    private static function contact(string $id, string $firstName, ?string $mobile = null): ContactView
+    public function testEachStatusIsAGroupOfItsMembers(): void
     {
-        return new ContactView($id, $firstName, 'Kontakt', null, $mobile, null, []);
+        $book = AddressBook::of([
+            self::contact('m-1', 'Anna', status: ['s-fux', 'Fux']),
+            self::contact('m-2', 'Ben', status: ['s-ah', 'Alter Herr']),
+            self::contact('m-3', 'Cara', status: ['s-fux', 'Fux']),
+            self::contact('m-4', 'Dora'),
+        ]);
+
+        $group = $book->card('s-fux');
+        self::assertNotNull($group);
+        self::assertStringContainsString("FN:Fux\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:m-1\r\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:m-3\r\n", $group->vcard);
+        self::assertNotNull($book->card('s-ah'));
+        self::assertCount(6, $book->cards(), 'Dora has no status and so no group.');
+    }
+
+    /**
+     * @param ?array{string, string} $status its ID and name
+     */
+    private static function contact(string $id, string $firstName, ?string $mobile = null, ?array $status = null): ContactView
+    {
+        return new ContactView($id, $firstName, 'Kontakt', null, $mobile, null, [], $status[0] ?? null, $status[1] ?? null, null);
     }
 }

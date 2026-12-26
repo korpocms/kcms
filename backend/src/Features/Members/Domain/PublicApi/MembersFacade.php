@@ -265,8 +265,20 @@ final class MembersFacade
             return ContactsUnavailable::DatabaseFailed;
         }
 
-        return array_map(
-            static fn (Contact $contact): ContactView => new ContactView(
+        $views = [];
+        foreach ($contacts as $contact) {
+            $photo = null;
+            // One read per photo, which is fine for the size of an association.
+            if ($contact->hasPhoto && null !== $this->storageDirectory) {
+                $photo = $this->assembly()->photos()->photo($contact->id, PhotoCut::Square);
+                if (ServicePhotoFailure::NoPhoto === $photo) {
+                    $photo = null;
+                } elseif ($photo instanceof ServicePhotoFailure) {
+                    // A partial answer would delete photos on the devices.
+                    return ContactsUnavailable::DatabaseFailed;
+                }
+            }
+            $views[] = new ContactView(
                 $contact->id,
                 $contact->firstName,
                 $contact->lastName,
@@ -274,9 +286,13 @@ final class MembersFacade
                 $contact->mobile,
                 $contact->phone,
                 array_map(self::addressView(...), $contact->addresses),
-            ),
-            $contacts,
-        );
+                $contact->statusId,
+                $contact->statusName,
+                null === $photo ? null : new PhotoView($photo->mediaType, base64_encode($photo->bytes)),
+            );
+        }
+
+        return $views;
     }
 
     /**

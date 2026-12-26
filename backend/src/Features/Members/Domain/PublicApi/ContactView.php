@@ -13,6 +13,8 @@ final readonly class ContactView
     /**
      * @param ?string           $email     null without one, like mobile and phone
      * @param list<AddressView> $addresses at most four, in their order
+     * @param ?string           $statusId  today's status, null without one, like statusName
+     * @param ?PhotoView        $photo     the square photo, null without one
      */
     public function __construct(
         public string $id,
@@ -22,5 +24,8 @@ final readonly class ContactView
         public ?string $mobile,
         public ?string $phone,
         public array $addresses,
+        public ?string $statusId,
+        public ?string $statusName,
+        public ?PhotoView $photo,
     ) {}
 }
