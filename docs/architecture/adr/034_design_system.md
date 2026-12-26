@@ -264,8 +264,9 @@ The design system is an atomic design system in
 -   **`molecules/`:** components composed of atoms, named `Mol*`.
 -   **`organisms/`:** larger sections, named `Org*`.
 -   **`templates/`:** page layouts, named `Template*`.
--   **`root/`:** `KcmsUiRoot`, which sets theme and locale, and the
-    only font import.
+-   **`root/`:** `KcmsUiRoot`, which sets theme and locale, connects
+    the links to the app's navigation (ADR 050), and the only font
+    import.
 
 Files are kebab-case, components PascalCase.
 
@@ -629,6 +630,10 @@ The shadcn/ui counterparts that reviews compare against:
 -   `KcmsUiRoot` uses `UNSAFE_PortalProvider` from `react-aria`, which
     `react-aria-components` does not re-export; `react-aria` is a direct
     dependency of the frontend.
+-   `KcmsUiRoot` takes an optional `navigate: (href: string) => void`
+    and passes it to React Aria's `RouterProvider`, so the links of the
+    design system move within the app instead of loading the page; the
+    app decides which addresses are its own (ADR 050).
 
 ## Security Considerations
 
@@ -661,6 +666,10 @@ sends no requests to font services.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              Let the root connect    Project stakeholders
+                          links to the app's
+                          navigation (ADR 050)
+
   2026-12-24              Add the QR code         Project stakeholders
                           component
   2026-12-22              Centre master-detail    Project stakeholders

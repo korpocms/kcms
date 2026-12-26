@@ -104,4 +104,5 @@ and link to its replacement.
     --- Default Permissions
 -   [048_photos.md](./048_photos.md) --- Photos
 -   [049_filter_tags_in_search_fields.md](./049_filter_tags_in_search_fields.md)
+-   [050_in_app_navigation.md](./050_in_app_navigation.md)
     --- Filter Tags in Search Fields

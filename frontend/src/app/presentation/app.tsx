@@ -6,13 +6,15 @@ import { useMessages } from "../../core/i18n/public-api/catalog";
 import { useLocale } from "../../core/i18n/public-api/locale";
 import { useAssociationName } from "../../features/association/presentation/entry/association-name";
 import { type ColorSchemeStore, useColorScheme } from "./color-scheme";
+import { navigateWith } from "./in-app-navigation";
 import { appMessages } from "./messages/app-messages";
 import type { createAppRouter } from "./router";
 
 /**
  * The app: the root of the design system in the theme the user chose and
  * the locale of the UI, around the routes, with the query
- * cache of the view models. The browser tab is titled with the name of
+ * cache of the view models. Links within the app move through the router,
+ * so what is loaded and running stays (ADR 050). The browser tab is titled with the name of
  * the association while one is set.
  */
 export function App(props: {
@@ -24,6 +26,7 @@ export function App(props: {
     <KcmsUiRoot
       colorScheme={useColorScheme(props.colorScheme)}
       locale={useLocale()}
+      navigate={navigateWith(props.router)}
     >
       <QueryClientProvider client={props.queryClient}>
         <AssociationDocumentTitle />

@@ -70,7 +70,7 @@ const REACT_ARIA_IMPORTS: ReadonlyMap<
   [
     "root",
     new Map<string, ReadonlySet<string> | null>([
-      [REACT_ARIA_COMPONENTS, new Set(["I18nProvider"])],
+      [REACT_ARIA_COMPONENTS, new Set(["I18nProvider", "RouterProvider"])],
       ["react-aria/PortalProvider", null],
     ]),
   ],
@@ -87,7 +87,7 @@ const rule: ArchitectureRule = {
   name: "DesignSystemHidesItsLibraries",
   matrixId: "ARCH-22",
   message: {
-    rule: "In frontend/src/design-system, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxField, CheckboxGroup, SwitchField, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider and react-aria/PortalProvider; Radix (radix-ui, @radix-ui/*) is imported only in atoms; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. Lucide (lucide, lucide-*, @lucide/*) is imported only in icons/glyphs.ts. uPlot (uplot) is imported only in atoms/plot/plot.ts. The props of exported components reference no type declared in React Aria, Radix, vanilla-extract, or uPlot.",
+    rule: "In frontend/src/design-system, React Aria (react-aria-components, react-aria) is imported freely only in atoms; molecules, organisms, and templates import only the containers TextField, NumberField, SearchField, Select, ComboBox, DatePicker, DateRangePicker, CheckboxField, CheckboxGroup, SwitchField, RadioGroup, DialogTrigger, MenuTrigger, TooltipTrigger, and Form from react-aria-components; root imports only I18nProvider, RouterProvider, and react-aria/PortalProvider; Radix (radix-ui, @radix-ui/*) is imported only in atoms; primitives, tokens, and icons import none. @vanilla-extract/* is imported only in *.css.ts files. Lucide (lucide, lucide-*, @lucide/*) is imported only in icons/glyphs.ts. uPlot (uplot) is imported only in atoms/plot/plot.ts. The props of exported components reference no type declared in React Aria, Radix, vanilla-extract, or uPlot.",
     why: "Atoms wrap React Aria so that every visual part takes its look from tokens. A molecule that uses a React Aria part directly gets an unstyled widget that bypasses the atoms. Plugins depend on the props of the design system as a contract: a React Aria or vanilla-extract type in them would tie every plugin to that library's version and make it impossible to replace. Lucide drawings become glyphs in one file so that every icon comes from the design system's set and Lucide can be swapped there alone. uPlot draws every chart in one file, so charts take their colours from the tokens, and the library can be replaced there alone.",
     howToFix:
       "Wrap the React Aria part in an atom and render the atom. Move vanilla-extract calls into the component's *.css.ts. Add a Lucide drawing to the glyphs in icons/glyphs.ts and draw it with AtomIcon or glyphSvgProps. Draw a chart with AtomPlot, and extend atoms/plot/plot.ts for what it cannot draw yet. In props, declare our own types, such as a role or a callback with plain parameters, and adapt them to React Aria inside the atom.",
