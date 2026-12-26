@@ -61,8 +61,10 @@ default. Photos are internal unless made public, so only public photos
 carry a badge for their Sichtbarkeit: a globe with "öffentlich". The
 user's own photos carry a badge with a person and "von mir".
 Choosing a photo opens it large, with arrows to the previous and next
-photo, the same badges, the day it was taken, and who uploaded it,
-with a way to download it.
+photo, the same badges, and a way to download it. The file name is not
+shown. "Infos einblenden" opens a sidebar, collapsed by default, with
+the event, when the photo was taken if that is known, the day it was
+uploaded, and who uploaded it.
 
 ### Photos are uploaded into an album
 

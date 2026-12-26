@@ -138,12 +138,14 @@ export const photosMessages = defineCatalog({
     viewer: {
       title: (position: number, total: number) =>
         `Foto ${position} von ${total}`,
-      taken: (time: string) => `aufgenommen am ${time}`,
-      uploaded: (time: string, name: string) =>
-        `hochgeladen am ${time} von ${name}`,
-      description: (name: string, uploaded: string) => `${name} · ${uploaded}`,
-      describedWithTime: (name: string, taken: string, uploaded: string) =>
-        `${name} · ${taken} · ${uploaded}`,
+      showDetails: "Infos einblenden",
+      hideDetails: "Infos ausblenden",
+      details: "Infos zum Foto",
+      event: "Veranstaltung",
+      eventValue: (title: string, day: string) => `${title}, ${day}`,
+      takenAt: "Aufgenommen",
+      uploadedAt: "Hochgeladen",
+      uploadedBy: "Hochgeladen von",
       previous: "Vorheriges Foto",
       next: "Nächstes Foto",
       download: "Herunterladen",

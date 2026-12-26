@@ -29,7 +29,10 @@ import {
   type ImageGridImage,
   OrgImageGrid,
 } from "../../../../design-system/organisms/image-grid/org-image-grid.tsx";
-import { OrgImageViewer } from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
+import {
+  type ImageViewerDetails,
+  OrgImageViewer,
+} from "../../../../design-system/organisms/image-viewer/org-image-viewer.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { photosMessages } from "../messages/photos-messages";
@@ -867,7 +870,7 @@ function viewer(props: Props, messages: Messages, format: Format): ReactNode {
         <OrgImageViewer
           isOpen
           title={messages.viewer.title(viewer.position, viewer.total)}
-          description={viewerDescription(viewer.photo, messages, format)}
+          details={viewerDetails(viewer.photo, props, messages, format)}
           src={viewer.photo.largeUrl}
           alt={viewer.photo.name}
           badges={badges(viewer.photo, messages)}
@@ -889,25 +892,71 @@ function viewer(props: Props, messages: Messages, format: Format): ReactNode {
   }
 }
 
-function viewerDescription(
+/**
+ * What the viewer shows beside a photo on request: its event, when it was
+ * taken if known, and when and by whom it was uploaded. The file name is
+ * left out; it says nothing to the people looking at the photos.
+ */
+function viewerDetails(
   photo: PhotoRow,
   messages: Messages,
   format: Format,
-): string {
-  const uploaded = messages.viewer.uploaded(
-    format.dateTime(new Date(photo.uploadedAt), "short"),
-    photo.uploadedBy,
-  );
+): ImageViewerDetails {
+  return {
+    showLabel: messages.viewer.showDetails,
+    hideLabel: messages.viewer.hideDetails,
+    title: messages.viewer.details,
+    rows: [
+      ...eventRow(props.state.album, messages, format),
+      ...takenRow(photo, messages, format),
+      {
+        label: messages.viewer.uploadedAt,
+        value: format.dateTime(new Date(photo.uploadedAt), "short"),
+      },
+      { label: messages.viewer.uploadedBy, value: photo.uploadedBy },
+    ],
+  };
+}
+
+function eventRow(
+  album: AlbumState["album"],
+  messages: Messages,
+  format: Format,
+): readonly { label: string; value: string }[] {
+  switch (album.kind) {
+    case "loading":
+    case "failed":
+    case "missing":
+      return [];
+    case "loaded":
+      return [
+        {
+          label: messages.viewer.event,
+          value: messages.viewer.eventValue(
+            album.title,
+            format.date(dayOf(album.firstDay), "long"),
+          ),
+        },
+      ];
+  }
+}
+
+function takenRow(
+  photo: PhotoRow,
+  messages: Messages,
+  format: Format,
+): readonly { label: string; value: string }[] {
   const taken = photo.takenAt;
   switch (taken.kind) {
     case "unknown":
-      return messages.viewer.description(photo.name, uploaded);
+      return [];
     case "known":
-      return messages.viewer.describedWithTime(
-        photo.name,
-        messages.viewer.taken(format.dateTime(new Date(taken.at), "short")),
-        uploaded,
-      );
+      return [
+        {
+          label: messages.viewer.takenAt,
+          value: format.dateTime(new Date(taken.at), "short"),
+        },
+      ];
   }
 }
 
@@ -923,6 +972,7 @@ function confirm(props: Props, messages: Messages): ReactNode {
           title={messages.delete.title(dialog.count)}
           description={messages.delete.description}
           confirmLabel={messages.delete.confirm}
+  props: Props,
           cancelLabel={messages.delete.cancel}
           confirmState={dialog.state}
           onConfirm={props.onConfirmDelete}
