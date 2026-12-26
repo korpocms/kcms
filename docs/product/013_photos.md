@@ -84,7 +84,7 @@ user's own photos carry a badge with a person and "von mir".
 Choosing a photo opens it large, with the same badges. Buttons at the
 top right, each with a hint, step to the previous and next photo,
 download it, open the info sidebar, and close the view. The file name
-is not shown. The info button, the sidebar icon known from Mac apps,
+is not shown. The info button, an "i" as in Apple and Google Photos,
 opens a sidebar, collapsed by default, with the event, when the photo
 was taken if that is known, the day it was uploaded, and who uploaded
 it.

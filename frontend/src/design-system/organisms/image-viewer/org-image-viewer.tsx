@@ -54,7 +54,7 @@ export type ImageViewerDetails = {
  * hint, step to the previous and the next picture, as the arrow keys and
  * a swipe on a touch screen do, download it, and close the viewer, as
  * Escape and a press outside do. A missing step, such as before the
- * first picture, is disabled. With details, an inspector button shows
+ * first picture, is disabled. With details, an info button shows
  * what is known about the picture beside it, or below it on a phone;
  * hidden at first, the details stay shown or hidden while the user steps
  * through the pictures.
@@ -136,7 +136,7 @@ export function OrgImageViewer(props: {
             <Tool label={details.title}>
               <AtomButton
                 label={details.title}
-                glyph={glyphs.inspector}
+                glyph={glyphs.info}
                 appearance="quiet"
                 isSelected={showsDetails}
                 onPress={() => setShowsDetails(!showsDetails)}

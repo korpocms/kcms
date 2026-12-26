@@ -135,7 +135,7 @@ export const Selected: Story = {
   args: {
     label: "Infos zum Foto",
     appearance: "quiet",
-    glyph: glyphs.inspector,
+    glyph: glyphs.info,
     isSelected: true,
   },
   play: async ({ canvas }) => {

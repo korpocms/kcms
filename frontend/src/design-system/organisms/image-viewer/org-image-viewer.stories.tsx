@@ -91,7 +91,7 @@ export const First: Story = {
 
 /**
  * The details beside the picture, or below it on a phone, after the
- * inspector button; hidden at first.
+ * info button; hidden at first.
  */
 export const DetailsShown: Story = {
   play: async ({ canvasElement }) => {
