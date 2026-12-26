@@ -104,8 +104,8 @@ finds events by their title, date, and semester, and lists the latest
 past events while empty; a press on one chooses it and shows the upload
 panel again. The choice's × and Escape close only the choice and keep the event
 before; a click next to the panels closes both. Without an
-event, such as from the page "Fotos" with none chosen, the panel opens
-with that choice. Nothing is uploaded until
+event, such as from the page "Fotos", the panel opens with that choice
+already on top. Nothing is uploaded until
 "Hochladen" in the panel, which is enabled once an event and photos are
 chosen. The panel starts with what its page already knows: from an
 album, that album's event; from the page "Fotos", the same search and

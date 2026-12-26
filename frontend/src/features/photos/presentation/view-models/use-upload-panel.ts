@@ -51,11 +51,13 @@ function release(files: readonly PickedFile[]): void {
 type Panel = UploadPanelPrefill & {
   readonly files: readonly PickedFile[];
   readonly isChoosing: boolean;
+  readonly choosesOnOpen: boolean;
 };
 
 /**
  * The upload panel, the same from every page that opens it (PRD 013):
- * open fills it from where it was opened; "Hochladen" calls onUpload with
+ * open fills it from where it was opened, and without an event the
+ * choice of the event opens on top of it; "Hochladen" calls onUpload with
  * the event, with its title, and the photos and closes it.
  */
 export function useUploadPanel(
@@ -72,6 +74,19 @@ export function useUploadPanel(
   const shown = useRef<readonly PickedFile[]>([]);
   shown.current = panel?.files ?? [];
   useEffect(() => () => release(shown.current), []);
+  // Without an event the choice opens too, but one render after the
+  // panel: opened together, the panel would lie on top of it and the two
+  // would take the focus from each other.
+  const choosesOnOpen = panel?.choosesOnOpen === true;
+  useEffect(() => {
+    if (choosesOnOpen) {
+      setPanel((current) =>
+        current === null
+          ? null
+          : { ...current, choosesOnOpen: false, isChoosing: true },
+      );
+    }
+  }, [choosesOnOpen]);
   const close = () => {
     release(panel?.files ?? []);
     setPanel(null);
@@ -166,9 +181,13 @@ export function useUploadPanel(
   })();
 
   return {
-    // Without an event the panel opens with its choice.
     open: (prefill) =>
-      setPanel({ ...prefill, files: [], isChoosing: prefill.eventId === null }),
+      setPanel({
+        ...prefill,
+        files: [],
+        isChoosing: false,
+        choosesOnOpen: prefill.eventId === null,
+      }),
     props: {
       state,
       onQueryChange: (query) => update({ query }),
