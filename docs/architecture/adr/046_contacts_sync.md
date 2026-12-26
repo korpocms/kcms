@@ -251,7 +251,9 @@ permission, or the shown fields would have to keep correct.
 -   **Names:** the account and the address book carry the name of the
     association as `displayname`, so apps list them by it. Every card
     carries it as `ORG`, so a search for it finds all members. Without
-    a name, the cards have no `ORG`.
+    a name, the cards have no `ORG`. The nickname is the `NICKNAME`, and
+    the name of today's status the `TITLE`, which apps show next to the
+    company.
 -   **Photos:** a member's square photo is embedded as `PHOTO`. A photo
     that cannot be read fails the whole answer.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
@@ -304,6 +306,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Nickname and status on  Project stakeholders
+                          every card
   2026-12-26              Give every card the     Project stakeholders
                           association as company
   2026-12-26              Embed photos; no        Project stakeholders

@@ -133,11 +133,16 @@ final readonly class SqlMemberStore implements MemberStore
     {
         $rows = $this->fetchAll(
             'Contacts not read',
-            'SELECT id, first_name, last_name, email, mobile, phone, photo_type, '.self::addressColumns().'
-            FROM members_member
-            WHERE (left_at IS NULL OR left_at > ?) AND (died_at IS NULL OR died_at > ?)
-            ORDER BY last_name, first_name, id',
-            [$day, $day],
+            'SELECT m.id, m.first_name, m.last_name, m.email, m.mobile, m.phone, m.nickname, s.display_name AS status_name, m.photo_type, '.self::addressColumns().'
+            FROM members_member m
+            LEFT JOIN members_status s ON s.id = (
+                SELECT h.status_id FROM members_member_status h
+                WHERE h.member_id = m.id AND h.since <= ?
+                ORDER BY h.since DESC LIMIT 1
+            )
+            WHERE (m.left_at IS NULL OR m.left_at > ?) AND (m.died_at IS NULL OR m.died_at > ?)
+            ORDER BY m.last_name, m.first_name, m.id',
+            [$day, $day, $day],
         );
 
         return null === $rows ? ContactsOnFailure::DatabaseFailed : array_map(
@@ -148,6 +153,8 @@ final readonly class SqlMemberStore implements MemberStore
                 self::filled($row, 'email'),
                 self::filled($row, 'mobile'),
                 self::filled($row, 'phone'),
+                self::filled($row, 'nickname'),
+                self::filled($row, 'status_name'),
                 self::addressesOf($row),
                 null !== self::optional($row, 'photo_type'),
             ),

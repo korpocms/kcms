@@ -42,9 +42,16 @@ final readonly class ContactCard
         $card->add('UID', self::text($contact->id));
         $card->add('N', [$lastName, $firstName, '', '', '']);
         $card->add('FN', self::joined($firstName, $lastName));
+        if (null !== $contact->nickname) {
+            $card->add('NICKNAME', self::text($contact->nickname));
+        }
         $organization = self::text($organization ?? '');
         if ('' !== $organization) {
             $card->add('ORG', [$organization]);
+        }
+        // TITLE, because apps show it next to the company.
+        if (null !== $contact->status) {
+            $card->add('TITLE', self::text($contact->status));
         }
         if (null !== $contact->email) {
             $card->add('EMAIL', self::text($contact->email), ['TYPE' => 'INTERNET']);

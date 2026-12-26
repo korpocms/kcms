@@ -24,7 +24,7 @@ final class ContactCardTest extends TestCase
 {
     public function testACardHoldsNamesContactDataAndLabelledAddresses(): void
     {
-        $card = ContactCard::of(new ContactView('m-1', 'Änne', 'Öztürk', 'aenne@verein.example', '+49 170 1234567', '0251 12345', [
+        $card = ContactCard::of(new ContactView('m-1', 'Änne', 'Öztürk', 'aenne@verein.example', '+49 170 1234567', '0251 12345', null, null, [
             new AddressView('Heimatanschrift', 'Hinterhaus', 'Lange Straße', '1a', '48143', 'Münster', 'NRW', 'DE', 51.96, 7.62),
             new AddressView('Bei den Eltern', null, 'Postfach', null, '1010', 'Wien', null, 'AT', null, null),
         ], null));
@@ -51,29 +51,36 @@ final class ContactCardTest extends TestCase
 
     public function testAMemberWithoutContactDataHasACardWithNames(): void
     {
-        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, [], null));
+        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [], null));
 
         self::assertSame("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:m-1\r\nN:;Zoe;;;\r\nFN:Zoe\r\nEND:VCARD\r\n", $card->vcard);
     }
 
     public function testTheAssociationIsTheCompany(): void
     {
-        $contact = new ContactView('m-1', 'Zoe', '', null, null, null, [], null);
+        $contact = new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [], null);
 
         self::assertStringContainsString("\r\nFN:Zoe\r\nORG:Corps Example\\; Münster\r\n", ContactCard::of($contact, 'Corps Example; Münster')->vcard);
         self::assertStringNotContainsString('ORG', ContactCard::of($contact, '')->vcard);
     }
 
+    public function testTheNicknameAndStatusFollowTheNames(): void
+    {
+        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, 'Zwiebel', 'Fux', [], null), 'Corps Example');
+
+        self::assertStringContainsString("\r\nFN:Zoe\r\nNICKNAME:Zwiebel\r\nORG:Corps Example\r\nTITLE:Fux\r\n", $card->vcard);
+    }
+
     public function testThePhotoIsEmbedded(): void
     {
-        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, [], new PhotoView('image/jpeg', base64_encode("\xFF\xD8abc"))));
+        $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, null, null, [], new PhotoView('image/jpeg', base64_encode("\xFF\xD8abc"))));
 
         self::assertStringContainsString("\r\nPHOTO;ENCODING=b;TYPE=JPEG:/9hhYmM=\r\n", $card->vcard);
     }
 
     public function testEmptyPartsOfAnAddressStayEmpty(): void
     {
-        $card = ContactCard::of(new ContactView('m-1', 'Zoe', 'Kontakt', null, null, null, [new AddressView('', '', '', '7', '', '', '', '', null, null)], null));
+        $card = ContactCard::of(new ContactView('m-1', 'Zoe', 'Kontakt', null, null, null, null, null, [new AddressView('', '', '', '7', '', '', '', '', null, null)], null));
 
         self::assertStringContainsString("item1.ADR:;;7;;;;\r\n", $card->vcard);
         self::assertStringNotContainsString('X-ABLabel', $card->vcard);
@@ -83,7 +90,7 @@ final class ContactCardTest extends TestCase
     {
         $odd = 'Ä, ö; ü\ß \n "x": y';
         $lines = "Erste Zeile\nzweite; Zeile, mit \\ und 🍺";
-        $properties = self::read(ContactCard::of(new ContactView('m-1', $odd, $lines, 'a,b;c@verein.example', '1,2;3', '4\5', [
+        $properties = self::read(ContactCard::of(new ContactView('m-1', $odd, $lines, 'a,b;c@verein.example', '1,2;3', '4\5', null, null, [
             new AddressView($lines, $odd, $lines, $odd, $odd, $lines, $odd, 'DE', null, null),
         ], null)));
 
@@ -102,7 +109,7 @@ final class ContactCardTest extends TestCase
     public function testLongLinesAreFoldedWithoutSplittingCharacters(): void
     {
         $name = str_repeat('Größenwahn ', 30).'Ende';
-        $card = ContactCard::of(new ContactView('m-1', $name, 'Kontakt', null, null, null, [], null));
+        $card = ContactCard::of(new ContactView('m-1', $name, 'Kontakt', null, null, null, null, null, [], null));
 
         foreach (explode("\r\n", $card->vcard) as $line) {
             self::assertLessThanOrEqual(75, strlen($line));
@@ -113,7 +120,7 @@ final class ContactCardTest extends TestCase
 
     public function testLineBreaksAreUnifiedAndControlCharactersRemoved(): void
     {
-        $card = ContactCard::of(new ContactView('m-1', "An\x00\x0Bna", "Kon\x1Btakt", null, null, null, [
+        $card = ContactCard::of(new ContactView('m-1', "An\x00\x0Bna", "Kon\x1Btakt", null, null, null, null, null, [
             new AddressView("a\r\nb\rc", null, 'Straße', null, '1', 'Ort', null, 'DE', null, null),
         ], null));
 

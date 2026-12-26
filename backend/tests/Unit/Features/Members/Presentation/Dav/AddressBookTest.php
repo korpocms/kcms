@@ -54,6 +54,6 @@ final class AddressBookTest extends TestCase
 
     private static function contact(string $id, string $firstName, ?string $mobile = null): ContactView
     {
-        return new ContactView($id, $firstName, 'Kontakt', null, $mobile, null, [], null);
+        return new ContactView($id, $firstName, 'Kontakt', null, $mobile, null, null, null, [], null);
     }
 }

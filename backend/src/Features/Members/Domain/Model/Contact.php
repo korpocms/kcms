@@ -10,7 +10,8 @@ namespace Kcms\Features\Members\Domain\Model;
 final readonly class Contact
 {
     /**
-     * @param ?string       $email     null without one, like mobile and phone
+     * @param ?string       $email     null without one, like mobile, phone, and nickname
+     * @param ?string       $status    the name of the status on the day, null without one
      * @param list<Address> $addresses at most four, in their order
      */
     public function __construct(
@@ -20,6 +21,8 @@ final readonly class Contact
         public ?string $email,
         public ?string $mobile,
         public ?string $phone,
+        public ?string $nickname,
+        public ?string $status,
         public array $addresses,
         public bool $hasPhoto,
     ) {}
