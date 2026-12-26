@@ -16,7 +16,10 @@ import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSuggestionOption } from "../../atoms/suggestion-option/atom-suggestion-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
-import { MolQueryField } from "../../molecules/query-field/mol-query-field.tsx";
+import {
+  MolQueryField,
+  type QueryFieldProblem,
+} from "../../molecules/query-field/mol-query-field.tsx";
 import {
   type FilterMenuSection,
   filterSection,
@@ -44,7 +47,7 @@ import {
  * technology, the placeholder that shows its purpose on the screen, such
  * as "Mitglieder suchen, z. B. status:Fux", the labels of the shortcut
  * that focuses it, such as "⌘F" and "Strg+F", and the query. marks,
- * fixedChip, and hint work as in MolQueryField. onCommit, when given, is
+ * fixedChip, hint, and problems work as in MolQueryField. onCommit, when given, is
  * called when the user is done typing: on Enter without a chosen
  * suggestion, and when the field loses the focus.
  */
@@ -61,6 +64,7 @@ export type SearchFilterSearch = {
     readonly onRemove: () => void;
   };
   readonly hint?: { readonly text: string; readonly href: string };
+  readonly problems?: readonly QueryFieldProblem[];
   readonly suggestions?: SearchFilterSuggestions;
   readonly onCommit?: () => void;
 };
@@ -326,6 +330,7 @@ function Search(props: {
         marks={search.marks ?? []}
         fixedChip={search.fixedChip}
         hint={search.hint}
+        problems={search.problems}
         shortcut={{ key: "f", labels: search.shortcutLabels }}
         isLabelHidden
         tags={props.tags}

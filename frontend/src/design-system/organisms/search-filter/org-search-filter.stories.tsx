@@ -445,3 +445,167 @@ export const SearchWithSuggestions: Story = {
     await expect(pickEvent).toHaveBeenCalled();
   },
 };
+
+const MEMBER_SEARCH = {
+  label: "Mitglieder suchen",
+  shortcutLabels: SHORTCUT,
+  placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+  onQueryChange: fn(),
+};
+
+const STATUS_NAMES = ["Bursch", "Fux", "Alter Herr"];
+
+const pickStatus = fn();
+const removeProblem = fn();
+
+/** The options of a problem, one per label. */
+function choices(labels: readonly string[], onSelect: () => void) {
+  return labels.map((label) => ({ id: label, label, onSelect }));
+}
+
+/**
+ * A filter without its value does not apply: it shows as a red chip, and
+ * below the field the statuses of this list, which replace it. The rest
+ * of the query still searches.
+ */
+export const ProblemMissingValue: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "",
+      problems: [
+        {
+          id: "status",
+          part: "status:",
+          removeLabel: "status: entfernen, wird nicht angewendet",
+          onRemove: removeProblem,
+          text: "Hinter status: fehlt der Status. Auf dieser Seite gibt es:",
+          options: choices(STATUS_NAMES, pickStatus),
+        },
+      ],
+    },
+    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+  },
+  play: async ({ canvas }) => {
+    const [fux] = canvas.getAllByRole("button", { name: "Fux" });
+    await userEvent.click(fux as HTMLElement);
+    await expect(pickStatus).toHaveBeenCalled();
+    const [remove] = canvas.getAllByRole("button", {
+      name: "status: entfernen, wird nicht angewendet",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expect(removeProblem).toHaveBeenCalled();
+  },
+};
+
+/** A value the list does not know: the closest status comes first. */
+export const ProblemUnknownValue: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "Weber",
+      problems: [
+        {
+          id: "status",
+          part: "status:Fuxx",
+          removeLabel: "status:Fuxx entfernen, wird nicht angewendet",
+          onRemove: fn(),
+          text: "„Fuxx“ ist kein Status. Auf dieser Seite gibt es:",
+          options: choices(["Fux", "Bursch", "Alter Herr"], fn()),
+        },
+      ],
+    },
+    result: { text: "2 Mitglieder · 1 Filter wird nicht angewendet" },
+  },
+};
+
+/**
+ * A filter this list does not have: the filters it has, and a link to
+ * the global search, where the filter applies.
+ */
+export const ProblemNotOnThisPage: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "",
+      problems: [
+        {
+          id: "semester",
+          part: "semester:WS2025",
+          removeLabel: "semester:WS2025 entfernen, wird nicht angewendet",
+          onRemove: fn(),
+          text: "Semester gibt es auf dieser Seite nicht. Hier filtern Sie nach:",
+          options: choices(["Status", "Sortierung"], fn()),
+          link: {
+            text: "Semester in der globalen Suche suchen",
+            href: "/app/?suche=semester%3AWS2025",
+          },
+        },
+      ],
+    },
+    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+  },
+};
+
+/** A misspelt filter: the fix replaces it. */
+export const ProblemUnknownKeyword: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "",
+      problems: [
+        {
+          id: "stauts",
+          part: "stauts:Fux",
+          removeLabel: "stauts:Fux entfernen, wird nicht angewendet",
+          onRemove: fn(),
+          text: "Unbekannter Filter stauts:. Meinten Sie:",
+          options: choices(["status:Fux"], fn()),
+        },
+      ],
+    },
+    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+  },
+};
+
+/**
+ * A filter that applies next to one that does not: the tag filters, the
+ * red chip after it does not. Backspace removes the red chip first.
+ */
+export const ProblemNextToTag: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "",
+      problems: [
+        {
+          id: "sort",
+          part: "sort:alter",
+          removeLabel: "sort:alter entfernen, wird nicht angewendet",
+          onRemove: removeProblem,
+          text: "Nach „alter“ lässt sich hier nicht sortieren. Möglich:",
+          options: choices(["Nachname", "Vorname"], fn()),
+        },
+      ],
+    },
+    filter: filter(
+      statusFilter.sections.map((section) =>
+        section.kind === "multi"
+          ? { ...section, selectedIds: ["fux"] }
+          : section,
+      ),
+    ),
+    result: { text: "8 Mitglieder · 1 Filter wird nicht angewendet" },
+  },
+  play: async ({ canvas }) => {
+    removeProblem.mockClear();
+    const [search] = canvas.getAllByRole("combobox", {
+      name: "Mitglieder suchen",
+    });
+    await userEvent.click(search as HTMLElement);
+    await userEvent.keyboard("{Backspace}");
+    await expect(removeProblem).toHaveBeenCalled();
+    (search as HTMLElement).blur();
+  },
+};
+
