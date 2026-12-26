@@ -34,7 +34,11 @@ final readonly class DavEntry
 
     private const string COMPLIANCE = '1, 3, addressbook';
 
-    public function __construct(private MembersFacade $members) {}
+    /**
+     * @param ?string $associationName the name contacts apps show for the
+     *                                 account and the address book, null while none is set
+     */
+    public function __construct(private MembersFacade $members, private ?string $associationName) {}
 
     /**
      * What contacts sync offers. It needs neither a login nor the facade.
@@ -112,12 +116,12 @@ final readonly class DavEntry
         $withChildren = '1' === $depth;
         if (DavPath::ROOT === $path) {
             return self::multistatus($body, [
-                $path => DavProperties::ofRoot(),
-                ...($withChildren ? [DavPath::PRINCIPAL => DavProperties::ofPrincipal(), DavPath::HOME => DavProperties::ofHome()] : []),
+                $path => DavProperties::ofRoot($this->associationName),
+                ...($withChildren ? [DavPath::PRINCIPAL => DavProperties::ofPrincipal($this->associationName), DavPath::HOME => DavProperties::ofHome()] : []),
             ]);
         }
         if (DavPath::PRINCIPAL === $path) {
-            return self::multistatus($body, [$path => DavProperties::ofPrincipal()]);
+            return self::multistatus($body, [$path => DavProperties::ofPrincipal($this->associationName)]);
         }
 
         $book = $this->book();
@@ -132,10 +136,10 @@ final readonly class DavEntry
         if (DavPath::HOME === $path) {
             return self::multistatus($body, [
                 $path => DavProperties::ofHome(),
-                ...($withChildren ? [DavPath::BOOK => DavProperties::ofBook($book)] : []),
+                ...($withChildren ? [DavPath::BOOK => DavProperties::ofBook($book, $this->associationName)] : []),
             ]);
         }
-        $resources = [$path => DavProperties::ofBook($book)];
+        $resources = [$path => DavProperties::ofBook($book, $this->associationName)];
         foreach ($withChildren ? $book->cards() : [] as $card) {
             $resources[DavPath::ofCard($card->memberId)] = DavProperties::ofCard($card);
         }

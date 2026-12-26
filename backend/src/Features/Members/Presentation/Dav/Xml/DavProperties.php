@@ -52,18 +52,18 @@ final class DavProperties
     /**
      * @return array<string, Value>
      */
-    public static function ofRoot(): array
+    public static function ofRoot(?string $associationName): array
     {
-        return self::collection('KCMS', []);
+        return self::collection($associationName ?? 'KCMS', []);
     }
 
     /**
      * @return array<string, Value>
      */
-    public static function ofPrincipal(): array
+    public static function ofPrincipal(?string $associationName): array
     {
         return [
-            ...self::collection('KCMS', [DavXml::DAV.'principal' => null]),
+            ...self::collection($associationName ?? 'KCMS', [DavXml::DAV.'principal' => null]),
             DavXml::DAV.'principal-URL' => self::href(DavPath::PRINCIPAL),
             DavXml::CARDDAV.'addressbook-home-set' => self::href(DavPath::HOME),
         ];
@@ -80,10 +80,12 @@ final class DavProperties
     /**
      * @return array<string, Value>
      */
-    public static function ofBook(AddressBook $book): array
+    public static function ofBook(AddressBook $book, ?string $associationName): array
     {
         return [
-            ...self::collection('Mitglieder', [DavXml::CARDDAV.'addressbook' => null]),
+            // Apps show this name in their list of address books, where
+            // a plain "Mitglieder" says nothing about whose members.
+            ...self::collection($associationName ?? 'Mitglieder', [DavXml::CARDDAV.'addressbook' => null]),
             DavXml::DAV.'owner' => self::href(DavPath::PRINCIPAL),
             DavXml::DAV.'supported-report-set' => array_map(
                 static fn (string $report): array => ['name' => DavXml::DAV.'supported-report', 'value' => [DavXml::DAV.'report' => [$report => null]]],

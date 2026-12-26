@@ -248,6 +248,8 @@ permission, or the shown fields would have to keep correct.
     version or part of the `address-data` are ignored: every card is a
     complete vCard 3.0, which its `VERSION` tells.
 -   **`GET`** delivers single cards. Collections answer `405`.
+-   **Names:** the account and the address book carry the name of the
+    association as `displayname`, so apps list them by it.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
     and `REPORT` answers `403` with `need-privileges`, whatever the path.
 -   **XML input:** a body with a document type or that is not
@@ -298,6 +300,9 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              Name the account and    Project stakeholders
+                          the address book after
+                          the association
   2026-12-24              Describe the handler    Project stakeholders
                           of the address book
   2026-12-24              Describe the devices;   Project stakeholders

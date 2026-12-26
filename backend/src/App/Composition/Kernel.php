@@ -1435,7 +1435,7 @@ final class Kernel implements Entry
     {
         $members = $this->members();
 
-        return null === $members ? $this->requestFailed(ContactsUnavailable::DatabaseFailed) : new DavEntry($members)->respond($request);
+        return null === $members ? $this->requestFailed(ContactsUnavailable::DatabaseFailed) : new DavEntry($members, $this->publicTitleName())->respond($request);
     }
 
     /**

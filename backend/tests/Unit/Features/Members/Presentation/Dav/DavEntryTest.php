@@ -119,6 +119,17 @@ final class DavEntryTest extends TestCase
             XML, $response->body);
     }
 
+    public function testTheAccountAndTheAddressBookCarryTheNameOfTheAssociation(): void
+    {
+        $entry = $this->entry([], 'K.St.V. Beispiel');
+        $displayName = '<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>';
+
+        foreach (['/dav/', '/dav/me/', self::BOOK] as $path) {
+            $response = $entry->respond(new Request('PROPFIND', $path, ['depth' => '0'], $displayName));
+            self::assertStringContainsString('<d:displayname>K.St.V. Beispiel</d:displayname>', $response->body, $path);
+        }
+    }
+
     public function testAllPropertiesAndTheirNames(): void
     {
         $all = $this->denied('PROPFIND', '/dav/me/', '<propfind xmlns="DAV:"><allprop/></propfind>');
@@ -226,13 +237,13 @@ final class DavEntryTest extends TestCase
     /**
      * @param list<string> $permissions
      */
-    private function entry(array $permissions): DavEntry
+    private function entry(array $permissions, ?string $associationName = null): DavEntry
     {
         $security = new Security(new NullLogger());
         $security->authenticate(Principal::user(TestUserReference::of('u-1'), $permissions));
         $persistence = new Persistence(ConfigurationFixtures::database('db.invalid', 3306, 'kcms', 'kcms', ''), sys_get_temp_dir(), true);
 
-        return new DavEntry(new MembersFacade($persistence, new SystemClock(), $security, new NullLogger()));
+        return new DavEntry(new MembersFacade($persistence, new SystemClock(), $security, new NullLogger()), $associationName);
     }
 
     /**
