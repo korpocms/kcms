@@ -28,7 +28,11 @@ final readonly class ContactCard
         public string $etag,
     ) {}
 
-    public static function of(ContactView $contact): self
+    /**
+     * @param ?string $organization the name of the association, written as
+     *                              the company of every card; null or empty writes none
+     */
+    public static function of(ContactView $contact, ?string $organization = null): self
     {
         $firstName = self::text($contact->firstName);
         $lastName = self::text($contact->lastName);
@@ -38,6 +42,10 @@ final readonly class ContactCard
         $card->add('UID', self::text($contact->id));
         $card->add('N', [$lastName, $firstName, '', '', '']);
         $card->add('FN', self::joined($firstName, $lastName));
+        $organization = self::text($organization ?? '');
+        if ('' !== $organization) {
+            $card->add('ORG', [$organization]);
+        }
         if (null !== $contact->email) {
             $card->add('EMAIL', self::text($contact->email), ['TYPE' => 'INTERNET']);
         }

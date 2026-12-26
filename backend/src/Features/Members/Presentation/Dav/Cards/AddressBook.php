@@ -28,12 +28,13 @@ final readonly class AddressBook
 
     /**
      * @param list<ContactView> $contacts
+     * @param ?string           $organization the company of every card, see ContactCard
      */
-    public static function of(array $contacts): self
+    public static function of(array $contacts, ?string $organization = null): self
     {
         $cards = [];
         foreach ($contacts as $contact) {
-            $cards[$contact->id] = ContactCard::of($contact);
+            $cards[$contact->id] = ContactCard::of($contact, $organization);
         }
 
         return new self($cards);

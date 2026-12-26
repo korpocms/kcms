@@ -56,6 +56,14 @@ final class ContactCardTest extends TestCase
         self::assertSame("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:m-1\r\nN:;Zoe;;;\r\nFN:Zoe\r\nEND:VCARD\r\n", $card->vcard);
     }
 
+    public function testTheAssociationIsTheCompany(): void
+    {
+        $contact = new ContactView('m-1', 'Zoe', '', null, null, null, [], null);
+
+        self::assertStringContainsString("\r\nFN:Zoe\r\nORG:Corps Example\\; Münster\r\n", ContactCard::of($contact, 'Corps Example; Münster')->vcard);
+        self::assertStringNotContainsString('ORG', ContactCard::of($contact, '')->vcard);
+    }
+
     public function testThePhotoIsEmbedded(): void
     {
         $card = ContactCard::of(new ContactView('m-1', 'Zoe', '', null, null, null, [], new PhotoView('image/jpeg', base64_encode("\xFF\xD8abc"))));

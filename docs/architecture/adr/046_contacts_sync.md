@@ -249,7 +249,9 @@ permission, or the shown fields would have to keep correct.
     complete vCard 3.0, which its `VERSION` tells.
 -   **`GET`** delivers single cards. Collections answer `405`.
 -   **Names:** the account and the address book carry the name of the
-    association as `displayname`, so apps list them by it.
+    association as `displayname`, so apps list them by it. Every card
+    carries it as `ORG`, so a search for it finds all members. Without
+    a name, the cards have no `ORG`.
 -   **Photos:** a member's square photo is embedded as `PHOTO`. A photo
     that cannot be read fails the whole answer.
 -   **Writes:** every method besides `OPTIONS`, `GET`, `HEAD`, `PROPFIND`,
@@ -302,6 +304,8 @@ permission, or the shown fields would have to keep correct.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              Give every card the     Project stakeholders
+                          association as company
   2026-12-26              Embed photos; no        Project stakeholders
                           groups by status
   2026-12-26              Name the account and    Project stakeholders

@@ -36,7 +36,8 @@ final readonly class DavEntry
 
     /**
      * @param ?string $associationName the name contacts apps show for the
-     *                                 account and the address book, null while none is set
+     *                                 account, the address book, and as the company
+     *                                 of every contact, null while none is set
      */
     public function __construct(private MembersFacade $members, private ?string $associationName) {}
 
@@ -213,7 +214,7 @@ final readonly class DavEntry
             };
         }
 
-        return AddressBook::of($contacts);
+        return AddressBook::of($contacts, $this->associationName);
     }
 
     private static function body(Request $request): DavBody|Response
