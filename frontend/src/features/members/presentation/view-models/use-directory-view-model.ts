@@ -4,10 +4,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  tagSplit,
-  useViewQuery,
-} from "../../../../core/search-query/public-api/view-query";
+import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import type {
   FoundMember,
   FoundMembers,
@@ -21,7 +18,6 @@ import type {
   DirectoryResult,
   DirectoryScope,
   DirectoryState,
-  DirectoryStatusChoice,
   PersonMark,
   PersonMatch,
 } from "../views/directory-view";
@@ -37,18 +33,8 @@ import {
   photoQuery,
   profileQuery,
 } from "./member-queries";
-import {
-  chosenStatuses,
-  memberCriteriaOf,
-  NO_ONE,
-  NO_STATUS,
-  narrowsMembers,
-  type StatusChoice,
-  statusChoiceOf,
-  withStatusChoice,
-  withoutFilters,
-} from "./member-search";
-import { type QueryChange, searchField } from "./use-members-view-model";
+import { memberCriteriaOf, NO_ONE, narrowsMembers } from "./member-search";
+import type { QueryChange } from "./use-members-view-model";
 
 const DEFAULT_FILTER: DirectoryFilter = {
   scopes: ["members"],
@@ -85,10 +71,33 @@ export function useDirectoryViewModel(
   address: DirectoryAddress,
 ) {
   const [filter, setFilter] = useState<DirectoryFilter>(DEFAULT_FILTER);
-  const query = useViewQuery("members", address.query);
+  const directory = useQuery(directoryQuery(facade));
+  const day = today();
+  // A status the menu can show is a tag, not text (ADR 049). The page
+  // offers no option for people without a status, so status:keiner stays
+  // custom.
+  const query = useQuerySearch<never>({
+    view: "members",
+    text: address.query,
+    onText: address.onQueryChange,
+    filters: [
+      {
+        keyword: "status",
+        offers: "every",
+        values: (directory.data === undefined
+          ? []
+          : statusesOf(directory.data, filter.scopes, day)
+        ).map((status) => ({
+          id: status.id,
+          value: status.name,
+          label: status.name,
+          count: status.count,
+        })),
+      },
+    ],
+  });
   const criteria = memberCriteriaOf(query.settled);
   const isInvalid = query.settled.problems.length > 0;
-  const directory = useQuery(directoryQuery(facade));
   const own = useQuery(profileQuery(facade, null));
   const ownId = own.data?.kind === "found" ? own.data.profile.id : null;
   const search = useQuery({
@@ -105,36 +114,20 @@ export function useDirectoryViewModel(
   const pictures = new Map(
     withPhoto.map((person, index) => [person.id, photos[index]?.data ?? null]),
   );
-  const statuses = directory.data?.statuses ?? [];
-  const statusNames = statuses.map((status) => ({
-    id: status.id,
-    displayName: status.displayName,
-  }));
-  const typed = query.parsed;
-  const status = directoryStatus(statusChoiceOf(typed, statusNames));
-  // Whether the field's text ends in a word being typed, which stays text.
-  const [isTyping, setTyping] = useState(false);
-  // A status the menu can show is a tag, not text (ADR 049).
-  const split = tagSplit(
-    typed,
-    status.kind === "some" ? ["status"] : [],
-    isTyping,
-  );
-  // A control writes the query and searches for it at once.
-  const writeQuery = (text: string): void => {
-    setTyping(false);
-    query.settle(text);
-    address.onQueryChange(text, "control");
-  };
   const found = foundHits(isInvalid, criteria, search);
+  const hint = query.search.hint;
   const state: DirectoryState = {
     search: {
-      ...searchField(typed, address.globalSearchHref),
-      query: split.text,
-      marks: split.marks,
+      query: query.search.query,
+      marks: query.search.marks,
+      hint:
+        hint === "none"
+          ? { kind: "none" }
+          : { kind: hint, href: address.globalSearchHref(query.text) },
     },
+    suggestions: query.search.suggestions,
+    statusSections: directory.data === undefined ? [] : query.sections,
     filter,
-    status,
     described: describedOf(filter.scopes),
     former: directory.data?.includesFormer === true ? "offered" : "hidden",
     list:
@@ -146,32 +139,21 @@ export function useDirectoryViewModel(
               directory.data,
               filter,
               found,
-              today(),
+              day,
               pictures,
               chargen,
               ownId,
-              address.globalSearchHref(typed.text),
+              address.globalSearchHref(query.text),
             ),
   };
   return {
     state,
-    onQueryChange: (shown: string) => {
-      const text = split.join(shown);
-      setTyping(/\S$/u.test(shown));
-      query.type(text);
-      address.onQueryChange(text, "typing");
-    },
+    onQueryChange: query.search.onQueryChange,
+    onQueryCommit: query.search.onCommit,
     onFilterChange: setFilter,
-    onStatusFilter: (ids: readonly string[]) => {
-      if (ids.length > 0) {
-        writeQuery(
-          withStatusChoice(typed.text, chosenStatuses(ids, statusNames, false)),
-        );
-      }
-    },
     onFilterReset: () => {
       setFilter(DEFAULT_FILTER);
-      writeQuery(withoutFilters(typed.text));
+      query.reset();
     },
   };
 }
@@ -237,7 +219,6 @@ function loadedList(
   return {
     kind: "loaded",
     scopes: scopesOf(directory, day),
-    statuses: statusesOf(directory, filter.scopes, day),
     groups,
     result:
       found.kind === "invalid"
@@ -270,20 +251,6 @@ function resultOf(
         shown: matches.widened ? "widened" : "scope",
         guesses: matches.hasGuesses ? "some" : "none",
       };
-  }
-}
-
-/**
- * The status menu's choice: the people page offers no option for people
- * without a status, so status:keiner shows as custom.
- */
-function directoryStatus(choice: StatusChoice): DirectoryStatusChoice {
-  switch (choice.kind) {
-    case "all":
-    case "custom":
-      return choice;
-    case "some":
-      return choice.ids.includes(NO_STATUS) ? { kind: "custom" } : choice;
   }
 }
 

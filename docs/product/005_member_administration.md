@@ -275,12 +275,18 @@ sorts by last name, first name, or the day the person joined, earliest
 first.
 
 The search and the filter sit in a bar under the header that stays in
-view while scrolling; Cmd+F or Strg+F jumps to the search. A changed
-filter shows as a tag in the search, such as "Status: Fux": a press on
-it changes the filter, its × removes it. A status typed into the
-search, such as `status:Fux`, becomes such a tag once a space follows
-it. The address keeps the whole query, so Back and links keep the
-status.
+view while scrolling; Cmd+F or Strg+F jumps to the search. On an empty
+field the search lists `status:`; while the user types, it suggests
+the matching statuses. A changed filter shows as a tag in the search,
+such as "Status: Fux": a press on it changes the filter, its × removes
+it. A status picked from the suggestions or typed out, such as
+`status:Fux`, becomes such a tag once a space, Enter, or leaving the
+field completes it; a status filter the menu cannot show, such as
+`-status:Fux`, is a tag with that text. Below the bar a line says how
+many people the page shows and, with a search, offers the global
+search; when nobody matches while a filter applies, it offers to reset
+the filter. The address keeps the whole query, so Back and links keep
+the status.
 
 A profile has a "Zurück zu Personen" button. A profile the user may not
 see answers like a missing one, so nobody learns whether the person

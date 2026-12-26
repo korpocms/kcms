@@ -6,6 +6,7 @@ import {
   type DirectoryState,
   DirectoryView,
   type PersonMark,
+  type StatusSection,
 } from "./directory-view";
 
 const DEFAULT: DirectoryFilter = {
@@ -16,20 +17,39 @@ const DEFAULT: DirectoryFilter = {
 
 const NO_SEARCH = { query: "", marks: [], hint: { kind: "none" } } as const;
 
+const STATUS_IDS = ["fux", "bursch", "ah"];
+
+const onStatusChange = fn();
+
+/** The status section with the chosen IDs, as the query search builds it. */
+function statusSection(
+  selectedIds: readonly string[],
+  custom?: string,
+): StatusSection {
+  return {
+    kind: "multi",
+    id: "status",
+    selectedIds,
+    defaultIds: STATUS_IDS,
+    options: [
+      { id: "fux", label: "Fux", count: 1 },
+      { id: "bursch", label: "Bursch", count: 1 },
+      { id: "ah", label: "Alter Herr", count: 1 },
+      ...(custom === undefined ? [] : [{ id: "custom", label: custom }]),
+    ],
+    onChange: onStatusChange,
+  };
+}
+
 /** The page before any search, as most users see it first. */
 const PAGE = {
   search: NO_SEARCH,
+  suggestions: [],
+  statusSections: [statusSection(STATUS_IDS)],
   filter: DEFAULT,
-  status: { kind: "all" },
   described: "members",
   former: "offered",
 } as const;
-
-const STATUSES = [
-  { id: "fux", name: "Fux", count: 1 },
-  { id: "bursch", name: "Bursch", count: 1 },
-  { id: "ah", name: "Alter Herr", count: 1 },
-];
 
 const SCOPES = [
   { scope: "members", count: 4 },
@@ -84,7 +104,6 @@ const byStatusState: DirectoryState = {
   list: {
     kind: "loaded",
     scopes: SCOPES,
-    statuses: STATUSES,
     result: { kind: "all" },
     groups: [
       byStatus("Fux", [person("2", "Jonas Klein", "Fux", "2026")]),
@@ -109,8 +128,8 @@ const meta = preview.meta({
     state: byStatusState,
     profileHref: (id: string) => `/app/profile/${id}`,
     onQueryChange: fn(),
+    onQueryCommit: fn(),
     onFilterChange: fn(),
-    onStatusFilter: fn(),
     onFilterReset: fn(),
   },
 });
@@ -148,7 +167,6 @@ export const EveryoneUngroupedByEntry = meta.story({
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         result: { kind: "all" },
         groups: [
           {
@@ -207,11 +225,10 @@ export const OneStatus = meta.story({
     state: {
       ...PAGE,
       search: NO_SEARCH,
-      status: { kind: "some", ids: ["bursch"] },
+      statusSections: [statusSection(["bursch"])],
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         groups: [
           byStatus("Bursch", [person("1", "Anna Berg", "Bursch", "2024")]),
         ],
@@ -225,7 +242,7 @@ export const OneStatus = meta.story({
       },
     },
   },
-  play: async ({ args, canvas }) => {
+  play: async ({ canvas }) => {
     await expect(canvas.getAllByText("1 Person")[0]).toBeVisible();
     await expect(
       canvas.getAllByRole("button", {
@@ -236,11 +253,7 @@ export const OneStatus = meta.story({
       name: "Filter Status entfernen",
     });
     await userEvent.click(remove as HTMLElement);
-    await expect(args.onStatusFilter).toHaveBeenCalledWith([
-      "fux",
-      "bursch",
-      "ah",
-    ]);
+    await expect(onStatusChange).toHaveBeenLastCalledWith(STATUS_IDS);
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     await expect(
@@ -249,40 +262,54 @@ export const OneStatus = meta.story({
     await userEvent.click(
       await screen.findByRole("checkbox", { name: "Fux (1)" }),
     );
-    await expect(args.onStatusFilter).toHaveBeenLastCalledWith([
-      "bursch",
-      "fux",
-    ]);
+    await expect(onStatusChange).toHaveBeenLastCalledWith(["bursch", "fux"]);
     await userEvent.keyboard("{Escape}");
   },
 });
 
 /**
- * A status filter the menu cannot show, such as -status:Fux: the menu
- * shows it as custom.
+ * A status filter the menu cannot show, such as -status:Fux: it is a tag
+ * with its text, and the menu shows it as one option.
  */
 export const CustomStatus = meta.story({
   args: {
     state: {
       ...byStatusState,
-      search: {
-        query: "-status:Fux",
-        marks: [
-          { start: 0, end: 8, kind: "keyword" },
-          { start: 8, end: 11, kind: "value" },
-        ],
-        hint: { kind: "none" },
-      },
-      status: { kind: "custom" },
+      statusSections: [statusSection(["custom"], "-status:Fux")],
     },
   },
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", {
+        name: "Status: -status:Fux, Status ändern",
+      }),
+    ).not.toHaveLength(0);
     const [filter] = canvas.getAllByRole("button", { name: "Filter (1)" });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+      await screen.findByRole("checkbox", { name: "-status:Fux" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
+  },
+});
+
+/** Typing suggests the statuses that match, to filter by as a tag. */
+export const SuggestsStatuses = meta.story({
+  args: {
+    state: {
+      ...byStatusState,
+      search: { query: "bu", marks: [], hint: { kind: "none" } },
+      suggestions: [{ id: "status-bursch", label: "Bursch", onSelect: fn() }],
+    },
+  },
+  play: async ({ args, canvas }) => {
+    const [field] = canvas.getAllByRole("combobox", {
+      name: "Personen durchsuchen",
+    });
+    await userEvent.click(field as HTMLElement);
+    const [option] = await canvas.findAllByRole("option", { name: /Bursch/ });
+    await userEvent.click(option as HTMLElement);
+    await expect(args.state.suggestions[0]?.onSelect).toHaveBeenCalled();
   },
 });
 
@@ -298,7 +325,6 @@ export const Searched = meta.story({
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         groups: [
           byStatus("Bursch", [
             {
@@ -331,7 +357,7 @@ export const Searched = meta.story({
         name: "Auch in Semestern, Chargen und Dateien suchen",
       })[0],
     ).toHaveAttribute("href", "/app/?suche=berg");
-    const [field] = canvas.getAllByRole("searchbox", {
+    const [field] = canvas.getAllByRole("combobox", {
       name: "Personen durchsuchen",
     });
     await userEvent.type(field as HTMLElement, "e");
@@ -351,7 +377,6 @@ export const WidenedToFormer = meta.story({
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         groups: [
           {
             id: "left",
@@ -430,7 +455,6 @@ export const Guessed = meta.story({
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         groups: [
           byStatus("Bursch", [
             {
@@ -474,7 +498,6 @@ export const NothingFound = meta.story({
       list: {
         kind: "loaded",
         scopes: [{ scope: "members", count: 4 }],
-        statuses: STATUSES,
         groups: [],
         result: {
           kind: "found",
@@ -512,7 +535,6 @@ export const QueryOutsideView = meta.story({
       list: {
         kind: "loaded",
         scopes: SCOPES,
-        statuses: STATUSES,
         groups: [],
         result: { kind: "invalid" },
       },

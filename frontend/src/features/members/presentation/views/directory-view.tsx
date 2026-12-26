@@ -16,6 +16,7 @@ import {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import type {
   SearchFilterFilter,
   SearchFilterResult,
@@ -40,14 +41,22 @@ export type DirectoryFilter = {
 };
 
 /**
- * What the status menu shows for the query: every status, some statuses
- * by ID, or custom for a status filter the menu cannot show, such as
- * -status:Fux or status:keiner.
+ * The status section of the filter, without its title: the statuses with
+ * how many of the scope have each, and, for a status filter the menu
+ * cannot show, such as -status:Fux, one option with its text. It reads
+ * and writes the query.
  */
-export type DirectoryStatusChoice =
-  | { readonly kind: "all" }
-  | { readonly kind: "some"; readonly ids: readonly string[] }
-  | { readonly kind: "custom" };
+export type StatusSection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title"
+>;
+
+/** What the search suggests: a keyword to type or a status to filter by. */
+export type DirectorySuggestion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+};
 
 /**
  * The parts of a person's name, "First Last", and Biername that matched
@@ -149,8 +158,10 @@ export type MaybeText =
  */
 export type DirectoryState = {
   readonly search: MemberSearchField;
+  readonly suggestions: readonly DirectorySuggestion[];
+  /** The status section once the statuses are known, else none. */
+  readonly statusSections: readonly StatusSection[];
   readonly filter: DirectoryFilter;
-  readonly status: DirectoryStatusChoice;
   /** Which people the chosen scopes show, as the page describes them. */
   readonly described: DirectoryScope | "everyone" | "several";
   readonly former: "offered" | "hidden";
@@ -161,12 +172,6 @@ export type DirectoryState = {
         readonly kind: "loaded";
         readonly scopes: readonly {
           readonly scope: DirectoryScope;
-          readonly count: number;
-        }[];
-        /** The statuses the filter offers, with how many of the scope have each. */
-        readonly statuses: readonly {
-          readonly id: string;
-          readonly name: string;
           readonly count: number;
         }[];
         readonly groups: readonly DirectoryGroup[];
@@ -182,9 +187,9 @@ type Props = {
   state: DirectoryState;
   profileHref: (memberId: string) => string;
   onQueryChange: (query: string) => void;
+  /** The user is done typing, so a filter typed last becomes a tag. */
+  onQueryCommit: () => void;
   onFilterChange: (filter: DirectoryFilter) => void;
-  /** The statuses the menu chose by ID; it writes the query. */
-  onStatusFilter: (ids: readonly string[]) => void;
   onFilterReset: () => void;
 };
 
@@ -218,6 +223,14 @@ export function DirectoryView(props: Props): ReactElement {
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
             hint: searchHint(props.state.search, messages.directory),
+            onCommit: props.onQueryCommit,
+            suggestions: {
+              label: messages.search.suggestions,
+              items: props.state.suggestions.map((suggestion) => ({
+                ...suggestion,
+                detail: messages.directory.statusSection,
+              })),
+            },
           }}
           filter={filter(props, messages.directory, messages.search)}
           result={result(props.state.list, messages.directory)}
@@ -637,9 +650,6 @@ function filter(
   }
 }
 
-// The ID of a status filter the menu cannot show, which no status has.
-const CUSTOM = "custom";
-
 function filterMenu(
   props: Props,
   list: Extract<DirectoryState["list"], { kind: "loaded" }>,
@@ -648,7 +658,6 @@ function filterMenu(
 ): SearchFilterFilter {
   const filter = props.state.filter;
   const offered = list.scopes.map((entry) => entry.scope);
-  const statusIds = list.statuses.map((status) => status.id);
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {
     ...labels.filter,
@@ -670,24 +679,10 @@ function filterMenu(
             scopes: offered.filter((scope) => ids.includes(scope)),
           }),
       },
-      {
-        kind: "multi",
-        id: "status",
+      ...props.state.statusSections.map((section) => ({
+        ...section,
         title: messages.statusSection,
-        selectedIds: selectedStatuses(props.state.status, statusIds),
-        defaultIds: statusIds,
-        options: [
-          ...list.statuses.map((status) => ({
-            id: status.id,
-            label: status.name,
-            count: status.count,
-          })),
-          ...customStatusOption(props.state.status, messages),
-        ],
-        // Custom stands for the query; choosing a status replaces it.
-        onChange: (ids) =>
-          props.onStatusFilter(ids.filter((id) => id !== CUSTOM)),
-      },
+      })),
       {
         kind: "single",
         id: "grouping",
@@ -722,37 +717,6 @@ function filterMenu(
     ],
     reset: { label: labels.reset, onReset: props.onFilterReset },
   };
-}
-
-function selectedStatuses(
-  status: DirectoryStatusChoice,
-  statusIds: readonly string[],
-): readonly string[] {
-  switch (status.kind) {
-    case "all":
-      return statusIds;
-    case "some":
-      return status.ids;
-    case "custom":
-      return [CUSTOM];
-  }
-}
-
-/**
- * The option the status menu shows while the query holds a status filter
- * it cannot show.
- */
-function customStatusOption(
-  status: DirectoryStatusChoice,
-  messages: Messages,
-): readonly { id: string; label: string }[] {
-  switch (status.kind) {
-    case "all":
-    case "some":
-      return [];
-    case "custom":
-      return [{ id: CUSTOM, label: messages.custom }];
-  }
 }
 
 function sortLabel(sort: DirectoryFilter["sort"], messages: Messages): string {
