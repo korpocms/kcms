@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
 import { AtomButton } from "../../atoms/button/atom-button.tsx";
+import { AtomToggleGroup } from "../../atoms/toggle-group/atom-toggle-group.tsx";
+import { glyphs } from "../../icons/glyphs.ts";
 import { OrgPageHeader } from "./org-page-header.tsx";
 
 const meta = {
@@ -66,5 +68,51 @@ export const WithControls: Story = {
     await expect(
       canvas.getAllByRole("button", { name: "Heute" })[0],
     ).toBeVisible();
+  },
+};
+
+/** A view switch lines up with the buttons beside it. */
+export const WithViewSwitch: Story = {
+  args: {
+    title: "Veranstaltungen",
+    description: "WS 2026/27",
+    primaryAction: { label: "Termin anlegen", onPress: fn() },
+    controls: (
+      <>
+        <AtomButton label="Heute" appearance="secondary" />
+        <AtomToggleGroup
+          label="Ansicht"
+          options={[
+            { id: "calendar", label: "Kalender", glyph: glyphs.calendar },
+            { id: "list", label: "Liste", glyph: glyphs.list },
+          ]}
+          selectedId="calendar"
+          onChange={fn()}
+        />
+        <AtomToggleGroup
+          label="Zeitraum"
+          options={[
+            {
+              id: "month",
+              label: "Monat",
+              glyph: glyphs.calendar,
+              showLabel: true,
+            },
+            { id: "year", label: "Jahr" },
+          ]}
+          selectedId="month"
+          onChange={fn()}
+        />
+      </>
+    ),
+  },
+  play: async ({ canvas }) => {
+    const [today] = canvas.getAllByRole("button", { name: "Heute" });
+    for (const name of ["Ansicht", "Zeitraum"]) {
+      const [group] = canvas.getAllByRole("radiogroup", { name });
+      await expect(group.getBoundingClientRect().height).toBe(
+        today.getBoundingClientRect().height,
+      );
+    }
   },
 };

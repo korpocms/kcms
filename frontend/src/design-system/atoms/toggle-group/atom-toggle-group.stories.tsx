@@ -30,3 +30,38 @@ export const Default: Story = {
     await expect(args.onChange).toHaveBeenCalledWith("list");
   },
 };
+
+export const Text: Story = {
+  args: {
+    options: [
+      { id: "week", label: "Woche" },
+      { id: "month", label: "Monat" },
+      { id: "year", label: "Jahr" },
+    ],
+    selectedId: "month",
+  },
+};
+
+export const GlyphWithText: Story = {
+  args: {
+    options: [
+      {
+        id: "calendar",
+        label: "Kalender",
+        glyph: glyphs.calendar,
+        showLabel: true,
+      },
+      { id: "list", label: "Liste", glyph: glyphs.list, showLabel: true },
+    ],
+  },
+};
+
+export const Mixed: Story = {
+  args: {
+    options: [
+      { id: "calendar", label: "Kalender", glyph: glyphs.calendar },
+      { id: "list", label: "Liste", glyph: glyphs.list, showLabel: true },
+      { id: "year", label: "Jahr" },
+    ],
+  },
+};
