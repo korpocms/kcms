@@ -39,14 +39,12 @@ import type { QueryChange } from "./use-semesters-view-model";
 
 /**
  * What the table of Chargen und Ämter takes from its address: the query,
- * the action that changes it, the address of a query in the global
- * search, and the action that opens a member, without which rows lead
- * nowhere.
+ * the action that changes it, and the action that opens a member,
+ * without which rows lead nowhere.
  */
 export type ChargenAddress = {
   readonly query: string;
   readonly onQueryChange: (query: string, change: QueryChange) => void;
-  readonly globalSearchHref: (query: string) => string;
   readonly onOpenMember?: (memberId: string) => void;
 };
 
@@ -99,7 +97,6 @@ export function useChargenViewModel(
       marks: query.search.marks,
       problems: query.search.problems,
       completions: query.search.completions,
-      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions.map(suggestionOf),
     type: typeChoiceOf(typed),

@@ -1,9 +1,3 @@
-import {
-  completionItems,
-  problemNotes,
-  type SearchCompletion,
-  type SearchProblem,
-} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import type { MenuAction } from "../../../../design-system/atoms/menu/atom-menu.tsx";
@@ -39,6 +33,8 @@ import {
   OrgSearchFilter,
   type SearchFilterFilter,
   type SearchFilterResult,
+  type SearchFilterCompletion,
+  type SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
@@ -164,9 +160,8 @@ export type MoreEntries = "none" | "available" | "loading" | "failed";
 export type SearchFieldState = {
   readonly query: string;
   readonly marks: readonly QueryMark[];
-  readonly problems: readonly SearchProblem[];
-  readonly globalHref: string;
-  readonly completions: readonly SearchCompletion[];
+  readonly problems: readonly SearchFilterProblem[];
+  readonly completions: readonly SearchFilterCompletion[];
 };
 
 /**
@@ -317,18 +312,13 @@ export function SemestersView(props: Props): ReactElement {
             query: props.state.search.query,
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
-            problems: problemNotes(
-              props.state.search.problems,
-              messages.search,
-              props.state.search.globalHref,
-            ),
+            problems: props.state.search.problems,
+            completions: props.state.search.completions,
+            queryLabels: messages.search,
             // The bar suggests the order's options when typed.
             suggestions: {
               label: messages.search.suggestions,
-              items: completionItems(
-                props.state.search.completions,
-                messages.search,
-              ),
+              items: [],
             },
           }}
           filter={semesterFilter(props, messages)}

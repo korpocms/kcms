@@ -6,7 +6,6 @@ import {
   useState,
 } from "react";
 import { SearchField } from "react-aria-components";
-import { AtomChoiceButton } from "../../atoms/choice-button/atom-choice-button.tsx";
 import { AtomIcon } from "../../atoms/icon/atom-icon.tsx";
 import { AtomKeyHint } from "../../atoms/key-hint/atom-key-hint.tsx";
 import {
@@ -25,36 +24,7 @@ import {
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import { AtomRemovableChip } from "../../atoms/removable-chip/atom-removable-chip.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
-import {
-  field,
-  hint as hintRow,
-  problemBody,
-  problemRow,
-} from "./mol-query-field.css.ts";
-
-/**
- * A part of the query that does not apply, such as "status:" without a
- * value: part is its text, which shows as a red chip before the query,
- * and removeLabel names the chip's button. text, below the field, says
- * what is wrong, such as "Hinter status: fehlt der Status. Auf dieser
- * Seite gibt es:"; options, such as the statuses the list knows, replace
- * the part when chosen; link, such as to the global search, goes where
- * the part does apply. A problem of the whole query, such as too many
- * alternatives, has no part and no chip.
- */
-export type QueryFieldProblem = {
-  readonly id: string;
-  readonly part?: string;
-  readonly removeLabel?: string;
-  readonly onRemove?: () => void;
-  readonly text: string;
-  readonly options?: readonly {
-    readonly id: string;
-    readonly label: string;
-    readonly onSelect: () => void;
-  }[];
-  readonly link?: { readonly text: string; readonly href: string };
-};
+import { field, hint as hintRow, problemRow } from "./mol-query-field.css.ts";
 
 /**
  * A labelled field for a search query above a list, such as one that
@@ -71,9 +41,8 @@ export type QueryFieldProblem = {
  * names the search. tags, such as the filters that apply, sit before the
  * query and wrap onto further rows; Backspace at the start of an empty
  * query calls onBackspaceAtStart, such as to remove the last of them.
- * problems are parts of the query that do not apply: each shows as a red
- * chip after the tags and explains itself below the field; Backspace at
- * the start of an empty query removes the last of them first.
+ * notes say below the field what is wrong with parts of the query, such
+ * as "Hinter status: fehlt ein Wert.".
  *
  * With shortcut, the field owns a keyboard shortcut everywhere on the
  * page: Command plus its key on Apple systems, Ctrl plus its key on all
@@ -101,7 +70,7 @@ export function MolQueryField(props: {
   hint?: { readonly text: string; readonly href: string };
   isLabelHidden?: boolean;
   tags?: ReactNode;
-  problems?: readonly QueryFieldProblem[];
+  notes?: readonly { readonly id: string; readonly text: string }[];
   onBackspaceAtStart?: () => void;
   shortcut?: { readonly key: string; readonly labels: ShortcutLabels };
   combobox?: QueryInputCombobox;
@@ -109,21 +78,6 @@ export function MolQueryField(props: {
   onFocusChange?: (hasFocus: boolean) => void;
 }): ReactElement {
   const fixedChip = props.fixedChip;
-  const problems = props.problems ?? [];
-  const chips = problems.flatMap((problem) =>
-    problem.part === undefined ||
-    problem.removeLabel === undefined ||
-    problem.onRemove === undefined
-      ? []
-      : [
-          {
-            id: problem.id,
-            part: problem.part,
-            removeLabel: problem.removeLabel,
-            onRemove: problem.onRemove,
-          },
-        ],
-  );
   const [isApple] = useState(isApplePlatform);
   const [focusRequest, setFocusRequest] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -178,9 +132,7 @@ export function MolQueryField(props: {
             )
           }
           start={
-            fixedChip === undefined &&
-            props.tags === undefined &&
-            chips.length === 0 ? undefined : (
+            fixedChip === undefined && props.tags === undefined ? undefined : (
               <>
                 {fixedChip !== undefined && (
                   <AtomRemovableChip
@@ -190,15 +142,6 @@ export function MolQueryField(props: {
                   />
                 )}
                 {props.tags}
-                {chips.map((chip) => (
-                  <AtomRemovableChip
-                    key={chip.id}
-                    label={chip.part}
-                    removeLabel={chip.removeLabel}
-                    onRemove={chip.onRemove}
-                    isUnapplied
-                  />
-                ))}
               </>
             )
           }
@@ -210,10 +153,7 @@ export function MolQueryField(props: {
             if (key !== "BackspaceAtStart" || props.query !== "") {
               return false;
             }
-            const remove =
-              chips.at(-1)?.onRemove ??
-              props.onBackspaceAtStart ??
-              fixedChip?.onRemove;
+            const remove = props.onBackspaceAtStart ?? fixedChip?.onRemove;
             remove?.();
             return remove !== undefined;
           }}
@@ -225,32 +165,12 @@ export function MolQueryField(props: {
           <AtomLink label={props.hint.text} href={props.hint.href} />
         </div>
       )}
-      {problems.map((problem) => (
-        <ProblemNote key={problem.id} problem={problem} />
+      {props.notes?.map((note) => (
+        <div key={note.id} className={problemRow}>
+          <AtomIcon glyph={glyphs.alertCircle} size="s" color="danger" />
+          <AtomText text={note.text} font="body-small" color="danger" />
+        </div>
       ))}
-    </div>
-  );
-}
-
-/** What is wrong with a part of the query, with its fixes. */
-function ProblemNote(props: { problem: QueryFieldProblem }): ReactElement {
-  const { problem } = props;
-  return (
-    <div className={problemRow}>
-      <AtomIcon glyph={glyphs.alertCircle} size="s" color="danger" />
-      <div className={problemBody}>
-        <AtomText text={problem.text} font="body-small" color="danger" />
-        {problem.options?.map((choice) => (
-          <AtomChoiceButton
-            key={choice.id}
-            label={choice.label}
-            onPress={choice.onSelect}
-          />
-        ))}
-        {problem.link !== undefined && (
-          <AtomLink label={problem.link.text} href={problem.link.href} />
-        )}
-      </div>
     </div>
   );
 }

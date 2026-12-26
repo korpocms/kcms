@@ -210,21 +210,28 @@ const query = useQuerySearch({
     adds the value as a tag. Suggestions never show the shorthand: the
     view puts them under a heading that says what a pick does, such as
     "Filtern nach Status".
+-   **In the component:** the page hands `search.problems` and
+    `search.completions` to `OrgSearchFilter` as they are, with the
+    shared `searchLabels` as `queryLabels`; the component does the rest.
+    Each part shows as a red tag; its panel is the filter's own section
+    where the part means one, such as the statuses, otherwise the
+    part's fixes. One line below the field words what is wrong.
+    Completions stand first under their own heading.
 -   **Completions:** `search.completions` complete the word being
     typed: from two letters, the view's keywords it starts, such as
     `format:` for "fo", which a pick types so the keyword's values
     follow; after a keyword without a filter of the page, such as
     `sort:`, the values it takes, which a pick writes. They show query
-    text, since the user is typing it, under the shared heading "Suche
+    text, since the user is typing it, under the heading "Suche
     ergänzen".
--   **Parts that do not apply:** an invalid part, or a keyword the view
-    does not allow, leaves the text like a tag and shows as a red chip.
-    `search.problems` describes each, without text: the part, its
-    problem code, and fixes that replace it, such as the filter's
-    values, the view's keywords, or a corrected spelling, and whether
-    the global search applies it. `settled` leaves these parts out, so
-    the rest still searches (PRD 011, "A part that does not apply").
-    The view words them with `problemNotes` from `core/i18n`.
+-   **Parts that do not apply:** an invalid part, a keyword the view
+    does not allow, or a value a filter with known values does not know,
+    such as `status:Fuxx`, leaves the text like a tag. `search.problems`
+    describes each, without text: the part, its problem code, the
+    keyword it means, and fixes that replace it, such as the filter's
+    values, the view's keywords, or a corrected spelling. `settled`
+    leaves these parts out, so the rest still searches (PRD 011, "A part
+    that does not apply").
 -   **Filtering:** `settled` is the query once typing pauses; pages send
     its criteria (ADR 042) or, like the photos, filter a list they hold
     by its groups. `choice(keyword)` says what a keyword chooses, such
@@ -306,6 +313,10 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-26: The search component shows the parts that do not apply
+    as red tags whose panel fixes them, and the completions, from the
+    data the page passes; unknown filter values are such parts; no link
+    to the global search.
 -   2026-12-26: The photos filter by semester only; an event has one
     album, which its title finds.
 -   2026-12-26: Parts that do not apply show as red chips with fixes,

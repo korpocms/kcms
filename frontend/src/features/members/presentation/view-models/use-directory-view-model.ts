@@ -139,7 +139,6 @@ export function useDirectoryViewModel(
       marks: query.search.marks,
       problems: query.search.problems,
       completions: query.search.completions,
-      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions,
     statusSections: directory.data === undefined ? [] : query.sections,

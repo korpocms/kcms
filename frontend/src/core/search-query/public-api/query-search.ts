@@ -17,7 +17,6 @@ import type {
 import { withKeyword } from "../internal/serializer";
 import { writeValue } from "../internal/tokenizer";
 import {
-  partProblems,
   type QueryMarkData,
   type QueryRange,
   tagSplit,
@@ -89,19 +88,20 @@ export type QuerySuggestion<Glyph> = {
 
 /**
  * A part of a view's query that does not apply (PRD 011, "A part that
- * does not apply"), as data without text; the view words it. part is the
- * text of the part, for its red chip, or null for a problem of the whole
- * query. keyword and value are the part as typed, such as "status" and
- * "Fuxx". fixes replace the part, and offers says what they are: values
- * of the keyword, keywords this view has, or one corrected spelling.
- * isGlobal says that the global search applies the part. onRemove takes
- * the part out of the query.
+ * does not apply"), as data without text, in the shape of the design
+ * system's SearchFilterProblem. part is the text of the part, for its
+ * red tag, or null for a problem of the whole query. keyword and value
+ * are the part as typed, such as "status" and "Fuxx"; name is the keyword
+ * it means, if any. fixes replace the part, and offers says what they
+ * are: values of the keyword, keywords this view has, or one corrected
+ * spelling. onRemove takes the part out of the query.
  */
 export type QueryProblem = {
   readonly id: string;
   readonly part: string | null;
-  readonly code: ProblemCode;
+  readonly code: ProblemCode | "unknownValue";
   readonly keyword: string;
+  readonly name?: KeywordName;
   readonly value: string;
   readonly offers: "values" | "keywords" | "fix" | "none";
   readonly fixes: readonly {
@@ -109,7 +109,6 @@ export type QueryProblem = {
     readonly label: string;
     readonly onSelect: () => void;
   }[];
-  readonly isGlobal: boolean;
   readonly onRemove: (() => void) | null;
 };
 
@@ -164,13 +163,24 @@ export function useQuerySearch<Glyph>(options: {
   readonly tagged?: (query: ParsedQuery) => readonly KeywordName[];
 }) {
   const { onText, filters } = options;
-  const query = useViewQuery(options.view, options.text, options.folder);
+  const unknown = (parsed: ParsedQuery) => unknownValues(parsed, filters);
+  const query = useViewQuery(
+    options.view,
+    options.text,
+    options.folder,
+    unknown,
+  );
   const [isTyping, setTyping] = useState(false);
   const typed = query.parsed;
-  // While typing, a part at the very end is still text: no chip yet.
-  const problems = partProblems(typed).filter(
+  const found: readonly ViewProblem[] = [
+    ...typed.problems,
+    ...unknown(typed),
+  ].sort((a, b) => a.start - b.start);
+  // While typing, a part at the very end is still text: no tag yet.
+  const shown = found.filter(
     (problem) => !(isTyping && problem.end === typed.text.length),
   );
+  const problems = shown.filter(isPart);
   // While typing, a filter at the very end is still text, not a choice;
   // a part that does not apply chooses nothing either.
   const parsed = withoutRanges_(withoutTypedTail(typed, isTyping), problems);
@@ -217,15 +227,7 @@ export function useQuerySearch<Glyph>(options: {
     search: {
       query: split.text,
       marks: split.marks as readonly QueryMarkData[],
-      problems: problemsOf(
-        typed,
-        typed.problems.filter(
-          (problem) => !(isTyping && problem.end === typed.text.length),
-        ),
-        options.view,
-        filters,
-        write,
-      ),
+      problems: problemsOf(typed, shown, options.view, filters, write),
       onQueryChange: type,
       onCommit: () => setTyping(false),
       suggestions: suggestionsOf(parsed, split.text, filters, add),
@@ -253,6 +255,52 @@ export function useQuerySearch<Glyph>(options: {
         ),
       ),
   };
+}
+
+/**
+ * A problem of a view's query: one the parser finds, or a value the
+ * page's filter does not know, unknownValue, which only views report.
+ */
+type ViewProblem = Omit<Problem, "code"> & {
+  readonly code: ProblemCode | "unknownValue";
+};
+
+/** Whether a problem has a part a view leaves out, as a red tag. */
+function isPart(problem: ViewProblem): boolean {
+  return problem.code !== "tooManyAlternatives";
+}
+
+/**
+ * The filters whose value the page's filter does not know, such as
+ * status:Fuxx, while it knows its values; a filter the menu cannot show
+ * but that names known values, such as -status:Fux, applies.
+ */
+export function unknownValues<Glyph>(
+  query: ParsedQuery,
+  filters: readonly QueryFilter<Glyph>[],
+): readonly ViewProblem[] {
+  return query.tokens.flatMap((token): ViewProblem[] => {
+    if (token.type !== "keyword" || token.value === "") {
+      return [];
+    }
+    const filter = filters.find(
+      (candidate) =>
+        candidate.keyword === token.keyword &&
+        candidate.offers === "every" &&
+        candidate.values.length > 0,
+    );
+    return filter === undefined ||
+      matching(filter.values, token.value).length > 0
+      ? []
+      : [
+          {
+            start: token.start,
+            end: token.end,
+            code: "unknownValue",
+            keyword: token.keyword,
+          },
+        ];
+  });
 }
 
 /** The query without the tokens inside the ranges, for the controls. */
@@ -474,15 +522,14 @@ function valueSuggestions<Glyph>(
  */
 export function problemsOf<Glyph>(
   query: ParsedQuery,
-  problems: readonly Problem[],
+  problems: readonly ViewProblem[],
   view: ViewName,
   filters: readonly QueryFilter<Glyph>[],
   write: (text: string) => void,
 ): readonly QueryProblem[] {
   const text = query.text;
-  const parts = partProblems({ ...query, problems });
   return problems.map((problem) => {
-    const isPart = parts.includes(problem);
+    const hasPart = isPart(problem);
     const raw = text.slice(problem.start, problem.end);
     const colon = raw.indexOf(":");
     const typedKeyword =
@@ -495,9 +542,10 @@ export function problemsOf<Glyph>(
     const fixes = fixesOf(problem, view, filters);
     return {
       id: `${problem.start}-${problem.code}`,
-      part: isPart ? raw : null,
+      part: hasPart ? raw : null,
       code: problem.code,
       keyword: typedKeyword,
+      ...(problem.keyword === undefined ? {} : { name: problem.keyword }),
       value: colon < 0 ? raw : raw.slice(colon + 1).replaceAll('"', ""),
       offers: fixes.offers,
       fixes: fixes.list.map((fix) => ({
@@ -507,9 +555,7 @@ export function problemsOf<Glyph>(
           fixes.offers === "fix" ? fix.text : `${prefix}${fix.text}`,
         ),
       })),
-      isGlobal:
-        problem.code === "notAllowedInView" || problem.code === "orInView",
-      onRemove: isPart ? () => write(withoutRanges(text, [problem])) : null,
+      onRemove: hasPart ? () => write(withoutRanges(text, [problem])) : null,
     };
   });
 }
@@ -524,8 +570,9 @@ function fixes(offers: Fixes["offers"], list: Fixes["list"]): Fixes {
 }
 
 /** Value problems: the value is missing or not one the keyword takes. */
-const VALUE_PROBLEMS: readonly ProblemCode[] = [
+const VALUE_PROBLEMS: readonly ViewProblem["code"][] = [
   "missingValue",
+  "unknownValue",
   "unknownType",
   "invalidYesNo",
   "invalidFormat",
@@ -534,7 +581,7 @@ const VALUE_PROBLEMS: readonly ProblemCode[] = [
 ];
 
 function fixesOf<Glyph>(
-  problem: Problem,
+  problem: ViewProblem,
   view: ViewName,
   filters: readonly QueryFilter<Glyph>[],
 ): Fixes {

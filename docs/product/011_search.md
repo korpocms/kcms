@@ -372,26 +372,25 @@ in place, as the next section describes.
 
 ### A part that does not apply
 
-In a view, an invalid part of the query, or a keyword the view does
-not allow, does not empty the list. The part leaves the field's text
-and shows as a red chip, dashed and crossed out, so it never reads as a
-filter that applies. The rest of the query still searches.
+In a view, an invalid part of the query, a keyword the view does not
+allow, or a value its filter does not know does not empty the list. The
+part leaves the field's text and shows as a red tag, dashed and crossed
+out, so it never reads as a filter that applies. The rest of the query
+still searches.
 
-Below the field each part says what is wrong and offers fixes that
-replace it:
+Below the field one line says what is wrong with each part, such as
+"Hinter status: fehlt ein Wert." or "status: kennt „Fuxx“ nicht.". A
+press on the red tag opens what fixes it, like a press on any tag:
 
-- `status:` alone, or `status:Fuxx`: "Hinter status: fehlt ein Wert.
-  Möglich:" and every status of the list.
-- `semester:WS24` on the people page: "semester: gibt es auf dieser
-  Seite nicht. Filter auf dieser Seite:" with `status:` and `sort:`,
-  and a link that opens the same query in the global search, where it
-  applies.
-- `stauts:Fux`: "Unbekannter Filter stauts: Meintest du:" with
-  `status:Fux`.
-- `sort:alter`: the fields the list sorts by.
+- `status:` alone, or `status:Fuxx`: the same status section the status
+  tag opens; a pick replaces the part.
+- `semester:WS24` on the people page: the filters of this page,
+  `status:` and `sort:`.
+- `stauts:Fux`: the corrected spelling, `status:Fux`.
+- `sort:alter`: the orders of this page.
 
-The chip's × removes the part, and so does Backspace at the start of an
-empty field. Only a query with too many alternatives has no chip: it
+The tag's × removes the part, and so does Backspace at the start of an
+empty field. Only a query with too many alternatives has no tag: it
 cannot search at all, and says so.
 
 ### Search shows only what the caller may see

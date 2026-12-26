@@ -16,6 +16,33 @@ export const tag = style({
   lineHeight: vars.font.lineHeight.bodySmall,
 });
 
+// Red and dashed like an error, and not tinted like a selection, so it
+// never reads as a filter that applies.
+export const unappliedTag = style([
+  tag,
+  {
+    border: `${vars.border.width.regular} dashed ${vars.color.danger}`,
+    backgroundColor: vars.color.dangerContainer,
+    color: vars.color.onDangerContainer,
+  },
+]);
+
+// Crossed out, so the tag says without colour that it does not apply.
+export const unappliedName = style({
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  fontFamily: vars.font.family.mono,
+  textDecorationLine: "line-through",
+});
+
+export const statusGlyph = style({
+  flexShrink: 0,
+  width: vars.size.icon.s,
+  height: vars.size.icon.s,
+});
+
 const button = {
   display: "inline-flex",
   alignItems: "center",
@@ -33,6 +60,9 @@ const button = {
     "&[data-hovered], &[data-pressed], &[aria-expanded='true']": {
       backgroundColor: vars.color.selectedHover,
     },
+    // A part that does not apply stays red, so it never looks selected.
+    [`${unappliedTag} &[data-hovered], ${unappliedTag} &[data-pressed], ${unappliedTag} &[aria-expanded='true']`]:
+      { backgroundColor: vars.color.surfaceHover },
     "&[data-focus-visible]": {
       outline: `${vars.focus.width} solid ${vars.color.focusRing}`,
       outlineOffset: `calc(${vars.focus.width} * -1)`,

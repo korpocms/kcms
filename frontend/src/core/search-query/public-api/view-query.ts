@@ -32,13 +32,15 @@ export type QueryMarkData = {
  * requested at once. The typed text leads while the address catches up,
  * so the field never jumps back; a query from elsewhere, such as Back,
  * replaces it. The file explorer passes its open folder. settled
- * leaves out the parts of the query that do not apply, so the rest
- * still searches (PRD 011, "A part that does not apply").
+ * leaves out the parts of the query that do not apply, those the parser
+ * finds and moreProblems, so the rest still searches (PRD 011, "A part
+ * that does not apply").
  */
 export function useViewQuery(
   view: ViewName,
   text: string,
   folder?: string,
+  moreProblems: (query: ParsedQuery) => readonly QueryRange[] = () => [],
 ): {
   readonly parsed: ParsedQuery;
   readonly settled: ParsedQuery;
@@ -81,7 +83,10 @@ export function useViewQuery(
   return {
     parsed: parseQuery(draft, context),
     settled: parseQuery(
-      withoutRanges(settledText, partProblems(typed)),
+      withoutRanges(settledText, [
+        ...partProblems(typed),
+        ...moreProblems(typed),
+      ]),
       context,
     ),
     type: send,

@@ -81,7 +81,6 @@ const loaded: ChargenState = {
     query: "",
     marks: [],
     problems: [],
-    globalHref: "/app/",
     completions: [],
   },
   suggestions: [],
@@ -155,7 +154,6 @@ export const Searched = meta.story({
           { start: 12, end: 20, kind: "value" },
         ],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       dischargedSections: [dischargedSection(["yes"])],
@@ -217,7 +215,6 @@ export const SuggestsAnswers = meta.story({
         query: "ne",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       suggestions: [
@@ -249,7 +246,6 @@ export const Guessed = meta.story({
         query: "Kassenwrt",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       table: {
@@ -324,7 +320,6 @@ export const NothingFound = meta.story({
         query: "Zebra",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       dischargedSections: [dischargedSection(["custom"], "-dechargiert:ja")],
@@ -355,9 +350,9 @@ export const NothingFound = meta.story({
 });
 
 /**
- * A keyword this table does not have: a red chip that does not
- * apply, while the rest still searches; the hint offers the table's
- * filters and the global search.
+ * A keyword this table does not have: a red tag that does not
+ * apply, while the rest still searches; the tag offers the table's
+ * filters.
  */
 export const PartNotApplied = meta.story({
   args: {
@@ -384,12 +379,10 @@ export const PartNotApplied = meta.story({
               { id: "dechargiert:", label: "dechargiert:", onSelect: fn() },
               { id: "sort:", label: "sort:", onSelect: fn() },
             ],
-            isGlobal: true,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=Senior%20status%3AFux",
       },
     },
   },
@@ -400,17 +393,8 @@ export const PartNotApplied = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText(
-        "status: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
-      ).length,
+      canvas.getAllByText("status: gibt es auf dieser Seite nicht.").length,
     ).toBeGreaterThan(0);
-    const [link] = canvas.getAllByRole("link", {
-      name: "In der globalen Suche suchen",
-    });
-    await expect(link).toHaveAttribute(
-      "href",
-      "/app/?suche=Senior%20status%3AFux",
-    );
   },
 });
 
@@ -437,12 +421,10 @@ export const WrongValue = meta.story({
               { id: "ja", label: "ja", onSelect: fn() },
               { id: "nein", label: "nein", onSelect: fn() },
             ],
-            isGlobal: false,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=dechargiert%3Avielleicht",
       },
     },
   },
@@ -453,8 +435,7 @@ export const WrongValue = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText("dechargiert: erwartet ja oder nein. Möglich:")
-        .length,
+      canvas.getAllByText("dechargiert: erwartet ja oder nein.").length,
     ).toBeGreaterThan(0);
   },
 });

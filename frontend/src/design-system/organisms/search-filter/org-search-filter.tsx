@@ -16,10 +16,8 @@ import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSuggestionOption } from "../../atoms/suggestion-option/atom-suggestion-option.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
 import type { IconGlyph } from "../../icons/icon-glyph.ts";
-import {
-  MolQueryField,
-  type QueryFieldProblem,
-} from "../../molecules/query-field/mol-query-field.tsx";
+import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-filter-single-select.tsx";
+import { MolQueryField } from "../../molecules/query-field/mol-query-field.tsx";
 import {
   type FilterMenuSection,
   filterSection,
@@ -47,7 +45,9 @@ import {
  * technology, the placeholder that shows its purpose on the screen, such
  * as "Mitglieder suchen, z. B. status:Fux", the labels of the shortcut
  * that focuses it, such as "⌘F" and "Strg+F", and the query. marks,
- * fixedChip, hint, and problems work as in MolQueryField. onCommit, when given, is
+ * fixedChip and hint work as in MolQueryField. problems are the parts of
+ * the query that do not apply, completions complete the typed word, and
+ * queryLabels words both. onCommit, when given, is
  * called when the user is done typing: on Enter without a chosen
  * suggestion, and when the field loses the focus.
  */
@@ -64,9 +64,64 @@ export type SearchFilterSearch = {
     readonly onRemove: () => void;
   };
   readonly hint?: { readonly text: string; readonly href: string };
-  readonly problems?: readonly QueryFieldProblem[];
+  readonly problems?: readonly SearchFilterProblem[];
+  readonly completions?: readonly SearchFilterCompletion[];
+  readonly queryLabels?: SearchFilterQueryLabels;
   readonly suggestions?: SearchFilterSuggestions;
   readonly onCommit?: () => void;
+};
+
+/**
+ * A part of the query that does not apply, such as "status:Fuxx", as the
+ * query's parser describes it: part is its text, or null for a problem of
+ * the whole query; code what is wrong; keyword and value the part as
+ * typed; name the keyword it means, such as "status", which is the id of
+ * its filter section, if any. fixes replace the part, and offers says what
+ * they are. onRemove takes the part out of the query.
+ */
+export type SearchFilterProblem = {
+  readonly id: string;
+  readonly part: string | null;
+  readonly code: string;
+  readonly keyword: string;
+  readonly name?: string;
+  readonly value: string;
+  readonly offers: "values" | "keywords" | "fix" | "none";
+  readonly fixes: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly onSelect: () => void;
+  }[];
+  readonly onRemove: (() => void) | null;
+};
+
+/**
+ * A completion of the word being typed, such as "format:" for "fo"; its
+ * label is query text.
+ */
+export type SearchFilterCompletion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+};
+
+/**
+ * The words for problems and completions: the heading of the
+ * completions; what is wrong with a part; the title of its fixes by what
+ * they are; and the names of a red tag's buttons.
+ */
+export type SearchFilterQueryLabels = {
+  readonly complete: string;
+  readonly problems: {
+    readonly text: (problem: SearchFilterProblem) => string;
+    readonly offers: {
+      readonly values: string;
+      readonly keywords: string;
+      readonly fix: string;
+    };
+    readonly fix: (part: string) => string;
+    readonly remove: (part: string) => string;
+  };
 };
 
 /**
@@ -167,15 +222,43 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
   // default, such as after "select all", so the open section stays too.
   const [openId, setOpenId] = useState<string | null>(null);
   const tagList = filter === undefined ? [] : tagsOf(filter, openId);
-  const tags = tagList.map((tag) => (
-    <FilterTag
-      key={tag.section.id}
-      tag={tag}
-      filter={filter}
-      isOpen={openId === tag.section.id}
-      onOpenChange={(isOpen) => setOpenId(isOpen ? tag.section.id : null)}
-    />
-  ));
+  const problems = props.search?.problems ?? [];
+  const labels = props.search?.queryLabels;
+  const chips =
+    labels === undefined
+      ? []
+      : problems.flatMap((problem) =>
+          problem.part === null || problem.onRemove === null
+            ? []
+            : [{ problem, part: problem.part, remove: problem.onRemove }],
+        );
+  const tags = [
+    ...tagList.map((tag) => (
+      <FilterTag
+        key={tag.section.id}
+        tag={tag}
+        filter={filter}
+        isOpen={openId === tag.section.id}
+        onOpenChange={(isOpen) => setOpenId(isOpen ? tag.section.id : null)}
+      />
+    )),
+    ...(labels === undefined
+      ? []
+      : chips.map((chip) => (
+          <ProblemTag
+            key={chip.problem.id}
+            problem={chip.problem}
+            part={chip.part}
+            onRemove={chip.remove}
+            labels={labels}
+            filter={filter}
+            isOpen={openId === `problem-${chip.problem.id}`}
+            onOpenChange={(isOpen) =>
+              setOpenId(isOpen ? `problem-${chip.problem.id}` : null)
+            }
+          />
+        ))),
+  ];
   const inline =
     hasRoom && tags.length > 0 ? (
       <div className={inlineTags}>{tags}</div>
@@ -200,7 +283,9 @@ export function OrgSearchFilter(props: SearchFilterProps): ReactElement {
                 section.kind === "single" ? [section] : [],
               )}
               tags={inline}
-              onBackspaceAtStart={tagList.at(-1)?.remove}
+              onBackspaceAtStart={
+                chips.at(-1)?.remove ?? tagList.at(-1)?.remove
+              }
             />
           )}
         </div>
@@ -318,7 +403,15 @@ function Search(props: {
   );
   const [hasFocus, setFocus] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const items = [...(search.suggestions?.items ?? []), ...sectionItems];
+  const completions = (search.completions ?? []).map((completion) => ({
+    ...completion,
+    group: search.queryLabels?.complete,
+  }));
+  const items = [
+    ...completions,
+    ...(search.suggestions?.items ?? []),
+    ...sectionItems,
+  ];
   const isOpen = hasFocus && items.length > 0;
   const active = isOpen ? items[activeIndex] : undefined;
   const optionId = (id: string) => `${listId}-${id}`;
@@ -339,7 +432,14 @@ function Search(props: {
         marks={search.marks ?? []}
         fixedChip={search.fixedChip}
         hint={search.hint}
-        problems={search.problems}
+        notes={
+          search.queryLabels === undefined
+            ? undefined
+            : (search.problems ?? []).map((problem) => ({
+                id: problem.id,
+                text: search.queryLabels?.problems.text(problem) ?? "",
+              }))
+        }
         shortcut={{ key: "f", labels: search.shortcutLabels }}
         isLabelHidden
         tags={props.tags}
@@ -552,6 +652,54 @@ function optionSuggestions(
 /** Text as compared: lowercase, without accents. */
 function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+}
+
+/**
+ * A part of the query that does not apply, as a red tag. Its panel is the
+ * filter's own section where the part means one, such as the statuses,
+ * so a pick replaces the part; otherwise the part's fixes. × removes it.
+ */
+function ProblemTag(props: {
+  problem: SearchFilterProblem;
+  part: string;
+  onRemove: () => void;
+  labels: SearchFilterQueryLabels;
+  filter: SearchFilterFilter | undefined;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}): ReactElement {
+  const { problem, labels, filter } = props;
+  const section =
+    problem.offers === "values"
+      ? filter?.sections.find((candidate) => candidate.id === problem.name)
+      : undefined;
+  return (
+    <AtomFilterTag
+      name={props.part}
+      value=""
+      isUnapplied
+      editLabel={labels.problems.fix(props.part)}
+      removeLabel={labels.problems.remove(props.part)}
+      isOpen={props.isOpen}
+      onOpenChange={props.onOpenChange}
+      onRemove={props.onRemove}
+    >
+      {section !== undefined && filter !== undefined ? (
+        filterSection(section, filter.selectAll, filter.only)
+      ) : problem.offers === "none" ? (
+        <AtomText text={labels.problems.text(problem)} font="body-small" />
+      ) : (
+        <MolFilterSingleSelect
+          title={labels.problems.offers[problem.offers]}
+          options={problem.fixes}
+          selectedId=""
+          onChange={(id) =>
+            problem.fixes.find((fix) => fix.id === id)?.onSelect()
+          }
+        />
+      )}
+    </AtomFilterTag>
+  );
 }
 
 function FilterTag(props: {

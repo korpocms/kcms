@@ -1,9 +1,3 @@
-import {
-  completionItems,
-  problemNotes,
-  type SearchCompletion,
-  type SearchProblem,
-} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
@@ -45,6 +39,8 @@ import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar
 import type {
   SearchFilterFilter,
   SearchFilterResult,
+  SearchFilterCompletion,
+  SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -174,9 +170,8 @@ export type FilesSearchField = {
   readonly folder:
     | { readonly kind: "none" }
     | { readonly kind: "open"; readonly name: string };
-  readonly problems: readonly SearchProblem[];
-  readonly globalHref: string;
-  readonly completions: readonly SearchCompletion[];
+  readonly problems: readonly SearchFilterProblem[];
+  readonly completions: readonly SearchFilterCompletion[];
 };
 
 /**
@@ -590,26 +585,17 @@ function searchBar(props: Props, messages: Messages): ReactElement {
         onCommit: props.onQueryCommit,
         marks: search.marks,
         fixedChip: fixedChip(search.folder, props, messages),
-        problems: problemNotes(
-          search.problems,
-          messages.search,
-          search.globalHref,
-        ),
+        problems: search.problems,
+        completions: search.completions,
+        queryLabels: messages.search,
         suggestions: {
           label: messages.search.suggestions,
-          items: [
-            ...completionItems(search.completions, messages.search),
-            ...props.state.suggestions.map((suggestion) => ({
-              id: suggestion.id,
-              label: formatLabel(
-                suggestion.formatId,
-                suggestion.label,
-                messages,
-              ),
-              group: messages.search.filterBy(messages.filter.format),
-              onSelect: suggestion.onSelect,
-            })),
-          ],
+          items: props.state.suggestions.map((suggestion) => ({
+            id: suggestion.id,
+            label: formatLabel(suggestion.formatId, suggestion.label, messages),
+            group: messages.search.filterBy(messages.filter.format),
+            onSelect: suggestion.onSelect,
+          })),
         },
       }}
       filter={filterMenu(props, messages)}

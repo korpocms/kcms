@@ -19,7 +19,6 @@ const NO_SEARCH = {
   query: "",
   marks: [],
   problems: [],
-  globalHref: "/app/",
   completions: [],
 } as const;
 
@@ -308,7 +307,6 @@ export const SuggestsStatuses = meta.story({
         query: "bu",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       suggestions: [{ id: "status-bursch", label: "Bursch", onSelect: fn() }],
@@ -337,7 +335,6 @@ export const Searched = meta.story({
         query: "berg",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -395,7 +392,6 @@ export const WidenedToFormer = meta.story({
         query: "Vogel",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -479,7 +475,6 @@ export const Guessed = meta.story({
         query: "Mayr",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -528,7 +523,6 @@ export const NothingFound = meta.story({
         query: "Zander",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -556,9 +550,9 @@ export const NothingFound = meta.story({
 });
 
 /**
- * A keyword this page does not have: a red chip that does not
- * apply, while the rest still searches; the hint offers the page's
- * filters and the global search.
+ * A keyword this page does not have: a red tag that does not
+ * apply, while the rest still searches; the tag offers the page's
+ * filters.
  */
 export const PartNotApplied = meta.story({
   args: {
@@ -579,12 +573,10 @@ export const PartNotApplied = meta.story({
               { id: "status:", label: "status:", onSelect: fn() },
               { id: "sort:", label: "sort:", onSelect: fn() },
             ],
-            isGlobal: true,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=Weber%20semester%3AWS24",
       },
     },
   },
@@ -595,16 +587,7 @@ export const PartNotApplied = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText(
-        "semester: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
-      ).length,
+      canvas.getAllByText("semester: gibt es auf dieser Seite nicht.").length,
     ).toBeGreaterThan(0);
-    const [link] = canvas.getAllByRole("link", {
-      name: "In der globalen Suche suchen",
-    });
-    await expect(link).toHaveAttribute(
-      "href",
-      "/app/?suche=Weber%20semester%3AWS24",
-    );
   },
 });

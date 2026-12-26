@@ -74,14 +74,12 @@ const SEPARATOR = "|";
 export type QueryChange = "typing" | "control";
 
 /**
- * What the semester administration takes from its address: the query,
- * the action that changes it, and the address of a query in the global
- * search.
+ * What the semester administration takes from its address: the query
+ * and the action that changes it.
  */
 export type SemestersAddress = {
   readonly query: string;
   readonly onQueryChange: (query: string, change: QueryChange) => void;
-  readonly globalSearchHref: (query: string) => string;
 };
 
 /**
@@ -168,7 +166,6 @@ export function useSemestersViewModel(
       marks: query.search.marks,
       problems: query.search.problems,
       completions: query.search.completions,
-      globalHref: address.globalSearchHref(query.text),
     },
     list: listState(isInvalid, criteria, pages, today),
     filter: { period: periodChoiceOf(typed), order: orderChoiceOf(typed) },

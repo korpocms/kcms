@@ -112,8 +112,7 @@ export type QueryChange = "typing" | "control";
 
 /**
  * What the member administration takes from its address: the chosen
- * member and the query, with the actions that change them, and the
- * address of a query in the global search.
+ * member and the query, with the actions that change them.
  */
 export type MembersAddress = {
   readonly selectedId: string | undefined;
@@ -121,7 +120,6 @@ export type MembersAddress = {
   readonly onSelect: (id: string) => void;
   readonly onDeselect: () => void;
   readonly onQueryChange: (query: string, change: QueryChange) => void;
-  readonly globalSearchHref: (query: string) => string;
 };
 
 /**
@@ -198,7 +196,6 @@ export function useMembersViewModel(
       marks: query.search.marks,
       problems: query.search.problems,
       completions: query.search.completions,
-      globalHref: address.globalSearchHref(query.text),
     },
     suggestions: query.search.suggestions,
     statusSections:

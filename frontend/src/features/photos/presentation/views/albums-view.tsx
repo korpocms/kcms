@@ -1,12 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import {
-  completionItems,
-  problemNotes,
-  type SearchCompletion,
-  type SearchProblem,
-} from "../../../../core/i18n/public-api/search-labels";
-import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
@@ -20,6 +14,8 @@ import type { FilterMenuSection } from "../../../../design-system/organisms/filt
 import type {
   SearchFilterFilter,
   SearchFilterResult,
+  SearchFilterCompletion,
+  SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
@@ -90,8 +86,8 @@ export type AlbumsState = {
       };
   readonly query: string;
   readonly marks: readonly QueryMark[];
-  readonly problems: readonly SearchProblem[];
-  readonly completions: readonly SearchCompletion[];
+  readonly problems: readonly SearchFilterProblem[];
+  readonly completions: readonly SearchFilterCompletion[];
   readonly suggestions: readonly Suggestion[];
   /** The semester section, unless semesters are unknown, and the events'. */
   readonly filter: {
@@ -141,16 +137,14 @@ export function AlbumsView(props: Props): ReactElement {
             marks: props.state.marks,
             onQueryChange: props.onQueryChange,
             onCommit: props.onQueryCommit,
-            // The global search offers no albums, so no link leads there.
-            problems: problemNotes(props.state.problems, messages.search),
+            problems: props.state.problems,
+            completions: props.state.completions,
+            queryLabels: messages.search,
             suggestions: {
               label: messages.search.suggestions,
-              items: [
-                ...completionItems(props.state.completions, messages.search),
-                ...props.state.suggestions.map((suggestion) =>
-                  suggestionItem(suggestion, messages),
-                ),
-              ],
+              items: props.state.suggestions.map((suggestion) =>
+                suggestionItem(suggestion, messages),
+              ),
             },
           }}
           filter={filter(props, messages)}

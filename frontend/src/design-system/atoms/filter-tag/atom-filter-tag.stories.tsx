@@ -60,3 +60,24 @@ export const Open: Story = {
     await userEvent.keyboard("{Escape}");
   },
 };
+
+/**
+ * A part that does not apply: red, dashed, and crossed out; a press asks
+ * to open what fixes it.
+ */
+export const Unapplied: Story = {
+  args: {
+    name: "status:Fuxx",
+    value: "",
+    isUnapplied: true,
+    editLabel: "status:Fuxx korrigieren",
+    removeLabel: "status:Fuxx entfernen, wird nicht angewendet",
+  },
+  play: async ({ args, canvas }) => {
+    const [edit] = canvas.getAllByRole("button", {
+      name: "status:Fuxx, status:Fuxx korrigieren",
+    });
+    await userEvent.click(edit as HTMLElement);
+    await expect(args.onOpenChange).toHaveBeenCalledWith(true);
+  },
+};

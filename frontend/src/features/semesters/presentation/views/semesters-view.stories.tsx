@@ -32,7 +32,6 @@ const loaded: SemestersState = {
     query: "",
     marks: [],
     problems: [],
-    globalHref: "/app/",
     completions: [],
   },
   list: { kind: "loaded", semesters, guesses: "none", more: "none" },
@@ -139,7 +138,6 @@ export const Guessed = meta.story({
         query: "2062",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -172,7 +170,6 @@ export const Searched = meta.story({
           { start: 14, end: 19, kind: "value" },
         ],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -240,9 +237,9 @@ export const LoadMoreFailed = meta.story({
 });
 
 /**
- * A keyword this list does not have: a red chip that does not
- * apply, while the rest still searches; the hint offers the list's
- * filters and the global search.
+ * A keyword this list does not have: a red tag that does not
+ * apply, while the rest still searches; the tag offers the list's
+ * filters.
  */
 export const PartNotApplied = meta.story({
   args: {
@@ -264,12 +261,10 @@ export const PartNotApplied = meta.story({
               { id: "vor:", label: "vor:", onSelect: fn() },
               { id: "sort:", label: "sort:", onSelect: fn() },
             ],
-            isGlobal: true,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=WS%20mitglied%3AWeber",
       },
     },
   },
@@ -280,17 +275,8 @@ export const PartNotApplied = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText(
-        "mitglied: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
-      ).length,
+      canvas.getAllByText("mitglied: gibt es auf dieser Seite nicht.").length,
     ).toBeGreaterThan(0);
-    const [link] = canvas.getAllByRole("link", {
-      name: "In der globalen Suche suchen",
-    });
-    await expect(link).toHaveAttribute(
-      "href",
-      "/app/?suche=WS%20mitglied%3AWeber",
-    );
   },
 });
 
@@ -314,12 +300,10 @@ export const WrongDate = meta.story({
             value: "01-12-2025",
             offers: "values",
             fixes: [{ id: "heute", label: "heute", onSelect: fn() }],
-            isGlobal: false,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=nach%3A01-12-2025",
       },
     },
   },
@@ -331,7 +315,7 @@ export const WrongDate = meta.story({
     ).toBeGreaterThan(0);
     await expect(
       canvas.getAllByText(
-        "„01-12-2025“ ist kein Datum. Schreibe zum Beispiel 01.12.2025, 12.2025 oder 2025. Möglich:",
+        "„01-12-2025“ ist kein Datum. Schreibe zum Beispiel 01.12.2025, 12.2025 oder 2025.",
       ).length,
     ).toBeGreaterThan(0);
   },
@@ -353,7 +337,6 @@ export const NothingFound = meta.story({
           { start: 11, end: 15, kind: "value" },
         ],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: { kind: "nothing-found" },

@@ -107,8 +107,7 @@ export type FilesQueryChange = "typing" | "control";
  * Where the Dateiablage leads and what it takes from its address: the
  * address of a directory's list, or of the top for null, the move to a
  * directory, the query of the search field with its change, the search
- * of every readable file for a query, which leaves the open folder, and
- * the address of a query in the global search.
+ * of every readable file for a query, which leaves the open folder.
  */
 export type FilesNavigation = {
   readonly href: (directoryId: string | null) => string;
@@ -116,7 +115,6 @@ export type FilesNavigation = {
   readonly query: string;
   readonly onQueryChange: (query: string, change: FilesQueryChange) => void;
   readonly searchEverywhere: (query: string) => void;
-  readonly globalSearchHref: (query: string) => string;
 };
 
 type Dialog = FilesState["dialog"];
@@ -408,7 +406,7 @@ export function useFilesViewModel(
         navigation,
       ),
       sort,
-      search: searchField(query, directory?.name ?? null, navigation),
+      search: searchField(query, directory?.name ?? null),
       suggestions: query.search.suggestions.map(
         (suggestion): FileSuggestion => ({
           id: suggestion.id,
@@ -515,14 +513,12 @@ type FilePages = UseInfiniteQueryResult<
 
 /**
  * The search field: the query without its tags, with its marks, the
- * open folder as a chip unless a typed ordner: replaces it, and the
- * general hint with the same query in the global search while it has
- * problems.
+ * open folder as a chip unless a typed ordner: replaces it, the parts
+ * that do not apply, and the completions.
  */
 function searchField(
   query: ReturnType<typeof useQuerySearch<never>>,
   folder: string | null,
-  navigation: FilesNavigation,
 ): FilesSearchField {
   return {
     query: query.search.query,
@@ -533,7 +529,6 @@ function searchField(
         : { kind: "open", name: folder },
     problems: query.search.problems,
     completions: query.search.completions,
-    globalHref: navigation.globalSearchHref(query.text),
   };
 }
 

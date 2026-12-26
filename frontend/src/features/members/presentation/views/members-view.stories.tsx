@@ -38,7 +38,6 @@ const loaded: MembersState = {
     query: "",
     marks: [],
     problems: [],
-    globalHref: "/app/",
     completions: [],
   },
   suggestions: [],
@@ -188,7 +187,6 @@ export const Searched = meta.story({
         query: "Mu",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       statusSections: [statusSection(["s-2"])],
@@ -248,7 +246,6 @@ export const Guessed = meta.story({
         query: "Mayr",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       list: {
@@ -285,9 +282,9 @@ export const Guessed = meta.story({
 });
 
 /**
- * A keyword this list does not have: a red chip that does not
- * apply, while the rest still searches; the hint offers the list's
- * filters and the global search.
+ * A keyword this list does not have: a red tag that does not
+ * apply, while the rest still searches; the tag offers the list's
+ * filters.
  */
 export const PartNotApplied = meta.story({
   args: {
@@ -308,12 +305,10 @@ export const PartNotApplied = meta.story({
               { id: "status:", label: "status:", onSelect: fn() },
               { id: "sort:", label: "sort:", onSelect: fn() },
             ],
-            isGlobal: true,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=Weber%20semester%3AWS24",
       },
     },
   },
@@ -324,17 +319,8 @@ export const PartNotApplied = meta.story({
       }).length,
     ).toBeGreaterThan(0);
     await expect(
-      canvas.getAllByText(
-        "semester: gibt es auf dieser Seite nicht. Filter auf dieser Seite:",
-      ).length,
+      canvas.getAllByText("semester: gibt es auf dieser Seite nicht.").length,
     ).toBeGreaterThan(0);
-    const [link] = canvas.getAllByRole("link", {
-      name: "In der globalen Suche suchen",
-    });
-    await expect(link).toHaveAttribute(
-      "href",
-      "/app/?suche=Weber%20semester%3AWS24",
-    );
   },
 });
 
@@ -350,7 +336,6 @@ export const NothingFound = meta.story({
         query: "Zebra",
         marks: [],
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
       statusSections: [statusSection(["custom"], "-status:Fux")],

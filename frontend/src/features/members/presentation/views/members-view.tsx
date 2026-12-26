@@ -1,9 +1,3 @@
-import {
-  completionItems,
-  problemNotes,
-  type SearchCompletion,
-  type SearchProblem,
-} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import type { ButtonState } from "../../../../design-system/atoms/button/state/button-state.ts";
@@ -32,6 +26,8 @@ import type { FilterMenuSection } from "../../../../design-system/organisms/filt
 import {
   OrgSearchFilter,
   type SearchFilterFilter,
+  type SearchFilterCompletion,
+  type SearchFilterProblem,
 } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
@@ -153,9 +149,8 @@ export type MoreMembers = "none" | "available" | "loading" | "failed";
 export type MemberSearchField = {
   readonly query: string;
   readonly marks: readonly QueryMark[];
-  readonly problems: readonly SearchProblem[];
-  readonly globalHref: string;
-  readonly completions: readonly SearchCompletion[];
+  readonly problems: readonly SearchFilterProblem[];
+  readonly completions: readonly SearchFilterCompletion[];
 };
 
 /**
@@ -416,23 +411,15 @@ export function MembersView(props: Props): ReactElement {
             onQueryChange: props.onQueryChange,
             onCommit: props.onQueryCommit,
             marks: props.state.search.marks,
-            problems: problemNotes(
-              props.state.search.problems,
-              messages.search,
-              props.state.search.globalHref,
-            ),
+            problems: props.state.search.problems,
+            completions: props.state.search.completions,
+            queryLabels: messages.search,
             suggestions: {
               label: messages.search.suggestions,
-              items: [
-                ...completionItems(
-                  props.state.search.completions,
-                  messages.search,
-                ),
-                ...props.state.suggestions.map((suggestion) => ({
-                  ...suggestion,
-                  group: messages.search.filterBy(messages.members.status),
-                })),
-              ],
+              items: props.state.suggestions.map((suggestion) => ({
+                ...suggestion,
+                group: messages.search.filterBy(messages.members.status),
+              })),
             },
           }}
           filter={memberFilter(props, messages)}

@@ -125,7 +125,6 @@ const directory: FilesState = {
     marks: [],
     folder: { kind: "open", name: "2026" },
     problems: [],
-    globalHref: "/app/",
     completions: [],
   },
   suggestions: [],
@@ -892,7 +891,6 @@ export const SearchRoots = meta.story({
         marks: [],
         folder: { kind: "none" },
         problems: [],
-        globalHref: "/app/",
         completions: [],
       },
     },
@@ -965,9 +963,8 @@ export const LoadMoreFailed = meta.story({
 });
 
 /**
- * A keyword the Dateiablage does not have: a red chip that does not
- * apply, while the rest still searches; the hint offers its filters and
- * the global search.
+ * A keyword the Dateiablage does not have: a red tag that does not
+ * apply, while the rest still searches; the tag offers its filters.
  */
 export const PartNotApplied = meta.story({
   args: {
@@ -990,12 +987,10 @@ export const PartNotApplied = meta.story({
               { id: "ordner:", label: "ordner:", onSelect: fn() },
               { id: "sort:", label: "sort:", onSelect: fn() },
             ],
-            isGlobal: true,
             onRemove: fn(),
           },
         ],
         completions: [],
-        globalHref: "/app/?suche=status%3AFux",
       },
     ),
   },
@@ -1005,10 +1000,6 @@ export const PartNotApplied = meta.story({
         name: "status:Fux entfernen, wird nicht angewendet",
       }).length,
     ).toBeGreaterThan(0);
-    const [link] = canvas.getAllByRole("link", {
-      name: "In der globalen Suche suchen",
-    });
-    await expect(link).toHaveAttribute("href", "/app/?suche=status%3AFux");
   },
 });
 

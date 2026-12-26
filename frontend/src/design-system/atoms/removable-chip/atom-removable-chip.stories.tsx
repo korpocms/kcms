@@ -33,12 +33,3 @@ export const LongLabel: Story = {
     removeLabel: "Ordner entfernen",
   },
 };
-
-/** A value that does not apply, such as a search part the list cannot use. */
-export const Unapplied: Story = {
-  args: {
-    label: "status:",
-    removeLabel: "status: entfernen, wird nicht angewendet",
-    isUnapplied: true,
-  },
-};

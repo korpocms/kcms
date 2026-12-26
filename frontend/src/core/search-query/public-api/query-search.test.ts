@@ -5,6 +5,7 @@ import {
   completionsOf,
   problemsOf,
   type QueryFilter,
+  unknownValues,
   sectionOf,
   suggestionsOf,
   withoutTypedTail,
@@ -146,12 +147,12 @@ describe("problemsOf", () => {
     expect(write).toHaveBeenCalledWith("Weber status:Fux");
   });
 
-  it("offers the view's keywords and the global search for a keyword it lacks", () => {
+  it("offers the view's keywords for a keyword it lacks", () => {
     const [problem] = problems("semester:WS24");
     expect(problem).toMatchObject({
       code: "notAllowedInView",
       offers: "keywords",
-      isGlobal: true,
+      name: "semester",
     });
     expect(problem?.fixes.map((fix) => fix.label)).toEqual([
       "status:",
@@ -233,5 +234,19 @@ describe("sort fields of a view", () => {
     expect(inView("members", "sort:vorname").problems[0]?.code).toBe(
       "unknownSortField",
     );
+  });
+});
+
+describe("unknownValues", () => {
+  it("reports a value the filter does not know, not a known one", () => {
+    expect(unknownValues(parsed("status:Fuxx status:fux"), [STATUS])).toEqual([
+      { start: 0, end: 11, code: "unknownValue", keyword: "status" },
+    ]);
+  });
+
+  it("waits while the filter knows no values yet", () => {
+    expect(
+      unknownValues(parsed("status:Fuxx"), [{ ...STATUS, values: [] }]),
+    ).toEqual([]);
   });
 });

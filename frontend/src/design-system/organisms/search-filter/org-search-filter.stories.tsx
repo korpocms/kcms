@@ -3,7 +3,11 @@ import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { useState } from "react";
 import { glyphs } from "../../icons/glyphs.ts";
 import type { FilterMenuSection } from "../filter-menu/org-filter-menu.tsx";
-import { OrgSearchFilter } from "./org-search-filter.tsx";
+import {
+  OrgSearchFilter,
+  type SearchFilterProblem,
+  type SearchFilterQueryLabels,
+} from "./org-search-filter.tsx";
 import {
   albumTagFilter,
   filter,
@@ -454,75 +458,106 @@ const MEMBER_SEARCH = {
   onQueryChange: fn(),
 };
 
-const STATUS_NAMES = ["Bursch", "Fux", "Alter Herr"];
+/** The words of the shared search labels, as the catalogue words them. */
+const QUERY_LABELS: SearchFilterQueryLabels = {
+  complete: "Suche ergänzen",
+  problems: {
+    text: (problem) => {
+      switch (problem.code) {
+        case "missingValue":
+          return `Hinter ${problem.keyword}: fehlt ein Wert.`;
+        case "notAllowedInView":
+          return `${problem.keyword}: gibt es auf dieser Seite nicht.`;
+        case "unknownKeyword":
+          return `Unbekannter Filter ${problem.keyword}:`;
+        default:
+          return `„${problem.value}“ passt hier nicht.`;
+      }
+    },
+    offers: {
+      values: "Möglich",
+      keywords: "Filter auf dieser Seite",
+      fix: "Meintest du",
+    },
+    fix: (part) => `${part} korrigieren`,
+    remove: (part) => `${part} entfernen, wird nicht angewendet`,
+  },
+};
 
-const pickStatus = fn();
 const removeProblem = fn();
+const pickFix = fn();
 
-/** The options of a problem, one per label. */
-function choices(labels: readonly string[], onSelect: () => void) {
-  return labels.map((label) => ({ id: label, label, onSelect }));
+/** A problem of a part, as the query's parser describes it. */
+function problem(
+  part: string,
+  code: string,
+  offers: SearchFilterProblem["offers"],
+  fixes: readonly string[],
+  name?: string,
+): SearchFilterProblem {
+  const colon = part.indexOf(":");
+  return {
+    id: part,
+    part,
+    code,
+    keyword: part.slice(0, colon),
+    ...(name === undefined ? {} : { name }),
+    value: part.slice(colon + 1),
+    offers,
+    fixes: fixes.map((label) => ({ id: label, label, onSelect: pickFix })),
+    onRemove: removeProblem,
+  };
 }
 
 /**
- * A filter without its value does not apply: it shows as a red chip, and
- * below the field the statuses of this list, which replace it. The rest
- * of the query still searches.
+ * A filter without its value does not apply: a red tag, and below the
+ * field a line that says what is wrong. The tag opens the filter's own
+ * section, the statuses, so a pick replaces it.
  */
 export const ProblemMissingValue: Story = {
   args: {
     search: {
       ...MEMBER_SEARCH,
       query: "",
-      problems: [
-        {
-          id: "status",
-          part: "status:",
-          removeLabel: "status: entfernen, wird nicht angewendet",
-          onRemove: removeProblem,
-          text: "Hinter status: fehlt der Status. Auf dieser Seite gibt es:",
-          options: choices(STATUS_NAMES, pickStatus),
-        },
-      ],
+      problems: [problem("status:", "missingValue", "values", [], "status")],
+      queryLabels: QUERY_LABELS,
     },
-    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+    result: { text: "27 Mitglieder" },
   },
   play: async ({ canvas }) => {
-    const [fux] = canvas.getAllByRole("button", { name: "Fux" });
-    await userEvent.click(fux as HTMLElement);
-    await expect(pickStatus).toHaveBeenCalled();
-    const [remove] = canvas.getAllByRole("button", {
-      name: "status: entfernen, wird nicht angewendet",
+    await expect(
+      canvas.getAllByText("Hinter status: fehlt ein Wert.").length,
+    ).toBeGreaterThan(0);
+    const [chip] = canvas.getAllByRole("button", {
+      name: "status:, status: korrigieren",
     });
-    await userEvent.click(remove as HTMLElement);
-    await expect(removeProblem).toHaveBeenCalled();
+    await userEvent.click(chip as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Fux (8)" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 
-/** A value the list does not know: the closest status comes first. */
+/** A value the list does not know: the tag opens the statuses too. */
 export const ProblemUnknownValue: Story = {
   args: {
     search: {
       ...MEMBER_SEARCH,
       query: "Weber",
       problems: [
-        {
-          id: "status",
-          part: "status:Fuxx",
-          removeLabel: "status:Fuxx entfernen, wird nicht angewendet",
-          onRemove: fn(),
-          text: "„Fuxx“ ist kein Status. Auf dieser Seite gibt es:",
-          options: choices(["Fux", "Bursch", "Alter Herr"], fn()),
-        },
+        problem("status:Fuxx", "unknownValue", "values", [], "status"),
       ],
+      queryLabels: QUERY_LABELS,
     },
-    result: { text: "2 Mitglieder · 1 Filter wird nicht angewendet" },
+    result: { text: "2 Mitglieder" },
   },
 };
 
 /**
- * A filter this list does not have: the filters it has, and a link to
- * the global search, where the filter applies.
+ * A filter this list does not have: the tag offers the filters it has,
+ * which replace it.
  */
 export const ProblemNotOnThisPage: Story = {
   args: {
@@ -530,48 +565,48 @@ export const ProblemNotOnThisPage: Story = {
       ...MEMBER_SEARCH,
       query: "",
       problems: [
-        {
-          id: "semester",
-          part: "semester:WS2025",
-          removeLabel: "semester:WS2025 entfernen, wird nicht angewendet",
-          onRemove: fn(),
-          text: "Semester gibt es auf dieser Seite nicht. Hier filtern Sie nach:",
-          options: choices(["Status", "Sortierung"], fn()),
-          link: {
-            text: "Semester in der globalen Suche suchen",
-            href: "/app/?suche=semester%3AWS2025",
-          },
-        },
+        problem("semester:WS2025", "notAllowedInView", "keywords", [
+          "status:",
+          "sort:",
+        ]),
       ],
+      queryLabels: QUERY_LABELS,
     },
-    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+    result: { text: "27 Mitglieder" },
+  },
+  play: async ({ canvas }) => {
+    pickFix.mockClear();
+    const [chip] = canvas.getAllByRole("button", {
+      name: "semester:WS2025, semester:WS2025 korrigieren",
+    });
+    await userEvent.click(chip as HTMLElement);
+    await userEvent.click(
+      await screen.findByRole("radio", { name: "status:" }),
+    );
+    await expect(pickFix).toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 
-/** A misspelt filter: the fix replaces it. */
+/** A misspelt filter: the tag offers the fix. */
 export const ProblemUnknownKeyword: Story = {
   args: {
     search: {
       ...MEMBER_SEARCH,
       query: "",
       problems: [
-        {
-          id: "stauts",
-          part: "stauts:Fux",
-          removeLabel: "stauts:Fux entfernen, wird nicht angewendet",
-          onRemove: fn(),
-          text: "Unbekannter Filter stauts:. Meinten Sie:",
-          options: choices(["status:Fux"], fn()),
-        },
+        problem("stauts:Fux", "unknownKeyword", "fix", ["status:Fux"]),
       ],
+      queryLabels: QUERY_LABELS,
     },
-    result: { text: "27 Mitglieder · 1 Filter wird nicht angewendet" },
+    result: { text: "27 Mitglieder" },
   },
 };
 
 /**
- * A filter that applies next to one that does not: the tag filters, the
- * red chip after it does not. Backspace removes the red chip first.
+ * A filter that applies next to a part that does not: the tag filters,
+ * the red tag after it does not. Backspace removes the red tag first.
  */
 export const ProblemNextToTag: Story = {
   args: {
@@ -579,15 +614,9 @@ export const ProblemNextToTag: Story = {
       ...MEMBER_SEARCH,
       query: "",
       problems: [
-        {
-          id: "sort",
-          part: "sort:alter",
-          removeLabel: "sort:alter entfernen, wird nicht angewendet",
-          onRemove: removeProblem,
-          text: "Nach „alter“ lässt sich hier nicht sortieren. Möglich:",
-          options: choices(["Nachname", "Vorname"], fn()),
-        },
+        problem("sort:alter", "unknownSortField", "values", [], "sort"),
       ],
+      queryLabels: QUERY_LABELS,
     },
     filter: filter(
       statusFilter.sections.map((section) =>
@@ -596,7 +625,7 @@ export const ProblemNextToTag: Story = {
           : section,
       ),
     ),
-    result: { text: "8 Mitglieder · 1 Filter wird nicht angewendet" },
+    result: { text: "8 Mitglieder" },
   },
   play: async ({ canvas }) => {
     removeProblem.mockClear();
@@ -606,6 +635,28 @@ export const ProblemNextToTag: Story = {
     await userEvent.click(search as HTMLElement);
     await userEvent.keyboard("{Backspace}");
     await expect(removeProblem).toHaveBeenCalled();
+    (search as HTMLElement).blur();
+  },
+};
+
+/** Typing part of a keyword completes it under its own heading. */
+export const Completions: Story = {
+  args: {
+    search: {
+      ...MEMBER_SEARCH,
+      query: "so",
+      completions: [{ id: "keyword-sort", label: "sort:", onSelect: fn() }],
+      queryLabels: QUERY_LABELS,
+    },
+  },
+  play: async ({ canvas }) => {
+    const [search] = canvas.getAllByRole("combobox", {
+      name: "Mitglieder suchen",
+    });
+    await userEvent.click(search as HTMLElement);
+    await expect(
+      await screen.findByRole("group", { name: "Suche ergänzen" }),
+    ).toBeVisible();
     (search as HTMLElement).blur();
   },
 };

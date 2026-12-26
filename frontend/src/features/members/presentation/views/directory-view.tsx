@@ -1,7 +1,3 @@
-import {
-  completionItems,
-  problemNotes,
-} from "../../../../core/i18n/public-api/search-labels";
 import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
@@ -226,26 +222,18 @@ export function DirectoryView(props: Props): ReactElement {
             query: props.state.search.query,
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
-            problems: problemNotes(
-              props.state.search.problems,
-              messages.search,
-              props.state.search.globalHref,
-            ),
+            problems: props.state.search.problems,
+            completions: props.state.search.completions,
+            queryLabels: messages.search,
             onCommit: props.onQueryCommit,
             suggestions: {
               label: messages.search.suggestions,
-              items: [
-                ...completionItems(
-                  props.state.search.completions,
-                  messages.search,
+              items: props.state.suggestions.map((suggestion) => ({
+                ...suggestion,
+                group: messages.search.filterBy(
+                  messages.directory.statusSection,
                 ),
-                ...props.state.suggestions.map((suggestion) => ({
-                  ...suggestion,
-                  group: messages.search.filterBy(
-                    messages.directory.statusSection,
-                  ),
-                })),
-              ],
+              })),
             },
           }}
           filter={filter(props, messages.directory, messages.search)}
