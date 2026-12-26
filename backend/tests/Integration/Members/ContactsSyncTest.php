@@ -71,11 +71,17 @@ final class ContactsSyncTest extends DatabaseTestCase
 
     private CreatedDevice $device;
 
+    /** @var list<array<string, mixed>> the rows of the association, set aside so that no name is set */
+    private array $association = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->migrateCore();
         $this->setAsideAccessRows();
+        $connection = $this->persistence->connection();
+        $this->association = $connection->fetchAllAssociative('SELECT * FROM association');
+        $connection->executeStatement('DELETE FROM association');
         $this->dataDirectory = sys_get_temp_dir().'/kcms-contacts-sync-'.bin2hex(random_bytes(4));
         self::assertNull(new ConfigurationStore($this->dataDirectory.'/config')->write('installation', ['progress' => 'installed']));
 
@@ -102,6 +108,10 @@ final class ContactsSyncTest extends DatabaseTestCase
             $kernel->log()->flush();
             $connection->executeStatement('DELETE FROM core_log WHERE correlation = ?', [$kernel->log()->correlationId()]);
             $kernel->persistence()?->connection()->close();
+        }
+        $connection->executeStatement('DELETE FROM association');
+        foreach ($this->association as $row) {
+            $connection->insert('association', $row);
         }
         @unlink($this->dataDirectory.'/config/installation.php');
         @rmdir($this->dataDirectory.'/config');
