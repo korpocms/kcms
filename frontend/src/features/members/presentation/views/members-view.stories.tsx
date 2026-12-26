@@ -2,12 +2,41 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import {
   type MemberDetailState,
+  type MemberStatusSection,
   type MembersState,
   MembersView,
 } from "./members-view";
 
+const STATUS_IDS = ["s-1", "s-2", "none"];
+
+const onStatusChange = fn();
+
+/** The status section with the chosen IDs, as the query search builds it. */
+function statusSection(
+  selectedIds: readonly string[],
+  custom?: string,
+): MemberStatusSection {
+  return {
+    kind: "multi",
+    id: "status",
+    selectedIds,
+    defaultIds: STATUS_IDS,
+    options: [
+      { id: "s-1", label: "Fux", kind: "named" },
+      { id: "s-2", label: "Bursch", kind: "named" },
+      { id: "none", label: "", kind: "none" },
+      ...(custom === undefined
+        ? []
+        : [{ id: "custom", label: custom, kind: "named" as const }]),
+    ],
+    onChange: onStatusChange,
+  };
+}
+
 const loaded: MembersState = {
   search: { query: "", marks: [], hint: { kind: "none" } },
+  suggestions: [],
+  statusSections: [statusSection(STATUS_IDS)],
   list: {
     kind: "loaded",
     members: [
@@ -29,11 +58,7 @@ const loaded: MembersState = {
     guesses: "none",
     more: "none",
   },
-  filter: { status: { kind: "all" }, sort: "name" },
-  filterStatuses: [
-    { id: "s-1", name: "Fux" },
-    { id: "s-2", name: "Bursch" },
-  ],
+  filter: { sort: "name" },
   selectedId: undefined,
   detail: { kind: "none" },
   dialog: { kind: "none" },
@@ -98,7 +123,7 @@ const meta = preview.meta({
     onSelect: fn(),
     onDetailClose: fn(),
     onQueryChange: fn(),
-    onStatusFilter: fn(),
+    onQueryCommit: fn(),
     onSortChange: fn(),
     onFilterReset: fn(),
     onLoadMore: fn(),
@@ -135,9 +160,9 @@ export const NothingSelected = meta.story({
     await userEvent.click(
       await screen.findByRole("button", { name: "nur Bursch" }),
     );
-    await expect(args.onStatusFilter).toHaveBeenCalledWith(["s-2"]);
+    await expect(onStatusChange).toHaveBeenLastCalledWith(["s-2"]);
     await userEvent.keyboard("{Escape}");
-    const [field] = canvas.getAllByRole("searchbox", {
+    const [field] = canvas.getAllByRole("combobox", {
       name: "Mitglieder durchsuchen",
     });
     await userEvent.type(field as HTMLElement, "W");
@@ -146,21 +171,15 @@ export const NothingSelected = meta.story({
 });
 
 /**
- * A query that the filter menu shows, with the matched parts of the
+ * A query whose status shows as a tag, with the matched parts of the
  * names emphasised and more members to load.
  */
 export const Searched = meta.story({
   args: {
     state: {
       ...loaded,
-      search: {
-        query: "Mu status:Bursch",
-        marks: [
-          { start: 3, end: 10, kind: "keyword" },
-          { start: 10, end: 16, kind: "value" },
-        ],
-        hint: { kind: "none" },
-      },
+      search: { query: "Mu", marks: [], hint: { kind: "none" } },
+      statusSections: [statusSection(["s-2"])],
       list: {
         kind: "loaded",
         members: [
@@ -182,10 +201,12 @@ export const Searched = meta.story({
         guesses: "none",
         more: "available",
       },
-      filter: { status: { kind: "some", ids: ["s-2"] }, sort: "name" },
     },
   },
   play: async ({ args, canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Status: Bursch, Status ändern" }),
+    ).not.toHaveLength(0);
     await expect(
       canvas.getAllByText("Mu", { selector: "mark" }).length,
     ).toBeGreaterThan(0);
@@ -285,22 +306,15 @@ export const QueryOutsideView = meta.story({
 
 /**
  * A query no member matches; a status filter the menu cannot show,
- * such as -status:Fux, shows as Benutzerdefiniert.
+ * such as -status:Fux, is a tag and one option with its text.
  */
 export const NothingFound = meta.story({
   args: {
     state: {
       ...loaded,
-      search: {
-        query: "Zebra -status:Fux",
-        marks: [
-          { start: 6, end: 14, kind: "keyword" },
-          { start: 14, end: 17, kind: "value" },
-        ],
-        hint: { kind: "none" },
-      },
+      search: { query: "Zebra", marks: [], hint: { kind: "none" } },
+      statusSections: [statusSection(["custom"], "-status:Fux")],
       list: { kind: "nothing-found" },
-      filter: { status: { kind: "custom" }, sort: "name" },
     },
   },
   play: async ({ canvas }) => {
@@ -310,7 +324,7 @@ export const NothingFound = meta.story({
     const [filter] = canvas.getAllByRole("button", { name: /^Filter \(1\)/ });
     await userEvent.click(filter as HTMLElement);
     await expect(
-      await screen.findByRole("checkbox", { name: "Benutzerdefiniert" }),
+      await screen.findByRole("checkbox", { name: "-status:Fux" }),
     ).toBeChecked();
     await userEvent.keyboard("{Escape}");
   },

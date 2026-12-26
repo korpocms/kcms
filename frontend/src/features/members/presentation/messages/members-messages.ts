@@ -24,10 +24,6 @@ export const membersMessages = defineCatalog({
       remove: "Entfernen",
       dangerZone: "Gefahrenbereich",
       close: "Schließen",
-      filter: "Filter",
-      resetFilter: "Filter zurücksetzen",
-      onlyFilter: "nur",
-      selectAll: "Alle auswählen",
       nothingSelectedTitle: "Nichts ausgewählt",
       nothingSelectedMessage:
         "Wähle links einen Eintrag oder lege einen neuen an.",

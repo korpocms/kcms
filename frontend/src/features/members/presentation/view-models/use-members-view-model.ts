@@ -5,13 +5,8 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import type { ParsedQuery } from "../../../../core/search-query/public-api/search-query";
+import { useQuerySearch } from "../../../../core/search-query/public-api/query-search";
 import { useSearchQuery } from "../../../../core/search-query/public-api/search-query-context";
-import {
-  queryMarks,
-  useViewQuery,
-  viewQueryHint,
-} from "../../../../core/search-query/public-api/view-query";
 import type {
   FoundMembers,
   MemberAccountChoice,
@@ -29,7 +24,6 @@ import type {
   MemberDialogState,
   MemberNameForm,
   MemberListState,
-  MemberSearchField,
   MemberStatusForm,
   MembersState,
   MoreMembers,
@@ -47,11 +41,9 @@ import {
   memberCriteriaOf,
   NO_ONE,
   narrowsMembers,
+  NO_STATUS,
   sortChoiceOf,
-  chosenStatuses,
-  statusChoiceOf,
   withSortChoice,
-  withStatusChoice,
   withoutFilters,
 } from "./member-search";
 import { useChange } from "./use-change";
@@ -148,14 +140,35 @@ export function useMembersViewModel(
   const { selectedId, onSelect, onDeselect } = address;
   const [dialog, setDialog] = useState<Dialog>(NO_DIALOG);
   const change = useChange();
-  const query = useViewQuery("members", address.query);
+  const statuses = useQuery(statusesQuery(facade));
+  const statusList = statuses.data ?? [];
+  // A status the menu can show, members without one among them, is a
+  // tag, not text (ADR 049); the view names those without one.
+  const query = useQuerySearch<never>({
+    view: "members",
+    text: address.query,
+    onText: address.onQueryChange,
+    filters: [
+      {
+        keyword: "status",
+        offers: "every",
+        values: [
+          ...statusList.map((status) => ({
+            id: status.id,
+            value: status.displayName,
+            label: status.displayName,
+          })),
+          { id: NO_STATUS, value: NO_STATUS, spellings: ["keiner"], label: "" },
+        ],
+      },
+    ],
+  });
   const { today } = useSearchQuery();
   const criteria = memberCriteriaOf(query.settled);
   const pages = useInfiniteQuery({
     ...memberSearchQuery(facade, criteria ?? NO_ONE),
     enabled: criteria !== null && query.settled.problems.length === 0,
   });
-  const statuses = useQuery(statusesQuery(facade));
   const member = useQuery({
     ...memberQuery(facade, selectedId ?? ""),
     enabled: selectedId !== undefined,
@@ -168,20 +181,10 @@ export function useMembersViewModel(
     ...accountChoicesQuery(facade),
     enabled: selectedId !== undefined,
   });
-  const statusList = statuses.data ?? [];
   const groups = fields.data ?? [];
   const accountList = accounts.data ?? [];
 
-  const statusNames = statusList.map((status) => ({
-    id: status.id,
-    displayName: status.displayName,
-  }));
-  const typed = query.parsed;
-  // A control writes the query and searches for it at once.
-  const writeQuery = (text: string): void => {
-    query.settle(text);
-    address.onQueryChange(text, "control");
-  };
+  const hint = query.search.hint;
 
   const open = (next: Dialog): void => {
     change.clearNotice();
@@ -190,7 +193,26 @@ export function useMembersViewModel(
   const close = (): void => setDialog(NO_DIALOG);
 
   const state: MembersState = {
-    search: searchField(typed, address.globalSearchHref),
+    search: {
+      query: query.search.query,
+      marks: query.search.marks,
+      hint:
+        hint === "none"
+          ? { kind: "none" }
+          : { kind: hint, href: address.globalSearchHref(query.text) },
+    },
+    suggestions: query.search.suggestions,
+    statusSections:
+      statuses.data === undefined
+        ? []
+        : query.sections.map((section) => ({
+            ...section,
+            options: section.options.map((option) => ({
+              id: option.id,
+              label: option.label,
+              kind: option.id === NO_STATUS ? "none" : "named",
+            })),
+          })),
     list: listState(
       query.settled.problems.length > 0,
       criteria,
@@ -198,13 +220,8 @@ export function useMembersViewModel(
       statusList,
     ),
     filter: {
-      status: statusChoiceOf(typed, statusNames),
-      sort: sortChoiceOf(typed),
+      sort: sortChoiceOf(query.parsed),
     },
-    filterStatuses: statusList.map((status) => ({
-      id: status.id,
-      name: status.displayName,
-    })),
     selectedId,
     detail: detailState(
       selectedId,
@@ -239,20 +256,11 @@ export function useMembersViewModel(
       change.clearNotice();
       onDeselect();
     },
-    onQueryChange: (text: string) => {
-      query.type(text);
-      address.onQueryChange(text, "typing");
-    },
-    onStatusFilter: (ids: readonly string[]) => {
-      if (ids.length > 0) {
-        writeQuery(
-          withStatusChoice(typed.text, chosenStatuses(ids, statusNames, true)),
-        );
-      }
-    },
+    onQueryChange: query.search.onQueryChange,
+    onQueryCommit: query.search.onCommit,
     onSortChange: (sort: "name" | "status") =>
-      writeQuery(withSortChoice(typed.text, sort)),
-    onFilterReset: () => writeQuery(withoutFilters(typed.text)),
+      query.write(withSortChoice(query.text, sort)),
+    onFilterReset: () => query.write(withoutFilters(query.text)),
     onLoadMore: () => {
       void pages.fetchNextPage();
     },
@@ -788,25 +796,6 @@ type MemberPages = UseInfiniteQueryResult<
   InfiniteData<FoundMembers, number>,
   Error
 >;
-
-/**
- * The search field: the query as typed with its marks, and the general
- * hint with the same query in the global search while it has problems.
- */
-export function searchField(
-  parsed: ParsedQuery,
-  globalSearchHref: (query: string) => string,
-): MemberSearchField {
-  const hint = viewQueryHint(parsed);
-  return {
-    query: parsed.text,
-    marks: queryMarks(parsed),
-    hint:
-      hint === "none"
-        ? { kind: "none" }
-        : { kind: hint, href: globalSearchHref(parsed.text) },
-  };
-}
 
 /**
  * The list for the settled query: invalid while it has problems, nothing

@@ -10,7 +10,6 @@ import { AtomToast } from "../../../../design-system/atoms/toast/atom-toast.tsx"
 import type { ToastState } from "../../../../design-system/atoms/toast/state/toast-state.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolQueryField } from "../../../../design-system/molecules/query-field/mol-query-field.tsx";
 import { MolTitleMessage } from "../../../../design-system/molecules/title-message/mol-title-message.tsx";
 import { MolTextField } from "../../../../design-system/molecules/text-field/mol-text-field.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
@@ -23,10 +22,11 @@ import { OrgItemList } from "../../../../design-system/organisms/item-list/org-i
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateMasterDetail } from "../../../../design-system/templates/master-detail/template-master-detail.tsx";
 import { membersMessages } from "../messages/members-messages";
+import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
 import {
-  type FilterMenuProps,
-  OrgFilterMenu,
-} from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
+  OrgSearchFilter,
+  type SearchFilterFilter,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 
 /**
  * A status as a list shows it: a name, or none.
@@ -291,35 +291,50 @@ export type MemberDialogState =
     };
 
 /**
- * What the filter menu shows, as read from the query: every status, the
- * members of some statuses by ID, where NO_STATUS stands for members
- * without one, or custom for a status filter the menu cannot show, such
- * as -status:Fux; sorted by name, by status, or custom. Every status and
- * the name order are the default.
+ * The order the sort menu shows, as read from the query: by name, by
+ * status, or custom for a sort it lacks, such as sort:name-ab. The name
+ * order is the default.
  */
 export type MemberFilter = {
-  readonly status:
-    | { readonly kind: "all" }
-    | { readonly kind: "some"; readonly ids: readonly string[] }
-    | { readonly kind: "custom" };
   readonly sort: "name" | "status" | "custom";
 };
 
-/** The status menu's ID of members without a status. */
+/** The status option's ID of members without a status. */
 export const NO_STATUS = "none";
 
 /**
- * What the member administration shows. filterStatuses are the statuses
- * the filter offers, in their order.
+ * The status section of the filter, without its title: every status and
+ * NO_STATUS, which the view names, and, for a status filter the menu
+ * cannot show, such as -status:Fux, one option with its text. It reads
+ * and writes the query.
  */
+export type MemberStatusSection = Omit<
+  Extract<FilterMenuSection, { kind: "multi" }>,
+  "title" | "options"
+> & {
+  readonly options: readonly {
+    readonly id: string;
+    readonly label: string;
+    /** none for members without a status, named for any other option. */
+    readonly kind: "named" | "none";
+  }[];
+};
+
+/** What the search suggests: a keyword to type or a status to filter by. */
+export type MemberSuggestion = {
+  readonly id: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+};
+
+/** What the member administration shows. */
 export type MembersState = {
   readonly search: MemberSearchField;
+  readonly suggestions: readonly MemberSuggestion[];
+  /** The status section once the statuses are known, else none. */
+  readonly statusSections: readonly MemberStatusSection[];
   readonly list: MemberListState;
   readonly filter: MemberFilter;
-  readonly filterStatuses: readonly {
-    readonly id: string;
-    readonly name: string;
-  }[];
   readonly selectedId: string | undefined;
   readonly detail: MemberDetailState;
   readonly dialog: MemberDialogState;
@@ -339,8 +354,8 @@ type Props = {
   onDetailClose: () => void;
   /** The query as typed; the address keeps it. */
   onQueryChange: (query: string) => void;
-  /** The statuses the menu chose by ID, NO_STATUS among them; it writes the query. */
-  onStatusFilter: (ids: readonly string[]) => void;
+  /** The user is done typing, so a filter typed last becomes a tag. */
+  onQueryCommit: () => void;
   onSortChange: (sort: "name" | "status") => void;
   onFilterReset: () => void;
   onLoadMore: () => void;
@@ -386,15 +401,26 @@ export function MembersView(props: Props): ReactElement {
           }}
         />
       }
-      masterFilter={<OrgFilterMenu {...memberFilter(props, messages)} />}
       masterToolbar={
-        <MolQueryField
-          label={messages.members.search}
-          placeholder={messages.members.searchExample}
-          query={props.state.search.query}
-          onQueryChange={props.onQueryChange}
-          marks={props.state.search.marks}
-          hint={searchHint(props.state.search, messages)}
+        <OrgSearchFilter
+          search={{
+            label: messages.members.search,
+            shortcutLabels: messages.search.shortcut,
+            placeholder: messages.members.searchExample,
+            query: props.state.search.query,
+            onQueryChange: props.onQueryChange,
+            onCommit: props.onQueryCommit,
+            marks: props.state.search.marks,
+            hint: searchHint(props.state.search, messages),
+            suggestions: {
+              label: messages.search.suggestions,
+              items: props.state.suggestions.map((suggestion) => ({
+                ...suggestion,
+                detail: messages.members.status,
+              })),
+            },
+          }}
+          filter={memberFilter(props, messages)}
         />
       }
       master={memberList(props, messages)}
@@ -540,33 +566,19 @@ function moreControls(
 
 const CUSTOM = "custom";
 
-function memberFilter(props: Props, messages: Messages): FilterMenuProps {
+function memberFilter(props: Props, messages: Messages): SearchFilterFilter {
   const filter = props.state.filter;
   const sorts = ["name", "status"] as const;
-  const statuses = [
-    ...props.state.filterStatuses.map((status) => ({
-      id: status.id,
-      label: status.name,
-    })),
-    { id: NO_STATUS, label: messages.members.noStatus },
-  ];
-  const everyId = statuses.map((status) => status.id);
   return {
-    label: messages.common.filter,
-    only: messages.common.onlyFilter,
-    selectAll: messages.common.selectAll,
+    ...messages.search.filter,
     sections: [
-      {
-        kind: "multi",
-        id: "status",
+      ...props.state.statusSections.map((section) => ({
+        ...section,
         title: messages.members.status,
-        selectedIds: selectedStatuses(filter.status, everyId),
-        defaultIds: everyId,
-        options: [...statuses, ...customStatusOption(filter.status, messages)],
-        // Custom stands for the query; choosing a status replaces it.
-        onChange: (ids) =>
-          props.onStatusFilter(ids.filter((id) => id !== CUSTOM)),
-      },
+        options: section.options.map((option) =>
+          statusOption(option, messages),
+        ),
+      })),
       {
         kind: "single",
         id: "sort",
@@ -583,41 +595,21 @@ function memberFilter(props: Props, messages: Messages): FilterMenuProps {
         ],
       },
     ],
-    reset: {
-      label: messages.common.resetFilter,
-      onReset: props.onFilterReset,
-    },
+    reset: { label: messages.search.reset, onReset: props.onFilterReset },
   };
 }
 
-function selectedStatuses(
-  status: MemberFilter["status"],
-  everyId: readonly string[],
-): readonly string[] {
-  switch (status.kind) {
-    case "all":
-      return everyId;
-    case "some":
-      return status.ids;
-    case "custom":
-      return [CUSTOM];
-  }
-}
-
-/**
- * The option a menu shows while the query holds what it cannot show,
- * such as -status:Fux.
- */
-function customStatusOption(
-  status: MemberFilter["status"],
+// Members without a status get the option's name here; the query calls
+// them status:keiner.
+function statusOption(
+  option: MemberStatusSection["options"][number],
   messages: Messages,
-): readonly { id: string; label: string }[] {
-  switch (status.kind) {
-    case "all":
-    case "some":
-      return [];
-    case "custom":
-      return [{ id: CUSTOM, label: messages.members.custom }];
+): { id: string; label: string } {
+  switch (option.kind) {
+    case "none":
+      return { id: option.id, label: messages.members.noStatus };
+    case "named":
+      return { id: option.id, label: option.label };
   }
 }
 
