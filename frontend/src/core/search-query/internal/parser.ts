@@ -254,15 +254,15 @@ function classify(
     });
     return { token: base, part: "invalid" };
   };
-  // A keyword without a value filters nothing, as on GitHub: status:
-  // alone means every status.
-  if (value.trim() === "") {
-    return { token: base, part: "invalid" };
-  }
   // A keyword the view does not offer reads like a typo, so a view never
   // hints at filters it cannot apply (PRD 011).
   if (scope.kind === "view" && !scope.allowed.includes(spec.name)) {
     problems.add(base, "unknownKeyword", { keyword: spec.name });
+    return { token: base, part: "invalid" };
+  }
+  // A keyword without a value filters nothing, as on GitHub: status:
+  // alone means every status. One the view lacks stays unknown.
+  if (value.trim() === "") {
     return { token: base, part: "invalid" };
   }
   if (spec.value === "group") {

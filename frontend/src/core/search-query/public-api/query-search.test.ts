@@ -318,6 +318,15 @@ describe("emptyFilters", () => {
     expect(query.problems).toEqual([]);
   });
 
+  it("leaves an empty keyword the view lacks to its problem", () => {
+    const query = parseQuery("ordner:", {
+      scope: viewScope("files"),
+      timeZone: "Europe/Berlin",
+      today: "2026-12-27",
+    });
+    expect(emptyFilters(query, [])).toEqual([]);
+  });
+
   it("leaves an empty filter with a section to the section's tag", () => {
     expect(emptyFilters(parsed("status:"), [STATUS])).toEqual([]);
   });

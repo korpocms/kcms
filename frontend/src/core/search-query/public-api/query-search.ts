@@ -350,6 +350,9 @@ export function emptyFilters<Glyph>(
   return query.tokens.flatMap((token): ViewProblem[] =>
     token.type === "keyword" &&
     token.value.trim() === "" &&
+    !query.problems.some(
+      (problem) => problem.start < token.end && problem.end > token.start,
+    ) &&
     !tagged.includes(token.keyword) &&
     !filters.some((filter) => filter.keyword === token.keyword)
       ? [

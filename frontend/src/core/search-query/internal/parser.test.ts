@@ -419,3 +419,16 @@ describe("limits", () => {
     ]);
   });
 });
+
+describe("an empty keyword", () => {
+  it("is unknown where the view lacks it, else filters nothing", () => {
+    const files = (text: string) =>
+      parseQuery(text, {
+        scope: viewScope("files"),
+        timeZone: "Europe/Berlin",
+        today: "2026-12-27",
+      }).problems.map((problem) => problem.code);
+    expect(files("ordner:")).toEqual(["unknownKeyword"]);
+    expect(files("format:")).toEqual([]);
+  });
+});
