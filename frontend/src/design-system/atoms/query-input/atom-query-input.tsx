@@ -12,6 +12,8 @@ import { glyphSvgProps } from "../../icons/glyph-svg.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import {
   appearances,
+  content,
+  end,
   icon,
   input,
   inputs,
@@ -64,7 +66,10 @@ export type QueryInputCombobox = {
  * wavy line under a part that cannot be understood; the input itself
  * stays plain text for assistive technology, which reads the problem from
  * the message shown with it. start, such as a chip of a fixed filter,
- * sits before the text.
+ * sits before the text. end, such as the hint of a keyboard shortcut,
+ * sits at the end while the input has no focus, on devices with a
+ * pointer that hovers; keyShortcuts names the shortcut for assistive
+ * technology, such as "Meta+F".
  *
  * Inside a search field it takes its value, label, and Escape to clear
  * from the field; value is still needed to draw the marks. On its own it
@@ -79,6 +84,8 @@ export function AtomQueryInput(props: {
   marks: readonly QueryMark[];
   appearance?: QueryInputAppearanceRole;
   start?: ReactNode;
+  end?: ReactNode;
+  keyShortcuts?: string;
   accessibleLabel?: string;
   placeholder?: string;
   onChange?: (value: string) => void;
@@ -130,52 +137,56 @@ export function AtomQueryInput(props: {
   return (
     <div className={appearances[appearance]}>
       <svg className={icon} {...glyphSvgProps(glyphs.search)} />
-      {props.start !== undefined && (
-        <span className={start}>{props.start}</span>
-      )}
-      <div className={layers}>
-        <Input
-          ref={inputRef}
-          className={`${input} ${inputs[appearance]}`}
-          value={onChange === undefined ? undefined : props.value}
-          onChange={
-            onChange === undefined
-              ? undefined
-              : (event) => onChange(event.currentTarget.value)
-          }
-          aria-label={props.accessibleLabel}
-          placeholder={props.placeholder}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          onKeyDown={onKeyDown}
-          onScroll={syncScroll}
-          onSelect={syncScroll}
-          role={combobox === undefined ? undefined : "combobox"}
-          aria-autocomplete={combobox === undefined ? undefined : "list"}
-          aria-expanded={
-            combobox === undefined ? undefined : combobox.listId !== null
-          }
-          aria-controls={combobox?.listId ?? undefined}
-          aria-activedescendant={combobox?.activeId ?? undefined}
-        />
-        <div
-          ref={overlayRef}
-          className={`${overlay} ${overlays[appearance]}`}
-          aria-hidden="true"
-        >
-          {segmentsOf(props.value, props.marks).map((segment) =>
-            segment.kind === null ? (
-              <span key={segment.start}>{segment.text}</span>
-            ) : (
-              <span key={segment.start} className={markStyles[segment.kind]}>
-                {segment.text}
-              </span>
-            ),
-          )}
+      <div className={content}>
+        {props.start !== undefined && (
+          <span className={start}>{props.start}</span>
+        )}
+        <div className={layers}>
+          <Input
+            ref={inputRef}
+            className={`${input} ${inputs[appearance]}`}
+            value={onChange === undefined ? undefined : props.value}
+            onChange={
+              onChange === undefined
+                ? undefined
+                : (event) => onChange(event.currentTarget.value)
+            }
+            aria-label={props.accessibleLabel}
+            aria-keyshortcuts={props.keyShortcuts}
+            placeholder={props.placeholder}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            onKeyDown={onKeyDown}
+            onScroll={syncScroll}
+            onSelect={syncScroll}
+            role={combobox === undefined ? undefined : "combobox"}
+            aria-autocomplete={combobox === undefined ? undefined : "list"}
+            aria-expanded={
+              combobox === undefined ? undefined : combobox.listId !== null
+            }
+            aria-controls={combobox?.listId ?? undefined}
+            aria-activedescendant={combobox?.activeId ?? undefined}
+          />
+          <div
+            ref={overlayRef}
+            className={`${overlay} ${overlays[appearance]}`}
+            aria-hidden="true"
+          >
+            {segmentsOf(props.value, props.marks).map((segment) =>
+              segment.kind === null ? (
+                <span key={segment.start}>{segment.text}</span>
+              ) : (
+                <span key={segment.start} className={markStyles[segment.kind]}>
+                  {segment.text}
+                </span>
+              ),
+            )}
+          </div>
         </div>
       </div>
+      {props.end !== undefined && <span className={end}>{props.end}</span>}
     </div>
   );
 }

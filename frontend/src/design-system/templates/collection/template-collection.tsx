@@ -20,6 +20,9 @@ import {
  * stays beside it also on a phone.
  * With isToolbarSticky the toolbar stays at the top of the screen while
  * the content scrolls, such as above a list that grows without end.
+ * listToolbar, such as an OrgListToolbar, leads the list in place of the
+ * toolbar and keeps itself at the top of the screen while the list
+ * scrolls.
  * actionBar, such as the actions on the selected records, floats at the
  * bottom of the screen, also below a short list, and above the content
  * while it scrolls. overlays,
@@ -29,6 +32,7 @@ export function TemplateCollection(props: {
   header: ReactNode;
   toolbar?: ReactNode;
   toolbarSearch?: ReactNode;
+  listToolbar?: ReactNode;
   content: ReactNode;
   footer?: ReactNode;
   isToolbarSticky?: boolean;
@@ -41,6 +45,7 @@ export function TemplateCollection(props: {
     >
       {props.header}
       <div className={list}>
+        {props.listToolbar}
         {(props.toolbar !== undefined || props.toolbarSearch !== undefined) && (
           <div
             className={`${toolbar} ${props.isToolbarSticky === true ? stickyToolbar : ""}`}

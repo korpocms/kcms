@@ -7,6 +7,7 @@ import { MolTextField } from "../../molecules/text-field/mol-text-field.tsx";
 import dataTable from "../../organisms/data-table/org-data-table.stories.tsx";
 import { OrgDataTable } from "../../organisms/data-table/org-data-table.tsx";
 import type { DataTableState } from "../../organisms/data-table/state/data-table-state.ts";
+import { OrgListToolbar } from "../../organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "./template-collection.tsx";
 
@@ -111,5 +112,28 @@ export const StickyToolbar: Story = {
   play: async ({ canvas }) => {
     const [search] = canvas.getAllByRole("textbox", { name: "Suchen" });
     await expect(search).toBeVisible();
+  },
+};
+
+/** A list toolbar in place of the toolbar, which sticks on its own. */
+export const WithListToolbar: Story = {
+  args: {
+    toolbar: undefined,
+    listToolbar: (
+      <OrgListToolbar
+        search={{
+          label: "Mitglieder suchen",
+          shortcutLabels: { apple: "⌘F", other: "Strg+F" },
+          placeholder: "Mitglieder suchen, z. B. Weber status:Fux",
+          query: "",
+          onQueryChange: fn(),
+        }}
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("searchbox", { name: "Mitglieder suchen" }),
+    ).not.toHaveLength(0);
   },
 };

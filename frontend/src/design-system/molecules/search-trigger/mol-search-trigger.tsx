@@ -1,18 +1,14 @@
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { AtomFieldButton } from "../../atoms/field-button/atom-field-button.tsx";
 import { AtomKeyHint } from "../../atoms/key-hint/atom-key-hint.tsx";
+import {
+  isApplePlatform,
+  isCommandKey,
+  type ShortcutLabels,
+} from "../../atoms/key-hint/platform.ts";
 import { glyphs } from "../../icons/glyphs.ts";
 import { onPhone, onWide } from "./mol-search-trigger.css.ts";
 import type { TriggerAppearanceRole } from "./roles/trigger-appearance-role.ts";
-
-/**
- * The labels of the keyboard shortcut, by platform: apple for macOS and
- * iOS, such as "⌘K", other for every other system, such as "Strg K".
- */
-export type ShortcutLabels = {
-  readonly apple: string;
-  readonly other: string;
-};
 
 /**
  * A button that opens a search, such as in the sidebar of the app. It
@@ -91,29 +87,13 @@ export function MolSearchTrigger(props: {
   }
 }
 
-/**
- * Whether the browser runs on macOS or iOS, where Command takes the role
- * of Ctrl in shortcuts.
- */
-function isApplePlatform(): boolean {
-  const browser = navigator as Navigator & {
-    readonly userAgentData?: { readonly platform: string };
-  };
-  const platform = browser.userAgentData?.platform ?? browser.platform;
-  return /mac|iphone|ipad|ipod/i.test(platform);
-}
-
 function isShortcut(event: KeyboardEvent, isApple: boolean): boolean {
-  if (event.altKey) {
-    return false;
-  }
-  if (event.key.toLowerCase() === "k" && !event.shiftKey) {
-    return isApple
-      ? event.metaKey && !event.ctrlKey
-      : event.ctrlKey && !event.metaKey;
+  if (isCommandKey(event, "k", isApple)) {
+    return true;
   }
   // "/" takes Shift on some layouts, such as German ones.
   return (
+    !event.altKey &&
     event.key === "/" &&
     !event.ctrlKey &&
     !event.metaKey &&

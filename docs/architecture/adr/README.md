@@ -103,3 +103,5 @@ and link to its replacement.
 -   [047_default_permissions.md](./047_default_permissions.md)
     --- Default Permissions
 -   [048_photos.md](./048_photos.md) --- Photos
+-   [049_filter_tags_in_search_fields.md](./049_filter_tags_in_search_fields.md)
+    --- Filter Tags in Search Fields

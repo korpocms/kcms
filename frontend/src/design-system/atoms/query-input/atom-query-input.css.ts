@@ -1,4 +1,9 @@
-import { type StyleRule, style, styleVariants } from "@vanilla-extract/css";
+import {
+  globalStyle,
+  type StyleRule,
+  style,
+  styleVariants,
+} from "@vanilla-extract/css";
 import { vars } from "../../tokens/contract.css.ts";
 import type { QueryInputAppearanceRole } from "./roles/query-input-appearance-role.ts";
 import type { QueryMarkRole } from "./roles/query-mark-role.ts";
@@ -38,34 +43,55 @@ export const appearances = styleVariants<
   plain: { ...row, gap: vars.space.element.regular },
 });
 
+// Chips before the text, such as filter tags, and the text wrap onto
+// further rows beside the magnifier, and the field grows.
+export const content = style({
+  display: "flex",
+  flex: 1,
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: vars.space.stack.regular,
+  minWidth: 0,
+});
+
+// On the first row, also when chips wrap onto further rows.
 export const icon = style({
   flexShrink: 0,
+  alignSelf: "flex-start",
+  marginBlockStart: `calc((${vars.size.interaction.regular} - ${vars.size.icon.s}) / 2 - ${vars.border.width.regular})`,
   width: vars.size.icon.s,
   height: vars.size.icon.s,
   color: vars.color.onSurfaceMuted,
   selectors: {
     [`${appearances.plain} > &`]: {
+      alignSelf: "center",
+      marginBlockStart: 0,
       width: vars.size.icon.l,
       height: vars.size.icon.l,
     },
   },
 });
 
+// Each chip is an item of the content's row, so chips wrap one by one.
 export const start = style({
-  display: "flex",
-  flexShrink: 0,
-  alignItems: "center",
-  maxWidth: "50%",
+  display: "contents",
+});
+
+// A chip keeps a row as tall as the text's, so a wrapped row of chips
+// does not touch the field's edge.
+globalStyle(`${start} > *`, {
+  marginBlock: `calc((${vars.size.interaction.regular} - ${vars.size.icon.l}) / 2 - ${vars.border.width.regular})`,
 });
 
 // The input and the marks lie on top of each other in one cell. The input
 // draws only its caret and its selection; the marks above it draw the
 // text in the same font at the same place, so the input stays an ordinary
 // text field and its selection shows behind the text.
+// Keeps room to type beside chips; with less, the text wraps below them.
 export const layers = style({
   display: "grid",
   flex: 1,
-  minWidth: 0,
+  minWidth: `calc(${vars.size.menu.minWidth} / 2)`,
 });
 
 const text: Record<QueryInputAppearanceRole, StyleRule> = {
@@ -111,6 +137,10 @@ export const input = style({
   outline: "none",
   selectors: {
     "&::placeholder": { color: vars.color.onSurfaceMuted },
+    // A placeholder longer than a phone's field, such as an example
+    // query, ends in an ellipsis rather than mid-word; only while empty,
+    // so typed text stays aligned with its marks.
+    "&:placeholder-shown": { textOverflow: "ellipsis" },
     "&::selection": {
       backgroundColor: vars.color.selectedHover,
       color: "transparent",
@@ -143,5 +173,20 @@ export const marks = styleVariants<Record<QueryMarkRole, StyleRule>>({
     textDecorationStyle: "wavy",
     textDecorationColor: vars.color.danger,
     textUnderlineOffset: vars.border.width.strong,
+  },
+});
+
+// A hint such as a keyboard shortcut matters only while the input waits
+// for focus, and only where a keyboard is likely, which a hovering
+// pointer suggests.
+export const end = style({
+  display: "none",
+  flexShrink: 0,
+  "@media": {
+    "(hover: hover)": {
+      selectors: {
+        [`${appearances.field}:not(:focus-within) > &`]: { display: "flex" },
+      },
+    },
   },
 });

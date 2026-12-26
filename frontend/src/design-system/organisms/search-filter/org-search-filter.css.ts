@@ -1,0 +1,89 @@
+import { globalStyle, style } from "@vanilla-extract/css";
+import { vars } from "../../tokens/contract.css.ts";
+import { themeIndependentValues } from "../../tokens/theme-values.ts";
+
+// Container queries accept no CSS variables, so the width from which
+// tags fit inside the search field comes from the token's value.
+const roomForTags = `(min-width: ${themeIndependentValues.size.content.narrow})`;
+
+// The component measures its own width, so it decides the same on a
+// page and in a side panel.
+export const root = style({
+  containerType: "inline-size",
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space.stack.regular,
+});
+
+// Narrower than that, the tags take a row of their own below the search
+// or the summary, so they are never cut short; wider, they sit inside the
+// field or after the summary.
+export const tagRow = style({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: vars.space.stack.regular,
+  "@container": { [roomForTags]: { display: "none" } },
+});
+
+export const inlineTags = style({
+  display: "none",
+  "@container": { [roomForTags]: { display: "contents" } },
+});
+
+// A tag keeps a row as tall as the field's text, so a wrapped row of
+// tags does not touch the field's edge.
+globalStyle(`${inlineTags} > *`, {
+  marginBlock: `calc((${vars.size.interaction.regular} - ${vars.size.icon.l}) / 2 - ${vars.border.width.regular})`,
+});
+
+// The filter lines up with the search's input, not with a hint below it.
+export const row = style({
+  display: "flex",
+  alignItems: "flex-start",
+  gap: vars.space.element.regular,
+});
+
+// The search or the summary takes the room the filter leaves, so the
+// filter stays at the end of the row, also on a phone. A summary is
+// centred on the filter button's line.
+export const lead = style({
+  flex: "1 1 0",
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+  minHeight: vars.size.interaction.regular,
+});
+
+export const filterSlot = style({
+  flex: "none",
+});
+
+// The summary and the tags after it share the line and wrap below it.
+export const summaryLine = style({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: vars.space.stack.regular,
+});
+
+// The suggestions open below the field, over what follows it.
+export const searchArea = style({
+  position: "relative",
+});
+
+export const suggestionList = style({
+  position: "absolute",
+  insetInline: 0,
+  insetBlockStart: `calc(100% + ${vars.space.stack.tight})`,
+  zIndex: 1,
+  display: "flex",
+  flexDirection: "column",
+  maxHeight: `calc(${vars.size.interaction.touch} * 7)`,
+  overflowY: "auto",
+  padding: vars.space.stack.tight,
+  border: `${vars.border.width.regular} solid ${vars.color.outlineSubtle}`,
+  borderRadius: vars.radius.m,
+  boxShadow: vars.shadow.m,
+  backgroundColor: vars.color.surfaceOverlay,
+});

@@ -1,0 +1,318 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, screen, userEvent } from "storybook/test";
+import { glyphs } from "../../icons/glyphs.ts";
+import type { FilterMenuSection } from "../filter-menu/org-filter-menu.tsx";
+import { OrgSearchFilter } from "./org-search-filter.tsx";
+import {
+  albumTagFilter,
+  filter,
+  statusFilter,
+  periodFilter,
+  periodTagFilter,
+  visibilityFilter,
+} from "./org-search-filter.stories-data.ts";
+
+const SHORTCUT = { apple: "⌘F", other: "Strg+F" };
+
+const meta = {
+  title: "Organisms/SearchFilter",
+  component: OrgSearchFilter,
+  parameters: { screenshot: { widths: [390, 1280] } },
+  args: {
+    search: {
+      label: "Mitglieder suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+      query: "",
+      onQueryChange: fn(),
+    },
+    filter: statusFilter,
+  },
+} satisfies Meta<typeof OrgSearchFilter>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Search and filter, such as for the members: one row, also on a phone. */
+export const SearchAndFilter: Story = {
+  play: async ({ args, canvas }) => {
+    const [search] = canvas.getAllByRole("searchbox", {
+      name: "Mitglieder suchen",
+    });
+    await userEvent.type(search, "M");
+    await expect(args.search?.onQueryChange).toHaveBeenCalledWith("M");
+    await expect(
+      canvas.getAllByRole("button", { name: "Filter" }),
+    ).not.toHaveLength(0);
+    search.blur();
+  },
+};
+
+/** A query and a changed filter: the button counts the changed section. */
+export const Filtered: Story = {
+  args: {
+    search: {
+      label: "Mitglieder suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Mitglieder suchen, z. B. Max status:Fux",
+      query: "Müller",
+      onQueryChange: fn(),
+    },
+    filter: filter(
+      statusFilter.sections.map((section) =>
+        section.kind === "multi"
+          ? { ...section, selectedIds: ["fux"] }
+          : section,
+      ),
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Filter (1)" }),
+    ).not.toHaveLength(0);
+  },
+};
+
+/** The files: the open folder as a chip and a hint below the field. */
+export const SearchInFolder: Story = {
+  args: {
+    search: {
+      label: "Dateien suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Dateien suchen, z. B. Protokoll typ:pdf",
+      query: "Satzung",
+      onQueryChange: fn(),
+      fixedChip: {
+        label: "Protokolle",
+        removeLabel: "Protokolle entfernen",
+        onRemove: fn(),
+      },
+      hint: { text: "In allen Ordnern suchen", href: "#all" },
+    },
+    filter: filter([
+      {
+        kind: "multi",
+        id: "kind",
+        title: "Art",
+        selectedIds: ["folders", "files"],
+        defaultIds: ["folders", "files"],
+        options: [
+          { id: "folders", label: "Ordner" },
+          { id: "files", label: "Dateien" },
+        ],
+        onChange: fn(),
+      },
+    ]),
+  },
+};
+
+/** Only a search, such as for the albums. */
+export const SearchOnly: Story = {
+  args: {
+    search: {
+      label: "Alben suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Alben suchen, z. B. Weihnachten 2021",
+      query: "",
+      onQueryChange: fn(),
+    },
+    filter: undefined,
+  } as Story["args"],
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByRole("button", { name: /Filter/ })).toEqual(
+      [],
+    );
+  },
+};
+
+/**
+ * Only a filter, such as in an album: a summary takes the search's place,
+ * so the filter stays at the end.
+ */
+export const FilterOnly: Story = {
+  args: {
+    search: undefined,
+    summary: "48 Fotos",
+    filter: visibilityFilter(["internal", "public"]),
+  } as Story["args"],
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("48 Fotos")).not.toHaveLength(0);
+    await expect(canvas.queryAllByRole("searchbox")).toEqual([]);
+  },
+};
+
+/** Only a filter, changed: the summary says how many are left. */
+export const FilterOnlyFiltered: Story = {
+  args: {
+    search: undefined,
+    summary: "12 von 48 Fotos",
+    filter: visibilityFilter(["public"]),
+  } as Story["args"],
+};
+
+/** Search for events with a semester filter, such as in a side panel. */
+export const SearchInPanel: Story = {
+  args: {
+    search: {
+      label: "Veranstaltung suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Veranstaltung suchen, z. B. Weihnachten 2021",
+      query: "",
+      onQueryChange: fn(),
+    },
+    filter: periodFilter,
+  },
+};
+
+/** Checks that × or Backspace returned the section to its default. */
+async function expectReset(section: FilterMenuSection | undefined) {
+  if (section?.kind !== "multi") {
+    throw new Error("The story needs a multi section.");
+  }
+  await expect(section.onChange).toHaveBeenCalledWith(section.defaultIds);
+}
+
+/**
+ * The filter that applies as a tag inside the search: a press changes it,
+ * × removes it.
+ */
+export const SearchWithTag: Story = {
+  args: {
+    search: {
+      label: "Veranstaltung suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Veranstaltung suchen, z. B. Weihnachten 2021",
+      query: "",
+      onQueryChange: fn(),
+    },
+    filter: periodTagFilter,
+  },
+  play: async ({ args, canvas }) => {
+    const [remove] = canvas.getAllByRole("button", {
+      name: "Filter Semester entfernen",
+    });
+    await userEvent.click(remove as HTMLElement);
+    await expectReset(args.filter?.sections[0]);
+  },
+};
+
+/** A press on a tag opens its section of the filter to change it. */
+export const TagOpen: Story = {
+  args: SearchWithTag.args,
+  play: async ({ canvas }) => {
+    const [edit] = canvas.getAllByRole("button", {
+      name: "Semester: WS 2026/27, Semester ändern",
+    });
+    await userEvent.click(edit as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "WS 2026/27" }),
+    ).toBeChecked();
+  },
+};
+
+/** Backspace at the start of an empty query removes the last tag. */
+export const BackspaceRemovesTag: Story = {
+  args: SearchWithTag.args,
+  play: async ({ args, canvas }) => {
+    const [search] = canvas.getAllByRole("searchbox", {
+      name: "Veranstaltung suchen",
+    });
+    await userEvent.click(search as HTMLElement);
+    await userEvent.keyboard("{Backspace}");
+    await expectReset(args.filter?.sections[0]);
+    (search as HTMLElement).blur();
+  },
+};
+
+/** Typed text after the tags; several tags wrap onto further rows. */
+export const SearchWithTags: Story = {
+  args: {
+    search: {
+      label: "Fotos suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Fotos suchen",
+      query: "Kneipe",
+      onQueryChange: fn(),
+    },
+    filter: albumTagFilter,
+  },
+};
+
+/** Without a search the tags follow the summary, such as in an album. */
+export const FilterOnlyWithTags: Story = {
+  args: {
+    search: undefined,
+    summary: "12 von 48 Fotos",
+    filter: albumTagFilter,
+  } as Story["args"],
+};
+
+/**
+ * Ctrl+F, or Command+F on Apple systems, focuses the search instead of
+ * the browser's find; the shortcut shows while the search has no focus.
+ */
+export const ShortcutFocusesSearch: Story = {
+  play: async ({ canvas }) => {
+    const [search] = canvas.getAllByRole("searchbox", {
+      name: "Mitglieder suchen",
+    });
+    await expect(canvas.getAllByText(/Strg\+F|⌘F/)[0]).toBeVisible();
+    await userEvent.keyboard("{Control>}f{/Control}");
+    await userEvent.keyboard("{Meta>}f{/Meta}");
+    await expect(search).toHaveFocus();
+    await expect(canvas.getAllByText(/Strg\+F|⌘F/)[0]).not.toBeVisible();
+    (search as HTMLElement).blur();
+  },
+};
+
+const pickSemester = fn();
+const pickEvent = fn();
+
+/**
+ * Suggestions below the field while it has the focus and a query, such as
+ * a semester and events to filter by: the arrow keys move through them
+ * and Enter chooses the active one.
+ */
+export const SearchWithSuggestions: Story = {
+  args: {
+    search: {
+      label: "Veranstaltung suchen",
+      shortcutLabels: SHORTCUT,
+      placeholder: "Veranstaltung suchen, z. B. Weihnachten 2021",
+      query: "Weihn",
+      onQueryChange: fn(),
+      suggestions: {
+        label: "Vorschläge",
+        items: [
+          {
+            id: "semester-ws26",
+            label: "WS 2026/27",
+            detail: "Semester",
+            glyph: glyphs.calendar,
+            onSelect: pickSemester,
+          },
+          {
+            id: "event-1",
+            label: "Weihnachtskneipe",
+            detail: "Veranstaltung · 12. Dezember 2026",
+            glyph: glyphs.images,
+            onSelect: pickEvent,
+          },
+        ],
+      },
+    },
+    filter: periodFilter,
+  },
+  play: async ({ canvas }) => {
+    const [search] = canvas.getAllByRole("combobox", {
+      name: "Veranstaltung suchen",
+    });
+    await userEvent.click(search as HTMLElement);
+    await expect(
+      await screen.findByRole("option", { name: /Weihnachtskneipe/ }),
+    ).toBeVisible();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    await expect(pickEvent).toHaveBeenCalled();
+  },
+};

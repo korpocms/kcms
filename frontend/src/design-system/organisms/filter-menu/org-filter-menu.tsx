@@ -6,7 +6,9 @@ import { MolFilterSingleSelect } from "../../molecules/filter-single-select/mol-
 /**
  * One section of a filter menu. A multi section picks which entries a
  * list shows: any number of its options, defaultIds when nothing is
- * filtered, never none. A single section picks one way to show them,
+ * filtered, never none. A section of entries picked elsewhere, such as
+ * from the suggestions of a search, offers only those and has no
+ * defaultIds: picked, they filter; its tag removes them all. A single section picks one way to show them,
  * such as the grouping or the order; defaultId names its default, the
  * first option without it. Option ids must be unique within their
  * section.
@@ -58,33 +60,47 @@ export function OrgFilterMenu(props: {
       reset={props.reset}
     >
       {props.sections.map((section) =>
-        section.kind === "multi" ? (
-          <MolFilterMultiSelect
-            key={section.id}
-            title={section.title}
-            options={section.options}
-            selectedIds={section.selectedIds}
-            onChange={section.onChange}
-            selectAll={props.selectAll}
-            only={props.only}
-          />
-        ) : (
-          <MolFilterSingleSelect
-            key={section.id}
-            title={section.title}
-            options={section.options}
-            selectedId={section.selectedId}
-            onChange={(id) =>
-              section.options.find((option) => option.id === id)?.onSelect()
-            }
-          />
-        ),
+        filterSection(section, props.selectAll, props.only),
       )}
     </MolFilterMenu>
   );
 }
 
-function isChanged(section: FilterMenuSection): boolean {
+/**
+ * The controls of one section of a filter: checkboxes with "select all"
+ * and "only" for a multi section, radio buttons for a single section. The
+ * filter menu shows every section this way, and a filter tag its own.
+ */
+export function filterSection(
+  section: FilterMenuSection,
+  selectAll: string,
+  only: string,
+): ReactElement {
+  return section.kind === "multi" ? (
+    <MolFilterMultiSelect
+      key={section.id}
+      title={section.title}
+      options={section.options}
+      selectedIds={section.selectedIds}
+      onChange={section.onChange}
+      selectAll={selectAll}
+      only={only}
+    />
+  ) : (
+    <MolFilterSingleSelect
+      key={section.id}
+      title={section.title}
+      options={section.options}
+      selectedId={section.selectedId}
+      onChange={(id) =>
+        section.options.find((option) => option.id === id)?.onSelect()
+      }
+    />
+  );
+}
+
+/** Whether a section differs from its default, so it filters or sorts. */
+export function isChanged(section: FilterMenuSection): boolean {
   switch (section.kind) {
     case "single":
       return (
