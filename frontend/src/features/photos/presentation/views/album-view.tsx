@@ -297,17 +297,17 @@ function listToolbar(props: Props, messages: Messages): ReactNode {
                 isEmpty: album.shownCount === 0,
               }}
               filter={{
-                label: messages.filter.label,
-                selectAll: messages.filter.selectAll,
-                only: messages.filter.only,
+                label: messages.search.filter.label,
+                selectAll: messages.search.filter.selectAll,
+                only: messages.search.filter.only,
                 sections: filterSections(props, messages),
                 reset: {
-                  label: messages.filter.reset,
+                  label: messages.search.reset,
                   onReset: props.onFilterReset,
                 },
                 tagLabels: {
-                  edit: messages.filter.editTag,
-                  remove: messages.filter.removeTag,
+                  edit: messages.search.filter.tagLabels.edit,
+                  remove: messages.search.filter.tagLabels.remove,
                 },
               }}
             />

@@ -2,8 +2,6 @@ import type { ReactElement, ReactNode } from "react";
 import { useMessages } from "../../../../core/i18n/public-api/catalog";
 import { useFormat } from "../../../../core/i18n/public-api/format";
 import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
-import { AtomLink } from "../../../../design-system/atoms/link/atom-link.tsx";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
@@ -18,7 +16,11 @@ import {
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
 import { membersMessages } from "../messages/members-messages";
 import type { Guesses, MemberSearchField } from "./members-view";
-import type { SearchFilterFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type {
+  SearchFilterFilter,
+  SearchFilterResult,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type { SearchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * A group of people the grid can show: those who have neither left nor
@@ -210,14 +212,15 @@ export function DirectoryView(props: Props): ReactElement {
         <OrgListToolbar
           search={{
             label: messages.directory.search,
-            shortcutLabels: messages.directory.shortcut,
+            shortcutLabels: messages.search.shortcut,
             placeholder: messages.directory.searchExample,
             query: props.state.search.query,
             onQueryChange: props.onQueryChange,
             marks: props.state.search.marks,
             hint: searchHint(props.state.search, messages.directory),
           }}
-          filter={filter(props, messages.directory)}
+          filter={filter(props, messages.directory, messages.search)}
+          result={result(props.state.list, messages.directory)}
         />
       }
       content={content(
@@ -252,7 +255,8 @@ function content(
     case "loaded":
       return (
         <>
-          {resultSummary(list.result, messages)}
+          {widenedNotice(list.result, messages)}
+          {guessesNotice(list.result, messages)}
           <OrgPersonGrid
             label={messages.grid}
             groups={list.groups.map((group) =>
@@ -279,37 +283,52 @@ function searchHint(
   }
 }
 
-// A search says how many it found, why it shows those who left or died,
-// that some are guesses, and offers the global search.
-function resultSummary(result: DirectoryResult, messages: Messages): ReactNode {
-  switch (result.kind) {
+// The count of people shown, and with a search the global search.
+function result(
+  list: DirectoryState["list"],
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (list.kind) {
+    case "loading":
+    case "failed":
+      return undefined;
+    case "loaded":
+      return foundResult(list.result, list.groups, messages);
+  }
+}
+
+function foundResult(
+  found: DirectoryResult,
+  groups: readonly DirectoryGroup[],
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (found.kind) {
+    case "invalid":
+      return undefined;
+    case "all": {
+      const count = groups.reduce((sum, group) => sum + group.people.length, 0);
+      return { text: messages.count(count), isEmpty: count === 0 };
+    }
+    case "found":
+      return {
+        text: messages.count(found.count),
+        link: { label: messages.globalSearch, href: found.globalSearchHref },
+        isEmpty: found.count === 0,
+      };
+  }
+}
+
+function widenedNotice(found: DirectoryResult, messages: Messages): ReactNode {
+  switch (found.kind) {
     case "all":
     case "invalid":
       return undefined;
     case "found":
-      return (
-        <>
-          {widenedNotice(result.shown, messages)}
-          {guessesNotice(result.guesses, messages)}
-          <AtomText
-            text={messages.count(result.count)}
-            font="body-small"
-            color="muted"
-            element="p"
-          />
-          <AtomLink
-            label={messages.globalSearch}
-            href={result.globalSearchHref}
-          />
-        </>
-      );
+      return widened(found.shown, messages);
   }
 }
 
-function widenedNotice(
-  shown: "scope" | "widened",
-  messages: Messages,
-): ReactNode {
+function widened(shown: "scope" | "widened", messages: Messages): ReactNode {
   switch (shown) {
     case "scope":
       return undefined;
@@ -318,8 +337,18 @@ function widenedNotice(
   }
 }
 
-function guessesNotice(guesses: Guesses, messages: Messages): ReactNode {
-  switch (guesses) {
+function guessesNotice(found: DirectoryResult, messages: Messages): ReactNode {
+  switch (found.kind) {
+    case "all":
+    case "invalid":
+      return undefined;
+    case "found":
+      return guesses(found.guesses, messages);
+  }
+}
+
+function guesses(value: Guesses, messages: Messages): ReactNode {
+  switch (value) {
     case "none":
       return undefined;
     case "some":
@@ -596,6 +625,7 @@ function membersDescription(
 function filter(
   props: Props,
   messages: Messages,
+  labels: SearchLabels,
 ): SearchFilterFilter | undefined {
   const list = props.state.list;
   switch (list.kind) {
@@ -603,7 +633,7 @@ function filter(
     case "failed":
       return undefined;
     case "loaded":
-      return filterMenu(props, list, messages);
+      return filterMenu(props, list, messages, labels);
   }
 }
 
@@ -614,16 +644,14 @@ function filterMenu(
   props: Props,
   list: Extract<DirectoryState["list"], { kind: "loaded" }>,
   messages: Messages,
+  labels: SearchLabels,
 ): SearchFilterFilter {
   const filter = props.state.filter;
   const offered = list.scopes.map((entry) => entry.scope);
   const statusIds = list.statuses.map((status) => status.id);
   const sorts = ["lastName", "firstName", "joined"] as const;
   return {
-    label: messages.filter,
-    tagLabels: { edit: messages.editTag, remove: messages.removeTag },
-    only: messages.onlyFilter,
-    selectAll: messages.selectAll,
+    ...labels.filter,
     sections: [
       {
         kind: "multi",
@@ -633,10 +661,8 @@ function filterMenu(
         defaultIds: ["members"],
         options: list.scopes.map((entry) => ({
           id: entry.scope,
-          label: messages.scopeOption(
-            scopeLabel(entry.scope, messages),
-            entry.count,
-          ),
+          label: scopeLabel(entry.scope, messages),
+          count: entry.count,
         })),
         onChange: (ids) =>
           props.onFilterChange({
@@ -653,7 +679,8 @@ function filterMenu(
         options: [
           ...list.statuses.map((status) => ({
             id: status.id,
-            label: messages.scopeOption(status.name, status.count),
+            label: status.name,
+            count: status.count,
           })),
           ...customStatusOption(props.state.status, messages),
         ],
@@ -693,7 +720,7 @@ function filterMenu(
         })),
       },
     ],
-    reset: { label: messages.reset, onReset: props.onFilterReset },
+    reset: { label: labels.reset, onReset: props.onFilterReset },
   };
 }
 

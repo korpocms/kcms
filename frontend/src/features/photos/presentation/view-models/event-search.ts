@@ -52,6 +52,28 @@ export function matches(text: string, words: readonly string[]): boolean {
   return words.every((word) => lower.includes(word));
 }
 
+/**
+ * Where the words occur in the text, without regard to case, for the
+ * emphasis of a match.
+ */
+export function rangesOf(
+  text: string,
+  words: readonly string[],
+): readonly (readonly [number, number])[] {
+  const lower = text.toLocaleLowerCase("de-DE");
+  return words.flatMap((word) => {
+    const ranges: [number, number][] = [];
+    for (
+      let start = lower.indexOf(word);
+      start !== -1;
+      start = lower.indexOf(word, start + word.length)
+    ) {
+      ranges.push([start, start + word.length]);
+    }
+    return ranges;
+  });
+}
+
 /** The words of a search query. */
 export function wordsOf(query: string): readonly string[] {
   return query

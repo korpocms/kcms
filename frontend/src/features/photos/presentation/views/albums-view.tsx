@@ -4,14 +4,17 @@ import {
   type Format,
   useFormat,
 } from "../../../../core/i18n/public-api/format";
-import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
+import type { HighlightRange } from "../../../../design-system/atoms/highlighted-text/atom-highlighted-text.tsx";
 import type { IconGlyph } from "../../../../design-system/icons/icon-glyph.ts";
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import { OrgCoverGrid } from "../../../../design-system/organisms/cover-grid/org-cover-grid.tsx";
 import { OrgEmptyState } from "../../../../design-system/organisms/empty-state/org-empty-state.tsx";
 import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
-import type { SearchFilterFilter } from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
+import type {
+  SearchFilterFilter,
+  SearchFilterResult,
+} from "../../../../design-system/organisms/search-filter/org-search-filter.tsx";
 import { OrgListToolbar } from "../../../../design-system/organisms/list-toolbar/org-list-toolbar.tsx";
 import { OrgPageHeader } from "../../../../design-system/organisms/page-header/org-page-header.tsx";
 import { TemplateCollection } from "../../../../design-system/templates/collection/template-collection.tsx";
@@ -32,6 +35,8 @@ export type AlbumRow = {
   readonly title: string;
   readonly firstDay: string;
   readonly photoCount: number;
+  /** The parts of the title that matched the search. */
+  readonly highlights: readonly HighlightRange[];
   readonly href: string;
   readonly coverUrl: string;
 };
@@ -131,18 +136,19 @@ export function AlbumsView(props: Props): ReactElement {
         <OrgListToolbar
           search={{
             label: messages.albums.search,
-            shortcutLabels: messages.filter.shortcut,
+            shortcutLabels: messages.search.shortcut,
             placeholder: messages.albums.searchExample,
             query: props.state.query,
             onQueryChange: props.onQueryChange,
             suggestions: {
-              label: messages.filter.suggestions,
+              label: messages.search.suggestions,
               items: props.state.suggestions.map((suggestion) =>
                 suggestionItem(suggestion, props, messages, format),
               ),
             },
           }}
           filter={filter(props, messages)}
+          result={result(props.state.list, messages)}
         />
       }
       content={content(props, messages, format)}
@@ -195,9 +201,7 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
         />
       );
     case "noMatch":
-      return (
-        <AtomText text={messages.albums.noMatch} font="body" color="muted" />
-      );
+      return undefined;
     case "loaded":
       return (
         <OrgCoverGrid
@@ -208,6 +212,7 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
             cards: group.albums.map((album) => ({
               id: album.eventId,
               title: album.title,
+              highlights: album.highlights,
               href: album.href,
               coverUrl: album.coverUrl,
               details: [
@@ -218,6 +223,28 @@ function content(props: Props, messages: Messages, format: Format): ReactNode {
           }))}
         />
       );
+  }
+}
+
+// How many events the search and the filter let through; none offers
+// the filter's reset.
+function result(
+  list: AlbumsState["list"],
+  messages: Messages,
+): SearchFilterResult | undefined {
+  switch (list.kind) {
+    case "loading":
+    case "failed":
+    case "empty":
+      return undefined;
+    case "noMatch":
+      return { text: messages.albums.noMatch, isEmpty: true };
+    case "loaded":
+      return {
+        text: messages.albums.eventCount(
+          list.groups.reduce((sum, group) => sum + group.albums.length, 0),
+        ),
+      };
   }
 }
 
@@ -282,18 +309,18 @@ function suggestionItem(
 
 function filter(props: Props, messages: Messages): SearchFilterFilter {
   return {
-    label: messages.filter.label,
-    selectAll: messages.filter.selectAll,
-    only: messages.filter.only,
+    label: messages.search.filter.label,
+    selectAll: messages.search.filter.selectAll,
+    only: messages.search.filter.only,
     sections: [
       ...semesterSection(props, messages),
       ...eventSection(props, messages),
       ...groupingSection(props, messages),
     ],
-    reset: { label: messages.filter.reset, onReset: props.onFilterReset },
+    reset: { label: messages.search.reset, onReset: props.onFilterReset },
     tagLabels: {
-      edit: messages.filter.editTag,
-      remove: messages.filter.removeTag,
+      edit: messages.search.filter.tagLabels.edit,
+      remove: messages.search.filter.tagLabels.remove,
     },
   };
 }

@@ -229,7 +229,7 @@ export const OneStatus = meta.story({
     await expect(canvas.getAllByText("1 Person")[0]).toBeVisible();
     await expect(
       canvas.getAllByRole("button", {
-        name: "Status: Bursch (1), Status ändern",
+        name: "Status: Bursch, Status ändern",
       }),
     ).not.toHaveLength(0);
     const [remove] = canvas.getAllByRole("button", {

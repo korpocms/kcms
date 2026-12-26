@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Members feature's screens.
  */
 export const membersMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     common: {
       loading: "Wird geladen …",
       loadFailed: "Die Daten konnten nicht geladen werden.",
@@ -225,9 +227,6 @@ export const membersMessages = defineCatalog({
       empty: "Keine Personen für diesen Filter.",
       search: "Personen durchsuchen",
       searchExample: "Name oder Biername, z. B. Weber status:Fux",
-      shortcut: { apple: "⌘F", other: "Strg+F" },
-      editTag: (title: string): string => `${title} ändern`,
-      removeTag: (title: string): string => `Filter ${title} entfernen`,
       outsideViewHint: "Geht nur in der globalen Suche – dort öffnen",
       invalidHint: "Suche unklar – in der globalen Suche erklären lassen",
       nothingFound: "Niemand heißt so.",
@@ -240,16 +239,10 @@ export const membersMessages = defineCatalog({
       guessesFound: "Ähnlich geschrieben oder gesprochen",
       custom: "Benutzerdefiniert",
       loadFailed: "Die Personen konnten nicht geladen werden.",
-      filter: "Filter",
-      reset: "Filter zurücksetzen",
-      onlyFilter: "nur",
-      selectAll: "Alle auswählen",
       show: "Zeigen",
       scopeMembers: "Mitglieder",
       scopeLeft: "Ausgetreten",
       scopeDied: "Verstorben",
-      scopeOption: (label: string, count: number): string =>
-        `${label} (${count})`,
       statusSection: "Status",
       group: "Gruppieren",
       byStatus: "Nach Status",

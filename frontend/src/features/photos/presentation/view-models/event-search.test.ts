@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsFor, todayOf } from "./event-search";
+import { eventsFor, rangesOf, todayOf } from "./event-search";
 
 const events = [
   { title: "Silvesterfeier", firstDay: "2027-12-31" },
@@ -41,5 +41,15 @@ describe("eventsFor", () => {
 
   it("names today in the local time zone", () => {
     expect(todayOf(new Date(2026, 0, 5, 23, 30))).toBe("2026-01-05");
+  });
+});
+
+describe("rangesOf", () => {
+  it("finds every occurrence of each word, without regard to case", () => {
+    expect(rangesOf("Stammtisch im Stammhaus", ["stamm", "im"])).toEqual([
+      [0, 5],
+      [14, 19],
+      [11, 13],
+    ]);
   });
 });

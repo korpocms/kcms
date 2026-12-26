@@ -1,10 +1,12 @@
 import { defineCatalog } from "../../../../core/i18n/public-api/catalog";
+import { searchLabels } from "../../../../core/i18n/public-api/search-labels";
 
 /**
  * The texts of the Photos feature's screens (PRD 013).
  */
 export const photosMessages = defineCatalog({
   "de-DE": {
+    search: searchLabels["de-DE"],
     title: "Fotos",
     description: "Alle Veranstaltungen mit Fotos, die neuesten zuerst.",
     loading: "Fotos werden geladen …",
@@ -17,6 +19,8 @@ export const photosMessages = defineCatalog({
       noMatch: "Keine Veranstaltung mit Fotos passt zu Suche und Filter.",
       noSemester: "Vor dem ersten Semester",
       count: (count: number) => (count === 1 ? "1 Foto" : `${count} Fotos`),
+      eventCount: (count: number) =>
+        count === 1 ? "1 Veranstaltung" : `${count} Veranstaltungen`,
       emptyTitle: "Noch keine Fotos",
       emptyMessage:
         "Fotos gehören immer zu einer Veranstaltung. Sobald jemand Fotos hochlädt, erscheint die Veranstaltung hier.",
@@ -77,24 +81,16 @@ export const photosMessages = defineCatalog({
       select: (name: string) => `${name} auswählen`,
     },
     filter: {
-      label: "Filter",
-      selectAll: "Alle auswählen",
-      only: "nur",
       visibility: "Sichtbarkeit",
       grouping: "Gruppieren",
       byVisibility: "Nach Sichtbarkeit",
       uploader: "Hochgeladen von",
       byUploader: "Nach Person",
       ungrouped: "Nicht gruppieren",
-      reset: "Filter zurücksetzen",
-      shortcut: { apple: "⌘F", other: "Strg+F" },
-      suggestions: "Vorschläge",
       semester: "Semester",
       event: "Veranstaltung",
       eventDetail: (day: string) => `Veranstaltung · ${day}`,
       bySemester: "Nach Semester",
-      editTag: (title: string) => `${title} ändern`,
-      removeTag: (title: string) => `Filter ${title} entfernen`,
     },
     uploads: {
       prompt: "Fotos hierher ziehen",

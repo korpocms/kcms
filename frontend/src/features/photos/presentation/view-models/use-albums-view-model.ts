@@ -11,7 +11,7 @@ import type {
   EventFilterRow,
   Suggestion,
 } from "../views/albums-view";
-import { eventsFor, matches, todayOf, wordsOf } from "./event-search";
+import { eventsFor, matches, rangesOf, todayOf, wordsOf } from "./event-search";
 import { handOverUploads } from "./pending-uploads";
 import { PHOTOS_QUERY_KEY } from "./photos-query-key";
 import { type PhotosSemesters, useUploadPanel } from "./use-upload-panel";
@@ -81,6 +81,7 @@ export function useAlbumsViewModel(
     photoCount: album.photoCount,
     href: navigation.albumHref(album.eventId),
     coverUrl: facade.photoUrl(album.coverPhotoId, "thumb", album.title, false),
+    highlights: rangesOf(album.title, wordsOf(query)),
   });
 
   const groupsOf = (shown: readonly AlbumCard[]): readonly AlbumGroupRow[] => {

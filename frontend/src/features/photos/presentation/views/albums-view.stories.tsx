@@ -10,6 +10,7 @@ const ALBUMS: readonly AlbumRow[] = [
     title: "Weihnachtskneipe",
     firstDay: "2026-12-12",
     photoCount: 48,
+    highlights: [],
     href: "#e-1",
     coverUrl: storyPicture(0),
   },
@@ -18,6 +19,7 @@ const ALBUMS: readonly AlbumRow[] = [
     title: "Stiftungsfest",
     firstDay: "2026-11-20",
     photoCount: 132,
+    highlights: [],
     href: "#e-2",
     coverUrl: storyPicture(1),
   },
@@ -26,6 +28,7 @@ const ALBUMS: readonly AlbumRow[] = [
     title: "Antrittskneipe",
     firstDay: "2026-10-24",
     photoCount: 1,
+    highlights: [],
     href: "#e-3",
     coverUrl: storyPicture(2),
   },
@@ -34,6 +37,7 @@ const ALBUMS: readonly AlbumRow[] = [
     title: "Weihnachtskneipe",
     firstDay: "2021-12-11",
     photoCount: 24,
+    highlights: [],
     href: "#e-4",
     coverUrl: storyPicture(3),
   },
@@ -134,6 +138,40 @@ export const NoMatch = meta.story({
       query: "Maibowle",
       list: { kind: "noMatch", canUpload: true },
     },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText(
+        "Keine Veranstaltung mit Fotos passt zu Suche und Filter.",
+      ),
+    ).not.toHaveLength(0);
+  },
+});
+
+/** A search: the matched parts of the titles are emphasised. */
+export const Searched = meta.story({
+  args: {
+    state: {
+      ...loaded,
+      query: "kneipe",
+      list: {
+        kind: "loaded",
+        canUpload: true,
+        groups: [
+          {
+            id: "all",
+            heading: { kind: "none" },
+            albums: [
+              { ...(ALBUMS[0] as AlbumRow), highlights: [[10, 16]] },
+              { ...(ALBUMS[2] as AlbumRow), highlights: [[8, 14]] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText("2 Veranstaltungen")).not.toHaveLength(0);
   },
 });
 

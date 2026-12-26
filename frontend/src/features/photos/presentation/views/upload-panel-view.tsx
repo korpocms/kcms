@@ -125,7 +125,7 @@ function eventSearch(
 ): SearchFilterProps {
   const search = {
     label: messages.picker.search,
-    shortcutLabels: messages.filter.shortcut,
+    shortcutLabels: messages.search.shortcut,
     placeholder: messages.picker.searchExample,
     query: state.query,
     onQueryChange: props.onQueryChange,
@@ -139,9 +139,9 @@ function eventSearch(
       return {
         search,
         filter: {
-          label: messages.filter.label,
-          selectAll: messages.filter.selectAll,
-          only: messages.filter.only,
+          label: messages.search.filter.label,
+          selectAll: messages.search.filter.selectAll,
+          only: messages.search.filter.only,
           sections: [
             {
               kind: "multi",
@@ -157,12 +157,12 @@ function eventSearch(
             },
           ],
           reset: {
-            label: messages.filter.reset,
+            label: messages.search.reset,
             onReset: () => props.onSemesterChange(every),
           },
           tagLabels: {
-            edit: messages.filter.editTag,
-            remove: messages.filter.removeTag,
+            edit: messages.search.filter.tagLabels.edit,
+            remove: messages.search.filter.tagLabels.remove,
           },
         },
       };
