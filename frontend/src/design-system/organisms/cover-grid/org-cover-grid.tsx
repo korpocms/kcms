@@ -1,4 +1,8 @@
 import type { ReactElement } from "react";
+import {
+  AtomHighlightedText,
+  type HighlightRange,
+} from "../../atoms/highlighted-text/atom-highlighted-text.tsx";
 import { AtomImage } from "../../atoms/image/atom-image.tsx";
 import { AtomLink } from "../../atoms/link/atom-link.tsx";
 import { AtomSkeleton } from "../../atoms/skeleton/atom-skeleton.tsx";
@@ -15,11 +19,13 @@ import {
 /**
  * One card of a cover grid: the picture that stands for a collection, its
  * title linking to it from anywhere on the card, and muted details below,
- * such as a date and a count.
+ * such as a date and a count. highlights are the parts of the title that
+ * matched a search.
  */
 export type CoverGridCard = {
   readonly id: string;
   readonly title: string;
+  readonly highlights?: readonly HighlightRange[];
   readonly href: string;
   readonly coverUrl: string;
   readonly details: readonly string[];
@@ -93,7 +99,12 @@ function Group(props: { group: CoverGridGroup; label: string }): ReactElement {
             </div>
             <div className={text}>
               <AtomLink
-                label={entry.title}
+                label={
+                  <AtomHighlightedText
+                    text={entry.title}
+                    highlights={entry.highlights ?? []}
+                  />
+                }
                 href={entry.href}
                 appearance="card"
               />

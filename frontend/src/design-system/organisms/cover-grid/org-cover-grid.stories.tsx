@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { OrgCoverGrid } from "./org-cover-grid.tsx";
+import { type CoverGridCard, OrgCoverGrid } from "./org-cover-grid.tsx";
 
 /** Pictures drawn for the stories, each a landscape in its own colours. */
 function picture(sky: string, land: string): string {
   return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23${sky}'/%3E%3Cpath d='M0 150 Q75 100 150 150 T300 140 V200 H0Z' fill='%23${land}'/%3E%3C/svg%3E`;
 }
 
-const CARDS = [
+const CARDS: CoverGridCard[] = [
   {
     id: "1",
     title: "Weihnachtskneipe",
@@ -73,6 +73,26 @@ export const Grouped: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getAllByRole("heading", { name: "WS 2026/27 (2)" }),
+    ).toHaveLength(2);
+  },
+};
+
+/** Found by a search: the matched parts of each title are emphasised. */
+export const Searched: Story = {
+  args: {
+    groups: [
+      {
+        id: "all",
+        cards: [
+          { ...(CARDS[0] as CoverGridCard), highlights: [[10, 16]] },
+          { ...(CARDS[2] as CoverGridCard), highlights: [[8, 14]] },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Antrittskneipe" }),
     ).toHaveLength(2);
   },
 };
