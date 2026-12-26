@@ -362,7 +362,7 @@ is searched as text, even if that finds nothing.
 - A known keyword without a value, such as `semester:` alone, filters
   nothing, as on GitHub: it means every semester and is no problem. In
   a view whose filter lists the keyword's values, it shows as a plain
-  tag, "Semester: auswählen", that opens those values; otherwise, such
+  tag, "Semester: alle", that opens those values; otherwise, such
   as `von:`, it stays text until a value follows.
 - An unknown keyword close to a known one is invalid and offers the
   fix: `mitlgied:Weber` → "Meinten Sie mitglied:?".

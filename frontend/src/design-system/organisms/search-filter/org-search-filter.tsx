@@ -112,7 +112,7 @@ export type SearchFilterCompletion = {
 
 /**
  * The words for problems and completions: the heading of the
- * completions; the value of an empty filter's tag, such as "auswählen";
+ * completions; the value of an empty filter's tag, such as "alle";
  * what is wrong with a part; the title of its fixes by what they are;
  * and the names of a red tag's buttons.
  */
