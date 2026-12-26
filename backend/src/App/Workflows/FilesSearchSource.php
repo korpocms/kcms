@@ -106,7 +106,11 @@ final readonly class FilesSearchSource implements SearchSource
             };
         }
 
-        return new SearchHits(array_map(self::hit(...), $page->entries), $page->total);
+        return new SearchHits(
+            array_map(self::hit(...), $page->entries),
+            $page->total,
+            null === $page->folderId ? null : Target::directory($page->folderId),
+        );
     }
 
     public function related(SearchHit $of, int $limit): array

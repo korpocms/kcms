@@ -20,6 +20,7 @@ use Kcms\Features\Omnisearch\Domain\Extensions\SearchSort;
 use Kcms\Features\Omnisearch\Domain\Extensions\SearchSource;
 use Kcms\Features\Omnisearch\Domain\Extensions\SearchSourceFailure;
 use Kcms\Features\Omnisearch\Domain\Extensions\SearchSourceRefused;
+use Kcms\Features\Omnisearch\Domain\Extensions\Target;
 use Kcms\Features\Omnisearch\Domain\Extensions\TargetType;
 use Kcms\Features\Omnisearch\Domain\Extensions\UnknownFilter;
 
@@ -80,7 +81,7 @@ final readonly class OmnisearchFacade
         }
         $limit = 1 === count($queries) ? self::SINGLE_KIND_RESULTS : self::RESULTS;
 
-        /** @var list<array{KindQuery, list<SearchHit>, int, bool}> $answers */
+        /** @var list<array{KindQuery, list<SearchHit>, int, bool, ?Target}> $answers */
         $answers = [];
         $best = null;
         foreach ($queries as $query) {
@@ -90,8 +91,8 @@ final readonly class OmnisearchFacade
             if ($found instanceof SearchSourceFailure) {
                 $answer = match (true) {
                     $found instanceof SearchSourceRefused => match ($found) {
-                        SearchSourceRefused::Denied => [$query, [], 0, false],
-                        SearchSourceRefused::Unavailable => [$query, [], 0, true],
+                        SearchSourceRefused::Denied => [$query, [], 0, false, null],
+                        SearchSourceRefused::Unavailable => [$query, [], 0, true, null],
                         SearchSourceRefused::InvalidDate => QueryRefused::InvalidDate,
                     },
                     $found instanceof UnknownFilter => new QueryUnknownFilter($query->kind, $found->name),
@@ -103,7 +104,7 @@ final readonly class OmnisearchFacade
 
                 continue;
             }
-            $answers[] = [$query, $found->hits, $found->total, false];
+            $answers[] = [$query, $found->hits, $found->total, false, $found->scope];
             $bestOfKind = self::bestOf($found->hits);
             if (null !== $bestOfKind && (null === $best || self::rank($bestOfKind, $best) < 0)) {
                 $best = $bestOfKind;
@@ -130,6 +131,7 @@ final readonly class OmnisearchFacade
                     array_map(self::view(...), $answers[$index][1]),
                     $answers[$index][2],
                     $answers[$index][3],
+                    null === $answers[$index][4] ? null : self::target($answers[$index][4]),
                 ),
                 $order,
             ),
@@ -303,13 +305,18 @@ final readonly class OmnisearchFacade
             }, $detail->value, $detail->highlights), $hit->details),
             $hit->highlights,
             $hit->score,
-            new ResultTarget(match ($hit->target->type) {
-                TargetType::Member => ResultTargetType::Member,
-                TargetType::Semester => ResultTargetType::Semester,
-                TargetType::Assignment => ResultTargetType::Assignment,
-                TargetType::Directory => ResultTargetType::Directory,
-                TargetType::File => ResultTargetType::File,
-            }, $hit->target->id, $hit->target->directoryId, $hit->target->semesterId, $hit->target->positionId, $hit->target->memberId),
+            self::target($hit->target),
         );
+    }
+
+    private static function target(Target $target): ResultTarget
+    {
+        return new ResultTarget(match ($target->type) {
+            TargetType::Member => ResultTargetType::Member,
+            TargetType::Semester => ResultTargetType::Semester,
+            TargetType::Assignment => ResultTargetType::Assignment,
+            TargetType::Directory => ResultTargetType::Directory,
+            TargetType::File => ResultTargetType::File,
+        }, $target->id, $target->directoryId, $target->semesterId, $target->positionId, $target->memberId);
     }
 }

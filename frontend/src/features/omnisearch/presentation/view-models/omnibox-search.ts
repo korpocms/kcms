@@ -34,7 +34,11 @@ export const MIN_QUERY_LENGTH = 2;
  */
 export type OmniboxLinks = {
   readonly result: (target: ResultTarget) => string;
-  readonly all: (kind: OmnisearchKind, query: string) => string | null;
+  readonly all: (
+    kind: OmnisearchKind,
+    query: string,
+    directoryId: string | null,
+  ) => string | null;
 };
 
 /**
@@ -183,7 +187,11 @@ export function resultGroups(
       of: kind.kind,
       total: kind.total,
       items: results.map(item),
-      allHref: links.all(kind.kind, viewQueryOf(text, kind.kind)),
+      allHref: links.all(
+        kind.kind,
+        viewQueryOf(text, kind.kind),
+        kind.directoryId,
+      ),
       isUnavailable: kind.isUnavailable,
     };
     return holdsBest && answer.related.length > 0

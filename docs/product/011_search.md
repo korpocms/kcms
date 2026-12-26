@@ -368,9 +368,10 @@ on GitHub (`/issues?q=…`). Back and forward restore it, a filtered
 list can be shared as a link, and "Alle anzeigen" is such a link.
 
 The global search's link to the Dateiablage opens the folder its
-`ordner:` names, since the Dateiablage always searches the open folder:
-`/app/dateiablage?ordner=Vorstand/Protokolle&q=…` looks the folder up and
-replaces the address with the folder's own, `/app/dateiablage/<id>?q=…`.
+`ordner:` names, `/app/dateiablage/<id>?q=…` with the rest of the query,
+since the Dateiablage always searches the open folder. The search answers
+the folder's ID when `ordner:` names exactly one readable folder; otherwise
+the link opens the top of the Dateiablage.
 
 A view's link to the global search is `/app/?suche=…`: any page of the
 app with `suche` in its URL opens the global search with that query.

@@ -99,6 +99,8 @@ export interface components {
       readonly total: number;
       /** @description The kind could not be searched, such as on a database error; its results are empty. */
       readonly isUnavailable: boolean;
+      /** @description The folder all results lie in when a folder filter names exactly one folder, which the view of every result opens; null otherwise. */
+      readonly directoryId: string | null;
     };
     /** @description One kind and its criteria. Several criteria are alternatives (OR): each is searched on its own and the results are combined, the better score winning. */
     readonly OmnisearchKindQuery: {

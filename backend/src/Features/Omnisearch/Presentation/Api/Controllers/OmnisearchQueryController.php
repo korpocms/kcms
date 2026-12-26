@@ -26,6 +26,7 @@ use Kcms\Features\Omnisearch\Domain\PublicApi\QuerySort;
 use Kcms\Features\Omnisearch\Domain\PublicApi\QueryUnknownFilter;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultDetail;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultKind;
+use Kcms\Features\Omnisearch\Domain\PublicApi\ResultTargetType;
 use Kcms\Features\Omnisearch\Domain\PublicApi\ResultView;
 use Kcms\Features\Omnisearch\Presentation\Api\Models\HydrateOmnisearchRequestFailure;
 use Kcms\Features\Omnisearch\Presentation\Api\Models\OmnisearchAnswer;
@@ -90,6 +91,7 @@ final readonly class OmnisearchQueryController implements OperationHandler
                     array_map(static fn (ResultView $result): OmnisearchResult => new OmnisearchResult(...self::result($result)), $kind->results),
                     $kind->total,
                     $kind->isUnavailable,
+                    ResultTargetType::Directory === $kind->scope?->type ? $kind->scope->id : null,
                 ),
                 $answer->kinds,
             ),

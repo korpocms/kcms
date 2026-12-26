@@ -75,13 +75,14 @@ final readonly class FileSearch
             return SearchFilesFailure::DatabaseFailed;
         }
         $tree = ReadableTree::build($directories, $principal, $isManager);
+        $folderId = self::folderOf($criteria, $tree);
         $people = null;
         $search = $this->nodeSearch($criteria, $tree, $isManager, $people);
         if ($search instanceof SearchFilesFailure) {
             return $search;
         }
         if ($search->matchesNothing()) {
-            return new FileSearchResult([], 0);
+            return new FileSearchResult([], 0, $folderId);
         }
         $terms = self::terms($criteria);
 
@@ -101,7 +102,7 @@ final readonly class FileSearch
             }
             $hits = $this->hits($page->nodes, $terms, [], $tree, $people);
 
-            return $hits instanceof SearchFilesFailure ? $hits : new FileSearchResult($hits, $page->total);
+            return $hits instanceof SearchFilesFailure ? $hits : new FileSearchResult($hits, $page->total, $folderId);
         }
 
         $page = $this->store->searchNodes($search, new NodeOrder(), 0, self::SCORED_ROWS);
@@ -126,7 +127,21 @@ final readonly class FileSearch
         }
         usort($hits, static fn (FileSearchHit $a, FileSearchHit $b): int => $a->score->compare($b->score) ?: strcmp($a->node->id, $b->node->id));
 
-        return new FileSearchResult(array_slice($hits, max(0, $criteria->offset), max(0, $criteria->limit)), $total);
+        return new FileSearchResult(array_slice($hits, max(0, $criteria->offset), max(0, $criteria->limit)), $total, $folderId);
+    }
+
+    /**
+     * The one readable folder the criteria name: a single folder filter
+     * with a single value that names exactly one folder; otherwise null.
+     */
+    private static function folderOf(FileCriteria $criteria, ReadableTree $tree): ?string
+    {
+        if (1 !== count($criteria->folders) || $criteria->folders[0]->negated || 1 !== count($criteria->folders[0]->values)) {
+            return null;
+        }
+        $ids = $tree->idsOfFolder($criteria->folders[0]->values[0]);
+
+        return 1 === count($ids) ? $ids[0] : null;
     }
 
     /**

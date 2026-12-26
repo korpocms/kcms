@@ -8,7 +8,7 @@ import {
 import { validateLogSearch } from "../../features/activity/presentation/entry/log-search";
 import { validateHealthSearch } from "../../features/system/presentation/entry/health-search";
 import { returnAddress } from "./addresses";
-import { validateFilesSearch, validateQuerySearch } from "./query-search";
+import { validateQuerySearch } from "./query-search";
 import type { ColorSchemeStore } from "./color-scheme";
 import { ChargenRoute } from "./chargen-route";
 import { CircularsRoute } from "./circulars-route";
@@ -302,7 +302,7 @@ const circularsRoute = createRoute({
 const filesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/dateiablage",
-  validateSearch: validateFilesSearch,
+  validateSearch: validateQuerySearch,
   component: FilesRoute,
 });
 

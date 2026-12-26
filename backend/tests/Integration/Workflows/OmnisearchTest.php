@@ -41,7 +41,7 @@ use Psr\Log\NullLogger;
  * @coversNothing
  *
  * @phpstan-type Result array{kind: string, title: string, details: list<array{type: string, value: string, highlights: list<list<int>>}>, highlights: list<list<int>>, score: float|int, target: array<string, null|string>, guessed: bool}
- * @phpstan-type Answer array{best: null|Result, kinds: list<array{kind: string, results: list<Result>, total: int, isUnavailable: bool}>, related: list<Result>}
+ * @phpstan-type Answer array{best: null|Result, kinds: list<array{kind: string, results: list<Result>, total: int, isUnavailable: bool, directoryId: null|string}>, related: list<Result>}
  */
 final class OmnisearchTest extends DatabaseTestCase
 {
@@ -151,7 +151,7 @@ final class OmnisearchTest extends DatabaseTestCase
 
         $kinds = array_column($body['kinds'], null, 'kind');
         self::assertSame('Paula Omniweber', $body['best']['title'] ?? null);
-        self::assertSame(['kind' => 'charge', 'results' => [], 'total' => 0, 'isUnavailable' => false], $kinds['charge']);
+        self::assertSame(['kind' => 'charge', 'results' => [], 'total' => 0, 'isUnavailable' => false, 'directoryId' => null], $kinds['charge']);
         self::assertSame(0, $kinds['semester']['total']);
         self::assertSame([], $body['related']);
     }

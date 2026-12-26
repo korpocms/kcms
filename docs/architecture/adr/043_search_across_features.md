@@ -111,7 +111,10 @@ views.
     their kinds with criteria (ADR 042) translated into the feature's
     own types: members; semesters; Chargen und Ämter; files and
     folders. They return the matching records with a score and the
-    total count (ADR 044).
+    total count (ADR 044). Files also return the folder a folder
+    filter names when it names exactly one readable folder; the
+    answer passes it on as `directoryId`, so the link to every result
+    opens that folder directly.
 -   These methods check permissions like the feature's lists do. Hidden
     records are left out and not counted (ADR 039).
 -   Each feature exposes its method for its views as an operation,
@@ -253,6 +256,11 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-27              Answer the folder a     Project stakeholders
+                          folder filter names,
+                          for the link to every
+                          file result
+
   2026-12-23              Name the feature        Project stakeholders
                           `Omnisearch` and the
                           operation

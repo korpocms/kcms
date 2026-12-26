@@ -199,6 +199,7 @@ final class FilesFacade implements GroupGrants
                 $hit->highlights,
             ), $result->hits),
             $result->total,
+            $result->folderId,
         );
     }
 

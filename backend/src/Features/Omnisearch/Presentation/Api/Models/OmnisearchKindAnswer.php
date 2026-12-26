@@ -19,6 +19,7 @@ final readonly class OmnisearchKindAnswer implements \JsonSerializable
         public array $results,
         public int $total,
         public bool $isUnavailable,
+        public ?string $directoryId,
     ) {}
 
     public function jsonSerialize(): \stdClass
@@ -28,6 +29,7 @@ final readonly class OmnisearchKindAnswer implements \JsonSerializable
         $data->results = $this->results;
         $data->total = $this->total;
         $data->isUnavailable = $this->isUnavailable;
+        $data->directoryId = $this->directoryId;
 
         return $data;
     }

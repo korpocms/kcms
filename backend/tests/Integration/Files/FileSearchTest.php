@@ -171,6 +171,26 @@ final class FileSearchTest extends DatabaseTestCase
         self::assertSame([], $this->names($this->member([self::BURSCH])->search(new FileQuery(folders: [new FileFilter([$vorstand.'/Kasse'])]))));
     }
 
+    public function testAFolderFilterNamesItsFolderWhenItNamesOne(): void
+    {
+        $manager = $this->manager();
+        $vorstand = 'Vorstand '.$this->token;
+
+        $page = $manager->search(new FileQuery(folders: [new FileFilter([$vorstand])], sort: FileSortField::Name));
+        self::assertInstanceOf(FilePage::class, $page);
+        $kasse = array_values(array_filter($page->entries, static fn (FileHit $hit): bool => 'Kasse' === $hit->name))[0] ?? null;
+        self::assertNotNull($kasse);
+        self::assertSame($kasse->directoryId, $page->folderId, 'The folder the hits lie below.');
+
+        $several = $manager->search(new FileQuery([$this->token], folders: [new FileFilter(['Protokolle'])]));
+        self::assertInstanceOf(FilePage::class, $several);
+        self::assertNull($several->folderId, 'A name of several folders names none.');
+
+        $unreadable = $this->member([self::BURSCH])->search(new FileQuery(folders: [new FileFilter([$vorstand.'/Kasse'])]));
+        self::assertInstanceOf(FilePage::class, $unreadable);
+        self::assertNull($unreadable->folderId, 'A folder Bursch may not read stays unnamed.');
+    }
+
     public function testPeopleFilterWhoUploadedAndWhoChangedLast(): void
     {
         $manager = $this->manager();
@@ -270,7 +290,8 @@ final class FileSearchTest extends DatabaseTestCase
 
         self::assertInstanceOf(FileSearchResult::class, $all);
         self::assertSame(['Haushalt.xlsx'], array_map(static fn (FileSearchHit $hit): string => $hit->node->name->value(), $all->hits));
-        self::assertEquals(new FileSearchResult([], 0), $newestOnly, 'The four newer nodes below Vorstand fill the cap.');
+        self::assertInstanceOf(FileSearchResult::class, $newestOnly);
+        self::assertSame([0, []], [$newestOnly->total, $newestOnly->hits], 'The four newer nodes below Vorstand fill the cap.');
     }
 
     public function testPagesShareOneTotal(): void

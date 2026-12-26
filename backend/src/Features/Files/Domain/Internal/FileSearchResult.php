@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Kcms\Features\Files\Domain\Internal;
 
 /**
- * A page of what a search of files found, and how many it found in all.
+ * A page of what a search of files found, how many it found in all, and
+ * the one folder the criteria name, if they name exactly one.
  */
 final readonly class FileSearchResult
 {
@@ -15,5 +16,6 @@ final readonly class FileSearchResult
     public function __construct(
         public array $hits,
         public int $total,
+        public ?string $folderId = null,
     ) {}
 }

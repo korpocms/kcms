@@ -39,8 +39,10 @@ const NO_TARGET: ResultTarget = {
 
 const LINKS: OmniboxLinks = {
   result: (target) => `/${target.type}/${target.id ?? target.semesterId}`,
-  all: (kind, query) =>
-    kind === "semester" ? null : `/all/${kind}?q=${query}`,
+  all: (kind, query, directoryId) =>
+    kind === "semester"
+      ? null
+      : `/all/${kind}${directoryId === null ? "" : `/${directoryId}`}?q=${query}`,
 };
 
 const KEYWORDS = keywordsFor(GLOBAL_SCOPE);
@@ -244,16 +246,30 @@ describe("resultGroups", () => {
             results: [HANS, DOMENIK],
             total: 7,
             isUnavailable: false,
+            directoryId: null,
           },
           {
             kind: "charge",
             results: [charge("s-1", "Senior WS 2025/26")],
             total: 1,
             isUnavailable: false,
+            directoryId: null,
           },
           // Hidden by permissions: empty, so no group.
-          { kind: "semester", results: [], total: 0, isUnavailable: false },
-          { kind: "file", results: [], total: 0, isUnavailable: true },
+          {
+            kind: "semester",
+            results: [],
+            total: 0,
+            isUnavailable: false,
+            directoryId: null,
+          },
+          {
+            kind: "file",
+            results: [],
+            total: 0,
+            isUnavailable: true,
+            directoryId: "d-1",
+          },
         ],
         related: [charge("s-1", "Senior WS 2025/26")],
       },
@@ -275,7 +291,11 @@ describe("resultGroups", () => {
     expect(charges).toMatchObject({
       allHref: "/all/charge?q=Weber typ:charge",
     });
-    expect(files).toMatchObject({ items: [], isUnavailable: true });
+    expect(files).toMatchObject({
+      items: [],
+      isUnavailable: true,
+      allHref: "/all/file/d-1?q=Weber",
+    });
   });
 
   it("marks a guessed result, the best one too, and keeps detail highlights", () => {
@@ -294,6 +314,7 @@ describe("resultGroups", () => {
             results: [HANS, guessed],
             total: 2,
             isUnavailable: false,
+            directoryId: null,
           },
         ],
         related: [],

@@ -89,13 +89,15 @@ export type OmnisearchResult = {
 /**
  * The results of one kind: the best few, the number of all, and whether
  * the kind could not be searched right now. A kind the caller may not see
- * comes back empty, like one without results.
+ * comes back empty, like one without results. directoryId is the folder
+ * all results lie in when the query's ordner: names exactly one.
  */
 export type KindResults = {
   readonly kind: OmnisearchKind;
   readonly results: readonly OmnisearchResult[];
   readonly total: number;
   readonly isUnavailable: boolean;
+  readonly directoryId: string | null;
 };
 
 /**

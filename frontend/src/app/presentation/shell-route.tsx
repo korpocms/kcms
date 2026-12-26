@@ -86,7 +86,8 @@ export function ShellRoute(): ReactElement {
             {...search}
             links={{
               result: (target) => resultHref(target, user),
-              all: (kind, query) => searchViewHref(kind, query, user),
+              all: (kind, query, directoryId) =>
+                searchViewHref(kind, query, user, directoryId),
             }}
           />
         }

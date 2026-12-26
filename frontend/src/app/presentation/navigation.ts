@@ -1,7 +1,4 @@
-import {
-  keywordValuesIn,
-  withKeyword,
-} from "../../core/search-query/public-api/search-query";
+import { withKeyword } from "../../core/search-query/public-api/search-query";
 import { glyphs } from "../../design-system/icons/glyphs.ts";
 import type {
   OmnisearchKind,
@@ -200,6 +197,7 @@ export function searchViewHref(
   kind: OmnisearchKind,
   query: string,
   user: NavigationUser,
+  directoryId: string | null = null,
 ): string | null {
   const search = query === "" ? "" : `?q=${encodeURIComponent(query)}`;
   switch (kind) {
@@ -215,7 +213,7 @@ export function searchViewHref(
     case "office":
       return chargenHref(query);
     case "file":
-      return filesSearchHref(query);
+      return filesSearchHref(query, directoryId);
   }
 }
 
@@ -368,16 +366,14 @@ export function appNavigation(
 }
 
 /**
- * The Dateiablage for a query of the global search: a folder its ordner:
- * names opens there, with the rest of the query, since the Dateiablage
- * always searches the open folder.
+ * The Dateiablage for a query of the global search: the folder its ordner:
+ * names, as the search answered it, or the top, with the rest of the
+ * query, since the Dateiablage always searches the open folder.
  */
-export function filesSearchHref(query: string): string {
-  const [folder] = keywordValuesIn(query, "folder");
+export function filesSearchHref(
+  query: string,
+  directoryId: string | null,
+): string {
   const rest = withKeyword(query, "folder", null).trim();
-  const search = new URLSearchParams({
-    ...(folder === undefined ? {} : { ordner: folder }),
-    ...(rest === "" ? {} : { q: rest }),
-  }).toString();
-  return `/app/dateiablage${search === "" ? "" : `?${search}`}`;
+  return `${filesHref(directoryId)}${rest === "" ? "" : `?q=${encodeURIComponent(rest)}`}`;
 }

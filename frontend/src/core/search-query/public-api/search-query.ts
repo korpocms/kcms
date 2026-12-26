@@ -1,9 +1,7 @@
 import type * as Catalogue from "../internal/catalogue";
 import { criteriaFor as criteriaOf } from "../internal/criteria";
 import * as Model from "../internal/model";
-import { keywordBySpelling } from "../internal/catalogue";
 import { parseQuery as parse } from "../internal/parser";
-import { tokenize } from "../internal/tokenizer";
 import {
   withKeyword as write,
   withSort as writeSort,
@@ -123,25 +121,5 @@ export function isGlobalKind(kind: Kind): kind is GlobalKind {
 export function hasKeyword(query: ParsedQuery, keyword: KeywordName): boolean {
   return query.tokens.some(
     (token) => token.type === "keyword" && token.keyword === keyword,
-  );
-}
-
-/**
- * The values a query gives a keyword, as written and without quotes,
- * leaving out excluded and empty ones, such as "Vorstand/Protokolle" for
- * ordner:"Vorstand/Protokolle". It reads the text alone, without a scope.
- */
-export function keywordValuesIn(
-  text: string,
-  keyword: KeywordName,
-): readonly string[] {
-  return tokenize(text).flatMap((lexeme) =>
-    lexeme.type === "word" &&
-    !lexeme.negated &&
-    lexeme.colon !== undefined &&
-    lexeme.colon.value.trim() !== "" &&
-    keywordBySpelling(lexeme.colon.name)?.spec.name === keyword
-      ? [lexeme.colon.value]
-      : [],
   );
 }

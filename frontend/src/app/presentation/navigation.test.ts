@@ -143,11 +143,10 @@ describe("globalSearchHrefOver", () => {
 });
 
 describe("filesSearchHref", () => {
-  it("opens the folder ordner: names, with the rest as the query", () => {
-    expect(filesSearchHref('Protokoll ordner:"Vorstand/Protokolle"')).toBe(
-      "/app/dateiablage?ordner=Vorstand%2FProtokolle&q=Protokoll",
-    );
-    expect(filesSearchHref("Protokoll")).toBe("/app/dateiablage?q=Protokoll");
-    expect(filesSearchHref("")).toBe("/app/dateiablage");
+  it("opens the folder the search named, with the rest as the query", () => {
+    expect(
+      filesSearchHref('Protokoll ordner:"Vorstand/Protokolle"', "d1"),
+    ).toBe("/app/dateiablage/d1?q=Protokoll");
+    expect(filesSearchHref("ordner:Protokolle", null)).toBe("/app/dateiablage");
   });
 });
