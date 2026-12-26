@@ -108,14 +108,12 @@ Option 3.
     backend and the frontend alike, is an application-level question
     and is decided separately; until then each feature names its own
     filters.
--   The photos are the first user: the photo overview, the album, and
-    the event search of the upload panel. Their filters are held by the
-    page, not yet in the address, so Back and links do not keep them
-    until the adapter below exists.
--   "Personen" is the second user and the first with its filter in the
-    query: a status the menu can show is a tag instead of text, through
-    `tagSplit` below. The other pages, the member administration among
-    them, keep their current search.
+-   Pages that search keep their filters in the query and the address
+    through the adapter below, so Back and links keep them: the photo
+    overview and "Personen".
+-   The album's Sichtbarkeit and "Hochgeladen von" and the upload
+    panel's semester stay held by the page: they narrow one album or
+    one upload, not a search worth keeping in the address.
 
 ### The tags in the design system
 
@@ -127,7 +125,8 @@ its filter menu, and the component does the rest.
     from its default is a filter that applies and shows as a tag with
     the section's title and the chosen options, such as "Semester: WS
     2026/27". A page builds no tags, so the menu, the tags, and the
-    count on "Filter (n)" cannot disagree.
+    count on "Filter (n)" cannot disagree. An option's count, such as
+    "Fux (5)", shows in the menu, not in the tag.
 -   **Filters are multi sections, ways of showing are single
     sections:** grouping and order show no tag; they count on the
     filter button like every changed section.
@@ -135,15 +134,22 @@ its filter menu, and the component does the rest.
     panel below it; × returns the section to its default, and so does
     Backspace at the start of an empty query for the last tag.
 -   **Layout:** tags sit inside the search field before the query, or
-    after the summary when there is no search. Where the component is
+    after the result when there is no search. Each tag is drawn once. Where the component is
     narrower than the narrow content width, such as on a phone or in a
     side panel, they take a row of their own below, so they are never
     cut short. The component measures its own width, not the screen's.
 -   **Labels:** the page gives the labels of the tag's buttons, such as
     "Semester ändern" and "Filter Semester entfernen".
--   **Suggestions:** while the field has the focus and a query, the page
-    may offer suggestions below it, such as semesters and events to
-    filter by. The arrow keys move through them, Enter or a press
+-   **Result:** the page may give a result, such as "12 von 48 Fotos",
+    with a link onward, such as to the global search; it shows on a line
+    below the search. When nothing matched while a filter applies, the
+    result offers the filter's reset.
+-   **Done typing:** Enter without a chosen suggestion and leaving the
+    field tell the page the user is done typing, so a filter typed last
+    becomes a tag.
+-   **Suggestions:** while the field has the focus, the page may offer
+    suggestions below it, such as the keywords on an empty field, or
+    semesters and events to filter by while the user types. The arrow keys move through them, Enter or a press
     chooses one, and the page applies it, usually as a filter that then
     shows as a tag. The field is then a combobox for assistive
     technology.
@@ -161,50 +167,52 @@ The fixed folder chip of the file explorer becomes an ordinary
 
 ### The adapter in the core
 
-`core/search-query` gets one public hook for views:
+`core/search-query` has one public hook for views, `useQuerySearch`:
 
 ```ts
-useQuerySearch({
-  view: "photo",              // which keywords the catalogue allows
-  text: address.q,            // the query in the address
-  onText: writeAddress,       // after a change, typed or by a tag
-  values: { semester, by },   // value sources from the page's data
-  menu: ["visibility", "by", "sort"], // sections of the filter menu
-})
-// → { search, tags, filter, criteria, matches }
+const query = useQuerySearch({
+  view: "photos",                  // which keywords the catalogue allows
+  text: address.q,                 // the query in the address
+  onText: writeAddress,            // "typing" or "control"
+  filters: [                       // the keywords that become tags
+    { keyword: "semester", offers: "every", values: semesters },
+    { keyword: "event", offers: "chosen", values: events },
+  ],
+});
+// → { parsed, settled, text, search, sections, choice, write, reset }
 ```
 
--   It parses the text, turns each complete filter into a tag with the
-    labels of its keyword and value, and leaves the rest as free text
-    with marks. A filter still being typed stays text until a space,
-    Enter, leaving the field, or a pick from the suggestions completes
-    it.
--   It builds the filter menu from the same keywords and values, so the
-    menu, the tags, and the count on "Filter (n)" are three views of one
-    query. A filter the menu cannot express, such as `-status:Fux`,
-    shows only as a tag.
--   A tag change or removal replaces or removes that filter in the text
-    with the serializer, leaving the rest as typed.
--   `criteria` are the criteria of ADR 042 for the view's kind, for a
-    request. `matches(item, fields)` applies them to a list the page
-    already holds, such as the photos of an album, with one accessor per
-    filter: `{ semester: (photo) => photo.day }`.
--   Like `QueryMarkData` today, the hook returns data in the shape of
-    the design system's props without importing the design system.
+-   **Tags:** every filter of the given keywords leaves the field's text
+    and shows as a tag; the address keeps the whole query. A filter at
+    the very end stays text while it is typed, until a space, Enter,
+    leaving the field (`search.onCommit`), or a pick from the
+    suggestions completes it.
+-   **Menu:** `sections` are the menu's sections for the same keywords,
+    so the menu, the tags, and the count on "Filter (n)" are three views
+    of one query. `offers: "every"` lists every value and means all
+    without a filter, such as statuses; `offers: "chosen"` lists only
+    the values picked from the suggestions and means none without a
+    filter, such as events. A filter the menu cannot show, such as
+    `-status:Fux` or an unknown value, is one option with its text, so
+    its tag reads "Status: -status:Fux"; choosing values replaces it,
+    and its × removes it.
+-   **Suggestions:** on an empty field the keywords, such as `status:`,
+    which a pick types; after a keyword, its values; otherwise the
+    values that contain every word typed, such as the event for
+    "weihnacht 2021". A pick adds the value as a tag.
+-   **Filtering:** `settled` is the query once typing pauses; pages send
+    its criteria (ADR 042) or, like the photos, filter a list they hold
+    by its groups. `choice(keyword)` says what a keyword chooses, such
+    as for the upload panel's prefill.
+-   **Words:** the hook knows no UI text. Sections come without titles
+    and suggestions without details; the view adds them, and the shared
+    words of every bar, such as "Filter" or "⌘F", come from
+    `core/i18n`'s `searchLabels`.
+-   Like `QueryMarkData`, the hook returns data in the shape of the
+    design system's props without importing the design system.
 
 A page then only names its view, passes its values, writes the address,
-and filters with `criteria` or `matches`.
-
-The first piece of it exists as `tagSplit(query, keywords, isTyping)`
-in `core/search-query`: it leaves the filters of the given keywords out
-of the field's text and shifts the marks, and its `join` puts them back
-in front of a new text from the field, so the address keeps the whole
-query. A filter at the very end stays text while it is typed, until a
-space. The page still builds the menu and decides which keywords are
-tags: "Personen" passes `status` only while the menu can show the
-status. A filter the menu cannot show, such as `-status:Fux`, stays
-text, and its section shows as a tag "Benutzerdefiniert" whose ×
-removes it.
+and filters with the settled query.
 
 ### Rollout
 
@@ -257,3 +265,6 @@ while the language stays in one module that the global search shares.
     in list pages and side panels.
 -   2026-12-26: "Personen" uses the bar, with its status as a tag
     through `tagSplit`, the first piece of the adapter.
+-   2026-12-26: The adapter `useQuerySearch` exists; the photo overview
+    and "Personen" use it. Added the result line, done typing, keyword
+    suggestions, and counts that stay out of tags.
