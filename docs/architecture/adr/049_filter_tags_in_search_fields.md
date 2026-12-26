@@ -314,6 +314,8 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Suggestions stand under headings that say what a pick
     does and never show the shorthand; an empty field suggests values,
     not keywords.
+-   2026-12-26: A keyword without a value filters nothing and stays
+    text; it is no part that does not apply.
 -   2026-12-26: In a view, any word of letters before a colon that is no
     keyword is a part that does not apply; its tag offers every keyword
     of the view.

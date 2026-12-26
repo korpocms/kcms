@@ -127,16 +127,23 @@ describe("withoutTypedTail", () => {
 describe("problemsOf", () => {
   const problems = (text: string, write = vi.fn()) => {
     const query = parsed(text);
-    return problemsOf(query, query.problems, "members", [STATUS], write);
+    return problemsOf(
+      query,
+      [...query.problems, ...unknownValues(query, [STATUS])],
+      "members",
+      [STATUS],
+      write,
+    );
   };
 
-  it("offers the filter's values for a missing value", () => {
+  it("offers the filter's values for a value it does not know", () => {
     const write = vi.fn();
-    const [problem] = problems("Weber status:", write);
+    const [problem] = problems("Weber status:Fuxx", write);
     expect(problem).toMatchObject({
-      part: "status:",
-      code: "missingValue",
+      part: "status:Fuxx",
+      code: "unknownValue",
       keyword: "status",
+      name: "status",
       offers: "values",
     });
     expect(problem?.fixes.map((fix) => fix.label)).toEqual([
@@ -146,6 +153,11 @@ describe("problemsOf", () => {
     ]);
     problem?.fixes[0]?.onSelect();
     expect(write).toHaveBeenCalledWith("Weber status:Fux");
+  });
+
+  it("finds no problem in an empty filter, which filters nothing", () => {
+    expect(problems("Weber status:")).toEqual([]);
+    expect(choiceOf(parsed("status:"), STATUS)).toEqual({ kind: "none" });
   });
 
   it("offers the view's keywords for a keyword it lacks", () => {
@@ -169,7 +181,7 @@ describe("problemsOf", () => {
 
   it("removes the part with the spaces after it", () => {
     const write = vi.fn();
-    problems("status: Weber", write)[0]?.onRemove?.();
+    problems("status:Fuxx Weber", write)[0]?.onRemove?.();
     expect(write).toHaveBeenCalledWith("Weber");
   });
 });

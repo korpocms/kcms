@@ -464,8 +464,8 @@ const QUERY_LABELS: SearchFilterQueryLabels = {
   problems: {
     text: (problem) => {
       switch (problem.code) {
-        case "missingValue":
-          return `Hinter ${problem.keyword}: fehlt ein Wert.`;
+        case "unknownValue":
+          return `${problem.keyword}: kennt „${problem.value}“ nicht.`;
         case "notAllowedInView":
           return `${problem.keyword}: gibt es auf dieser Seite nicht.`;
         case "unknownKeyword":
@@ -510,37 +510,10 @@ function problem(
 }
 
 /**
- * A filter without its value does not apply: a red tag, and below the
- * field a line that says what is wrong. The tag opens the filter's own
- * section, the statuses, so a pick replaces it.
+ * A value the list does not know does not apply: a red tag, and below
+ * the field a line that says what is wrong. The tag opens the filter's
+ * own section, the statuses, so a pick replaces it.
  */
-export const ProblemMissingValue: Story = {
-  args: {
-    search: {
-      ...MEMBER_SEARCH,
-      query: "",
-      problems: [problem("status:", "missingValue", "values", [], "status")],
-      queryLabels: QUERY_LABELS,
-    },
-    result: { text: "27 Mitglieder" },
-  },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getAllByText("Hinter status: fehlt ein Wert.").length,
-    ).toBeGreaterThan(0);
-    const [chip] = canvas.getAllByRole("button", {
-      name: "status:, status: korrigieren",
-    });
-    await userEvent.click(chip as HTMLElement);
-    await expect(
-      await screen.findByRole("checkbox", { name: "Fux (8)" }),
-    ).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  },
-};
-
-/** A value the list does not know: the tag opens the statuses too. */
 export const ProblemUnknownValue: Story = {
   args: {
     search: {
@@ -552,6 +525,20 @@ export const ProblemUnknownValue: Story = {
       queryLabels: QUERY_LABELS,
     },
     result: { text: "2 Mitglieder" },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByText("status: kennt „Fuxx“ nicht.").length,
+    ).toBeGreaterThan(0);
+    const [chip] = canvas.getAllByRole("button", {
+      name: "status:Fuxx, status:Fuxx korrigieren",
+    });
+    await userEvent.click(chip as HTMLElement);
+    await expect(
+      await screen.findByRole("checkbox", { name: "Fux (8)" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 

@@ -10,7 +10,6 @@ export type ResultKind = "member" | "semester" | "charge" | "office" | "file";
  */
 export type QueryProblemCode =
   | "unknownKeyword"
-  | "missingValue"
   | "unknownType"
   | "invalidYesNo"
   | "invalidDate"

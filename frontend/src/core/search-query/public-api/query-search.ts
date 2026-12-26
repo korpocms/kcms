@@ -368,7 +368,11 @@ export function choiceOf<Glyph>(
   filter: QueryFilter<Glyph>,
 ): QueryChoice {
   const tokens = query.tokens.flatMap((token) =>
-    token.type === "keyword" && token.keyword === filter.keyword ? [token] : [],
+    token.type === "keyword" &&
+    token.keyword === filter.keyword &&
+    token.value !== ""
+      ? [token]
+      : [],
   );
   if (tokens.length === 0) {
     return { kind: "none" };
@@ -592,7 +596,6 @@ function fixes(offers: Fixes["offers"], list: Fixes["list"]): Fixes {
 
 /** Value problems: the value is missing or not one the keyword takes. */
 const VALUE_PROBLEMS: readonly ViewProblem["code"][] = [
-  "missingValue",
   "unknownValue",
   "unknownType",
   "invalidYesNo",

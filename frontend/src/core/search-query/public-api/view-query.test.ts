@@ -25,9 +25,10 @@ describe("queryMarks", () => {
   });
 
   it("puts problems first, so they win where marks overlap", () => {
-    expect(queryMarks(parsed("status:"))).toEqual([
-      { start: 0, end: 7, kind: "problem" },
-      { start: 0, end: 7, kind: "keyword" },
+    expect(queryMarks(parsed("sort:alter"))).toEqual([
+      { start: 0, end: 10, kind: "problem" },
+      { start: 0, end: 5, kind: "keyword" },
+      { start: 5, end: 10, kind: "value" },
     ]);
   });
 });

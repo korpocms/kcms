@@ -257,15 +257,17 @@ function classify(
     });
     return { token: base, part: "invalid" };
   };
+  // A keyword without a value filters nothing, as on GitHub: status:
+  // alone means every status.
+  if (value.trim() === "") {
+    return { token: base, part: "invalid" };
+  }
   if (scope.kind === "view" && !scope.allowed.includes(spec.name)) {
     problems.add(base, "notAllowedInView", {
       keyword: spec.name,
       kinds: scope.types,
     });
     return { token: base, part: "invalid" };
-  }
-  if (value.trim() === "") {
-    return invalid("missingValue");
   }
   const kinds = spec.kinds;
   switch (spec.value) {

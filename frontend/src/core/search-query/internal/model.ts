@@ -159,8 +159,6 @@ export type Token = {
 export type ProblemCode =
   /** A word before a colon is close to a keyword, such as mitlgied:. */
   | "unknownKeyword"
-  /** A keyword without a value, such as mitglied: alone. */
-  | "missingValue"
   /** typ: with a value that is no type, such as typ:foo. */
   | "unknownType"
   /** discharged: with a value other than yes or no. */

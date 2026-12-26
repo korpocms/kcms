@@ -195,7 +195,6 @@ describe("detailText", () => {
 describe("omniboxProblem", () => {
   const CODES: readonly QueryProblemCode[] = [
     "unknownKeyword",
-    "missingValue",
     "unknownType",
     "invalidYesNo",
     "invalidDate",

@@ -53,8 +53,6 @@ function problemText(problem: SearchProblem): string {
   const keyword = `${problem.keyword}:`;
   const value = `„${problem.value}“`;
   switch (problem.code) {
-    case "missingValue":
-      return `Hinter ${keyword} fehlt ein Wert.`;
     case "unknownValue":
       return `${keyword} kennt ${value} nicht.`;
     case "unknownType":

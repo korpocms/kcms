@@ -543,7 +543,6 @@ examples("Invalid Queries and Phrases", [
   {
     query: "mitglied:",
     kinds: ALL,
-    problems: [{ code: "missingValue", part: "mitglied:" }],
   },
   {
     query: "typ:foo",
@@ -614,7 +613,6 @@ examples("File Format", [
   {
     query: "format:",
     kinds: ALL,
-    problems: [{ code: "missingValue", part: "format:" }],
   },
 ]);
 

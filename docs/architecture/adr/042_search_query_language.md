@@ -113,7 +113,8 @@ Option 3.
 -   **The parser** turns a query string into a parsed query: the
     criteria per kind, plus problems with their position in the string
     and a suggested fix, such as an unknown keyword close to a known
-    one. Keywords ignore case and accents.
+    one. Keywords ignore case and accents. A keyword without a value,
+    such as `status:` alone, filters nothing, as on GitHub.
 -   **The serializer** writes a parsed query back to a string and lets a
     control replace or remove its own keyword in place, leaving the rest
     of the user's text untouched.
@@ -241,6 +242,10 @@ None at the moment.
   -----------------------------------------------------------------------
   Date                    Change                  Author
   ----------------------- ----------------------- -----------------------
+  2026-12-26              A keyword without a     Project stakeholders
+                          value filters nothing,
+                          as on GitHub
+
   2026-12-26              Add local sort fields   Project stakeholders
                           for the people page
 

@@ -81,8 +81,6 @@ export const omnisearchMessages = defineCatalog({
       "Ein Filter passt zu keiner der gesuchten Arten. Wähle mit typ: eine Art, die ihn kennt.",
     problems: {
       unknownKeyword: (parts) => `Unbekanntes Stichwort „${parts.keyword}“`,
-      missingValue: (parts) =>
-        `Hinter „${parts.keyword}“ fehlt ein Wert, zum Beispiel ${parts.keyword}Weber.`,
       unknownType: (parts) =>
         `„${parts.value}“ ist keine Art. typ: kennt mitglied, semester, position, charge, amt und datei.`,
       invalidYesNo: (parts) => `„${parts.keyword}“ erwartet ja oder nein.`,

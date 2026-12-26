@@ -357,9 +357,11 @@ Closing the global search removes `suche` from the URL.
 Only what is clearly meant as a keyword can be invalid; everything else
 is searched as text, even if that finds nothing.
 
-- A known keyword with a wrong or missing value is invalid and says
-  what it expects: `mitglied:` alone, `typ:foo`,
-  `dechargiert:vielleicht`, `nach:01-12-2025`.
+- A known keyword with a wrong value is invalid and says what it
+  expects: `typ:foo`, `dechargiert:vielleicht`, `nach:01-12-2025`.
+- A known keyword without a value, such as `status:` alone, filters
+  nothing, as on GitHub: it means every status, is no problem, and
+  stays text in the field until a value follows.
 - An unknown keyword close to a known one is invalid and offers the
   fix: `mitlgied:Weber` → "Meinten Sie mitglied:?".
 - A filter the chosen type does not understand says so: "Dateien kennen
@@ -381,11 +383,11 @@ out, so it never reads as a filter that applies. The rest of the query
 still searches.
 
 Below the field one line says what is wrong with each part, such as
-"Hinter status: fehlt ein Wert." or "status: kennt „Fuxx“ nicht.". A
+"status: kennt „Fuxx“ nicht." or "Unbekannter Filter gi:". A
 press on the red tag opens what fixes it, like a press on any tag:
 
-- `status:` alone, or `status:Fuxx`: the same status section the status
-  tag opens; a pick replaces the part.
+- `status:Fuxx`: the same status section the status tag opens; a pick
+  replaces the part.
 - `semester:WS24` on the people page: the filters of this page,
   `status:` and `sort:`.
 - `stauts:Fux`: the corrected spelling, `status:Fux`.
