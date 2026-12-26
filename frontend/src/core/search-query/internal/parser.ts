@@ -256,11 +256,10 @@ function classify(
   if (value.trim() === "") {
     return { token: base, part: "invalid" };
   }
+  // A keyword the view does not offer reads like a typo, so a view never
+  // hints at filters it cannot apply (PRD 011).
   if (scope.kind === "view" && !scope.allowed.includes(spec.name)) {
-    problems.add(base, "notAllowedInView", {
-      keyword: spec.name,
-      kinds: scope.types,
-    });
+    problems.add(base, "unknownKeyword", { keyword: spec.name });
     return { token: base, part: "invalid" };
   }
   const kinds = spec.kinds;

@@ -756,7 +756,7 @@ examples("Views", [
     scope: MEMBERS,
     kinds: ["member"],
     problems: [
-      { code: "notAllowedInView", part: "typ:datei", kinds: ["member"] },
+      { code: "unknownKeyword", part: "typ:datei" },
     ],
     criteria: { kind: "member", groups: [{ words: ["Weber"] }] },
   },
@@ -776,11 +776,7 @@ examples("Views", [
     scope: FILES_IN_VORSTAND,
     kinds: ["file"],
     problems: [
-      {
-        code: "notAllowedInView",
-        part: "ordner:Protokolle",
-        kinds: ["file"],
-      },
+      { code: "unknownKeyword", part: "ordner:Protokolle" },
     ],
     criteria: {
       kind: "file",
@@ -848,7 +844,7 @@ examples("Search in Views: Examples", [
     scope: MEMBERS,
     kinds: ["member"],
     problems: [
-      { code: "notAllowedInView", part: "nach:2025", kinds: ["member"] },
+      { code: "unknownKeyword", part: "nach:2025" },
     ],
   },
   {

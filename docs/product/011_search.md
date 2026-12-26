@@ -377,7 +377,9 @@ is searched as text, even if that finds nothing.
 - Any other word with a colon, such as `12:30` or `Notiz:Kasse`, is
   text in the global search. In a view, whose keywords are few, a word
   of letters before a colon, such as `gi:` or `Notiz:Kasse`, is a
-  keyword it does not know; `12:30` stays text.
+  keyword it does not know; `12:30` stays text. A keyword of the global
+  search that the view does not offer, such as `ordner:` in the
+  Dateiablage, reads the same: "Unbekannter Filter ordner:".
 
 The global search explains each problem below its field. A view does so
 in place, as the next section describes.

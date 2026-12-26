@@ -318,9 +318,9 @@ describe("views", () => {
     ]);
   });
 
-  it("refuse ordner: in the file explorer, which keeps the open folder", () => {
+  it("read ordner: in the file explorer as unknown, keeping the open folder", () => {
     const parsed = parse("ordner:Alt", viewScope("files", "Vorstand"));
-    expect(parsed.problems).toMatchObject([{ code: "notAllowedInView" }]);
+    expect(parsed.problems).toMatchObject([{ code: "unknownKeyword" }]);
     expect(criteriaFor(parsed, "file")[0]?.filters).toEqual([
       { name: "folder", values: ["Vorstand"], negated: false },
     ]);
@@ -359,7 +359,7 @@ describe("views", () => {
 
   it("refuse a type in the other views", () => {
     expect(codes(parse("typ:semester", viewScope("semesters")))).toEqual([
-      "notAllowedInView",
+      "unknownKeyword",
     ]);
   });
 

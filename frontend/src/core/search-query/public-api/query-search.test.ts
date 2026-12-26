@@ -174,7 +174,7 @@ describe("problemsOf", () => {
   it("offers the view's keywords for a keyword it lacks", () => {
     const [problem] = problems("semester:WS24");
     expect(problem).toMatchObject({
-      code: "notAllowedInView",
+      code: "unknownKeyword",
       offers: "keywords",
       name: "semester",
     });
