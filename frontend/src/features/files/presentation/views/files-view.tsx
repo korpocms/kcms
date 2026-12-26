@@ -1171,19 +1171,15 @@ function writeControls(
   }
 }
 
-// "Fertig" stays while selecting, also once the last rows are deleted or
-// moved away, so the selection mode can always be left.
+// "Auswählen" is disabled rather than hidden in an empty folder, so it
+// shows where selecting starts. "Fertig" stays, also once the last rows
+// are deleted or moved away, so the selection mode can always be left.
 function selectionToggle(hasRows: boolean, changes: ChangesProps): ReactNode {
-  switch (changes.state.isSelecting) {
+  switch (hasRows) {
     case true:
-      return <SelectionToggle {...changes} />;
+      return <SelectionToggle {...changes} startState="enabled" />;
     case false:
-      switch (hasRows) {
-        case false:
-          return null;
-        case true:
-          return <SelectionToggle {...changes} />;
-      }
+      return <SelectionToggle {...changes} startState="disabled" />;
   }
 }
 

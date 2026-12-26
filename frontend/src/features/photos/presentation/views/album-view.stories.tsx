@@ -418,9 +418,9 @@ export const Empty = meta.story({
     },
   },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.queryAllByRole("button", { name: "Auswählen" }),
-    ).toEqual([]);
+    for (const button of canvas.getAllByRole("button", { name: "Auswählen" })) {
+      await expect(button).toBeDisabled();
+    }
   },
 });
 

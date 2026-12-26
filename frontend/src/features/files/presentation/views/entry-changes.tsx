@@ -155,10 +155,12 @@ type Messages = (typeof entryChangesMessages)["de-DE"];
 const CHOICES = { replace: "replace", keepBoth: "keepBoth" } as const;
 
 /**
- * "Auswählen", which turns on the selection mode, or "Fertig", which
- * turns it off and clears the selection.
+ * "Auswählen", which turns on the selection mode, in startState, or
+ * "Fertig", which turns it off and clears the selection.
  */
-export function SelectionToggle(props: ChangesProps): ReactNode {
+export function SelectionToggle(
+  props: ChangesProps & { readonly startState: "enabled" | "disabled" },
+): ReactNode {
   const messages = useMessages(entryChangesMessages).selection;
   switch (props.state.isSelecting) {
     case false:
@@ -166,6 +168,7 @@ export function SelectionToggle(props: ChangesProps): ReactNode {
         <AtomButton
           label={messages.start}
           appearance="secondary"
+          state={props.startState}
           onPress={props.onStartSelecting}
         />
       );

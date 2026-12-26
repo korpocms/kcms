@@ -434,18 +434,16 @@ function startSelecting(
   props: Props,
   messages: Messages,
 ): ReactNode {
-  switch (hasPhotos) {
-    case false:
-      return null;
-    case true:
-      return (
-        <AtomButton
-          label={messages.selection.start}
-          appearance="secondary"
-          onPress={props.onStartSelecting}
-        />
-      );
-  }
+  // Disabled rather than hidden, so an empty album shows where selecting
+  // starts.
+  return (
+    <AtomButton
+      label={messages.selection.start}
+      appearance="secondary"
+      state={enabledIf(hasPhotos)}
+      onPress={props.onStartSelecting}
+    />
+  );
 }
 
 function selectedActions(props: Props, messages: Messages): ReactNode {
@@ -958,4 +956,13 @@ function shown(key: number, message: string): ToastState {
 function dayOf(day: string): Date {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(year, month - 1, date);
+}
+
+function enabledIf(isEnabled: boolean): "enabled" | "disabled" {
+  switch (isEnabled) {
+    case true:
+      return "enabled";
+    case false:
+      return "disabled";
+  }
 }

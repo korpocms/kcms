@@ -434,6 +434,9 @@ export const EmptyFolder = meta.story({
     await expect(
       canvas.getAllByText("Dieser Ordner ist leer")[0],
     ).toBeVisible();
+    for (const button of canvas.getAllByRole("button", { name: "Auswählen" })) {
+      await expect(button).toBeDisabled();
+    }
   },
 });
 
