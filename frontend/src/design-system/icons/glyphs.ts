@@ -27,6 +27,7 @@ import {
   Mail,
   Menu,
   Minus,
+  PanelRight,
   Phone,
   Plus,
   Search,
@@ -94,6 +95,7 @@ export const glyphs: {
   readonly sliders: IconGlyph;
   readonly menu: IconGlyph;
   readonly close: IconGlyph;
+  readonly inspector: IconGlyph;
   readonly clock: IconGlyph;
   readonly folder: IconGlyph;
   readonly document: IconGlyph;
@@ -135,6 +137,7 @@ export const glyphs: {
   sliders: glyph("sliders", SlidersHorizontal),
   menu: glyph("menu", Menu),
   close: glyph("close", X),
+  inspector: glyph("inspector", PanelRight),
   clock: glyph("clock", Clock),
   folder: glyph("folder", Folder),
   document: glyph("document", File),

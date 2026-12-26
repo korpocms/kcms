@@ -129,3 +129,18 @@ export const GlyphOnly: Story = {
     ).toBeVisible();
   },
 };
+
+/** A glyph button that switches a panel on, while it is on. */
+export const Selected: Story = {
+  args: {
+    label: "Infos zum Foto",
+    appearance: "quiet",
+    glyph: glyphs.inspector,
+    isSelected: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("button", { name: "Infos zum Foto" })[0],
+    ).toHaveAttribute("aria-pressed", "true");
+  },
+};

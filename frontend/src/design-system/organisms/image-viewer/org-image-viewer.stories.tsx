@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import {
+  expect,
+  fireEvent,
+  fn,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import { glyphs } from "../../icons/glyphs.ts";
 import { OrgImageViewer } from "./org-image-viewer.tsx";
 
@@ -22,8 +29,6 @@ const meta = {
     isOpen: true,
     title: "Foto 3 von 24",
     details: {
-      showLabel: "Infos einblenden",
-      hideLabel: "Infos ausblenden",
       title: "Infos zum Foto",
       rows: [
         {
@@ -85,25 +90,29 @@ export const First: Story = {
 };
 
 /**
- * The details beside the picture, or below it on a phone, after "Infos
- * einblenden"; hidden at first.
+ * The details beside the picture, or below it on a phone, after the
+ * inspector button; hidden at first.
  */
 export const DetailsShown: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(body.queryAllByText("Hochgeladen von")).toEqual([]);
     for (const button of body.getAllByRole("button", {
-      name: "Infos einblenden",
+      name: "Infos zum Foto",
     })) {
       await waitFor(() => expect(button).toBeVisible());
-      await userEvent.click(button);
+      // The light and the dark copy are stacked, and only the top one
+      // takes a click or the focus; a key pressed on the button reaches
+      // both.
+      fireEvent.keyDown(button, { key: "Enter" });
+      fireEvent.keyUp(button, { key: "Enter" });
+      await waitFor(() =>
+        expect(button).toHaveAttribute("aria-pressed", "true"),
+      );
     }
     await expect(
-      body.getAllByRole("complementary", { name: "Infos zum Foto" }),
+      body.getAllByRole("heading", { name: "Infos zum Foto", level: 2 }),
     ).not.toHaveLength(0);
     await expect(body.getAllByText("Max Muster")).not.toHaveLength(0);
-    await expect(
-      body.getAllByRole("button", { name: "Infos ausblenden" }),
-    ).not.toHaveLength(0);
   },
 };

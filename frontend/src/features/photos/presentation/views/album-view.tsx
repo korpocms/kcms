@@ -939,8 +939,6 @@ function viewerDetails(
   format: Format,
 ): ImageViewerDetails {
   return {
-    showLabel: messages.viewer.showDetails,
-    hideLabel: messages.viewer.hideDetails,
     title: messages.viewer.details,
     rows: [
       ...eventRow(props.state.album, messages, format),

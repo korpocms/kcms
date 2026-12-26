@@ -6,7 +6,9 @@
  * the text around it, such as a date in a muted line, with an icon as
  * trailing to show it opens something, brand for the name of an app or
  * organization that leads to its start page, ending in an ellipsis where
- * it does not fit. A card link needs a positioned card around it.
+ * it does not fit, and glyph for a link shown only as its glyph, as a quiet
+ * square button, such as download in a toolbar. A card link needs a
+ * positioned card around it.
  */
 export type LinkRole =
   | "inline"
@@ -14,4 +16,5 @@ export type LinkRole =
   | "button"
   | "card"
   | "quiet"
-  | "brand";
+  | "brand"
+  | "glyph";

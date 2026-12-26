@@ -33,6 +33,12 @@ export const base = style({
       outlineOffset: vars.focus.offset,
     },
     "&[data-pending]": { cursor: "progress" },
+    '&[aria-pressed="true"]': {
+      backgroundColor: vars.color.selected,
+      color: vars.color.onSelected,
+    },
+    '&[aria-pressed="true"][data-hovered], &[aria-pressed="true"][data-pressed]':
+      { backgroundColor: vars.color.selectedHover },
     // aria-disabled marks a disabled button that stays focusable; React
     // Aria also sets it on a pending button, which keeps its look.
     '&[data-disabled], &[aria-disabled="true"]:not([data-pending])': {

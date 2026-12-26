@@ -24,12 +24,14 @@ import {
   modals,
   overlays,
   title,
+  titleRow,
 } from "./atom-modal.css.ts";
 import type { ModalPresentationRole } from "./roles/modal-presentation-role.ts";
 
 /**
  * A modal over a dimmed page: a title, an optional muted description, the
- * body, and a footer with its actions at the end. While it is open, focus
+ * body, and a footer with its actions at the end. actions, such as
+ * glyph buttons of a viewer, sit at the end of the title's row. While it is open, focus
  * stays inside it. Escape calls onClose, and so does a press outside,
  * except for an alert. The body scrolls on its own, so the title and the
  * footer stay in view. With onSubmit, body and footer form one form:
@@ -41,7 +43,8 @@ export function AtomModal(props: {
   description?: string;
   presentation?: ModalPresentationRole;
   children?: ReactNode;
-  footer: ReactNode;
+  actions?: ReactNode;
+  footer?: ReactNode;
   onSubmit?: () => void;
   onClose: () => void;
 }): ReactElement {
@@ -51,9 +54,12 @@ export function AtomModal(props: {
   const content = (
     <>
       <div className={header}>
-        <Heading slot="title" className={title}>
-          {props.title}
-        </Heading>
+        <div className={titleRow}>
+          <Heading slot="title" className={title}>
+            {props.title}
+          </Heading>
+          {props.actions}
+        </div>
         {props.description !== undefined && (
           <p id={descriptionId} className={description}>
             {props.description}
@@ -61,7 +67,9 @@ export function AtomModal(props: {
         )}
       </div>
       {props.children !== undefined && <ModalBody>{props.children}</ModalBody>}
-      <div className={footer}>{props.footer}</div>
+      {props.footer !== undefined && (
+        <div className={footer}>{props.footer}</div>
+      )}
     </>
   );
   return (

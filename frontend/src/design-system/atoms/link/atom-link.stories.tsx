@@ -131,6 +131,22 @@ export const Button: Story = {
   },
 };
 
+/** A link shown only as its glyph; its label names it. */
+export const Glyph: Story = {
+  args: {
+    appearance: "glyph",
+    label: "Herunterladen",
+    href: "#download",
+    glyph: glyphs.download,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole("link", { name: "Herunterladen" })[0],
+    ).toBeVisible();
+    await expect(canvas.queryAllByText("Herunterladen")).toEqual([]);
+  },
+};
+
 /** The name of a card; the card around it opens the link. */
 export const Card: Story = {
   args: { appearance: "card", label: "Anna Berg", href: "#anna" },

@@ -14,7 +14,8 @@ import type { LinkRole } from "./roles/link-role.ts";
  * navigation, is drawn before the label as decoration. trailing, such as
  * a badge, sits inside the link after the label. With opensInNewTab the page opens in a new tab
  * without access to this one. isStruck crosses the label out, such as
- * for something called off.
+ * for something called off. As a glyph link it shows only its glyph,
+ * and a label that is text names it for assistive technology.
  */
 export function AtomLink(props: {
   label: ReactNode;
@@ -28,6 +29,7 @@ export function AtomLink(props: {
   isStruck?: boolean;
 }): ReactElement {
   const newTab = props.opensInNewTab === true;
+  const glyphOnly = props.appearance === "glyph";
   return (
     <Link
       className={`${base} ${roles[props.appearance ?? "inline"]} ${props.isStruck === true ? struck : ""}`}
@@ -35,12 +37,15 @@ export function AtomLink(props: {
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
       aria-current={props.isCurrent === true ? "page" : undefined}
-      aria-label={props.accessibleLabel}
+      aria-label={
+        props.accessibleLabel ??
+        (glyphOnly && typeof props.label === "string" ? props.label : undefined)
+      }
     >
       {props.glyph ? (
         <svg className={leading} {...glyphSvgProps(props.glyph)} />
       ) : null}
-      {props.label}
+      {glyphOnly ? null : props.label}
       {/* Keeps the visible text "Registrierungen 3" part of the accessible name. */}
       {props.trailing ? " " : null}
       {props.trailing}

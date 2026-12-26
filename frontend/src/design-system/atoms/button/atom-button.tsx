@@ -15,7 +15,8 @@ import type { ButtonState } from "./state/button-state.ts";
  * confirm dialog. With isFocusableWhenDisabled, a disabled button keeps
  * hover and focus, such as for a tooltip that says why it is disabled.
  * With glyph, it shows only the glyph, and the label names it for
- * assistive technology.
+ * assistive technology. With isSelected, it switches something on and
+ * off, such as a panel, and is highlighted while on.
  */
 export function AtomButton(props: {
   label: string;
@@ -26,6 +27,7 @@ export function AtomButton(props: {
   autoFocus?: boolean;
   isFocusableWhenDisabled?: boolean;
   glyph?: IconGlyph;
+  isSelected?: boolean;
 }): ReactElement {
   const state = props.state ?? "enabled";
   const className = `${base} ${roles[props.appearance ?? "primary"]} ${props.glyph === undefined ? "" : glyphOnly}`;
@@ -54,6 +56,7 @@ export function AtomButton(props: {
       className={className}
       type={props.type ?? "button"}
       aria-label={name}
+      aria-pressed={props.isSelected}
       isDisabled={state === "disabled"}
       isPending={state === "pending"}
       onPress={props.onPress}

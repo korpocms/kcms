@@ -40,6 +40,22 @@ const roleStyles: Record<LinkRole, StyleRule> = {
       },
     },
   },
+  // As a quiet glyph-only button: as wide as it is high.
+  glyph: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: vars.size.interaction.regular,
+    minHeight: vars.size.interaction.regular,
+    border: `${vars.border.width.regular} solid transparent`,
+    borderRadius: vars.radius.m,
+    color: vars.color.onSurface,
+    selectors: {
+      "&[data-hovered], &[data-pressed]": {
+        backgroundColor: vars.color.surfaceHover,
+      },
+    },
+  },
   inline: {
     color: vars.color.primary,
     textDecoration: "underline",

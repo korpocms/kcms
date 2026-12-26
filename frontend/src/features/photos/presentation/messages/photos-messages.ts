@@ -153,8 +153,6 @@ export const photosMessages = defineCatalog({
     viewer: {
       title: (position: number, total: number) =>
         `Foto ${position} von ${total}`,
-      showDetails: "Infos einblenden",
-      hideDetails: "Infos ausblenden",
       details: "Infos zum Foto",
       event: "Veranstaltung",
       eventValue: (title: string, day: string) => `${title}, ${day}`,

@@ -126,7 +126,15 @@ export const header = style({
   paddingBlockEnd: vars.space.element.relaxed,
 });
 
+export const titleRow = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.element.compact,
+});
+
 export const title = style({
+  flex: 1,
+  minInlineSize: 0,
   margin: 0,
   fontFamily: vars.font.family.text,
   fontSize: vars.font.size.title,

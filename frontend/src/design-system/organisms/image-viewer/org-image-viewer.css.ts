@@ -65,7 +65,8 @@ export const actions = style({
   inlineSize: "100%",
 });
 
-// Pushes what follows to the end of the row.
-export const spacer = style({
-  flex: 1,
+export const toolbar = style({
+  display: "flex",
+  alignItems: "center",
+  gap: vars.space.stack.tight,
 });
