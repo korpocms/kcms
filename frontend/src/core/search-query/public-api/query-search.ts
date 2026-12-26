@@ -8,6 +8,7 @@ import {
   valueSuggestionsOf,
 } from "../internal/catalogue";
 import { fold } from "../internal/fold";
+import { NAME_LEVELS, resolve, WORD_LEVELS } from "../internal/resolve";
 import type {
   FilterKeyword,
   KeywordName,
@@ -49,9 +50,7 @@ export type QueryFilterValue = {
  * value and no filter means all of them, such as the statuses; "chosen"
  * when values are picked from the suggestions, the menu lists only
  * those, and no filter means none, such as events. glyph is handed on to
- * the suggestions. byWords says that the API matches a value by its
- * words, such as von:Weber for every Weber, so only a value whose words no
- * value's label starts holds is unknown. The view adds the titles of
+ * the suggestions. The view adds the titles of
  * sections and suggestions, which this module does not know.
  */
 export type QueryFilter<Glyph> = {
@@ -59,7 +58,6 @@ export type QueryFilter<Glyph> = {
   readonly values: readonly QueryFilterValue[];
   readonly offers: "every" | "chosen";
   readonly glyph?: Glyph;
-  readonly byWords?: boolean;
 };
 
 /**
@@ -387,11 +385,7 @@ export function unknownValues<Glyph>(
         candidate.values.length > 0,
     );
     return filter === undefined ||
-      token.values.every(
-        (value) =>
-          matching(filter.values, value).length > 0 ||
-          (filter.byWords === true && containsWords(filter.values, value)),
-      )
+      token.values.every((value) => matching(filter, value).length > 0)
       ? []
       : [
           {
@@ -458,9 +452,7 @@ export function choiceOf<Glyph>(
     return { kind: "none" };
   }
   const matched = tokens.flatMap((token) =>
-    token.negated
-      ? [[]]
-      : token.values.map((value) => matching(filter.values, value)),
+    token.negated ? [[]] : token.values.map((value) => matching(filter, value)),
   );
   if (matched.some((values) => values.length === 0)) {
     return {
@@ -475,30 +467,20 @@ export function choiceOf<Glyph>(
   return { kind: "some", ids: ids.filter((id, at) => ids.indexOf(id) === at) };
 }
 
-/** Whether a value's label holds every word typed, each as a word start. */
-function containsWords(
-  values: readonly QueryFilterValue[],
-  typed: string,
-): boolean {
-  const words = fold(typed)
-    .split(/\s+/u)
-    .filter((word) => word !== "");
-  return values.some((value) => {
-    const label = fold(value.label).split(/\s+/u);
-    return words.every((word) => label.some((part) => part.startsWith(word)));
-  });
-}
-
-/** The values a typed value means, ignoring case and accents. */
-function matching(
-  values: readonly QueryFilterValue[],
+/**
+ * The values a typed value means (PRD 011, "Filter values match like
+ * names"): by the name levels for a keyword whose values are names, such
+ * as status:, else only as written, such as format:.
+ */
+export function matching<Glyph>(
+  filter: QueryFilter<Glyph>,
   typed: string,
 ): readonly QueryFilterValue[] {
-  const folded = fold(typed);
-  return values.filter((value) =>
-    [value.value, ...(value.spellings ?? [])].some(
-      (spelling) => fold(spelling) === folded,
-    ),
+  return resolve(
+    typed,
+    filter.values,
+    (value) => [value.value, ...(value.spellings ?? [])],
+    keywordSpec(filter.keyword).value === "text" ? NAME_LEVELS : WORD_LEVELS,
   );
 }
 

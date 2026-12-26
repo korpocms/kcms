@@ -206,7 +206,8 @@ level that finds anything wins:
    `status:bur` finds Bursch and Inaktiver Bursch.
 3. **Contained:** every word occurs inside the name.
 4. **Guess:** every word is close by spelling, or for members by sound:
-   `status:Fuxx` finds Fux.
+   `status:Bursh` finds Bursch and Inaktiver Bursch. Short words of up
+   to four letters are never guessed, as for words.
 
 A `*` in the value skips the exact level, so `status:*bursch` finds
 Bursch and Inaktiver Bursch. A value that not even a guess matches
@@ -357,7 +358,7 @@ as text, such as `Fux,*bursch`, and opens the filter's list below it.
 - **Done:** Enter, Escape, or a press outside closes the tag. It then
   shows the values as typed, followed by the names they mean where a
   value is no exact name: "Status: Fux, *bursch (Fux, Bursch,
-  Inaktiver Bursch)", or "Status: Fuxx (Fux)" for a guess.
+  Inaktiver Bursch)", or "Status: Bursh (Bursch, Inaktiver Bursch)" for a guess.
 - **Emptying** the text removes the tag, as × does.
 
 Users who know the syntax type commas and `*` in the tag; everyone else

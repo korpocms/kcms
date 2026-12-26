@@ -735,8 +735,6 @@ function personFilter(
     keyword,
     offers: "every",
     values: people.map((name) => ({ id: name, value: name, label: name })),
-    // The API matches names by word, so von:Weber finds every Weber.
-    byWords: true,
   };
 }
 

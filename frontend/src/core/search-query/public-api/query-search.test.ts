@@ -48,6 +48,18 @@ describe("choiceOf", () => {
     });
   });
 
+  it("reads a value as the names it means, by the first level that finds any", () => {
+    expect(choiceOf(parsed("status:Fux,bur"), STATUS)).toEqual({
+      kind: "some",
+      ids: ["fux", "bursch"],
+    });
+    expect(choiceOf(parsed("status:Bursh"), STATUS)).toEqual({
+      kind: "some",
+      ids: ["bursch"],
+    });
+    expect(unknownValues(parsed("status:Bursh"), [STATUS])).toEqual([]);
+  });
+
   it("is custom for what the menu cannot show", () => {
     expect(choiceOf(parsed("Weber -status:Fux"), STATUS)).toEqual({
       kind: "custom",
@@ -115,8 +127,9 @@ describe("suggestionsOf", () => {
 
   it("offers a keyword's values after it, keeping the words before", () => {
     const add = vi.fn();
+    // The hook leaves out the filter typed at the end, as here.
     const found = suggestionsOf(
-      parsed("Weber status:f"),
+      parsed("Weber"),
       "Weber status:f",
       [STATUS],
       add,
