@@ -50,7 +50,6 @@ import {
   isFileSearch,
   foundMatchOf,
   guessesOf,
-  replacesFolder,
   sortChoiceOf,
   tableSortOf,
   withSortChoice,
@@ -110,15 +109,13 @@ export type FilesQueryChange = "typing" | "control";
 /**
  * Where the Dateiablage leads and what it takes from its address: the
  * address of a directory's list, or of the top for null, the move to a
- * directory, the query of the search field with its change, the search
- * of every readable file for a query, which leaves the open folder.
+ * directory, and the query of the search field with its change.
  */
 export type FilesNavigation = {
   readonly href: (directoryId: string | null) => string;
   readonly openDirectory: (directoryId: string) => void;
   readonly query: string;
   readonly onQueryChange: (query: string, change: FilesQueryChange) => void;
-  readonly searchEverywhere: (query: string) => void;
 };
 
 type Dialog = FilesState["dialog"];
@@ -155,7 +152,6 @@ export function useFilesViewModel(
       readonly onSortChange: (sort: FilesSort) => void;
       readonly onQueryChange: (query: string) => void;
       readonly onQueryCommit: () => void;
-      readonly onRemoveFolder: () => void;
       readonly onSortChoice: (field: FileSortField) => void;
       readonly onSortUnset: () => void;
       readonly onFilterReset: () => void;
@@ -408,7 +404,7 @@ export function useFilesViewModel(
         navigation,
       ),
       sort,
-      search: searchField(query, directory?.name ?? null),
+      search: searchField(query),
       suggestions: query.search.suggestions.map(
         (suggestion): FileSuggestion => ({
           id: suggestion.id,
@@ -432,7 +428,6 @@ export function useFilesViewModel(
     onSortChange: (next) => query.write(withTableSort(typed.text, next)),
     onQueryChange: query.search.onQueryChange,
     onQueryCommit: query.search.onCommit,
-    onRemoveFolder: () => navigation.searchEverywhere(typed.text),
     onSortChoice: (field) => query.write(withSortChoice(typed.text, field)),
     onSortUnset: () => query.write(withSort(typed.text, null)),
     // One write, as query.reset() and a second write would each start
@@ -517,20 +512,14 @@ type FilePages = UseInfiniteQueryResult<
 
 /**
  * The search field: the query without its tags, with its marks, the
- * open folder as a chip unless a typed ordner: replaces it, the parts
- * that do not apply, and the completions.
+ * parts that do not apply, and the completions.
  */
 function searchField(
   query: ReturnType<typeof useQuerySearch<never>>,
-  folder: string | null,
 ): FilesSearchField {
   return {
     query: query.search.query,
     marks: query.search.marks,
-    folder:
-      folder === null || replacesFolder(query.parsed)
-        ? { kind: "none" }
-        : { kind: "open", name: folder },
     problems: query.search.problems,
     completions: query.search.completions,
   };

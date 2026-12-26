@@ -111,7 +111,7 @@ export type Scope =
       readonly kind: "view";
       readonly types: readonly Kind[];
       readonly allowed: readonly KeywordName[];
-      /** The open folder, a folder filter value that a typed folder: replaces. */
+      /** The open folder, a folder filter value every query keeps. */
       readonly folder?: string;
       /** The fields the view sorts by, where they differ from its kinds'. */
       readonly sorts?: readonly SortField[];

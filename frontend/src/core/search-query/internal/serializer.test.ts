@@ -129,7 +129,6 @@ describe("round trips", () => {
   it.each([
     ["members", "status", ["Fux"]],
     ["members", "status", ["Alter Herr", "keiner"]],
-    ["files", "folder", ["Vorstand/Protokolle"]],
     ["files", "format", ["bild"]],
     ["assignments", "discharged", ["nein"]],
     ["semesters", "ends-since", ["heute"]],

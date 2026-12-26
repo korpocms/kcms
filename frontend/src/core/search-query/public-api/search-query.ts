@@ -94,7 +94,7 @@ export function keywordsFor(scope: Scope): readonly KeywordSuggestion[] {
 
 /**
  * The scope of a view's search field. The file explorer passes its open
- * folder, which a typed folder: replaces.
+ * folder, which every query keeps.
  */
 export function viewScope(view: ViewName, folder?: string): Scope {
   return scopeOf(view, folder);

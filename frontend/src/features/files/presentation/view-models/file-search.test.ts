@@ -15,7 +15,6 @@ import {
   guessesOf,
   isFileSearch,
   locationOf,
-  replacesFolder,
   sortChoiceOf,
   tableSortOf,
   withSortChoice,
@@ -73,20 +72,6 @@ describe("isFileSearch", () => {
   });
 });
 
-describe("replacesFolder", () => {
-  it("keeps the open folder without folder:", () => {
-    expect(replacesFolder(parsed("Protokoll", "Vorstand"))).toBe(false);
-  });
-
-  it("replaces it with a typed ordner:", () => {
-    expect(replacesFolder(parsed("ordner:Kasse", "Vorstand"))).toBe(true);
-  });
-
-  it("keeps it with a negated -ordner:", () => {
-    expect(replacesFolder(parsed("-ordner:Alt", "Vorstand"))).toBe(false);
-  });
-});
-
 describe("fileCriteriaOf", () => {
   it("asks for everything by name for an empty query", () => {
     expect(fileCriteriaOf(parsed(""))).toEqual(NOTHING);
@@ -98,12 +83,6 @@ describe("fileCriteriaOf", () => {
       words: ["Protokoll"],
       folders: [{ values: ["Vorstand/Protokolle"], negated: false }],
     });
-  });
-
-  it("lets a typed ordner: replace the open folder", () => {
-    expect(fileCriteriaOf(parsed("ordner:Kasse", "Vorstand")).folders).toEqual([
-      { values: ["Kasse"], negated: false },
-    ]);
   });
 
   it("sends phrases and excluded words", () => {

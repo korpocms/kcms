@@ -118,14 +118,8 @@ export function parseQuery(text: string, context: ParseContext): ParsedQuery {
     view?.folder !== undefined,
     problems,
   );
-  const hasFolder = items.some(
-    (item) =>
-      item.part === "term" &&
-      item.spec?.name === "folder" &&
-      !item.token.negated,
-  );
   const preset: GroupFilter | null =
-    view?.folder !== undefined && !hasFolder
+    view?.folder !== undefined
       ? { keyword: "folder", values: [view.folder], negated: false }
       : null;
   const explicitTypes = items.some((item) => item.part === "type");

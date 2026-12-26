@@ -775,24 +775,17 @@ examples("Views", [
     query: "ordner:Protokolle Januar",
     scope: FILES_IN_VORSTAND,
     kinds: ["file"],
+    problems: [
+      {
+        code: "notAllowedInView",
+        part: "ordner:Protokolle",
+        kinds: ["file"],
+      },
+    ],
     criteria: {
       kind: "file",
       groups: [
-        { words: ["Januar"], filters: [filter("folder", ["Protokolle"])] },
-      ],
-    },
-  },
-  {
-    query: "ordner:Vorstand/Protokolle Januar",
-    scope: FILES_IN_VORSTAND,
-    kinds: ["file"],
-    criteria: {
-      kind: "file",
-      groups: [
-        {
-          words: ["Januar"],
-          filters: [filter("folder", ["Vorstand/Protokolle"])],
-        },
+        { words: ["Januar"], filters: [filter("folder", ["Vorstand"])] },
       ],
     },
   },

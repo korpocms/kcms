@@ -161,15 +161,11 @@ export type FilesSearchResults =
 
 /**
  * The search field above the list: the query as typed, its marks, the
- * open folder the search is limited to, shown as a chip, and the general hint with the address of the same query in the
- * global search, for a part the view does not allow or a problem.
+ * parts that do not apply, and the completions.
  */
 export type FilesSearchField = {
   readonly query: string;
   readonly marks: readonly QueryMark[];
-  readonly folder:
-    | { readonly kind: "none" }
-    | { readonly kind: "open"; readonly name: string };
   readonly problems: readonly SearchFilterProblem[];
   readonly completions: readonly SearchFilterCompletion[];
 };
@@ -337,7 +333,6 @@ type Props = {
   onQueryChange: (query: string) => void;
   /** The user is done typing, so a filter typed last becomes a tag. */
   onQueryCommit: () => void;
-  onRemoveFolder: () => void;
   onSortChoice: (field: FileSortField) => void;
   onSortUnset: () => void;
   onFilterReset: () => void;
@@ -571,7 +566,7 @@ function table(
 }
 
 /**
- * The search with the open folder as a chip and a format as a tag, its
+ * The search with a format as a tag, its
  * suggestions, the filter menu whose format and sort write the query,
  * and the result while nothing was found.
  */
@@ -587,7 +582,6 @@ function searchBar(props: Props, messages: Messages): ReactElement {
         onQueryChange: props.onQueryChange,
         onCommit: props.onQueryCommit,
         marks: search.marks,
-        fixedChip: fixedChip(search.folder, props, messages),
         problems: search.problems,
         completions: search.completions,
         queryLabels: messages.search,
@@ -642,24 +636,6 @@ function whileListing<Shown>(
     case "nothing-found":
     case "loaded":
       return searching(found);
-  }
-}
-
-/** The open folder the search is limited to, as a removable chip. */
-function fixedChip(
-  folder: FilesSearchField["folder"],
-  props: Props,
-  messages: Messages,
-): { label: string; removeLabel: string; onRemove: () => void } | undefined {
-  switch (folder.kind) {
-    case "none":
-      return undefined;
-    case "open":
-      return {
-        label: folder.name,
-        removeLabel: messages.fileSearch.removeFolder(folder.name),
-        onRemove: props.onRemoveFolder,
-      };
   }
 }
 

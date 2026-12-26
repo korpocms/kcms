@@ -45,9 +45,6 @@ export function FilesRoute(): ReactElement {
             replace: replacesHistory(change),
           });
         },
-        searchEverywhere: (changed) => {
-          void navigate({ to: "/dateiablage", search: querySearch(changed) });
-        },
       }}
       missing={
         <ProblemPage

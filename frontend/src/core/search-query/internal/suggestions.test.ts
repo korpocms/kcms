@@ -89,13 +89,13 @@ describe("keywordsFor", () => {
       expect.arrayContaining([
         "after",
         "changed-in",
-        "folder",
         "by",
         "changed-by",
         "format",
       ]),
     );
     expect(names).not.toContain("ends-after");
+    expect(names).not.toContain("folder");
   });
 });
 

@@ -204,7 +204,7 @@ export const SuggestsOrder: Story = {
   },
 };
 
-/** The files: the open folder as a chip and a hint below the field. */
+/** The files: a hint below the field. */
 export const SearchInFolder: Story = {
   args: {
     search: {
@@ -213,11 +213,6 @@ export const SearchInFolder: Story = {
       placeholder: "Dateien suchen, z. B. Protokoll typ:pdf",
       query: "Satzung",
       onQueryChange: fn(),
-      fixedChip: {
-        label: "Protokolle",
-        removeLabel: "Protokolle entfernen",
-        onRemove: fn(),
-      },
       hint: { text: "In allen Ordnern suchen", href: "#all" },
     },
     filter: filter([

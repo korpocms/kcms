@@ -530,7 +530,6 @@ export const VIEWS: Readonly<
       "format",
       "by",
       "changed-by",
-      "folder",
       ...DATE_KEYWORDS,
       ...DATE_KEYWORDS.map((relation) => `changed-${relation}` as const),
       "sort",

@@ -44,8 +44,8 @@ import {
  * The search of a list: what the field is called for assistive
  * technology, the placeholder that shows its purpose on the screen, such
  * as "Mitglieder suchen, z. B. status:Fux", the labels of the shortcut
- * that focuses it, such as "⌘F" and "Strg+F", and the query. marks,
- * fixedChip and hint work as in MolQueryField. problems are the parts of
+ * that focuses it, such as "⌘F" and "Strg+F", and the query. marks
+ * and hint work as in MolQueryField. problems are the parts of
  * the query that do not apply, completions complete the typed word, and
  * queryLabels words both. onCommit, when given, is
  * called when the user is done typing: on Enter without a chosen
@@ -58,11 +58,6 @@ export type SearchFilterSearch = {
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
   readonly marks?: readonly QueryMark[];
-  readonly fixedChip?: {
-    readonly label: string;
-    readonly removeLabel: string;
-    readonly onRemove: () => void;
-  };
   readonly hint?: { readonly text: string; readonly href: string };
   readonly problems?: readonly SearchFilterProblem[];
   readonly completions?: readonly SearchFilterCompletion[];
@@ -440,7 +435,6 @@ function Search(props: {
           search.onQueryChange(query);
         }}
         marks={search.marks ?? []}
-        fixedChip={search.fixedChip}
         hint={search.hint}
         notes={
           search.queryLabels === undefined

@@ -183,7 +183,7 @@ keyword exists in English and German; autocomplete and help show both.
 | `semester:` | Chargen und Ämter | those of the semester |
 | `position:`, `charge:`, `office:` / `amt:` | Chargen und Ämter | those of the position; a Kürzel matches exactly, ignoring case |
 | `discharged:` / `dechargiert:` | Chargen | discharged (`ja`) or not (`nein`) |
-| `folder:` / `ordner:` | files | below every readable folder of that name, or one path such as `Vorstand/Protokolle` |
+| `folder:` / `ordner:` | files | below every readable folder of that name, or one path such as `Vorstand/Protokolle`; global search only |
 | `by:` / `von:` | files | uploaded by the member; for a folder, created by them |
 | `changed-by:` / `geändert-von:` | files | last changed by the member, the person the file explorer shows under "Geändert von" |
 | `format:` | files | an extension such as `pdf`, or a group such as `bild`, `dokument`, `tabelle` |
@@ -257,9 +257,11 @@ ranks by relevance.
 The people page, the member list, the semester list, the Chargen table,
 and the file explorer each fix the type, and the file explorer also fixes the open
 folder. The Chargen table holds two kinds, so `typ:charge` and
-`typ:amt` narrow it to one of them. These fixed parts are not in the field; the open folder shows
-as a chip, and a typed `ordner:` replaces it, so a query finds the same
-results in a view as in the global search.
+`typ:amt` narrow it to one of them. These fixed parts are not in the
+field. The file explorer searches the open folder and everything below
+it; the title and breadcrumb already name the folder, so the field shows
+no chip for it. Users change the folder by opening another one, not by
+typing `ordner:`, which the file explorer does not allow.
 
 A view allows only the keywords its kind needs, and no `OR`:
 
@@ -269,7 +271,7 @@ A view allows only the keywords its kind needs, and no `OR`:
 | Mitglieder | words, phrases, `-`, `status:`, `sort:` |
 | Semester | words, phrases, `-`, date and end-date filters, `sort:` |
 | Chargen und Ämter | words, phrases, `-`, `typ:charge`, `typ:amt`, `typ:position`, `mitglied:`, `semester:`, `position:`, `charge:`, `amt:`, `dechargiert:`, date filters, `sort:` |
-| Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, `ordner:`, date and change-date filters, `sort:` |
+| Dateiablage | words, phrases, `-`, `format:`, `von:`, `geändert-von:`, date and change-date filters, `sort:` |
 
 Autocomplete offers only these keywords. Two letters of one, such as
 "fo", suggest it, here `format:`; choosing it types the keyword, and
@@ -443,6 +445,11 @@ to everyone (ADR 039).
 - **`ordner:` relative to the folder open in the file explorer.**
   Rejected: the same query would find different results in a view and
   in the global search.
+- **`ordner:` in the file explorer, replacing the open folder, shown as
+  a removable chip.** Rejected: results from another folder than the
+  one the title names mislead, and the chip only repeated the
+  breadcrumb. Typing `ordner:` there to open a folder was rejected too:
+  a name can fit several folders, and clicking is the way to open one.
 - **Hiding keywords or saying "keine Berechtigung" for kinds the caller
   may not see.** Rejected: both reveal missing permissions; silence
   treats them like an empty result.

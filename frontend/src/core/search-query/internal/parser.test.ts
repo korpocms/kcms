@@ -313,19 +313,15 @@ describe("sort", () => {
 describe("views", () => {
   it("allow only their keywords and offer only those as fixes", () => {
     expect(parse("ordnr:x", viewScope("members")).problems).toEqual([]);
-    expect(parse("ordnr:x", viewScope("files")).problems).toMatchObject([
-      { code: "unknownKeyword", fix: { replacement: "ordner:x" } },
+    expect(parse("formt:pdf", viewScope("files")).problems).toMatchObject([
+      { code: "unknownKeyword", fix: { replacement: "format:pdf" } },
     ]);
   });
 
-  it("keep the open folder when only an excluded folder is typed", () => {
-    expect(
-      criteriaFor(
-        parse("-ordner:Alt", viewScope("files", "Vorstand")),
-        "file",
-      )[0]?.filters,
-    ).toEqual([
-      { name: "folder", values: ["Alt"], negated: true },
+  it("refuse ordner: in the file explorer, which keeps the open folder", () => {
+    const parsed = parse("ordner:Alt", viewScope("files", "Vorstand"));
+    expect(parsed.problems).toMatchObject([{ code: "notAllowedInView" }]);
+    expect(criteriaFor(parsed, "file")[0]?.filters).toEqual([
       { name: "folder", values: ["Vorstand"], negated: false },
     ]);
   });

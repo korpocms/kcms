@@ -22,7 +22,6 @@ import {
   type QueryMark,
 } from "../../atoms/query-input/atom-query-input.tsx";
 import { AtomText } from "../../atoms/text/atom-text.tsx";
-import { AtomRemovableChip } from "../../atoms/removable-chip/atom-removable-chip.tsx";
 import { glyphs } from "../../icons/glyphs.ts";
 import { field, hint as hintRow, problemRow } from "./mol-query-field.css.ts";
 
@@ -30,9 +29,7 @@ import { field, hint as hintRow, problemRow } from "./mol-query-field.css.ts";
  * A labelled field for a search query above a list, such as one that
  * understands keywords like "semester:". marks colour the parts of the
  * query, such as keywords, and draw a wavy line under a part that cannot
- * be understood. fixedChip, such as the folder that is open, shows as a
- * chip before the query; its button, or Backspace at the start of an
- * empty query, removes it. hint shows below the field as a link, such as
+ * be understood. hint shows below the field as a link, such as
  * to open the same query where more of it is understood. placeholder
  * shows in the empty field, such as an example query. Escape clears
  * the query. Every change calls onQueryChange at once; waiting for the
@@ -63,11 +60,6 @@ export function MolQueryField(props: {
   onQueryChange: (query: string) => void;
   marks: readonly QueryMark[];
   placeholder?: string;
-  fixedChip?: {
-    readonly label: string;
-    readonly removeLabel: string;
-    readonly onRemove: () => void;
-  };
   hint?: { readonly text: string; readonly href: string };
   isLabelHidden?: boolean;
   tags?: ReactNode;
@@ -79,7 +71,6 @@ export function MolQueryField(props: {
   onFocusChange?: (hasFocus: boolean) => void;
   autoFocus?: boolean;
 }): ReactElement {
-  const fixedChip = props.fixedChip;
   const [isApple] = useState(isApplePlatform);
   const [focusRequest, setFocusRequest] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -134,20 +125,7 @@ export function MolQueryField(props: {
               />
             )
           }
-          start={
-            fixedChip === undefined && props.tags === undefined ? undefined : (
-              <>
-                {fixedChip !== undefined && (
-                  <AtomRemovableChip
-                    label={fixedChip.label}
-                    removeLabel={fixedChip.removeLabel}
-                    onRemove={fixedChip.onRemove}
-                  />
-                )}
-                {props.tags}
-              </>
-            )
-          }
+          start={props.tags}
           combobox={props.combobox}
           onKey={(key) => {
             if (props.onKey?.(key) === true) {
@@ -156,9 +134,8 @@ export function MolQueryField(props: {
             if (key !== "BackspaceAtStart" || props.query !== "") {
               return false;
             }
-            const remove = props.onBackspaceAtStart ?? fixedChip?.onRemove;
-            remove?.();
-            return remove !== undefined;
+            props.onBackspaceAtStart?.();
+            return props.onBackspaceAtStart !== undefined;
           }}
         />
       </SearchField>

@@ -123,7 +123,6 @@ const directory: FilesState = {
   search: {
     query: "",
     marks: [],
-    folder: { kind: "open", name: "2026" },
     problems: [],
     completions: [],
   },
@@ -228,7 +227,6 @@ const meta = preview.meta({
     onSortChange: fn(),
     onQueryChange: fn(),
     onQueryCommit: fn(),
-    onRemoveFolder: fn(),
     onSortChoice: fn(),
     onSortUnset: fn(),
     onFilterReset: fn(),
@@ -796,11 +794,6 @@ export const SearchField = meta.story({
     });
     await userEvent.type(field as HTMLElement, "P");
     await expect(args.onQueryChange).toHaveBeenCalledWith("P");
-    const [remove] = canvas.getAllByRole("button", {
-      name: "Suche nicht auf „2026“ beschränken",
-    });
-    await userEvent.click(remove as HTMLElement);
-    await expect(args.onRemoveFolder).toHaveBeenCalled();
   },
 });
 
@@ -891,16 +884,12 @@ export const SearchRoots = meta.story({
       search: {
         query: "Protokoll",
         marks: [],
-        folder: { kind: "none" },
         problems: [],
         completions: [],
       },
     },
   },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.queryAllByRole("button", { name: /Suche nicht auf/ }),
-    ).toEqual([]);
     await expect(
       canvas.queryAllByRole("button", { name: "Weitere laden" }),
     ).toEqual([]);

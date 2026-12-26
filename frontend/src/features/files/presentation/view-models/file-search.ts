@@ -116,17 +116,6 @@ export function isFileSearch(query: ParsedQuery): boolean {
 }
 
 /**
- * Whether a typed folder: replaces the open folder, so the field no
- * longer shows it as a chip. A negated -ordner: only narrows it.
- */
-export function replacesFolder(query: ParsedQuery): boolean {
-  return query.tokens.some(
-    (token) =>
-      token.type === "keyword" && token.keyword === "folder" && !token.negated,
-  );
-}
-
-/**
  * The request of v1/files.search for a query of the Dateiablage. The
  * view allows no OR, so the query has one group at most; the open
  * folder arrives in it as a folder filter. Without sort: the results

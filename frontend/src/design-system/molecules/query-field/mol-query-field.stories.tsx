@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
 import { expect, fn, userEvent } from "storybook/test";
 import { MolQueryField } from "./mol-query-field.tsx";
 
@@ -81,48 +80,5 @@ export const WithHint: Story = {
     })) {
       await expect(link).toHaveAttribute("href", "#suche");
     }
-  },
-};
-
-// The open folder limits the search; its button or Backspace at the
-// start of the empty query removes it.
-export const WithFixedChip: Story = {
-  args: {
-    fixedChip: {
-      label: "Protokolle",
-      removeLabel: "Ordner Protokolle entfernen",
-      onRemove: fn(),
-    },
-  },
-  render: function Render(args) {
-    const [query, setQuery] = useState(args.query);
-    return (
-      <MolQueryField
-        {...args}
-        query={query}
-        onQueryChange={(next) => {
-          setQuery(next);
-          args.onQueryChange(next);
-        }}
-      />
-    );
-  },
-  play: async ({ args, canvas }) => {
-    const [remove] = canvas.getAllByRole("button", {
-      name: "Ordner Protokolle entfernen",
-    });
-    await userEvent.click(remove);
-    await expect(args.fixedChip?.onRemove).toHaveBeenCalledTimes(1);
-    // The button only removes the chip; it does not clear the query.
-    await expect(args.onQueryChange).not.toHaveBeenCalled();
-    const [input] = canvas.getAllByRole("searchbox", {
-      name: "Dateien durchsuchen",
-    });
-    await userEvent.type(input, "ab");
-    await userEvent.keyboard("{Backspace}{Backspace}");
-    await expect(args.fixedChip?.onRemove).toHaveBeenCalledTimes(1);
-    await userEvent.keyboard("{Backspace}");
-    await expect(args.fixedChip?.onRemove).toHaveBeenCalledTimes(2);
-    input.blur();
   },
 };

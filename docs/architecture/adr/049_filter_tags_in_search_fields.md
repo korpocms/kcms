@@ -21,7 +21,7 @@ Each page still builds its own search and filter:
 
 -   The member list and the file explorer colour keywords in the field
     (marks) and keep a filter menu in step with the query. The file
-    explorer shows its open folder as one fixed chip.
+    explorer showed its open folder as one fixed chip.
 -   The photos keep their filters in the page, outside the query and the
     address, and the upload panel filters events by semester with its
     own control.
@@ -174,8 +174,9 @@ its filter menu, and the component does the rest.
     of the page; elsewhere, such as in a side panel, `OrgSearchFilter`
     stands on its own.
 
-The open folder of the file explorer stays a fixed chip in the field:
-it is where the search starts, not a filter the menu changes.
+The open folder of the file explorer is where the search starts, not a
+filter: it is not in the field, neither as a tag nor as a chip, and the
+file explorer does not allow `ordner:` (PRD 011).
 
 ### The adapter in the core
 
@@ -336,3 +337,6 @@ while the language stays in one module that the global search shares.
 -   2026-12-26: Parts that do not apply show as red chips with fixes,
     and the rest of the query still searches; typed keywords complete,
     and suggestions show every value.
+-   2026-12-27: The open folder no longer shows as a chip, and the file
+    explorer no longer allows `ordner:`; `MolQueryField` drops
+    `fixedChip`.

@@ -40,7 +40,6 @@ export const filesMessages = defineCatalog({
     fileSearch: {
       label: "Dateien durchsuchen",
       example: "z. B. Protokoll format:pdf",
-      removeFolder: (name: string) => `Suche nicht auf „${name}“ beschränken`,
       results: "Suchergebnisse",
       nothingFound: "Keine Dateien oder Ordner gefunden.",
       guessed: "Ähnlich geschrieben oder gesprochen",
