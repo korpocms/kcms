@@ -13,9 +13,9 @@ import type { ToastState } from "../../../../design-system/atoms/toast/state/toa
 import { glyphs } from "../../../../design-system/icons/glyphs.ts";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
 import {
-  MolUploadArea,
-  type UploadAreaUpload,
-} from "../../../../design-system/molecules/upload-area/mol-upload-area.tsx";
+  MolUploadList,
+  type UploadListEntry,
+} from "../../../../design-system/molecules/upload-list/mol-upload-list.tsx";
 import { OrgActionBar } from "../../../../design-system/organisms/action-bar/org-action-bar.tsx";
 import { OrgConfirmDialog } from "../../../../design-system/organisms/confirm-dialog/org-confirm-dialog.tsx";
 import type { FilterMenuSection } from "../../../../design-system/organisms/filter-menu/org-filter-menu.tsx";
@@ -206,7 +206,6 @@ type Props = {
   onDelete: () => void;
   onConfirmDelete: () => void;
   onCloseDialog: () => void;
-  onAddFiles: (files: readonly File[]) => void;
   onUploadPanel: () => void;
   uploadPanel: UploadPanelProps;
   onOpen: (photoId: string) => void;
@@ -222,8 +221,9 @@ type Props = {
  * filter shows and holds the filter, with the filters that apply as
  * tags. The header offers "Auswählen" for a selection mode
  * with checkboxes and a floating bar of what the selected photos allow,
- * and "Hochladen" for those who may upload, who may also
- * drop photos anywhere on the album. Each photo opens large on its own.
+ * and "Hochladen" for those who may upload, which opens the upload
+ * panel; the uploads then show below the photos. Each photo opens large
+ * on its own.
  */
 export function AlbumView(props: Props): ReactElement {
   const messages = useMessages(photosMessages);
@@ -651,12 +651,8 @@ function content(props: Props, messages: Messages): ReactNode {
       return (
         <>
           {notice(props.state.notice, messages)}
-          {uploadArea(
-            album.canUpload,
-            props,
-            messages,
-            grid(album, props, messages),
-          )}
+          {grid(album, props, messages)}
+          {uploadList(album.canUpload, props, messages)}
         </>
       );
   }
@@ -673,39 +669,29 @@ function notice(state: AlbumState["notice"], messages: Messages): ReactNode {
   }
 }
 
-function uploadArea(
+// Photos are uploaded only through "Hochladen"; this shows how each
+// stands.
+function uploadList(
   canUpload: boolean,
   props: Props,
   messages: Messages,
-  children: ReactNode,
 ): ReactNode {
   switch (canUpload) {
     case false:
-      return children;
+      return null;
     case true:
       return (
-        <MolUploadArea
-          uploadLabel={messages.uploads.button}
-          prompt={messages.uploads.prompt}
-          dropPrompt={messages.uploads.dropPrompt}
-          hint={messages.uploads.hint}
-          disabledHint={messages.uploads.disabledHint}
-          uploadsLabel={messages.uploads.list}
-          state="enabled"
-          accept="images"
-          isButtonElsewhere
-          onAdd={props.onAddFiles}
+        <MolUploadList
+          label={messages.uploads.list}
           uploads={props.state.uploads.map((upload) =>
             uploadEntry(upload, messages),
           )}
-        >
-          {children}
-        </MolUploadArea>
+        />
       );
   }
 }
 
-function uploadEntry(upload: UploadRow, messages: Messages): UploadAreaUpload {
+function uploadEntry(upload: UploadRow, messages: Messages): UploadListEntry {
   const status = upload.status;
   switch (status.kind) {
     case "waiting":

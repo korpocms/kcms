@@ -62,8 +62,7 @@ export const photosMessages = defineCatalog({
       photos: "Fotos",
       shownOf: (shown: number, total: number) =>
         `${shown} von ${total} ${total === 1 ? "Foto" : "Fotos"}`,
-      empty:
-        "Noch keine Fotos. Ziehe Fotos hierher oder wähle sie mit „Hochladen“.",
+      empty: "Noch keine Fotos. Lade sie mit „Hochladen“ hoch.",
       emptyReadOnly: "Noch keine Fotos.",
       noMatch: "Kein Foto passt zum Filter.",
       missing:
@@ -92,10 +91,6 @@ export const photosMessages = defineCatalog({
       bySemester: "Nach Semester",
     },
     uploads: {
-      prompt: "Fotos hierher ziehen",
-      dropPrompt: "Zum Hochladen loslassen",
-      hint: "Sie werden vor dem Hochladen verkleinert und sind zuerst intern.",
-      disabledHint: "Hochladen darfst du hier nicht.",
       button: "Hochladen",
       list: "Uploads",
       waiting: "wartet",

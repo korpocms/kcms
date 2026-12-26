@@ -351,7 +351,6 @@ export function useAlbumViewModel(
     onDelete: () => setDialog("confirm"),
     onConfirmDelete: () => void confirmDelete(),
     onCloseDialog: () => setDialog("none"),
-    onAddFiles: addFiles,
     onUploadPanel: () => panel.open({ query: "", semesterIds: null, eventId }),
     uploadPanel: panel.props,
     onOpen: setOpenId,

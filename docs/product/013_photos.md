@@ -93,9 +93,9 @@ it.
 
 ### Photos are uploaded into an album
 
-Whoever may upload drops photos anywhere on an album. "Fotos hochladen"
-on the page "Fotos" and "Hochladen" in an album open the same side
-panel, so uploading works the same from everywhere: it asks for the
+Photos are uploaded only through "Fotos hochladen" on the page "Fotos"
+and "Hochladen" in an album; an album takes no dropped files. Both open
+the same side panel, so uploading works the same from everywhere: it asks for the
 event, suggesting the latest past events and finding others by their
 title, date, and semester, and for the photos, several at once, also
 from the photo library of a phone. Nothing is uploaded until

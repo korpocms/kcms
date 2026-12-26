@@ -110,7 +110,6 @@ const meta = preview.meta({
     onDelete: fn(),
     onConfirmDelete: fn(),
     onCloseDialog: fn(),
-    onAddFiles: fn(),
     onUploadPanel: fn(),
     uploadPanel: closedPanel(fn),
     onOpen: fn(),
@@ -448,7 +447,9 @@ const readOnly = {
 export const ReadOnly = meta.story({
   args: { state: { ...loaded, album: readOnly } },
   play: async ({ canvas }) => {
-    await expect(canvas.queryAllByText("Fotos hierher ziehen")).toEqual([]);
+    await expect(
+      canvas.queryAllByRole("button", { name: "Hochladen" }),
+    ).toEqual([]);
     await expect(
       canvas.getAllByRole("button", { name: "Auswählen" }),
     ).toHaveLength(2);
