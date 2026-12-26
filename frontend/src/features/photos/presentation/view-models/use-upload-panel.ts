@@ -32,7 +32,10 @@ export type UploadPanelPrefill = {
 /** The image types the upload takes, as the picker offers them. */
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type Panel = UploadPanelPrefill & { readonly files: readonly File[] };
+type Panel = UploadPanelPrefill & {
+  readonly files: readonly File[];
+  readonly isChoosing: boolean;
+};
 
 /**
  * The upload panel, the same from every page that opens it (PRD 013):
@@ -74,16 +77,29 @@ export function useUploadPanel(
                 panel.semesterIds ?? semesters.list.map((entry) => entry.id),
               semesters: semesters.list,
             },
-      selectedId: panel.eventId,
+      selectedId: panel.eventId ?? undefined,
+      isChoosing: panel.isChoosing,
       fileCount: panel.files.length,
       isReady: false,
     };
     if (choices.isPending) {
-      return { ...open, choices: { kind: "loading" } };
+      return {
+        ...open,
+        selected:
+          panel.eventId === null ? { kind: "none" } : { kind: "loading" },
+        choices: { kind: "loading" },
+      };
     }
     if (choices.isError) {
-      return { ...open, choices: { kind: "failed" } };
+      return {
+        ...open,
+        selected: { kind: "none" },
+        choices: { kind: "failed" },
+      };
     }
+    const chosenEvent = choices.data.find(
+      (event) => event.eventId === panel.eventId,
+    );
     const chosen = panel.semesterIds;
     const offered = eventsFor(
       choices.data,
@@ -100,14 +116,14 @@ export function useUploadPanel(
         event.eventId === panel.eventId &&
         !offered.events.some((shown) => shown.eventId === event.eventId),
     );
-    const events =
-      selected === undefined ? offered.events : [selected, ...offered.events];
     return {
       ...open,
-      // Only an event the panel shows can be uploaded to.
-      isReady:
-        panel.files.length > 0 &&
-        events.some((event) => event.eventId === panel.eventId),
+      selected:
+        chosenEvent === undefined
+          ? { kind: "none" }
+          : { kind: "chosen", event: chosenEvent },
+      // Only an event the user may upload to can be chosen.
+      isReady: panel.files.length > 0 && chosenEvent !== undefined,
       choices: {
         kind: "loaded",
         isSuggestion: offered.isSuggestion,
@@ -120,7 +136,9 @@ export function useUploadPanel(
   })();
 
   return {
-    open: (prefill) => setPanel({ ...prefill, files: [] }),
+    // Without an event the panel opens with its choice.
+    open: (prefill) =>
+      setPanel({ ...prefill, files: [], isChoosing: prefill.eventId === null }),
     props: {
       state,
       onQueryChange: (query) => update({ query }),
@@ -131,7 +149,9 @@ export function useUploadPanel(
               ? null
               : semesterIds,
         }),
-      onSelect: (eventId) => update({ eventId }),
+      onSelect: (eventId) => update({ eventId, isChoosing: false }),
+      onChoose: () => update({ isChoosing: true }),
+      onChooseCancel: () => update({ isChoosing: false }),
       onFiles: (files) => {
         // Dropped files skip the picker's filter.
         const images = files.filter((file) => IMAGE_TYPES.includes(file.type));

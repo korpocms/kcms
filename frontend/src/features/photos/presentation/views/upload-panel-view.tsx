@@ -9,7 +9,10 @@ import { AtomSkeleton } from "../../../../design-system/atoms/skeleton/atom-skel
 import { AtomText } from "../../../../design-system/atoms/text/atom-text.tsx";
 import { MolDropZone } from "../../../../design-system/molecules/drop-zone/mol-drop-zone.tsx";
 import { MolNotice } from "../../../../design-system/molecules/notice/mol-notice.tsx";
-import { MolRadioGroup } from "../../../../design-system/molecules/radio-group/mol-radio-group.tsx";
+import { AtomModal } from "../../../../design-system/atoms/modal/atom-modal.tsx";
+import { glyphs } from "../../../../design-system/icons/glyphs.ts";
+import { MolChoiceSummary } from "../../../../design-system/molecules/choice-summary/mol-choice-summary.tsx";
+import { OrgItemList } from "../../../../design-system/organisms/item-list/org-item-list.tsx";
 import { OrgEditDialog } from "../../../../design-system/organisms/edit-dialog/org-edit-dialog.tsx";
 import {
   OrgSearchFilter,
@@ -30,9 +33,11 @@ export type SemesterRow = { readonly id: string; readonly name: string };
 
 /**
  * The upload panel, the same wherever it opens (PRD 013): closed, or open
- * with its search and semester filter, unless semesters are unknown, the
- * latest events or those the filters find, the chosen event, how many
- * photos are chosen, and whether both are there for "Hochladen".
+ * with the chosen event, none, or still loading; whether the choice of
+ * the event lies over the panel, with its search and semester filter,
+ * unless semesters are unknown, and the latest events or those the
+ * filters find; how many photos are chosen; and whether both are there
+ * for "Hochladen".
  */
 export type UploadPanelState =
   | { readonly kind: "closed" }
@@ -54,7 +59,12 @@ export type UploadPanelState =
             readonly events: readonly EventChoiceRow[];
             readonly isSuggestion: boolean;
           };
-      readonly selectedId: string | null;
+      readonly selectedId: string | undefined;
+      readonly selected:
+        | { readonly kind: "none" }
+        | { readonly kind: "loading" }
+        | { readonly kind: "chosen"; readonly event: EventChoiceRow };
+      readonly isChoosing: boolean;
       readonly fileCount: number;
       readonly isReady: boolean;
     };
@@ -65,6 +75,10 @@ export type UploadPanelProps = {
   readonly onQueryChange: (query: string) => void;
   readonly onSemesterChange: (semesterIds: readonly string[]) => void;
   readonly onSelect: (eventId: string) => void;
+  /** Lays the choice of the event over the panel. */
+  readonly onChoose: () => void;
+  /** Leaves the choice and keeps the event chosen before. */
+  readonly onChooseCancel: () => void;
   readonly onFiles: (files: readonly File[]) => void;
   readonly onClearFiles: () => void;
   readonly onSubmit: () => void;
@@ -76,9 +90,12 @@ type Messages = (typeof photosMessages)["de-DE"];
 type Open = Extract<UploadPanelState, { kind: "open" }>;
 
 /**
- * The side panel that uploads photos: it collects the event, found by its
- * title and semester, and the photos, and only "Hochladen" uploads them.
- * The photo overview and an album open the same panel.
+ * The side panel that uploads photos: it shows the chosen event as a card,
+ * collects the photos, and only "Hochladen" uploads them. "Ändern" lays
+ * the choice of the event over the whole panel: a search with the events
+ * it finds, where a press chooses one; "Zurück" keeps the event before,
+ * and × closes the panel. The photo overview and an album open the same
+ * panel.
  */
 export function UploadPanelView(props: UploadPanelProps): ReactNode {
   const messages = useMessages(photosMessages);
@@ -88,34 +105,105 @@ export function UploadPanelView(props: UploadPanelProps): ReactNode {
     case "closed":
       return null;
     case "open":
-      return (
-        <OrgEditDialog
-          isOpen
-          presentation="side-panel"
-          title={messages.picker.title}
-          description={messages.picker.description}
-          submitLabel={messages.picker.submit}
-          cancelLabel={messages.picker.cancel}
-          submitState={submitState(state.isReady)}
-          onSubmit={props.onSubmit}
-          onClose={props.onClose}
-          fields={
-            <>
+      switch (state.isChoosing) {
+        case true:
+          return (
+            <AtomModal
+              isOpen
+              presentation="side-panel"
+              title={messages.picker.choose}
+              onClose={props.onClose}
+              actions={
+                <>
+                  <AtomButton
+                    label={messages.picker.back}
+                    appearance="secondary"
+                    onPress={props.onChooseCancel}
+                  />
+                  <AtomButton
+                    label={messages.picker.close}
+                    glyph={glyphs.close}
+                    appearance="quiet"
+                    onPress={props.onClose}
+                  />
+                </>
+              }
+            >
               <OrgSearchFilter {...eventSearch(state, props, messages)} />
               {choices(state, props, messages, format)}
-              <MolDropZone
-                text={messages.picker.dropText}
-                pickLabel={messages.picker.pick}
-                dropText={messages.picker.dropping}
-                accept="images"
-                onAdd={props.onFiles}
-              />
-              {chosenFiles(state.fileCount, props, messages)}
-            </>
-          }
+            </AtomModal>
+          );
+        case false:
+          return (
+            <OrgEditDialog
+              isOpen
+              presentation="side-panel"
+              title={messages.picker.title}
+              description={messages.picker.description}
+              submitLabel={messages.picker.submit}
+              cancelLabel={messages.picker.cancel}
+              submitState={submitState(state.isReady)}
+              onSubmit={props.onSubmit}
+              onClose={props.onClose}
+              fields={
+                <>
+                  {chosenEvent(state, props, messages, format)}
+                  <MolDropZone
+                    text={messages.picker.dropText}
+                    pickLabel={messages.picker.pick}
+                    dropText={messages.picker.dropping}
+                    accept="images"
+                    onAdd={props.onFiles}
+                  />
+                  {chosenFiles(state.fileCount, props, messages)}
+                </>
+              }
+            />
+          );
+      }
+  }
+}
+
+function chosenEvent(
+  state: Open,
+  props: UploadPanelProps,
+  messages: Messages,
+  format: Format,
+): ReactNode {
+  const selected = state.selected;
+  switch (selected.kind) {
+    case "none":
+      return (
+        <AtomButton
+          label={messages.picker.choose}
+          appearance="secondary"
+          onPress={props.onChoose}
+        />
+      );
+    case "loading":
+      return <AtomSkeleton shape="block" label={messages.picker.loading} />;
+    case "chosen":
+      return (
+        <MolChoiceSummary
+          label={messages.picker.events}
+          title={selected.event.title}
+          detail={eventDetail(selected.event, messages, format)}
+          glyph={glyphs.calendar}
+          change={{ label: messages.picker.change, onPress: props.onChoose }}
         />
       );
   }
+}
+
+function eventDetail(
+  event: EventChoiceRow,
+  messages: Messages,
+  format: Format,
+): string {
+  return messages.picker.detail(
+    format.date(dayOf(event.firstDay), "long"),
+    messages.picker.count(event.photoCount),
+  );
 }
 
 function eventSearch(
@@ -129,6 +217,7 @@ function eventSearch(
     placeholder: messages.picker.searchExample,
     query: state.query,
     onQueryChange: props.onQueryChange,
+    autoFocus: true,
   };
   const semester = state.semester;
   switch (semester.kind) {
@@ -227,34 +316,35 @@ function choices(
           );
         case false:
           return (
-            <MolRadioGroup
-              label={messages.picker.events}
-              hint={suggestionHint(choices.isSuggestion, messages)}
-              value={state.selectedId}
-              onChange={props.onSelect}
-              options={choices.events.map((event) => ({
-                value: event.eventId,
-                label: event.title,
-                description: messages.picker.detail(
-                  format.date(dayOf(event.firstDay), "long"),
-                  messages.picker.count(event.photoCount),
-                ),
-              }))}
-            />
+            <>
+              <AtomText
+                text={suggestionHint(choices.isSuggestion, messages)}
+                font="label"
+                color="muted"
+              />
+              <OrgItemList
+                label={suggestionHint(choices.isSuggestion, messages)}
+                emptyText={messages.picker.noMatch}
+                selectedId={state.selectedId}
+                onSelect={props.onSelect}
+                items={choices.events.map((event) => ({
+                  id: event.eventId,
+                  label: event.title,
+                  detail: eventDetail(event, messages, format),
+                }))}
+              />
+            </>
           );
       }
   }
 }
 
-function suggestionHint(
-  isSuggestion: boolean,
-  messages: Messages,
-): string | undefined {
+function suggestionHint(isSuggestion: boolean, messages: Messages): string {
   switch (isSuggestion) {
     case true:
-      return messages.picker.suggestions;
+      return messages.picker.latest;
     case false:
-      return undefined;
+      return messages.picker.found;
   }
 }
 

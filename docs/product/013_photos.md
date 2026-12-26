@@ -93,10 +93,15 @@ it.
 
 Photos are uploaded only through "Fotos hochladen" on the page "Fotos"
 and "Hochladen" in an album; an album takes no dropped files. Both open
-the same side panel, so uploading works the same from everywhere: it asks for the
-event, suggesting the latest past events and finding others by their
-title, date, and semester, and for the photos, several at once, also
-from the photo library of a phone. Nothing is uploaded until
+the same side panel, so uploading works the same from everywhere: it shows the
+event as a card with "Ändern" and asks for the photos, several at once,
+also from the photo library of a phone. "Ändern" lays the choice of the
+event over the whole panel: a search, with the cursor in it, that finds
+events by their title, date, and semester, and lists the latest past
+events while empty; a press on one chooses it and shows the panel again.
+"Zurück" keeps the event before, and × closes the panel. Without an
+event, such as from the page "Fotos" with none chosen, the panel opens
+with that choice. Nothing is uploaded until
 "Hochladen" in the panel, which is enabled once an event and photos are
 chosen. The panel starts with what its page already knows: from an
 album, that album's event; from the page "Fotos", the same search and

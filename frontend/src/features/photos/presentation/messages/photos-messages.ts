@@ -34,8 +34,6 @@ export const photosMessages = defineCatalog({
       search: "Veranstaltung suchen",
       searchExample: "Veranstaltung suchen, z. B. Weihnachten 2021",
       events: "Veranstaltung",
-      suggestions:
-        "Die letzten Veranstaltungen. Ältere findest du über die Suche.",
       noMatch: "Keine Veranstaltung passt zur Suche.",
       count: (count: number) =>
         count === 0
@@ -51,6 +49,12 @@ export const photosMessages = defineCatalog({
       files: (count: number) =>
         count === 1 ? "1 Foto ausgewählt" : `${count} Fotos ausgewählt`,
       clear: "Auswahl leeren",
+      choose: "Veranstaltung wählen",
+      change: "Ändern",
+      back: "Zurück",
+      close: "Schließen",
+      latest: "Die letzten Veranstaltungen",
+      found: "Gefundene Veranstaltungen",
       submit: "Hochladen",
       cancel: "Abbrechen",
       loading: "Veranstaltungen werden geladen …",

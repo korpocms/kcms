@@ -30,15 +30,19 @@ const EVENTS: readonly EventChoiceRow[] = [
 
 const EVERY = STORY_SEMESTERS.map((semester) => semester.id);
 
-const choosing: Extract<UploadPanelState, { kind: "open" }> = {
+const form: Extract<UploadPanelState, { kind: "open" }> = {
   kind: "open",
   query: "",
   semester: { kind: "known", selectedIds: EVERY, semesters: STORY_SEMESTERS },
   selectedId: "e-1",
+  selected: { kind: "chosen", event: EVENTS[0] as EventChoiceRow },
+  isChoosing: false,
   choices: { kind: "loaded", isSuggestion: true, events: EVENTS },
   fileCount: 0,
   isReady: false,
 };
+
+const choosing = { ...form, isChoosing: true };
 
 const meta = preview.meta({
   title: "Features/Photos/UploadPanel",
@@ -48,36 +52,31 @@ const meta = preview.meta({
     overlay: true,
     screenshot: { widths: [390, 1280] },
   },
-  args: { ...closedPanel(fn), state: choosing },
+  args: { ...closedPanel(fn), state: form },
 });
 
 /**
  * An event chosen but no photos yet, such as when an album opens the
- * panel: "Hochladen" stays disabled.
+ * panel: the event as a card with "Ändern", "Hochladen" disabled.
  */
-export const ChoosingAnEvent = meta.story({
-  play: async ({ canvasElement }) => {
+export const EventChosen = meta.story({
+  play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    for (const option of body.getAllByRole("radio", {
-      name: /Weihnachtskneipe/,
-    })) {
-      await expect(option).toBeChecked();
-    }
-    await expect(
-      body.getAllByText("12. Dezember 2026 · 48 Fotos"),
-    ).not.toHaveLength(0);
-    await expect(
-      body.getAllByRole("button", { name: "Filter" }),
-    ).not.toHaveLength(0);
+    await expect(body.getAllByText("Weihnachtskneipe")).not.toHaveLength(0);
+    await expect(body.queryAllByRole("radio")).toEqual([]);
     for (const button of body.getAllByRole("button", { name: "Hochladen" })) {
       await expect(button).toBeDisabled();
     }
+    for (const change of body.getAllByRole("button", { name: "Ändern" })) {
+      await userEvent.click(change);
+    }
+    await expect(args.onChoose).toHaveBeenCalled();
   },
 });
 
 /** Event and photos chosen: "Hochladen" uploads them. */
 export const ReadyToUpload = meta.story({
-  args: { state: { ...choosing, fileCount: 12, isReady: true } },
+  args: { state: { ...form, fileCount: 12, isReady: true } },
   play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(body.getAllByText("12 Fotos ausgewählt")).not.toHaveLength(0);
@@ -87,9 +86,51 @@ export const ReadyToUpload = meta.story({
   },
 });
 
+/** No event yet: a button leads to the choice. */
+export const NoEventYet = meta.story({
+  args: {
+    state: { ...form, selectedId: undefined, selected: { kind: "none" } },
+  },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    for (const choose of body.getAllByRole("button", {
+      name: "Veranstaltung wählen",
+    })) {
+      await userEvent.click(choose);
+    }
+    await expect(args.onChoose).toHaveBeenCalled();
+  },
+});
+
+/**
+ * The choice over the whole panel: the search, the latest events, a press
+ * chooses one; "Zurück" keeps the event, × closes the panel.
+ */
+export const ChoosingAnEvent = meta.story({
+  args: { state: choosing },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      body.getAllByText("Die letzten Veranstaltungen"),
+    ).not.toHaveLength(0);
+    for (const event of body.getAllByText("Fuxenstunde")) {
+      await userEvent.click(event);
+    }
+    await expect(args.onSelect).toHaveBeenCalledWith("e-5");
+    for (const back of body.getAllByRole("button", { name: "Zurück" })) {
+      await userEvent.click(back);
+    }
+    await expect(args.onChooseCancel).toHaveBeenCalled();
+    for (const close of body.getAllByRole("button", { name: "Schließen" })) {
+      await userEvent.click(close);
+    }
+    await expect(args.onClose).toHaveBeenCalled();
+  },
+});
+
 /**
  * Opened with the filters of the page "Fotos": its search and semester,
- * every event of that semester, no suggestion hint.
+ * every event of that semester.
  */
 export const FilteredBySemester = meta.story({
   args: {
@@ -97,17 +138,15 @@ export const FilteredBySemester = meta.story({
       ...choosing,
       query: "kneipe",
       semester: { ...choosing.semester, selectedIds: ["ws26"] },
-      selectedId: null,
+      selectedId: undefined,
+      selected: { kind: "none" },
       choices: { kind: "loaded", isSuggestion: false, events: EVENTS },
     } as UploadPanelState,
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(
-      body.queryAllByText(/Ältere findest du über die Suche/),
-    ).toEqual([]);
-    await expect(
-      body.getAllByRole("button", { name: "Filter (1)" }),
+      body.getAllByText("Gefundene Veranstaltungen"),
     ).not.toHaveLength(0);
     await expect(
       body.getAllByRole("button", {
@@ -122,13 +161,20 @@ export const WithoutSemesters = meta.story({
   args: { state: { ...choosing, semester: { kind: "unknown" } } },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.queryAllByRole("button", { name: /Filter/ })).toEqual([]);
+    await expect(body.queryAllByRole("button", { name: /^Filter/ })).toEqual(
+      [],
+    );
   },
 });
 
 export const ChoosingAnEventFailed = meta.story({
   args: {
-    state: { ...choosing, selectedId: null, choices: { kind: "failed" } },
+    state: {
+      ...choosing,
+      selectedId: undefined,
+      selected: { kind: "none" },
+      choices: { kind: "failed" },
+    },
   },
 });
 
